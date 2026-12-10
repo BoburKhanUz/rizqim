@@ -27,11 +27,17 @@ Har to'lqin bitta PR: kod, testlar, ikki mustaqil tekshiruv, yashil CI. Merge fa
 | M3 | **Ishonchlilik** | Jurnallar (audit, fiskal, bildirishnoma) oylar bo'yicha bo'linadi; uzluksiz zaxira (istalgan daqiqaga qaytarish); zaxiradan tiklash soat bilan sinaladi; ogohlantirishlar (baza, navbat, Reverb, disk) | Tiklash vaqti; ma'lumot yo'qotish oynasi (maqsad: 5 daqiqadan kam) |
 | M4 | **Do'konlar orasidagi himoya** | Har jadvalda do'kon belgisi; avtomatik filtr; baza darajasidagi himoya (RLS); ilova bazaga superfoydalanuvchi sifatida ulanmaydi | Maxsus testlar: bir do'kon boshqasining ma'lumotini ko'ra olmaydi |
 | M5 | **Internetsiz rejim va yangilanish** | 24 soatlik qattiq to'xtashni qayta ko'rish; chegirmani internetsiz ruxsat qilish; navbatdagi amallarni imzolash; kassada mahalliy zaxira; ilovalar uchun minimal versiya va yangilanish xabari | Internetsiz ssenariy testlari |
+| H | **Egaga hisobotlar** | Har kecha egasining Telegram guruhiga avtomatik kunlik hisobot (tushum, buyurtmalar, o'rtacha chek, kechagi kun bilan solishtirish, eng ko'p sotilganlar, xodimlar, to'lov turlari); hamkor panelida soatlik savdo va eng gavjum soat | Hisobot vaqtida keladi, raqamlar kassa smena hisobotiga mos |
 | P | **Pilotga tayyorlash** | Staging serverga o'rnatish va tekshirish; ilova qismini bir nechta serverda ishlatish tartibi; haqiqiy fiskal drayver; Click/Payme haqiqiy kalitlari; qurilmalarda tekshiruv ro'yxati ([HARDWARE_TEST.md](HARDWARE_TEST.md)); staging'da yuk sinovi | Tekshiruv ro'yxati to'liq yopiladi |
 | L | **Ochiq ishga tushirish** | **1 000 do'konlik yuk sinovi staging serverda** (sinov skriptlari bilan, tushlik va market to'lqini birga); pilot xulosalari bo'yicha tuzatishlar; navbatchilik tartibi; hamkorlar uchun qo'llanmalar yangilanadi | Pilot do'konlarda 2 hafta jiddiy nosozliksiz |
 
-M1–M5 tashqi narsalarga bog'liq emas, ketma-ket qilinadi. P bosqichi egasidan keladigan narsalarga bog'liq va ular
+M1–M5 va H tashqi narsalarga bog'liq emas, ketma-ket qilinadi. P bosqichi egasidan keladigan narsalarga bog'liq va ular
 tayyor bo'lishi bilan M to'lqinlari orasida boshlanishi mumkin.
+
+**Egasining qarorlari (10.12.2026, OPOS bilan solishtirishdan keyin):**
+- H to'lqini (kunlik hisobot va soatlik savdo) qilinadi, M5 dan keyin.
+- Do'kon, supermarket va ulgurji savdo bizning yo'nalish emas. Faqat ovqatlanish joylari.
+- Ombor, kirim, tannarx, inventarizatsiya va retsept (taom sotilganda masalliq ombordan chiqishi): avval tahlil qilinadi, keyin qaror. Tahlil: [INVENTORY_ANALYSIS.md](INVENTORY_ANALYSIS.md).
 
 ## Marralar uchun shartlar
 
@@ -113,4 +119,6 @@ ikkinchi yil oxirida taxminan 1 TB ga yetadi, shuning uchun eski buyurtmalarni a
 | M2 Jonli aloqa va kesh | **Tugadi** (PR #25, 17.11.2026). Natija: [scale/RESULTS_M2.md](scale/RESULTS_M2.md): market yuki 2-3 baravar kam, sokin vaqtda so'rovlar 73 % kam, tushlikda kassa tezligi M1 darajasida va ekranlar 2-5 soniyada yangilanadi |
 | M3 Ishonchlilik | **Tugadi** (PR #26, 18.11.2026). Audit, fiskal va bildirishnoma jurnallari oylar bo'yicha bo'lingan va arxivlanadi; uzluksiz zaxira (CI sinovida yo'qotish oynasi ~1 daqiqa), vaqtga qaytarib tiklash, tiklash mashqi; 20 dan ortiq ogohlantirish. Loyiha: [scale/M3_DESIGN.md](scale/M3_DESIGN.md), qo'llanma: [OPERATIONS.md](OPERATIONS.md) 17-21-bo'limlar. Haqiqiy serverda sinash staging bosqichida (P) |
 | M4 Do'konlar orasidagi himoya | **Tugadi** (PR #27, #28, #29, 18-19.11.2026). 1-bosqich bajarildi (PR #27, 18.11.2026): himoya sinovi, teshiklar, baza rollari. 2-bosqich bajarildi (PR #28, 18.11.2026): avtomatik do'kon filtri (88 model), to'lovlarda do'kon belgisi. 3-bosqich bajarildi (PR #29, 19.11.2026): baza darajasidagi himoya 20 ta pul va audit jadvalida, himoya o'chib qolsa tizim ishga tushmaydi va ogohlantirish keladi; yuk ostida baza yuklamasi +3,2 % ([scale/RESULTS_M4.md](scale/RESULTS_M4.md)). Loyiha: [scale/M4_DESIGN.md](scale/M4_DESIGN.md), qo'llanma: [OPERATIONS.md](OPERATIONS.md) 22-24-bo'limlar. Keyinga qoldirilgan: o'qishlarni ham himoya ostiga olish (alohida o'lchov kerak), jadvallar orasidagi "birga o'chirish" bog'lanishlarini "rad etish"ga almashtirish |
-| M5, P, L | Navbatda |
+| M5 | Alohida sessiyada ishlanmoqda (loyiha [scale/M5_DESIGN.md](scale/M5_DESIGN.md), `m5-offline` tarmog'ida) |
+| Ombor va retsept | Tahlil qilinmoqda |
+| H, P, L | Navbatda |
