@@ -13,6 +13,7 @@ use App\Services\Order\OrderStatusService;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\AsSchemaOwner;
 use Tests\Feature\PosRestaurant\PosRestaurantFixtures;
 use Tests\TestCase;
 
@@ -371,6 +372,8 @@ class VariantStockTrackingTest extends TestCase
         $this->assertSame(1, \App\Models\AuditLog::where('action', 'product.price_changed')->count());
     }
 
+    // The migration's own DDL (down() and up() again): as the schema owner where the roles are split (M4)
+    #[AsSchemaOwner]
     public function test_the_stock_taken_migration_adds_a_nullable_column_and_old_lines_took_nothing(): void
     {
         /** @var Migration $migration */
@@ -391,6 +394,8 @@ class VariantStockTrackingTest extends TestCase
         $this->assertSame('997.000', $this->rawStock($this->shashlik));
     }
 
+    // The migration's own DDL (down() and up() again): as the schema owner where the roles are split (M4)
+    #[AsSchemaOwner]
     public function test_the_migration_makes_the_column_nullable_and_switches_existing_rows_to_untracked(): void
     {
         /** @var Migration $migration */
