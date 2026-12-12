@@ -14,7 +14,7 @@ ProductVariant _$ProductVariantFromJson(Map<String, dynamic> json) =>
       name: json['name'] as String?,
       sku: json['sku'] as String?,
       price: json['price'] as String,
-      stock: json['stock'] as num,
+      stock: json['stock'] as num?,
       attributesJson: json['attributes_json'] as Map<String, dynamic>?,
       isActive: json['is_active'] as bool,
       createdAt: json['created_at'] == null
