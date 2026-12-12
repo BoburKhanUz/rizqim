@@ -270,7 +270,8 @@ class CreateOrderAction
 
                 $this->assertSellable($variant, $channelMenu, $stopList);
 
-                if (Quantity::of($variant->stock)->isLessThan($quantity)) {
+                // Not under stock control (stock NULL): never refused for it
+                if ($variant->stock !== null && Quantity::of($variant->stock)->isLessThan($quantity)) {
                     throw $this->outOfStock($variant, $variant->stock);
                 }
             }
@@ -490,6 +491,8 @@ class CreateOrderAction
                     'total_price' => $data['total_price'],
                     'batch_id' => $data['batch_id'],
                     'batch_quantity' => $data['batch_quantity'],
+                    // What the line takes from the variant stock below (null: not under stock control)
+                    'stock_taken' => $data['variant_model']->stock !== null ? $data['quantity']->toString() : null,
                     'set_parts' => $data['set_parts'],
                     'combo_parts' => $data['combo_parts'],
                 ]);
@@ -498,12 +501,15 @@ class CreateOrderAction
                     app(\App\Domain\Pos\Menu\ComboKitchen::class)->createParts($created, $data['combo_parts']);
                 }
                 
-                // Deduct stock (conditional: never below zero, even if the row changed after it was read)
-                $deducted = ProductVariant::whereKey($data['product_variant_id'])
-                    ->where('stock', '>=', $data['quantity']->toString())
-                    ->decrement('stock', $data['quantity']->toString()); // @phpstan-ignore argument.type
-                if ($deducted !== 1) {
-                    throw $this->outOfStock($data['variant_model']);
+                // Deduct stock (conditional: never below zero, even if the row changed after it was read); only of a
+                // variant under stock control
+                if ($data['variant_model']->stock !== null) {
+                    $deducted = ProductVariant::whereKey($data['product_variant_id'])
+                        ->where('stock', '>=', $data['quantity']->toString())
+                        ->decrement('stock', $data['quantity']->toString()); // @phpstan-ignore argument.type
+                    if ($deducted !== 1) {
+                        throw $this->outOfStock($data['variant_model']);
+                    }
                 }
             }
 

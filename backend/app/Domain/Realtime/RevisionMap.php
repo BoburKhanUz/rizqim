@@ -77,6 +77,8 @@ final class RevisionMap
      *   stock before or after the write is at or below `realtime.exact_stock_below` (20): every number at or below it is
      *   exact (so is "sold out" and "back in stock"); above it the document may show a higher stock than is left, which
      *   only matters to a cart of more than that many of one variant, and checkout decides on the live row anyway.
+     *   A variant that is not under stock control (stock NULL) is never written by a sale; switching the control on or
+     *   off (NULL on either side of the write) moves the store token like a number inside the band.
      * - menu_batches.quantity_left (a kazan portion sold) and updated_at: the till and waiter read batches through
      *   GET /catalog/availability?branch_id (unconditional, refreshed on menu.availability_changed and on open), the KDS
      *   kazan panel and the staff batches panel poll GET /owner/batches unconditionally: none is revision-gated. The

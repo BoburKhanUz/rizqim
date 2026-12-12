@@ -61,8 +61,8 @@ class AdminMarketingBannerTest extends TestCase
             'image' => $this->png(),
             'store_id' => $this->store->id,
             'is_active' => '1',
-            'starts_at' => '2026-12-01T09:00:00+05:00',
-            'ends_at' => '2026-12-10T21:00:00+05:00',
+            'starts_at' => '2036-12-01T09:00:00+05:00',
+            'ends_at' => '2036-12-10T21:00:00+05:00',
             'reason' => 'Dekabr aksiyasi',
         ])->assertCreated();
 
@@ -70,14 +70,14 @@ class AdminMarketingBannerTest extends TestCase
             ->assertJsonPath('data.store.id', $this->store->id)
             ->assertJsonPath('data.sort_order', 5)
             ->assertJsonPath('data.status', 'scheduled')
-            ->assertJsonPath('data.starts_at', '2026-12-01T09:00:00+05:00')
-            ->assertJsonPath('data.ends_at', '2026-12-10T21:00:00+05:00');
+            ->assertJsonPath('data.starts_at', '2036-12-01T09:00:00+05:00')
+            ->assertJsonPath('data.ends_at', '2036-12-10T21:00:00+05:00');
 
         $promo = Promo::findOrFail($response->json('data.id'));
         Storage::disk('public')->assertExists($promo->image);
         $this->assertStringStartsWith('promos/', $promo->image);
         // The schedule is kept in UTC
-        $this->assertSame('2026-12-01 04:00:00', $promo->starts_at->utc()->format('Y-m-d H:i:s'));
+        $this->assertSame('2036-12-01 04:00:00', $promo->starts_at->utc()->format('Y-m-d H:i:s'));
 
         $audit = AuditLog::where('action', 'admin.marketing.promos.created')->sole();
         $this->assertSame($member->id, (int) $audit->user_id);

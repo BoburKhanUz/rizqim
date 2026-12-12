@@ -100,16 +100,17 @@ class MenuPermissionsApiTest extends TestCase
         ]))->assertOk()->json('data.id');
 
         $variants = Product::findOrFail($id)->variants()->orderBy('id')->get();
-        $this->assertEquals([12, 999, 2.5], $variants->map(fn ($variant) => (float) $variant->stock)->all());
+        // Left out: not under stock control (null), sold without a count
+        $this->assertSame([12, null, 2.5], $variants->map(fn ($variant) => $variant->stock)->all());
 
-        // A variant added on an update takes it too; an existing one keeps its stock (orders move it)
+        // A variant added on an update takes it too; an existing one is set or refilled by its row's stock
         $this->as($this->owner, 'POST', "/api/v1/owner/products/{$id}", $this->productForm([
             'variants' => json_encode([
                 ['id' => $variants[0]->id, 'name' => 'Kichik', 'price' => 20000, 'stock' => 500],
                 ['name' => 'Yangi', 'price' => 25000, 'stock' => 7],
             ]),
         ]))->assertOk();
-        $this->assertEquals([12, 7], Product::findOrFail($id)->variants()->orderBy('id')->get()->map(fn ($variant) => (float) $variant->stock)->all());
+        $this->assertSame([500, 7], Product::findOrFail($id)->variants()->orderBy('id')->get()->map(fn ($variant) => $variant->stock)->all());
 
         // A piece variant counts whole pieces; the stock is a number in range
         $this->as($this->owner, 'POST', '/api/v1/owner/products', $this->productForm(['variants' => json_encode([['name' => 'X', 'price' => 1000, 'stock' => 1.5]])]))

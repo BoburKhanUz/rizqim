@@ -167,8 +167,8 @@ describe('an existing product', () => {
     expect(screen.getByLabelText('Tartib raqami')).toHaveValue('3');
     expect(screen.getByRole('switch', { name: "Qozon bo'yicha sotiladi" })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('switch', { name: "Tezkor qo'shish" })).toHaveAttribute('aria-checked', 'false');
-    // stock is shown, not editable
-    expect(screen.getByText('18')).toBeInTheDocument();
+    // the stock can be set here; left as loaded, it is not sent (the sales move it)
+    expect(screen.getByLabelText('Qoldiq')).toHaveValue('18');
     // a batch-sold dish asks how much of a batch one unit takes
     expect(screen.getByLabelText('Qozondan sarfi')).toHaveValue('');
 
@@ -185,6 +185,40 @@ describe('an existing product', () => {
     expect(form.get('batch_tracked')).toBe('1');
     expect(form.get('quick_add')).toBe('1');
     expect(JSON.parse(String(form.get('variants')))).toEqual([{ id: 11, name: '1 porsiya', price: 35000, unit: 'piece', quantity_step: null, min_quantity: null }]);
+  });
+
+  it('refills the stock of a variant, and takes it out of stock control when emptied', async () => {
+    const { calls } = mockFetch({ ...loaded, 'POST /api/v1/owner/products/7': () => json({ success: true, message: 'ok', data: osh }) });
+    renderPage(<ProductEditor id="7" />);
+    const user = userEvent.setup();
+    const stock = await screen.findByLabelText('Qoldiq');
+    const sent = async (index: number) => JSON.parse(String((await calls.filter((call) => call.method === 'POST')[index]!.formData()).get('variants')))[0];
+
+    await user.clear(stock);
+    await user.type(stock, '40');
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }));
+    expect(await screen.findByText('Saqlandi.')).toBeInTheDocument();
+    expect(await sent(0)).toMatchObject({ id: 11, stock: 40 });
+
+    // the server answered 18 again: emptied, the variant is sold without a count
+    await user.clear(screen.getByLabelText('Qoldiq'));
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() => expect(calls.filter((call) => call.method === 'POST')).toHaveLength(2));
+    expect(await sent(1)).toMatchObject({ id: 11, stock: null });
+  });
+
+  it('sends the stock when the loaded number is typed again (the sales moved it meanwhile)', async () => {
+    const { calls } = mockFetch({ ...loaded, 'POST /api/v1/owner/products/7': () => json({ success: true, message: 'ok', data: osh }) });
+    renderPage(<ProductEditor id="7" />);
+    const user = userEvent.setup();
+    const stock = await screen.findByLabelText('Qoldiq');
+
+    await user.clear(stock);
+    await user.type(stock, '18');
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }));
+    expect(await screen.findByText('Saqlandi.')).toBeInTheDocument();
+    const form = await calls.find((call) => call.method === 'POST')!.formData();
+    expect(JSON.parse(String(form.get('variants')))[0]).toMatchObject({ id: 11, stock: 18 });
   });
 
   it('attaches modifier groups to the product', async () => {

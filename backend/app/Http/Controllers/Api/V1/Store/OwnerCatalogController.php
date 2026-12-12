@@ -105,7 +105,8 @@ class OwnerCatalogController extends Controller
      * Create a new product with variants
      *
      * multipart/form-data, menu.manage. `variants` is a JSON array of {name, price, unit?, quantity_step?,
-     * min_quantity?, batch_consumption?, stock?, unit_label?}; `stock` left out starts the variant at 999. P3-26:
+     * min_quantity?, batch_consumption?, stock?, unit_label?}; `stock` left out (or empty) leaves the variant out of stock
+     * control: it is sold without a count. P3-26:
      * `quick_add` (boolean) makes it a one-tap button at the till and on the waiter phone.
      * P3-11: optional `kind` (dish | service), `mxik_code` (17 digits), `package_code` (digits), `vat_rate` (0–100,
      * empty: the store's tax regime decides); a variant's `unit_label` is its unit on the receipt ("kg (guruch)").
@@ -122,7 +123,7 @@ class OwnerCatalogController extends Controller
             // Max 5MB
             'image' => 'nullable|image|max:5120',
             // JSON array of variants: [{"name": "...", "price": 25000}, ...]; P1-21 adds optional "unit" (piece|kg|l),
-            // "quantity_step", "min_quantity" (kg/l) and "batch_consumption"; P2-30: optional "stock" (left out: 999)
+            // "quantity_step", "min_quantity" (kg/l) and "batch_consumption"; P2-30: optional "stock" (left out: not tracked)
             'variants' => 'required|json',
             'batch_tracked' => 'boolean',
             // P3-26: a one-tap button at the till and on the waiter phone (GET /pos/bootstrap quick_items)
@@ -187,8 +188,9 @@ class OwnerCatalogController extends Controller
      * Update an existing product
      *
      * multipart/form-data (POST, so the image can be sent). With `toggle_active` (any value) only the product's
-     * active status is flipped and the other fields are not needed. menu.manage. A variant's stock is not changed
-     * here (orders move it); a new variant takes `stock` like on create. P3-11: `kind`, `mxik_code`,
+     * active status is flipped and the other fields are not needed. menu.manage. A variant row's `stock` sets or
+     * refills its stock (a number), or takes it out of stock control (null or empty: sold without a count); a row
+     * without the key keeps what it has (orders move it). A new variant takes `stock` like on create. P3-11: `kind`, `mxik_code`,
      * `package_code`, `vat_rate` and a variant's `unit_label` as on create; left out = kept, empty = cleared. P3-26:
      * `quick_add` as on create (left out = kept). Only the fiscal fields: PATCH /owner/products/{id}/fiscal.
      */
@@ -256,10 +258,13 @@ class OwnerCatalogController extends Controller
                     // Update existing
                     $variant = ProductVariant::find($variantData['id']);
                     if ($variant && $variant->product_id === $product->id) {
+                        $stockBefore = $variant->getRawOriginal('stock');
                         $variant->update([
                             'name' => $variantData['name'],
                             'price' => $variantData['price'],
-                        ] + $this->variantUnitFields($variantData, true));
+                        ] + (array_key_exists('stock', $variantData) ? ['stock' => $this->initialStock($variantData)] : [])
+                            + $this->variantUnitFields($variantData, true));
+                        $this->auditStock($product, $variant, $stockBefore);
                         $existingVariantIds[] = $variant->id;
                     }
                 } else {
@@ -407,13 +412,38 @@ class OwnerCatalogController extends Controller
     }
 
     /**
-     * P2-30: a new variant's stock: the row's `stock` when given (0–1 000 000, up to 3 decimals for kg/l), else 999.
+     * An owner's stock set, refill or clear of an existing variant is audited (`product.stock_changed`; null: not
+     * under stock control). Sales move the stock without it.
+     */
+    private function auditStock(Product $product, ProductVariant $variant, ?string $before): void
+    {
+        $after = $variant->getRawOriginal('stock');
+        $before = $before === null ? null : \App\Support\Quantity::of($before)->toString();
+        $after = $after === null ? null : \App\Support\Quantity::of($after)->toString();
+        if ($before === $after) {
+            return;
+        }
+
+        app(\App\Services\Audit\AuditLogger::class)->record(
+            'product.stock_changed',
+            $variant,
+            ['stock' => $before],
+            ['stock' => $after],
+            ['product' => $product->name, 'variant' => $variant->name, 'product_id' => $product->id],
+            ['store_id' => $product->store_id, 'branch_id' => null],
+        );
+    }
+
+    /**
+     * P2-30: the stock a variants row asks for: its `stock` when given (0–1 000 000, up to 3 decimals for kg/l), else
+     * null: the variant is not under stock control and is never refused for lack of stock (the stop-list and the kazan
+     * close a dish). It used to be a hidden 999 that every sale counted down and nothing could refill.
      *
      * @param  array<string, mixed>  $row
      */
-    private function initialStock(array $row): string|int
+    private function initialStock(array $row): ?string
     {
-        return isset($row['stock']) && $row['stock'] !== '' ? \App\Support\Quantity::of($row['stock'])->toString() : 999;
+        return isset($row['stock']) && $row['stock'] !== '' ? \App\Support\Quantity::of($row['stock'])->toString() : null;
     }
 
     /**
@@ -447,8 +477,8 @@ class OwnerCatalogController extends Controller
                 $saved = $product !== null && isset($row['id']) ? $product->variants()->whereKey($row['id'])->first() : null;
                 // An empty unit keeps the saved one (variantUnitFields drops it); empty step/minimum reset to the defaults
                 $unit = $row['unit'] ?? $saved?->unit->value;
-                // P2-30: a new variant sold by the piece starts with a whole number in stock
-                if (!isset($row['id']) && isset($row['stock']) && $row['stock'] !== '' && ($unit === null || !\App\Enums\MenuUnit::from((string) $unit)->isMeasured())
+                // P2-30: a variant sold by the piece has a whole number in stock
+                if (isset($row['stock']) && $row['stock'] !== '' && ($unit === null || !\App\Enums\MenuUnit::from((string) $unit)->isMeasured())
                     && floor((float) $row['stock']) !== (float) $row['stock']) {
                     $validator->errors()->add("variants.{$index}.stock", "Donali taomning qoldig'i butun son bo'lishi kerak.");
                 }

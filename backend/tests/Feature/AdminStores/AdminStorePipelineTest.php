@@ -68,8 +68,8 @@ class AdminStorePipelineTest extends TestCase
 
         $this->adminJson('PATCH', "/store-applications/{$uuid}", $token, ['assignee_id' => $support->id])
             ->assertStatus(422)->assertJsonValidationErrors('assignee_id');
-        $this->adminJson('PATCH', "/store-applications/{$uuid}", $token, ['assignee_id' => $other->id, 'due_on' => '2026-12-01'])
-            ->assertOk()->assertJsonPath('data.assignee.id', $other->id)->assertJsonPath('data.due_on', '2026-12-01');
+        $this->adminJson('PATCH', "/store-applications/{$uuid}", $token, ['assignee_id' => $other->id, 'due_on' => '2036-12-01'])
+            ->assertOk()->assertJsonPath('data.assignee.id', $other->id)->assertJsonPath('data.due_on', '2036-12-01');
 
         $this->makeApplication(['due_on' => PlatformStats::now()->subDays(2)->format('Y-m-d')]);
         $list = $this->adminJson('GET', '/store-applications?stage=open', $token)->assertOk();

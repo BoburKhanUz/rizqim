@@ -47,7 +47,8 @@ abstract class OwnerCatalogApi {
   /// Create a new product with variants.
   ///
   /// multipart/form-data, menu.manage. `variants` is a JSON array of {name, price, unit?, quantity_step?,.
-  /// min_quantity?, batch_consumption?, stock?, unit_label?}; `stock` left out starts the variant at 999. P3-26:.
+  /// min_quantity?, batch_consumption?, stock?, unit_label?}; `stock` left out (or empty) leaves the variant out of stock.
+  /// control: it is sold without a count. P3-26:.
   /// `quick_add` (boolean) makes it a one-tap button at the till and on the waiter phone.
   /// P3-11: optional `kind` (dish | service), `mxik_code` (17 digits), `package_code` (digits), `vat_rate` (0–100,.
   /// empty: the store's tax regime decides); a variant's `unit_label` is its unit on the receipt ("kg (guruch)").
@@ -74,8 +75,9 @@ abstract class OwnerCatalogApi {
   /// Update an existing product.
   ///
   /// multipart/form-data (POST, so the image can be sent). With `toggle_active` (any value) only the product's.
-  /// active status is flipped and the other fields are not needed. menu.manage. A variant's stock is not changed.
-  /// here (orders move it); a new variant takes `stock` like on create. P3-11: `kind`, `mxik_code`,.
+  /// active status is flipped and the other fields are not needed. menu.manage. A variant row's `stock` sets or.
+  /// refills its stock (a number), or takes it out of stock control (null or empty: sold without a count); a row.
+  /// without the key keeps what it has (orders move it). A new variant takes `stock` like on create. P3-11: `kind`, `mxik_code`,.
   /// `package_code`, `vat_rate` and a variant's `unit_label` as on create; left out = kept, empty = cleared. P3-26:.
   /// `quick_add` as on create (left out = kept). Only the fiscal fields: PATCH /owner/products/{id}/fiscal.
   ///

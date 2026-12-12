@@ -182,7 +182,7 @@ class MenuWeightSalesTest extends TestCase
             ->assertJsonPath('data.variants.0.unit', 'piece')
             ->assertJsonPath('data.variants.1.unit', 'kg')
             ->assertJsonPath('data.variants.1.quantity_step', '0.100')
-            ->assertJsonPath('data.variants.1.stock', 999);
+            ->assertJsonPath('data.variants.1.stock', null); // no stock given: not under stock control
 
         $this->actingAs($this->owner, 'sanctum')->post('/api/v1/owner/products', [
             'name' => 'Xato',

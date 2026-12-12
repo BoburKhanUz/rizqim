@@ -77,6 +77,27 @@ class PosSyncConflictsTest extends TestCase
         $this->assertSame('1.000', (string) OrderItem::where('client_line_id', Order::where('external_id', $order)->firstOrFail()->items()->value('client_line_id'))->value('batch_quantity'));
     }
 
+    public function test_an_offline_sale_of_an_untracked_dish_is_no_shortfall_and_a_tracked_one_records_it(): void
+    {
+        // Not under stock control (stock NULL): sold offline beyond any count, nothing to flag
+        \Illuminate\Support\Facades\DB::table('product_variants')->where('id', $this->tea->id)->update(['stock' => null]);
+        $this->sync([$this->op('order.open', [
+            'order' => (string) Str::uuid(), 'local_number' => 'K1-004', 'channel' => 'pos_takeaway', 'items' => [$this->line($this->tea, '1500')],
+        ])])->assertOk()->assertJsonPath('data.results.0.status', 'applied');
+        $this->assertNull(\Illuminate\Support\Facades\DB::table('product_variants')->where('id', $this->tea->id)->value('stock'));
+
+        // Under stock control: the sale is kept, the stock stops at zero, the shortfall is the manager's to see
+        \Illuminate\Support\Facades\DB::table('product_variants')->where('id', $this->shashlik->id)->update(['stock' => 2]);
+        $this->sync([$this->op('order.open', [
+            'order' => (string) Str::uuid(), 'local_number' => 'K1-005', 'channel' => 'pos_takeaway', 'items' => [$this->line($this->shashlik, '5')],
+        ])])->assertOk()->assertJsonPath('data.results.0.status', 'conflict')
+            ->assertJsonPath('data.results.0.reason', 'stock_short')
+            ->assertJsonPath('data.results.0.refs.flags.0.quantity', '3.000');
+        $this->assertSame('0.000', \Illuminate\Support\Facades\DB::table('product_variants')->where('id', $this->shashlik->id)->value('stock'));
+        // Each line remembers what it took: the untracked one none, the short one the 2 that were there
+        $this->assertSame([null, '2.000'], \Illuminate\Support\Facades\DB::table('order_items')->whereIn('product_variant_id', [$this->tea->id, $this->shashlik->id])->orderBy('id')->pluck('stock_taken')->all());
+    }
+
     public function test_an_order_cancelled_on_the_server_rejects_the_round_and_keeps_the_payment_with_a_refund_flag(): void
     {
         $sale = $this->walkInSale();

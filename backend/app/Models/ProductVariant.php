@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property numeric-string|null $quantity_step
  * @property numeric-string|null $min_quantity
  * @property numeric-string $batch_consumption
- * @property int|float $stock a decimal column (sold by weight), read as an int when whole (Quantity::normalize)
+ * @property int|float|null $stock null: not tracked (sold without a count); a decimal, read as an int when whole
  * @property string|null $unit_label P3-11: the receipt's unit ("kg (guruch)"); null: the unit's own label
  */
 class ProductVariant extends Model
@@ -45,13 +45,15 @@ class ProductVariant extends Model
     }
 
     /**
-     * The stock column is a decimal (0.5 kg can be sold from it); whole amounts read back as an int, as before.
+     * The stock column is a decimal (0.5 kg can be sold from it); whole amounts read back as an int, as before. NULL
+     * means the variant is not under stock control: it is sold without a count, nothing is taken from it or given back
+     * (the stop-list and the kazan close such a dish). Only a number the owner set is counted down and can run out.
      */
     protected function stock(): Attribute
     {
         return Attribute::make(
-            get: fn ($value) => \App\Support\Quantity::normalize($value) ?? 0,
-            set: fn ($value) => $value === null ? 0 : \App\Support\Quantity::of($value)->toString(),
+            get: fn ($value) => $value === null ? null : (\App\Support\Quantity::normalize($value) ?? 0),
+            set: fn ($value) => $value === null ? null : \App\Support\Quantity::of($value)->toString(),
         );
     }
 

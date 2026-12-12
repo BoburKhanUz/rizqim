@@ -43,6 +43,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int|null $combo_parent_id
  * @property int|null $brand_id P6-55
  * @property array{id: int, name: string, code: string, color: string}|null $brand P6-55: the brand snapshot
+ * @property numeric-string|null $stock_taken what the line took from its variant's stock (null: none)
  */
 class OrderItem extends Model
 {
@@ -56,8 +57,11 @@ class OrderItem extends Model
         'batch_quantity', 'kitchen_status', 'ready_at', 'round_no', 'fire_mode', 'station_id', 'sent_at', 'due_at',
         'added_by', 'voided_at', 'voided_by', 'void_reason', 'seat_no', 'note', 'client_line_id', 'price_source',
         'set_parts', 'course_no', 'weight_status', 'weight_basis', 'weighed_by', 'weighed_at', 'combo_parts',
-        'combo_parent_id', 'brand_id', 'brand',
+        'combo_parent_id', 'brand_id', 'brand', 'stock_taken',
     ];
+
+    /** Bookkeeping of the variant stock the line took (PosLineBuilder, CreateOrderAction): not part of any response */
+    protected $hidden = ['stock_taken'];
 
     protected $casts = [
         'unit' => \App\Enums\MenuUnit::class,

@@ -49,7 +49,7 @@ class ProductsVariants {
   final String? name;
   final String? sku;
   final String price;
-  final num stock;
+  final num? stock;
   @JsonKey(name: 'attributes_json')
   final Map<String, dynamic>? attributesJson;
   @JsonKey(name: 'is_active')

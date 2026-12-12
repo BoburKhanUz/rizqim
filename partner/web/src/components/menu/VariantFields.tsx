@@ -20,14 +20,26 @@ export interface VariantDraft {
   unitLabel: string;
   // true: the stored variant had a label (clearing it must be sent)
   unitLabelWas?: boolean;
-  // What the API says is left (read only: the product form does not set it)
-  stock?: number | string | null;
+  // What is left, as text. Empty: the variant is not under stock control (sold without a count)
+  stock: string;
+  // true: the stock field was edited here. An existing variant's stock is sent only then, so saving a name or a price
+  // never overwrites what the sales moved meanwhile; typing the number it was loaded with again still sets it
+  stockEdited?: boolean;
+}
+
+// The `stock` of a variants row: a new variant sends a number it was given; an existing one sends its edited stock
+// (null: taken out of stock control); otherwise nothing
+export function stockPayload(variant: VariantDraft, parse: (text: string) => number | null): { stock?: number | null } {
+  const text = variant.stock.trim();
+  if (variant.id === undefined) return text === '' ? {} : { stock: parse(text) };
+  if (!variant.stockEdited) return {};
+  return { stock: text === '' ? null : parse(text) };
 }
 
 let counter = 0;
 export const newVariantKey = () => `variant-${++counter}`;
 
-export const emptyVariant = (name = ''): VariantDraft => ({ key: newVariantKey(), name, price: '', unit: 'piece', step: '', min: '', consumption: '', unitLabel: '' });
+export const emptyVariant = (name = ''): VariantDraft => ({ key: newVariantKey(), name, price: '', unit: 'piece', step: '', min: '', consumption: '', unitLabel: '', stock: '' });
 
 export function variantFromApi(variant: {
   id: number;
@@ -38,7 +50,7 @@ export function variantFromApi(variant: {
   min_quantity: string | null;
   batch_consumption: string;
   unit_label?: string | null;
-  stock: number;
+  stock?: number | null;
 }): VariantDraft {
   return {
     key: newVariantKey(),
@@ -52,7 +64,7 @@ export function variantFromApi(variant: {
     consumption: Number(variant.batch_consumption) === 1 ? '' : toInputText(variant.batch_consumption),
     unitLabel: variant.unit_label ?? '',
     unitLabelWas: Boolean(variant.unit_label),
-    stock: variant.stock,
+    stock: toInputText(variant.stock),
   };
 }
 
@@ -103,13 +115,9 @@ export function VariantFields({ variants, onChange, batchTracked, errors }: Vari
                   </select>
                 )}
               </Field>
-              {variant.id !== undefined && variant.stock !== undefined && variant.stock !== null && (
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-footnote font-bold text-fg-muted">{t('menu_stock')}</span>
-                  <p className="flex min-h-11 items-center text-body text-fg">{toInputText(variant.stock)}</p>
-                  <p className="text-footnote text-fg-muted">{t('menu_stock_hint')}</p>
-                </div>
-              )}
+              <Field label={t('menu_stock')} hint={t('menu_stock_hint')} error={error('stock')}>
+                {(control) => <input {...control} className={fieldClass} inputMode="decimal" value={variant.stock} onChange={(event) => update(index, { stock: event.target.value, stockEdited: true })} />}
+              </Field>
               {measured && (
                 <>
                   <Field label={t('menu_step', { unit: unitName })} hint={t('menu_step_hint')} error={error('quantity_step')}>

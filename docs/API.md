@@ -1791,7 +1791,8 @@ bormaydi). Komissiya olinmaydi.
 **Qatorlar** (`items[]`): `variant_id` (uuid), `quantity` (kg va kasr — menyu qadami va eng kam miqdori bilan,
 [MENU.md](MENU.md)), `modifiers`, `note`, `seat_no`, `fire_mode` (`now` — keyingi yuborishda, `hold` — faqat id bilan
 yuborilganda), `due_at` (oldindan buyurtma vaqti). Narx — kanal narxi (`pos_hall` / `pos_takeaway`). Stop-list,
-filialda yashirilgan taom, qoldiq, qozon (`menu_batches`: ochiq qozondan `batch_consumption` bo'yicha ayiriladi,
+filialda yashirilgan taom, qoldiq (faqat qoldiq hisobi yoqilgan variant; `stock: null` — hisobsiz, hech qachon rad
+etilmaydi, [MENU.md](MENU.md)), qozon (`menu_batches`: ochiq qozondan `batch_consumption` bo'yicha ayiriladi,
 yetmasa yoki qozon yopiq bo'lsa "tugadi") — 422. Fiskal rejimda MXIK'siz taom — 422 `mxik_missing` (P3-11).
 
 **Choy-non.** Zal buyurtmasi ochilganda va mehmon qo'shilganda har mehmonga `quantity_per_guest` (donali taomda
@@ -2110,7 +2111,7 @@ shu orada oshxonaga ketgan), `bill_not_found`, `bill_paid`, `bill_void`, `items_
   Vaqt 300 soniyadan ko'p surilsa — `device_time_clamped` belgisi (`device_time`, `used_time`; ma'lumot uchun). Shu
   vaqt `offline_created_at`, `payments.offline_paid_at` va `fiscal_receipts.sold_at` ga yoziladi;
   `pos_sync_operations.occurred_at` — qurilma aytgan vaqt.
-- **Qozon/qoldiq yetmadi** — sotuv saqlanadi, qoldiq 0 dan pastga tushmaydi, kamomad
+- **Qozon/qoldiq yetmadi** (qoldiq — faqat hisobi yoqilgan variantda) — sotuv saqlanadi, qoldiq 0 dan pastga tushmaydi, kamomad
   `menu_batches.oversold_quantity` ga yoziladi (`oversold`, `stock_short`) — `conflict`.
 - **Pul** hech qachon rad etilmaydi: schyot shu orada to'langan yoki buyurtma bekor qilingan bo'lsa to'lov baribir
   yoziladi va buyurtma `refund_needed` (bekor qilingan) yoki `payment_unallocated` deb belgilanadi (audit
