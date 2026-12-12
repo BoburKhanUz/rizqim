@@ -77,7 +77,10 @@ Partiya variantsiz ochilsa, taomning hamma variantlari undan oladi: har bir vari
   sotuvdan keyin taom sotilmay qolar edi). Taomni yopish yo'li — stop-list va qozon. Son yuborilsa variant qoldiq
   hisobiga o'tadi: har sotuvda kamayadi, yetmasa 422, bekor qilinsa qaytadi. Mavjud variantda ham shu maydon: son —
   qoldiqni belgilaydi yoki to'ldiradi, `null`/bo'sh — hisobni o'chiradi, kalit yuborilmasa qoldiq o'zgarmaydi (panel
-  faqat o'zgartirilgan qoldiqni yuboradi). Javoblarda `stock` — son yoki `null`.
+  faqat tahrirlangan qoldiqni yuboradi; o'zgarish auditga `product.stock_changed` bo'lib yoziladi). Javoblarda `stock`
+  — son yoki `null`. Buyurtma qatori sotilganda qoldiqdan qancha olganini saqlaydi (`order_items.stock_taken`, `null` —
+  olmagan): o'chirish, bekor qilish va kamroq tortilgan vazn aynan shuni qaytaradi — hisobsiz sotilgan qator keyin
+  yoqilgan hisobga hech narsa qo'shmaydi.
 - Bekor qilingan buyurtma partiyaga qaytariladi (partiya hali ochiq bo'lsa).
 - Xodimlar (`batches.manage`: ega, menejer, oshpaz): `GET /owner/batches?branch_id=&include_closed=1`,
   `POST /owner/batches {branch_id?, product_id, product_variant_id?, quantity, label?}`,

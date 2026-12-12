@@ -258,11 +258,13 @@ class OwnerCatalogController extends Controller
                     // Update existing
                     $variant = ProductVariant::find($variantData['id']);
                     if ($variant && $variant->product_id === $product->id) {
+                        $stockBefore = $variant->getRawOriginal('stock');
                         $variant->update([
                             'name' => $variantData['name'],
                             'price' => $variantData['price'],
                         ] + (array_key_exists('stock', $variantData) ? ['stock' => $this->initialStock($variantData)] : [])
                             + $this->variantUnitFields($variantData, true));
+                        $this->auditStock($product, $variant, $stockBefore);
                         $existingVariantIds[] = $variant->id;
                     }
                 } else {
@@ -407,6 +409,29 @@ class OwnerCatalogController extends Controller
         }
 
         return $product;
+    }
+
+    /**
+     * An owner's stock set, refill or clear of an existing variant is audited (`product.stock_changed`; null: not
+     * under stock control). Sales move the stock without it.
+     */
+    private function auditStock(Product $product, ProductVariant $variant, ?string $before): void
+    {
+        $after = $variant->getRawOriginal('stock');
+        $before = $before === null ? null : \App\Support\Quantity::of($before)->toString();
+        $after = $after === null ? null : \App\Support\Quantity::of($after)->toString();
+        if ($before === $after) {
+            return;
+        }
+
+        app(\App\Services\Audit\AuditLogger::class)->record(
+            'product.stock_changed',
+            $variant,
+            ['stock' => $before],
+            ['stock' => $after],
+            ['product' => $product->name, 'variant' => $variant->name, 'product_id' => $product->id],
+            ['store_id' => $product->store_id, 'branch_id' => null],
+        );
     }
 
     /**

@@ -207,6 +207,20 @@ describe('an existing product', () => {
     expect(await sent(1)).toMatchObject({ id: 11, stock: null });
   });
 
+  it('sends the stock when the loaded number is typed again (the sales moved it meanwhile)', async () => {
+    const { calls } = mockFetch({ ...loaded, 'POST /api/v1/owner/products/7': () => json({ success: true, message: 'ok', data: osh }) });
+    renderPage(<ProductEditor id="7" />);
+    const user = userEvent.setup();
+    const stock = await screen.findByLabelText('Qoldiq');
+
+    await user.clear(stock);
+    await user.type(stock, '18');
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }));
+    expect(await screen.findByText('Saqlandi.')).toBeInTheDocument();
+    const form = await calls.find((call) => call.method === 'POST')!.formData();
+    expect(JSON.parse(String(form.get('variants')))[0]).toMatchObject({ id: 11, stock: 18 });
+  });
+
   it('attaches modifier groups to the product', async () => {
     const { calls } = mockFetch({ ...loaded, 'PUT /api/v1/owner/products/7/modifier-groups': () => ok({ product_id: 7, modifier_groups: [] }) });
     renderPage(<ProductEditor id="7" />);

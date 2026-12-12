@@ -22,17 +22,17 @@ export interface VariantDraft {
   unitLabelWas?: boolean;
   // What is left, as text. Empty: the variant is not under stock control (sold without a count)
   stock: string;
-  // The stock the form was loaded with: an existing variant's stock is sent only when it was changed here, so saving
-  // a name or a price never overwrites what the sales moved meanwhile
-  stockWas?: string;
+  // true: the stock field was edited here. An existing variant's stock is sent only then, so saving a name or a price
+  // never overwrites what the sales moved meanwhile; typing the number it was loaded with again still sets it
+  stockEdited?: boolean;
 }
 
-// The `stock` of a variants row: a new variant sends a number it was given; an existing one sends its changed stock
+// The `stock` of a variants row: a new variant sends a number it was given; an existing one sends its edited stock
 // (null: taken out of stock control); otherwise nothing
 export function stockPayload(variant: VariantDraft, parse: (text: string) => number | null): { stock?: number | null } {
   const text = variant.stock.trim();
   if (variant.id === undefined) return text === '' ? {} : { stock: parse(text) };
-  if (text === (variant.stockWas ?? '').trim()) return {};
+  if (!variant.stockEdited) return {};
   return { stock: text === '' ? null : parse(text) };
 }
 
@@ -65,7 +65,6 @@ export function variantFromApi(variant: {
     unitLabel: variant.unit_label ?? '',
     unitLabelWas: Boolean(variant.unit_label),
     stock: toInputText(variant.stock),
-    stockWas: toInputText(variant.stock),
   };
 }
 
@@ -117,7 +116,7 @@ export function VariantFields({ variants, onChange, batchTracked, errors }: Vari
                 )}
               </Field>
               <Field label={t('menu_stock')} hint={t('menu_stock_hint')} error={error('stock')}>
-                {(control) => <input {...control} className={fieldClass} inputMode="decimal" value={variant.stock} onChange={(event) => update(index, { stock: event.target.value })} />}
+                {(control) => <input {...control} className={fieldClass} inputMode="decimal" value={variant.stock} onChange={(event) => update(index, { stock: event.target.value, stockEdited: true })} />}
               </Field>
               {measured && (
                 <>

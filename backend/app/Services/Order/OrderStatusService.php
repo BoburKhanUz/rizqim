@@ -427,18 +427,19 @@ class OrderStatusService
     {
         // P3-12: a voided POS line already gave its portion back, or was cooked and thrown away (PosOrderService::void)
         $items = $order->items()->where('kitchen_status', '!=', \App\Enums\KitchenItemStatus::VOID->value)
-            ->get(['product_variant_id', 'quantity', 'batch_id', 'batch_quantity']);
+            ->get(['product_variant_id', 'quantity', 'batch_id', 'batch_quantity', 'stock_taken']);
 
-        // Decimal quantities (P1-21: 0.5 kg) are added exactly
+        // What each line took from its variant's stock when it was sold (stock_taken; null: none, the variant was not
+        // under stock control then), not its quantity. Decimal quantities (P1-21: 0.5 kg) are added exactly
         $quantities = [];
-        foreach ($items->whereNotNull('product_variant_id') as $item) {
+        foreach ($items->whereNotNull('product_variant_id')->whereNotNull('stock_taken') as $item) {
             $variantId = (int) $item->product_variant_id;
-            $quantities[$variantId] = ($quantities[$variantId] ?? Quantity::zero())->plus($item->quantity);
+            $quantities[$variantId] = ($quantities[$variantId] ?? Quantity::zero())->plus($item->stock_taken);
         }
         ksort($quantities);
 
-        // Variant id order, as CreateOrderAction locks them, so a cancel and a checkout cannot deadlock. Only a variant
-        // under stock control gets its portions back: NULL (not tracked) stays NULL
+        // Variant id order, as CreateOrderAction locks them, so a cancel and a checkout cannot deadlock. A variant taken
+        // out of stock control meanwhile (NULL) stays uncounted
         foreach ($quantities as $variantId => $quantity) {
             if ($quantity->isPositive()) {
                 ProductVariant::withTrashed()->whereKey($variantId)->whereNotNull('stock')->increment('stock', $quantity->toString()); // @phpstan-ignore argument.type

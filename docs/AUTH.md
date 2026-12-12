@@ -371,6 +371,7 @@ yoziladi (mijozning manzili saqlanmaydi) va faqat ega hamda superadminga ko'rsat
 | `order.status_changed` | xodim buyurtma holatini o'zgartirsa |
 | `order.refunded` | pul qaytarilsa |
 | `product.price_changed` | variant narxi o'zgarsa (API, panel — hammasi) |
+| `product.stock_changed` | ega variant qoldig'ini belgilasa, to'ldirsa yoki hisobni o'chirsa (`before`/`after`: `stock`, `null` — hisobsiz); sotuvlar yozilmaydi |
 | `staff.role_changed`, `staff.branch_changed` | xodim roli yoki filiali o'zgarsa |
 | `staff.pin_set`, `staff.pin_changed`, `staff.pin_reset` | PIN qo'yilsa, almashtirilsa, o'chirilsa |
 | `staff.session_started` | xodim terminalga PIN bilan kirsa |

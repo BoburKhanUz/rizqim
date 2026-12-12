@@ -158,7 +158,8 @@ class AccessServiceProvider extends ServiceProvider
 
         // Price changes of the menu (variants carry the price)
         ProductVariant::updated(function (ProductVariant $variant) {
-            if (!$variant->wasChanged('price')) {
+            // The same amount written another way (8000 over "8000.00") is no change
+            if (!$variant->wasChanged('price') || \App\Support\Money::of($variant->getOriginal('price'))->equals($variant->price)) {
                 return;
             }
 

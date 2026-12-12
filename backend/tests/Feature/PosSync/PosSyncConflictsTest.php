@@ -94,6 +94,8 @@ class PosSyncConflictsTest extends TestCase
             ->assertJsonPath('data.results.0.reason', 'stock_short')
             ->assertJsonPath('data.results.0.refs.flags.0.quantity', '3.000');
         $this->assertSame('0.000', \Illuminate\Support\Facades\DB::table('product_variants')->where('id', $this->shashlik->id)->value('stock'));
+        // Each line remembers what it took: the untracked one none, the short one the 2 that were there
+        $this->assertSame([null, '2.000'], \Illuminate\Support\Facades\DB::table('order_items')->whereIn('product_variant_id', [$this->tea->id, $this->shashlik->id])->orderBy('id')->pluck('stock_taken')->all());
     }
 
     public function test_an_order_cancelled_on_the_server_rejects_the_round_and_keeps_the_payment_with_a_refund_flag(): void

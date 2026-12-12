@@ -477,6 +477,8 @@ class CreateOrderAction
                     'total_price' => $data['total_price'],
                     'batch_id' => $data['batch_id'],
                     'batch_quantity' => $data['batch_quantity'],
+                    // What the line takes from the variant stock below (null: not under stock control)
+                    'stock_taken' => $data['variant_model']->stock !== null ? $data['quantity']->toString() : null,
                     'set_parts' => $data['set_parts'],
                     'combo_parts' => $data['combo_parts'],
                 ]);
