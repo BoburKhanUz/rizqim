@@ -110,6 +110,9 @@ class TenantRlsInventoryTest extends TestCase
         'subscription_invoices' => self::PLATFORM,
         // nullable store_id
         'alerts' => self::PLATFORM,
+        // Wave P step 2 (docs/ANALYTICS_PLAN.md A.2): raw Mini App events of customers, written by the unbound ingestion
+        // endpoint and read only by the aggregation jobs; a store sees its funnel through the RLS daily tables
+        'analytics_events' => self::MIXED,
         'devices' => self::MIXED,
         'promo_codes' => self::MIXED,
         'promos' => self::MIXED,
@@ -208,7 +211,7 @@ class TenantRlsInventoryTest extends TestCase
                 // "has this employee a customer's orders at any store": they must survive the employee's removal
                 'app/Http/Controllers/Api/V1/Store/OwnerEmployeeController.php' => 1,
                 'app/Models/AuditLog.php' => 1, // an audit line for no store (store_id NULL), never one for another store
-                'app/Services/Finance/LedgerService.php' => 1, // the referral: the customer's first delivery at any store
+                'app/Services/Finance/LedgerService.php' => 1, // the referral: the customer's bonus at any store, the referrer's monthly cap
             ],
             // suspend/resumeTenantRole(): what asApp() is made of
             'suspend/resume' => [

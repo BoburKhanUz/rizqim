@@ -380,10 +380,14 @@ services:
         VITE_MAP_ATTRIBUTION: ${VITE_MAP_ATTRIBUTION:-}
         # Mahsulot formasidagi "Web panelda tahrirlash" havolasi (https://panel.<domen>); bo'sh = havolasiz matn
         VITE_PARTNER_WEB_URL: ${VITE_PARTNER_WEB_URL:-}
+        # Ochiq sayt: rozilik qatori va profildagi "Hujjatlar" havolalari (/shartlar, /maxfiylik)
+        VITE_SITE_URL: ${VITE_SITE_URL:-https://rizqim.uz}
         VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
         VITE_SENTRY_ENVIRONMENT: ${VITE_SENTRY_ENVIRONMENT:-production}
         VITE_SENTRY_RELEASE: ${VITE_SENTRY_RELEASE:-}
         VITE_SENTRY_TRACES_SAMPLE_RATE: ${VITE_SENTRY_TRACES_SAMPLE_RATE:-0}
+        # Mini App statistikasi o'z serverimizga (true = yoqilgan, standart o'chiq). customer/miniapp/README.md "Analitika"
+        VITE_ANALYTICS_ENABLED: ${VITE_ANALYTICS_ENABLED:-}
         # Reverb (WebSocket) ulanishi: kalit backend bilan bir xil (ildiz .env dagi REVERB_APP_KEY). Bo'sh host =
         # Mini App ochilgan domen (window.location.hostname); port/scheme tashqi HTTPS proksi bo'yicha (443/https)
         VITE_REVERB_APP_KEY: ${VITE_REVERB_APP_KEY:-${REVERB_APP_KEY:-}}
@@ -403,6 +407,40 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+
+  # pos.rizqim.uz: POS ilovalarini yuklab olish sahifasi (infra/pos-site, statik nginx). Sahifa GET /api/v1/pos/releases ni
+  # (faqat shu manzilni) backend'dan oladi; ilova fayllari POS_FILES_DIR (standart ./pos-files) papkasidan /files/<ilova>/<platforma>/
+  # bo'yicha beriladi (faqat o'qish). Tashqi TLS proksi pos.<domen> ni POS_SITE_PORT ga yo'naltiradi. docs/OPERATIONS.md, "POS ilovalarini chiqarish"
+  pos-site:
+    build:
+      context: ./infra/pos-site
+    restart: unless-stopped
+    volumes:
+      - ${POS_FILES_DIR:-./pos-files}:/usr/share/nginx/html/files:ro
+    ports:
+      - "${POS_SITE_BIND:-127.0.0.1}:${POS_SITE_PORT:-8090}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # rizqim.uz: landing va "Hamkor bo'lish" sahifasi (infra/landing, statik nginx, build qadamisiz). Forma faqat
+  # POST /api/v1/store-applications va GET /api/v1/locations ni backend'ga uzatadi. Tashqi TLS proksi rizqim.uz (va www)
+  # ni LANDING_PORT ga yo'naltiradi. Matn, aloqa va havolalar infra/landing/site/site.config.js da (egasi beradi). docs/OPERATIONS.md, 27-bo'lim
+  landing:
+    build:
+      context: ./infra/landing
+    restart: unless-stopped
+    ports:
+      - "${LANDING_BIND:-127.0.0.1}:${LANDING_PORT:-8091}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   # Hamkor veb-panel (partner/web, Next.js; restoran egasi va xodimlari, SMS kod bilan kiradi). Tashqi TLS proksi uni
   # alohida hostda beradi: panel.<domen> -> PARTNER_WEB_PORT (Mini App FRONTEND_PORT da bo'lgani kabi). Sozlamalar

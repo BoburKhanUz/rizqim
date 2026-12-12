@@ -16,6 +16,8 @@ use App\Models\Payment;
 use App\Models\User;
 use App\Services\Admin\AdminPermissionService;
 use App\Services\Admin\AdminPii;
+use App\Services\Payment\StoreOwnRefund;
+use App\Services\Payment\StoreRefundReview;
 use App\Support\Money;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -135,9 +137,10 @@ class AdminOrderPresenter
             'user:id,name,phone,telegram_id',
             'courier:id,name,phone',
             'items',
-            'statusHistories.user:id,name,role,platform_role',
+            'statusHistories.user:id,name,role,platform_role,platform_roles',
         ]);
         $order->load('payments'); // fresh: the money part must not come from a relation read before a change
+        $storeRefundReviews = $this->storeRefundReviews($order);
         $now = now();
         $histories = $order->statusHistories->sortBy([['created_at', 'asc'], ['id', 'asc']])->values();
         $acceptedAt = $histories->first(fn (OrderStatusHistory $row) => $row->status->value === 'accepted')?->created_at;
@@ -225,8 +228,32 @@ class AdminOrderPresenter
                     'amount' => (string) ($row['amount'] ?? '0.00'),
                     'approved_at' => $row['approved_at'] ?? null,
                 ], (array) ($payment->payload['manual_refund_approved'] ?? []))),
+                // Wave P: a Paylov payment is settled only once Paylov confirms it (PaylovPayments): unconfirmed, confirmed,
+                // rejected, mismatch or cancelled; and its full refund through Paylov: requested, retrying, done or failed.
+                // Null for every other provider
+                'confirmation' => $payment->provider === 'paylov' && is_string($payment->payload['paylov']['state'] ?? null) ? $payment->payload['paylov']['state'] : null,
+                'provider_refund' => $payment->provider === 'paylov' && is_string($payment->payload['paylov']['refund']['status'] ?? null) ? $payment->payload['paylov']['refund']['status'] : null,
+                // Owner decision 4: who gives this payment's money back when a refund of it is recorded
+                'refund_by' => StoreOwnRefund::refundRecorded($payment) && StoreOwnRefund::isStores($order, $payment) ? StoreOwnRefund::REFUND_BY : null,
+                // Review finding 5: that refund is done (the provider's cancel arrived, or marked by hand); null: none
+                'refund_returned' => StoreOwnRefund::refundRecorded($payment) && StoreOwnRefund::isStores($order, $payment) ? StoreOwnRefund::returned($payment) : null,
+                // Marked done by hand by a platform member ("Ovqatxona pulni qaytardi"), never the provider's confirmation
+                'refunded_manually' => is_numeric($payment->payload[StoreOwnRefund::MANUAL_BY] ?? null) ? [
+                    'by' => self::actor(\App\Models\User::query()->find((int) $payment->payload[StoreOwnRefund::MANUAL_BY])),
+                    'at' => is_string($payment->payload[StoreOwnRefund::MANUAL_AT] ?? null) ? $payment->payload[StoreOwnRefund::MANUAL_AT] : null,
+                ] : null,
                 'created_at' => $payment->created_at?->toIso8601String(),
             ])->all(),
+            // Wave P: provider refunds on the store's own cashbox waiting for (or given) a manager's decision
+            // (StoreRefundReview): the latest one (null when none) and the whole history, the latest first
+            'store_refund_review' => $storeRefundReviews[0] ?? null,
+            'store_refund_reviews' => $storeRefundReviews,
+            // Owner decision 4: `store_own_account` once a refund of money paid into the store's own account was
+            // recorded (the store gives it back from there, RIZQIM holds none of it), else null
+            'refund_by' => StoreOwnRefund::of($order, $order->payments),
+            // Review finding 5: whether that refund is done (every such payment seen back: "Ovqatxona o'z hisobidan
+            // qaytardi"); null when there is none
+            'refund_returned' => StoreOwnRefund::returnedOf($order, $order->payments),
             'refunds' => [
                 'paid' => $balance['paid']->toString(),
                 'refunded' => $balance['refunded']->toString(),
@@ -270,11 +297,18 @@ class AdminOrderPresenter
                     ? collect(CancelReason::staffOptionsFor($order->order_type, $order->status))->map(fn (string $label, string $value) => ['value' => $value, 'label' => $label])->values()->all()
                     : [],
                 'transitions' => array_map(fn ($status) => ['status' => $status->value, 'label' => $status->label()], OrderInterventionService::fixableTo($order)),
+                'can_decide_store_refund' => $can(AdminPermission::ORDERS_REFUND_APPROVE) && $order->store_refund_review_at !== null,
+                // Approving needs a member other than the one who proposed it (four eyes); dismissing does not
+                'can_approve_store_refund' => $can(AdminPermission::ORDERS_REFUND_APPROVE) && $order->store_refund_review_at !== null
+                    && ($storeRefundReviews[0]['proposed_by'] ?? null) !== (int) $viewer->id,
                 'message_store' => $can(AdminPermission::ORDERS_INTERVENE),
                 'message_customer' => $can(AdminPermission::ORDERS_INTERVENE) && $order->user?->telegram_id !== null,
                 'can_request_refund' => $can(AdminPermission::ORDERS_REFUND_REQUEST) && $this->refunds->canRequest($order)
                     && $balance['refundable']->isPositive() && !$base['refund_pending'],
                 'can_approve_refund' => $can(AdminPermission::ORDERS_REFUND_APPROVE),
+                // Review finding 5: "Ovqatxona pulni qaytardi" (POST /admin/orders/{uuid}/store-own-refund/returned)
+                'can_mark_store_refunded' => $can(AdminPermission::ORDERS_REFUND_APPROVE)
+                    && StoreOwnRefund::markable($order, $order->payments)['reason'] === null,
             ],
         ]);
     }
@@ -299,9 +333,32 @@ class AdminOrderPresenter
             'decided_at' => $request->decided_at?->toIso8601String(),
             'decision_note' => $request->decision_note,
             'execution' => $request->execution,
+            // Owner decision 4: the store gives the money back from its own account (store_own_account) or null
+            'refund_by' => $this->refundByOf($request),
             'mine' => (int) $request->requested_by === (int) $viewer->id,
             'can_decide' => $this->refunds->canDecide($request, $viewer),
         ];
+    }
+
+    /**
+     * Owner decision 4: an approved request says it (execution.refund_by, recorded at approval); one not decided yet is
+     * the store's to pay back when the order's money still paid is in the store's own account.
+     */
+    private function refundByOf(OrderRefundRequest $request): ?string
+    {
+        if ($request->status === OrderRefundRequest::APPROVED) {
+            return is_string($request->execution['refund_by'] ?? null) ? $request->execution['refund_by'] : null;
+        }
+        if ($request->status !== OrderRefundRequest::PENDING) {
+            return null;
+        }
+        $order = Order::query()->whereKey($request->order_id)->first(['id', 'store_id', 'payment_owner']);
+        if ($order === null) {
+            return null;
+        }
+
+        return StoreOwnRefund::wouldBe($order, Payment::query()->where('order_id', $order->id)->get(['id', 'provider', 'provider_transaction_id', 'status', 'payload']))
+            ? StoreOwnRefund::REFUND_BY : null;
     }
 
     /**
@@ -316,8 +373,11 @@ class AdminOrderPresenter
         return [
             'id' => (int) $user->id,
             'name' => (string) $user->name,
-            'role' => $user->platform_role?->label() ?? $user->role->labelUz(),
-            'team' => $user->platform_role !== null,
+            // Wave P: every role of a team member (a narrow select without platform_roles shows the primary one)
+            'role' => $user->isPlatformStaff()
+                ? implode(', ', array_map(fn (\App\Enums\PlatformRole $role) => $role->label(), $user->platformRoles()))
+                : $user->role->labelUz(),
+            'team' => $user->isPlatformStaff(),
         ];
     }
 
@@ -336,6 +396,51 @@ class AdminOrderPresenter
         return RefundRequestService::balanceOf($order->payments, $approved)['refundable']->isPositive();
     }
 
+    /**
+     * Wave P: every provider refund held by StoreRefundReview on this order's payments (pending, approved or dismissed),
+     * the latest first; the card shows the latest as `store_refund_review` and all of them as `store_refund_reviews`, so
+     * an earlier decision is never hidden by a later one. Ids and codes only: never a key or the provider's payload.
+     * A pending one with `proposed_by` set waits for a second member's approval (four eyes).
+     *
+     * Review (Paylov): `reported_amount` / `paylov_amount` — what the cancel webhook and Paylov's read-back said went
+     * back (so'm, null when not said), `amount_mismatch` — either is not the payment's amount, `reported_before_delivery`
+     * — the cancel was first reported while the order was still in progress (applied once Paylov answered).
+     *
+     * @return list<array{status: string, provider: string|null, payment_uuid: string, amount: string, reason_code: int|null, reported_at: string|null, proposed_by: int|null, proposed_at: string|null, proposal_note: string|null, decided_at: string|null, decided_by: int|null, note: string|null, reported_amount: string|null, paylov_amount: string|null, amount_mismatch: bool, reported_before_delivery: bool}>
+     */
+    private function storeRefundReviews(Order $order): array
+    {
+        $string = fn (array $review, string $key): ?string => is_string($review[$key] ?? null) ? $review[$key] : null;
+        $int = fn (array $review, string $key): ?int => is_numeric($review[$key] ?? null) ? (int) $review[$key] : null;
+
+        return $order->payments->sortByDesc('id')
+            ->filter(fn (Payment $payment) => StoreRefundReview::of($payment) !== null)
+            ->map(function (Payment $payment) use ($string, $int) {
+                $review = StoreRefundReview::of($payment) ?? [];
+
+                return [
+                    'status' => (string) ($review['status'] ?? ''),
+                    'provider' => $string($review, 'provider'),
+                    'payment_uuid' => (string) $payment->uuid,
+                    'amount' => (string) $payment->amount,
+                    'reason_code' => $int($review, 'reason'),
+                    'reported_at' => $string($review, 'reported_at'),
+                    'proposed_by' => $int($review, 'proposed_by'),
+                    'proposed_at' => $string($review, 'proposed_at'),
+                    'proposal_note' => $string($review, 'proposal_note'),
+                    'decided_at' => $string($review, 'decided_at'),
+                    'decided_by' => $int($review, 'decided_by'),
+                    'note' => $string($review, 'note'),
+                    'reported_amount' => is_int($review['reported_amount_tiyin'] ?? null) ? \App\Support\Money::fromTiyin($review['reported_amount_tiyin'])->toString() : null,
+                    'paylov_amount' => is_int($review['paylov_amount_tiyin'] ?? null) ? \App\Support\Money::fromTiyin($review['paylov_amount_tiyin'])->toString() : null,
+                    'amount_mismatch' => ($review['amount_mismatch'] ?? false) === true,
+                    'reported_before_delivery' => ($review['reported_before_delivery'] ?? false) === true,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
     private static function mayOweRefund(Order $order): bool
     {
         return $order->status->isCancellation() || $order->status->value === 'refunded';
@@ -349,7 +454,7 @@ class AdminOrderPresenter
     private function audit(Order $order): array
     {
         return AuditLog::query()
-            ->with('user:id,name,role,platform_role')
+            ->with('user:id,name,role,platform_role,platform_roles')
             ->where('model_type', $order->getMorphClass())
             ->where('model_id', $order->id)
             ->orderByDesc('id')

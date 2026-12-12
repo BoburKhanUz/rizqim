@@ -1,4 +1,8 @@
-FROM composer:2 AS vendor
+# composer:2 follows the newest PHP (8.6 on 20.11.2026, no mbstring), so the vendor stage runs the same PHP as the
+# runtime image and only borrows the composer binary.
+FROM php:8.3-cli-alpine AS vendor
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+RUN apk add --no-cache git unzip
 WORKDIR /app
 COPY composer.json composer.lock ./
 RUN composer install \
@@ -66,8 +70,8 @@ WORKDIR /var/www/html
 COPY --from=vendor /app ./
 
 COPY docker/nginx.conf /etc/nginx/http.d/default.conf
-# PHP-FPM pools critical / market / default (docker/php-fpm.conf) replace the base image's single www pool (www.conf,
-# docker.conf and zz-docker.conf all configure it). pools.sh sets their sizes and nginx's market limits from the
+# PHP-FPM pools critical / market / default / analytics (docker/php-fpm.conf) replace the base image's single www pool
+# (www.conf, docker.conf and zz-docker.conf all configure it). pools.sh sets their sizes and nginx's market and analytics limits from the
 # environment at start (supervisord.conf); the includes rendered here with the defaults keep `nginx -t` valid.
 COPY docker/php-fpm.conf /usr/local/etc/php-fpm.d/rizqim.conf
 COPY docker/pools.sh /usr/local/bin/rizqim-pools

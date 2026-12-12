@@ -16,9 +16,11 @@ import '../../shell/limited_mode.dart';
 import '../../shell/pos_scope.dart';
 import '../../shell/routes.dart';
 import '../../shell/unpair_dialog.dart';
+import '../../shell/update_notice.dart';
 import '../billing/cashier_ui.dart';
 import 'cashier_prefs.dart';
 import 'printer_discovery_page.dart';
+import 'zaxira_card.dart';
 
 /// Sozlamalar (13-ekran 17; P3-31: menejerga "Sinxronlash xatolari"): bootstrap'dagi printerlar (holati, sinov chop etish, xato ishlarni qayta yuborish; shu
 /// qurilmada qog'oz eni va "matnni rasm sifatida"), yangi onlayn buyurtma ovozi, qurilma ma'lumoti va terminalni uzish.
@@ -125,6 +127,8 @@ class _SettingsPageState extends State<SettingsPage> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: <Widget>[
+          // M5 S5: a quiet line when a newer version exists
+          UpdateSettingsLine(services: scope.services),
           // P3-31: offline operations the server rejected or applied with a difference (managers settle them)
           if (scope.data.offline != null &&
               scope.session.can('orders.cancel')) ...<Widget>[
@@ -186,6 +190,8 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
           const SizedBox(height: 16),
+          // M5 S4: the backup folder and "Navbatni faylga saqlash" (hidden unless the server takes such files)
+          ZaxiraCard(services: scope.services),
           _device(c, scope, boot),
           const SizedBox(height: 16),
           // P6 stage B: the local bridge (hub state, devices, the manual IP/QR)

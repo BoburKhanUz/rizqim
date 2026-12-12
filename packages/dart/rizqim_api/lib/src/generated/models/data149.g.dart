@@ -7,31 +7,43 @@ part of 'data149.dart';
 // **************************************************************************
 
 Data149 _$Data149FromJson(Map<String, dynamic> json) => Data149(
-  branchId: (json['branch_id'] as num).toInt(),
-  profile: json['profile'] as String,
-  profileLabel: json['profile_label'] as String,
-  mode: json['mode'] as String,
-  firstScreen: json['first_screen'] as String,
-  modules: (json['modules'] as List<dynamic>).map((e) => e as String).toList(),
-  locks: Locks.fromJson(json['locks'] as Map<String, dynamic>),
-  moduleRows: (json['module_rows'] as List<dynamic>)
-      .map((e) => ModuleRows.fromJson(e as Map<String, dynamic>))
+  from: json['from'] as String,
+  to: json['to'] as String,
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  events: (json['events'] as num).toInt(),
+  cancelled: (json['cancelled'] as num).toInt(),
+  byStatus: (json['by_status'] as List<dynamic>)
+      .map((e) => ByStatus.fromJson(e as Map<String, dynamic>))
       .toList(),
-  profiles: (json['profiles'] as List<dynamic>)
-      .map((e) => Profiles.fromJson(e as Map<String, dynamic>))
+  guests: (json['guests'] as num).toInt(),
+  total: json['total'] as String,
+  received: json['received'] as String,
+  paid: json['paid'] as String,
+  outstanding: json['outstanding'] as String,
+  overdue: Overdue.fromJson(json['overdue'] as Map<String, dynamic>),
+  retained: json['retained'] as String,
+  refunded: json['refunded'] as String,
+  transferPending: json['transfer_pending'] as String,
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows.fromJson(e as Map<String, dynamic>))
       .toList(),
-  template: Template.fromJson(json['template'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data149ToJson(Data149 instance) => <String, dynamic>{
+  'from': instance.from,
+  'to': instance.to,
   'branch_id': instance.branchId,
-  'profile': instance.profile,
-  'profile_label': instance.profileLabel,
-  'mode': instance.mode,
-  'first_screen': instance.firstScreen,
-  'modules': instance.modules,
-  'locks': instance.locks,
-  'module_rows': instance.moduleRows,
-  'profiles': instance.profiles,
-  'template': instance.template,
+  'events': instance.events,
+  'cancelled': instance.cancelled,
+  'by_status': instance.byStatus,
+  'guests': instance.guests,
+  'total': instance.total,
+  'received': instance.received,
+  'paid': instance.paid,
+  'outstanding': instance.outstanding,
+  'overdue': instance.overdue,
+  'retained': instance.retained,
+  'refunded': instance.refunded,
+  'transfer_pending': instance.transferPending,
+  'rows': instance.rows,
 };

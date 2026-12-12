@@ -24,6 +24,8 @@ Route::post('/auth/phone/verify', [PhoneLoginController::class, 'verify'])->midd
 // P1-36: a phone holding several staff accounts (two stores): finish the sign-in with the chosen one
 Route::post('/auth/phone/select-account', [PhoneLoginController::class, 'selectAccount'])->middleware('throttle:otp-verify');
 Route::post('/devices/pair', [TerminalController::class, 'pair'])->middleware('throttle:device-pair');
+// Wave M5 S5-a: the public manifest of POS app releases (pos.rizqim.uz reads it): no auth, cached, throttled per address
+Route::get('/pos/releases', [\App\Http\Controllers\Api\V1\Device\PosReleaseManifestController::class, 'index'])->middleware('throttle:pos-releases');
 
 // A signed-in user (Mini App, apps, staff PIN session)
 Route::middleware(['auth:sanctum', 'staff.store', 'throttle:api'])->group(function () {
@@ -73,4 +75,7 @@ Route::middleware(['auth:device', 'tenant', 'throttle:terminal'])->group(functio
     Route::delete('/devices/{uuid}/staff-session', [TerminalController::class, 'endStaffSession'])->whereUuid('uuid');
     // [P2-33] the terminal unpairs itself (the KDS calls it before forgetting its pairing)
     Route::delete('/terminal', [TerminalController::class, 'destroy'])->middleware('throttle:6,1');
+    // [M5 S3] the till's offline queue signing key: issued or rotated; the key is in this answer only, so no
+    // Idempotency-Key replay store here
+    Route::post('/terminal/sync-key', [TerminalController::class, 'syncKey'])->middleware('throttle:6,1');
 });

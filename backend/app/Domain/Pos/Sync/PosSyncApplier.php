@@ -4,6 +4,7 @@ namespace App\Domain\Pos\Sync;
 
 use App\Domain\Fiscal\FiscalException;
 use App\Domain\Pos\Accounts\PosOwnerAlerts;
+use App\Domain\Pos\Billing\BillableOrder;
 use App\Domain\Pos\Billing\BillFiscalizer;
 use App\Domain\Pos\Billing\BillService;
 use App\Domain\Pos\Billing\BillStatus;
@@ -13,7 +14,9 @@ use App\Domain\Pos\Billing\PosActionException;
 use App\Domain\Pos\Kitchen\KitchenAssembly;
 use App\Domain\Pos\Lan\BranchLan;
 use App\Domain\Pos\Contracts\PosTender;
+use App\Domain\Pos\Orders\PosChargesCalculator;
 use App\Domain\Pos\Orders\PosLineBuilder;
+use App\Domain\Pos\Orders\PosOrderAlerts;
 use App\Domain\Pos\Orders\PosOrderException;
 use App\Domain\Pos\Orders\PosOrderService;
 use App\Domain\Pos\Shifts\BusinessDay;
@@ -65,13 +68,27 @@ use Throwable;
  *    flagged instead, the guests were served);
  *  - money: recorded whatever happened; on a cancelled order the order is flagged `refund_needed`, on a bill it can
  *    no longer go to `payment_unallocated`; a bill paid less or more than the server's total is a conflict
- *    (`underpaid`, `overpaid`).
+ *    (`underpaid`, `overpaid`). Wave M5 S1: a payment whose staff check fails (PIN session older than 36 h, the
+ *    permission gone, an unknown staff id) settles its bill all the same when the bill is open (else it is recorded
+ *    unallocated) and is flagged `staff_unverified`; the money is that person's only when they work on this till and
+ *    signed in on it at least once (attributable()), the audit's actor is the device. The `order.close` of an order
+ *    such a payment paid in full is applied too; any other operation failing that check is rejected.
  *
  * P6 local bridge (docs/POS_SPEC.md §5.5): an operation the branch's hub relayed for another terminal of the branch
  * (`origin_device`: a waiter's phone, a KDS) is applied as that terminal's (the staff member signed in there, the
  * order's device), only when the sender is the branch's hub (BranchLan::acceptsRelayFrom), the origin is an active
  * terminal of the same branch and the type is relayable (never money, a bill or closing); otherwise it is rejected
  * (`relay_not_hub`, `origin_unknown`, `origin_wrong_branch`, `origin_revoked`, `relay_not_allowed`).
+ *
+ * Wave M5 S2 (docs/scale/M5_DESIGN.md §3): `order.discount`, a discount given at the till without internet, goes
+ * through PosOrderService::discount with every online rule and no manager's approval (discount()). Refused: rejected
+ * `discount_not_allowed` (the rule's own reason in `cause`); the bill and the payment that follow are taken as ever
+ * (the bill at the full price, the order `underpaid` by the refused discount). Owner decision of 20.11.2026: through
+ * sync everyone, a manager too, gives at most the branch's cashier limit (`offline_limit`), only with a PIN sign-in on
+ * the till within 36 h before the server received the operation, never as a PIN-less "continued" staff member.
+ *
+ * A blocked user (users.blocked_at) does nothing through sync (`staff_invalid`); money they took is recorded as any
+ * payment whose staff check failed (`staff_unverified`).
  */
 final class PosSyncApplier
 {
@@ -101,7 +118,7 @@ final class PosSyncApplier
     ) {}
 
     /**
-     * @param  array{op_id: string, seq: int, type: string, occurred_at?: ?string, staff_id?: ?int, payload?: array<string, mixed>, origin_device?: ?string}  $op
+     * @param  array{op_id: string, seq: int, type: string, occurred_at?: ?string, staff_id?: ?int, payload?: array<string, mixed>, origin_device?: ?string, sig_status?: ?string, mac?: ?string, signature_verdict?: ?SignatureVerdict, invalid?: ?string, suspect?: array{reason: string, message: string}|null}  $op  `suspect` (wave M5 S4, PosSyncImport): applied and a conflict for that reason, a concession refused, a payment recorded (suspected()). `signature_verdict` (wave M5 S3-d): what the store's signature mode does with it (SignaturePolicy; absent: applied as before). `invalid`: a signed line whose text does not hold a usable operation (PosSyncController): recorded rejected `invalid_payload` with this message, never applied
      */
     public function apply(Device $device, array $op, ?int $clockSkew): PosSyncOperation
     {
@@ -126,17 +143,73 @@ final class PosSyncApplier
             'clock_skew_seconds' => $clockSkew,
             'received_at' => $received,
             'client_ref' => $this->clientRef($type, $payload),
+            // Wave M5 S3: what the signature was worth (PosSyncService, SyncChain), kept on the row whatever becomes of it
+            'sig_status' => $op['sig_status'] ?? null,
+            'mac' => $op['mac'] ?? null,
         ];
 
         $origin = isset($op['origin_device']) ? strtolower($op['origin_device']) : null;
+        // Wave M5 S3-d (SignaturePolicy, the store enforces signatures): what is done with an unsigned or badly signed one
+        $verdict = $op['signature_verdict'] ?? null;
+        $sigStatus = SyncSignatureStatus::tryFrom((string) ($op['sig_status'] ?? '')) ?? SyncSignatureStatus::MISSING;
+        // Wave M5 S4 (PosSyncImport): an operation of a rescue file that needs the manager's eye (made after its till
+        // was disconnected, older than the history the server keeps): applied and a conflict for that reason, a
+        // concession refused, a payment recorded — what enforce mode does with an unverified one (SignaturePolicy)
+        $suspect = is_array($op['suspect'] ?? null) ? $op['suspect'] : null;
         try {
             if ($type === null) {
                 throw new PosSyncException('type_unknown', "Amal turi noma'lum: ilovani yangilang.");
             }
+            if (is_string($op['invalid'] ?? null)) {
+                // A signed journal line that no longer holds a whole operation: kept for the manager, never applied,
+                // and never a reason to refuse the batch it came in
+                throw new PosSyncException('invalid_payload', $op['invalid']);
+            }
+            if ($verdict === SignatureVerdict::REJECT) {
+                // ...a concession (SignaturePolicy::CONCESSIONS): never applied, for the manager to look at. What the
+                // sale is built of is applied below whatever its signature and flagged afterwards (PosSyncService)
+                throw new PosSyncException(SignaturePolicy::REASON_INVALID, SignaturePolicy::message($sigStatus) . ' Amal qo\'llanmadi.');
+            }
             // P6: a relayed operation is the origin terminal's (who signed in there, the order's device)
             $acting = $this->origin($device, $origin, $type, $happenedAt);
             $base['origin_device_id'] = (int) $acting->id !== (int) $device->id ? (int) $acting->id : null;
-            $staff = $this->staff($acting, $base['staff_id'], $type, $happenedAt);
+            if ($verdict === SignatureVerdict::PAYMENT_UNVERIFIED && $type->isMoney()) {
+                // ...money: never dropped. Nothing the operation says is proven, the staff member neither: recorded
+                // the way of a payment whose staff check failed, flagged `payment_unverified`
+                return $this->staffUnverified($acting, $type, $payload, $happenedAt, $clamped, $base, new PosSyncException('signature_' . $sigStatus->value, SignaturePolicy::message($sigStatus)), $sigStatus);
+            }
+            if ($suspect !== null && $type->isMoney()) {
+                // Wave M5 S4 (PosSyncImport, `suspect`): money is never dropped: a payment goes the way of one whose
+                // staff check failed (onto its bill when it is open, else unallocated), flagged, as the device it
+                // is the operation of
+                return $this->staffUnverified($acting, $type, $payload, $happenedAt, $clamped, $base, new PosSyncException($suspect['reason'], $suspect['message']));
+            }
+            if ($suspect !== null && in_array($type, SignaturePolicy::CONCESSIONS, true)) {
+                // ...a concession is refused, as enforce mode refuses an unverified one
+                throw new PosSyncException($suspect['reason'], $suspect['message'] . " Amal qo'llanmadi.");
+            }
+            try {
+                $staff = $this->staff($acting, $base['staff_id'], $type, $happenedAt);
+            } catch (PosSyncException $e) {
+                if ($type->isMoney()) {
+                    // Wave M5 S1: money taken is never rejected, whoever took it: recorded, flagged `staff_unverified`
+                    return $this->staffUnverified($acting, $type, $payload, $happenedAt, $clamped, $base, $e);
+                }
+                // ...and the close of an order such a payment paid in full follows it (anything else: rejected)
+                $closed = $type === PosSyncOperationType::ORDER_CLOSE ? $this->closeUnverified($acting, $payload, $base, $e, $suspect) : null;
+                if ($closed === null) {
+                    throw $e;
+                }
+
+                return $closed;
+            }
+            if ($type->isMoney() && ContinuedStaff::pastWindow($payload)) {
+                // Owner decision Q1 (21.11.2026, option 2): money taken by a staff member resumed without a PIN after
+                // the 12 h since their PIN login (`staff_window_over`) passed the staff check above, but is the
+                // manager's to confirm: recorded the way of a payment whose staff check failed (onto its open bill,
+                // else unallocated), a `staff_unverified` conflict. The mark only narrows: never rejected or dropped
+                return $this->staffUnverified($acting, $type, $payload, $happenedAt, $clamped, $base, new PosSyncException(ContinuedStaff::WINDOW_OVER, "PIN'siz davom etilgan, PIN bilan kirilganiga 12 soatdan oshgan."));
+            }
         } catch (PosSyncException $e) {
             // Wave M4 T-1: the row links only a user of this store (the error list shows the linked user's name); an id
             // of anybody else stays only in what the till sent
@@ -144,8 +217,15 @@ final class PosSyncApplier
                 $base['staff_id'] = null;
             }
 
-            // Nobody to attribute it to (or an unknown type, or a relay the server does not take): never applied,
-            // money included
+            if ($type === PosSyncOperationType::ORDER_DISCOUNT && (in_array($e->reason, ['permission_denied', 'staff_invalid', 'staff_not_signed_in', SignaturePolicy::REASON_INVALID], true) || ($suspect !== null && $e->reason === $suspect['reason']))) {
+                // Wave M5 S2: the right to discount was taken away during the outage, the person was blocked or
+                // their PIN sign-in on this till is too old (S3-d: or the store enforces signatures and this one's
+                // is missing or wrong: refused like any other discount, the cause `signature_invalid`)
+                return $this->discountRefused($device, $base, $e->reason, $e->getMessage());
+            }
+
+            // Nobody to attribute it to (or an unknown type, or a relay the server does not take): never applied
+            // (a payment whose staff check failed was recorded above: staffUnverified())
             return $this->rejected($base, $e->reason, $e->getMessage(), $origin !== null ? ['origin_device' => $origin] : null);
         }
 
@@ -158,9 +238,20 @@ final class PosSyncApplier
 
         $bills = [];
         try {
-            return DB::transaction(function () use ($acting, $type, $staff, $keyed, $happenedAt, $clamped, $base, &$bills) {
-                $outcome = $this->run($acting, $type, $staff, $keyed, $happenedAt);
+            return DB::transaction(function () use ($acting, $type, $staff, $keyed, $happenedAt, $clamped, $base, $suspect, &$bills) {
+                $outcome = $this->run($acting, $type, $staff, $keyed, $happenedAt, $base);
                 $bills = $outcome['bills'] ?? [];
+                // Wave M5 S6-a: queued by a staff member who went on without a PIN: "PIN'siz davom etilgan" on the
+                // order (informational; the staff check above did not change)
+                $continued = ($outcome['order'] ?? null) instanceof Order
+                    ? ContinuedStaff::flag($outcome['order'], $keyed, (int) $staff->id, $outcome['new_payments'] ?? [])
+                    : null;
+                if ($continued !== null) {
+                    $outcome['flags'] = [...($outcome['flags'] ?? []), $continued];
+                }
+                if ($suspect !== null) {
+                    $outcome = self::suspected($outcome, $suspect);
+                }
                 if ($clamped !== null) {
                     $outcome['flags'] = [...($outcome['flags'] ?? []), $clamped];
                     $outcome['result']['flags'] = [...($outcome['result']['flags'] ?? []), $clamped];
@@ -170,6 +261,10 @@ final class PosSyncApplier
             });
         } catch (PosSyncException|PosOrderException|PosActionException|ValidationException|FiscalException|\App\Domain\Pos\Booking\BookingException|\App\Domain\Pos\Accounts\CustomerAccountException|OrderTransitionException $e) {
             [$reason, $message] = $this->describe($e);
+
+            if ($type === PosSyncOperationType::ORDER_DISCOUNT) {
+                return $this->discountRefused($device, $base, $reason, $message);
+            }
 
             // Money taken is never rejected: it is recorded on the order as it is now
             return $type->isMoney()
@@ -184,6 +279,9 @@ final class PosSyncApplier
             }
             report($e);
             $message = "Amal ma'lumotlari serverda qo'llanmadi (noto'g'ri yoki juda katta qiymat).";
+            if ($type === PosSyncOperationType::ORDER_DISCOUNT) {
+                return $this->discountRefused($device, $base, 'invalid_payload', $message);
+            }
 
             return $type->isMoney()
                 ? $this->unallocatedOrRejected($device, $staff, $payload, $happenedAt, $base, 'invalid_payload', $message)
@@ -198,16 +296,39 @@ final class PosSyncApplier
     }
 
     /**
+     * Wave M5 S4: what a `suspect` operation of a rescue file that went through became: a conflict for that reason
+     * (one that is a conflict for its own reason keeps it), the reason among its flags either way.
+     *
+     * @param  array<string, mixed>  $outcome
+     * @param  array{reason: string, message: string}  $suspect
+     * @return array<string, mixed>
+     */
+    private static function suspected(array $outcome, array $suspect): array
+    {
+        $flag = ['flag' => $suspect['reason'], 'message' => $suspect['message']];
+        $outcome['flags'] = [...($outcome['flags'] ?? []), $flag];
+        $outcome['result'] = ['flags' => [...($outcome['result']['flags'] ?? []), $flag]] + ($outcome['result'] ?? []);
+        if (($outcome['status'] ?? PosSyncStatus::APPLIED) === PosSyncStatus::APPLIED) {
+            $outcome['status'] = PosSyncStatus::CONFLICT;
+            $outcome['reason'] = $suspect['reason'];
+            $outcome['error'] = $suspect['message'] . " Amal qo'llandi, menejer tekshirsin.";
+        }
+
+        return $outcome;
+    }
+
+    /**
      * Money that cannot go through its bill: recorded unallocated (unallocated()); when even that fails on the
      * operation's own content, rejected for the manager with the tenders as sent.
      *
      * @param  array<string, mixed>  $payload
      * @param  array<string, mixed>  $base
+     * @param  array{claimed_staff_id: int|null, sig_status?: string}|null  $unverified  the staff check failed (staffUnverified())
      */
-    private function unallocatedOrRejected(Device $device, User $staff, array $payload, ?Carbon $happenedAt, array $base, string $reason, string $message): PosSyncOperation
+    private function unallocatedOrRejected(Device $device, ?User $staff, array $payload, ?Carbon $happenedAt, array $base, string $reason, string $message, ?array $unverified = null): PosSyncOperation
     {
         try {
-            return $this->unallocated($device, $staff, $payload, $happenedAt, $base, $reason, $message);
+            return $this->unallocated($device, $staff, $payload, $happenedAt, $base, $reason, $message, $unverified);
         } catch (Throwable $e) {
             if (TransientDatabaseError::is($e)) {
                 throw $e;
@@ -221,6 +342,202 @@ final class PosSyncApplier
                 'result' => ['tenders' => $payload['tenders'] ?? []],
             ]);
         }
+    }
+
+    /**
+     * Wave M5 S1 (docs/scale/M5_DESIGN.md §2): a payment whose staff check failed (the PIN session started more than
+     * 36 h before it, the permission was taken away meanwhile, the staff id is nobody of this till) is money in the
+     * drawer all the same:
+     *  - the server took this very request online already (its Idempotency-Key): a replay, nothing new is recorded;
+     *  - the bill is open: it is settled through the normal payment path (PaymentService), so the bill is paid, the
+     *    order closes, the shift closes over it and nobody pays it a second time;
+     *  - there is no open bill to put it on (the order cancelled or closed, the bill paid, void or unknown, the shift
+     *    closed, the payment refused): recorded unallocated (unallocated()).
+     * Flagged `staff_unverified` for the manager and audited either way. The staff id is only a claim: the money is
+     * that person's only when they are attributable(); the audit's actor is the device, the claim is in its payload.
+     *
+     * Wave M5 S3-d: `$signature` — the store enforces signatures and this payment came unsigned or badly signed
+     * (SignaturePolicy): the same way exactly, the flag and the conflict's reason being `payment_unverified`, the
+     * audit `pos.offline_payment_unverified` with what the signature was worth.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, mixed>|null  $clamped
+     * @param  array<string, mixed>  $base
+     */
+    private function staffUnverified(Device $device, PosSyncOperationType $type, array $payload, ?Carbon $happenedAt, ?array $clamped, array $base, PosSyncException $e, ?SyncSignatureStatus $signature = null): PosSyncOperation
+    {
+        $claimed = $base['staff_id'];
+        $attributed = $this->attributable($device, $claimed);
+        // The row links (and "Sinxronlash xatolari" names) only a person who passes that check; so does the message
+        $base['staff_id'] = $attributed?->id;
+        $message = $signature !== null || $attributed !== null || $e->reason === 'staff_invalid' ? $e->getMessage() : "Amalda ko'rsatilgan xodim bu kassada PIN bilan kirmagan.";
+        $unverified = ['claimed_staff_id' => $claimed] + ($signature !== null ? ['sig_status' => $signature->value] : []);
+        $flag = $signature !== null ? SignaturePolicy::REASON_PAYMENT : 'staff_unverified';
+
+        $replayed = $claimed !== null && User::where('store_id', $device->store_id)->whereKey($claimed)->exists()
+            ? $this->replayed($type, $claimed, $payload)
+            : null;
+        if ($replayed !== null) {
+            try {
+                $order = $this->posOrder($device, $payload);
+
+                // (`staff_unverified`: why the check failed, so the close that follows is taken too — closeUnverified())
+                return $this->record($base, $this->finish($order, [], $payload, ['replayed' => true, $flag => $e->reason] + $replayed));
+            } catch (PosSyncException) {
+                // No such order here: recorded below as any other payment
+            }
+        }
+
+        $bills = [];
+        try {
+            return DB::transaction(function () use ($device, $attributed, $payload, $happenedAt, $clamped, $base, $e, $message, $unverified, $flag, $signature, &$bills) {
+                // PaymentService needs a person for the shift and the drawer's count: the shift's opener stands in
+                $shift = $this->openShiftOf($device, $payload['shift_uuid'] ?? null);
+                $standIn = $attributed ?? ($shift !== null ? User::find($shift->opened_by) : null);
+                if ($standIn === null) {
+                    throw new PosSyncException('shift_not_open', "Ochiq smena yo'q.");
+                }
+
+                $before = Payment::where('order_id', $this->posOrder($device, $payload)->id)->pluck('id')->all();
+                $outcome = $this->pay($device, $standIn, $payload, $happenedAt, true, $attributed);
+                $bills = $outcome['bills'] ?? [];
+                /** @var Order $order */
+                $order = $outcome['order'];
+                $created = Payment::where('order_id', $order->id)->whereNotIn('id', $before)->orderBy('id')->get();
+                $amount = Money::sum(...$created->pluck('amount')->all())->toString();
+
+                $flags = [
+                    ['flag' => $flag, 'amount' => $amount, 'reason' => $e->reason, 'message' => $message],
+                    ...($outcome['flags'] ?? []),
+                    ...($clamped !== null ? [$clamped] : []),
+                ];
+                // Wave M5 S6-a: a marked payment that failed the staff check is still "PIN'siz davom etilgan" in the
+                // X/Z report (refunded ones stay counted as for any other: ContinuedStaff::ofShift)
+                $continued = ContinuedStaff::flag($order, $payload, $attributed?->id, $created->pluck('uuid')->all());
+                if ($continued !== null) {
+                    $flags[] = $continued;
+                }
+                $this->audit->record($signature !== null ? 'pos.offline_payment_unverified' : 'pos.offline_payment_staff_unverified', $order, [], [], $unverified + [
+                    'amount' => $amount,
+                    'reason' => $e->reason,
+                    'payments' => $created->pluck('uuid')->all(),
+                    'bill' => $outcome['result']['bill_uuid'] ?? null,
+                ], ['actor' => null, 'device' => $device]);
+
+                return $this->record($base, [
+                    'status' => PosSyncStatus::CONFLICT,
+                    'reason' => $flag,
+                    'error' => $signature !== null
+                        ? "To'lov ({$amount} so'm) imzo tekshiruvidan o'tmadi: {$message} Pul schyotga yozildi: menejer tekshirsin."
+                        : "To'lov ({$amount} so'm) xodim tekshiruvidan o'tmadi: {$message} Pul schyotga yozildi: menejer tekshirsin.",
+                    'result' => ['flags' => $flags] + $outcome['result'],
+                    'order' => $order,
+                    'flags' => $flags,
+                ]);
+            });
+        } catch (PosSyncException|PosOrderException|PosActionException|ValidationException|FiscalException|OrderTransitionException) {
+            // No open bill to put it on: the money is recorded on the order as it is now
+            $bills = [];
+
+            return $this->unallocatedOrRejected($device, $attributed, $payload, $happenedAt, $base, $e->reason, $message, $unverified);
+        } catch (Throwable $failure) {
+            if (TransientDatabaseError::is($failure)) {
+                throw $failure;
+            }
+            report($failure);
+            $bills = [];
+
+            return $this->unallocatedOrRejected($device, $attributed, $payload, $happenedAt, $base, $e->reason, $message, $unverified);
+        } finally {
+            foreach ($bills as $bill) {
+                $this->fiscalizer->issue($bill);
+            }
+        }
+    }
+
+    /**
+     * Wave M5 S1: `order.close` whose staff check failed. The till queues it right after the payment; when this till's
+     * `staff_unverified` payment (or its replay) left the order paid in full, the close is applied (flagged and audited, the device as the
+     * actor) instead of being rejected for the same check and left blocking the shift. Null: not that case (rejected
+     * as any other operation).
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, mixed>  $base
+     * @param  array{reason: string, message: string}|null  $suspect  wave M5 S4: a rescue file's operation for the manager (suspected())
+     */
+    private function closeUnverified(Device $device, array $payload, array $base, PosSyncException $e, ?array $suspect = null): ?PosSyncOperation
+    {
+        try {
+            $order = $this->posOrder($device, $payload);
+        } catch (PosSyncException) {
+            return null;
+        }
+        $paidUnverified = PosSyncOperation::where('device_id', $device->id)
+            ->where('order_id', $order->id)
+            ->where('type', PosSyncOperationType::BILL_PAY->value)
+            ->where('status', '!=', PosSyncStatus::REJECTED->value)
+            // ...recorded now, or the replay of one the server took online
+            ->where(fn ($query) => $query->where('reason', 'staff_unverified')->orWhereNotNull('result->staff_unverified'))
+            ->exists();
+        if (!$paidUnverified || !$this->fullyPaid($order)) {
+            return null;
+        }
+
+        $claimed = $base['staff_id'];
+        $base['staff_id'] = $this->attributable($device, $claimed)?->id;
+
+        return DB::transaction(function () use ($device, $order, $payload, $base, $claimed, $e, $suspect) {
+            $outcome = $this->close($device, null, $payload);
+            // Informational: the payment's conflict already asks for the manager
+            $flags = [['flag' => 'staff_unverified', 'reason' => $e->reason]];
+            $this->audit->record('pos.offline_close_staff_unverified', $order, [], [], [
+                'claimed_staff_id' => $claimed,
+                'reason' => $e->reason,
+                'closed' => $outcome['result']['closed'] ?? false,
+            ], ['actor' => null, 'device' => $device]);
+
+            $outcome = ['result' => $outcome['result'] + ['flags' => $flags], 'flags' => $flags] + $outcome;
+
+            return $this->record($base, $suspect !== null ? self::suspected($outcome, $suspect) : $outcome);
+        });
+    }
+
+    /**
+     * Whether the order's money is all in: closed already, or everything billed and every bill covered by its
+     * payments (a bill waiting for its receipt counts: the order closes with the receipt).
+     */
+    private function fullyPaid(Order $order): bool
+    {
+        if ($order->closed_at !== null) {
+            return true;
+        }
+        if (!in_array($order->status, [OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::READY], true)) {
+            return false;
+        }
+
+        $bills = OrderBill::where('order_id', $order->id)->where('status', '!=', BillStatus::VOID->value)->get();
+        foreach ($bills as $bill) {
+            $paid = Money::sum(...Payment::where('bill_id', $bill->id)->where('status', 'paid')->pluck('amount')->all());
+            if ($bill->status !== BillStatus::PAID && $paid->isLessThan($bill->total)) {
+                return false;
+            }
+        }
+
+        return $bills->isNotEmpty() && BillableOrder::of($order)->isEmpty();
+    }
+
+    /**
+     * Wave M5 S1: the person money is attributed to when the staff check failed. The operation's staff id is only a
+     * claim (the till's token alone sends it), so: the same store, terminal role and branch as staff(), and at least
+     * one PIN sign-in on this till, whenever it was. Anybody else: nobody.
+     */
+    private function attributable(Device $device, ?int $staffId): ?User
+    {
+        $staff = $this->terminalStaff($device, $staffId);
+
+        return $staff !== null && AuditLog::where('action', 'staff.session_started')->where('user_id', $staff->id)->where('device_id', $device->id)->exists()
+            ? $staff
+            : null;
     }
 
     /**
@@ -319,11 +636,12 @@ final class PosSyncApplier
 
     /**
      * @param  array<string, mixed>  $payload
-     * @return array{status?: PosSyncStatus, reason?: ?string, error?: ?string, result: array<string, mixed>, order?: ?Order, bills?: list<OrderBill>, flags?: list<array<string, mixed>>}
+     * @param  array<string, mixed>  $base  the operation's row so far (op_id, the device's time as sent)
+     * @return array{status?: PosSyncStatus, reason?: ?string, error?: ?string, result: array<string, mixed>, order?: ?Order, bills?: list<OrderBill>, new_payments?: list<string>, flags?: list<array<string, mixed>>}
      */
-    private function run(Device $device, PosSyncOperationType $type, User $staff, array $payload, ?Carbon $occurredAt): array
+    private function run(Device $device, PosSyncOperationType $type, User $staff, array $payload, ?Carbon $occurredAt, array $base = []): array
     {
-        $replayed = $this->replayed($type, $staff, $payload);
+        $replayed = $this->replayed($type, (int) $staff->id, $payload);
         if ($replayed !== null && $type === PosSyncOperationType::ORDER_OPEN && isset($replayed['order_uuid'])) {
             // Review P6 C1: the order this very request opened online (its answer lost): that order, not a second one
             $adopted = $this->adoptOpened($device, $payload, $replayed['order_uuid']);
@@ -353,6 +671,7 @@ final class PosSyncApplier
             PosSyncOperationType::KITCHEN_RECALL => $this->kitchen($device, $staff, $payload, false),
             PosSyncOperationType::KITCHEN_ASSEMBLED => $this->assembled($device, $staff, $payload),
             PosSyncOperationType::BILL_REQUEST => $this->billRequest($device, $staff, $payload),
+            PosSyncOperationType::ORDER_DISCOUNT => $this->discount($device, $staff, $payload, $occurredAt, $base),
         };
     }
 
@@ -670,6 +989,117 @@ final class PosSyncApplier
     }
 
     /**
+     * Wave M5 S2 order.discount: {order, kind: percent|amount, value, reason, expected_discount?} — a discount given
+     * at the till without internet; value 0 takes it off. Owner decision of 20.11.2026: whoever gives it, at most the
+     * branch's cashier limit (OfflineDiscounts::limit / within: the value as typed; no limit configured, no offline
+     * discount: `offline_limit`), and never by a PIN-less "continued" staff member (`staff_continued: true` in the
+     * payload: `staff_continued`). Then PosOrderService::discount applies it with every online rule
+     * (the cashier's limit from the branch's settings now, the bill lock, no change once a bill is being paid, the
+     * waiter rule, a reason) and without a manager's approval: nobody could give one offline. On top of that rule's own
+     * audit row (`pos.order.discount`) a second one, `pos.offline_discount`: the operation, the till, the till's
+     * time, what the till expected and what was applied. The order is marked `offline_discount` (informational; the
+     * mark of an earlier offline discount of the order is replaced); a different amount than the till expected is a
+     * note (`discount_mismatch`: the bill.create that follows shows the totals). No owner alert per discount: one
+     * summary per till and outage (OfflineDiscounts::summarize, after the batch).
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, mixed>  $base
+     * @return array<string, mixed>
+     */
+    private function discount(Device $device, User $staff, array $payload, ?Carbon $occurredAt, array $base): array
+    {
+        if (self::continued($payload)) {
+            throw new PosSyncException('staff_continued', "PIN'siz davom etayotgan xodim chegirma bera olmaydi.");
+        }
+        // Locked here already (PosOrderService::discount locks it again): the limit below reads the dishes as they are
+        $order = Order::whereKey($this->openOrder($device, $payload)->id)->lockForUpdate()->firstOrFail();
+        $kind = is_string($payload['kind'] ?? null) ? $payload['kind'] : '';
+        $value = self::money($payload['value'] ?? null);
+        if ($value === null) {
+            throw new PosSyncException('value_invalid', "Chegirma qiymati noto'g'ri.");
+        }
+        $expected = self::money($payload['expected_discount'] ?? null);
+        if ($value->isPositive() && in_array($kind, ['percent', 'amount'], true)) {
+            $limit = OfflineDiscounts::limit($order->branch);
+            if ($limit === null) {
+                throw new PosSyncException('offline_limit', "Filialda kassir chegirmasi chegarasi belgilanmagan: internetsiz chegirma berilmaydi.");
+            }
+            if (!OfflineDiscounts::within($limit, $kind, $value, app(PosChargesCalculator::class)->compute($order)->itemsSubtotal)) {
+                $percent = rtrim(rtrim($limit->toString(), '0'), '.');
+
+                throw new PosSyncException('offline_limit', "Internetsiz chegirma filial chegarasidan ({$percent}%) oshmaydi; kattarog'i internet bilan beriladi.");
+            }
+        }
+
+        $order = PosOrderAlerts::withoutDiscountAlert(fn () => $this->orders->discount($order, (int) $order->version, $staff, $kind, $value->toString(), $this->text($payload['reason'] ?? null, 255), null));
+        $applied = Money::of($order->discount);
+        $removed = $order->getAttribute('discount_kind') === null;
+        $opId = (string) ($base['op_id'] ?? '');
+
+        $this->audit->record('pos.offline_discount', $order, [], [], array_filter([
+            'offline' => true,
+            'op_id' => $opId,
+            'device' => (string) $device->uuid,
+            'device_time' => ($base['occurred_at'] ?? null)?->toJSON(),
+            'used_time' => $occurredAt?->toJSON(),
+            'kind' => $kind,
+            'value' => $value->toString(),
+            'expected_discount' => $expected?->toString(),
+            'applied_discount' => $applied->toString(),
+            'removed' => $removed ?: null,
+            // What the till said about a PIN-less "continued" staff member, when it said anything (true never gets here)
+            'staff_continued' => array_key_exists('staff_continued', $payload) ? self::continued($payload) : null,
+        ], fn ($field) => $field !== null), ['actor' => $staff, 'device' => $device]);
+
+        // One mark per order: that of an earlier offline discount (changed or taken off now) goes
+        $kept = array_values(array_filter((array) ($order->sync_flags ?? []), fn (array $flag) => ($flag['flag'] ?? null) !== OfflineDiscounts::FLAG));
+        if (count($kept) !== count((array) ($order->sync_flags ?? []))) {
+            $order->forceFill(['sync_flags' => $kept ?: null])->save();
+        }
+
+        $flags = [];
+        if (!$removed) {
+            $flags[] = ['flag' => OfflineDiscounts::FLAG, 'amount' => $applied->toString(), 'kind' => $kind, 'value' => $value->toString(), 'staff_id' => (int) $staff->id];
+        }
+        if ($expected !== null && !$expected->equals($applied)) {
+            $flags[] = ['flag' => 'discount_mismatch', 'device_discount' => $expected->toString(), 'server_discount' => $applied->toString()];
+        }
+
+        return $this->finish($order, $flags, $payload, [
+            'discount' => $applied->toString(),
+            'discount_kind' => $removed ? null : $kind,
+            'discount_value' => $removed ? null : $value->toString(),
+        ], informational: true);
+    }
+
+    /**
+     * Wave M5 S2: an offline discount the server does not take (the limit lowered or the permission taken away
+     * meanwhile, above the offline limit, a bill being paid, the order closed, no reason, a blocked or PIN-less
+     * "continued" staff member, a PIN sign-in too old...): rejected `discount_not_allowed` for the manager,
+     * the rule's own reason in `cause`. Nothing else is touched: the bill that follows is made at the full price and
+     * its payment is taken (`underpaid` by this discount).
+     *
+     * @param  array<string, mixed>  $base
+     */
+    private function discountRefused(Device $device, array $base, string $cause, string $message): PosSyncOperation
+    {
+        $payload = (array) ($base['payload'] ?? []);
+        try {
+            // The order it was for: the owner's summary reads what the refusal left unpaid (OfflineDiscounts)
+            $base['order_id'] = $this->posOrder($device, $payload)->id;
+        } catch (PosSyncException) {
+            // Not an order of this branch: nothing to link
+        }
+
+        return $this->rejected($base, 'discount_not_allowed', "Chegirma serverda qabul qilinmadi: {$message} Schyot to'liq narxda hisoblanadi: menejer chegirmani onlayn bersin yoki farqni hal qilsin.", array_filter([
+            'cause' => $cause,
+            'kind' => is_string($payload['kind'] ?? null) ? $payload['kind'] : null,
+            'value' => self::money($payload['value'] ?? null)?->toString(),
+            'expected_discount' => self::money($payload['expected_discount'] ?? null)?->toString(),
+        ], fn ($field) => $field !== null));
+    }
+
+    /**
      * The customer and courier alerts of the order statuses a kitchen change moved it through (as the KDS online).
      *
      * @param  list<OrderStatus>  $statuses
@@ -711,10 +1141,13 @@ final class PosSyncApplier
      * Review P6 wave 2 (C10): `waiter_id` is the order's waiter as the till saw it: the bill is that waiter's sales (and
      * the personal tip theirs) even when the table was handed over before the sync; without it, the waiter now.
      *
+     * Wave M5 S1: `$staffUnverified` — the staff check failed (staffUnverified()): `$staff` stands in for the shift and
+     * the drawer, the payment is `$attributed`'s or nobody's.
+     *
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
-    private function pay(Device $device, User $staff, array $payload, ?Carbon $occurredAt): array
+    private function pay(Device $device, User $staff, array $payload, ?Carbon $occurredAt, bool $staffUnverified = false, ?User $attributed = null): array
     {
         $order = $this->posOrder($device, $payload);
         if (!in_array($order->status, [OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::READY], true) || $order->closed_at !== null) {
@@ -749,24 +1182,27 @@ final class PosSyncApplier
             $paidAt = $shift->opened_at->copy();
         }
         $tipStaff = isset($payload['tip_staff_id']) && is_numeric($payload['tip_staff_id']) ? (int) $payload['tip_staff_id'] : null;
+        // Wave M5 S6-a: which payments this operation takes (ContinuedStaff counts them for the shift report)
+        $known = Payment::where('bill_id', $bill->id)->pluck('uuid')->all();
         $tillWaiter = isset($payload['waiter_id']) && is_numeric($payload['waiter_id']) ? (int) $payload['waiter_id'] : null;
-        $bill = $this->payments->pay($staff, $bill, $applied, null, $shift?->uuid, null, $device, null, $paidAt, $tipStaff, offlineWaiterId: $tillWaiter);
+        $bill = $this->payments->pay($staff, $bill, $applied, null, $shift?->uuid, null, $device, null, $paidAt, $tipStaff, offlineWaiterId: $tillWaiter, staffUnverified: $staffUnverified, attributed: $attributed);
         $paymentUuids = Payment::where('bill_id', $bill->id)->where('offline_paid_at', '!=', null)->orderBy('id')->pluck('uuid')->all();
 
         return $this->finish(Order::findOrFail($order->id), $flags, $payload, [
             'bill_uuid' => $bill->uuid,
             'payments' => $paymentUuids,
             'fiscal_status' => $bill->getAttribute('fiscal_status'),
-        ]) + ['bills' => [$bill]];
+        ]) + ['bills' => [$bill], 'new_payments' => Payment::where('bill_id', $bill->id)->whereNotIn('uuid', $known)->orderBy('id')->pluck('uuid')->map(fn ($uuid) => (string) $uuid)->all()];
     }
 
     /**
      * order.close: {order} — closes it once every bill is paid and receipted (a pending receipt closes it later).
+     * `$staff` null: closeUnverified() (the audit's actor is nobody).
      *
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
-    private function close(Device $device, User $staff, array $payload): array
+    private function close(Device $device, ?User $staff, array $payload): array
     {
         $order = $this->posOrder($device, $payload);
         $closed = $order->closed_at !== null;
@@ -787,10 +1223,17 @@ final class PosSyncApplier
      * flagged for the manager (`refund_needed` on a cancelled order, else `payment_unallocated`). Rejected only when
      * there is no order to put it on.
      *
+     * Wave M5 S1: `$unverified` — the staff check failed (staffUnverified()): the flag is `staff_unverified` (with
+     * `refund_needed` beside it on a cancelled order), `$staff` is the attributable() person or nobody, the audit's
+     * actor is the device with the claimed staff id in its payload.
+     * Wave M5 S3-d: with `sig_status` in `$unverified` it is the signature that failed (the store enforces them): the
+     * flag is `payment_unverified`, the audit `pos.offline_payment_unverified`.
+     *
      * @param  array<string, mixed>  $payload
      * @param  array<string, mixed>  $base
+     * @param  array{claimed_staff_id: int|null, sig_status?: string}|null  $unverified
      */
-    private function unallocated(Device $device, User $staff, array $payload, ?Carbon $occurredAt, array $base, string $reason, string $message): PosSyncOperation
+    private function unallocated(Device $device, ?User $staff, array $payload, ?Carbon $occurredAt, array $base, string $reason, string $message, ?array $unverified = null): PosSyncOperation
     {
         try {
             $order = $this->posOrder($device, $payload);
@@ -804,7 +1247,9 @@ final class PosSyncApplier
             ]);
         }
 
-        return DB::transaction(function () use ($device, $staff, $order, $tenders, $occurredAt, $base, $reason, $message) {
+        $staffUnverified = $unverified !== null;
+
+        return DB::transaction(function () use ($device, $staff, $order, $tenders, $occurredAt, $base, $reason, $message, $staffUnverified, $unverified, $payload) {
             // The shift's row first, as payments and the Z take it (review P3-35): a shift closed meanwhile takes none
             $shift = $this->openShiftOf($device, $base['payload']['shift_uuid'] ?? null);
             $shift = $shift !== null ? PosShift::lockForMoney((int) $shift->id) : null;
@@ -824,7 +1269,7 @@ final class PosSyncApplier
                     'bill_id' => null,
                     'shift_id' => $shift?->id,
                     'device_id' => $device->id,
-                    'received_by' => $staff->id,
+                    'received_by' => $staff?->id,
                     'provider' => $tender['tender'],
                     'amount' => Money::of($tender['amount'])->toString(),
                     'status' => 'paid',
@@ -838,28 +1283,47 @@ final class PosSyncApplier
                     'synced_at' => now(),
                 ]);
                 if ($shift !== null && $tender['tender'] === PosTender::CASH->value) {
-                    $this->shifts->recordSale($shift, $payment, $staff, $device);
+                    // The drawer's count needs a person: nobody named (staff_unverified) leaves the shift's opener
+                    $drawerUser = $staff ?? User::find($shift->opened_by);
+                    if ($drawerUser !== null) {
+                        $this->shifts->recordSale($shift, $payment, $drawerUser, $device);
+                    }
                 }
                 $created[] = $payment;
             }
 
-            $flag = $order->status === OrderStatus::CANCELED ? 'refund_needed' : 'payment_unallocated';
+            $canceled = $order->status === OrderStatus::CANCELED;
+            $signatureFailed = isset($unverified['sig_status']);
+            $flag = $signatureFailed ? SignaturePolicy::REASON_PAYMENT : ($staffUnverified ? 'staff_unverified' : ($canceled ? 'refund_needed' : 'payment_unallocated'));
             $amount = Money::sum(...array_map(fn (Payment $payment) => Money::of($payment->amount), $created));
             $flags = [['flag' => $flag, 'amount' => $amount->toString(), 'reason' => $reason, 'message' => $message]];
+            if ($staffUnverified && $canceled) {
+                $flags[] = ['flag' => 'refund_needed', 'amount' => $amount->toString(), 'reason' => 'order_closed', 'message' => 'Buyurtma serverda bekor qilingan.'];
+            }
+            // Wave M5 S6-a: the report's `continued` counts it (see staffUnverified())
+            $continued = ContinuedStaff::flag($order, $payload, $staff?->id, array_map(fn (Payment $payment) => (string) $payment->uuid, $created));
+            if ($continued !== null) {
+                $flags[] = $continued;
+            }
             $this->flag($order, $flags, (string) $base['op_id']);
 
-            $this->audit->record('pos.offline_payment_unallocated', $order, [], [], [
+            $this->audit->record($signatureFailed ? 'pos.offline_payment_unverified' : ($staffUnverified ? 'pos.offline_payment_staff_unverified' : 'pos.offline_payment_unallocated'), $order, [], [], ($unverified ?? []) + [
                 'amount' => $amount->toString(),
                 'reason' => $reason,
                 'payments' => array_map(fn (Payment $payment) => $payment->uuid, $created),
-            ], ['actor' => $staff, 'device' => $device]);
+            ], ['actor' => $staffUnverified ? null : $staff, 'device' => $device]);
 
             return $this->record($base, [
                 'status' => PosSyncStatus::CONFLICT,
                 'reason' => $flag,
-                'error' => $flag === 'refund_needed'
-                    ? "Buyurtma bekor qilingan, lekin offlayn {$amount->toString()} so'm olingan: pul yozildi, mijozga qaytarish kerak."
-                    : "To'lov ({$amount->toString()} so'm) schyotga tushmadi: {$message} Pul yozildi, menejer tekshirsin.",
+                'error' => match (true) {
+                    $signatureFailed => "To'lov ({$amount->toString()} so'm) imzo tekshiruvidan o'tmadi: {$message} Pul yozildi, schyotga tushmadi: menejer tekshirsin."
+                        . ($canceled ? ' Buyurtma bekor qilingan: mijozga qaytarish kerak.' : ''),
+                    $staffUnverified => "To'lov ({$amount->toString()} so'm) xodim tekshiruvidan o'tmadi: {$message} Pul yozildi, schyotga tushmadi: menejer tekshirsin."
+                        . ($canceled ? ' Buyurtma bekor qilingan: mijozga qaytarish kerak.' : ''),
+                    $canceled => "Buyurtma bekor qilingan, lekin offlayn {$amount->toString()} so'm olingan: pul yozildi, mijozga qaytarish kerak.",
+                    default => "To'lov ({$amount->toString()} so'm) schyotga tushmadi: {$message} Pul yozildi, menejer tekshirsin.",
+                },
                 'result' => $this->refs($order) + ['payments' => array_map(fn (Payment $payment) => $payment->uuid, $created), 'flags' => $flags],
                 'order' => $order,
             ]);
@@ -882,6 +1346,7 @@ final class PosSyncApplier
         'order.weight' => 'pos.orders.weight',
         'kitchen.assembled' => 'pos.kds.assembled',
         'bill.request' => 'pos.orders.request_bill',
+        'order.discount' => 'pos.orders.discount',
     ];
 
     /**
@@ -891,7 +1356,7 @@ final class PosSyncApplier
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>|null
      */
-    private function replayed(PosSyncOperationType $type, User $staff, array $payload): ?array
+    private function replayed(PosSyncOperationType $type, int $staffId, array $payload): ?array
     {
         $key = $payload['idempotency_key'] ?? null;
         if (!is_string($key) || $key === '') {
@@ -906,7 +1371,7 @@ final class PosSyncApplier
         $row = \App\Models\IdempotencyKey::query()
             ->where('scope', $scope)
             ->where('actor_type', 'user')
-            ->where('actor_id', $staff->id)
+            ->where('actor_id', $staffId)
             ->where('key', $key)
             ->where(fn ($query) => $query->whereNull('locked_until')->orWhereBetween('response_status', [200, 299]))
             ->first();
@@ -965,7 +1430,7 @@ final class PosSyncApplier
             $flags[] = ['flag' => 'stale_menu', 'menu_taken_at' => $menuTakenAt->toJSON()];
         }
 
-        $attention = array_values(array_filter($flags, fn (array $flag) => !in_array($flag['flag'], ['offline_price', 'amount_mismatch', 'local_number_taken', 'device_time_clamped'], true)));
+        $attention = array_values(array_filter($flags, fn (array $flag) => !in_array($flag['flag'], ['offline_price', 'amount_mismatch', 'local_number_taken', 'device_time_clamped', OfflineDiscounts::FLAG, 'discount_mismatch'], true)));
         $status = $attention !== [] && !$informational ? PosSyncStatus::CONFLICT : PosSyncStatus::APPLIED;
 
         return [
@@ -1078,26 +1543,27 @@ final class PosSyncApplier
 
     /**
      * The staff member the operation is attributed to: this store's, working on the till's branch, in a terminal role,
-     * signed in on this till with their PIN before the outage (a session started there in the last 36 hours), holding
-     * the operation's permission.
+     * not blocked, signed in on this till with their PIN before the outage (a session started there in the 36 hours
+     * before the operation; for `order.discount` before the server received it), holding the operation's permission.
      */
     private function staff(Device $device, ?int $staffId, PosSyncOperationType $type, ?Carbon $happenedAt = null): User
     {
-        $staff = $staffId !== null ? User::where('store_id', $device->store_id)
-            ->whereIn('role', array_map(fn (UserRole $role) => $role->value, UserRole::terminalRoles()))
-            ->when($device->branch_id !== null, fn ($query) => $query->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $device->branch_id)))
-            ->find($staffId) : null;
-        if ($staff === null) {
+        $staff = $this->terminalStaff($device, $staffId);
+        // A blocked user is nobody on a terminal (as their PIN online); a payment goes the staff_unverified way
+        if ($staff === null || $staff->getAttribute('blocked_at') !== null) {
             throw new PosSyncException('staff_invalid', "Xodim topilmadi yoki bu kassada ishlamaydi.");
         }
 
+        // Wave M5 S2 (review): a discount is measured at the server's receipt — the operation's time is the till's own
+        // word and would stretch the window by the 48 h a device time may lie back
+        $at = $type === PosSyncOperationType::ORDER_DISCOUNT ? now() : ($happenedAt ?? now());
         $signedIn = AuditLog::query()
             ->where('action', 'staff.session_started')
             ->where('user_id', $staff->id)
             ->where('device_id', $device->id)
             // Review P6 C8: measured at the operation's time (a long outage late in a session still syncs; the LAN
             // grant ends as long after the sign-in), the time kept within the device-time window (deviceTime)
-            ->where('created_at', '>=', ($happenedAt ?? now())->copy()->subHours(self::SESSION_WINDOW_HOURS))
+            ->where('created_at', '>=', $at->copy()->subHours(self::SESSION_WINDOW_HOURS))
             ->exists();
         if (!$signedIn) {
             throw new PosSyncException('staff_not_signed_in', "{$staff->name} bu kassada uzilishdan oldin PIN bilan kirmagan.");
@@ -1110,6 +1576,17 @@ final class PosSyncApplier
         }
 
         throw new PosSyncException('permission_denied', "{$staff->name} uchun bu amalga ruxsat yo'q.", ['permission' => $type->permissions()[0]->value]);
+    }
+
+    /**
+     * The user a staff id names when they may work on this till: this store's, in a terminal role, on its branch.
+     */
+    private function terminalStaff(Device $device, ?int $staffId): ?User
+    {
+        return $staffId !== null ? User::where('store_id', $device->store_id)
+            ->whereIn('role', array_map(fn (UserRole $role) => $role->value, UserRole::terminalRoles()))
+            ->when($device->branch_id !== null, fn ($query) => $query->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $device->branch_id)))
+            ->find($staffId) : null;
     }
 
     private function branch(Device $device): Branch
@@ -1325,6 +1802,16 @@ final class PosSyncApplier
         }
 
         return $lines;
+    }
+
+    /**
+     * Whether the till marked the operation as done by a PIN-less "continued" staff member (POS_SPEC 5.4).
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private static function continued(array $payload): bool
+    {
+        return filter_var($payload['staff_continued'] ?? false, FILTER_VALIDATE_BOOLEAN);
     }
 
     /**

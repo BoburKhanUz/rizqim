@@ -261,7 +261,7 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
   Chegirma butun so'mgacha yaxlitlanadi; xizmat haqi chegirmadan keyingi summadan olinadi. Schyotlarga taomlar
   summasiga proporsional bo'linadi, fiskal chekda har bir taom qatori chegirmadan keyingi summada, chek jami schyot
   jamiga teng; X va Z hisobotida "Chegirma" (chegirmali schyotlar soni va summasi). Qiymat 0 — chegirmani olib
-  tashlash. Internetsiz rejimda chegirma yo'q.
+  tashlash. Internetsiz rejimda chegirma: 5.2 (M5 S2, menejer PIN'isiz, hamma uchun kassir chegarasigacha).
 - **Hisobni bo'lish:** (a) taom bo'yicha (qatorlarni bir nechta schyotga taqsimlash, kasr miqdor ham), (b) mehmon
   bo'yicha (qatordagi mehmon raqami), (c) teng N ulushga (qoldiq tiyin birinchi schyotga). Xona puli, xizmat haqi va
   joy narxi schyotlar orasida proporsional bo'linadi. Har bir schyot alohida to'lanadi va **har biri alohida sotuv
@@ -272,8 +272,12 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
     turi va terminal tranzaksiya raqami **majburiy** (chek rekvizitlari talabi);
   - **QR** (`qr`) — P6-41/P6-42 (modul `qr_payments`, har tarifda): **dinamik QR** schyot qarziga (yoki aralash
     to'lovning QR qismiga) — Click (do'konning o'z Click hisobi, SHOP API Prepare/Complete), Payme (do'konning o'z
-    kassasi, Merchant API) yoki **UzQR** (`UzQrGateway` drayveri: hozircha `sandbox`, haqiqiy bank drayveri P3-32 ga
-    bog'liq; `fiscal_settings.uzqr.driver`). Kassir QR'ni schyotga chop etadi va mijoz ekraniga yuboradi; mijoz
+    kassasi, Merchant API) yoki **UzQR** (`UzQrGateway` drayveri, `fiscal_settings.uzqr.driver`: Wave P `uzqr_operator`
+    — UzQR operatori API'si, **har kassaning o'z API kaliti** bilan (restoran uzqr.uz da har kassaga dinamik QR va kalit
+    yaratadi, egasi panelda kiritadi) va do'kon STIRi; kalitsiz kassa UzQR'ni taklif qilmaydi va so'rasa oddiy xabar
+    oladi, boshqa usullar ishlayveradi; operator javob bermasa ham shunday; sinov stendida `sandbox`). UzQR to'lovi
+    chekda **bank kartasi** to'lovi (RRN bilan), sotuv cheki fiskallashgach uning havolasi UzQR'ga yuboriladi (navbatda,
+    sotuvni kutdirmaydi). Kassir QR'ni schyotga chop etadi va mijoz ekraniga yuboradi; mijoz
     to'lagach provayder o'zi tasdiqlaydi (kassir hech narsa bosmaydi): schyot `qr` to'lovini oladi (`reference` —
     provayder tranzaksiyasi), bir marta (takroriy callback — hech narsa), QR yaratilgan smenaga (yopilgan bo'lsa —
     kassaning ochiq smenasiga, yo'q bo'lsa rad). Summa tiyinigacha mos bo'lishi shart. Schyotga bitta kutilayotgan QR:
@@ -282,8 +286,14 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
     (Payme tranzaksiyasi yaratilgan bo'lsa — Payme'ning o'z kutish oynasi, 12 soat: kech tasdiq qabul qilinadi, kassada
     "Mijoz to'lamoqda"; Click Complete xato bilan kelsa ushlanish bo'shaydi; UzQR muddat tugashidan oldin shlyuzdan
     so'raladi, kech "to'langan" qabul qilinadi yoki schyot ololmasa solishtirish uchun belgilanadi — `paid_unmatched`;
-    review P6W4 C5, C9, C10). UzQR `sandbox` shlyuzi faqat sinov stendida (`QR_PAYMENTS_SANDBOX` yoki
-    `QR_PAYMENTS_SIMULATE_DRIVERS=uzqr`) tanlanadi (S3).
+    review P6W4 C5, C9, C10). Wave P review 11: bizda yopilgan UzQR (muddati o'tgan, kassir bekor qilgan, yangi QR bilan
+    almashgan) operator uni hal qilmaguncha — bekor qilishni tasdiqlab, muddati o'tib — server tomonidan so'rab
+    turiladi (operator javob bermasa ham, kamayib boruvchi tezlikda, to'xtamay); "to'langan" kelsa muddati o'tgani
+    vaqt chegarasisiz schyotga yoziladi, bekor qilingani `paid_unmatched` bo'ladi va egasiga xabar boradi (kassa uchun
+    o'zgarish yo'q: kassa yopilgan QR uchun hech narsa qilmaydi, to'lov kelsa schyot realtime/so'rovda yangilanadi).
+    Kassa kaliti almashtirilsa yoki o'chirilsa, avval yaratilgan QR o'z kaliti bilan tugaydi. UzQR to'lovi smart-kassa
+    bank terminali solishtiruvida bank terminali puli hisoblanmaydi. UzQR `sandbox` shlyuzi faqat sinov stendida
+    (`QR_PAYMENTS_SANDBOX` yoki `QR_PAYMENTS_SIMULATE_DRIVERS=uzqr`) tanlanadi (S3).
     Bekor qilingan, eskirgan yoki schyot qabul qila olmaydigan QR uchun callback provayder xato kodi bilan rad etiladi —
     pul olinmaydi (Click Complete xatosida to'lovni qaytaradi, Payme tranzaksiyani o'z vaqti tugagach bekor qiladi).
     **Fiskal chekni Rizqim chiqaradi**: Click fiskal ma'lumoti (`SubmitClickFiscalData`) yuborilmaydi, Payme
@@ -344,6 +354,7 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
 | Butun buyurtmani bekor qilish | sabab majburiy; to'lov bo'lsa avval qaytarish | `orders.cancel` |
 | Chegirma (summa yoki %) | sabab majburiy; to'lovi olingan schyot bo'lsa rad etiladi (409 `paid_bill_affected`) | `orders.discount` — har qanday; kassir (`pos.take_payment`) — filialning `cashier_discount_max_percent` gacha (standart 10%, summa — taomlarga nisbatan foizi), schyot chiqmaguncha; undan ko'pi — menejer PIN (P3-37) |
 | Chegirmani olib tashlash (qiymat 0) | — | `orders.manage` |
+| **Internetsiz chegirma** (M5 S2; kassa oflayn, 5.2) | o'sha qoidalar; sabab majburiy; faqat schyot tuzilguncha | **hamma uchun** (menejer va `orders.discount` egasi ham) filialning `cashier_discount_max_percent` igacha — yozilgan qiymat bo'yicha, kassir qoidasi bilan (ega qarori 20.11.2026); chegara belgilanmagan bo'lsa internetsiz chegirma yo'q; kattarog'i faqat onlayn. **Menejer PIN'i yo'q**. PIN'siz davom etayotgan xodim, bloklangan xodim va shu kassada PIN bilan kirganiga (server qabul qilgan paytda) 36 soatdan oshgan xodim bera olmaydi |
 | Xizmat haqini olib tashlash | sabab majburiy | `orders.discount` (yo'q bo'lsa menejer PIN) |
 | Xona puli yoki minimal summa farqini olib tashlash | sabab majburiy | `orders.discount` (yo'q bo'lsa menejer PIN) |
 | Schyotni qayta chiqarish | "NUSXA" belgisi | `pos.reprint_bill` (kassirda ham bor, P3-37) |
@@ -362,6 +373,14 @@ yuborilgandan keyingi o'chirish, `alerts.discount_percent` (standart 10%) dan ka
 dan kam bo'lmagan kassadan chiqim (P3-37), buyurtmani bekor qilish, qaytarish, avansni ushlab qolish,
 nasiyaga yopish, xona puli yoki xizmat haqini olib tashlash, choy va nonsiz yopilgan xona, N soatdan ko'p ochiq xona
 yoki stol (chegaralar sozlanadi).
+
+Internetsiz berilgan chegirma (M5 S2, ega qarori 19.11.2026): har biri uchun alohida xabar yuborilmaydi; aloqa
+tiklangach egaga har kassa va har uzilish uchun **bitta yig'ma xabar** boradi (nechta, jami summa, kim bergan; server
+rad etgan chegirmalar ham: "Rad etilgan: N ta — schyotlarda S so'm kam to'langan, menejer tekshirsin"), va bu
+chegirmalar hisobotlarda alohida ko'rinadi (X/Z: `discounts.offline`, Z xabarida "Internetsiz chegirma" qatori;
+jurnalda `pos.offline_discount`). Xabar kassa navbati bo'shaganda, eng kechi birinchi chegirma serverga yetganidan
+30 daqiqa o'tgach yuboriladi — kassa qayta sinxronlamasa ham (har 10 daqiqalik jadval buyrug'i
+`pos:offline-discount-summaries`); keshga bog'liq emas.
 
 ### 2.11. Chop etish
 
@@ -973,8 +992,22 @@ almashinuvi, yangi xodimning kirishi, smenani yopish va Z-hisobot.
   qator narxi, modifikatorlar, xizmat haqi, joy narxi, xona puli, minimal summa va choy-non (bootstrap'ning `offline`
   qismidan). P6-22: xizmat haqi qoidalari ham (18.1: buyurtma turi, katta guruh, kuver, stolovaya qulfi) — kassa ularni
   PosChargesCalculator bilan bir xil qo'llaydi (`OfflinePricing.serviceCharge`), shuning uchun oflayn schyot
-  `amount_mismatch` bilan qaytmaydi. Offline chegirma, schyotni bo'lish, qaytarish, mehmon sonini o'zgartirish, ko'chirish, birlashtirish va
+  `amount_mismatch` bilan qaytmaydi. Offline schyotni bo'lish, qaytarish, mehmon sonini o'zgartirish, ko'chirish, birlashtirish va
   bekor qilish **yo'q** (sababi bilan o'chirilgan tugma). Server sinxronlashda narxni o'zi hisoblaydi.
+- **Chegirma oflaynda** (M5 S2): bootstrap `offline.discount: true` desa kassa chegirma beradi (foiz yoki summa,
+  sabab majburiy, faqat schyot tuzilguncha) — menejer PIN'isiz va **hamma uchun** (menejer ham) bootstrap'dagi
+  `cashier_discount_max_percent` gacha (ega qarori 20.11.2026; chegara yo'q bo'lsa internetsiz chegirma yo'q;
+  kattarog'i internet qaytgach beriladi). Server ham shuni tekshiradi (`offline_limit`), shuningdek: PIN'siz davom
+  etayotgan xodim (`staff_continued`), bloklangan xodim (`staff_invalid`) va shu kassada PIN bilan kirganiga server
+  amalni qabul qilgan paytda 36 soatdan oshgan xodim (`staff_not_signed_in`) chegirmasi rad etiladi. Navbatga
+  `order.discount` amali yoziladi (markaz orqali uzatilmaydi). Kassa summani server bilan bir xil hisoblaydi (foiz:
+  taomlar × foiz / 100, butun so'mgacha, yarmi yuqoriga; har qator o'zgarishida qayta; umumiy vektorlar
+  `backend/tests/Fixtures/offline_discount_vectors.json`), shuning uchun schyot summasi server bilan tiyingacha mos
+  keladi. Server amalni onlayn qoidaning o'zi bilan qo'llaydi va ikkinchi audit yozuvini (`pos.offline_discount`)
+  qo'shadi; rad etsa (chegaradan yuqori, chegara shu orada pasaytirilgan, huquq olib qo'yilgan) amal "Sinxronlash xatolari"ga
+  `discount_not_allowed` bilan tushadi, schyot to'liq narxda tuziladi, to'lov baribir yoziladi va buyurtma chegirma
+  summasiga "kam to'langan" bo'ladi (egaga yig'ma xabarda aytiladi). Buyurtmadagi chegirma promo-kodniki ekanini
+  kassa sabab matnidan emas, buyurtma JSON'idagi `discount_promo` dan biladi. Promokod, vaucher, xizmat haqi yoki xona pulini olib tashlash oflaynda yo'q.
 - Internet qaytgach navbat **tartib bilan** `POST /pos/sync` ga yuboriladi (bir paketda ko'pi bilan 50 amal, kassa
   terminal tokeni bilan). Har bir amal idempotent (`op_id`): ikki marta yuborilsa ham bir marta qo'llanadi. Oflaynda
   kassa serverni 15–60 soniyada bir `GET /pos/sync/status` bilan tekshiradi. Amal turlari va javoblar — docs/API.md,
@@ -1007,12 +1040,53 @@ Asosiy qoida: **server haqiqat manbai, lekin bo'lib o'tgan sotuv va olingan pul 
 
 ### 5.4. Chegaralar
 
-- Offline sotuvni boshlash uchun: terminal so'nggi 24 soat ichida server bilan bog'langan va menyu nusxasi 24 soatdan
-  yangi bo'lishi kerak. Aks holda kassa "Internet kerak" deydi.
+- **24 soatlik chegara faqat YANGI buyurtmani to'xtatadi** (M5 S1). Yangi buyurtma ochish uchun terminal so'nggi
+  24 soat ichida server bilan bog'langan va menyu nusxasi 24 soatdan yangi bo'lishi kerak; aks holda kassa "Internet
+  kerak: yangi buyurtma ochilmaydi" deydi. Ochiq buyurtmaga bu chegara ta'sir qilmaydi: bosqich qo'shish, oshxonaga
+  yuborish, schyot tuzish va chop etish, naqd yoki karta to'lovi va buyurtmani yopish chegaradan keyin ham ishlaydi.
+  **To'lov hech qachon to'xtamaydi.** Chegaradan keyingi bosqichni server odatdagidek narxlaydi (`offline_price`,
+  `stale_menu` belgilari).
 - Faqat uzilishdan oldin kirgan xodim(lar) ishlaydi; yangi xodim PIN bilan kira olmaydi (PIN tekshiruvi serverda).
-  Shu sababli cheklangan rejimda ekran avtomatik qulflanmaydi. Ilova oflaynda qayta ochilsa hech kim kira olmaydi,
-  lekin navbat saqlanadi va aloqa qaytgach terminal tokeni bilan yuboriladi. Server har amalda xodimning shu kassada
-  36 soat ichida PIN bilan kirganini va huquqini tekshiradi.
+  Shu sababli cheklangan rejimda ekran avtomatik qulflanmaydi. Ilova oflaynda qayta ochilsa PIN bilan hech kim kira
+  olmaydi, navbat saqlanadi va aloqa qaytgach terminal tokeni bilan yuboriladi. M5 S6-a: shu kassada oxirgi marta PIN
+  bilan kirgan xodim PIN bilan kirganidan keyin 12 soat ichida "Davom etish: (ism)" tugmasi bilan PIN'siz davom
+  etadi — faqat ochiq buyurtmaga schyot, to'lov va yopish (yangi buyurtma, taom qo'shish yoki o'chirish, chegirma,
+  qaytarish, smena va kassani uzish yo'q); server birinchi javob berishi bilan bu rejim tugaydi va PIN so'raladi
+  (M5 S6: yozuv saqlanadi — PIN bilan kirilmasdan aloqa yana uzilsa "Davom etish" yana taklif qilinadi; aloqa yo'q
+  paytda ekran qulflansa ham yozuv qoladi; qurilma soati orqaga surilsa rejim to'xtaydi). Egasining Q1 qarori
+  (21.11.2026): 12 soat o'tgach, hali internet yo'q bo'lsa, xodim chiqarilmaydi — endi faqat to'lov olish va ochiq
+  buyurtmani yopish mumkin (shu uchun kerak bo'lsa schyot ham), qolgan hamma amal sababi aytilib rad etiladi; lenta
+  shuni yozadi. Bu amallar `staff_window_over: true` bilan yoziladi, server to'lovni menejer uchun `staff_unverified`
+  ziddiyati qilib yozadi (hech qachon rad etilmaydi). Qurilma soati orqaga surilsa rejim baribir to'xtaydi.
+  Amallar `staff_continued: true, staff_resumed: true` bilan yoziladi va hisobotda "PIN'siz davom etilgan" deb
+  ko'rinadi (docs/API.md). Kassada faqat xodim id'si, ismi, ruxsatlari va PIN bilan kirgan vaqti saqlanadi (PIN,
+  uning xeshi yoki token emas).
+- **PIN'siz davom etish** (M5 S1). Xodimning PIN sessiyasi (12 soat) aloqa yo'q paytda tugasa, kassa uni chiqarib
+  yubormaydi: xodim "PIN'siz davom etmoqda" (lentada ismi bilan yoziladi), amallari navbatga `staff_continued: true`
+  belgisi bilan tushadi.
+  - Nima mumkin: yangi buyurtma ochilmaydi. PIN bilan kirilganiga 12 soat to'lguncha ochiq buyurtmani yakunlash
+    (bosqich, yuborish, schyot, to'lov, yopish) mumkin; 12 soatdan keyin faqat schyot, to'lov va buyurtmani yopish
+    (yangi bosqich yo'q, taom o'chirilmaydi). To'lov hech qachon to'xtamaydi. (Serverdagi PIN sessiyasi ham 12 soat,
+    shuning uchun amalda PIN'siz davom etish darhol shu tor qoida bilan boshlanadi.)
+  - Qachon tugaydi: faqat PIN bilan kirish **muvaffaqiyatli bo'lganda**. Aloqa bir lahzaga qaytishi (sinxronlash,
+    tekshiruv so'rovi) hech narsani tugatmaydi. Server eskirgan xodim tokenini rad etsa (401), PIN klaviaturasi
+    chiqadi; lekin PIN bilan kirish tarmoq xatosi bilan tugasa yoki kassa aloqa yana yo'qolganini bilsa, o'sha xodim
+    PIN'siz davom etadi (uzilib-ulanib turgan aloqa kassani hech kim o'ta olmaydigan klaviaturada qoldirmaydi).
+    Server PIN'ni rad etsa (noto'g'ri PIN) — davom ettirilmaydi.
+- Server har amalda xodimning shu kassada 36 soat ichida PIN bilan kirganini va huquqini tekshiradi. Tekshiruvdan
+  o'tmagan **to'lov rad etilmaydi**: ochiq schyot bo'lsa odatdagi yo'l bilan unga tushadi (schyot to'lanadi, undan
+  keyingi `order.close` qabul qilinadi), `staff_unverified` belgisi bilan menejer ro'yxatiga va jurnalga yoziladi;
+  ochiq schyot bo'lmasa (buyurtma bekor qilingan, schyot to'langan yoki noma'lum) pul schyotsiz yoziladi. Pul faqat
+  shu kassada PIN bilan kirgani ma'lum xodim nomiga yoziladi. Tekshiruvdan o'tmagan boshqa amallar rad etiladi.
+- Navbat faqat o'z ulanishiniki (M5 S1). Kassa serverdan uzilsa (401) yoki qayta ulansa, yuborilmagan amallar
+  o'chirilmaydi: diskda alohida saqlanadi va yangi token bilan yuborilmaydi. Ilova ochilganda jurnal qaysi qurilma
+  nomidan yig'ilgani saqlangan terminal bilan solishtiriladi: boshqa qurilmaniki bo'lsa — yuborishdan oldin chetga
+  olinadi; terminal yo'q bo'lsa yoki chetga olib bo'lmagan bo'lsa (disk xatosi; bu holat diskda saqlanadi) — hech
+  narsa yuborilmaydi va o'chirilmaydi.
+- Jurnal yo'qolsa yoki buzilsa, ulanish esa saqlansa, kassa raqamlashni (`seq`) boshidan boshlaydi va server
+  409 `seq_reused` qaytaradi. Kassa serverdagi `last_seq` ni (`GET /pos/sync/status`) qabul qiladi: yangi amallar
+  `last_seq + 1` dan raqamlanadi, serverga hali yetmagan (javob olmagan) amallar qayta raqamlanadi; `op_id` va
+  Idempotency-Key o'zgarmaydi.
 - Ogohlantirishlar: 15 daqiqa — sariq belgi; 2 soat — qizil, menejerga eslatma. Navbatda 500 tadan ortiq buyurtma
   bo'lsa yangi buyurtma bloklanadi (ma'lumotlar jimgina to'planib qolmasligi uchun).
 - Navbat bo'sh bo'lmaguncha va "fiskal kutmoqda" cheklar qolguncha smena yopilmaydi va Z-hisobot chiqmaydi (kassada

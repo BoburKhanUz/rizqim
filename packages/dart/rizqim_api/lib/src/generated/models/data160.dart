@@ -4,20 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'distributions2.dart';
+import 'items9.dart';
 
 part 'data160.g.dart';
 
 @JsonSerializable()
 class Data160 {
-  const Data160({required this.poolPeriod, required this.distributions});
+  const Data160({required this.items, required this.total});
 
   factory Data160.fromJson(Map<String, Object?> json) =>
       _$Data160FromJson(json);
 
-  @JsonKey(name: 'pool_period')
-  final String poolPeriod;
-  final List<Distributions2> distributions;
+  final List<Items9> items;
+  final String total;
 
   Map<String, Object?> toJson() => _$Data160ToJson(this);
 }

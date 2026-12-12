@@ -7,23 +7,23 @@ part of 'data133.dart';
 // **************************************************************************
 
 Data133 _$Data133FromJson(Map<String, dynamic> json) => Data133(
-  id: (json['id'] as num).toInt(),
-  uuid: json['uuid'] as String,
-  name: json['name'] as String,
-  price: json['price'] as String,
-  pricing: json['pricing'] as String,
-  pricingLabel: json['pricing_label'] as String,
-  isActive: json['is_active'] as bool,
-  sortOrder: (json['sort_order'] as num).toInt(),
+  roles: (json['roles'] as List<dynamic>)
+      .map((e) => Roles.fromJson(e as String))
+      .toList(),
+  permissions: (json['permissions'] as List<dynamic>)
+      .map((e) => Permissions.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  matrix: (json['matrix'] as Map<String, dynamic>).map(
+    (k, e) => MapEntry(k, Map<String, bool>.from(e as Map)),
+  ),
+  defaults: (json['defaults'] as Map<String, dynamic>).map(
+    (k, e) => MapEntry(k, Map<String, bool>.from(e as Map)),
+  ),
 );
 
 Map<String, dynamic> _$Data133ToJson(Data133 instance) => <String, dynamic>{
-  'id': instance.id,
-  'uuid': instance.uuid,
-  'name': instance.name,
-  'price': instance.price,
-  'pricing': instance.pricing,
-  'pricing_label': instance.pricingLabel,
-  'is_active': instance.isActive,
-  'sort_order': instance.sortOrder,
+  'roles': instance.roles,
+  'permissions': instance.permissions,
+  'matrix': instance.matrix,
+  'defaults': instance.defaults,
 };

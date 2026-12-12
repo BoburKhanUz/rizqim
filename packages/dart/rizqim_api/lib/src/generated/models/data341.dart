@@ -4,20 +4,36 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'movement.dart';
-import 'shift4.dart';
+import 'blocks2.dart';
 
 part 'data341.g.dart';
 
 @JsonSerializable()
 class Data341 {
-  const Data341({required this.movement, required this.shift});
+  const Data341({
+    required this.numbers,
+    required this.calling,
+    required this.businessDate,
+    required this.blockSize,
+    required this.lowWater,
+    required this.blocks,
+    required this.nextNumber,
+  });
 
   factory Data341.fromJson(Map<String, Object?> json) =>
       _$Data341FromJson(json);
 
-  final Movement movement;
-  final Shift4 shift;
+  final bool numbers;
+  final bool calling;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  @JsonKey(name: 'block_size')
+  final int blockSize;
+  @JsonKey(name: 'low_water')
+  final int lowWater;
+  final List<Blocks2> blocks;
+  @JsonKey(name: 'next_number')
+  final int? nextNumber;
 
   Map<String, Object?> toJson() => _$Data341ToJson(this);
 }

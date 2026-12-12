@@ -7,19 +7,33 @@ part of 'data179.dart';
 // **************************************************************************
 
 Data179 _$Data179FromJson(Map<String, dynamic> json) => Data179(
-  productId: (json['product_id'] as num).toInt(),
-  quickMultipliers: (json['quick_multipliers'] as List<dynamic>?)
-      ?.map((e) => (e as num).toInt())
-      .toList(),
-  waitMinutes: (json['wait_minutes'] as num?)?.toInt(),
-  weightMode: json['weight_mode'] == null
-      ? null
-      : WeightBasis.fromJson(json['weight_mode'] as String),
+  id: (json['id'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  name: json['name'] as String,
+  purpose: json['purpose'] as String,
+  connection: json['connection'] as String,
+  address: json['address'] as String?,
+  port: (json['port'] as num?)?.toInt(),
+  paperWidth: (json['paper_width'] as num).toInt(),
+  stationId: (json['station_id'] as num?)?.toInt(),
+  deviceId: json['device_id'] as String?,
+  isActive: json['is_active'] as bool,
+  encoding: json['encoding'] as String?,
+  printAsImage: json['print_as_image'] as bool,
 );
 
 Map<String, dynamic> _$Data179ToJson(Data179 instance) => <String, dynamic>{
-  'product_id': instance.productId,
-  'quick_multipliers': instance.quickMultipliers,
-  'wait_minutes': instance.waitMinutes,
-  'weight_mode': instance.weightMode,
+  'id': instance.id,
+  'branch_id': instance.branchId,
+  'name': instance.name,
+  'purpose': instance.purpose,
+  'connection': instance.connection,
+  'address': instance.address,
+  'port': instance.port,
+  'paper_width': instance.paperWidth,
+  'station_id': instance.stationId,
+  'device_id': instance.deviceId,
+  'is_active': instance.isActive,
+  'encoding': instance.encoding,
+  'print_as_image': instance.printAsImage,
 };

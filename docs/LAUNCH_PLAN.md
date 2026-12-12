@@ -64,7 +64,7 @@ qarab.
 | Sinov qurilmalari: Android planshet yoki Sunmi, telefon, printer | Pilot | Qurilma kodi faqat CI'da yig'ilgan, haqiqiy qurilmada sinalmagan |
 | Pilot do'kon(lar) | Pilot | — |
 | Server qayerda joylashishi (shaxsiy ma'lumotlar qonuni bo'yicha yurist fikri) | Ochiq ishga tushirish | Huquqiy xavf |
-| Do'konlar internetsiz butun kun ishlashi shartmi | M5 hajmi | M5 tor doirada qilinadi |
+| Do'konlar internetsiz butun kun ishlashi shartmi | M5 hajmi | **Javob (19.11.2026): bir necha soat yetarli.** M5 tor doirada qilinadi |
 | Har do'konning o'rtacha kunlik buyurtmasi (POS va market alohida) | M3 sig'im hisobi | Taxmin bilan hisoblanadi: 150 POS + 20 market buyurtma |
 | RIZQIM yuridik shaxsi uchun elektron tijorat hisob-kitoblari uchun alohida bank hisobvarag'i (O'RQ-1173, 23-m.) | Pilot (market onlayn to'lovi) | Qonunga zid |
 | Yurist: oferta, foydalanish shartlari, maxfiylik siyosati, do'kon bilan shartnoma va [legal/ONLINE_SAVDO_QONUNI_1173.md](legal/ONLINE_SAVDO_QONUNI_1173.md) dagi 8 savol | Q to'lqini, pilot | Market ishga tushmaydi |
@@ -75,7 +75,7 @@ Egasi qarori (19.11.2026): asosiy domen **rizqim.uz** (rizqim.com va rizq.im ham
 
 | Domen | Vazifasi | Holat |
 |---|---|---|
-| rizqim.uz | Asosiy landing sahifa | Landing hali yo'q, P to'lqinida yoziladi |
+| rizqim.uz | Asosiy landing sahifa | Landing va "Hamkor bo'lish" sahifasi tayyor (infra/landing, 21.11.2026), serverga joylash kutilmoqda; egasining logo va dizaynlari: [brand/](brand/README.md) |
 | app.rizqim.uz | Telegram Mini App (mijozlar) | Hozir Mini App API bilan bitta manzilda ishlaydi; alohida domenga ko'chirish P to'lqinida |
 | api.rizqim.uz | Backend API; jonli aloqa (WebSocket) ham shu yerda | Tayyor, sozlama kerak |
 | business.rizqim.uz | Hamkor paneli (restoran egasi va xodimlari) | Tayyor (hujjatlarda `panel.<domen>`) |
@@ -84,6 +84,7 @@ Egasi qarori (19.11.2026): asosiy domen **rizqim.uz** (rizqim.com va rizq.im ham
 | links.rizqim.uz | Havolalar (deep links) | Band qilinadi; mobil ilova chiqqanda ishlatiladi |
 
 Sinov serveri uchun xuddi shu to'plam `stg.rizqim.uz` ostida. O'rnatish GitHub orqali (kalit GitHub Secrets'da).
+Tayyor (serversiz): edge proksi (`infra/edge`, avtomatik HTTPS, hamma yuqoridagi hostlar), GitHub Actions deploy (`.github/workflows/deploy.yml`, production faqat qo'lda va egasi tasdiqlagandan keyin), orqaga qaytarish, domen bo'yicha `.env` namunalari. Server paydo bo'lganda faqat DNS va sirlar kerak: [SERVER_SETUP.md](SERVER_SETUP.md). Haqiqiy serverda sinalmagan.
 
 ## Maqsadli hajm
 
@@ -121,8 +122,36 @@ ikkinchi yil oxirida taxminan 1 TB ga yetadi, shuning uchun eski buyurtmalarni a
 | M1 Tez yutuqlar | **Tugadi** (PR #24, 15.11.2026). Natija: [scale/RESULTS_M1.md](scale/RESULTS_M1.md) |
 | M2 Jonli aloqa va kesh | **Tugadi** (PR #25, 17.11.2026). Natija: [scale/RESULTS_M2.md](scale/RESULTS_M2.md): market yuki 2-3 baravar kam, sokin vaqtda so'rovlar 73 % kam, tushlikda kassa tezligi M1 darajasida va ekranlar 2-5 soniyada yangilanadi |
 | M3 Ishonchlilik | **Tugadi** (PR #26, 18.11.2026). Audit, fiskal va bildirishnoma jurnallari oylar bo'yicha bo'lingan va arxivlanadi; uzluksiz zaxira (CI sinovida yo'qotish oynasi ~1 daqiqa), vaqtga qaytarib tiklash, tiklash mashqi; 20 dan ortiq ogohlantirish. Loyiha: [scale/M3_DESIGN.md](scale/M3_DESIGN.md), qo'llanma: [OPERATIONS.md](OPERATIONS.md) 17-21-bo'limlar. Haqiqiy serverda sinash staging bosqichida (P) |
-| M4 Do'konlar orasidagi himoya | **Tugadi** (PR #27, #28, #29, 18-19.11.2026). 1-bosqich bajarildi (PR #27, 18.11.2026): himoya sinovi, teshiklar, baza rollari. 2-bosqich bajarildi (PR #28, 18.11.2026): avtomatik do'kon filtri (88 model), to'lovlarda do'kon belgisi. 3-bosqich bajarildi (PR #29, 19.11.2026): baza darajasidagi himoya 20 ta pul va audit jadvalida, himoya o'chib qolsa tizim ishga tushmaydi va ogohlantirish keladi; yuk ostida baza yuklamasi +3,2 % ([scale/RESULTS_M4.md](scale/RESULTS_M4.md)). Loyiha: [scale/M4_DESIGN.md](scale/M4_DESIGN.md), qo'llanma: [OPERATIONS.md](OPERATIONS.md) 22-24-bo'limlar. Keyinga qoldirilgan: o'qishlarni ham himoya ostiga olish (alohida o'lchov kerak), jadvallar orasidagi "birga o'chirish" bog'lanishlarini "rad etish"ga almashtirish |
-| M5 | Alohida sessiyada ishlanmoqda (loyiha [scale/M5_DESIGN.md](scale/M5_DESIGN.md), `m5-offline` tarmog'ida) |
-| Ombor va retsept | Tahlil qilinmoqda |
-| Q (qonun talablari) | Taklif, egasi va yurist kutilmoqda |
-| H, P, L | Navbatda |
+| M4 Do'konlar orasidagi himoya | 1-bosqich bajarildi (PR #27, 18.11.2026): himoya sinovi, teshiklar, baza rollari. 2-bosqich bajarildi (PR #28, 18.11.2026): avtomatik do'kon filtri (88 model), to'lovlarda do'kon belgisi. 3-bosqich bajarildi (PR #29, 19.11.2026): baza darajasidagi himoya 20 ta pul va audit jadvalida, himoya o'chib qolsa tizim ishga tushmaydi va ogohlantirish keladi; yuk ostida baza yuklamasi +3,2 % ([scale/RESULTS_M4.md](scale/RESULTS_M4.md)). Loyiha: [scale/M4_DESIGN.md](scale/M4_DESIGN.md), qo'llanma: [OPERATIONS.md](OPERATIONS.md) 22-24-bo'limlar. Keyinga qoldirilgan: o'qishlarni ham himoya ostiga olish (alohida o'lchov kerak), jadvallar orasidagi "birga o'chirish" bog'lanishlarini "rad etish"ga almashtirish |
+| M5 Internetsiz rejim va yangilanish | 1-bosqich bajarildi (PR #30, 20.11.2026): 24 soatdan keyin faqat yangi buyurtma to'xtaydi, to'lov va yopish doim ishlaydi; kassa jurnalining buzuq qatori qolgan savdolarni yo'qotmaydi; uzilgan kassa yuborilmagan savdolarni saqlab qoladi; PIN muddati internetsiz tugasa ochiq buyurtmalar yakunlanadi; xodim tasdiqlanmagan to'lov rad etilmaydi. Loyiha: [scale/M5_DESIGN.md](scale/M5_DESIGN.md). 2-bosqich bajarildi (PR #31, 20.11.2026): internetsiz chegirma kassir chegarasigacha (menejer ham), server bir xil hisoblaydi, egaga bitta umumiy xabar, smena hisobotida alohida qator. 3-bosqich bajarildi (PR #32, 20.11.2026): har bir kassaning o'z kaliti, internetsiz navbatdagi amallar zanjir bilan imzolanadi; server imzoni tekshiradi (avval kuzatish, egasi xohlasa do'kon bo'yicha qat'iy rejim, unda ham savdo va to'lov hech qachon tashlanmaydi, faqat chegirma va bekor qilish rad etiladi); RIZQIM ogohlantirishi va egaga zanjir uzilishi xabari. 4-bosqich bajarildi (PR #33, 21.11.2026; egasi qarori: Fable limiti tugagani uchun Opus bilan qilindi): kassa jurnalining ikkinchi nusxasi va undan tiklash, imzolangan navbat fayli, uni hamkor panelida yoki boshqaruv markazida serverga yuklash (kassa nomidan, takrorlanmaydi, uzilgandan keyingi savdo ham yo'qolmaydi), chop etiladigan qisqa hisobot. 5-bosqich bajarildi (PR #34, 21.11.2026): ilova versiyalari ro'yxati (boshqaruv markazi), kassa versiyasini bildiradi, yangilanish xabari (savdo, to'lov va smena hech qachon to'xtamaydi; to'lov paytida va navbat bor paytda "Yangilash" o'chiq), 14 kundan keyin egaga xabar, pos.rizqim.uz yuklab olish sahifasi, imzolangan relizlar uchun avtomatik yig'ish (Android kaliti egasi bilan yaratiladi). 6-bosqich bajarildi (PR #35, 21.11.2026; egasi qarori: Opus bilan): internetsiz 10 ta ssenariy testlari (haqiqiy stend bilan ham), kassa internetsiz qayta yonganda oxirgi xodim 12 soatgacha PIN'siz faqat hisob, to'lov va yopish bilan davom etadi; 12 soatdan keyin ham internet bo'lmasa to'lov va yopish ruxsat, to'lovlar menejer tekshiruviga tushadi (egasi qarori 21.11.2026, variant 2); hisobotlarda "PIN'siz davom etilgan". **M5 TUGADI (21.11.2026).** |
+| P Pilotga tayyorlash | Boshlandi (21.11.2026). Reja egasi bilan kelishildi, quyida. Landing va "Hamkor bo'lish" sahifasi tayyor (infra/landing). |
+| Ombor va retsept | Tahlil tugadi ([INVENTORY_ANALYSIS.md](INVENTORY_ANALYSIS.md)), egasi qarori kutilmoqda |
+| Q Elektron tijorat qonuni | Taklif ([legal/ONLINE_SAVDO_QONUNI_1173.md](legal/ONLINE_SAVDO_QONUNI_1173.md)), egasi va yurist kutilmoqda |
+| H Egaga hisobotlar | Navbatda (egasi qarori 10.12.2026) |
+| L | Navbatda |
+
+## P rejasi (egasi bilan kelishildi, 21.11.2026)
+
+Fiskal tadqiqot ([research/reports](research/reports/), "Fiskal provayder - raqib bo'lmaganlar") ikki narsani ko'rsatdi: raqib bo'lmagan,
+reyestrda turg'un va API'si ochiq provayder topilmadi; VM 943 ning 22.10.2026 dan kuchga kirgan 25-band 9-xatboshi (TXKM tartibi) va
+161-band "RIZQIM birovning kassasiga chek yuboradi" sxemasini xavfli qiladi. Shuning uchun ikki parallel yo'l:
+
+1. **Marketplace pilot (tezroq).** Telegram Mini App, onlayn to'lov: chekni Click/Payme chiqaradi. Kerak: server va domen, Click/Payme
+   haqiqiy kalitlari. Serversiz tayyorlanadi: avtomatik o'rnatish, domenlar va SSL, Click/Payme haqiqiy kalitlarga tayyorgarlik, yuk sinovi
+   skriptlari, sinov serveri qo'llanmasi, qurilmalar ro'yxati, qo'llanmalar, Mini App'ni app.rizqim.uz ga ko'chirish, links.rizqim.uz.
+2. **POS uchun o'z virtual kassamiz (4-6 oy).** Soliq qo'mitasiga 25-band bo'yicha yozma savol va OFD ("Yangi texnologiyalar") ga ariza
+   (egasi jo'natadi, xatlarni biz yozamiz); fiskal modulga ulanish emulyator va sinov serverida; ariza hujjatlari; OFD, Kiberxavfsizlik
+   markazi, sertifikat, Soliq qo'mitasi qarori; raqib bo'lmagan TXKM yoki o'zimiz TXKM. Tasdiqgacha POS real tushum bilan ishlatilmaydi
+   (sinov va parallel ishlatish, Soliq qo'mitasi javobidan keyin). Soliq qo'mitasi provayder sxemasini ruxsat etsa: vaqtinchalik ko'prik
+   (FiscalBox yoki boshqa) bilan POS pilot ertaroq.
+
+Egasi qarori (21.11.2026): Fable limiti tugagani uchun Click/Payme tayyorgarligi, o'z virtual kassamizning texnik ishi va deploy xavfsizlik tekshiruvi Opus bilan qilinadi.
+
+Egasi qarori (21.11.2026, yakuniy): hozircha **faqat ishchi server** (production: 4 yadro, 8 GB, 100 GB NVMe) olinadi, chunki pilotgacha uni faqat egasi o'zi sinaydi. Sinov serveri (stg.rizqim.uz) haqiqiy restoranlar ulanishidan oldin qo'shiladi; sozlamalari tayyor. Deploy faqat qo'lda va tasdiq bilan (sinov serveri kalitlari yo'q ekan, push hech narsani o'rnatmaydi).
+
+Egasi qarori (21.11.2026): Click va Payme bilan birga **Paylov** ham ulanadi (onlayn to'lov va uning fiskal cheki; Paylov hujjatida naqd to'lovni OFD da ro'yxatdan o'tkazish usuli ham bor, rasmiy hujjatdan tasdiqlash kerak).
+
+Egasi qarori (21.11.2026): **UzQR** (dinamik QR, kassada) haqiqiy integratsiyasi kerak: tizimda asos va sinov drayveri bor, haqiqiy drayver bank yoki to'lov tashkiloti tanlangach yoziladi (avval tadqiqot). Paylov tekshiruvi: [research/reports/Paylov tekshiruvi.md](research/reports/Paylov%20tekshiruvi.md) — Mini App onlayn to'lovi uchun mos, kassadagi QR va naqd chek uchun hozircha yo'q.
+
+Serversiz ishlar tartibi: fiskal xatlar -> landing PR -> avtomatik o'rnatish va domenlar -> Click/Payme -> qurilmalar ro'yxati va qo'llanmalar ->
+sinov serveri tayyorgarligi -> o'z virtual kassamiz texnik ishi.

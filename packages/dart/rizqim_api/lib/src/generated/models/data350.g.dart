@@ -8,48 +8,56 @@ part of 'data350.dart';
 
 Data350 _$Data350FromJson(Map<String, dynamic> json) => Data350(
   uuid: json['uuid'] as String,
-  method: json['method'] as String,
-  source: json['source'] as String?,
-  amount: json['amount'] as String,
-  originalAmount: json['original_amount'] as String,
-  mode: json['mode'] as String,
-  staff: json['staff'] == null
+  status: json['status'] as String,
+  branchId: (json['branch_id'] as num).toInt(),
+  device: json['device'] == null
       ? null
-      : Staff32.fromJson(json['staff'] as Map<String, dynamic>),
-  holders: (json['holders'] as List<dynamic>)
-      .map((e) => Holders12.fromJson(e as Map<String, dynamic>))
-      .toList(),
+      : Device19.fromJson(json['device'] as Map<String, dynamic>),
   businessDate: json['business_date'] as String,
-  orderUuid: json['order_uuid'] as String?,
-  billUuid: json['bill_uuid'] as String?,
-  paymentUuid: json['payment_uuid'] as String?,
-  shiftUuid: json['shift_uuid'] as String?,
-  recordedBy: json['recorded_by'] == null
+  openedAt: json['opened_at'] as String,
+  openedBy: json['opened_by'] == null
       ? null
-      : RecordedBy12.fromJson(json['recorded_by'] as Map<String, dynamic>),
-  closed: json['closed'] as bool,
-  corrections: (json['corrections'] as List<dynamic>)
-      .map((e) => Corrections19.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  createdAt: json['created_at'] as String?,
+      : OpenedBy7.fromJson(json['opened_by'] as Map<String, dynamic>),
+  openingCash: json['opening_cash'] as String,
+  closedAt: json['closed_at'] as String?,
+  closedBy: json['closed_by'] == null
+      ? null
+      : ClosedBy10.fromJson(json['closed_by'] as Map<String, dynamic>),
+  expectedCash: json['expected_cash'] as String?,
+  countedCash: json['counted_cash'] as String?,
+  countedBreakdown: (json['counted_breakdown'] as Map<String, dynamic>?)?.map(
+    (k, e) => MapEntry(k, (e as num).toInt()),
+  ),
+  difference: json['difference'] as String?,
+  zNumber: (json['z_number'] as num?)?.toInt(),
+  forceClosed: json['force_closed'] as bool,
+  closeNote: json['close_note'] as String?,
+  summary: json['summary'] == null
+      ? null
+      : Summary12.fromJson(json['summary'] as Map<String, dynamic>),
+  bankTerminal: json['bank_terminal'] == null
+      ? null
+      : BankTerminal2.fromJson(json['bank_terminal'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data350ToJson(Data350 instance) => <String, dynamic>{
   'uuid': instance.uuid,
-  'method': instance.method,
-  'source': instance.source,
-  'amount': instance.amount,
-  'original_amount': instance.originalAmount,
-  'mode': instance.mode,
-  'staff': instance.staff,
-  'holders': instance.holders,
+  'status': instance.status,
+  'branch_id': instance.branchId,
+  'device': instance.device,
   'business_date': instance.businessDate,
-  'order_uuid': instance.orderUuid,
-  'bill_uuid': instance.billUuid,
-  'payment_uuid': instance.paymentUuid,
-  'shift_uuid': instance.shiftUuid,
-  'recorded_by': instance.recordedBy,
-  'closed': instance.closed,
-  'corrections': instance.corrections,
-  'created_at': instance.createdAt,
+  'opened_at': instance.openedAt,
+  'opened_by': instance.openedBy,
+  'opening_cash': instance.openingCash,
+  'closed_at': instance.closedAt,
+  'closed_by': instance.closedBy,
+  'expected_cash': instance.expectedCash,
+  'counted_cash': instance.countedCash,
+  'counted_breakdown': instance.countedBreakdown,
+  'difference': instance.difference,
+  'z_number': instance.zNumber,
+  'force_closed': instance.forceClosed,
+  'close_note': instance.closeNote,
+  'summary': instance.summary,
+  'bank_terminal': instance.bankTerminal,
 };

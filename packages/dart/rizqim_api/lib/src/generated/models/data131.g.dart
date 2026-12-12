@@ -7,13 +7,23 @@ part of 'data131.dart';
 // **************************************************************************
 
 Data131 _$Data131FromJson(Map<String, dynamic> json) => Data131(
-  role: Role3.fromJson(json['role'] as String),
-  permission: json['permission'] as String,
-  allowed: json['allowed'] as bool,
+  data: (json['data'] as List<dynamic>)
+      .map((e) => Data130.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  currentPage: (json['current_page'] as num).toInt(),
+  lastPage: (json['last_page'] as num).toInt(),
+  perPage: (json['per_page'] as num).toInt(),
+  total: (json['total'] as num).toInt(),
+  from: (json['from'] as num?)?.toInt(),
+  to: (json['to'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data131ToJson(Data131 instance) => <String, dynamic>{
-  'role': instance.role,
-  'permission': instance.permission,
-  'allowed': instance.allowed,
+  'data': instance.data,
+  'current_page': instance.currentPage,
+  'last_page': instance.lastPage,
+  'per_page': instance.perPage,
+  'total': instance.total,
+  'from': instance.from,
+  'to': instance.to,
 };

@@ -4,28 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'entries13.dart';
-import 'summary14.dart';
+import 'errors.dart';
+import 'meta3.dart';
 
 part 'data353.g.dart';
 
 @JsonSerializable()
 class Data353 {
-  const Data353({
-    required this.branchId,
-    required this.date,
-    required this.entries,
-    required this.summary,
-  });
+  const Data353({required this.errors, required this.meta});
 
   factory Data353.fromJson(Map<String, Object?> json) =>
       _$Data353FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String date;
-  final List<Entries13> entries;
-  final Summary14 summary;
+  final List<Errors> errors;
+  final Meta3 meta;
 
   Map<String, Object?> toJson() => _$Data353ToJson(this);
 }

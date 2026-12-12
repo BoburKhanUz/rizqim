@@ -7,21 +7,27 @@ part of 'data294.dart';
 // **************************************************************************
 
 Data294 _$Data294FromJson(Map<String, dynamic> json) => Data294(
-  branchId: (json['branch_id'] as num).toInt(),
-  generatedAt: json['generated_at'] as String,
-  overdueAfterHours: (json['overdue_after_hours'] as num).toInt(),
-  halls: (json['halls'] as List<dynamic>)
-      .map((e) => Halls12.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  untabledOrders: (json['untabled_orders'] as List<dynamic>)
-      .map((e) => UntabledOrders.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  uuid: json['uuid'] as String,
+  name: json['name'] as String,
+  phone: json['phone'] as String?,
+  code: json['code'] as String,
+  dailyLimit: json['daily_limit'] as String?,
+  mealsPerDay: (json['meals_per_day'] as num?)?.toInt(),
+  isActive: json['is_active'] as bool,
+  note: json['note'] as String?,
+  createdAt: json['created_at'] as String?,
+  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data294ToJson(Data294 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'generated_at': instance.generatedAt,
-  'overdue_after_hours': instance.overdueAfterHours,
-  'halls': instance.halls,
-  'untabled_orders': instance.untabledOrders,
+  'uuid': instance.uuid,
+  'name': instance.name,
+  'phone': instance.phone,
+  'code': instance.code,
+  'daily_limit': instance.dailyLimit,
+  'meals_per_day': instance.mealsPerDay,
+  'is_active': instance.isActive,
+  'note': instance.note,
+  'created_at': instance.createdAt,
+  'updated_at': instance.updatedAt,
 };

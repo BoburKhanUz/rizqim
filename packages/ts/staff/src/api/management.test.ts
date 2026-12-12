@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockFetch, ok, testApi } from '../test/helpers';
-import { getApiErrorMessage, getApiFieldError, StaffApiError } from './errors';
+import { getApiErrorMessage, getApiFieldError, getPendingOps, StaffApiError } from './errors';
 import {
   createBranch,
   createDeliveryZone,
@@ -14,6 +14,7 @@ import {
   fetchServiceFees,
   fetchStoreDevices,
   fetchStoreSettings,
+  importSyncFile,
   renameStoreDevice,
   revokeStoreDevice,
   saveServiceFee,
@@ -179,10 +180,44 @@ describe('terminals', () => {
     expect((await revokeStoreDevice(api, 'd-1')).revoked_at).not.toBeNull();
   });
 
+  it('revokes a till with unsent operations only after the second confirmation (409 pending_ops, then confirm_pending)', async () => {
+    const { calls } = mockFetch({
+      'POST /api/v1/owner/devices/d-1/revoke': async (request) => {
+        const body = (await request.clone().text()) ? ((await request.clone().json()) as Record<string, unknown>) : {};
+        return body.confirm_pending === true
+          ? ok({ uuid: 'd-1', revoked_at: '2026-10-21T10:00:00+05:00' })
+          : json({ success: false, message: "Kassada 3 ta yuborilmagan amal bor.", data: { reason: 'pending_ops', pending_ops: 3, oldest_op_at: '2026-10-21T08:00:00+05:00' } }, 409);
+      },
+    });
+    const api = testApi();
+    const refused = await revokeStoreDevice(api, 'd-1').catch((err: unknown) => err);
+    expect(getPendingOps(refused)).toBe(3);
+    expect(getApiErrorMessage(refused)).toBe('Kassada 3 ta yuborilmagan amal bor.');
+    expect(getPendingOps(new StaffApiError(409, { data: { reason: 'something_else' } }))).toBeUndefined();
+    expect((await revokeStoreDevice(api, 'd-1', true)).revoked_at).not.toBeNull();
+    expect(await calls[1]!.json()).toEqual({ confirm_pending: true });
+  });
+
   it('creates a pairing code', async () => {
     const { calls } = mockFetch({ 'POST /api/v1/owner/devices/pairing-codes': () => ok({ code: 'ABCD-EFGH', expires_at: '2026-10-21T10:10:00+05:00', type: 'kds', branch_id: 1 }) });
     const code = await createPairingCode(testApi(), { type: 'kds', branch_id: 1, name: 'Oshxona' });
     expect(code.code).toBe('ABCD-EFGH');
     expect(await calls[0]!.json()).toEqual({ type: 'kds', branch_id: 1, name: 'Oshxona' });
+  });
+
+  it('uploads a till queue file as multipart `file` and answers the totals with the server message', async () => {
+    const { calls } = mockFetch({ 'POST /api/v1/owner/pos/sync/import': () => json({ success: true, message: 'Fayl o\'qildi.', data: { complete: true, totals: { applied: 2 } } }) });
+    const result = await importSyncFile(testApi(), new File(['x'], 'q.rzq'));
+    expect(result.message).toBe("Fayl o'qildi.");
+    expect(result.complete).toBe(true);
+    expect(calls[0]!.headers.get('content-type')).toMatch(/^multipart\/form-data/);
+    expect(((await calls[0]!.formData()).get('file') as File).size).toBe(1);
+  });
+
+  it('refuses a whole file with the server message and reason', async () => {
+    mockFetch({ 'POST /api/v1/owner/pos/sync/import': () => json({ success: false, message: 'Fayl imzosi noto\'g\'ri.', data: { reason: 'file_mac_invalid' } }, 422) });
+    const refused = await importSyncFile(testApi(), new Blob(['x'])).catch((err: unknown) => err);
+    expect(getApiErrorMessage(refused)).toBe("Fayl imzosi noto'g'ri.");
+    expect((refused as StaffApiError).reason).toBe('file_mac_invalid');
   });
 });

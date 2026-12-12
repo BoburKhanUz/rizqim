@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:io' show Directory;
 
 import 'package:pos_core/pos_core.dart' show ReceiptHeader;
 import 'package:pos_data/pos_data.dart';
+import 'package:pos_hardware/pos_hardware.dart' show openLink;
 import 'package:pos_lan/pos_lan.dart' show LanBillPrints, LanRemoteOp;
 import 'package:rizqim_api/rizqim_api.dart';
 
 import 'app_config.dart';
+import 'features/billing/payment_activity.dart';
 import 'features/billing/qr_offline_guard.dart';
 import 'features/settings/cashier_prefs.dart';
 import 'hardware/cashier_hardware.dart';
@@ -39,6 +42,9 @@ class CashierServices {
     this.lanStore,
     this.billPrintPoll = const Duration(minutes: 1),
     this.qrPollInterval = const Duration(seconds: 3),
+    this.exportDirectory,
+    this.releases,
+    this.linkOpener = _openLink,
   }) : data =
            data ??
            PosData(
@@ -60,12 +66,56 @@ class CashierServices {
     lanPublisher.start();
   }
 
+  /// M5 S5: versiya xabari ([PosReleaseRepository]). Ulangandan keyin [TerminalHome] ishga tushiradi va terminal
+  /// uzilganda to'xtatadi; testlarda soxtasi beriladi (shunda [TerminalHome] unga tegmaydi).
+  PosReleaseRepository? releases;
+
+  /// M5 S5: yuklab olish havolasini ochadi ("Yangilash", "Yuklab olish"); testlarda almashtiriladi.
+  Future<bool> Function(Uri url) linkOpener;
+
+  static Future<bool> _openLink(Uri url) => openLink(url);
+
+  /// M5 S5: ilova ishga tushganda to'liq xabar ko'rsatildimi (bir ishga tushirishda bir marta).
+  bool startNoticeShown = false;
+
+  /// M5 S5: to'liq xabar dialogi hozir ochiq (ikkitasi ustma-ust chiqmasin).
+  bool noticeOpen = false;
+
+  /// M5 S5 (review M1): to'lov jarayonda (to'lov sahifasi, tez kassaning to'lovi): "Yangilash" kutadi.
+  final PaymentActivity payments = PaymentActivity();
+
   /// Review P6 wave 4 (C3): offlayn to'lov va kutilayotgan dinamik QR (`null` — oflayn rejim yo'q yoki [data] tashqaridan).
   QrOfflineGuard? qrGuard;
 
   /// Review P6 uskunalar/LAN (C2): o'tkazib yuborilgan schyot so'rovlari shu oraliqda ham o'qiladi
   /// ([BillPrintService.catchUp]; real-time sozlanmagan kassa ham chiqaradi). `null` — faqat hodisalarda.
   final Duration? billPrintPoll;
+
+  /// M5 S4: faylga saqlash papkasi (`null`: zaxira papkasi, [mirror]); testlarda almashtiriladi.
+  final Directory? Function()? exportDirectory;
+
+  /// M5 S4: zaxira nusxasi (`null`: bu qurilmada yo'q yoki oflayn rejim yo'q).
+  MirroredSyncStorage? get mirror {
+    final SyncStorage? s = data.offline?.store.storage;
+    return s is MirroredSyncStorage ? s : null;
+  }
+
+  /// M5 S4 (docs/scale/M5_DESIGN.md 5): "Navbatni faylga saqlash". Kalit va chetga olingan navbatlar mavjud
+  /// manbalardan ([PosSyncKeys.current], [PosOffline.orphans]); server `offline.export: true` demaguncha taklif
+  /// qilinmaydi (`null`: oflayn rejim yo'q).
+  late final SyncExporter? exporter = data.offline == null
+      ? null
+      : SyncExporter(
+          store: data.offline!.store,
+          keyProvider: () => data.syncKeys?.current(),
+          enabled: () => data.offline!.settings.export,
+          setAside: () => <SyncExportQueue>[
+            for (final PosOrphanQueue o in data.offline!.orphans)
+              SyncExportQueue(device: o.deviceUuid, operations: o.operations),
+          ],
+          directory: () =>
+              exportDirectory != null ? exportDirectory!() : mirror?.directory,
+        );
 
   /// P6 lokal ko'prik kalitlari saqlanadigan xavfsiz xotira (`null`: saqlanmaydi, testlar).
   final SecureKeyValueStore? lanStore;

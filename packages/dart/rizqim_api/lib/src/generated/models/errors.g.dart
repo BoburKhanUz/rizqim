@@ -14,12 +14,14 @@ Errors _$ErrorsFromJson(Map<String, dynamic> json) => Errors(
   status: json['status'] as String,
   reason: json['reason'] as String?,
   message: json['message'] as String?,
+  sigStatus: json['sig_status'] as String?,
+  staffContinued: json['staff_continued'] as bool,
   staff: json['staff'] == null
       ? null
       : Staff27.fromJson(json['staff'] as Map<String, dynamic>),
   device: json['device'] == null
       ? null
-      : Device21.fromJson(json['device'] as Map<String, dynamic>),
+      : Device22.fromJson(json['device'] as Map<String, dynamic>),
   originDevice: json['origin_device'] == null
       ? null
       : OriginDevice.fromJson(json['origin_device'] as Map<String, dynamic>),
@@ -48,6 +50,8 @@ Map<String, dynamic> _$ErrorsToJson(Errors instance) => <String, dynamic>{
   'status': instance.status,
   'reason': instance.reason,
   'message': instance.message,
+  'sig_status': instance.sigStatus,
+  'staff_continued': instance.staffContinued,
   'staff': instance.staff,
   'device': instance.device,
   'origin_device': instance.originDevice,

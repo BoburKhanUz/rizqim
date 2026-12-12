@@ -7,25 +7,17 @@ part of 'data103.dart';
 // **************************************************************************
 
 Data103 _$Data103FromJson(Map<String, dynamic> json) => Data103(
-  id: (json['id'] as num).toInt(),
-  branchId: (json['branch_id'] as num).toInt(),
-  name: json['name'] as String,
-  sortOrder: (json['sort_order'] as num).toInt(),
-  isActive: json['is_active'] as bool,
-  serviceFee: json['service_fee'] == null
-      ? null
-      : ServiceFee2.fromJson(json['service_fee'] as Map<String, dynamic>),
-  tables: (json['tables'] as List<dynamic>)
-      .map((e) => Tables3.fromJson(e as Map<String, dynamic>))
+  driver: json['driver'] as String?,
+  tin: json['tin'] as String?,
+  tinSet: json['tin_set'] as bool,
+  tills: (json['tills'] as List<dynamic>)
+      .map((e) => Tills.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data103ToJson(Data103 instance) => <String, dynamic>{
-  'id': instance.id,
-  'branch_id': instance.branchId,
-  'name': instance.name,
-  'sort_order': instance.sortOrder,
-  'is_active': instance.isActive,
-  'service_fee': instance.serviceFee,
-  'tables': instance.tables,
+  'driver': instance.driver,
+  'tin': instance.tin,
+  'tin_set': instance.tinSet,
+  'tills': instance.tills,
 };

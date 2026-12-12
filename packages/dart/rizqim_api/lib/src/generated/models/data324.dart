@@ -4,23 +4,23 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'hall26.dart';
-import 'table24.dart';
-import 'waiter27.dart';
+import 'hall20.dart';
+import 'table18.dart';
+import 'waiter21.dart';
 import 'discount_kind.dart';
-import 'pickup25.dart';
-import 'charges26.dart';
-import 'offline22.dart';
-import 'queue25.dart';
-import 'courses21.dart';
-import 'items56.dart';
+import 'pickup19.dart';
+import 'charges21.dart';
+import 'offline17.dart';
+import 'queue19.dart';
+import 'courses16.dart';
+import 'items51.dart';
 
 part 'data324.g.dart';
 
 @JsonSerializable()
 class Data324 {
   const Data324({
-    required this.openedBy,
+    required this.deviceId,
     required this.shortCode,
     required this.status,
     required this.channel,
@@ -35,8 +35,8 @@ class Data324 {
     required this.tableLabel,
     required this.guestsCount,
     required this.waiter,
+    required this.openedBy,
     required this.uuid,
-    required this.deviceId,
     required this.bookingId,
     required this.bookingUuid,
     required this.depositAvailable,
@@ -49,8 +49,9 @@ class Data324 {
     required this.discount,
     required this.discountKind,
     required this.discountValue,
+    required this.discountReason,
     required this.items,
-    required this.discountBy,
+    required this.discountPromo,
     required this.promoNote,
     required this.serviceChargeAmount,
     required this.placeFeeAmount,
@@ -65,7 +66,7 @@ class Data324 {
     required this.rounds,
     required this.courses,
     required this.weightPending,
-    required this.discountReason,
+    required this.discountBy,
   });
 
   factory Data324.fromJson(Map<String, Object?> json) =>
@@ -82,8 +83,8 @@ class Data324 {
   @JsonKey(name: 'branch_id')
   final int? branchId;
   final int version;
-  final Hall26? hall;
-  final Table24? table;
+  final Hall20? hall;
+  final Table18? table;
   @JsonKey(name: 'hall_ref')
   final String? hallRef;
   @JsonKey(name: 'table_ref')
@@ -92,7 +93,7 @@ class Data324 {
   final String? tableLabel;
   @JsonKey(name: 'guests_count')
   final int? guestsCount;
-  final Waiter27? waiter;
+  final Waiter21? waiter;
   @JsonKey(name: 'opened_by')
   final int openedBy;
   @JsonKey(name: 'device_id')
@@ -122,6 +123,8 @@ class Data324 {
   final String? discountReason;
   @JsonKey(name: 'discount_by')
   final int? discountBy;
+  @JsonKey(name: 'discount_promo')
+  final bool discountPromo;
   @JsonKey(name: 'promo_note')
   final String? promoNote;
   @JsonKey(name: 'service_charge_amount')
@@ -134,17 +137,17 @@ class Data324 {
   final String minSpendTopupAmount;
   @JsonKey(name: 'packaging_amount')
   final String packagingAmount;
-  final Pickup25? pickup;
+  final Pickup19? pickup;
   @JsonKey(name: 'total_price')
   final String totalPrice;
-  final Charges26 charges;
-  final Offline22? offline;
-  final Queue25? queue;
+  final Charges21 charges;
+  final Offline17? offline;
+  final Queue19? queue;
   final int rounds;
-  final List<Courses21> courses;
+  final List<Courses16> courses;
   @JsonKey(name: 'weight_pending')
   final int weightPending;
-  final List<Items56> items;
+  final List<Items51> items;
 
   Map<String, Object?> toJson() => _$Data324ToJson(this);
 }

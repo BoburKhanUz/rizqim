@@ -15,6 +15,8 @@ export class ApiError extends Error {
     readonly fields: Record<string, string[]> = {},
     // Seconds, from Retry-After (429 lockouts)
     readonly retryAfter: number | null = null,
+    // `data.pending_ops` of a 409 `pending_ops` (a till with unsent offline operations)
+    readonly pendingOps: number | null = null,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -47,7 +49,8 @@ export function errorFrom(status: number, body: unknown, retryAfter: string | nu
   const message = typeof record.message === 'string' ? record.message : '';
   // The lockout says how long in the header and in data.retry_after
   const seconds = retryAfter ? Number(retryAfter) : typeof data.retry_after === 'number' ? data.retry_after : NaN;
-  return new ApiError(message, status, code, toFields(record.errors ?? data.errors), Number.isFinite(seconds) ? seconds : null);
+  const pendingOps = typeof data.pending_ops === 'number' ? data.pending_ops : null;
+  return new ApiError(message, status, code, toFields(record.errors ?? data.errors), Number.isFinite(seconds) ? seconds : null, pendingOps);
 }
 
 // --- Last call and "session over" signals --------------------------------------------------------------------------------
@@ -99,6 +102,8 @@ export interface CallOptions {
 export interface Envelope<T> {
   data: T;
   meta: Record<string, unknown>;
+  // The server's own sentence for the answer (Uzbek), '' when it sent none
+  message: string;
 }
 
 function urlOf(path: string, query?: CallOptions['query']): string {
@@ -148,7 +153,7 @@ async function send(method: string, path: string, options: CallOptions, retried:
   }
 
   const record = isRecord(body) ? body : {};
-  return { data: 'data' in record ? record.data : body, meta: isRecord(record.meta) ? record.meta : {} };
+  return { data: 'data' in record ? record.data : body, meta: isRecord(record.meta) ? record.meta : {}, message: typeof record.message === 'string' ? record.message : '' };
 }
 
 export const call = (method: string, path: string, options: CallOptions = {}) => send(method, path, options, false);

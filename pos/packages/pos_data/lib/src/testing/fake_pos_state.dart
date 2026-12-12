@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:pos_core/pos_core.dart' show divideHalfUp, percentHundredths;
 import 'package:rizqim_api/rizqim_api.dart' show isConditionalGetPath;
@@ -145,6 +146,51 @@ class FakePosState {
 
   /// Filial POS sozlamasi (P3-37): kassir menejersiz beradigan chegirma foizi; `null` — har chegirma tasdiq bilan.
   String? cashierDiscountMaxPercent = '10.00';
+
+  /// M5 S2: bootstrap `offline.discount: true` (server `order.discount` amalini biladi). Standart — eski server:
+  /// aytmaydi, kassa internetsiz chegirma bermaydi.
+  bool offlineDiscount = false;
+
+  /// M5 S6-a: bootstrap `offline.staff_resume: true` (the server records `staff_resumed`). Default: an older server.
+  bool offlineStaffResume = false;
+
+  /// Owner decision Q1: bootstrap `offline.staff_window_over: true` (the server records `staff_window_over`: a payment
+  /// past the 12 h is a `staff_unverified` conflict). Default: a server that does not.
+  bool offlineStaffWindowOver = false;
+
+  // --- M5 S3: the signed offline queue ------------------------------------------------------------------------------
+
+  /// The server signs: bootstrap says `offline.signing: true`, the pairing answer carries `sync_key` and
+  /// `POST /terminal/sync-key` exists. Off (default) is an older server: none of the three.
+  bool offlineSigning = false;
+
+  /// Bootstrap also says which key the server holds for this till (`offline.signing_kid`, the signal S3-c proposes).
+  bool advertiseSigningKid = false;
+
+  /// The key the server holds for this till ([syncKid] 0: none), base64 as on the wire, and the one before it.
+  int syncKid = 0;
+  String? syncKey;
+  String? syncKeyPrev;
+
+  /// How many times `POST /terminal/sync-key` was called, and what it answers instead of a key (a test's failure).
+  int syncKeyCalls = 0;
+  FakeResponse? syncKeyFailure;
+
+  /// What refuses a rotation (`FakeSyncBackend`: 409 `queue_not_empty` while the till's reported queue is not empty).
+  FakeResponse? Function()? syncKeyGuard;
+
+  final Random _syncKeys = Random(31);
+
+  /// As the server at every `POST /terminal/sync-key` (and as an owner's rotation in a test): a new key, `kid + 1`,
+  /// the one before it kept.
+  Map<String, Object?> rotateSyncKey() {
+    syncKeyPrev = syncKey;
+    syncKey = base64Encode(<int>[
+      for (var i = 0; i < 32; i++) _syncKeys.nextInt(256),
+    ]);
+    syncKid++;
+    return <String, Object?>{'key': syncKey, 'kid': syncKid};
+  }
 
   /// P6 (A bosqichi): `pos_settings.auto_print_bill` va `bill_printer` (printer id).
   bool autoPrintBill = true;
@@ -315,6 +361,9 @@ class FakePosState {
   FakeResponse? Function(FakeRequest request)? syncRoutes;
 
   final Map<String, int> _staffTokens = <String, int>{};
+
+  /// M5 S1: the PIN session's end, as on the server (12 h): a token past it answers 401.
+  final Map<String, DateTime> _staffTokenExpires = <String, DateTime>{};
 
   /// P3-31: so'rovni [staffId] xodim nomidan bajaradi (sinxronlashda har amal o'z xodimi bilan keladi).
   FakeResponse handleAsStaff(
@@ -514,6 +563,8 @@ class FakePosState {
   Map<String, Object?>? staffOf(String? token) {
     final int? id = _staffTokens[token];
     if (id == null) return null;
+    final DateTime? expires = _staffTokenExpires[token];
+    if (expires != null && !expires.isAfter(now())) return null;
     for (final Map<String, Object?> s in staff) {
       if (s['id'] == id) return s;
     }
@@ -876,6 +927,10 @@ class FakePosState {
       if (method == 'GET' && p == '/v1/terminal/staff') {
         return _terminalStaff(query['role']);
       }
+      if (method == 'POST' && p == '/v1/terminal/sync-key' && offlineSigning) {
+        syncKeyCalls++;
+        return syncKeyFailure ?? syncKeyGuard?.call() ?? _ok(rotateSyncKey());
+      }
       if (method == 'DELETE' && p == '/v1/terminal') {
         paired = false;
         _staffTokens.clear();
@@ -1023,7 +1078,15 @@ class FakePosState {
       );
     }
     paired = true;
+    if (offlineSigning) {
+      // A new pairing starts with its own first key
+      syncKid = 0;
+      syncKey = null;
+      rotateSyncKey();
+    }
     return _ok(<String, Object?>{
+      if (offlineSigning)
+        'sync_key': <String, Object?>{'key': syncKey, 'kid': syncKid},
       'token': terminalToken,
       'device': <String, Object?>{
         'uuid': deviceUuid,
@@ -1057,6 +1120,9 @@ class FakePosState {
     _staffTokens
       ..clear()
       ..[token] = member['id']! as int;
+    _staffTokenExpires
+      ..clear()
+      ..[token] = now().add(const Duration(hours: 12));
     return _ok(<String, Object?>{
       'token': token,
       'expires_at': _iso(now().add(const Duration(hours: 12))),
@@ -1297,6 +1363,11 @@ class FakePosState {
           'next_local_number': 1,
           'business_date': _date(now()),
           'day_type': 'weekday',
+          if (offlineDiscount) 'discount': true,
+          if (offlineSigning) 'signing': true,
+          if (offlineStaffResume) 'staff_resume': true,
+          if (offlineStaffWindowOver) 'staff_window_over': true,
+          if (advertiseSigningKid) 'signing_kid': syncKid == 0 ? null : syncKid,
           'fees': <Object?>[
             <String, Object?>{
               'hall_id': null,
@@ -1578,6 +1649,8 @@ class FakePosState {
       'discount_value': null,
       'discount_reason': null,
       'discount_by': null,
+      // M5 S2: the discount is a promo code's (FakeCashierBackend sets it; a hand discount clears it)
+      'discount_promo': false,
       'service_charge_amount': '0.00',
       'place_fee_amount': '0.00',
       'room_fee_amount': '0.00',
@@ -2288,7 +2361,8 @@ class FakePosState {
       ..['discount_kind'] = value == 0 ? null : kind
       ..['discount_value'] = stored
       ..['discount_reason'] = value == 0 ? null : reason
-      ..['discount_by'] = value == 0 ? null : member['id'];
+      ..['discount_by'] = value == 0 ? null : member['id']
+      ..['discount_promo'] = false;
     // Like the server: the existing `charges_changed` change
     _touch(order, 'charges_changed');
     return _ok(

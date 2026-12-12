@@ -4,20 +4,29 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'schedule.dart';
-import 'entry.dart';
+import 'warnings13.dart';
 
 part 'data235.g.dart';
 
 @JsonSerializable()
 class Data235 {
-  const Data235({required this.schedule, required this.entry});
+  const Data235({
+    required this.contractNo,
+    required this.text,
+    required this.lines,
+    required this.fields,
+    required this.warnings,
+  });
 
   factory Data235.fromJson(Map<String, Object?> json) =>
       _$Data235FromJson(json);
 
-  final Schedule schedule;
-  final Entry entry;
+  @JsonKey(name: 'contract_no')
+  final String? contractNo;
+  final String text;
+  final List<String> lines;
+  final Map<String, String> fields;
+  final List<Warnings13> warnings;
 
   Map<String, Object?> toJson() => _$Data235ToJson(this);
 }

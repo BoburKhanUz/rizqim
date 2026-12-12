@@ -31,6 +31,17 @@ use Illuminate\Database\UniqueConstraintViolationException;
  * `service_charge_rules` module, else null) and the bill notice, and the section the stolovaya lock
  * (`service_charge_locked`), so the till prices an offline order as PosChargesCalculator does (order type, large group,
  * cover) and its bills stop coming back with `amount_mismatch`.
+ *
+ * Wave M5 S2: `discount: true` tells the till this server takes the `order.discount` operation; a till offers the
+ * offline discount only then (a till never queues what its server does not know: the whole batch would be refused).
+ * Wave M5 S3: `signing: true` the same way for the signed queue (SyncSignature); `signing_kid` the number of the key
+ * the server holds for this till. Both follow the kill switch `pos.sync_signing` (off: `false` and `null`).
+ * Wave M5 S4: `export: true` — the server takes the till's rescue file (docs/scale/M5_DESIGN.md §5); `false` with
+ * the same kill switch.
+ * Wave M5 S6-a: `staff_resume: true` — the server records the mark of operations queued by a staff member resumed
+ * without a PIN after the till app restarted during an outage (ContinuedStaff).
+ * Owner decision Q1 (21.11.2026): `staff_window_over: true` — the server records the mark of payments and closes made
+ * past the 12 h by such a staff member (a payment: a `staff_unverified` conflict).
  */
 final class OfflineBootstrapSection implements PosBootstrapContributor
 {
@@ -121,6 +132,26 @@ final class OfflineBootstrapSection implements PosBootstrapContributor
             'places' => $places,
             'guest_items' => $guestItems,
             'limits' => self::LIMITS,
+            // Wave M5 S2 (risk 7.2-1): this server takes `order.discount`: the till may give a discount offline
+            'discount' => true,
+            // Wave M5 S3 (risk 7.2-1): this server takes signed operations (`operations[].signed`): a till that holds a
+            // queue signing key signs what it queues; one that holds none asks for it (POST /terminal/sync-key)
+            // (the kill switch `pos.sync_signing`: off, the till queues unsigned as before)
+            'signing' => SignaturePolicy::signingOn(),
+            // Wave M5 S3-d: the number of the key the server holds for this till (null: none yet). A till whose own
+            // key has a smaller number (or that has none) asks for the new one: POST /terminal/sync-key
+            'signing_kid' => SignaturePolicy::signingOn() && $device !== null && (int) $device->getAttribute('sync_key_id') > 0 ? (int) $device->getAttribute('sync_key_id') : null,
+            // Wave M5 S4: this server takes the till's rescue file (PosSyncImport): the till offers "Navbatni faylga
+            // saqlash" and the restore from its mirror only then. A file is worth nothing without signatures: off
+            // with the kill switch `pos.sync_signing`
+            'export' => SignaturePolicy::signingOn(),
+            // Wave M5 S6-a: this server records `staff_resumed` (ContinuedStaff: "PIN'siz davom etilgan" in the
+            // reports): the till offers "Davom etish" after an app restart during an outage only then
+            'staff_resume' => true,
+            // Owner decision Q1 (21.11.2026): this server records `staff_window_over` (ContinuedStaff): a payment past
+            // the 12 h is a `staff_unverified` conflict. Only then does a resumed staff member go on past the 12 h
+            // (payment and closing only); a till without it signs them out at the 12 h as before
+            'staff_window_over' => true,
         ]];
     }
 

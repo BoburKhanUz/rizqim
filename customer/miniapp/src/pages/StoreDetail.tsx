@@ -5,7 +5,7 @@ import { hapticFeedback } from '../lib/telegram';
 import { isTelegramHost, selectionChanged } from '../lib/twa';
 import { EmptyState, IconButton, InlineError, ProductImage, cx } from '../components/ui';
 import api from '../services/api';
-import { ArrowLeft, Clock, MessageSquare, Plus, Star } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Clock, MessageSquare, Plus, Star, Store as StoreIcon } from 'lucide-react';
 import ProductSheet from '../components/ProductSheet';
 import { FavoriteButton } from '../components/catalog/FavoriteButton';
 import { QuantityStepper } from '../components/catalog/QuantityStepper';
@@ -14,12 +14,17 @@ import { SoldOutBadge } from '../components/catalog/SoldOutBadge';
 import { StoreLogo } from '../components/catalog/StoreLogo';
 import { useAddToCart } from '../hooks/useAddToCart';
 import { useMenuAvailability } from '../hooks/useMenuAvailability';
+import { useTrackOnce } from '../hooks/useAnalytics';
+import { track } from '../lib/analytics';
 import { getVariantStock } from '../lib/stock';
 import { availabilityView, isProductUnavailable } from '../lib/menuAvailability';
 import { formatQuantity, isMeasuredUnit, unitLabel } from '../lib/quantity';
 import { formatDate, formatMoney } from '../lib/format';
 import { getProductBasePrice, getStoreInfo, needsProductSheet } from '../lib/catalog';
 import { isAcceptingOrders, NOT_ACCEPTING_TEXT } from '../lib/marketplace';
+import { hasSellerDetails } from '../lib/receipts';
+import { SellerInfo } from '../components/SellerInfo';
+import { useLanguageStore } from '../store/languageStore';
 import type { ApiResponse, BranchAvailability, Category, Product, StoreCatalog, StoreCatalogStore } from '../types';
 
 const CHIP = 'min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-control px-4 text-body font-medium transition-colors';
@@ -29,6 +34,7 @@ export default function StoreDetail() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { items: cartItems, removeItem, updateQuantity } = useCartStore();
+  const { t } = useLanguageStore();
 
   const [store, setStore] = useState<StoreCatalogStore | null>(null);
   const [catalogAvailability, setCatalogAvailability] = useState<BranchAvailability[] | undefined>(undefined);
@@ -85,6 +91,14 @@ export default function StoreDetail() {
   // Wave M2: open now, not order-locked and reachable (`accepting_orders`); a store that is not shows its menu only
   const canOrder = store !== null && store.is_open && isAcceptingOrders(store);
   const variantModalProduct = cart.sheetProduct ?? (canOrder ? targetProduct : null);
+
+  // Analytics (wave P): the store's page was seen, once per store (not per refetch or re-render)
+  useTrackOnce(store ? String(store.id) : null, () => {
+    if (store) track('store_view', { store_id: store.id });
+  });
+  const trackCategory = (categoryId: number) => {
+    if (store) track('category_view', { store_id: store.id, category_id: categoryId });
+  };
 
   const parentCategories = useMemo(() => {
     return categories.filter(c => !c.parent_id);
@@ -248,6 +262,20 @@ export default function StoreDetail() {
               )}
             </dl>
           )}
+          {/* Wave P: who sells the food (consumer law art. 28-1), opened on demand */}
+          {hasSellerDetails(store.seller) && (
+            <details className="group border-t border-line pt-1" data-testid="store-seller">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-footnote focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
+                <StoreIcon aria-hidden="true" className="size-4 shrink-0 text-brand" />
+                <span className="min-w-0 flex-1 truncate text-fg">
+                  <span className="text-fg-muted">{t('sellerTitle')}</span>
+                  {store.seller.legal_name ? <span className="font-bold">: {store.seller.legal_name}</span> : null}
+                </span>
+                <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-fg-muted transition-transform group-open:rotate-180" />
+              </summary>
+              <SellerInfo seller={store.seller} withTitle={false} showOperator className="mt-1" />
+            </details>
+          )}
         </section>
 
         {!store.is_open ? (
@@ -263,7 +291,7 @@ export default function StoreDetail() {
         )}
 
         {/* Menu / reviews */}
-        <div role="tablist" aria-label="Oshxona bo'limlari" className="sticky top-0 z-10 -mx-4 flex gap-1 bg-page px-4 py-1">
+        <div role="tablist" aria-label="Oshxona bo'limlari" className="sticky-top z-10 -mx-4 flex gap-1 bg-page px-4 py-1">
           {([['menu', 'Menyu'], ['reviews', reviewCount > 0 ? `Fikrlar (${reviewCount})` : 'Fikrlar']] as const).map(([segment, label]) => (
             <button
               key={segment}
@@ -296,6 +324,7 @@ export default function StoreDetail() {
                         aria-pressed={isSelected}
                         onClick={() => {
                           selectionChanged();
+                          if (!isSelected) trackCategory(cat.id);
                           setSelectedParentCategoryId(isSelected ? null : cat.id);
                           setSelectedSubCategoryId(null);
                         }}
@@ -319,6 +348,7 @@ export default function StoreDetail() {
                           aria-pressed={isSelected}
                           onClick={() => {
                             selectionChanged();
+                            if (!isSelected) trackCategory(subCat.id);
                             setSelectedSubCategoryId(isSelected ? null : subCat.id);
                           }}
                           className={cx(CHIP, isSelected ? 'bg-brand-soft text-brand-soft-fg' : 'border border-line bg-surface text-fg-muted')}

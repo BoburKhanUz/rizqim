@@ -4,23 +4,23 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'hall23.dart';
-import 'table21.dart';
-import 'waiter24.dart';
+import 'hall16.dart';
+import 'table14.dart';
+import 'waiter17.dart';
 import 'discount_kind.dart';
-import 'pickup22.dart';
-import 'charges24.dart';
-import 'offline20.dart';
-import 'queue22.dart';
-import 'courses19.dart';
-import 'items53.dart';
+import 'pickup15.dart';
+import 'charges17.dart';
+import 'offline13.dart';
+import 'queue15.dart';
+import 'courses12.dart';
+import 'items47.dart';
 
 part 'data320.g.dart';
 
 @JsonSerializable()
 class Data320 {
   const Data320({
-    required this.openedBy,
+    required this.deviceId,
     required this.shortCode,
     required this.status,
     required this.channel,
@@ -35,8 +35,8 @@ class Data320 {
     required this.tableLabel,
     required this.guestsCount,
     required this.waiter,
+    required this.openedBy,
     required this.uuid,
-    required this.deviceId,
     required this.bookingId,
     required this.bookingUuid,
     required this.depositAvailable,
@@ -49,8 +49,9 @@ class Data320 {
     required this.discount,
     required this.discountKind,
     required this.discountValue,
+    required this.discountReason,
     required this.items,
-    required this.discountBy,
+    required this.discountPromo,
     required this.promoNote,
     required this.serviceChargeAmount,
     required this.placeFeeAmount,
@@ -65,7 +66,7 @@ class Data320 {
     required this.rounds,
     required this.courses,
     required this.weightPending,
-    required this.discountReason,
+    required this.discountBy,
   });
 
   factory Data320.fromJson(Map<String, Object?> json) =>
@@ -82,8 +83,8 @@ class Data320 {
   @JsonKey(name: 'branch_id')
   final int? branchId;
   final int version;
-  final Hall23? hall;
-  final Table21? table;
+  final Hall16? hall;
+  final Table14? table;
   @JsonKey(name: 'hall_ref')
   final String? hallRef;
   @JsonKey(name: 'table_ref')
@@ -92,7 +93,7 @@ class Data320 {
   final String? tableLabel;
   @JsonKey(name: 'guests_count')
   final int? guestsCount;
-  final Waiter24? waiter;
+  final Waiter17? waiter;
   @JsonKey(name: 'opened_by')
   final int openedBy;
   @JsonKey(name: 'device_id')
@@ -122,6 +123,8 @@ class Data320 {
   final String? discountReason;
   @JsonKey(name: 'discount_by')
   final int? discountBy;
+  @JsonKey(name: 'discount_promo')
+  final bool discountPromo;
   @JsonKey(name: 'promo_note')
   final String? promoNote;
   @JsonKey(name: 'service_charge_amount')
@@ -134,17 +137,17 @@ class Data320 {
   final String minSpendTopupAmount;
   @JsonKey(name: 'packaging_amount')
   final String packagingAmount;
-  final Pickup22? pickup;
+  final Pickup15? pickup;
   @JsonKey(name: 'total_price')
   final String totalPrice;
-  final Charges24 charges;
-  final Offline20? offline;
-  final Queue22? queue;
+  final Charges17 charges;
+  final Offline13? offline;
+  final Queue15? queue;
   final int rounds;
-  final List<Courses19> courses;
+  final List<Courses12> courses;
   @JsonKey(name: 'weight_pending')
   final int weightPending;
-  final List<Items53> items;
+  final List<Items47> items;
 
   Map<String, Object?> toJson() => _$Data320ToJson(this);
 }

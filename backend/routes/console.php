@@ -2,6 +2,7 @@
 
 use App\Jobs\CancelUnpaidOnlineOrdersJob;
 use App\Jobs\RetryFailedSettlementsJob;
+use App\Jobs\SweepMissedReferralBonusesJob;
 use App\Models\Order;
 use App\Services\Finance\SettlementRecoveryService;
 use Illuminate\Foundation\Inspiring;
@@ -15,15 +16,47 @@ Artisan::command('inspire', function () {
 // Unpaid online orders give back stock and promo use after config('orders.unpaid_online_ttl_minutes')
 Schedule::job(new CancelUnpaidOnlineOrdersJob)->everyMinute()->withoutOverlapping(10);
 
+// Wave P: Paylov payments still unconfirmed (getTransactions did not say `payed` yet) are checked again, and full
+// refunds Paylov did not answer are asked again (App\Services\Payment\Paylov\PaylovReconciler)
+Artisan::command('payments:paylov-reconcile', function (\App\Services\Payment\Paylov\PaylovReconciler $reconciler) {
+    $done = $reconciler->run();
+    $this->info("{$done['checked']} unconfirmed Paylov payment(s) checked, {$done['refunds']} refund(s) asked again, {$done['cancels']} cancel report(s) checked");
+})->purpose('Re-check unconfirmed Paylov payments, retry pending Paylov refunds and verify reported Paylov cancels');
+Schedule::command('payments:paylov-reconcile')->everyFiveMinutes()->withoutOverlapping(10);
+
 // Delivered orders whose ledger booking failed are booked again until config('orders.settlement_retry_max_attempts')
 Schedule::job(new RetryFailedSettlementsJob)->everyTenMinutes()->withoutOverlapping(30);
 
+// Owner decision C: a late payment's referral bonus lost between MarkOrderAsPaid's two transactions (no marker, no
+// replay) is granted once, the bonus only, decided as of the payment (App\Jobs\SweepMissedReferralBonusesJob: orders
+// paid after delivery in the last 7 days, bounded; a failure is logged and tried again next hour)
+Schedule::job(new SweepMissedReferralBonusesJob)->hourly()->withoutOverlapping(60);
+
 // After the automatic retries gave up and the cause is fixed: books the given orders (ids or uuids) once more
-Artisan::command('orders:retry-settlements {orders* : ids or uuids of delivered orders whose booking failed}', function (SettlementRecoveryService $settlements) {
+Artisan::command('orders:retry-settlements {orders* : ids or uuids of delivered orders whose booking failed} {--confirm-unbooked : also book a paid order that has no settlement and no retry marker, once finance adjustments were checked}', function (SettlementRecoveryService $settlements) {
+    $refused = false;
     foreach ($this->argument('orders') as $key) {
         $order = Order::where(ctype_digit((string) $key) ? 'id' : 'uuid', $key)->first();
 
-        if (!$order || $order->settlement_failed_at === null) {
+        if ($order && $order->settlement_failed_at === null
+            && SettlementRecoveryService::unbookedPaidOrders()->whereKey($order->id)->exists()) {
+            // Review H1: paid, never credited, and not even marked. Review (double credit): finance may have credited it
+            // by hand already (an adjustment carries no order_id), so it is booked only once that was checked
+            if (!$this->option('confirm-unbooked')) {
+                $refused = true;
+                $this->warn("{$key}: paid, but neither credited to the store nor marked for a retry; not booked.");
+                foreach ($settlements->unbookedChecks($order) as $line) {
+                    $this->line($line);
+                }
+                $this->warn("Only if none of them credited this order's money: php artisan orders:retry-settlements {$order->id} --confirm-unbooked");
+
+                continue;
+            }
+            // Booked as the provider's repeated completion would
+            $settlements->bookAfterPayment($order->id, SettlementRecoveryService::CATCH_UP_MANUAL)
+                ? $this->info("{$key}: booked")
+                : $this->error("{$key}: " . ($order->fresh()->settlement_error ?? 'not booked'));
+        } elseif (!$order || $order->settlement_failed_at === null) {
             $this->warn("{$key}: no failed ledger booking");
         } elseif ($settlements->retry($order->id)) {
             $this->info("{$key}: booked");
@@ -31,6 +64,8 @@ Artisan::command('orders:retry-settlements {orders* : ids or uuids of delivered 
             $this->error("{$key}: " . ($order->fresh()->settlement_error ?? 'not booked (no longer delivered)'));
         }
     }
+
+    return $refused ? 1 : 0;
 })->purpose('Book again delivered orders whose ledger booking failed');
 
 // --- P1-23: monthly subscription invoices (docs/BILLING.md); daily so a missed 1st is caught up, idempotent ---
@@ -59,3 +94,25 @@ Artisan::command('pos:alert-long-open', function (\App\Domain\Pos\Orders\PosOrde
     $this->info($alerts->checkLongOpen() . ' long-open order alert(s) sent');
 })->purpose('Alert the owner about POS hall orders open longer than the branch threshold (once per order)');
 Schedule::command('pos:alert-long-open')->everyTenMinutes()->withoutOverlapping(10);
+
+// Wave M5 S2 (review): the owner's ONE summary of the discounts a till gave without internet (and of those the server
+// refused) is sent at the latest 30 minutes after the first of them reached the server, also when the till never
+// syncs again (App\Domain\Pos\Sync\OfflineDiscounts::sendOverdue; the till's own batches send it sooner)
+Artisan::command('pos:offline-discount-summaries', function (\App\Domain\Pos\Sync\OfflineDiscounts $discounts) {
+    $this->info($discounts->sendOverdue() . ' offline discount summary message(s) sent');
+})->purpose("Send the owner's summary of offline discounts for tills whose queue never finished draining (once per till and outage)");
+Schedule::command('pos:offline-discount-summaries')->everyTenMinutes()->withoutOverlapping(10);
+
+// Wave M5 S3 (docs/scale/M5_DESIGN.md §4): a disconnected till's queue signing key is kept 30 days (a rescue file
+// exported from it can still be checked), then erased
+Artisan::command('pos:erase-sync-keys', function () {
+    $this->info(\App\Domain\Pos\Sync\SyncSignature::eraseExpired() . ' disconnected device sync key(s) erased');
+})->purpose('Erase the offline queue signing keys of devices disconnected more than 30 days ago');
+Schedule::command('pos:erase-sync-keys')->daily()->withoutOverlapping(30);
+
+// Wave M5 S5-a (owner answer 8): a till below the minimum app version past the 14-day grace period: the owner is told
+// once per till and per minimum (App\Domain\Pos\Releases\PosAppOutdatedNotice). The till is never stopped
+Artisan::command('pos:notify-outdated-apps', function (\App\Domain\Pos\Releases\PosAppOutdatedNotice $notice) {
+    $this->info($notice->run() . ' outdated-app owner message(s) sent');
+})->purpose('Tell store owners about tills running an app version below the minimum, once per till and minimum');
+Schedule::command('pos:notify-outdated-apps')->dailyAt('05:11')->withoutOverlapping(30);

@@ -13,14 +13,14 @@ import 'charges6.dart';
 import 'offline.dart';
 import 'queue.dart';
 import 'courses.dart';
-import 'items11.dart';
+import 'items12.dart';
 
 part 'order4.g.dart';
 
 @JsonSerializable()
 class Order4 {
   const Order4({
-    required this.openedBy,
+    required this.deviceId,
     required this.shortCode,
     required this.status,
     required this.channel,
@@ -35,8 +35,8 @@ class Order4 {
     required this.tableLabel,
     required this.guestsCount,
     required this.waiter,
+    required this.openedBy,
     required this.uuid,
-    required this.deviceId,
     required this.bookingId,
     required this.bookingUuid,
     required this.depositAvailable,
@@ -49,8 +49,9 @@ class Order4 {
     required this.discount,
     required this.discountKind,
     required this.discountValue,
+    required this.discountReason,
     required this.items,
-    required this.discountBy,
+    required this.discountPromo,
     required this.promoNote,
     required this.serviceChargeAmount,
     required this.placeFeeAmount,
@@ -65,7 +66,7 @@ class Order4 {
     required this.rounds,
     required this.courses,
     required this.weightPending,
-    required this.discountReason,
+    required this.discountBy,
   });
 
   factory Order4.fromJson(Map<String, Object?> json) => _$Order4FromJson(json);
@@ -121,6 +122,8 @@ class Order4 {
   final String? discountReason;
   @JsonKey(name: 'discount_by')
   final int? discountBy;
+  @JsonKey(name: 'discount_promo')
+  final bool discountPromo;
   @JsonKey(name: 'promo_note')
   final String? promoNote;
   @JsonKey(name: 'service_charge_amount')
@@ -143,7 +146,7 @@ class Order4 {
   final List<Courses> courses;
   @JsonKey(name: 'weight_pending')
   final int weightPending;
-  final List<Items11> items;
+  final List<Items12> items;
 
   Map<String, Object?> toJson() => _$Order4ToJson(this);
 }

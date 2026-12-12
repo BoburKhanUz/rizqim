@@ -5,7 +5,7 @@ import { useAddressStore } from '../store/useAddressStore';
 import type { Address } from '../store/useAddressStore';
 import { hapticFeedback } from '../lib/telegram';
 import { selectionChanged } from '../lib/twa';
-import { ChevronRight, Crown, LifeBuoy, MapPin, Pencil, Plus, Share2, Trash2, UserRound, X } from 'lucide-react';
+import { ChevronRight, Crown, ExternalLink, FileText, LifeBuoy, MapPin, Pencil, Plus, Share2, Trash2, UserRound, X } from 'lucide-react';
 import api from '../services/api';
 import PhoneVerificationModal from '../components/PhoneVerificationModal';
 import AddressLocationField from '../features/address/AddressLocationField';
@@ -20,6 +20,8 @@ import { useLanguageStore } from '../store/languageStore';
 import { Button, Card, IconButton, PageHeader, Section, cx, fieldClass } from '../components/ui';
 import { normalizeUser } from '../lib/user';
 import { fetchOrdersPage } from '../hooks/useOrders';
+import { legalLinks } from '../lib/legalLinks';
+import { LegalLink } from '../components/LegalLink';
 import type { ApiResponse, AuthPayload } from '../types';
 
 const COMPLETED_ORDERS_PAGE_SIZE = 50; // the most the backend serves per page
@@ -369,7 +371,11 @@ export default function CustomerProfile() {
       <div className="grid grid-cols-2 gap-3">
         <Card>
           <span className="block text-footnote text-fg-muted">{t('profileCashback')}</span>
-          <p className="mt-1 text-headline font-bold text-fg">{formatMoney(user?.balance ?? 0, language)}</p>
+          {/* Review 1: a referral bonus taken back after it was spent leaves a debt (below zero), paid off by the next bonus */}
+          <p data-testid="profile-cashback" className={`mt-1 text-headline font-bold ${(user?.balance ?? 0) < 0 ? 'text-danger' : 'text-fg'}`}>
+            {(user?.balance ?? 0) < 0 ? `−${formatMoney(Math.abs(user?.balance ?? 0), language)}` : formatMoney(user?.balance ?? 0, language)}
+          </p>
+          {(user?.balance ?? 0) < 0 && <p className="mt-1 text-caption text-fg-muted">{t('profileCashbackDebt')}</p>}
         </Card>
         <Card>
           <span className="block text-footnote text-fg-muted">{t('profileOrdersLabel')}</span>
@@ -511,7 +517,7 @@ export default function CustomerProfile() {
 
       <Section title={t('inviteTitle')}>
         <Card className="flex flex-col gap-3">
-          <p className="text-footnote text-fg">{t('inviteText', { amount: formatMoney(5000, language) })}</p>
+          <p className="text-footnote text-fg">{t('inviteText', { amount: formatMoney(5000, language), min: formatMoney(50000, language) })}</p>
           {user?.id && (
             <div className="flex items-center justify-between gap-3 rounded-control bg-surface-2 py-1 pl-3 pr-1">
               <span className="select-text text-body font-medium text-fg-muted">rizqim_{user.id}</span>
@@ -553,6 +559,26 @@ export default function CustomerProfile() {
           <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-fg-muted" />
         </button>
       </Card>
+
+      {/* The legal documents, always one tap away (the first-launch notice is shown once): opened through Telegram */}
+      <Section title={t('legalDocsTitle')}>
+        <Card padded={false} className="flex flex-col divide-y divide-line">
+          {([
+            [legalLinks().terms, t('legalTerms')],
+            [legalLinks().privacy, t('legalPrivacy')],
+          ] as const).map(([href, label]) => (
+            <LegalLink
+              key={href}
+              href={href}
+              className="flex min-h-14 w-full items-center gap-3 px-4 text-left text-body font-medium text-fg focus-visible:outline-2 focus-visible:outline-brand"
+            >
+              <FileText aria-hidden="true" className="size-5 shrink-0 text-brand" />
+              <span className="flex-1">{label}</span>
+              <ExternalLink aria-hidden="true" className="size-4 shrink-0 text-fg-muted" />
+            </LegalLink>
+          ))}
+        </Card>
+      </Section>
     </div>
   );
 }

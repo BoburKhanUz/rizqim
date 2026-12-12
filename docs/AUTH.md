@@ -17,7 +17,10 @@ yozilishini tushuntiradi (P1-12). Barcha endpointlar `/api/v1` ostida.
 ## 1. Telegram va SMS kod bilan kirish
 
 **Telegram.** `POST /auth/telegram` `{initData, bot_username, start_param?}`. Javob o'zgarmagan:
-`{token, user, store, sms_verification_required}`. Mini App hech narsa o'zgartirmaydi.
+`{token, user, store, sms_verification_required}`. Mini App hech narsa o'zgartirmaydi. Asosiy bot orqali mijoz do'konsiz
+ham kiradi (`store: null`: faol do'kon yo'q yoki `store_<uuid>` faol emas/noma'lum); do'kon botlari faol do'konini talab
+qiladi (404). Faol bo'lmagan do'kon xodimi Telegram orqali har qanday bot va havoladan 404 oladi (kirish qaytaradigan
+hisob bo'yicha); SMS kod, refresh token va kassa bunga bog'liq emas (P4-22: kassa to'xtamaydi). Batafsil: [API.md](API.md) 2-bo'lim.
 
 **Superadmin va RIZQIM jamoasi Telegram yoki SMS bilan kirmaydi (P4-25).** Superadmin (`users.role = super_admin`) va
 jamoa a'zolari (`platform`, `users.platform_role` belgilangan) faqat Boshqaruv markazi orqali kiradi (`/admin/auth/*`,
@@ -162,7 +165,7 @@ odamning mobil kirishini o'z hisobiga tushirishi mumkin edi.
 | `GET/PUT /me/notification-preferences` | kirgan foydalanuvchi | xabar turlari va kanallari (Telegram, push) sozlamalari (`docs/PUSH.md`, 5-bo'lim) |
 | `GET /owner/devices` | `devices.view` | do'kon qurilmalari (`type`, `include_revoked`) |
 | `PATCH /owner/devices/{uuid}` | `devices.manage` | nomini o'zgartirish |
-| `POST /owner/devices/{uuid}/revoke` | `devices.manage` | o'chirish: undagi barcha token va sessiyalar darhol yopiladi |
+| `POST /owner/devices/{uuid}/revoke` | `devices.manage` | o'chirish: undagi barcha token va sessiyalar darhol yopiladi. Kassada yuborilmagan oflayn amallar bo'lsa `409 pending_ops` (`data.pending_ops`, `data.oldest_op_at`); `confirm_pending: true` bilan ikkinchi tasdiqdan keyin o'chiriladi (panelda "Baribir uzish") |
 
 Bitta foydalanuvchida ko'pi bilan 20 ta faol qurilma; ortig'i (eng eskisi) avtomatik o'chiriladi. Filialga biriktirilgan
 menejer faqat o'z filialining qurilmalarini ko'radi. Boshqa do'kon qurilmasi 404 bo'ladi.

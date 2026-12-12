@@ -7,6 +7,8 @@ import { useLanguageStore } from '../store/languageStore';
 import { useAuthStore } from '../store/authStore';
 import { CustomerCancelDialog } from '../components/CancelDialogs';
 import { LoadMoreOrders, TruncatedOrdersNotice } from '../components/OrderListParts';
+import { OrderReceipts } from '../components/OrderReceipts';
+import { SellerInfo } from '../components/SellerInfo';
 import { Button, Card, Dialog, EmptyState, InlineError, PageHeader, Section, StatusBadge, buttonClasses, cx } from '../components/ui';
 import { getCancelErrorMessage, getCustomerCancelReasonLabel, isCancellableByCustomer } from '../lib/cancelReasons';
 import { hapticFeedback } from '../lib/telegram';
@@ -174,6 +176,8 @@ export default function Orders() {
     const panelId = `${panelIdPrefix}-${order.id}`;
     const typeLabel = order.type === 'delivery' ? t('delivery') : order.type === 'pickup' ? t('pickup') : t('dineIn');
     const hasReason = (order.status === 'canceled' || order.status === 'rejected') && (order.cancel_reason || order.cancel_note);
+    // Owner decision 4: money paid into the restaurant's own account comes back from there: never "refunded" before it is
+    const refundByStore = order.refund?.refund_by === 'store_own_account' && !order.refund.returned;
 
     return (
       <Card key={order.id} padded={false} className="p-4">
@@ -199,10 +203,16 @@ export default function Orders() {
           </div>
 
           <div className="flex shrink-0 flex-col items-end gap-2">
-            <StatusBadge status={order.status} audience="customer" />
+            <StatusBadge status={order.status} audience="customer" labelKey={refundByStore && order.status === 'refunded' ? 'status_refundByStore' : undefined} />
             <span className="text-body font-bold text-brand">{formatMoney(order.total_price, language)}</span>
           </div>
         </div>
+
+        {refundByStore && (
+          <p className="mt-3 rounded-control bg-info-soft p-3 text-footnote font-medium text-info-soft-fg" data-testid="order-refund-by-store">
+            {t('orderRefundByStore')}
+          </p>
+        )}
 
         {/* Why a canceled or rejected order was */}
         {hasReason && (
@@ -282,12 +292,17 @@ export default function Orders() {
               </div>
             </dl>
 
+            {/* Wave P: the fiscal receipts (sale, refund) and who sold the order */}
+            <OrderReceipts receipts={order.receipts} />
+
             {order.notes && (
               <div className="flex items-start gap-2 rounded-control bg-brand-soft p-3 text-footnote text-brand-soft-fg">
                 <MessageSquare aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                 <span className="select-text break-words">"{order.notes}"</span>
               </div>
             )}
+
+            <SellerInfo seller={order.seller} />
 
             {/* Complaint, cancel and rating */}
             <div className="flex flex-wrap gap-2">

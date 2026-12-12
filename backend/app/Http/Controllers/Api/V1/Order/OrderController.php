@@ -73,6 +73,14 @@ class OrderController extends Controller
      * app versions from before scopes). `scope=active`: the orders still in progress (at most 200; `meta.truncated`
      * says more exist). `scope=history`: finished orders (delivered, canceled, rejected, refunded), keyset-paginated:
      * send `meta.next_cursor` back as `cursor` until it is null.
+     *
+     * Wave P (receipts): a customer's own orders (the customer role only) also carry `seller` ({legal_name, tin (a
+     * 9-digit STIR or null), legal_address, phone, complaint_contact}: the seller when the order was placed, or the
+     * store's current details for an older order) and `receipts` (list of {uuid, type: sale|refund, status:
+     * ready|pending|unavailable, provider, url, issued_at}; `url` only ever an https ofd.soliq.uz link) and `refund`
+     * (owner decision 4: {refund_by: store_own_account, returned: bool} when a refund of money paid into the
+     * restaurant's own account was recorded — the restaurant gives it back, `returned` once the provider shows it back
+     * or a RIZQIM team member recorded the restaurant's refund — else null). Staff lists (floor staff's own till orders included) do not.
      */
     #[QueryParameter('scope', description: 'Omit for the full legacy list.', type: "'active'|'history'")]
     #[QueryParameter('per_page', description: 'Only with `scope=history`: page size, 1-50 (larger values are capped at 50).', type: 'int', default: OrderQueryService::HISTORY_DEFAULT_PER_PAGE)]
@@ -86,9 +94,21 @@ class OrderController extends Controller
 
         $scope = $request->query('scope');
 
+        // Wave P (receipts): a customer's own orders carry `seller` and `receipts`; staff lists are as they were
+        $attach = function (\Illuminate\Support\Collection $orders) use ($user): void {
+            if ($this->orders->listsOwnOrders($user)) {
+                app(\App\Domain\Receipts\CustomerOrderReceipts::class)->attach($orders);
+                // Owner decision 4: a refund the restaurant makes from its own account, until the money is seen back
+                \App\Services\Payment\StoreOwnRefund::attachForCustomer($orders);
+            }
+        };
+
         // Without a scope: the full, unpaginated list that app versions from before scopes still expect
         if ($scope === null) {
-            return $this->success($this->orders->visibleTo($user));
+            $orders = $this->orders->visibleTo($user);
+            $attach($orders);
+
+            return $this->success($orders);
         }
 
         $invalid = fn (string $field, string $message) => response()->json([
@@ -100,6 +120,7 @@ class OrderController extends Controller
 
         if ($scope === 'active') {
             $active = $this->orders->activeFor($user);
+            $attach($active['orders']);
 
             return response()->json([
                 'success' => true,
@@ -129,6 +150,7 @@ class OrderController extends Controller
         }
 
         $history = $this->orders->historyFor($user, $perPage, $after);
+        $attach($history['orders']);
 
         return response()->json([
             'success' => true,
@@ -180,7 +202,8 @@ class OrderController extends Controller
      * Place an order (checkout)
      *
      * Prices, stock, the promo code and the delivery fee are checked on the server. `payment_url` is set for online
-     * payment methods (Click, Payme): open it to pay; the order is cancelled when it stays unpaid. 400 with the reason
+     * payment methods (Click, Payme, Paylov): open it to pay; the order is cancelled when it stays unpaid (a Paylov payment
+     * still being confirmed with Paylov is never cancelled as unpaid). 400 with the reason
      * when the order cannot be placed (store closed, item unavailable, minimum not reached...).
      *
      * P1-21 (docs/MENU.md): `items.*.quantity` may be a fraction for items sold by weight (kg/l, at least
@@ -207,6 +230,8 @@ class OrderController extends Controller
      * P4-32: a payment provider the RIZQIM team switched off (Tizim → To'lov tizimlari) is a 422 with `code` and
      * `data.reason` `payment_provider_inactive` (and `errors.payment_method`); the store's payment settings already
      * show it `{enabled: false, available: false}`. In test mode a Payme `payment_url` opens Payme's sandbox checkout.
+     * The same 422 shape with `payment_provider_unconfigured` when the order would be paid to the platform's merchant
+     * account and its ids are not set (no order is created).
      */
     #[ApiDocResponse(422, type: 'array{success: false, message: string, data: array{reason: string, min_order_amount?: string, subtotal?: string}}', description: "Yetkazib berish hududi: manzilga yetkazib bo'lmaydi yoki buyurtma hududning eng kam summasidan kam")]
     #[HeaderParameter('Idempotency-Key', description: 'Optional, 1-255 visible characters (e.g. a UUID made per checkout attempt). Same key + same body within 24 hours: the first response is returned again; another body: 409.', type: 'string')]
@@ -228,7 +253,7 @@ class OrderController extends Controller
             // P1-34: accepted for older apps, ignored: the channel is the sign-in's (channelOf)
             'channel' => ['nullable', 'string', Rule::in(\App\Enums\OrderChannel::customerValues())],
             'type' => 'required|string|in:delivery,pickup,dine_in',
-            'payment_method' => 'required|string|in:cash,click,payme,uzum,paynet,keshbek',
+            'payment_method' => 'required|string|in:cash,click,payme,uzum,paynet,paylov,keshbek',
             'branch_id' => 'bail|required_if:type,pickup|nullable|integer|min:1|exists:branches,id',
             'address' => 'required_if:type,delivery|nullable|string',
             'latitude' => 'required_if:type,delivery|nullable|numeric',

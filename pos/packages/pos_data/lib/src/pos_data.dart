@@ -22,6 +22,7 @@ import 'http/pos_http.dart';
 import 'lan/pos_lan_route.dart';
 import 'menu_day/batch_repository.dart';
 import 'offline/pos_offline.dart';
+import 'offline/sync_keys.dart';
 import 'orders/order_repository.dart';
 import 'realtime/pos_events.dart';
 import 'session/approvals.dart';
@@ -69,13 +70,24 @@ class PosData {
             clock: clock,
             random: random,
             transport: syncTransport,
+            // M5 S1 review: the journal is checked against the terminal restored on this device before the sender
+            // starts (the app restores the saved terminal before it builds PosData)
+            device: () => client.auth.terminal?.device.uuid,
           );
     bootstrap = PosBootstrapRepository(http, clock: clock)..offline = offline;
     approvals = ApprovalService(http);
+    final PosOffline? till = offline;
     session = PosSession(
       auth: client.auth,
       bootstrapRepository: bootstrap,
       approvals: approvals,
+      // M5 S6-a: "Davom etish" after a restart during an outage, on the till only, and only while its server said it
+      // records the mark (`offline.staff_resume`, read from the kept bootstrap copy)
+      connectivity: http.connectivity,
+      resumeSupported: () => till?.settings.staffResume ?? false,
+      lastKnownTime: till == null ? null : () => till.latestKnownTime,
+      // M5 S6 (review 2 HIGH): the open shift is kept on the till at every change, read back after a restart
+      shiftChanged: till?.rememberShift,
     );
     catalog = PosCatalogRepository(http, cache: catalogCache, clock: clock)
       ..offline = offline;
@@ -98,25 +110,67 @@ class PosData {
     banquetPayments = PosBanquetPaymentRepository(http, offline: offline);
     ingredients = PosIngredientRepository(http);
     final PosOffline? o = offline;
+    // M5 S3: the journal signs with the key the terminal holds, while the server says it signs (asked at every
+    // operation; the store was opened by the app before the terminal was known)
+    syncKeys = o == null
+        ? null
+        : PosSyncKeys(auth: client.auth, offline: o, clock: clock);
     if (o != null) {
+      o.store.keyProvider ??= syncKeys!.current;
       o
         ..staffId = (() => session.staffId)
         ..staffName = (() => session.staffName)
         ..can = session.can
+        ..staffContinued = (() => session.staffContinued)
+        ..staffFinishOnly = (() => session.staffFinishOnly)
+        ..staffResumed = (() => session.staffResumed)
+        ..staffWindowOver = (() => session.staffResumeWindowOver)
         ..shiftUuid = (() => session.shift?.uuid)
         ..bootstrap = (() => session.bootstrap ?? o.storedBootstrap())
         ..catalog = catalog.cached;
-      // The journal and copies belong to this pairing: a re-paired till must not send them with its new token
+      // M5 S1-e: a till with the offline mode has no PIN login without the server, so a staff token that expires
+      // during an outage must not sign the staff member out (owner rule: payment is never blocked). The expired token
+      // is kept and still sent. M5 S1 review (a flapping link): server contact alone ends nothing. A 401 on the dead
+      // token shows the PIN keypad, and when the link is found gone again before a PIN login succeeded, the staff
+      // member goes on as before (still restricted)
+      client.auth.holdExpiredStaff = true;
+      // M5 S6-a: each PIN login on the till is kept (id, name, permissions, time; no PIN, no token) for a restart
+      // during an outage (PosSession.resumeOffer)
+      client.auth.rememberStaffForResume = true;
+      // Owner decision Q1 (21.11.2026): past the 12 h a resumed staff member goes on (payment and closing only, marked)
+      // only while the server said it records the mark (`offline.staff_window_over`, the kept bootstrap copy)
+      client.auth.resumePastWindow = () => o.settings.staffWindowOver;
+      _contactSub = connectivity.changes.listen((PosConnectivityState s) {
+        if (!s.online) client.auth.resumeStaffContinuation();
+      });
+      // The journal and copies belong to this pairing: a re-paired till must not send them with its new token.
+      // M5 S1: what the server has not received is never deleted on the way (a 401 on the terminal token, an
+      // unpairing): PosOffline.forget sets it aside on the disk first (PosOffline.orphans)
       _authSub = client.auth.events.listen((AuthEvent e) {
-        if (e.kind == AuthEventKind.terminalRevoked ||
-            e.kind == AuthEventKind.terminalForgotten) {
-          unawaited(o.forget());
+        switch (e.kind) {
+          case AuthEventKind.terminalRevoked:
+            unawaited(o.forget(reason: 'terminal_revoked'));
+          case AuthEventKind.terminalForgotten:
+            unawaited(o.forget());
+          case AuthEventKind.terminalPaired || AuthEventKind.staffSignedIn:
+            final String? device = client.auth.terminal?.device.uuid;
+            if (device != null) {
+              unawaited(
+                o.bindDevice(
+                  device,
+                  paired: e.kind == AuthEventKind.terminalPaired,
+                ),
+              );
+            }
+          default:
+            break;
         }
       });
     }
   }
 
   StreamSubscription<AuthEvent>? _authSub;
+  StreamSubscription<PosConnectivityState>? _contactSub;
 
   PosLanRoute? _lan;
   StreamSubscription<PosEvent>? _lanSub;
@@ -144,6 +198,9 @@ class PosData {
 
   /// Internetsiz cheklangan rejim (kassa); ofitsiantda `null`.
   late final PosOffline? offline;
+
+  /// M5 S3: the key of the signed offline queue (the till); `null` where there is no queue.
+  late final PosSyncKeys? syncKeys;
 
   final RizqimClient client;
   final PosHttp http;
@@ -199,9 +256,11 @@ class PosData {
 
   Future<void> dispose() async {
     await _authSub?.cancel();
+    await _contactSub?.cancel();
     await _lanSub?.cancel();
     await _lanEvents.close();
     await displayFeed.dispose();
+    await syncKeys?.dispose();
     await offline?.dispose();
     await session.dispose();
     await catalog.dispose();

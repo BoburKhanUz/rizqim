@@ -7,7 +7,7 @@ part of 'data305.dart';
 // **************************************************************************
 
 Data305 _$Data305FromJson(Map<String, dynamic> json) => Data305(
-  openedBy: (json['opened_by'] as num).toInt(),
+  deviceId: (json['device_id'] as num?)?.toInt(),
   shortCode: json['short_code'] as String?,
   status: json['status'] as String,
   channel: json['channel'] as String,
@@ -17,19 +17,19 @@ Data305 _$Data305FromJson(Map<String, dynamic> json) => Data305(
   version: (json['version'] as num).toInt(),
   hall: json['hall'] == null
       ? null
-      : Hall10.fromJson(json['hall'] as Map<String, dynamic>),
+      : Hall6.fromJson(json['hall'] as Map<String, dynamic>),
   table: json['table'] == null
       ? null
-      : Table8.fromJson(json['table'] as Map<String, dynamic>),
+      : Table4.fromJson(json['table'] as Map<String, dynamic>),
   hallRef: json['hall_ref'] as String?,
   tableRef: json['table_ref'] as String?,
   tableLabel: json['table_label'] as String?,
   guestsCount: (json['guests_count'] as num?)?.toInt(),
   waiter: json['waiter'] == null
       ? null
-      : Waiter11.fromJson(json['waiter'] as Map<String, dynamic>),
+      : Waiter7.fromJson(json['waiter'] as Map<String, dynamic>),
+  openedBy: (json['opened_by'] as num).toInt(),
   uuid: json['uuid'] as String,
-  deviceId: (json['device_id'] as num?)?.toInt(),
   bookingId: (json['booking_id'] as num?)?.toInt(),
   bookingUuid: json['booking_uuid'] as String?,
   depositAvailable: json['deposit_available'] as String,
@@ -44,10 +44,11 @@ Data305 _$Data305FromJson(Map<String, dynamic> json) => Data305(
       ? null
       : DiscountKind.fromJson(json['discount_kind'] as String?),
   discountValue: json['discount_value'] as String?,
+  discountReason: json['discount_reason'] as String?,
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items39.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items33.fromJson(e as Map<String, dynamic>))
       .toList(),
-  discountBy: (json['discount_by'] as num?)?.toInt(),
+  discountPromo: json['discount_promo'] as bool,
   promoNote: json['promo_note'] as String?,
   serviceChargeAmount: json['service_charge_amount'] as String,
   placeFeeAmount: json['place_fee_amount'] as String,
@@ -56,21 +57,21 @@ Data305 _$Data305FromJson(Map<String, dynamic> json) => Data305(
   packagingAmount: json['packaging_amount'] as String,
   pickup: json['pickup'] == null
       ? null
-      : Pickup9.fromJson(json['pickup'] as Map<String, dynamic>),
+      : Pickup5.fromJson(json['pickup'] as Map<String, dynamic>),
   totalPrice: json['total_price'] as String,
-  charges: Charges11.fromJson(json['charges'] as Map<String, dynamic>),
+  charges: Charges8.fromJson(json['charges'] as Map<String, dynamic>),
   offline: json['offline'] == null
       ? null
-      : Offline7.fromJson(json['offline'] as Map<String, dynamic>),
+      : Offline4.fromJson(json['offline'] as Map<String, dynamic>),
   queue: json['queue'] == null
       ? null
-      : Queue9.fromJson(json['queue'] as Map<String, dynamic>),
+      : Queue5.fromJson(json['queue'] as Map<String, dynamic>),
   rounds: (json['rounds'] as num).toInt(),
   courses: (json['courses'] as List<dynamic>)
-      .map((e) => Courses6.fromJson(e as Map<String, dynamic>))
+      .map((e) => Courses3.fromJson(e as Map<String, dynamic>))
       .toList(),
   weightPending: (json['weight_pending'] as num).toInt(),
-  discountReason: json['discount_reason'] as String?,
+  discountBy: (json['discount_by'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data305ToJson(Data305 instance) => <String, dynamic>{
@@ -105,6 +106,7 @@ Map<String, dynamic> _$Data305ToJson(Data305 instance) => <String, dynamic>{
   'discount_value': instance.discountValue,
   'discount_reason': instance.discountReason,
   'discount_by': instance.discountBy,
+  'discount_promo': instance.discountPromo,
   'promo_note': instance.promoNote,
   'service_charge_amount': instance.serviceChargeAmount,
   'place_fee_amount': instance.placeFeeAmount,

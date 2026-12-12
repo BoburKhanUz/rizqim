@@ -18,7 +18,7 @@ Production uchun yagona yo'l: Docker Compose (`docker-compose.yml`). Backend dep
 ## 1. Oldindan tayyorlash
 
 - **Server.** Docker Engine va Compose v2 (`docker compose`), `git`. Server qayta yoqilganda Docker o'zi ishga tushishi kerak: xizmatlar `restart: unless-stopped` bilan o'zlari qayta ko'tariladi. Portlar: `FRONTEND_PORT` (8080), `BACKEND_PORT` (8000) va hamkor veb-panel uchun `PARTNER_WEB_PORT` (3000, faqat `127.0.0.1` da, 4-bo'lim) tashqi proksi uchun; Postgres va Redis tashqariga ochilmaydi, ularni va ularning dasturlarini serverga o'rnatish shart emas.
-- **Domen va HTTPS.** Telegram Mini App va webhook faqat HTTPS bilan ishlaydi. Compose TLS o'rnatmaydi: sertifikatni tashqi reverse proxy (nginx, Caddy, Cloudflare) beradi (4-bo'lim).
+- **Domen va HTTPS.** Telegram Mini App va webhook faqat HTTPS bilan ishlaydi. Compose TLS o'rnatmaydi: sertifikatni tashqi reverse proxy (nginx, Caddy, Cloudflare) beradi (4-bo'lim). Tayyor variant: `docker-compose.edge.yml` (Caddy, avtomatik TLS), 11-bo'lim.
 - **Telegram bot** (BotFather): token (`TELEGRAM_BOT_TOKEN`), username (`TELEGRAM_BOT_USERNAME` va Mini App'dagi `VITE_BOT_USERNAME`, `@` siz), Mini App manzili (`TELEGRAM_WEBAPP_URL`).
 - **Click / Payme** merchant: maxfiy kalitlar (`CLICK_SECRET_KEY`, `PAYME_SECRET_KEY`) va id'lar. Merchant kabinetida webhook manzillari: `https://<domen>/api/v1/payments/click/webhook` va `https://<domen>/api/v1/payments/payme/webhook`.
 - **Maxfiy qiymatlar:** `APP_KEY` — `echo "base64:$(openssl rand -base64 32)"`; `TELEGRAM_WEBHOOK_SECRET` — `openssl rand -hex 32` (faqat `A-Za-z0-9_-` ruxsat etiladi); super admin paroli (`SuperAdminSeeder` ishlatilsa) kamida 12 belgi.
@@ -40,7 +40,7 @@ Hammasining ma'nosi va standarti: [backend/README.md](../backend/README.md), [cu
 | `REDIS_CLIENT`, `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | `phpredis`, Redis manzili (`redis`, `6379` va parolni compose o'zi beradi) |
 | `REDIS_DB`, `REDIS_CACHE_DB` | `0`, `1` (farqli bo'lsin; `REDIS_URL` ni o'rnatmang) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBAPP_URL`, `TELEGRAM_WEBHOOK_SECRET` | 1-bo'limdagi qiymatlar. `TELEGRAM_WEBAPP_URL` majburiy va `https://` bilan boshlanishi shart (`app:check-production` tekshiradi). `APP_URL` HTTPS bo'lmasa `TELEGRAM_WEBHOOK_URL` ham kerak |
-| `CLICK_SECRET_KEY`, `PAYME_SECRET_KEY` (+ `CLICK_SERVICE_ID`, `CLICK_MERCHANT_ID`, `PAYME_MERCHANT_ID`) | merchant ma'lumotlari. Standart id'lar `config/services.php` dagi namunalar |
+| `CLICK_SECRET_KEY`, `PAYME_SECRET_KEY` (+ `CLICK_SERVICE_ID`, `CLICK_MERCHANT_ID`, `PAYME_MERCHANT_ID`) | merchant ma'lumotlari. Standart qiymat yo'q (bo'sh bo'lsa to'lov havolasi ishlamaydi). Ishga tushirish tartibi: [PAYMENTS_GO_LIVE.md](PAYMENTS_GO_LIVE.md) |
 | `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD` | faqat `SuperAdminSeeder` uchun (ixtiyoriy, parol kamida 12 belgi). Birinchi superadmin odatda `rizqim:admin:create` bilan yaratiladi (5-bo'lim) |
 | `ADMIN_APP_URL` | boshqaruv markazining manzili (`https://admin.<domen>`): taklif havolalari shundan yasaladi (4-bo'lim) |
 | `PARTNER_WEB_URL` | hamkor paneli manzili (`https://panel.<domen>`): ovqatxona balansini onlayn to'ldirgan ega to'lovdan keyin panelning Moliya sahifasiga (`/finance`) qaytadi. Bo'sh bo'lsa `APP_URL` ga qaytadi. Buyurtma to'lovidan keyin mijoz Mini App'ga (`TELEGRAM_WEBAPP_URL`) qaytadi |
@@ -96,17 +96,22 @@ PgBouncer `STARTUP_WAIT_SECONDS` (120) ichida javob bermasa, konteyner xato bila
 `ADMIN_BROADCAST_RATE_PER_SECOND` (5) va `ADMIN_BROADCAST_WAVE_SIZE` (20; ommaviy e'lon tezligi). Yangi migratsiyalar indekslarni
 `CONCURRENTLY` quradi (yozuvlar to'xtamaydi). Batafsil: [OPERATIONS.md](OPERATIONS.md), 13-bo'lim.
 
-**PHP-FPM pullari (M1, ixtiyoriy, `backend/.env`).** `backend` konteynerida uchta php-fpm puli: `critical` (kassa, oshxona
+**PHP-FPM pullari (M1, ixtiyoriy, `backend/.env`).** `backend` konteynerida to'rtta php-fpm puli: `critical` (kassa, oshxona
 ekrani, terminal, to'lov webhook'lari, salomatlik tekshiruvi), `market` (Mini App mijozining o'qish so'rovlari: cheklangan),
-`default` (panel, admin, mijozning buyurtma berishi va boshqa yozuvlari). nginx so'rovni yo'liga qarab yo'naltiradi. Standartlari
+`default` (panel, admin, mijozning buyurtma berishi va boshqa yozuvlari), `analytics` (faqat Mini App statistikasi
+`POST /analytics/events`: kichik, cheklangan, tana ≤ 32 KB). nginx so'rovni yo'liga qarab yo'naltiradi. Standartlari
 qavsda; sozlamasangiz shular ishlaydi: `FPM_CRITICAL_CHILDREN` (4), `FPM_MARKET_CHILDREN` (4), `FPM_DEFAULT_CHILDREN` (4),
 `FPM_MAX_REQUESTS` (500), `FPM_MARKET_BACKLOG` (32), `FPM_MARKET_PRIORITY` (10), `FPM_DEFAULT_PRIORITY` (5),
 `NGINX_MARKET_MAX_INFLIGHT` (`FPM_MARKET_CHILDREN` × 4), `NGINX_MARKET_RATE` (5 so'rov/s bir mijozga), `NGINX_MARKET_BURST` (20),
 `NGINX_MARKET_CONN_PER_CLIENT` (in-flight / 4), `NGINX_MARKET_IP_RATE` (50 so'rov/s bir IP ga), `NGINX_MARKET_IP_BURST` (100),
-`NGINX_MARKET_CONN_PER_IP` (in-flight / 2), `NGINX_RETRY_AFTER` (2 s). Noto'g'ri qiymat (son emas, chegaradan tashqari) yoki
+`NGINX_MARKET_CONN_PER_IP` (in-flight / 2), `NGINX_RETRY_AFTER` (2 s); statistika puli: `FPM_ANALYTICS_CHILDREN` (2),
+`FPM_ANALYTICS_BACKLOG` (8), `FPM_ANALYTICS_PRIORITY` (15), `NGINX_ANALYTICS_MAX_INFLIGHT` (ishchilar × 4),
+`NGINX_ANALYTICS_RATE` (30 so'rov/daq bir mijozga), `NGINX_ANALYTICS_BURST` (10), `NGINX_ANALYTICS_IP_RATE` (600/daq bir IP ga),
+`NGINX_ANALYTICS_IP_BURST` (100), `NGINX_ANALYTICS_CONN_PER_CLIENT` (in-flight / 4), `NGINX_ANALYTICS_CONN_PER_IP` (in-flight / 2). Noto'g'ri qiymat (son emas, chegaradan tashqari) yoki
 izolyatsiyani buzadigan juftlik (bitta mijoz bozor pulining yarmidan ko'pini, bitta IP hammasini egallay oladi; ishchilar
 `PGBOUNCER_POOL_SIZE` dan ko'p) bilan konteyner ishga tushmaydi (entrypoint supervisord'dan oldin `rizqim-pools check` qiladi)
-va logda sababi yoziladi. Avval bitta pul (5 ishchi) edi, endi standart 12 ishchi: konteynerga ~0,5 GB
+va logda sababi yoziladi. Avval bitta pul (5 ishchi) edi, endi standart 14 ishchi (4+4+4+2; `PGBOUNCER_POOL_SIZE` kamida 14
+bo'lsin, staging standarti 15): konteynerga ~0,5–0,7 GB
 xotira yetadi. Batafsil: [OPERATIONS.md](OPERATIONS.md), 14-bo'lim.
 
 **PHP sozlamalari (M2, ixtiyoriy, `backend/.env`).** Hech narsa sozlash shart emas. Image'da OPcache production rejimida
@@ -260,13 +265,13 @@ Qadamlari batafsil (2FA, jamoa, rollar): [guides/boshqaruv-markazi.md](guides/bo
 2. **Tizim → Tizim sozlamalari → Viloyatlar va tumanlar** da kerakli hududlarni faollashtiring (seeder faqat Andijon viloyati/Asaka tumanini yoqadi).
 3. Ixtiyoriy: **Tizim → Tizim sozlamalari → To'lov tizimlari** da platforma merchant kalitlarini kiriting (bo'sh qiymat env'ga qaytadi). SMS: **Sozlamalar** yorlig'i. Har bir tizim **Faol** va **Ishchi** rejimda ekanini ko'ring (productionda «Sinov»ga faqat `PAYMENTS_ALLOW_TEST_MODE=true` bilan o'tiladi).
 4. **Ovqatxonalar → Ulash jarayoni** da birinchi ovqatxonaning arizasini qo'shing va «Ovqatxonani yaratish» bilan ovqatxonaga aylantiring (egasi, birinchi filial, koordinata). **Kamida bitta faol do'kon bo'lmaguncha Mini App'ga hech kim kira olmaydi** (`POST /auth/telegram` 404 qaytaradi). Egasining Telegram taklif havolasi ovqatxona kartasidagi «Telegram havola» amali bilan egasiga SMS'da boradi (egasi botga shu havola bilan kirib akkauntini ulaydi); ega hamkor paneliga telefon va SMS kod bilan kiradi.
-5. Webhook: deploy `telegram:set-webhook` ni ishga tushirgan; holatni tekshirish: `curl "https://api.telegram.org/bot<TOKEN>/getWebhookInfo"` (`url` va `last_error_message`). Muvaffaqiyatsiz bo'lsa qo'lda: `php artisan telegram:set-webhook [--url=https://...]`.
+5. Webhook: deploy `telegram:set-webhook` ni ishga tushirgan; holatni tekshirish (token konteyner ichidan o'qiladi, buyruq satriga va shell tarixiga tushmaydi): `docker compose exec -T -u www-data backend php -r 'echo file_get_contents("https://api.telegram.org/bot".getenv("TELEGRAM_BOT_TOKEN")."/getWebhookInfo"), PHP_EOL;'` (`url` va `last_error_message`). Tokenni `curl` ga o'zingiz yozmang. Muvaffaqiyatsiz bo'lsa qo'lda: `php artisan telegram:set-webhook [--url=https://...]`.
 
 ## 6. Production checklist
 
 | Tekshiruv | Izoh |
 |---|---|
-| `APP_ENV=production`, `APP_DEBUG=false`, `TELEGRAM_ALLOW_MOCK_AUTH=false` | `app:check-production` buzilganda `exit 1` qiladi: konteyner ishga tushmaydi. U `APP_ENV`, `APP_DEBUG`, `APP_KEY` (bo'sh bo'lmasligi), `TELEGRAM_ALLOW_MOCK_AUTH`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_WEBAPP_URL` (`https://`) va standart super admin parolini tekshiradi; Click/Payme kalitlari, Redis, CORS va `SMS_EXPOSE_CODE_IN_RESPONSE` ni **tekshirmaydi** |
+| `APP_ENV=production`, `APP_DEBUG=false`, `TELEGRAM_ALLOW_MOCK_AUTH=false` | `app:check-production` buzilganda `exit 1` qiladi: konteyner ishga tushmaydi. U `APP_ENV`, `APP_DEBUG`, `APP_KEY` (bo'sh bo'lmasligi), `TELEGRAM_ALLOW_MOCK_AUTH`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_WEBAPP_URL` (`https://`) va standart super admin parolini tekshiradi; faol Click/Payme platforma hisobining bo'sh `merchant_id` / `service_id` / `secret_key` qiymatlarida faqat ogohlantiradi (docs/PAYMENTS_GO_LIVE.md); Redis, CORS va `SMS_EXPOSE_CODE_IN_RESPONSE` ni **tekshirmaydi** |
 | `CLICK_SECRET_KEY`, `PAYME_SECRET_KEY` (yoki boshqaruv markazi: Tizim → To'lov tizimlari) | Kalit yo'q bo'lsa webhook rad etadi (Click `error -1`, Payme `-32504`): onlayn to'lov hech qachon `paid` bo'lmaydi va buyurtmalar TTL bo'yicha bekor bo'ladi |
 | To'lov tizimlarining rejimi va yoqilgani (Tizim → To'lov tizimlari) | Productionda «Sinov» rejimidagi tizim Payme to'lovini sinov sahifasiga (`checkout.test.paycom.uz`) yuboradi, o'chirilgani hech bir ovqatxonada taklif qilinmaydi: `app:check-production` ikkalasi haqida **ogohlantiradi** (to'xtatmaydi). `PAYMENTS_ALLOW_TEST_MODE` odatda `false`: productionda sinov rejimiga o'tkazish 422 `test_mode_not_allowed` bilan rad etiladi |
 | `TELEGRAM_WEBHOOK_SECRET` + `telegram:set-webhook` | Secret bo'sh yoki noto'g'ri belgili bo'lsa `app:check-production` yiqiladi; webhook ro'yxatdan o'tmasa bot `/start` ga va buyurtma tugmalari bosilishiga javob bermaydi (chiquvchi xabarlar ketaveradi) |
@@ -278,7 +283,7 @@ Qadamlari batafsil (2FA, jamoa, rollar): [guides/boshqaruv-markazi.md](guides/bo
 | CORS | Mini App same-origin bo'lsa kerak emas; aks holda `CORS_ALLOWED_ORIGINS`. Hamkor veb-panel brauzerdan API'ga to'g'ridan-to'g'ri murojaat qiladi: origin'i `CORS_ALLOWED_ORIGINS` da bo'lishi shart ([partner/web/README.md](../partner/web/README.md)) |
 | Xarita va geokodlash | Ochiq Nominatim/OSM tile serverlari faqat ishlab chiqish va kam trafik uchun: `NOMINATIM_BASE_URL`, `NOMINATIM_EMAIL`, `VITE_MAP_TILE_URL`, `VITE_MAP_ATTRIBUTION` |
 | Push (Firebase) | Ixtiyoriy, `app:check-production` tekshirmaydi. Yoqilgan bo'lsa: `FIREBASE_CREDENTIALS_JSON` to'g'ri, `queue` ishchisi ishlayapti (pushlar navbat orqali ketadi), `php artisan push:test <foydalanuvchi_id>` sinov pushini yuboradi. Tafsilot: `docs/PUSH.md` |
-| SMS | `SettingSeeder` yozgan `settings` qatorlari `SMS_DRIVER`/`ESKIZ_*` env'dan ustun: SMS'ni boshqaruv markazida Tizim → Tizim sozlamalari → Sozlamalar dan yoqing |
+| SMS | `SettingSeeder` yozgan `settings` qatorlari `SMS_DRIVER`/`ESKIZ_*`/`ONLINEGROUP_API_KEY` env'dan ustun: SMS'ni boshqaruv markazida Tizim → Tizim sozlamalari → Sozlamalar dan yoqing (sms.onlinegroup.uz: `docs/OPERATIONS.md`, 28-bo'lim) |
 | Zaxira nusxa | Postgres (`pg_dump`, ikkinchi himoya qatori) va yuklangan rasmlar (`backend_storage` volume); tartibi: `docs/OPERATIONS.md`, 4-bo'lim. S3 (`BACKUP_S3_*`) sozlangan va `backups/` da yangi dump bor |
 | Uzluksiz zaxira (PITR) | `PITR_ENABLED=1`, `PITR_CIPHER_PASS` yozilgan va **server tashqarisidagi parol menejerida saqlangan**; `scripts/pitr-restore.sh --info` da to'liq nusxa bor; birinchi `scripts/restore-drill.sh` muvaffaqiyatli o'tgan va uning `Tiklash vaqti` yozib olingan (`docs/OPERATIONS.md`, 17–19-bo'limlar) |
 | Ogohlantirishlar va tashqi kuzatuvchilar | `TELEGRAM_OPS_CHAT_ID` guruhi (bot a'zo); UptimeRobot `/api/v1/health` ga, healthchecks.io `HEALTHCHECKS_PING_URL` va `PITR_PING_URL` ga ulangan (`docs/OPERATIONS.md`, 21-bo'lim); markazda Monitoring → Holat da hammasi yashil |
@@ -355,6 +360,7 @@ Bu repodagi migratsiyalardan ehtiyot talab qiladiganlari (qolganlarining `down()
 - `copy_order_status_logs_into_order_status_histories` `down()` da ko'chirilgan qatorlar va `order_status_log_id` ustunini o'chiradi; asl `order_status_logs` jadvali o'zgarmaydi.
 - `add_promo_code_id_to_orders_table` indekslarni `CREATE INDEX CONCURRENTLY` bilan tranzaksiyasiz quradi: yarim yo'lda to'xtasa `INVALID` indeks qolishi mumkin (`\d orders`), uni `DROP INDEX CONCURRENTLY <nom>` bilan o'chirib qayta yurgizing. `add_non_negative_stock_check_...` ham tranzaksiyasiz (`NOT VALID`, so'ng `VALIDATE`), uni qayta yurgizish xavfsiz.
 - `partition_journals` (M3): `audit_logs`, `fiscal_receipts` va `notification_logs` oylik bo'linmalarga o'tadi. Har jadval bitta tranzaksiyada o'tkaziladi: shu jadvalga yozish taxminan har 140 000 qatorga 1 soniya to'xtaydi; 200 000 qatordan katta jadvalda migratsiya to'xtaydi va tinch vaqtda bajariladigan buyruqni aytadi (OPERATIONS.md, 20-bo'lim). `down()` ham shu qoida bilan ishlaydi va ajratilgan (arxivlanmagan) oylar bo'lsa rad etiladi. Arxivlangan va bazadan o'chirilgan oylar `down()` bilan qaytmaydi: `scripts/archive-restore.sh`.
+- `2026_12_09_100000_add_payme_key_digest_to_stores_table`, `2026_12_09_100100_scope_payment_transaction_ids_by_merchant_account`, `2026_12_09_100200_inline_payments_parent_store_lookup`, `2026_12_09_100300_add_payme_statement_index_to_payments` (Payme kaliti dayjesti, to'lovning merchant hisobi): **`down()` ni yangi kod ishlab turganda bajarmang** (yangi kod o'chiriladigan ustunlarga yozadi: to'lovlar va do'kon saqlash yiqiladi). Avval kodni qaytaring, keyin qaytaring; odatda esa qaytarish shart emas — ular eski kod bilan ishlaydi. Faqat kod qaytarilganda eski release do'kon JSON'ida `payme_key_digest` ni ko'rsatadi (kalitning HMAC'i, kalit emas) va kalit o'zgarsa dayjestni yangilamaydi: yangi kod qayta joylanganda backend entrypoint `php artisan payments:payme-digests` ni o'zi bajaradi (deploy'siz bo'lsa qo'lda). Qulflar, vaqt va buyruq: OPERATIONS.md, 29-bo'lim.
 - Eng ishonchli yo'l — `pg_dump` zaxirasidan tiklash (yoki uzluksiz zaxira yoqilgan bo'lsa, vaqtga qaytarib tiklash: OPERATIONS.md, 18-bo'lim).
 
 **To'lov tizimlari (P4 wave 3 migratsiyasidan keyin).** `2026_11_06_300200_add_mode_to_payment_providers_table` hamma
@@ -462,7 +468,7 @@ docker compose exec -u www-data backend php artisan db:seed --class=LocationSeed
 
 **`app:check-production` staging'da.** Buyruq `APP_ENV=production` **yoki** `staging` ni qabul qiladi. Qolgan hamma shartlar staging'da ham o'zgarishsiz tekshiriladi (debug o'chiq, `APP_KEY`, Telegram secret va HTTPS manzil, Reverb kalitlari, standart super admin paroli yo'q): staging internetda turadi, shuning uchun "staging deb" zaiflashtirilmaydi. Production-only shart bitta: `APP_ENV` qiymatining o'zi (`local`/`testing` va boshqalar ikkalasida ham rad etiladi). Muvaffaqiyatli bo'lsa chiqadi: "Staging sozlamalari tekshiruvdan o'tdi".
 
-**Production ma'lumotlarini staging'ga ko'chirmang.** Zarur bo'lsa faqat anonimlashtirilgan dump yuklang va keyin: boshqaruv markazida Tizim → Tizim sozlamalari → Sozlamalar da SMS usulini «Log» qiling (`sms_driver=log`; bazadagi qiymat env'dan ustun, aks holda haqiqiy mijozlarga SMS ketadi), do'konlarning Telegram bot tokenlari va to'lov kalitlarini test qiymatlarga almashtiring.
+**Production ma'lumotlarini staging'ga ko'chirmang.** Zarur bo'lsa faqat anonimlashtirilgan dump yuklang va keyin: boshqaruv markazida Tizim → Tizim sozlamalari → Sozlamalar da SMS usulini «Log» qiling (`sms_driver=log`; bazadagi qiymat env'dan ustun, aks holda haqiqiy mijozlarga SMS ketadi; SMS kalitlari `APP_KEY` bilan shifrlangan — staging'ning boshqa `APP_KEY` i ularni o'qiy olmaydi, kerak bo'lsa test kalitini qayta kiriting), do'konlarning Telegram bot tokenlari va to'lov kalitlarini test qiymatlarga almashtiring.
 
 ### Staging'da tekshiruv ro'yxati
 
@@ -474,6 +480,11 @@ docker compose exec -u www-data backend php artisan db:seed --class=LocationSeed
 6. Yangi feature flag bo'lsa: boshqaruv markazida Tizim → Tizim sozlamalari → Funksiyalar da bitta test do'konda yoqib, `GET /api/v1/features` ni tekshiring.
 
 ### Build'ni production'ga ko'tarish (promote)
+
+> **Avtomatik deploy (11-bo'lim) bilan:** production faqat `main` dan, Actions -> Deploy -> `production` (teg yoki boshqa branch'dan
+> deploy qilinmaydi; workflow ham, `production` environment'ining *Deployment branches* qoidasi ham rad etadi). Staging'da sinalgan
+> commit `main` ning boshida bo'lsin; teg qo'ysangiz faqat belgi sifatida (Sentry release, jamoaga xabar). Quyidagi qadamlar
+> serverda git bilan qo'lda yig'ish (`docker compose up -d --build`) holati uchun.
 
 Qoida: production'ga **staging'da sinalgan aniq commit** boradi, shuning uchun u git tegi bilan belgilanadi (tegni bir marta qo'yasiz, ikkala serverda shu teg olinadi). Obrazlar har serverda shu commit'dan yig'iladi (bir xil Dockerfile va `composer.lock`). Mini App build'i `VITE_*` qiymatlarni (bot, Reverb kaliti, Sentry) ichiga yozadi, shuning uchun `frontend` obrazi staging va production uchun baribir alohida yig'iladi (staging obrazini production'ga ko'chirib bo'lmaydi).
 
@@ -502,3 +513,81 @@ docker compose ps && curl -fsS https://<domen>/api/v1/health
 - **Orqaga qaytarish:** oldingi tegga `git checkout <eski-teg> && docker compose up -d --build` (7-bo'lim: migratsiya `down()` lari va zaxiradan tiklash).
 - Production'dan keyin tegni va commit'ni jamoaga yozib qo'ying (Sentry release nomi bilan bir xil), shunda xato qaysi release'dan boshlanganini topish oson bo'ladi.
 
+
+## 11. Edge proksi (HTTPS) va GitHub Actions orqali deploy
+
+Server paydo bo'lganda kerak bo'ladigan hamma narsa repoda tayyor: faqat DNS va sozlamalar kerak. Qadamma-qadam: [SERVER_SETUP.md](SERVER_SETUP.md)
+(hozir faqat production server; staging keyinroq, o'sha hujjatning 13-bo'limi).
+
+**Edge proksi** (`docker-compose.edge.yml`, `infra/edge/Caddyfile`, Caddy 2.8, rasmiy obraz). 4-bo'limdagi "tashqi reverse proxy" shu: 80/443 ni
+oladi, Let's Encrypt sertifikatlarini o'zi oladi va yangilaydi (HTTP-01: har host DNS'da serverga qaragan bo'lishi kerak), HTTP ni HTTPS ga
+yo'naltiradi. Alohida fayl: oddiy ishlab chiqish (`docker compose up`) o'zgarmagan. Serverda `COMPOSE_FILE` ga qo'shiladi
+(`.env.production.example`, `.env.staging.example` da tayyor). Muhit o'zgaruvchilari (ildiz `.env`): `EDGE_DOMAIN` (`rizqim.uz` / `stg.rizqim.uz`),
+`EDGE_PROFILE` (`production` / `staging`: staging'da `X-Robots-Tag: noindex` va `robots.txt` `Disallow`), `EDGE_ACME_EMAIL`, ixtiyoriy `EDGE_ADMIN_ACCESS`.
+
+| Host | Xizmat | Izoh |
+|---|---|---|
+| `<domen>`, `www` | `landing:8080` | `www` -> asosiy domenga 301 |
+| `app.<domen>` | `frontend:80` | Mini App; `/api/`, `/storage/` va `/app/` (Reverb) ni frontend nginx'i o'zi uzatadi (same-origin, CORS kerak emas). `/api/v1/admin/*` yopiq (404). Chegara 10 MiB |
+| `api.<domen>` | `backend:80`; `/app/*` -> `reverb:8080` | API, webhook'lar, WebSocket. `/apps/*` (Reverb HTTP API) va `/api/v1/admin/*` (admin API) yopiq (404). Chegara 16 MiB, javob 310 s (backend `fastcgi_read_timeout` 300) |
+| `business.<domen>` | `partner-web:3000` | hamkor paneli; brauzer API'ga `api.<domen>` orqali boradi |
+| `admin.<domen>` | `platform-admin:3000` | boshqaruv markazi; IP ro'yxati bilan cheklash mumkin (`infra/edge/admin/allow.caddy`, SERVER_SETUP.md, 6.1). Yuklash 12 MiB (proksi 11 MiB), `sync-import` 9 MiB (fayl 8 MiB), Excel eksport 330 s |
+| `pos.<domen>` | `pos-site:80` | POS ilovalarini yuklab olish |
+| `links.<domen>` | `infra/edge/links` | vaqtincha sahifa (asosiy saytga yo'naltiradi) |
+
+- **Mijoz IP'si.** Caddy tashqaridan kelgan `X-Forwarded-*` ga ishonmaydi va `X-Forwarded-For` ga ulanayotgan mijoz manzilini yozadi.
+  Backend (`bootstrap/app.php` `trustProxies` va `backend/docker/nginx.conf` `set_real_ip_from`) faqat xususiy tarmoqdan (Docker 172.16.0.0/12)
+  kelgan `X-Forwarded-For` ga ishonadi; hamkor va admin panellari uning oxirgi yozuvini oladi: hammasi bir xil haqiqiy IP'ni ko'radi.
+  Edge oldiga CDN (Cloudflare) qo'ysangiz, Caddy'ga `trusted_proxies` kerak bo'ladi (hozir yo'q).
+- **Admin API faqat admin.<domen> orqali.** Boshqaruv markazi backend'ga compose tarmog'ida (`http://backend/api`) boradi, shuning
+  uchun edge `api.<domen>` va `app.<domen>` da `/api/v1/admin` va `/api/v1/admin/*` ni 404 bilan yopadi (Caddy `path` yo'lni
+  tozalab, `%xx`, `//`, `../` va katta-kichik harfdan qat'i nazar solishtiradi). Aks holda admin IP ro'yxati chetlab o'tilardi.
+  CI buni moslashtirilgan (adapt) Caddy JSON'ida tekshiradi.
+- **Serverga xos Caddy fayllari.** `infra/edge/admin/allow.caddy` (admin IP ro'yxati, `EDGE_ADMIN_ACCESS=/etc/caddy/admin/allow.caddy`)
+  va `infra/edge/conf.d/*.caddy` (faqat to'liq sayt bloklari, masalan `aliases.caddy`): git'da yo'q, deploy ularga tegmaydi.
+  IP ro'yxati `conf.d/` ga qo'yilmaydi: u yerdagi fayllar eng yuqori darajada import qilinadi va matcher bilan Caddy ishga tushmaydi.
+- **IPv6.** Pilotda DNS'da faqat A yozuvlari (AAAA yo'q): Docker standart sozlamada IPv6 mijozni konteynerga 172.x manzildan
+  uzatadi va Caddy haqiqiy IP'ni ko'rmaydi (admin IP ro'yxati, kirish limitlari). Batafsil: SERVER_SETUP.md, 2-bo'lim.
+- **Qayta ishga tushirish paytida.** Upstream konteyner qayta yaratilayotganda ulanish xatosi bo'lgan so'rov 60 soniyagacha kutadi (`lb_try_duration`), 502 emas.
+- **Portlar.** Edge bilan Mini App porti ham `127.0.0.1` ga bog'lanadi (`FRONTEND_BIND`); tashqaridan faqat 80/443 ochiq (Docker `ufw` ni chetlab o'tadi). CI shuni tekshiradi.
+- **Domen o'zgaruvchilari** (`.env.production.example`, `.env.staging.example`, `backend/.env.*.example`): `APP_URL` = `https://api.<domen>`; `TELEGRAM_WEBAPP_URL` = `https://app.<domen>`;
+  `TELEGRAM_WEBHOOK_URL` bo'sh (= `APP_URL` + `/api/v1/telegram/webhook`); `PARTNER_WEB_URL` = `https://business.<domen>`; `ADMIN_APP_URL` = `https://admin.<domen>`;
+  `CORS_ALLOWED_ORIGINS` = `https://business.<domen>,https://app.<domen>`; `REVERB_ALLOWED_ORIGINS` = `app.<domen>,business.<domen>,api.<domen>`;
+  `PARTNER_PUBLIC_API_BASE_URL` = `https://api.<domen>/api`; `VITE_API_URL` = `/api/v1` (nisbiy); `VITE_PARTNER_WEB_URL` = `https://business.<domen>`; `VITE_REVERB_HOST` bo'sh.
+  `SANCTUM_STATEFUL_DOMAINS` kerak emas (API Bearer token bilan ishlaydi), `SESSION_DOMAIN=null`.
+
+**Deploy** (`.github/workflows/deploy.yml`, serverda `infra/deploy/deploy.sh`, ikkalasi `docker-compose.images.yml` bilan):
+
+1. **Production faqat qo'lda** (`workflow_dispatch`), **faqat `main` dan** (teg va boshqa branch rad etiladi) va `production`
+   environment'ining himoyasi bilan: *Required reviewers* (egasi) va *Deployment branches* = `main`. `main` ga push faqat staging'ga
+   va faqat staging yoqilgan bo'lsa (repozitoriy Variable `STAGING_DEPLOY_ENABLED=true`); hozir staging yo'q, push hech narsa joylamaydi.
+   Production yoqilgani repozitoriy Variable `PROD_DEPLOY_ENABLED=true` dan aniqlanadi; bo'lmasa hamma ish toza o'tkazib yuboriladi.
+2. **Sirlar faqat environment'da.** `prepare` va `build` ishlari hech qanday SSH sirini o'qimaydi. SSH sozlamalari `production`
+   (keyinroq `staging`) environment'ida: Variables `SSH_HOST`, `SSH_USER`, `SSH_PORT` (ixtiyoriy) va Secrets `SSH_KEY`,
+   `SSH_KNOWN_HOSTS`. Ularni faqat environment himoyasidan o'tgan `deploy` ishi ko'radi: boshqa branch'dagi o'zgartirilgan workflow
+   nusxasi ularni ololmaydi. `SSH_KNOWN_HOSTS` **shart** (`ssh-keyscan` yo'q, `StrictHostKeyChecking yes`): bo'lmasa deploy xato bilan to'xtaydi.
+3. Obrazlar yig'iladi va `ghcr.io/<egasi>/<repo>/<xizmat>:<sha>` ga yuklanadi (Mini App obrazi `VITE_*` ni ichiga yozgani uchun muhit bo'yicha:
+   `frontend-staging`, `frontend-production`; `postgres`, `pgbouncer`, `backup` papka mazmuniga qarab belgilanadi, shuning uchun baza konteyneri
+   har deploy'da qayta yaratilmaydi). Paketlar **Private** bo'lsin (obrazlarda manba kodi bor): SERVER_SETUP.md, 5.3.
+4. Fayllar to'plami (compose fayllari, `scripts/`, `infra/`, `release.env`) SSH orqali **`.deploy/releases/<tag>/`** ga tushadi:
+   ishlayotgan fayllarga va `.env` larga tegilmaydi. GHCR tokeni (`GITHUB_TOKEN`) SSH STDIN orqali o'tadi va serverda faqat
+   deploy.sh ning vaqtinchalik `DOCKER_CONFIG` papkasida turadi (`~/.docker` ga yozilmaydi; chiqishda, INT/TERM/HUP da ham o'chiriladi).
+5. `deploy.sh deploy` (reliz papkasidan): oldindan tekshiruv (`.env`, `DEPLOY_TARGET`, `DB_PASSWORD`, production'da `REDIS_PASSWORD`,
+   yangi relizning compose fayllari va `docker compose config`) -> obrazlarni yangi compose fayllari bilan tortish -> production'da
+   `backup.sh` (backup xizmati ishlamasa va reliz yoki postgres konteyneri bor bo'lsa **rad etiladi**; faqat haqiqiy birinchi
+   deploy'da o'tkazib yuboriladi) -> **shundan keyin** fayllarni almashtirish (reliz papkasidan loyiha papkasiga; avvalgi relizda
+   bo'lib, yangisida yo'q fayllar o'chadi, serverga xos fayllarga tegilmaydi) -> `docker compose up -d --no-build` ->
+   `caddy reload` (yangi Caddyfile; edge konteyneri qayta yaratilmasa ham) -> hamma xizmat healthy -> `migrate --force` ->
+   `/up`, `/health`, Mini App API, landing -> ommaviy manzil (`DEPLOY_PUBLIC_CHECK`: standart faqat ogohlantirish, `required` = xato bo'lsa qaytarish).
+   Birinchi o'rnatishda (`only_upload`) `deploy.sh install-files` fayllarni loyiha papkasiga ko'chiradi; reliz joylangan serverda rad etadi.
+6. Xato bo'lsa (shu jumladan `caddy reload` rad etsa) oxirgi yaxshi versiyaga **avtomatik qaytadi**: uning **fayllari** (reliz papkasidan)
+   va obrazlari, keyin `caddy reload`; workflow qizil. Qo'lda: `infra/deploy/deploy.sh rollback` (xuddi shunday, fayllari bilan).
+   Joriy, avvalgi va yana 3 ta reliz papkasi saqlanadi (`DEPLOY_KEEP_RELEASES`). Qaytarish kod obrazini qaytaradi, **bazani emas**:
+   migratsiyalar eski kod bilan ham ishlasin (avval qo'shish, keyin olib tashlash).
+7. Qayta ishga tushirish xavfsiz (idempotent): bir xil relizni ikkinchi marta joylash hech narsani buzmaydi. Bir vaqtda bitta deploy
+   (`flock` va workflow `concurrency`). `.env` ga yozish atomar (vaqtinchalik fayl + `mv`, ruxsatlar saqlanadi).
+8. Action'lar SHA bo'yicha pin qilinmagan (repodagi boshqa workflow'lar kabi asosiy versiya teglari: `actions/checkout@v7`,
+   `docker/*@v3/v6`). Pin qilish keyingi alohida ish: hamma workflow'da birdaniga va Dependabot bilan.
+
+Uzilish: yangilash paytida backend 0,5-3 daqiqa javob bermaydi (entrypoint migratsiyani nginx'dan oldin bajaradi, yuqoridagi izohga qarang); edge shu vaqtda so'rovlarni 60 soniyagacha ushlaydi.
+To'liq uzilishsiz deploy (ikki backend nusxasi) hozir yo'q.

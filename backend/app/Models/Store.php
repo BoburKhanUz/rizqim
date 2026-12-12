@@ -32,6 +32,14 @@ use App\Traits\Auditable;
  * Loaded with withCount('branches'):
  *
  * @property-read int|null $branches_count
+ *
+ * Wave M5 S3: the signed offline queue (App\Domain\Pos\Sync\SignaturePolicy)
+ * @property bool $pos_sync_enforce_signatures false: observe (record only); true: enforce
+ *
+ * Wave P (receipts): the seller's details shown to customers (App\Domain\Receipts\SellerDetails)
+ * @property string|null $legal_name set by RIZQIM (the application check), never by the owner
+ * @property string|null $legal_address
+ * @property string|null $complaint_contact a phone or a Telegram handle for complaints
  */
 class Store extends Model
 {
@@ -42,7 +50,8 @@ class Store extends Model
     // Ledger balances change only through LedgerService (explicit forceFill), never via mass assignment.
     protected $guarded = ['id', 'debt_balance', 'wallet_balance', 'subscription_debt'];
 
-    protected $hidden = ['telegram_bot_token'];
+    // Security review F6: the digest of the store's own Payme key (App\Services\Payment\PaymeCashbox) never leaves the server
+    protected $hidden = ['telegram_bot_token', 'payme_key_digest'];
 
     protected $appends = ['logo_url', 'banner_url', 'min_order', 'delivery_fee', 'is_order_locked'];
 
@@ -57,7 +66,29 @@ class Store extends Model
         'fiscal_settings', // P3-11: shown through GET /owner/settings and /owner/fiscal/settings only
         'subscription_debt', 'commission_overrides', 'delivery_courier', // P4-21
         'marketplace_offline_minutes', // wave M2: the reachability rule's limit (App\Domain\Marketplace\StoreReachability)
+        'pos_sync_enforce_signatures', // wave M5 S3: shown through GET /owner/pos/sync-signing only
+        // Wave P (receipts): reach customers only inside `seller` (App\Domain\Receipts\SellerDetails), the owner
+        // through GET /owner/settings
+        'legal_address', 'complaint_contact',
     ];
+
+    /**
+     * Review H1: the lock every money path takes on the store row before it books (LedgerService, refund approval,
+     * finance adjustments, payouts), for ->lock(): FOR NO KEY UPDATE on PostgreSQL, FOR UPDATE elsewhere.
+     *
+     * Two such lockers still exclude each other (NO KEY UPDATE conflicts with itself and with FOR UPDATE), so the
+     * ledger stays serialized per store, and a DELETE of the store still waits. What no longer waits is a foreign key
+     * check's FOR KEY SHARE: an insert that references the store (a new order at checkout). A keshbek checkout locks
+     * the customer's users row and then inserts its order; the referral grant and clawback, a refund approval's
+     * keshbek share and a refund's keshbek return lock the store and then users rows. With FOR UPDATE on the store
+     * the two waited on each other (40P01, ReferralConcurrencyTest). The statements relying on this lock write only
+     * non-key columns of the store (debt_balance, wallet_balance, subscription_debt, status...), which takes the same
+     * NO KEY UPDATE lock, and nothing relies on keeping new orders of the store out while it is held.
+     */
+    public static function ledgerLock(): string|bool
+    {
+        return \Illuminate\Support\Facades\DB::connection()->getDriverName() === 'pgsql' ? 'for no key update' : true;
+    }
 
     /**
      * Whether new orders are refused: the rule CreateOrderAction applies (payment_required / finance_hold, or debt
@@ -108,7 +139,9 @@ class Store extends Model
      */
     public static function isSecretKey($key): bool
     {
-        return is_string($key) && preg_match('/secret|password|passwd|token|private|(^|_)key$/i', $key) === 1;
+        // Wave P: Paylov's API login (`username`) and webhook login (`callback_login`) are credentials too
+        // (developer.paylov.uz/subscribe/authorization: "Keep all four credentials strictly confidential")
+        return is_string($key) && preg_match('/secret|password|passwd|token|private|(^|_)key$|(^|_)(username|login)$/i', $key) === 1;
     }
 
     /**
@@ -130,7 +163,7 @@ class Store extends Model
     /**
      * Payment providers: each has a section in payment_settings ({enabled, merchant credentials...}).
      */
-    public const PAYMENT_PROVIDERS = ['cash', 'click', 'payme', 'uzum', 'paynet'];
+    public const PAYMENT_PROVIDERS = ['cash', 'click', 'payme', 'uzum', 'paynet', 'paylov'];
 
     /**
      * Older rows (the first creation wizard) hold a provider as a bare boolean (`cash: true`), which every reader takes
@@ -238,10 +271,30 @@ class Store extends Model
                 $settings[$method] = ['enabled' => false, 'available' => false];
             }
 
+            // Wave P: Paylov is offered only once its payments can be confirmed (every key of the account it would be
+            // paid into), never shown and then refused like an unconfigured Click / Payme
+            if (isset($settings['paylov']) && ($settings['paylov']['available'] ?? true) !== false && !$this->paylovConfigured()) {
+                $settings['paylov'] = ['enabled' => false, 'available' => false];
+            }
+
             $array['payment_settings'] = $settings;
         }
 
         return $array;
+    }
+
+    /**
+     * Wave P: whether a Paylov order of this store can be paid and confirmed: its own account complete (and "o'z hisobi"),
+     * or every platform key set (PaymentLinkService::LINK_CREDENTIALS, the control centre or .env).
+     */
+    public function paylovConfigured(): bool
+    {
+        // A store read without the column (the marketplace's card select) cannot collect into its own account
+        if (array_key_exists('payment_account_type', $this->attributes) && $this->collectsOwnPayments('paylov')) {
+            return true;
+        }
+
+        return \App\Services\Order\PaymentLinkService::missingPlatformIds('paylov') === [];
     }
 
     /**
@@ -253,6 +306,8 @@ class Store extends Model
         'payme' => ['merchant_id', 'secret_key'],
         'uzum' => ['merchant_id', 'secret_key'],
         'paynet' => ['merchant_id', 'secret_key'],
+        // Wave P: the link's merchant id, the API keys that confirm and refund each payment, the webhook's Basic Auth
+        'paylov' => \App\Services\Payment\Paylov\PaylovAccount::KEYS,
     ];
 
     /**
@@ -378,6 +433,16 @@ class Store extends Model
                 $store->payment_settings = static::normalizePaymentSettings($store->payment_settings);
             }
 
+            // Owner decision 1: never the platform's own provider credentials as the store's (every write path: this
+            // hook; a value already stored and not submitted again is not judged here, payments:own-credentials-check)
+            if (!$store->exists || $store->isDirty('payment_settings')) {
+                \App\Services\Payment\PlatformCredentialGuard::assertNone(
+                    $store->exists ? static::normalizePaymentSettings($store->getOriginal('payment_settings') ?? []) : [],
+                    is_array($store->payment_settings) ? $store->payment_settings : [],
+                    $store->exists ? (int) $store->id : null,
+                );
+            }
+
             // Two-way sync: JSON payment_settings.working_hours <-> open_time/close_time columns
             
             // 1. JSON -> Columns
@@ -412,6 +477,13 @@ class Store extends Model
                     $settings['working_hours']['close'] = substr($store->close_time, 0, 5);
                 }
                 $store->payment_settings = $settings;
+            }
+
+            // Security review F6: the cashbox key's digest follows every save of the settings (PaymeCashbox), so a
+            // Payme call finds its store through an index instead of decrypting every store's settings
+            if (array_key_exists('payment_settings', $store->getAttributes())
+                && (!$store->exists || $store->isDirty('payment_settings') || $store->getAttribute('payme_key_digest') === null)) {
+                $store->payme_key_digest = \App\Services\Payment\PaymeCashbox::digestOf($store->payment_settings);
             }
 
             // 3. Sync payment_settings JSON to columns for query compatibility
@@ -476,7 +548,9 @@ class Store extends Model
     protected function casts(): array
     {
         return [
-            'payment_settings' => 'array',
+            // Go-live review: a restaurant's own Click / Payme keys are encrypted at rest (APP_KEY), as the platform's
+            // (payment_providers.credentials); migration 2026_12_01_100000. Not queryable as JSON in SQL any more.
+            'payment_settings' => 'encrypted:array',
             'status' => \App\Enums\StoreStatus::class,
             'debt_balance' => 'decimal:2',
             'wallet_balance' => 'decimal:2',
@@ -488,6 +562,7 @@ class Store extends Model
             'subscription_debt' => 'decimal:2',
             'commission_overrides' => 'array',
             'delivery_courier' => \App\Enums\CourierType::class,
+            'pos_sync_enforce_signatures' => 'boolean', // wave M5 S3 (App\Domain\Pos\Sync\SignaturePolicy)
         ];
     }
     
@@ -514,7 +589,8 @@ class Store extends Model
                     $isEnabled = (bool) $settings[$provider];
                 }
             }
-            if ($isEnabled) {
+            // Wave P: Paylov only once it can be confirmed (paylovConfigured)
+            if ($isEnabled && ($provider !== 'paylov' || $this->paylovConfigured())) {
                 $active[] = $provider;
             }
         }
@@ -539,7 +615,7 @@ class Store extends Model
             $currentSettings[$provider]['enabled'] = in_array($provider, $methods);
         }
         
-        $this->attributes['payment_settings'] = json_encode($currentSettings);
+        $this->payment_settings = $currentSettings; // through the encrypted cast
     }
     
     /**

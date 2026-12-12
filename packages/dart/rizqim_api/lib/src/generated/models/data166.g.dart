@@ -7,49 +7,29 @@ part of 'data166.dart';
 // **************************************************************************
 
 Data166 _$Data166FromJson(Map<String, dynamic> json) => Data166(
-  uuid: json['uuid'] as String,
-  method: json['method'] as String,
-  source: json['source'] as String?,
-  amount: json['amount'] as String,
-  originalAmount: json['original_amount'] as String,
-  mode: json['mode'] as String,
-  staff: json['staff'] == null
-      ? null
-      : Staff4.fromJson(json['staff'] as Map<String, dynamic>),
-  holders: (json['holders'] as List<dynamic>)
-      .map((e) => Holders2.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  from: json['from'] as String,
+  to: json['to'] as String,
+  totals: Totals2.fromJson(json['totals'] as Map<String, dynamic>),
+  byDay: (json['by_day'] as List<dynamic>)
+      .map((e) => ByDay.fromJson(e as Map<String, dynamic>))
       .toList(),
-  businessDate: json['business_date'] as String,
-  orderUuid: json['order_uuid'] as String?,
-  billUuid: json['bill_uuid'] as String?,
-  paymentUuid: json['payment_uuid'] as String?,
-  shiftUuid: json['shift_uuid'] as String?,
-  recordedBy: json['recorded_by'] == null
-      ? null
-      : RecordedBy2.fromJson(json['recorded_by'] as Map<String, dynamic>),
-  closed: json['closed'] as bool,
-  corrections: (json['corrections'] as List<dynamic>)
-      .map((e) => Corrections3.fromJson(e as Map<String, dynamic>))
+  byStaff: (json['by_staff'] as List<dynamic>)
+      .map((e) => ByStaff2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  createdAt: json['created_at'] as String?,
+  undistributed: json['undistributed'] as String,
+  staff: (json['staff'] as List<dynamic>)
+      .map((e) => Staff.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data166ToJson(Data166 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'method': instance.method,
-  'source': instance.source,
-  'amount': instance.amount,
-  'original_amount': instance.originalAmount,
-  'mode': instance.mode,
+  'branch_id': instance.branchId,
+  'from': instance.from,
+  'to': instance.to,
+  'totals': instance.totals,
+  'by_day': instance.byDay,
+  'by_staff': instance.byStaff,
+  'undistributed': instance.undistributed,
   'staff': instance.staff,
-  'holders': instance.holders,
-  'business_date': instance.businessDate,
-  'order_uuid': instance.orderUuid,
-  'bill_uuid': instance.billUuid,
-  'payment_uuid': instance.paymentUuid,
-  'shift_uuid': instance.shiftUuid,
-  'recorded_by': instance.recordedBy,
-  'closed': instance.closed,
-  'corrections': instance.corrections,
-  'created_at': instance.createdAt,
 };

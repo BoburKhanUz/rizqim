@@ -401,7 +401,7 @@ export interface paths {
          *     rizqim_courier, own_delivery, pickup, pos, aggregator; a percent 0–100 with up to 2 decimals; null removes it
          *     and the channel takes its default); `flat_rate` (present: the store's flat rate for every online channel, null
          *     to move it to the channel rates); `delivery_courier` own | fleet (who delivers its Mini App delivery orders:
-         *     own delivery 10% or RIZQIM courier 15%); `reason`. Only new orders are affected: an order keeps the rate it was
+         *     own delivery 10% or RIZQIM courier 10%); `reason`. Only new orders are affected: an order keeps the rate it was
          *     placed with. Answers the commission block.
          */
         put: operations["admin.billing.commission_updated"];
@@ -1031,6 +1031,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/finance/reports/keshbek": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Keshbek report
+         * @description `period` — "YYYY-MM", an Asia/Tashkent month (default: the current one). The month's keshbek movements, each
+         *     `{count, amount}`: `issued` — referral bonuses the platform granted (store_transactions `referral_bonus`,
+         *     amount > 0); `clawed_back` — those taken back (amount < 0); `legacy_store_paid` — the bonuses stores paid before
+         *     owner decision 3's addition (`commission` rows with the referral note; not the platform's); `spent` — keshbek
+         *     payments (payments.provider `keshbek`, by created_at, whatever their status now); `returned` — what refunds gave
+         *     back to the balance (the keshbek payment's refunded_to_balance_parts and refunded_to_balance; a payment written
+         *     at the refund of a legacy order whose debit left no row, `backfilled_without_debit_record`, counts as spent at
+         *     the order's placing and as returned at the refund); `transferred` — balances moved from one account to another
+         *     (an invite row merged into the account that accepted it; a debt counts negative): net 0 platform-wide, not part
+         *     of the movement below. `reconciliation`:
+         *     `opening` (movements before the month) + `movement` = `closing` (month end, from movements); + `after_period` =
+         *     `expected_now`; `live` = SUM(users.balance) now; `difference` = `live` − `expected_now`, 0 while every balance
+         *     change is recorded. `outstanding` — positive balances (the liability) and negative ones (debts) now, not at the
+         *     month end. `unrecorded.keshbek_orders_without_payment` — keshbek orders with no keshbek payment row (a standing
+         *     one's debit is unrecorded, the difference shows −total; a refund writes the missing row, so it drops out);
+         *     `unrecorded.invalid_payload_values` — payload values of keshbek payments the report could not read (an amount
+         *     that is not a plain decimal, a time that is not ISO 8601 with an offset or Z): an unreadable amount is not
+         *     counted, an unreadable time falls back to the payment's created_at. One database snapshot for the whole report.
+         *     Amounts are decimal strings.
+         */
+        get: operations["admin.finance.reports.keshbek"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/finance/reports/keshbek/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Keshbek report (Excel)
+         * @description The same report as an .xlsx workbook (sheet "Keshbek"). Needs admin.export as well; each export is recorded in
+         *     the audit log.
+         */
+        get: operations["admin.finance.reports.keshbek_exported"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/finance/reports/monthly": {
         parameters: {
             query?: never;
@@ -1043,7 +1102,8 @@ export interface paths {
          * @description `period` — "YYYY-MM", an Asia/Tashkent month (default: the current one). Commission: the orders delivered in
          *     the month that are still delivered, less what partial refunds took back; by channel (`unknown` — orders from
          *     before the channel was recorded). Subscriptions: the month's invoices that are not void. Stores — largest total
-         *     first. Amounts are decimal strings.
+         *     first. Owner decision 3: `referral_bonuses` — the referral bonuses RIZQIM paid out of its own income in the month
+         *     (`referral_count` of them), its cost; `net` = `total` − `referral_bonuses`. Amounts are decimal strings.
          */
         get: operations["admin.finance.reports.monthly"];
         put?: never;
@@ -1959,7 +2019,7 @@ export interface paths {
          * @description One rule per kind (failed_jobs_spike, queue_backlog, pos_device_offline, fiscal_failures, settlement_failures,
          *     backup_stale, scheduler_stale; M3: db_connections, db_long_transaction, db_lock_waits, wal_archive,
          *     pitr_backup_stale, restore_drill_stale, disk_usage, redis_memory, queue_worker_stale, realtime_down, table_bloat,
-         *     partitions, tls_expiry). `action`: what to do when it fires, one sentence. `severity` is the kind's highest (some
+         *     partitions, tls_expiry; M5: pos_sync_signature; review 17: sms_failures). `action`: what to do when it fires, one sentence. `severity` is the kind's highest (some
          *     kinds' alerts start as a warning and become critical). `fields` says what each threshold means (label, unit, allowed range) and is null
          *     for a threshold the kind does not use; `defaults` are the built-in values. `telegram_configured`: whether an ops
          *     (or superadmin) chat is set, i.e. whether `telegram: true` reaches anyone.
@@ -2188,6 +2248,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/orders/{uuid}/store-own-refund/returned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a store's own refund as done
+         * @description "Ovqatxona pulni qaytardi": the store returned the customer's money from its own Click / Payme / Uzum / Paynet /
+         *     Paylov account (checked with the store: a receipt, the store's cabinet). Each such payment of the order whose refund
+         *     was decided (an approved refund request's share, or a refund flagged by the order's cancel or refund) is marked done
+         *     by hand (`payments[].refunded_manually`), never as the provider's confirmation (its `status` stays). The customer's
+         *     order then reads refunded (`refund.returned` true), the admin card and the partner order detail
+         *     `refund_returned: true`. The ledger and the commission are not touched: the two-person flow decided them. One
+         *     member is enough; marking again changes nothing (200). 422 `not_store_own_refund` for money RIZQIM collected (it
+         *     refunds that itself), 422 `no_approved_refund` when no refund of the store's money was decided yet. `reason` is
+         *     required. Answers the order card. Stores have no such action.
+         */
+        post: operations["admin.orders.store_own_refund.returned"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/orders/{uuid}/store-refund-review/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a store's provider refund
+         * @description Two members (four eyes, as refund requests): the money did go back to the customer (checked in the store's Payme
+         *     or Paylov cabinet: `store_refund_review.provider`). The first member's approval is a proposal: the review keeps waiting (`store_refund_review.status`
+         *     `pending`, `proposed_by` set) and nothing is booked. A DIFFERENT member's approval refunds the order through
+         *     RIZQIM's own refund path — delivered → refunded, the commission and anything delivery booked reversed once,
+         *     nothing flagged for a manual refund (the provider already returned it). The proposer approving again: 403
+         *     `four_eyes` (a superadmin too). `reason` is required. Answers the order card. 409 `no_store_refund_review` when
+         *     nothing waits (decided already).
+         */
+        post: operations["admin.orders.store_refund_review.approved"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/orders/{uuid}/store-refund-review/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss a store's provider refund
+         * @description RIZQIM's commission stays (a cancel the store sent itself, or a refund it makes at its own cost): the order stays
+         *     delivered with its payment refunded, the ledger is not touched. One member is enough (it keeps the platform's
+         *     money), a proposal to approve waiting is dropped with it. `reason` is required. Answers the order card.
+         *     409 `no_store_refund_review` when nothing waits (decided already).
+         */
+        post: operations["admin.orders.store_refund_review.dismissed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/pos/devices": {
         parameters: {
             query?: never;
@@ -2246,6 +2383,9 @@ export interface paths {
          * Revoke a device
          * @description `reason`. The device and everything signed in on it stops working at once; a terminal has to be paired again with
          *     a new code by the owner. Revoking a revoked device changes nothing. Answers the device.
+         *     Wave M5 S1: a till that last reported unsent offline operations (`sync.pending_ops`) answers 409 `pending_ops`
+         *     with the count; `confirm_pending: true` revokes it all the same (the operations stay on the till and no longer
+         *     arrive by themselves). The audit rows keep the count.
          */
         post: operations["admin.pos.device_revoked"];
         delete?: never;
@@ -2436,6 +2576,105 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/pos/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Releases
+         * @description Every release, withdrawn ones included (`withdrawn_at`), the newest first per app and platform. Filters: `app`
+         *     (cashier, waiter, kds, customer_display), `platform` (android, windows), `withdrawn=1` (only withdrawn),
+         *     `withdrawn=0` (only live ones). `is_latest`: the highest non-withdrawn version of its app and platform.
+         */
+        get: operations["admin.pos.releases"];
+        put?: never;
+        /**
+         * Add a release
+         * @description `app` (cashier, waiter, kds, customer_display), `platform` (android, windows), `version` (1.4.0), `build`
+         *     (default 0), `file_url` (https), `sha256` (64 hex), `size_bytes`, `notes` (Uzbek, shown in the app), `released_at`
+         *     (default now), `is_minimum` (versions below this one are unsupported), `minimum_from` (the day the notice turns
+         *     red; with `is_minimum` and none given: 14 days from now), `reason`. The same app, platform, version and build
+         *     twice: 409 `release_exists`. Needs a step-up. Answers the release (201).
+         */
+        post: operations["admin.pos.release_created"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/pos/releases/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A release */
+        get: operations["admin.pos.release"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a release
+         * @description `reason`. For a row added by mistake: it goes for good, the audit entry keeps its fields. A release that was
+         *     published should be withdrawn instead. Needs a step-up. Answers `{uuid}`.
+         */
+        delete: operations["admin.pos.release_deleted"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a release
+         * @description `notes`, `file_url`, `sha256`, `size_bytes`, `released_at`, `is_minimum`, `minimum_from` and the `reason`; the
+         *     app, platform, version and build cannot change (withdraw or delete the row and add another). Declaring a minimum
+         *     without `minimum_from` sets it 14 days ahead; clearing `is_minimum` clears `minimum_from`. Needs a step-up.
+         */
+        patch: operations["admin.pos.release_updated"];
+        trace?: never;
+    };
+    "/v1/admin/pos/releases/{uuid}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring a withdrawn release back
+         * @description `reason`. Undoes a withdrawal. Needs a step-up. Answers the release.
+         */
+        post: operations["admin.pos.release_restored"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/pos/releases/{uuid}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a release
+         * @description `reason`. A withdrawn release is no longer "latest" or "minimum" and leaves the public manifest; tills that run
+         *     it are not touched. Withdrawing a withdrawn release changes nothing. Needs a step-up. Answers the release.
+         */
+        post: operations["admin.pos.release_withdrawn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/pos/shifts": {
         parameters: {
             query?: never;
@@ -2539,6 +2778,31 @@ export interface paths {
          *     one again changes nothing. Answers the card.
          */
         post: operations["admin.pos.sync_error_resolved"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/pos/sync-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a till's queue file (any store)
+         * @description A multipart upload: `file` (the `.rzq` file a till wrote, at most 8 MB and 10 000 operations) and `reason`. The
+         *     same import as the owner's `POST /owner/pos/sync/import`, for a till of any store: found by the file's header,
+         *     the file's MAC checked, every operation applied as that till once by its `op_id`. The answer is the same
+         *     (`results`, `skipped`, `totals`, `complete`; `complete: false` — upload the same file again). Refused whole with
+         *     422 (`not_export_file`, `version_unsupported`, `file_too_large`, `not_a_till`, `key_unavailable`,
+         *     `file_mac_invalid`) or 404 (`device_not_found`).
+         */
+        post: operations["admin.pos.sync_imported"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3605,9 +3869,10 @@ export interface paths {
         head?: never;
         /**
          * Change settings
-         * @description `values` {key: value} of the plain settings (`sms_driver`: log | eskiz, `eskiz_email`, `eskiz_from`), `reason`. An
-         *     empty value removes the stored one (the .env value or the default applies). A secret key here is 422
-         *     `secret_separate`; Eskiz without its email and password 422 `eskiz_not_configured`. Answers every group.
+         * @description `values` {key: value} of the plain settings (`sms_driver`: log | eskiz | onlinegroup, `eskiz_email`, `eskiz_from`),
+         *     `reason`. An empty value removes the stored one (the .env value or the default applies). A secret key here is
+         *     422 `secret_separate`; Eskiz without its email and password 422 `eskiz_not_configured`; Onlinegroup without its
+         *     API key 422 `onlinegroup_not_configured`. Answers every group.
          */
         patch: operations["admin.system.settings_updated"];
         trace?: never;
@@ -3622,17 +3887,41 @@ export interface paths {
         get?: never;
         /**
          * Replace a secret
-         * @description `value` (1-500 characters), `reason`. Only `eskiz_password` today. The answer and the audit entry never hold the
+         * @description `value` (1-500 characters), `reason`. `eskiz_password` or `onlinegroup_api_key`. The answer and the audit entry never hold the
          *     value: the entry says which setting and whether it was set before.
          */
         put: operations["admin.system.setting_secret_replaced"];
         post?: never;
         /**
          * Clear a secret
-         * @description `reason`. The stored value goes; the .env value applies again (if there is one). The Eskiz password cannot be
-         *     cleared while SMS goes through Eskiz (422 `in_use`).
+         * @description `reason`. The stored value goes; the .env value applies again (if there is one). The Eskiz password (the Onlinegroup
+         *     API key) cannot be cleared while SMS goes through Eskiz (Onlinegroup): 422 `in_use`.
          */
         delete: operations["admin.system.setting_secret_cleared"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/system/settings/sms-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test SMS
+         * @description `phone` (an Uzbek mobile number, any spacing: `+998 90 123 45 67`, `901234567`), optional `reason`. Sends the one
+         *     fixed text "RIZQIM: sinov xabari. SMS sozlamalari ishlayapti." (no text of one's own) through the saved settings:
+         *     the chosen real driver, or with SMS off (log) the saved Onlinegroup key. Step-up. 5 an hour per member and 30 an
+         *     hour for the platform (429 `sms_test_rate_limited`, `Retry-After`); only attempts that reached a provider count,
+         *     not a mistyped phone or SMS that is not set up. Every such attempt is audited (driver, outcome, the phone masked).
+         */
+        post: operations["admin.system.sms_test_sent"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3647,7 +3936,7 @@ export interface paths {
         };
         /**
          * The team
-         * @description Every team member: role, `status` (`invited`: has not accepted the invite yet, `active`, `disabled`), 2FA, last
+         * @description Every team member: roles (`platform_roles`), `status` (`invited`: has not accepted the invite yet, `active`, `disabled`), 2FA, last
          *     sign-in and live sessions.
          */
         get: operations["admin.team"];
@@ -3655,8 +3944,9 @@ export interface paths {
         /**
          * Invite a team member
          * @description Creates the member (they cannot sign in until they accept) and a one-time invite link valid 72 hours:
-         *     `invite_url` is shown only in this answer. Only a superadmin may invite a superadmin, or into a role that holds
-         *     team.manage, pii.view, system.manage, orders.refund_approve or payouts.approve (403 `superadmin_only`). Accepting
+         *     `invite_url` is shown only in this answer. `platform_roles`: one or more roles (or the legacy `platform_role`).
+         *     Only a superadmin may invite a superadmin, or with any role that holds team.manage, pii.view, system.manage,
+         *     stores.impersonate, orders.refund_approve or payouts.approve among the roles (403 `superadmin_only`). Accepting
          *     opens a 24 hour window for the 2FA set-up. Needs step-up.
          */
         post: operations["admin.team.invited"];
@@ -3681,12 +3971,14 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change a member's role or disable / enable them
-         * @description `platform_role` and/or `disabled`. Disabling ends all of the member's sessions. Nobody changes their own role or
-         *     disables themselves (`cannot_change_self`), the last superadmin somebody can sign in as (active, password, 2FA
-         *     on) stays (`last_superadmin`), and only a superadmin changes a superadmin or a member in a privileged role
-         *     (team.manage, pii.view, system.manage, refund or payout approval), or gives such a role (`superadmin_only`).
-         *     Needs step-up.
+         * Change a member's roles or disable / enable them
+         * @description `platform_roles` (the new set as a whole, at least one role; or the legacy single `platform_role`, which
+         *     replaces the set with that one role) and/or `disabled`. Disabling ends all of the member's sessions. Nobody
+         *     changes their own roles or disables themselves (`cannot_change_self`), the last superadmin somebody can sign in
+         *     as (active, password, 2FA on) keeps superadmin and stays enabled (`last_superadmin`), and only a superadmin
+         *     changes a member holding superadmin or a privileged role (team.manage, pii.view, system.manage,
+         *     stores.impersonate, refund or payout approval) among their roles, or gives a set holding one
+         *     (`superadmin_only`). Needs step-up.
          */
         patch: operations["admin.team.updated"];
         trace?: never;
@@ -3703,7 +3995,7 @@ export interface paths {
         /**
          * Re-issue the invite
          * @description A new link for a member who has not accepted yet (409 `invite_already_accepted` otherwise); the older links stop
-         *     working. A member in a superadmin or privileged role: superadmin only (403 `superadmin_only`). Needs step-up.
+         *     working. A member holding superadmin or a privileged role among their roles: superadmin only (403 `superadmin_only`). Needs step-up.
          */
         post: operations["admin.team.invite_reissued"];
         delete?: never;
@@ -3725,7 +4017,7 @@ export interface paths {
          * Reset a member's 2FA
          * @description For a lost phone: 2FA and the recovery codes are removed and every session of the member ends; they set 2FA up
          *     again at a sign-in within 24 hours (after that the set-up is refused, `setup_not_allowed`: reset again). Not for
-         *     yourself; a superadmin or a member in a privileged role: superadmin only. Needs step-up.
+         *     yourself; a member holding superadmin or a privileged role among their roles: superadmin only. Needs step-up.
          */
         post: operations["admin.team.2fa_reset"];
         delete?: never;
@@ -3882,6 +4174,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/users/{id}/forget-analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete the user's statistics
+         * @description A privacy request: deletes every stored Mini App statistics row (analytics_events) of the account, in every month
+         *     (nothing else: orders, payments and the anonymous daily totals stay). `reason` is required (e.g. how the person
+         *     asked); send an `Idempotency-Key`: a repeat with it answers the first result and is not recorded again. Answers
+         *     the card; the message and the audit entry (`analytics_events_deleted`) give the count. Backups keep the rows
+         *     until they age out (docs/OPERATIONS.md). 403 `platform_account`.
+         */
+        post: operations["admin.users.analytics_forgotten"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/users/{id}/unblock": {
         parameters: {
             query?: never;
@@ -3896,6 +4212,36 @@ export interface paths {
          * @description Clears the block; the person signs in again. `reason` is required. Answers the card. 409 `not_blocked`.
          */
         post: operations["admin.users.unblocked"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analytics/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a batch of Mini App events
+         * @description A signed-in customer's batch of 1-50 events of the session (`session_id`, a UUID the app makes at launch and
+         *     renews after 30 minutes without events). Each event: `uid` (UUID, the same on a retry), `name` (the list in
+         *     docs/API.md), `at` (client time, milliseconds since the epoch), the ids the event is about (`store_id`,
+         *     `product_id`, `category_id`, integers) and its allowlisted `props`. Answers 202 with how many events were
+         *     accepted and dropped, never which: an event off the allowlist, older than 24 hours, an `order_placed` of an
+         *     order that is not the caller's recent (24 h) customer order or that already has one, and every batch of a
+         *     session past the user's daily session cap are dropped; staff and RIZQIM team accounts' events are all dropped. A replayed
+         *     event (same `session_id` and `uid` from the same user) is accepted and not stored twice. 422 only for a malformed
+         *     envelope (no or a nil `session_id`, no `platform`, unknown top-level field, more than 50 events), 413 for a body
+         *     over 32 KB (nginx refuses it before PHP), 429 over a limit (`Retry-After`).
+         *     Nothing identifying is stored beyond the token's user id: no IP address, User-Agent, raw start_param or text.
+         */
+        post: operations["event.store"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4218,10 +4564,23 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * POST /devices/pair {code, name?, platform?, app_version?, app?} (no auth, rate limited)
+         * POST /devices/pair {code, name?, platform?, app_version?, app?, pending_operations?} (no auth, rate limited)
          * @description `code` is the 8-character pairing code shown as ABCD-EFGH; the dash is optional and case does not matter. `app`
          *     (P6 stage B): which POS app pairs (`cashier`, `waiter`, `kds`, `customer_display`); kept when it runs on the
          *     code's terminal type (the branch's default LAN hub is a cashier till, never a waiter's phone).
+         *
+         *     Wave M5 S3: a POS terminal also gets `sync_key` (`key`: base64 of 32 bytes, `kid`: its number), the secret it
+         *     signs its offline queue with. It is given in this answer only: keep it in the device's secure storage beside the
+         *     token, never log it. `null` for a kitchen display or a customer display.
+         *
+         *     Wave M5 S5-a: a build below the minimum version the release registry names for its app and platform (`app`,
+         *     `platform` and `app_version` or the `X-Rizqim-App-Version` header must be given) is refused with 426
+         *     `app_outdated` (`current`, `minimum`, `url` of the latest build) before the code is spent. Without a registry
+         *     minimum, or without those details, pairing works as before.
+         *
+         *     Review 3 M3: refused only once the minimum applies (past its `minimum_from`, when GET /terminal would say
+         *     update_required), and never when `pending_operations` (optional, the number of operations the till still holds
+         *     to send, orphaned queues included) is above 0: the till pairs, sends them, and shows the red notice instead.
          */
         post: operations["terminal.pair"];
         delete?: never;
@@ -4477,13 +4836,22 @@ export interface paths {
          *     app versions from before scopes). `scope=active`: the orders still in progress (at most 200; `meta.truncated`
          *     says more exist). `scope=history`: finished orders (delivered, canceled, rejected, refunded), keyset-paginated:
          *     send `meta.next_cursor` back as `cursor` until it is null.
+         *
+         *     Wave P (receipts): a customer's own orders (the customer role only) also carry `seller` ({legal_name, tin (a
+         *     9-digit STIR or null), legal_address, phone, complaint_contact}: the seller when the order was placed, or the
+         *     store's current details for an older order) and `receipts` (list of {uuid, type: sale|refund, status:
+         *     ready|pending|unavailable, provider, url, issued_at}; `url` only ever an https ofd.soliq.uz link) and `refund`
+         *     (owner decision 4: {refund_by: store_own_account, returned: bool} when a refund of money paid into the
+         *     restaurant's own account was recorded — the restaurant gives it back, `returned` once the provider shows it back
+         *     or a RIZQIM team member recorded the restaurant's refund — else null). Staff lists (floor staff's own till orders included) do not.
          */
         get: operations["order.index"];
         put?: never;
         /**
          * Place an order (checkout)
          * @description Prices, stock, the promo code and the delivery fee are checked on the server. `payment_url` is set for online
-         *     payment methods (Click, Payme): open it to pay; the order is cancelled when it stays unpaid. 400 with the reason
+         *     payment methods (Click, Payme, Paylov): open it to pay; the order is cancelled when it stays unpaid (a Paylov payment
+         *     still being confirmed with Paylov is never cancelled as unpaid). 400 with the reason
          *     when the order cannot be placed (store closed, item unavailable, minimum not reached...).
          *
          *     P1-21 (docs/MENU.md): `items.*.quantity` may be a fraction for items sold by weight (kg/l, at least
@@ -4510,6 +4878,8 @@ export interface paths {
          *     P4-32: a payment provider the RIZQIM team switched off (Tizim → To'lov tizimlari) is a 422 with `code` and
          *     `data.reason` `payment_provider_inactive` (and `errors.payment_method`); the store's payment settings already
          *     show it `{enabled: false, available: false}`. In test mode a Payme `payment_url` opens Payme's sandbox checkout.
+         *     The same 422 shape with `payment_provider_unconfigured` when the order would be paid to the platform's merchant
+         *     account and its ids are not set (no order is created).
          */
         post: operations["order.store"];
         delete?: never;
@@ -5642,6 +6012,13 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Revoke a device
+         * @description The device, its token and every session on it stop working at once. Wave M5 S1: a till that last reported
+         *     offline operations it has not sent yet (`sync.pending_ops`) is not revoked at once: 409 `pending_ops` with the
+         *     count and a warning; send `confirm_pending: true` to revoke it all the same (the operations stay on the till
+         *     and no longer arrive by themselves). The audit row `device.revoked` keeps the count.
+         */
         post: operations["storeDevice.revoke"];
         delete?: never;
         options?: never;
@@ -5824,7 +6201,9 @@ export interface paths {
         /**
          * Debt ledger
          * @description The store's debt balance movements (store_transactions): commission (debt up), top-up (debt down),
-         *     subscription invoices and their voids, refunds and adjustments. A positive `amount` raises the debt.
+         *     subscription invoices and their voids, refunds and adjustments. A positive `amount` raises the debt. A referral
+         *     bonus is the platform's own cost and never listed (owner decision 3); one charged to the store before that (a
+         *     `commission` row with the note "Referral cashback reward cost ...") still is.
          */
         get: operations["financeHistory.ledger"];
         put?: never;
@@ -5847,7 +6226,8 @@ export interface paths {
         /**
          * Initiate a store balance top-up payment
          * @description P4-32: 422 with `code` payment_provider_inactive when the RIZQIM team switched the provider off (Tizim → To'lov
-         *     tizimlari). In test mode Payme opens its sandbox checkout. The payment returns to the partner panel's Moliya page
+         *     tizimlari), `payment_provider_unconfigured` when the platform's merchant ids for it are not set (nothing is
+         *     created). In test mode Payme opens its sandbox checkout. The payment returns to the partner panel's Moliya page
          *     (PARTNER_WEB_URL).
          */
         post: operations["ownerFinance.initiateTopup"];
@@ -6086,6 +6466,54 @@ export interface paths {
          */
         get: operations["terminalFlow.index"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/fiscal/uzqr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * UzQR credentials
+         * @description The store's UzQR driver (`fiscal_settings.uzqr.driver`; null: UzQR not offered), its STIR (`tin`, set in the
+         *     fiscal settings) and its POS tills (`branch_id` narrows to one; a branch-bound caller: theirs) with whether each
+         *     has its UzQR API key (`has_api_key`, `api_key_last4`, `api_key_set_at`) and whether it can make a UzQR now
+         *     (`ready`; else `message` says why). The key itself is never returned. settings.manage.
+         */
+        get: operations["uzQrSettings.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/fiscal/uzqr/tills/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a till's UzQR API key
+         * @description `api_key`: the key the restaurant created for this till's dynamic QR in uzqr.uz (shown there once): 8–512
+         *     printable characters without spaces. Left out, null, empty or masked (`••••1234`, `****`): the stored key is
+         *     kept. `remove_api_key: true` clears it (the till then offers the other methods; also on a revoked till, to wipe
+         *     its key). A QR made with the key keeps its own copy: its status, cancel, refunds and receipt link go on with it
+         *     after a removal or a new key. Never returned: the answer has `has_api_key` and `api_key_last4`. Audited.
+         *     settings.manage on the till's branch; a till of another store, or setting a key on a revoked one: 404.
+         */
+        put: operations["uzQrSettings.updateTill"];
         post?: never;
         delete?: never;
         options?: never;
@@ -7028,6 +7456,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/owner/pos/qr-payments/unmatched": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * QR money no bill took
+         * @description Wave P (review 11): the QR payments the provider took that no bill took (`paid_unmatched`: paid after the cashier
+         *     cancelled it or after a newer QR, of another amount, after the bill was paid another way or the shift closed),
+         *     newest first, at most 200, and their `total`. The owner is also told of each one when it happens (Telegram /
+         *     push). Give the money back from the provider's own cabinet (uzqr.uz, Click, Payme) or count it in the
+         *     reconciliation. `branch_id` narrows to one branch (a branch-bound caller: theirs). finance.view.
+         */
+        get: operations["qrPaymentSettings.unmatched"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/owner/pos/service-charge-rules": {
         parameters: {
             query?: never;
@@ -7056,6 +7508,75 @@ export interface paths {
          */
         put: operations["serviceChargeRules.update"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/pos/sync-signing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signature mode of the offline queue
+         * @description `enforce`: false observe, true enforce. `unsigned_tills`: the store's connected tills that have not shown that
+         *     they sign (no verified operation received from them under their current key — a key on the server alone proves
+         *     nothing — or the last operation received from them came unsigned: an old app) — in enforce what they queue
+         *     offline is applied but every operation is flagged for the manager, their discounts and voids refused;
+         *     `signing_tills`: how many of the others there are.
+         */
+        get: operations["syncSigning.show"];
+        /**
+         * Change the signature mode of the offline queue
+         * @description `enforce` true or false. Turning it on while a connected till does not sign yet answers 409 `tills_not_signing`
+         *     with those tills; `confirm_unsigned: true` turns it on all the same. Store-wide: a caller bound to one branch is
+         *     refused (403 `store_wide_only`). Audited (settings.pos_sync_signatures_changed). Repeating it changes nothing.
+         */
+        put: operations["syncSigning.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/pos/sync/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a till's queue file
+         * @description A multipart upload: `file`, the `.rzq` file a till wrote (at most 8 MB and 10 000 operations). The server finds
+         *     the till by the file's header (it may be disconnected or its token expired; its key is kept 30 days after it was
+         *     disconnected), checks the file's MAC and then applies every operation as that till, exactly like
+         *     `POST /pos/sync`: once by its `op_id` (a file uploaded twice, or after the till sent a part of it, changes
+         *     nothing: `duplicate: true`), with the same signature check (`sig_status`) and store mode — a payment is recorded,
+         *     never dropped. `results`: one entry per operation that has a row on the server, as the sync endpoint answers it,
+         *     with its `line` in the file, the `device` it was applied as and `renumbered_from` (its number in the file when
+         *     that number already belonged to another operation and it was given the next free one). `skipped`: lines nothing
+         *     was recorded for (`invalid_payload`: no usable operation; `device_unknown`: queued under a device that is not a
+         *     disconnected till of the same branch; `signature_invalid`: such a line not signed by that till's own key;
+         *     `repeated_line`; `op_id_conflict`). An operation dated after its till was disconnected is applied and a conflict
+         *     `device_revoked`, one older than 12 months a conflict `operation_too_old`: a discount or a void of those is
+         *     refused, a payment recorded (a conflict), a sale never dropped. `warnings`: `earlier_numbers_missing` — the
+         *     file's numbers start after ones the server does not hold for the till (upload its earlier file too); the file was
+         *     applied all the same. A refused file is audited (`pos.sync_import_refused`). `complete: false`: the time for one request
+         *     ran out (`stopped_reason: time_budget`), the till itself is syncing (`sync_in_progress`) or the database failed
+         *     (`database`); `totals.pending` operations are left: upload the same file again.
+         *     The whole file is refused (nothing applied) with 422 and `data.reason`: `not_export_file`, `version_unsupported`,
+         *     `file_too_large`, `not_a_till`, `key_unavailable` (no key to check it with), `file_mac_invalid`; a till that is
+         *     not this store's: 404 `device_not_found`.
+         */
+        post: operations["syncImport.store"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7876,10 +8397,28 @@ export interface paths {
         /**
          * Update store settings
          * @description `payment_settings` is an object (not a list): the delivery fee and switches, working hours and one entry per
-         *     provider. A provider that cannot be enabled yet (uzum, paynet) is a 422 on `payment_settings`.
+         *     provider. A provider that cannot be enabled yet (uzum, paynet) is a 422 on `payment_settings`. Wave P: with an own
+         *     merchant account, `paylov` takes merchant_id, consumer_key, consumer_secret, username, password, callback_login and
+         *     callback_password (every one of them, or Paylov orders are paid to the platform); none of them is ever sent back
+         *     (has_consumer_secret...).
+         *
+         *     Owner decision 1: an own-account credential equal to the platform's own one for that provider (Payme merchant_id /
+         *     secret_key, Click service_id / merchant_id / secret_key, Paylov merchant_id / consumer_key / consumer_secret /
+         *     password / callback_password; never a login alone) is a 422 with `code` and `data.reason` `platform_credential`
+         *     and `data.fields` (the refused field names, never a value); nothing is saved. Identifiers are compared without
+         *     spaces or invisible characters, case-insensitively, a number without its leading zeros. Only a value sent now is
+         *     judged: one already stored and not sent again never blocks a save (App\Services\Payment\PlatformCredentialGuard,
+         *     run by the Store model on every write). After 5 such refusals in 24 hours a save that changes a credential is a
+         *     429 `platform_credential_limited` (`data.retry_after` seconds) until the window passes; one that changes none is not
+         *     limited. A new merchant_id / service_id / consumer_key with whitespace, a control or invisible character or any of
+         *     & ; = ? # / is a 422 on that field.
          *
          *     P3-11: optional `tin` (9 digits), `tax_regime` (vat | vat_simplified | turnover) and `fiscal_settings`, as
          *     PUT /owner/fiscal/settings takes them; left out = kept.
+         *
+         *     Wave P (receipts): optional `legal_address` and `complaint_contact` (the seller's details customers see; left out =
+         *     kept, empty = cleared); a change is written to the audit log (`store.seller_details_updated`). `legal_name` is
+         *     not taken here.
          */
         post: operations["ownerSettings.update"];
         delete?: never;
@@ -8400,6 +8939,32 @@ export interface paths {
          *     the signature is checked against the provider's secret key. Answers in Click's format (`error`, `error_note`).
          */
         post: operations["clickWebhook.handle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/payments/paylov/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Paylov: Checkout callbacks and the cancel webhook (JSON-RPC 2.0)
+         * @description `transaction.check` and `transaction.perform` (developer.paylov.uz/merchants/paylov-payment-gateway) and the
+         *     `transaction.cancel` notification (subscribe/payment/cancel-webhook), with HTTP Basic Auth of the callback login and
+         *     password of the account the order is paid into (the platform's, or the store's own). Answers
+         *     `{jsonrpc, id, result: {status, statusText}}`; a request without the right credentials is HTTP 401. A perform is
+         *     settled only after Paylov's getTransactions says `payed` (until then the payment is `unconfirmed`); a cancel is
+         *     applied only once getTransactions reports it cancelled, answered any 2xx, and a failure to record it a 500 so that
+         *     Paylov retries it.
+         */
+        post: operations["paylovWebhook.handle"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11070,6 +11635,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/pos/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * POS app releases (public)
+         * @description Every non-withdrawn release of the four POS apps: `app` (cashier, waiter, kds, customer_display), `platform`
+         *     (android, windows), `version`, `build`, `file_url`, `sha256`, `size_bytes`, `notes` (Uzbek), `released_at`,
+         *     `is_minimum`, `minimum_from` (the day the notice turns red), `is_latest` (the highest version of its app and
+         *     platform). Sorted by app, platform, then newest first. Empty while nothing was published. No auth, cached 5
+         *     minutes, at most 30 requests a minute per address (429 after).
+         */
+        get: operations["posReleaseManifest.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/pos/shifts": {
         parameters: {
             query?: never;
@@ -11283,6 +11872,27 @@ export interface paths {
          *     kitchen.bump, kitchen.recall, kitchen.assembled and bill.request too. A relay from a till that is not the hub, an
          *     origin outside the branch or a money operation is rejected (relay_not_hub, origin_unknown, origin_wrong_branch,
          *     origin_revoked, relay_not_allowed).
+         *     Wave M5 S3 (signed queue): when `GET /pos/bootstrap` says `offline.signing: true`, a till that holds a queue
+         *     signing key (the pairing answer's `sync_key`, or `POST /terminal/sync-key`) sends each operation as `{signed,
+         *     mac, prev, kid}` instead: `signed` is the operation above as JSON text, exactly the bytes written to the journal;
+         *     `mac` = HMAC-SHA256(key, prev || signed) and `prev` the mac of the operation before it (64 hex characters; the
+         *     first one under a key: HMAC-SHA256(key, "rizqim-sync/v1/" + the device uuid)); `kid` the key's number. The
+         *     server verifies the bytes, then reads the operation from them. The answer is the same; what the signature was
+         *     worth is kept with the operation and answered as `sig_status` (ok, missing, bad, chain_gap). A signature never
+         *     refuses the batch, and the unsigned shape is still taken. In a store whose owner turned enforce on
+         *     (`PUT /owner/pos/sync-signing`) an unsigned or badly signed operation is still applied and answered as a
+         *     conflict `signature_invalid` (a sale is never dropped); only a concession is refused: `order.discount`
+         *     (rejected `discount_not_allowed`, `refs.cause: signature_invalid`) and `order.void` (rejected
+         *     `signature_invalid`). A payment is recorded and answered as a conflict `payment_unverified`, and an operation
+         *     after a lost one (`chain_gap`) is applied and answered as a conflict.
+         *     A signed element whose text does not hold a usable operation never refuses the batch (the till's queue would
+         *     stop behind it): when its `op_id` and `seq` can be read it is recorded and answered in `results` as rejected
+         *     `invalid_payload` (an unknown `type`: `type_unknown`); when they cannot, or they belong to another operation,
+         *     nothing is recorded and it is answered in `unreadable` with its place in the batch (`index`, from 0): the till
+         *     takes that line off its queue. `mac`, `prev` and `kid` of the wrong kind make an operation `bad`, nothing
+         *     more; `kid` may be a number written as text. The signed shape needs a JSON body (`Content-Type:
+         *     application/json`): in any other body the server no longer has the signed bytes and records the operation
+         *     `bad`. An unsigned element that is malformed is still a 422 for the batch, as before.
          */
         post: operations["posSync.store"];
         delete?: never;
@@ -11752,7 +12362,11 @@ export interface paths {
         /**
          * One order for staff (detail)
          * @description Items with modifiers, weights and kitchen state, notes, every timestamp and the status history. 404 for an order
-         *     of another store or of a branch the caller does not work in.
+         *     of another store or of a branch the caller does not work in. Owner decision 4: `refund_by` is `store_own_account`
+         *     once a refund of money paid into the store's own provider account was recorded (the store gives it back from its
+         *     own cabinet: RIZQIM holds none of it), else null; `refund_returned` whether that refund is done (the provider's
+         *     cancel arrived, or a RIZQIM team member recorded the store's refund: show "refunded", never "refund it" again),
+         *     null when there is no such refund.
          */
         get: operations["staffOrder.show"];
         put?: never;
@@ -12016,6 +12630,14 @@ export interface paths {
          * GET /terminal: the terminal, its store and branch
          * @description P2-30: `branches`, the branches whose real-time channel (`private-pos-branch.{id}`) it may join: its own branch,
          *     or every branch of the store for a terminal paired without one (a store-wide kitchen display subscribes to each).
+         *
+         *     Wave M5 S5-a: `app_release`, what the release registry says about this terminal's app and platform: `current`
+         *     (the version it reported, `1.4.0+7`), `latest`, `minimum` (null: none declared), `state` (an AppReleaseState; update_required means below the minimum and past `minimum_from`, 14 days after it was declared
+         *     unless staff chose another day), `url` (download link of the latest build), `notes` (Uzbek), `minimum_from`
+         *     (ISO time, null without a minimum). `null` when the registry holds no release for the terminal's app and
+         *     platform: the app then shows no notice. Only a notice: no state stops a shift, an order, a payment or a sync.
+         *     `current` and `state` follow the version this request reports in `X-Rizqim-App-Version` when it is readable
+         *     (the stored one is refreshed at most once a minute), else the stored one.
          */
         get: operations["terminal.show"];
         put?: never;
@@ -12048,6 +12670,36 @@ export interface paths {
         get: operations["terminal.staff"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/terminal/sync-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A new queue signing key for this till
+         * @description Wave M5 S3 (signed offline queue): the secret a POS terminal signs its queued operations with
+         *     (`POST /pos/sync`, `operations[].signed`). A till paired before signing existed calls this once when
+         *     `GET /pos/bootstrap` says `offline.signing: true` and it holds no key. Calling it again rotates: a new `key`
+         *     with `kid + 1`; the server keeps the previous key so operations already queued under it still verify (one
+         *     previous key only: a till must not rotate while its queue is not empty). The server refuses a rotation while
+         *     the queue this till last reported is not empty (`POST /pos/sync` `queue`, `GET /pos/sync/status?queue_size=`):
+         *     409 `queue_not_empty` — send the queue, or report it empty, then ask again. A till that has no key yet gets its
+         *     first one whatever its queue holds. `key` is base64 of 32 bytes and is
+         *     given in this answer only (it cannot be read again, only replaced): keep it in secure storage, never log it.
+         *     No Idempotency-Key here on purpose: an answer kept for replay would keep the key. A lost answer is repaired by
+         *     calling again. Only a POS terminal's own token (403 `terminal_required` otherwise); at most 6 a minute.
+         */
+        post: operations["terminal.syncKey"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12651,6 +13303,8 @@ export interface components {
             fiscal_kassa_id: string | null;
             display_for_device_id: number | null;
             app: components["schemas"]["DeviceApp"] | null;
+            app_outdated_notified_release_id: number | null;
+            sync_key_id: number;
             user?: components["schemas"]["User"] | null;
             store?: components["schemas"]["Store"] | null;
             branch?: components["schemas"]["Branch"] | null;
@@ -13391,7 +14045,7 @@ export interface components {
         PickupStatus: "preparing" | "ready" | "handed";
         /**
          * PlatformRole
-         * @description P4-11: the RIZQIM team's roles in the Boshqaruv markazi (platform/admin, docs/PHASE4_PLAN.md §5). A user is platform staff when users.platform_role is set. What each role may do is App\Services\Admin\PlatformRolePermissions (defaults) with the superadmin's overrides (platform_role_permissions); `superadmin` is fixed: everything. Only `superadmin` is also users.role = super_admin (the old store-level super admin); the other roles are users.role = platform, which holds no store-level permission at all.
+         * @description P4-11: the RIZQIM team's roles in the Boshqaruv markazi (platform/admin, docs/PHASE4_PLAN.md §5). Wave P: a team member holds one or more of them (users.platform_roles, in cases() order; users.platform_role is the first, the primary role) and may do what any of them may. What each role may do is App\Services\Admin\PlatformRolePermissions (defaults) with the superadmin's overrides (platform_role_permissions); `superadmin` is fixed: everything. A member holding `superadmin` is also users.role = super_admin (the old store-level super admin); the others are users.role = platform, which holds no store-level permission at all (App\Models\User keeps them in step).
          * @enum {string}
          */
         PlatformRole: "superadmin" | "operator" | "support" | "finance" | "sales" | "viewer";
@@ -13436,10 +14090,10 @@ export interface components {
         };
         /**
          * PosSyncOperationType
-         * @description What a till may do offline (docs/POS_SPEC.md §5.1), each applied through the POS domain services on sync: open a walk-in or room order, add a round, send lines to the kitchen, void an unsent line, mark a line served, make one bill, take cash or card for it, close the order; P6-21 / P6-25: send a held course, enter a line's real weight. P6 local bridge (docs/POS_SPEC.md §5.5): the kitchen's bump, recall and expo assembly and the waiter's bill request, which the hub relays from the KDS and the waiters' phones (relayable()).
+         * @description What a till may do offline (docs/POS_SPEC.md §5.1), each applied through the POS domain services on sync: open a walk-in or room order, add a round, send lines to the kitchen, void an unsent line, mark a line served, make one bill, take cash or card for it, close the order; P6-21 / P6-25: send a held course, enter a line's real weight. P6 local bridge (docs/POS_SPEC.md §5.5): the kitchen's bump, recall and expo assembly and the waiter's bill request, which the hub relays from the KDS and the waiters' phones (relayable()). Wave M5 S2 (docs/scale/M5_DESIGN.md §3): a discount given at the till without internet (`order.discount`), with the online rights less the manager's approval; only the till itself sends it, and it is not money.
          * @enum {string}
          */
-        PosSyncOperationType: "order.open" | "order.round" | "order.send" | "order.void" | "order.served" | "bill.create" | "bill.pay" | "order.close" | "order.course_send" | "order.weight" | "kitchen.bump" | "kitchen.recall" | "kitchen.assembled" | "bill.request";
+        PosSyncOperationType: "order.open" | "order.round" | "order.send" | "order.void" | "order.served" | "bill.create" | "bill.pay" | "order.close" | "order.course_send" | "order.weight" | "kitchen.bump" | "kitchen.recall" | "kitchen.assembled" | "bill.request" | "order.discount";
         /** Product */
         Product: {
             id: number;
@@ -13755,7 +14409,7 @@ export interface components {
          * StoreTransactionType
          * @enum {string}
          */
-        StoreTransactionType: "commission" | "topup" | "settlement" | "payout" | "refund" | "adjustment" | "subscription";
+        StoreTransactionType: "commission" | "topup" | "settlement" | "payout" | "refund" | "adjustment" | "subscription" | "referral_bonus";
         /** StoreWalletTransaction */
         StoreWalletTransaction: {
             id: number;
@@ -14208,6 +14862,7 @@ export interface operations {
                                     name: string;
                                     role: string;
                                     platform_role: string | null;
+                                    platform_roles: string[];
                                 } | null;
                                 store: {
                                     id: number;
@@ -14277,6 +14932,8 @@ export interface operations {
                                 id: number;
                                 name: string;
                                 email: string | null;
+                                platform_roles: string[];
+                                platform_role_labels: string[];
                                 platform_role: string | null;
                                 platform_role_label: string | null;
                                 permissions: string[];
@@ -14436,6 +15093,8 @@ export interface operations {
                                 id: number;
                                 name: string;
                                 email: string | null;
+                                platform_roles: string[];
+                                platform_role_labels: string[];
                                 platform_role: string | null;
                                 platform_role_label: string | null;
                                 permissions: string[];
@@ -14679,6 +15338,8 @@ export interface operations {
                                 id: number;
                                 name: string;
                                 email: string | null;
+                                platform_roles: string[];
+                                platform_role_labels: string[];
                                 platform_role: string | null;
                                 platform_role_label: string | null;
                                 permissions: string[];
@@ -14686,6 +15347,7 @@ export interface operations {
                                 recovery_codes_left: number;
                                 last_login_at: string | null;
                             };
+                            platform_roles: string[];
                             platform_role: string | null;
                             permissions: string[];
                             two_factor_enabled: boolean;
@@ -16933,6 +17595,115 @@ export interface operations {
             };
         };
     };
+    "admin.finance.reports.keshbek": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            period: string;
+                            timezone: string;
+                            as_of: string;
+                            issued: {
+                                count: number;
+                                amount: string;
+                            };
+                            clawed_back: {
+                                count: number;
+                                amount: string;
+                            };
+                            legacy_store_paid: {
+                                count: number;
+                                amount: string;
+                            };
+                            spent: {
+                                count: number;
+                                amount: string;
+                            };
+                            returned: {
+                                count: number;
+                                amount: string;
+                            };
+                            transferred: {
+                                count: number;
+                                amount: string;
+                            };
+                            outstanding: {
+                                positive: string;
+                                negative: string;
+                                net: string;
+                                holders: number;
+                                debtors: number;
+                            };
+                            reconciliation: {
+                                opening: string;
+                                movement: string;
+                                closing: string;
+                                after_period: string;
+                                expected_now: string;
+                                live: string;
+                                difference: string;
+                            };
+                            unrecorded: {
+                                keshbek_orders_without_payment: number;
+                                invalid_payload_values: number;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "admin.finance.reports.keshbek_exported": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    /** @example attachment */
+                    "Content-Disposition": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description An error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Error overview.
+                         * @example Faylni tayyorlab bo'lmadi.
+                         */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "admin.finance.reports.monthly": {
         parameters: {
             query?: never;
@@ -16960,6 +17731,9 @@ export interface operations {
                                 commission_refunded: string;
                                 subscription: string;
                                 total: string;
+                                referral_count: number;
+                                referral_bonuses: string;
+                                net: string;
                             };
                             channels: {
                                 channel: string;
@@ -19099,6 +19873,8 @@ export interface operations {
                                 id: number;
                                 name: string;
                                 email: string | null;
+                                platform_roles: string[];
+                                platform_role_labels: string[];
                                 platform_role: string | null;
                                 platform_role_label: string | null;
                                 permissions: string[];
@@ -19106,6 +19882,7 @@ export interface operations {
                                 recovery_codes_left: number;
                                 last_login_at: string | null;
                             };
+                            platform_roles: string[];
                             platform_role: string | null;
                             permissions: string[];
                             two_factor_enabled: boolean;
@@ -19280,7 +20057,7 @@ export interface operations {
         parameters: {
             query?: {
                 state?: "active" | "all" | "open" | "acknowledged" | "resolved" | null;
-                kind?: "failed_jobs_spike" | "queue_backlog" | "pos_device_offline" | "fiscal_failures" | "settlement_failures" | "backup_stale" | "scheduler_stale" | "db_connections" | "db_long_transaction" | "db_lock_waits" | "wal_archive" | "pitr_backup_stale" | "restore_drill_stale" | "disk_usage" | "redis_memory" | "queue_worker_stale" | "realtime_down" | "table_bloat" | "partitions" | "tls_expiry" | null;
+                kind?: "failed_jobs_spike" | "queue_backlog" | "pos_device_offline" | "fiscal_failures" | "settlement_failures" | "backup_stale" | "scheduler_stale" | "db_connections" | "db_long_transaction" | "db_lock_waits" | "wal_archive" | "pitr_backup_stale" | "restore_drill_stale" | "disk_usage" | "redis_memory" | "queue_worker_stale" | "realtime_down" | "table_bloat" | "partitions" | "tls_expiry" | "pos_sync_signature" | "sms_failures" | null;
                 severity?: "critical" | "warning" | "info" | null;
                 store_id?: number | null;
                 per_page?: number | null;
@@ -20489,6 +21266,7 @@ export interface operations {
                             execution: {
                                 [key: string]: unknown;
                             } | null;
+                            refund_by: string | null;
                             mine: boolean;
                             can_decide: boolean;
                         };
@@ -20577,6 +21355,168 @@ export interface operations {
             };
         };
     };
+    "admin.orders.store_own_refund.returned": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such order (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not the store's money (not_store_own_refund) or no refund decided (no_approved_refund) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.orders.store_refund_review.approved": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description The proposer cannot confirm it (four_eyes) or step-up needed (reauth_required) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such order (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nothing waits for a decision (no_store_refund_review) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.orders.store_refund_review.dismissed": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such order (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nothing waits for a decision (no_store_refund_review) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "admin.pos.devices": {
         parameters: {
             query?: {
@@ -20632,6 +21572,15 @@ export interface operations {
                                     reported_at: string | null;
                                     clock_skew_seconds: number | null;
                                     clock_warning: boolean;
+                                    signatures: {
+                                        days: number;
+                                        ok: number;
+                                        missing: number;
+                                        bad: number;
+                                        chain_gap: number;
+                                        key_id: number | null;
+                                        enforce: boolean;
+                                    };
                                 };
                             }[];
                             current_page: number;
@@ -20707,6 +21656,15 @@ export interface operations {
                                 reported_at: string | null;
                                 clock_skew_seconds: number | null;
                                 clock_warning: boolean;
+                                signatures: {
+                                    days: number;
+                                    ok: number;
+                                    missing: number;
+                                    bad: number;
+                                    chain_gap: number;
+                                    key_id: number | null;
+                                    enforce: boolean;
+                                };
                             };
                         };
                     };
@@ -20737,6 +21695,7 @@ export interface operations {
             content: {
                 "application/json": {
                     reason: string;
+                    confirm_pending?: boolean | null;
                 };
             };
         };
@@ -20777,6 +21736,15 @@ export interface operations {
                                 reported_at: string | null;
                                 clock_skew_seconds: number | null;
                                 clock_warning: boolean;
+                                signatures: {
+                                    days: number;
+                                    ok: number;
+                                    missing: number;
+                                    bad: number;
+                                    chain_gap: number;
+                                    key_id: number | null;
+                                    enforce: boolean;
+                                };
                             };
                         };
                     };
@@ -20784,6 +21752,15 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The till has unsent offline operations: confirm with confirm_pending (pending_ops) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -21259,6 +22236,391 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
         };
     };
+    "admin.pos.releases": {
+        parameters: {
+            query?: {
+                app?: components["schemas"]["DeviceApp"] | null;
+                platform?: "android" | "windows" | null;
+                withdrawn?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            data: {
+                                uuid: string;
+                                app: string;
+                                platform: string;
+                                version: string;
+                                build: number;
+                                label: string;
+                                file_url: string;
+                                sha256: string;
+                                size_bytes: number;
+                                notes: string | null;
+                                released_at: string;
+                                is_minimum: boolean;
+                                minimum_from: string | null;
+                                withdrawn_at: string | null;
+                                is_latest: boolean;
+                                created_at: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.pos.release_created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    app: components["schemas"]["DeviceApp"];
+                    /** @enum {string} */
+                    platform: "android" | "windows";
+                    version: string;
+                    build?: number | null;
+                    /** Format: uri */
+                    file_url: string;
+                    sha256: string;
+                    size_bytes: number;
+                    notes?: string | null;
+                    /** Format: date-time */
+                    released_at?: string | null;
+                    is_minimum?: boolean | null;
+                    /** Format: date-time */
+                    minimum_from?: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            app: string;
+                            platform: string;
+                            version: string;
+                            build: number;
+                            label: string;
+                            file_url: string;
+                            sha256: string;
+                            size_bytes: number;
+                            notes: string | null;
+                            released_at: string;
+                            is_minimum: boolean;
+                            minimum_from: string | null;
+                            withdrawn_at: string | null;
+                            is_latest: boolean;
+                            created_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description The release already exists (release_exists) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.pos.release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            app: string;
+                            platform: string;
+                            version: string;
+                            build: number;
+                            label: string;
+                            file_url: string;
+                            sha256: string;
+                            size_bytes: number;
+                            notes: string | null;
+                            released_at: string;
+                            is_minimum: boolean;
+                            minimum_from: string | null;
+                            withdrawn_at: string | null;
+                            is_latest: boolean;
+                            created_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such release (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.pos.release_deleted": {
+        parameters: {
+            query: {
+                reason: string;
+            };
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such release (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.pos.release_updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uri */
+                    file_url?: string;
+                    sha256?: string;
+                    size_bytes?: number;
+                    notes?: string | null;
+                    /** Format: date-time */
+                    released_at?: string;
+                    is_minimum?: boolean;
+                    /** Format: date-time */
+                    minimum_from?: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            app: string;
+                            platform: string;
+                            version: string;
+                            build: number;
+                            label: string;
+                            file_url: string;
+                            sha256: string;
+                            size_bytes: number;
+                            notes: string | null;
+                            released_at: string;
+                            is_minimum: boolean;
+                            minimum_from: string | null;
+                            withdrawn_at: string | null;
+                            is_latest: boolean;
+                            created_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such release (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.pos.release_restored": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            app: string;
+                            platform: string;
+                            version: string;
+                            build: number;
+                            label: string;
+                            file_url: string;
+                            sha256: string;
+                            size_bytes: number;
+                            notes: string | null;
+                            released_at: string;
+                            is_minimum: boolean;
+                            minimum_from: string | null;
+                            withdrawn_at: string | null;
+                            is_latest: boolean;
+                            created_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such release (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.pos.release_withdrawn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            app: string;
+                            platform: string;
+                            version: string;
+                            build: number;
+                            label: string;
+                            file_url: string;
+                            sha256: string;
+                            size_bytes: number;
+                            notes: string | null;
+                            released_at: string;
+                            is_minimum: boolean;
+                            minimum_from: string | null;
+                            withdrawn_at: string | null;
+                            is_latest: boolean;
+                            created_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such release (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "admin.pos.shifts": {
         parameters: {
             query?: {
@@ -21410,6 +22772,8 @@ export interface operations {
                                 status: string;
                                 reason: string | null;
                                 message: string | null;
+                                sig_status: string | null;
+                                staff_continued: boolean;
                                 store: {
                                     id: number;
                                     name: string;
@@ -21539,6 +22903,125 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "admin.pos.sync_imported": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The .rzq file written by the till ("Navbatni faylga saqlash"), at most 8 MB.
+                     */
+                    file: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            server_time: string;
+                            complete: boolean;
+                            stopped_reason: string | null;
+                            file: {
+                                version: number;
+                                device: string;
+                                kid: number;
+                                created_at: string | null;
+                                count: number;
+                                first_seq: number | null;
+                                last_seq: number | null;
+                            };
+                            device: {
+                                uuid: string;
+                                name: string | null;
+                                prefix: string | null;
+                                last_seq: number;
+                                pending_ops: number;
+                                oldest_op_at: string | null;
+                                reported_at: string | null;
+                                clock_skew_seconds: number | null;
+                                clock_warning: boolean;
+                                revoked_at: string | null;
+                            };
+                            totals: {
+                                operations: number;
+                                applied: number;
+                                conflict: number;
+                                rejected: number;
+                                duplicate: number;
+                                skipped: number;
+                                pending: number;
+                                renumbered: number;
+                            };
+                            results: {
+                                op_id: string;
+                                seq: number;
+                                type: string;
+                                status: string;
+                                reason: string | null;
+                                message: string | null;
+                                duplicate: boolean;
+                                sig_status: string | null;
+                                refs: {
+                                    [key: string]: unknown;
+                                };
+                                line: number;
+                                device: string;
+                                renumbered_from: number | null;
+                            }[];
+                            skipped: {
+                                line: number;
+                                op_id: string | null;
+                                seq: number | null;
+                                device: string | null;
+                                reason: string;
+                                message: string;
+                            }[];
+                            warnings: {
+                                reason: string;
+                                device: string;
+                                first_seq: number;
+                                server_last_seq: number;
+                                message: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such till (device_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The whole file is refused: not_export_file, version_unsupported, file_too_large, not_a_till, key_unavailable, file_mac_invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "admin.refund_requests": {
         parameters: {
             query?: {
@@ -21618,6 +23101,7 @@ export interface operations {
                             execution: {
                                 [key: string]: unknown;
                             } | null;
+                            refund_by: string | null;
                             mine: boolean;
                             can_decide: boolean;
                         };
@@ -21696,6 +23180,7 @@ export interface operations {
                             execution: {
                                 [key: string]: unknown;
                             } | null;
+                            refund_by: string | null;
                             mine: boolean;
                             can_decide: boolean;
                         };
@@ -24578,7 +26063,7 @@ export interface operations {
                 "application/json": {
                     values: {
                         /** @enum {string|null} */
-                        sms_driver?: "log" | "eskiz" | null;
+                        sms_driver?: "log" | "eskiz" | "onlinegroup" | null;
                         /** Format: email */
                         eskiz_email?: string | null;
                         eskiz_from?: string | null;
@@ -24624,7 +26109,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description A secret sent here (secret_separate), an unknown key (unknown_setting), Eskiz not set up (eskiz_not_configured) */
+            /** @description A secret sent here (secret_separate), an unknown key (unknown_setting), Eskiz not set up (eskiz_not_configured), Onlinegroup without its API key (onlinegroup_not_configured) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -24761,6 +26246,59 @@ export interface operations {
             };
         };
     };
+    "admin.system.sms_test_sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    phone: string;
+                    reason?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            driver: string;
+                            phone: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Not an Uzbek mobile number (errors.phone), SMS not set up (sms_not_configured), the provider refused the key (sms_key_refused), its own limit (sms_provider_rate_limited), refused the message (sms_provider_refused), did not answer (sms_provider_unavailable), any other failure (sms_send_failed) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description More than 5 tests an hour for the member or 30 for the platform (sms_test_rate_limited) */
+            429: {
+                headers: {
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "admin.team": {
         parameters: {
             query?: never;
@@ -24782,6 +26320,8 @@ export interface operations {
                             id: number;
                             name: string;
                             email: string | null;
+                            platform_roles: string[];
+                            platform_role_labels: string[];
                             platform_role: string | null;
                             platform_role_label: string | null;
                             status: string;
@@ -24811,7 +26351,9 @@ export interface operations {
                     name: string;
                     /** Format: email */
                     email: string;
-                    platform_role: components["schemas"]["PlatformRole"];
+                    /** @description Wave P: one or more distinct roles; the legacy single `platform_role` instead (never both) */
+                    platform_roles?: components["schemas"]["PlatformRole"][];
+                    platform_role?: components["schemas"]["PlatformRole"];
                 };
             };
         };
@@ -24829,6 +26371,8 @@ export interface operations {
                                 id: number;
                                 name: string;
                                 email: string | null;
+                                platform_roles: string[];
+                                platform_role_labels: string[];
                                 platform_role: string | null;
                                 platform_role_label: string | null;
                                 status: string;
@@ -24890,6 +26434,8 @@ export interface operations {
                             id: number;
                             name: string;
                             email: string | null;
+                            platform_roles: string[];
+                            platform_role_labels: string[];
                             platform_role: string | null;
                             platform_role_label: string | null;
                             status: string;
@@ -24927,6 +26473,8 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
+                    /** @description Wave P: the new set as a whole; the legacy single `platform_role` instead (never both) */
+                    platform_roles?: components["schemas"]["PlatformRole"][];
                     platform_role?: components["schemas"]["PlatformRole"];
                     disabled?: boolean;
                 };
@@ -24945,6 +26493,8 @@ export interface operations {
                             id: number;
                             name: string;
                             email: string | null;
+                            platform_roles: string[];
+                            platform_role_labels: string[];
                             platform_role: string | null;
                             platform_role_label: string | null;
                             status: string;
@@ -25066,6 +26616,8 @@ export interface operations {
                             id: number;
                             name: string;
                             email: string | null;
+                            platform_roles: string[];
+                            platform_role_labels: string[];
                             platform_role: string | null;
                             platform_role_label: string | null;
                             status: string;
@@ -25463,6 +27015,61 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "admin.users.analytics_forgotten": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description A RIZQIM team account (platform_account) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "admin.users.unblocked": {
         parameters: {
             query?: never;
@@ -25505,6 +27112,72 @@ export interface operations {
             };
             /** @description Not blocked (not_blocked) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "event.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description The Mini App session (UUID, not the nil UUID).
+                     */
+                    session_id: string;
+                    /** @description Telegram.WebApp.platform (ios, android, tdesktop, macos, web, weba...; anything else, of any type, is stored as unknown). */
+                    platform: string;
+                    /** @description The Mini App build: a release number (1.4.2, 1.4.2+57) or a 7-12 digit lowercase git hash (VITE_SENTRY_RELEASE); anything else is not kept (never refused). */
+                    app_version?: string;
+                    /** @description Telegram's start_param of this launch: only its kind is kept (campaign, referral, store, invite, none, unknown). */
+                    start_param?: string;
+                    /** @description 1-50 events: {uid, name, at, store_id?, product_id?, category_id?, props?}. */
+                    events: {
+                        uid: string;
+                        name: string;
+                        at: number;
+                        store_id?: number;
+                        product_id?: number;
+                        category_id?: number;
+                        props?: {
+                            [key: string]: unknown;
+                        };
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted and dropped counts. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            accepted: number;
+                            dropped: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description The body is over 32 KB. */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25669,6 +27342,18 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -26457,6 +28142,7 @@ export interface operations {
                     platform?: string | null;
                     app_version?: string | null;
                     app?: components["schemas"]["DeviceApp"] | null;
+                    pending_operations?: number | null;
                 };
             };
         };
@@ -26479,6 +28165,10 @@ export interface operations {
                         message: string;
                         data: {
                             token: string;
+                            sync_key: {
+                                key: string;
+                                kid: number;
+                            } | null;
                             device: {
                                 uuid: string;
                                 type: string;
@@ -26510,6 +28200,15 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            /** @description The app is older than the registry minimum (app_outdated) */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     "terminal.startStaffSession": {
@@ -27224,7 +28923,7 @@ export interface operations {
                     /** @enum {string} */
                     type: "delivery" | "pickup" | "dine_in";
                     /** @enum {string} */
-                    payment_method: "cash" | "click" | "payme" | "uzum" | "paynet" | "keshbek";
+                    payment_method: "cash" | "click" | "payme" | "uzum" | "paynet" | "paylov" | "keshbek";
                     branch_id?: number | null;
                     address?: string | null;
                     latitude?: number | null;
@@ -30765,7 +32464,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    confirm_pending?: boolean | null;
+                };
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -30805,6 +32510,16 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description The till has unsent offline operations: confirm with confirm_pending (pending_ops) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
         };
     };
     "diningTable.index": {
@@ -32435,6 +34150,99 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "uzQrSettings.index": {
+        parameters: {
+            query?: {
+                /** @description Filial. */
+                branch_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            driver: string | null;
+                            tin: string | null;
+                            tin_set: boolean;
+                            tills: {
+                                uuid: string;
+                                name: string | null;
+                                branch_id: number | null;
+                                has_api_key: boolean;
+                                api_key_last4: string | null;
+                                api_key_set_at: string | null;
+                                ready: boolean;
+                                message: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "uzQrSettings.updateTill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Kassaning UzQR API kaliti (yashirin; maskalangan qiymat saqlanganini o'zgartirmaydi). */
+                    api_key?: string | null;
+                    remove_api_key?: boolean;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            name: string | null;
+                            branch_id: number | null;
+                            has_api_key: boolean;
+                            api_key_last4: string | null;
+                            api_key_set_at: string | null;
+                            ready: boolean;
+                            message: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     "hall.index": {
@@ -35619,6 +37427,50 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "qrPaymentSettings.unmatched": {
+        parameters: {
+            query?: {
+                /** @description Filial. */
+                branch_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            items: {
+                                uuid: string;
+                                bill_uuid: string;
+                                order_uuid: string | null;
+                                branch_id: number;
+                                provider: string;
+                                provider_label: string;
+                                amount: string;
+                                transaction_id: string | null;
+                                reason: string | null;
+                                status: string;
+                                created_at: string | null;
+                                unmatched_at: string | null;
+                            }[];
+                            total: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "serviceChargeRules.show": {
         parameters: {
             query?: {
@@ -35760,6 +37612,209 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "syncSigning.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            enforce: boolean;
+                            signing_tills: number;
+                            unsigned_tills: {
+                                uuid: string;
+                                name: string;
+                                branch_id: number | null;
+                                has_key: boolean;
+                                last_sig_status: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "syncSigning.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enforce: boolean;
+                    confirm_unsigned?: boolean | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            enforce: boolean;
+                            signing_tills: number;
+                            unsigned_tills: {
+                                uuid: string;
+                                name: string;
+                                branch_id: number | null;
+                                has_key: boolean;
+                                last_sig_status: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description A connected till does not sign yet: confirm with confirm_unsigned (tills_not_signing) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "syncImport.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The .rzq file written by the till ("Navbatni faylga saqlash"), at most 8 MB.
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            server_time: string;
+                            complete: boolean;
+                            stopped_reason: string | null;
+                            file: {
+                                version: number;
+                                device: string;
+                                kid: number;
+                                created_at: string | null;
+                                count: number;
+                                first_seq: number | null;
+                                last_seq: number | null;
+                            };
+                            device: {
+                                uuid: string;
+                                name: string | null;
+                                prefix: string | null;
+                                last_seq: number;
+                                pending_ops: number;
+                                oldest_op_at: string | null;
+                                reported_at: string | null;
+                                clock_skew_seconds: number | null;
+                                clock_warning: boolean;
+                                revoked_at: string | null;
+                            };
+                            totals: {
+                                operations: number;
+                                applied: number;
+                                conflict: number;
+                                rejected: number;
+                                duplicate: number;
+                                skipped: number;
+                                pending: number;
+                                renumbered: number;
+                            };
+                            results: {
+                                op_id: string;
+                                seq: number;
+                                type: string;
+                                status: string;
+                                reason: string | null;
+                                message: string | null;
+                                duplicate: boolean;
+                                sig_status: string | null;
+                                refs: {
+                                    [key: string]: unknown;
+                                };
+                                line: number;
+                                device: string;
+                                renumbered_from: number | null;
+                            }[];
+                            skipped: {
+                                line: number;
+                                op_id: string | null;
+                                seq: number | null;
+                                device: string | null;
+                                reason: string;
+                                message: string;
+                            }[];
+                            warnings: {
+                                reason: string;
+                                device: string;
+                                first_seq: number;
+                                server_last_seq: number;
+                                message: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description The till of the file is not this store's (device_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The whole file is refused: not_export_file, version_unsupported, file_too_large, not_a_till, key_unavailable, file_mac_invalid */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -38218,6 +40273,19 @@ export interface operations {
                                     unavailable_reason?: "not_integrated" | "switched_off";
                                     has_secret_key?: boolean;
                                 };
+                                paylov?: boolean | {
+                                    enabled?: boolean;
+                                    merchant_id?: string | null;
+                                    available?: boolean;
+                                    /** @enum {string} */
+                                    unavailable_reason?: "not_integrated" | "switched_off";
+                                    has_consumer_key?: boolean;
+                                    has_consumer_secret?: boolean;
+                                    has_username?: boolean;
+                                    has_password?: boolean;
+                                    has_callback_login?: boolean;
+                                    has_callback_password?: boolean;
+                                };
                                 delivery_fee?: number | string;
                                 delivery_enabled?: boolean;
                                 pickup_enabled?: boolean;
@@ -38235,6 +40303,9 @@ export interface operations {
                             tin: string | null;
                             /** @enum {string|null} */
                             tax_regime: "vat" | "vat_simplified" | "turnover" | null;
+                            legal_name: string | null;
+                            legal_address: string | null;
+                            complaint_contact: string | null;
                             telegram: {
                                 group_link: string | null;
                                 group_linked: boolean;
@@ -38304,6 +40375,10 @@ export interface operations {
                     location_url?: string | null;
                     is_open: boolean;
                     min_order_amount?: number | null;
+                    /** @description Wave P: yuridik manzil (mijozga "Sotuvchi" blokida ko'rinadi), ko'pi bilan 500 belgi. */
+                    legal_address?: string | null;
+                    /** @description Wave P: shikoyat uchun aloqa (telefon yoki Telegram), ko'pi bilan 255 belgi. */
+                    complaint_contact?: string | null;
                     /** @description P3-11: STIR, 9 ta raqam. */
                     tin?: string | null;
                     /**
@@ -38332,7 +40407,7 @@ export interface operations {
                         deposit_refund_receipt?: boolean | null;
                         retained_deposit_receipt?: boolean | null;
                     };
-                    /** @description To'lov va yetkazish sozlamalari (obyekt). */
+                    /** @description To'lov va yetkazish sozlamalari (obyekt). Paylov callback_password (o'z hisobi): kamida 16 belgi. */
                     payment_settings: {
                         delivery_fee?: number | null;
                         delivery_enabled?: boolean | null;
@@ -38371,6 +40446,16 @@ export interface operations {
                             service_id?: string | null;
                             secret_key?: string | null;
                         };
+                        paylov?: {
+                            enabled?: boolean;
+                            merchant_id?: string | null;
+                            consumer_key?: string | null;
+                            consumer_secret?: string | null;
+                            username?: string | null;
+                            password?: string | null;
+                            callback_login?: string | null;
+                            callback_password?: string | null;
+                        };
                     };
                 };
             };
@@ -38406,6 +40491,15 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            429: {
+                headers: {
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     "ownerSettings.upload": {
@@ -40312,6 +42406,67 @@ export interface operations {
             };
         };
     };
+    "paylovWebhook.handle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        jsonrpc: string;
+                        id: number | string | null;
+                        result: {
+                            /** @enum {string} */
+                            status: "0" | "3" | "5" | "303" | "+1";
+                            statusText: string;
+                        };
+                    };
+                };
+            };
+            /** @description Callback login yoki paroli noto'g'ri yoki sozlanmagan */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        jsonrpc: string;
+                        id: number | string | null;
+                        result: {
+                            /** @enum {string} */
+                            status: "0" | "3" | "5" | "303" | "+1";
+                            statusText: string;
+                        };
+                    };
+                };
+            };
+            /** @description transaction.cancel yozilmadi: Paylov qayta yuboradi */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        jsonrpc: string;
+                        id: number | string | null;
+                        result: {
+                            /** @enum {string} */
+                            status: "0" | "3" | "5" | "303" | "+1";
+                            statusText: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     "paymeWebhook.handle": {
         parameters: {
             query?: never;
@@ -40360,6 +42515,18 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -43465,6 +45632,7 @@ export interface operations {
                                     discount_value: string | null;
                                     discount_reason: string | null;
                                     discount_by: number | null;
+                                    discount_promo: boolean;
                                     promo_note: string | null;
                                     service_charge_amount: string;
                                     place_fee_amount: string;
@@ -44696,6 +46864,7 @@ export interface operations {
                                 payment_uuid: string | null;
                                 refunded_amount: string;
                                 simulated: boolean;
+                                receipt_link: string | null;
                                 created_at: string | null;
                             }[];
                         };
@@ -44759,6 +46928,7 @@ export interface operations {
                                 payment_uuid: string | null;
                                 refunded_amount: string;
                                 simulated: boolean;
+                                receipt_link: string | null;
                                 created_at: string | null;
                             };
                         };
@@ -49219,6 +51389,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -49430,6 +51601,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -50479,6 +52651,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -50698,6 +52871,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -50918,6 +53092,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -51422,6 +53597,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -51644,6 +53820,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -51863,6 +54040,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -52132,6 +54310,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -52359,6 +54538,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -52588,6 +54768,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -52816,6 +54997,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -53045,6 +55227,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -53264,6 +55447,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -53484,6 +55668,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -53703,6 +55888,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -53923,6 +56109,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -54141,6 +56328,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -54355,6 +56543,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -54807,6 +56996,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -55053,6 +57243,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -55272,6 +57463,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -55491,6 +57683,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -55711,6 +57904,7 @@ export interface operations {
                             discount_value: string | null;
                             discount_reason: string | null;
                             discount_by: number | null;
+                            discount_promo: boolean;
                             promo_note: string | null;
                             service_charge_amount: string;
                             place_fee_amount: string;
@@ -55929,6 +58123,7 @@ export interface operations {
                                 payment_uuid: string | null;
                                 refunded_amount: string;
                                 simulated: boolean;
+                                receipt_link: string | null;
                                 created_at: string | null;
                             };
                         };
@@ -55986,6 +58181,7 @@ export interface operations {
                                 payment_uuid: string | null;
                                 refunded_amount: string;
                                 simulated: boolean;
+                                receipt_link: string | null;
                                 created_at: string | null;
                             };
                         };
@@ -56041,6 +58237,7 @@ export interface operations {
                                 payment_uuid: string | null;
                                 refunded_amount: string;
                                 simulated: boolean;
+                                receipt_link: string | null;
                                 created_at: string | null;
                             };
                         };
@@ -56271,6 +58468,44 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "posReleaseManifest.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            releases: {
+                                app: string;
+                                platform: string;
+                                version: string;
+                                build: number;
+                                file_url: string;
+                                sha256: string;
+                                size_bytes: number;
+                                notes: string | null;
+                                released_at: string;
+                                is_minimum: boolean;
+                                minimum_from: string | null;
+                                is_latest: boolean;
+                            }[];
+                        };
+                    };
+                };
+            };
         };
     };
     "posShift.index": {
@@ -56512,6 +58747,14 @@ export interface operations {
                                 discounts: {
                                     count: number;
                                     amount: string;
+                                    offline?: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                };
+                                continued?: {
+                                    count: number;
+                                    amount: string;
                                 };
                                 voids: {
                                     count: number;
@@ -56734,6 +58977,14 @@ export interface operations {
                                         service_charge: string;
                                     }[];
                                     discounts: {
+                                        count: number;
+                                        amount: string;
+                                        offline?: {
+                                            count: number;
+                                            amount: string;
+                                        };
+                                    };
+                                    continued?: {
                                         count: number;
                                         amount: string;
                                     };
@@ -57000,6 +59251,14 @@ export interface operations {
                                     service_charge: string;
                                 }[];
                                 discounts: {
+                                    count: number;
+                                    amount: string;
+                                    offline?: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                };
+                                continued?: {
                                     count: number;
                                     amount: string;
                                 };
@@ -57550,6 +59809,14 @@ export interface operations {
                                 discounts: {
                                     count: number;
                                     amount: string;
+                                    offline?: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                };
+                                continued?: {
+                                    count: number;
+                                    amount: string;
                                 };
                                 voids: {
                                     count: number;
@@ -57871,6 +60138,14 @@ export interface operations {
                                 discounts: {
                                     count: number;
                                     amount: string;
+                                    offline?: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                };
+                                continued?: {
+                                    count: number;
+                                    amount: string;
                                 };
                                 voids: {
                                     count: number;
@@ -58039,17 +60314,28 @@ export interface operations {
                         oldest_at?: string | null;
                     };
                     operations: {
-                        /** Format: uuid */
-                        op_id: string;
-                        seq: number;
+                        /**
+                         * Format: uuid
+                         * @description The operation's own fields: required in the unsigned shape; in the signed shape they are read from `signed`
+                         */
+                        op_id?: string;
+                        seq?: number;
                         /** @enum {string} */
-                        type: "order.open" | "order.round" | "order.send" | "order.void" | "order.served" | "bill.create" | "bill.pay" | "order.close" | "order.course_send" | "order.weight" | "kitchen.bump" | "kitchen.recall" | "kitchen.assembled" | "bill.request";
+                        type?: "order.open" | "order.round" | "order.send" | "order.void" | "order.served" | "bill.create" | "bill.pay" | "order.close" | "order.course_send" | "order.weight" | "kitchen.bump" | "kitchen.recall" | "kitchen.assembled" | "bill.request" | "order.discount";
                         /** Format: date-time */
                         occurred_at?: string | null;
-                        staff_id: number;
-                        payload: string[];
+                        staff_id?: number;
+                        payload?: string[];
                         /** Format: uuid */
                         origin_device?: string | null;
+                        /** @description The signed shape (wave M5 S3): the whole operation (op_id, seq, type, occurred_at, staff_id, payload, origin_device) as JSON text, exactly the bytes the till wrote to its journal. Fields beside it are ignored. */
+                        signed?: string | null;
+                        /** @description HMAC-SHA256(key, prev || signed), 64 hex characters. */
+                        mac?: string | null;
+                        /** @description The mac of the operation before it (the first under a key: HMAC-SHA256(key, "rizqim-sync/v1/" + device uuid)), 64 hex characters. */
+                        prev?: string | null;
+                        /** @description The number of the key it was signed with. */
+                        kid?: number | null;
                     }[];
                 };
             };
@@ -58076,9 +60362,17 @@ export interface operations {
                                 reason: string | null;
                                 message: string | null;
                                 duplicate: boolean;
+                                sig_status: string | null;
                                 refs: {
                                     [key: string]: unknown;
                                 };
+                            }[];
+                            unreadable: {
+                                index: number;
+                                op_id: string | null;
+                                seq: number | null;
+                                reason: string;
+                                message: string;
                             }[];
                             device: {
                                 uuid: string;
@@ -58140,6 +60434,8 @@ export interface operations {
                                 status: string;
                                 reason: string | null;
                                 message: string | null;
+                                sig_status: string | null;
+                                staff_continued: boolean;
                                 staff: {
                                     id: number;
                                     name: string | null;
@@ -58237,6 +60533,8 @@ export interface operations {
                             status: string;
                             reason: string | null;
                             message: string | null;
+                            sig_status: string | null;
+                            staff_continued: boolean;
                             staff: {
                                 id: number;
                                 name: string | null;
@@ -58332,6 +60630,8 @@ export interface operations {
                                 status: string;
                                 reason: string | null;
                                 message: string | null;
+                                sig_status: string | null;
+                                staff_continued: boolean;
                                 staff: {
                                     id: number;
                                     name: string | null;
@@ -59758,6 +62058,8 @@ export interface operations {
                                 status: string;
                                 created_at: string | null;
                             }[];
+                            refund_by: string | null;
+                            refund_returned: boolean | null;
                         };
                     };
                 };
@@ -60233,6 +62535,8 @@ export interface operations {
                                 status: string;
                                 created_at: string | null;
                             }[];
+                            refund_by: string | null;
+                            refund_returned: boolean | null;
                         };
                     };
                 };
@@ -60608,6 +62912,15 @@ export interface operations {
                                 id: number;
                                 name: string;
                             }[];
+                            app_release: {
+                                current: string | null;
+                                latest: string;
+                                minimum: string | null;
+                                state: string;
+                                url: string;
+                                notes: string | null;
+                                minimum_from: string | null;
+                            } | null;
                         };
                     };
                 };
@@ -60671,6 +62984,50 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "terminal.syncKey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            key: string;
+                            kid: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The queue this till last reported is not empty: no rotation (queue_not_empty) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
 }

@@ -4,35 +4,27 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'roles.dart';
+import 'permissions.dart';
+
 part 'data133.g.dart';
 
 @JsonSerializable()
 class Data133 {
   const Data133({
-    required this.id,
-    required this.uuid,
-    required this.name,
-    required this.price,
-    required this.pricing,
-    required this.pricingLabel,
-    required this.isActive,
-    required this.sortOrder,
+    required this.roles,
+    required this.permissions,
+    required this.matrix,
+    required this.defaults,
   });
 
   factory Data133.fromJson(Map<String, Object?> json) =>
       _$Data133FromJson(json);
 
-  final int id;
-  final String uuid;
-  final String name;
-  final String price;
-  final String pricing;
-  @JsonKey(name: 'pricing_label')
-  final String pricingLabel;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  @JsonKey(name: 'sort_order')
-  final int sortOrder;
+  final List<Roles> roles;
+  final List<Permissions> permissions;
+  final Map<String, Map<String, bool>> matrix;
+  final Map<String, Map<String, bool>> defaults;
 
   Map<String, Object?> toJson() => _$Data133ToJson(this);
 }

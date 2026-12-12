@@ -63,6 +63,7 @@ export 'src/offline/offline_packaging.dart';
 export 'src/offline/offline_pricing.dart';
 export 'src/offline/offline_settings.dart';
 export 'src/offline/pos_offline.dart';
+export 'src/offline/sync_keys.dart';
 export 'src/offline/sync_models.dart';
 export 'src/orders/course_models.dart';
 export 'src/orders/order_models.dart';
@@ -76,6 +77,9 @@ export 'src/qr/qr_payment_repository.dart';
 export 'src/queue/online_order_models.dart';
 export 'src/queue/online_order_repository.dart';
 export 'src/realtime/pos_events.dart';
+export 'src/release/release_models.dart';
+export 'src/release/release_repository.dart';
+export 'src/release/update_gate.dart';
 export 'src/realtime/pos_realtime.dart';
 
 // M2 fix round 2: the screens pace their event reads with these

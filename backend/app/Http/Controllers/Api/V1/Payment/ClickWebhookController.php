@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Services\Payment\OrderMerchantAccount;
+use App\Services\Payment\StoreRefundReview;
 use App\Models\StoreTopupRequest;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
@@ -17,6 +18,7 @@ use App\Jobs\SubmitClickFiscalData;
 use App\Services\Finance\LedgerService;
 use App\Services\Payment\Fiscal\OnlineFiscalReceiptBuilder;
 use App\Support\Money;
+use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -39,6 +41,19 @@ class ClickWebhookController extends Controller
         $error = (int) $request->input('error');
 
         Log::info("Click Webhook Received", $request->all());
+
+        // SHOP API errors: -8 "Error in request from click" when a required parameter is absent (Complete also needs
+        // merchant_prepare_id). An empty value is still checked as usual (an empty sign_string is a -1).
+        $required = ['click_trans_id', 'service_id', 'merchant_trans_id', 'amount', 'action', 'sign_time', 'sign_string'];
+        if ($action === '1') {
+            $required[] = 'merchant_prepare_id';
+        }
+        if (!$request->exists($required)) {
+            return response()->json([
+                'error' => -8,
+                'error_note' => 'Error in request from click'
+            ]);
+        }
 
         // P6-41: a QR shown at a POS till (`pos_qr_<uuid>`) confirms a bill, never an order: the store's own key, no
         // Click fiscal submission (Rizqim issues the receipt)
@@ -116,9 +131,10 @@ class ClickWebhookController extends Controller
             ]);
         }
 
-        // 4. Verify Billing Amount matches exactly
+        // 4. Verify Billing Amount matches exactly: so'm with at most whole tiyin ("50000", "50000.00"); a sub-tiyin
+        // digit ("50000.001") is refused, never rounded into a match
         $expectedAmount = $isTopup ? $topupRequest->amount : $order->total_price;
-        if (!is_numeric($amount) || !Money::of($amount)->equals($expectedAmount)) {
+        if (!is_numeric($amount) || $this->hasSubTiyin($amount) || !Money::of($amount)->equals($expectedAmount)) {
             return response()->json([
                 'error' => -2,
                 'error_note' => 'Incorrect amount'
@@ -234,7 +250,13 @@ class ClickWebhookController extends Controller
             // Every completion for this order is serialised on the order row.
             $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->firstOrFail();
 
+            // Security review F5: a click_trans_id is Click's id within one merchant account (the platform's service or
+            // the store's own, the one whose key signed this): looked up there only. A store that recorded a guessed
+            // future id on its own order on its own service no longer makes the real Complete of that id for another
+            // account's order fail (-9, Click then gives the customer's money back)
+            $scope = Payment::merchantScopeOf($lockedOrder);
             $payment = Payment::where('provider', 'click')
+                ->where('merchant_scope', $scope)
                 ->where('provider_transaction_id', $clickTransId)
                 ->lockForUpdate()
                 ->first();
@@ -244,7 +266,8 @@ class ClickWebhookController extends Controller
             }
 
             if ($payment?->status === PaymentStatus::PAID) {
-                return ['already_confirmed', $payment];
+                // Re-fires PaymentPaid below for an order still paid (the listener books everything once)
+                return ['already_confirmed', $lockedOrder->payment_status === PaymentStatus::PAID ? $payment : null];
             }
 
             if ($lockedOrder->payment_status === PaymentStatus::PAID) {
@@ -259,6 +282,7 @@ class ClickWebhookController extends Controller
                 'order_id' => $lockedOrder->id,
                 'store_id' => $lockedOrder->store_id,
                 'provider' => 'click',
+                'merchant_scope' => $scope,
                 'provider_transaction_id' => $clickTransId,
                 'amount' => Money::of($request->input('amount'))->toString(),
                 'payload' => $request->all(),
@@ -275,13 +299,44 @@ class ClickWebhookController extends Controller
         });
 
         if ($outcome === 'paid') {
-            // Dispatch decoupled paid event (listener handles order states!) only on the real transition.
-            event(new PaymentPaid($payment));
+            $this->firePaid($payment);
 
             $this->queueFiscalData($order, $payment);
+        } elseif ($outcome === 'already_confirmed' && $payment !== null) {
+            // Go-live review M1: a repeated Complete is how a failed settlement or auto-accept catches up
+            $this->firePaid($payment, true);
         }
 
         return $outcome;
+    }
+
+    /**
+     * PaymentPaid after the commit (the listener settles a late payment and auto-accepts a new order). The money is
+     * taken and the payment committed, so a listener failure is logged and never turns into an HTTP 500 to Click.
+     */
+    protected function firePaid(Payment $payment, bool $replay = false): void
+    {
+        try {
+            event(new PaymentPaid($payment, $replay));
+        } catch (\Throwable $e) {
+            Log::error('Click PaymentPaid listener failed after the payment was committed: ' . $e->getMessage(), [
+                'payment_id' => $payment->id,
+                'order_id' => $payment->order_id,
+                'replay' => $replay,
+            ]);
+        }
+    }
+
+    /**
+     * Whether a numeric amount has a non-zero digit past the second decimal (a fraction of a tiyin).
+     */
+    protected function hasSubTiyin(string $amount): bool
+    {
+        try {
+            return BigDecimal::of(trim($amount))->multipliedBy(100)->hasNonZeroFractionalPart();
+        } catch (\Throwable) {
+            return true;
+        }
     }
 
     /**
@@ -312,8 +367,10 @@ class ClickWebhookController extends Controller
 
     protected function isPayable(Order $order): bool
     {
+        // Wave P review: a delivered order whose money was given back is never paid again (StoreRefundReview::moneyWentBack)
         return $order->payment_status !== PaymentStatus::PAID
-            && !in_array($order->status, [OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::REFUNDED], true);
+            && !in_array($order->status, [OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::REFUNDED], true)
+            && !StoreRefundReview::moneyWentBack($order);
     }
 
     /**

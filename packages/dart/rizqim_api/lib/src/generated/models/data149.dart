@@ -4,45 +4,55 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'locks.dart';
-import 'module_rows.dart';
-import 'profiles.dart';
-import 'template.dart';
+import 'by_status.dart';
+import 'overdue.dart';
+import 'rows.dart';
 
 part 'data149.g.dart';
 
 @JsonSerializable()
 class Data149 {
   const Data149({
+    required this.from,
+    required this.to,
     required this.branchId,
-    required this.profile,
-    required this.profileLabel,
-    required this.mode,
-    required this.firstScreen,
-    required this.modules,
-    required this.locks,
-    required this.moduleRows,
-    required this.profiles,
-    required this.template,
+    required this.events,
+    required this.cancelled,
+    required this.byStatus,
+    required this.guests,
+    required this.total,
+    required this.received,
+    required this.paid,
+    required this.outstanding,
+    required this.overdue,
+    required this.retained,
+    required this.refunded,
+    required this.transferPending,
+    required this.rows,
   });
 
   factory Data149.fromJson(Map<String, Object?> json) =>
       _$Data149FromJson(json);
 
+  final String from;
+  final String to;
   @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String profile;
-  @JsonKey(name: 'profile_label')
-  final String profileLabel;
-  final String mode;
-  @JsonKey(name: 'first_screen')
-  final String firstScreen;
-  final List<String> modules;
-  final Locks locks;
-  @JsonKey(name: 'module_rows')
-  final List<ModuleRows> moduleRows;
-  final List<Profiles> profiles;
-  final Template template;
+  final int? branchId;
+  final int events;
+  final int cancelled;
+  @JsonKey(name: 'by_status')
+  final List<ByStatus> byStatus;
+  final int guests;
+  final String total;
+  final String received;
+  final String paid;
+  final String outstanding;
+  final Overdue overdue;
+  final String retained;
+  final String refunded;
+  @JsonKey(name: 'transfer_pending')
+  final String transferPending;
+  final List<Rows> rows;
 
   Map<String, Object?> toJson() => _$Data149ToJson(this);
 }

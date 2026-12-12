@@ -1,6 +1,6 @@
 import { defineSection } from './define';
 
-// Mijozlar va yordam (P4-31): Foydalanuvchilar and the user card (block, unblock, close sessions), Shikoyatlar qutisi with
+// Mijozlar va yordam (P4-31): Foydalanuvchilar and the user card (block, unblock, close sessions, delete the statistics), Shikoyatlar qutisi with
 // tayyor javoblar, Shubhali holatlar
 export const customers = defineSection({
   uz: {
@@ -62,6 +62,9 @@ export const customers = defineSection({
     customers_courierType: 'Kuryer turi',
     customers_referredBy: 'Taklif qilgan',
     customers_referrals: 'Taklif qilganlari',
+    customers_referralBonus: 'Taklif bonusi',
+    customers_referralBonusOrder: 'Buyurtma #{{code}}',
+    customers_referralMonth: 'Bu oygi taklif bonuslari',
     customers_createdAt: "Ro'yxatdan o'tgan",
     customers_stats: 'Buyurtmalar',
     customers_statOrders: 'Jami',
@@ -91,6 +94,8 @@ export const customers = defineSection({
     customers_refunds: 'Pul qaytarish so\'rovlari',
     customers_refundsEmpty: "Qaytarish so'rovi yo'q.",
     customers_balance: 'Balans: {{amount}}',
+    customers_balanceDebt: 'Qarz: {{amount}}',
+    customers_balanceDebtNote: "Do'st taklifi bonusi buyurtma qaytarilgani uchun qaytarib olingan, u esa ishlatib bo'lingan edi: qarz keyingi bonusdan yopiladi, keshbek bilan to'lab bo'lmaydi.",
     customers_keshbekNote: "Harakatlar to'lovlar, qaytarishlar va do'st taklifi bonuslaridan tiklangan; balansning o'zi asosiy hisob.",
     customers_keshbekMoves: 'Keshbek harakatlari',
     customers_keshbekEmpty: "Keshbek harakati yo'q.",
@@ -120,6 +125,15 @@ export const customers = defineSection({
     customers_closeText: "{{name}}ning Mini App, ilova va kassa (PIN) sessiyalari ({{sessions}}) yopiladi. U qaytadan kira oladi. Kassaning o'z ulanishi saqlanadi.",
     customers_closeConfirm: 'Ha, yopish',
     customers_closeDone: 'Barcha sessiyalar yopildi.',
+    // Maxfiylik so'rovi: Mini App statistikasi (analytics_events)
+    customers_analytics: 'Foydalanish statistikasi',
+    customers_analyticsEvents: 'Saqlangan yozuvlar',
+    customers_analyticsCount: '{{count}} ta',
+    customers_analyticsNote: "Mini App'dagi harakatlar (ochilgan sahifalar, savat, buyurtmaga o'tish). Mijoz so'rasa, ularni shu yerdan o'chiring.",
+    customers_forgetAnalytics: "Statistikasini o'chirish",
+    customers_forgetTitle: "Statistikasini o'chirish",
+    customers_forgetText: "{{name}}ning Mini App'dagi barcha statistika yozuvlari ({{count}} ta) butunlay o'chiriladi va qaytarib bo'lmaydi. Buyurtmalar, to'lovlar va umumiy (shaxssiz) raqamlar o'zgarmaydi. Zaxira nusxalarda yozuvlar o'z muddati tugaguncha qoladi.",
+    customers_forgetConfirm: "Ha, o'chirish",
 
     // Shikoyatlar
     customers_complaintFilter: "Holat bo'yicha",

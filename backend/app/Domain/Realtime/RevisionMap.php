@@ -44,11 +44,18 @@ final class RevisionMap
      * Columns whose change alone touches nothing: liveness stamps written on every request or every minute. A write
      * that changes anything else touches as usual.
      *
+     * stores.payme_key_digest: the index hint of the store's Payme key (PaymeCashbox), repaired alone by a Payme
+     * webhook and by `payments:payme-digests` (every deploy; after a code rollback, possibly for many stores at once).
+     * It is in Store::$hidden, so no response body (marketplace document, POS, KDS, owner pages) contains it, and no
+     * channel grant reads it: a digest-only write moves no token. A save that changes payment_settings writes the digest
+     * with it and touches as usual.
+     *
      * @var array<string, list<string>>
      */
     public const QUIET_COLUMNS = [
-        'devices' => ['last_seen_at', 'sync_reported_at', 'sync_clock_skew_seconds', 'updated_at'],
+        'devices' => ['last_seen_at', 'sync_reported_at', 'sync_clock_skew_seconds', 'app_outdated_notified_release_id', 'updated_at'],
         'users' => ['platform_last_login_at', 'remember_token', 'two_factor_last_timestep', 'updated_at'],
+        'stores' => ['payme_key_digest'],
     ];
 
     /**
@@ -248,8 +255,12 @@ final class RevisionMap
         'alert_rules' => [[self::NONE, 'RIZQIM team monitoring rules']],
         'alerts' => [[self::NONE, 'RIZQIM team monitoring alerts (admin screens are not revision-scoped)']],
         'audit_logs' => [[self::NONE, 'append-only audit log']],
+        'keshbek_transfers' => [[self::NONE, 'append-only record of a keshbek balance moved between users rows (invite merge); the users rows it moves are touched themselves, the admin report and card read it live']],
+        // Wave P step 2 (docs/ANALYTICS_PLAN.md A.2, 5): an ingestion moves no ETag; only the aggregation jobs read it
+        'analytics_events' => [[self::NONE, 'raw analytics events; no screen polls them']],
         'cache' => [[self::NONE, 'framework cache table']],
         'cache_locks' => [[self::NONE, 'framework cache locks']],
+        'pos_app_releases' => [[self::NONE, 'RIZQIM team app release registry (control centre, not revision-scoped); tills read it from GET /terminal every 6 h']],
         'device_pairing_codes' => [[self::NONE, 'one-time pairing codes; the device row created by pairing is touched']],
         'external_refs' => [[self::NONE, 'integration id mapping; the orders it maps are touched themselves']],
         'failed_jobs' => [[self::NONE, 'queue bookkeeping']],

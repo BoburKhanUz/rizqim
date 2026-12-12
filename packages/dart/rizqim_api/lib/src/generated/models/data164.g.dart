@@ -7,11 +7,15 @@ part of 'data164.dart';
 // **************************************************************************
 
 Data164 _$Data164FromJson(Map<String, dynamic> json) => Data164(
-  settings: Settings3.fromJson(json['settings'] as Map<String, dynamic>),
-  options: Options6.fromJson(json['options'] as Map<String, dynamic>),
+  enforce: json['enforce'] as bool,
+  signingTills: (json['signing_tills'] as num).toInt(),
+  unsignedTills: (json['unsigned_tills'] as List<dynamic>)
+      .map((e) => UnsignedTills2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data164ToJson(Data164 instance) => <String, dynamic>{
-  'settings': instance.settings,
-  'options': instance.options,
+  'enforce': instance.enforce,
+  'signing_tills': instance.signingTills,
+  'unsigned_tills': instance.unsignedTills,
 };

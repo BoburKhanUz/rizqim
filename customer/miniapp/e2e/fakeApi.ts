@@ -13,6 +13,7 @@ import type {
   Product,
   Store,
   StoreListItem,
+  StoreSeller,
   UserRole,
 } from '../src/types'
 
@@ -116,9 +117,83 @@ const EXTRAS_GROUP: ModifierGroup = {
 }
 
 const reply = (status: number, body: unknown): ApiReply => ({ status, body })
+
+// Wave P: the analytics allowlist of the server (App\Domain\Analytics\AnalyticsEvent::spec): ids (true = required) and
+// props (true = required) per event
+const ANALYTICS_ENVELOPE_KEYS = ['session_id', 'app_version', 'platform', 'start_param', 'events']
+const ANALYTICS_EVENT_KEYS = ['uid', 'name', 'at', 'store_id', 'product_id', 'category_id', 'props']
+export const ANALYTICS_SPEC: Record<string, { ids: Record<string, boolean>; props: Record<string, boolean> }> = {
+  app_open: { ids: {}, props: { start_kind: false, campaign_code: false } },
+  store_view: { ids: { store_id: true }, props: {} },
+  category_view: { ids: { store_id: true, category_id: true }, props: {} },
+  product_view: { ids: { store_id: true, product_id: true }, props: {} },
+  add_to_cart: { ids: { store_id: true, product_id: true }, props: { qty: false } },
+  cart_view: { ids: { store_id: true }, props: { items: false, value: false } },
+  checkout_start: { ids: { store_id: true }, props: { items: false, value: false, payment_method: false, order_type: false } },
+  checkout_error: { ids: { store_id: true }, props: { code: true } },
+  order_placed: { ids: {}, props: { order_uuid: true } },
+  payment_redirect: { ids: { store_id: true }, props: {} },
+  search: { ids: { store_id: false }, props: { results: false, length: false } },
+  promo_banner_click: { ids: { store_id: false }, props: { promo_id: false } },
+}
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const NIL_UUID = '00000000-0000-0000-0000-000000000000'
+
+/** Why the real server would drop this event (null: it is taken). Value rules are checked by type only. */
+function analyticsEventProblem(event: unknown): string | null {
+  if (typeof event !== 'object' || event === null || Array.isArray(event)) return 'not an object'
+  const e = event as Record<string, unknown>
+  const extra = Object.keys(e).find((key) => !ANALYTICS_EVENT_KEYS.includes(key))
+  if (extra) return `unknown key ${extra}`
+  const spec = typeof e.name === 'string' ? ANALYTICS_SPEC[e.name] : undefined
+  if (!spec) return `unknown name ${String(e.name)}`
+  if (typeof e.uid !== 'string' || !UUID_RE.test(e.uid)) return 'uid'
+  if (!Number.isInteger(e.at) || (e.at as number) <= 0) return 'at'
+  for (const key of ['store_id', 'product_id', 'category_id']) {
+    const value = e[key]
+    if (value === undefined || value === null) {
+      if (spec.ids[key]) return `${e.name}: ${key} is required`
+      continue
+    }
+    if (!(key in spec.ids)) return `${e.name}: ${key} is not allowed`
+    if (!Number.isInteger(value) || (value as number) < 1) return `${e.name}: ${key} is not an id`
+  }
+  const props = e.props ?? {}
+  if (typeof props !== 'object' || props === null || Array.isArray(props)) return 'props'
+  for (const [key, value] of Object.entries(props)) {
+    if (!(key in spec.props)) return `${e.name}: prop ${key} is not allowed`
+    if (typeof value !== 'string' && typeof value !== 'number') return `${e.name}: prop ${key}`
+  }
+  for (const [key, required] of Object.entries(spec.props)) {
+    if (required && !(key in props)) return `${e.name}: prop ${key} is required`
+  }
+  if (JSON.stringify(props).length > 512) return 'props over 512 bytes'
+  return null
+}
 const ok = (data: unknown, extra: Record<string, unknown> = {}): ApiReply => reply(200, { success: true, message: '', data, ...extra })
 const fail = (status: number, message: string, errors?: Record<string, string[]>): ApiReply =>
   reply(status, errors ? { success: false, message, errors } : { success: false, message })
+
+// The Telegram user id of an initData query string ('' when there is none)
+function telegramIdOf(initData: unknown): string {
+  if (typeof initData !== 'string') return ''
+  try {
+    const user = JSON.parse(new URLSearchParams(initData).get('user') ?? 'null') as { id?: number } | null
+    return user?.id === undefined ? '' : String(user.id)
+  } catch {
+    return ''
+  }
+}
+
+// The backend refuses initData older than this (backend/app/Actions/Auth/ValidateTelegramInitDataAction.php)
+export const INIT_DATA_MAX_AGE_S = 600
+
+// The auth_date (epoch seconds) of an initData query string, null when there is none
+function authDateOf(initData: unknown): number | null {
+  if (typeof initData !== 'string') return null
+  const value = Number(new URLSearchParams(initData).get('auth_date') ?? NaN)
+  return Number.isFinite(value) && value > 0 ? value : null
+}
 
 // A deterministic uuid, so a test can name an order by its first eight characters (the list shows them as "#AAAAAAAA")
 export const uuidOf = (n: number): string => `e2e${String(n).padStart(5, '0')}-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -126,6 +201,14 @@ export const uuidOf = (n: number): string => `e2e${String(n).padStart(5, '0')}-0
 export class FakeApi {
   user: ApiUser = makeUser({ telegram_id: TELEGRAM_ID, name: 'Ali Valiyev', phone: '+998901234567' })
   readonly store: Store = makeStore({ min_order: 0, delivery_fee: 12000, address: 'Toshkent, Chilonzor' })
+  /** Wave P (receipts): who sells the food, as GET /catalog?store_id= sends it (`store.seller`); null: none filled. */
+  seller: StoreSeller | null = {
+    legal_name: '"Lazzat Burger" MChJ',
+    tin: '305123456',
+    legal_address: "Toshkent sh., Chilonzor t., Bunyodkor ko'chasi 1",
+    phone: '+998712001020',
+    complaint_contact: '@lazzat_support',
+  }
   readonly products: Product[] = [
     makeProduct({
       id: 1,
@@ -200,10 +283,24 @@ export class FakeApi {
   geocoderDown = false
 
   calls: ApiCall[] = []
+  /** Wave P: the analytics batches the app posted (POST /analytics/events) and the fake took (202), oldest first. */
+  analyticsBatches: Array<Record<string, unknown>> = []
+  /** Events of those batches the real server would drop (off its allowlist), with why. */
+  analyticsDropped: Array<{ event: unknown; problem: string }> = []
   /** Calls that matched no endpoint of the fake: a test fails when the app starts using one it does not know. */
   unhandled: string[] = []
 
   private validTokens = new Set<string>()
+  /** Tokens of other accounts (addSession): a request carrying one is answered as that account. */
+  private sessions = new Map<string, ApiUser>()
+  /** Set to make POST /auth/telegram answer with this status (a 500, a 429) instead of signing in; null signs in. */
+  loginFailureStatus: number | null = null
+  /**
+   * The server's clock (epoch ms). Like the backend (ValidateTelegramInitDataAction), POST /auth/telegram refuses with a
+   * 401 initData without an auth_date or with one more than INIT_DATA_MAX_AGE_S older than this clock. Move it ahead
+   * (`api.now = () => Date.now() + 11 * 60_000`) to make the launch of a page as old as that.
+   */
+  now: () => number = () => Date.now()
   private tokenCounter = 0
   private orderCounter = 100
   /** The Idempotency-Key of every order that was placed, oldest first. */
@@ -256,6 +353,21 @@ export class FakeApi {
     return order
   }
 
+  /** A valid token of another account (say, the previous Telegram user of the device): its requests are answered as `user`. */
+  addSession(token: string, user: ApiUser): void {
+    this.validTokens.add(token)
+    this.sessions.set(token, user)
+  }
+
+  /** Telegram accounts other than the default one: a sign-in with the initData of `user.telegram_id` is answered as `user`. */
+  private accounts = new Map<string, ApiUser>()
+
+  /** Another Telegram account that can sign in on this device (its initData names `user.telegram_id`). */
+  addAccount(user: ApiUser): ApiUser {
+    this.accounts.set(String(user.telegram_id), user)
+    return user
+  }
+
   /** Makes every token issued so far invalid, like an expired or pruned one. */
   expireTokens(): void {
     this.validTokens.clear()
@@ -269,9 +381,16 @@ export class FakeApi {
   handle(method: string, path: string, query: Record<string, string>, body: Record<string, unknown> | null, authorization: string | null, idempotencyKey: string | null = null): ApiReply {
     const call: ApiCall = { method, path, query, body, authorization, idempotencyKey, status: 0 }
     this.calls.push(call)
-    const result = this.route(method, path, query, body, authorization, idempotencyKey)
-    call.status = result.status
-    return result
+    const other = this.sessions.get(authorization?.replace(/^Bearer /, '') ?? '')
+    const own = this.user
+    if (other) this.user = other
+    try {
+      const result = this.route(method, path, query, body, authorization, idempotencyKey)
+      call.status = result.status
+      return result
+    } finally {
+      this.user = own
+    }
   }
 
   /** Wave M2: what GET /realtime says. Real-time is off in these tests (no Reverb key in the build, none here). */
@@ -288,7 +407,7 @@ export class FakeApi {
   acceptingOrders = true
 
   private route(method: string, path: string, query: Record<string, string>, body: Record<string, unknown> | null, authorization: string | null, idempotencyKey: string | null): ApiReply {
-    if (method === 'POST' && path === '/auth/telegram') return this.login()
+    if (method === 'POST' && path === '/auth/telegram') return this.login(body)
     // Public: no token (GET /api/v1/realtime)
     if (method === 'GET' && path === '/realtime') return ok(this.realtimeStatus)
 
@@ -301,6 +420,8 @@ export class FakeApi {
     if (method === 'GET' && path === '/stores') return this.stores(query)
     if (method === 'GET' && path === '/catalog') return this.catalog(query)
     if (method === 'GET' && path === '/couriers') return ok([])
+    // The profile's region / district pickers: none set up
+    if (method === 'GET' && path === '/locations') return ok({ regions: [], districts: [] })
     // The unread badge of the home screen's bell: no notifications
     if (method === 'GET' && path === '/notifications') return ok({ items: [], unread_count: 0, pagination: { current_page: 1, last_page: 1, per_page: 20, total: 0 } })
     if (method === 'POST' && path === '/notifications/read') return ok(null)
@@ -313,6 +434,7 @@ export class FakeApi {
       return ok(this.pickupSlots ? { enabled: true, ...this.pickupSlots } : { enabled: false, min_lead_minutes: 0, slot_minutes: 15, slots: [] })
     }
     if (method === 'POST' && path === '/orders') return this.placeOrder(body ?? {}, idempotencyKey)
+    if (method === 'POST' && path === '/analytics/events') return this.analyticsEvents(body)
 
     const staffReply = this.staff.handle(method, path, query, body)
     if (staffReply) return staffReply
@@ -331,10 +453,16 @@ export class FakeApi {
   }
 
   // POST /auth/telegram
-  private login(): ApiReply {
+  private login(body: Record<string, unknown> | null): ApiReply {
+    const authDate = authDateOf(body?.initData)
+    if (authDate === null || this.now() / 1000 - authDate > INIT_DATA_MAX_AGE_S) return fail(401, 'Invalid Telegram authentication data.')
+    if (this.loginFailureStatus !== null) return fail(this.loginFailureStatus, 'Server Error')
     const token = `token-${++this.tokenCounter}`
     this.validTokens.add(token)
-    return ok({ token, user: this.user, store: this.userStore(), sms_verification_required: false })
+    // The account of the Telegram user the initData names (the default user unless another account was added)
+    const account = this.accounts.get(telegramIdOf(body?.initData))
+    if (account) this.sessions.set(token, account)
+    return ok({ token, user: account ?? this.user, store: this.userStore(), sms_verification_required: false })
   }
 
   private userStore(): Store | null {
@@ -398,7 +526,7 @@ export class FakeApi {
     }
     if (query.store_id !== this.store.uuid && query.store_id !== String(this.store.id)) return fail(404, 'Do\'kon topilmadi.')
     return ok({
-      store: { ...this.store, branches: [BRANCH], ratings: [], accepting_orders: this.acceptingOrders },
+      store: { ...this.store, branches: [BRANCH], ratings: [], accepting_orders: this.acceptingOrders, seller: this.seller },
       categories: [CATEGORY],
       products: this.products,
       availability: this.availabilityBranches(),
@@ -501,6 +629,37 @@ export class FakeApi {
       meets_min_order: subtotal === null ? null : subtotal >= this.zoneMinOrder,
       eta: { minutes: 40 },
     })
+  }
+
+  // Wave P: POST /analytics/events as the real endpoint takes it (EventController, EventIngestor): a malformed envelope
+  // (no or a nil session_id, no platform, an unknown top-level field, a start_param that is not a string of at most 512,
+  // not 1-50 events) is 422; an event off the allowlist (AnalyticsEvent::spec: an unknown name or key, a missing required
+  // id or prop, a wrong type) is dropped and counted in `dropped`, kept in analyticsDropped for the spec to see.
+  private analyticsEvents(body: Record<string, unknown> | null): ApiReply {
+    const events = body?.events
+    if (
+      !body ||
+      Object.keys(body).some((key) => !ANALYTICS_ENVELOPE_KEYS.includes(key)) ||
+      typeof body.session_id !== 'string' ||
+      !UUID_RE.test(body.session_id) ||
+      body.session_id === NIL_UUID ||
+      body.platform === undefined ||
+      body.platform === null ||
+      (body.start_param !== undefined && body.start_param !== null && (typeof body.start_param !== 'string' || body.start_param.length > 512)) ||
+      !Array.isArray(events) ||
+      events.length < 1 ||
+      events.length > 50
+    ) {
+      return reply(422, { success: false, message: 'The given data was invalid.', data: { reason: 'validation' } })
+    }
+    let accepted = 0
+    for (const event of events as unknown[]) {
+      const problem = analyticsEventProblem(event)
+      if (problem) this.analyticsDropped.push({ event, problem })
+      else accepted++
+    }
+    this.analyticsBatches.push(body)
+    return reply(202, { success: true, message: '', data: { accepted, dropped: events.length - accepted } })
   }
 
   // POST /orders
@@ -625,6 +784,9 @@ export class FakeApi {
       notes: typeof body.notes === 'string' ? body.notes : null,
       pickup_at: typeof body.pickup_at === 'string' ? body.pickup_at : null,
       items,
+      // Wave P (receipts): the seller as it was when the order was placed; no receipt yet
+      seller: this.seller,
+      receipts: [],
       created_at: new Date().toISOString(), // the newest of all
     })
     return reply(201, { success: true, message: 'Order created successfully.', data: { order_uuid: order.uuid, order_number: order.short_code, status: order.status, payment_url: null } })

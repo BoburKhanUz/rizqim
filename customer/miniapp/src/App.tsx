@@ -1,7 +1,10 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { initTelegramApp } from './lib/telegram';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from './lib/queryClient';
+import { initTelegramApp, tg } from './lib/telegram';
+import { trackAppOpen } from './lib/analytics';
+import { useAnalyticsAuth } from './hooks/useAnalytics';
 import { startTelegramChrome } from './lib/twa';
 import { useTelegramAuth } from './hooks/useTelegramAuth';
 import { useRealtimeOrders } from './hooks/useRealtimeOrders';
@@ -10,8 +13,10 @@ import { useAuthStore } from './store/authStore';
 import { RotateCw, Send, WifiOff } from 'lucide-react';
 import api from './services/api';
 import PhoneVerificationModal from './components/PhoneVerificationModal';
+import { ConsentNotice } from './components/ConsentNotice';
 import { FullScreenLoader, ErrorFallback, RouteErrorBoundary, RouteFallback } from './components/Feedback';
 import { lazyWithRetry } from './lib/lazyWithRetry';
+import { loadCategoryDetail, loadOrders, loadStoreDetail, loadStores } from './lib/customerPages';
 import { getRoleHomePath, isCustomerRole } from './lib/roles';
 import { useTelegramBackButton } from './hooks/useTelegramBackButton';
 import { BottomNav } from './components/navigation/BottomNav';
@@ -27,11 +32,6 @@ import type { User } from './types';
 // downloaded when its route is first visited (see lazyWithRetry), so a courier never downloads the
 // owner screens and a customer never downloads the staff ones.
 import Home from './pages/Home';
-
-const loadStoreDetail = () => import('./pages/StoreDetail');
-const loadCategoryDetail = () => import('./pages/CategoryDetail');
-const loadStores = () => import('./pages/Stores');
-const loadOrders = () => import('./pages/Orders');
 
 const StoreDetail = lazyWithRetry(loadStoreDetail);
 const CategoryDetail = lazyWithRetry(loadCategoryDetail);
@@ -109,7 +109,8 @@ const isCartBarHidden = (pathname: string) =>
   pathname === '/courier' ||
   pathname === '/manager';
 
-// What is fixed at the bottom, for every role: the in-page main button, the cart bar (shop screens) and the tabs.
+// What is fixed at the bottom, for every role: the in-page main button, the cart bar (shop screens) and the tabs; above
+// them, on a customer's first launch, the consent notice.
 function AppDock() {
   const { pathname } = useLocation();
   const { user } = useAuthStore();
@@ -117,6 +118,8 @@ function AppDock() {
   const showCartBar = isCustomerRole(user?.role) && !isCartBarHidden(pathname);
   return (
     <BottomDock withNav={showNav}>
+      {/* First launch only, customers only: using the app = accepting the Terms and the Privacy Policy */}
+      <ConsentNotice />
       <MainButtonHost />
       {showCartBar && <FloatingCartBar />}
       {showNav && <BottomNav items={getNavItems(user?.role)} />}
@@ -154,7 +157,7 @@ export const OnlyTelegramBlocker = () => {
 
   // A plain browser: the app only works inside Telegram (it signs in with Telegram's launch data)
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-page p-6 text-center">
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-page p-inset-screen text-center">
       <div className="flex w-full max-w-sm flex-col items-center gap-5 rounded-sheet border border-line bg-surface p-8 shadow-xl">
         <span className="flex size-16 items-center justify-center rounded-full bg-brand text-on-brand">
           <Send aria-hidden="true" className="size-8" />
@@ -173,15 +176,6 @@ export const OnlyTelegramBlocker = () => {
   );
 };
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      refetchOnWindowFocus: false,
-      staleTime: 1000 * 60 * 5,
-    },
-  },
-});
-
 // Customers are likely to open these next from the catalog: fetch them once the app is idle so the tap is instant.
 function usePrefetchCustomerPages(enabled: boolean) {
   useEffect(() => {
@@ -197,8 +191,13 @@ function usePrefetchCustomerPages(enabled: boolean) {
 }
 
 function AppContent() {
-  const { isAuthenticating, error, isAuthenticated, token, user } = useTelegramAuth();
+  const { isAuthenticating, error, reopen, isAuthenticated, token, user } = useTelegramAuth();
   const location = useLocation();
+  // Analytics (wave P): the launch opens the session (app_open once per launch, with the kind of Telegram's
+  // start_param; the launch data only tells a relaunch from a reload). Before any page's effect, so the first event of
+  // a launch always carries it; sent once signed in
+  useState(() => trackAppOpen(tg.initDataUnsafe?.start_param, tg.initData));
+  useAnalyticsAuth(isAuthenticating, token, user);
   const isCustomer = isCustomerRole(user?.role);
 
   const { t, language } = useLanguageStore();
@@ -224,14 +223,18 @@ function AppContent() {
   if (error && !isAuthenticated) {
     return (
       <>
-        <ErrorFallback error={error} />
+        <ErrorFallback error={error} reopen={reopen} />
         <AuthDebugger error={error} token={token} user={user} isAuthenticated={isAuthenticated} />
       </>
     );
   }
 
   return (
-    <div className="relative min-h-screen pb-dock">
+    // pt-inset / px-inset: clear of the status bar, Telegram's full-screen buttons and side cut-outs (index.css)
+    <div className="relative min-h-screen pb-dock pt-inset px-inset">
+      {/* The top band (0 px in the normal mode): scrolled content never runs under the status bar or Telegram's
+          full-screen "Close" / "⌄ ⋯" buttons */}
+      <div aria-hidden="true" data-testid="top-inset-band" className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[var(--rz-inset-top)] bg-page" />
       <AuthDebugger error={error} token={token} user={user} isAuthenticated={isAuthenticated} />
       
       {/* Automatically Prompts User for Phone Number on first login if not yet provided */}
@@ -281,7 +284,7 @@ function AppContent() {
 function OfflineScreen() {
   const { t } = useLanguageStore();
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-page p-6 text-center animate-fade-in" role="alert">
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-page p-inset-screen text-center animate-fade-in" role="alert">
       <span className="flex size-14 items-center justify-center rounded-full bg-danger-soft text-danger-soft-fg">
         <WifiOff aria-hidden="true" className="size-7" />
       </span>

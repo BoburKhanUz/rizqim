@@ -21,7 +21,7 @@ Route::prefix('v1')->group(function () {
                 'data' => [
                     'user' => $user,
                     'store' => $store,
-                    'sms_verification_required' => setting('sms_driver', 'log') === 'eskiz',
+                    'sms_verification_required' => \App\Services\Sms\SmsDriver::verificationRequired(),
                 ]
             ]);
         });
@@ -45,7 +45,7 @@ Route::prefix('v1')->group(function () {
 
             // With SMS verification on, a new phone may only be set via /phone/send-code + /phone/verify-code
             if (array_key_exists('phone', $data)
-                && setting('sms_driver', 'log') === 'eskiz'
+                && \App\Services\Sms\SmsDriver::verificationRequired()
                 && (string) $data['phone'] !== (string) $user->phone) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
                     'phone' => "Telefon raqamini o'zgartirish uchun uni SMS kod orqali tasdiqlang.",
@@ -151,9 +151,16 @@ Route::prefix('v1')->group(function () {
         Route::get('/features', [\App\Http\Controllers\Api\V1\FeatureController::class, 'index']);
     });
 
-    // Decoupled Billing Webhooks (server-to-server: no auth, no throttle)
-    Route::post('/payments/click/webhook', [\App\Http\Controllers\Api\V1\Payment\ClickWebhookController::class, 'handle']);
-    Route::post('/payments/payme/webhook', [\App\Http\Controllers\Api\V1\Payment\PaymeWebhookController::class, 'handle']);
+    // Wave P step 2 (docs/ANALYTICS_PLAN.md A.4): the Mini App's analytics batches. A signed-in customer only, not a
+    // tenant route, and outside the `api` group's shared limit: its own limiter, so analytics never spends the budget
+    // of an order or payment call (and an analytics 429 never reaches them)
+    Route::post('/analytics/events', [\App\Http\Controllers\Api\V1\Analytics\EventController::class, 'store'])->middleware(['auth:sanctum', 'throttle:analytics-events']);
+
+    // Decoupled Billing Webhooks (server-to-server: no auth; a generous per-IP limit that a provider's bursts never reach)
+    Route::post('/payments/click/webhook', [\App\Http\Controllers\Api\V1\Payment\ClickWebhookController::class, 'handle'])->middleware('throttle:payment-webhooks');
+    Route::post('/payments/payme/webhook', [\App\Http\Controllers\Api\V1\Payment\PaymeWebhookController::class, 'handle'])->middleware('throttle:payment-webhooks');
+    // Wave P: Paylov Checkout callbacks (transaction.check / perform) and the cancel webhook
+    Route::post('/payments/paylov/webhook', [\App\Http\Controllers\Api\V1\Payment\PaylovWebhookController::class, 'handle'])->middleware('throttle:payment-webhooks');
 
     // Telegram Webhook
     Route::post('/telegram/webhook', [\App\Http\Controllers\Api\V1\Telegram\TelegramWebhookController::class, 'handle'])

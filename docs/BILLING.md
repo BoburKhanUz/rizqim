@@ -101,7 +101,9 @@ price_lock = migratsiyadan keyingi birinchi oy eski narxdan qimmat bo'lmasin (fa
 - Chegirma: "oldingi oy" — hisob-faktura oyidan oldingi Toshkent oyi; **ledger'dan**: o'sha oyda yozilgan barcha `COMMISSION`
   yozuvlari (qarzga va hamyondan), shu buyurtmalar bo'yicha keyinchalik qaytarilgan komissiya ayiriladi (to'liq
   qaytarishda — hammasi, qisman qaytarishda — faqat qaytarilgan ulushi, buyurtma butunlay chiqarilmaydi); referal
-  mukofoti komissiya emas.
+  mukofoti komissiya emas (eski, restoran to'lagan `commission` + izohli yozuv ham; yangilari `referral_bonus` turida —
+  RIZQIM to'laydi, buyurtma to'liq qaytarilsa −5 000 yozuv bilan qaytarib olinadi, faqat komissiyasi bonusdan kam
+  bo'lmagan buyurtma uchun beriladi; OPERATIONS.md 31-bo'lim).
   Aynan 1 000 000 — chegirma yo'q, 1 000 000,01 — bor. Faqat asosiy narxga (qo'shimcha qurilmalarga emas).
 - Sinov = hisob-faktura yo'q; summa 0 bo'lsa ham chiqmaydi.
 
@@ -109,17 +111,20 @@ price_lock = migratsiyadan keyingi birinchi oy eski narxdan qimmat bo'lmasin (fa
 
 | Kanal (`orders.commission_channel`) | Standart |
 |---|---|
-| `rizqim_courier` — RIZQIM kuryeri yetkazadi | 15% |
+| `rizqim_courier` — RIZQIM kuryeri yetkazadi | 10% |
 | `own_delivery` — ovqatxona o'zi yetkazadi | 10% |
-| `pickup` — olib ketish | 5% |
+| `pickup` — olib ketish | 10% |
 | `pos` — zal va kassadagi olib ketish | 0% |
 | `aggregator` — Yandex, Uzum (o'z komissiyasini oladi) | 0% |
+
+- Egasi qarori, 22.11.2026: olib ketish (`pickup`) komissiyasi 5% dan 10% ga, RIZQIM kuryeri (`rizqim_courier`) komissiyasi 15% dan 10% ga o'zgartirildi; o'z yetkazishi 10%, zal 0%, agregator 0% o'zgarmadi. Standart `config/billing.php` da; ochiq buyurtmalar snapshot'ini saqlaydi, do'kon stavkasi (`commission_overrides`) o'zgarmaydi, migratsiya kerak emas.
+- Egasi qarori, 22.11.2026 (yetkazish haqi, hozircha kod yo'q): RIZQIM kuryeri yetkazganda mijoz alohida yetkazish haqini to'laydi; u RIZQIM'ga tushadi (keyin kuryerga beriladi) va **aralash usulda** narxlanadi: asosiy narx + har kilometr uchun qo'shimcha + gavjum vaqtlarda kichik ustama. Bu kuryer ilovasi bilan birga quriladi (ROADMAP, 7-bosqich). Do'konning o'z kuryeri yetkazsa, do'konning o'z yetkazish narxi hozirgidek qoladi.
 
 - Buyurtma yaratilganda (`CreateOrderAction`) kanal, foiz va summa buyurtmaga yoziladi (`commission_channel`,
   `commission_rate`, `commission_amount`); yetkazilganda ledger aynan shu summani oladi. Ochiq buyurtmalar o'z
   snapshot'ini saqlaydi, stavka o'zgarishi faqat yangi buyurtmalarga.
 - Yetkazishda kim yetkazishi buyurtma yaratilganda noma'lum, shuning uchun do'kon sozlamasi `stores.delivery_courier`
-  (`own` | `fleet`, admin o'rnatadi) hal qiladi: `fleet` — 15%, `own` — 10%.
+  (`own` | `fleet`, admin o'rnatadi) hal qiladi: `fleet` — 10%, `own` — 10%.
 - Qaysi foiz (birinchi mos kelgani): 1) do'konning shu kanal uchun o'z stavkasi (`stores.commission_overrides`, admin,
   jurnal bilan); 2) onlayn kanallarda eski qoida: joriy P1-23 tarifning `commission_percent`, bo'lmasa do'konning
   yagona foizi `stores.commission_rate` (bo'sh bo'lmasa); 3) `config/billing.php` → `commission`.
@@ -174,7 +179,18 @@ RIZQIM ovqatxona uchun yig'gan pul ovqatxonaga yetishidan oldin uning qarzini yo
    (`order_ledger_reversals`). Yetkazilgan buyurtmaning hisob-kitobi yozilmay qolgan paytda (`settlement_failed_at`)
    tasdiqlangan qism ledger'da qaytaradigan narsa topmaydi (`execution.ledger_reversal_deferred`): hisob-kitobni yozgan
    qayta urinish (`SettlementRecoveryService`) o'sha zahoti shunday har qismni qaytaradi — jamlanib, har so'rov bir marta,
-   go'yo u hisob-kitobdan keyin tasdiqlangandek (`execution.ledger_reversal_on_retry`).
+   go'yo u hisob-kitobdan keyin tasdiqlangandek (`execution.ledger_reversal_caught_up_at`, `ledger_reversal_catch_up_reason`:
+   `retry`, `late_payment`, `replay` yoki `manual` — belgisiz buyurtmani `orders:retry-settlements --confirm-unbooked` yozdi;
+   faqat belgili buyurtmaning qayta urinishida yoki biror qism birinchi marta yozilganda; P4-23 dan oldingi so'rovlar hech
+   qachon — docs/OPERATIONS.md). Hisob-kitobning bir qismi
+   (masalan, kechikkan to'lovning hisob-kitobi) turgan paytda tasdiqlangan qism keyin yozilgan qismdan (komissiya) ham
+   o'z ulushini qaytaradi: har qism bo'yicha qolgani (`LedgerService::reverseOutstandingShare`, docs/OPERATIONS.md).
+   Wave P: ovqatxonaning **o'z kassasi** orqali kelgan qaytarish (o'z kaliti bilan imzolangan Payme `CancelTransaction`,
+   yetkazilgan buyurtma) komissiyani o'zi qaytarmaydi: to'lov «qaytarilgan», ledger o'zgarmaydi, komissiya faqat **ikki
+   xil** xodim Boshqaruv markazida tasdiqlasa (`POST /admin/orders/{uuid}/store-refund-review/approve`: birinchisi taklif,
+   boshqasi tasdiq → buyurtmaning odatdagi qaytarish yo'li) qaytariladi; bitta xodim rad etsa qoladi. Bunday buyurtma
+   qayta to'lanmaydi (Payme `-31051`, Click `-9`), tekshiruv qayta ko'tarilmaydi (docs/API.md «Ovqatxona kassasidan
+   qaytarish»).
 5. **Qo'lda to'lov** (hisob raqami, naqd) — Moliya → Qo'lda tuzatish → "To'lov qabul qilindi": xuddi shu tartibda yopadi.
    1 000 000 so'm va undan katta tuzatish yoki payoutni ikki xil xodim tasdiqlaydi. Bo'lib yuborish yordam bermaydi: oxirgi
    24 soatda bitta xodim tasdig'i bilan qo'llangan tuzatishlar (shu xodimniki — istalgan do'konda, shu do'konniki —
@@ -217,7 +233,7 @@ qiladigani. Har do'kon uchun:
    ishlatsa — Asosiy, aks holda Start (hech kimning ishlatayotgan funksiyasi yopilmaydi). Joriy oy eski narxda; yangi
    tarifdagi **birinchi oy eski narxdan qimmat emas** (`price_lock` qatori). Hisobotda eski narx, yangi narx va birinchi oy.
 2. Faqat komissiya tarifi (`commission`) → darhol tugaydi (u hech narsa hisoblamagan).
-3. Komissiya: eski foiz 10% (eski standart) bo'lsa — kanal stavkalariga (o'z yetkazishi 10%, olib ketish 5%); boshqa foiz
+3. Komissiya: eski foiz 10% (eski standart) bo'lsa — kanal stavkalariga (o'z yetkazishi 10%, olib ketish 10%); boshqa foiz
    (tarifniki yoki do'konniki) — do'konning yagona foizi sifatida saqlanadi (keyin admin o'zgartiradi).
 4. Qarz ikkiga ajratiladi; faqat obuna qarzi tufayli bloklangan do'kon ochiladi.
 5. Terminali bor, tarifi yo'q do'kon — hisobotda (`terminals_without_plan`), tarifni admin biriktiradi.
@@ -373,6 +389,17 @@ Ekranlar va amallar: [guides/boshqaruv-markazi.md](guides/boshqaruv-markazi.md),
 - **Rizqim daromadi** — Moliya → Oylik hisobot: oylar bo'yicha komissiya va obuna daromadi hamda tanlangan oy uchun
   restoranlar bo'yicha. Komissiya: oyda yetkazilgan va qaytarilmagan buyurtmalarning `commission_amount` yig'indisi
   (yetkazilgan vaqt — birinchi `delivered` holat yozuvi). Obuna: shu oy uchun chiqqan, bekor qilinmagan hisob-fakturalar.
+- **Keshbek majburiyati** — Moliya → Oylik hisobot → "Keshbek" bo'limi (`GET /admin/finance/reports/keshbek`, Excel
+  ham; ta'riflar — API.md "Keshbek hisoboti"). Mijozlar qo'lidagi keshbek (`users.balance` musbat qismi) — RIZQIM
+  majburiyati: keshbek bilan to'langan buyurtma pulini RIZQIM ovqatxonaga haqiqiy pul bilan o'tkazadi. Oy bo'yicha:
+  berilgan bonuslar (RIZQIM), qaytarib olinganlari, eski bonuslar (ovqatxona to'lagan, alohida), buyurtmalarga
+  ishlatilgan va qaytarishda balansga qaytgan keshbek. **Solishtirish**: boshlang'ich qoldiq + berilgan − qaytarib
+  olingan + eski − ishlatilgan + qaytgan = yakuniy qoldiq (harakatlardan); u + oydan keyingi harakatlar hozirgi
+  `SUM(users.balance)` ga teng bo'lishi kerak. Farq 0 bo'lmasa (ekranda qizil) — balans yozuvsiz o'zgargan (bazada qo'lda
+  tahrir yoki keshbek to'lovi yozuvi yo'q eski keshbek buyurtmasi: u turganda farq −summa; bekor qilinsa yoki
+  qaytarilsa, yo'q yozuv yaratiladi — buyurtma vaqtida ishlatilgan, qaytarish vaqtida qaytgan deb sanaladi — va farq 0 ga
+  qaytadi): sababini topish kerak, raqamni yashirmaymiz. «Taklif hisobidan ko'chirilgan» — qabul qilinmagan xodim taklifi
+  qatoridagi balans uni qabul qilgan hisobga o'tkazilgani (yozuv bilan): bir hisobdan boshqasiga, jamiga ta'sir qilmaydi. Farq yonida o'qib bo'lmagan to'lov qiymatlari soni ham ko'rsatiladi. Musbat/manfiy balanslar — hozirgi holat, oy oxiri emas.
 
 ### Narxni qanday o'zgartirish kerak
 

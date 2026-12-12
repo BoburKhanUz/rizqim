@@ -34,6 +34,11 @@ return [
         'url' => env('PARTNER_WEB_URL'),
     ],
 
+    // The public site (infra/landing): the bot's phone request links its /shartlar and /maxfiylik pages
+    'site' => [
+        'url' => env('SITE_URL', 'https://rizqim.uz'),
+    ],
+
     'resend' => [
         'key' => env('RESEND_API_KEY'),
     ],
@@ -51,18 +56,39 @@ return [
         ],
     ],
 
-    // Platform-level merchant credentials. Secrets deliberately have no default: webhooks fail closed when unset.
+    // Platform-level merchant credentials. No defaults at all: secrets so the webhooks fail closed when unset, ids so a
+    // server without them never sends customers to a sample Click service / Payme cashbox (go-live review)
     'click' => [
         'secret_key' => env('CLICK_SECRET_KEY'),
-        'service_id' => env('CLICK_SERVICE_ID', '32104'),
-        'merchant_id' => env('CLICK_MERCHANT_ID', '24185'),
+        'service_id' => env('CLICK_SERVICE_ID'),
+        'merchant_id' => env('CLICK_MERCHANT_ID'),
         // P3-14: Merchant API user (Click cabinet) for sending fiscal receipt items; unset = no Click fiscal data
         'merchant_user_id' => env('CLICK_MERCHANT_USER_ID'),
     ],
 
     'payme' => [
         'secret_key' => env('PAYME_SECRET_KEY'),
-        'merchant_id' => env('PAYME_MERCHANT_ID', '65eb2b988f01b97b0a7c4912'),
+        'merchant_id' => env('PAYME_MERCHANT_ID'),
+    ],
+
+    // Wave P: Paylov (developer.paylov.uz). merchant_id names the checkout link; consumer_key/consumer_secret and
+    // username/password get the API token (subscribe/authorization) that confirms each payment, refunds it and
+    // registers its fiscal receipt; callback_login/callback_password are the Basic Auth Paylov sends to our webhook
+    // (merchants/paylov-payment-gateway, "STEP 1"). No defaults: the webhook fails closed and checkout refuses Paylov
+    // (payment_provider_unconfigured) until all of them are set here or in Tizim → To'lov tizimlari.
+    'paylov' => [
+        'merchant_id' => env('PAYLOV_MERCHANT_ID'),
+        'consumer_key' => env('PAYLOV_CONSUMER_KEY'),
+        'consumer_secret' => env('PAYLOV_CONSUMER_SECRET'),
+        'username' => env('PAYLOV_USERNAME'),
+        'password' => env('PAYLOV_PASSWORD'),
+        'callback_login' => env('PAYLOV_CALLBACK_LOGIN'),
+        'callback_password' => env('PAYLOV_CALLBACK_PASSWORD'),
+        // The docs call it BASE_URL and show gw2.paylov.uz only in an example (subscribe/card-bind/create-link): the
+        // host Paylov names at onboarding goes here
+        'base_url' => env('PAYLOV_BASE_URL', 'https://gw2.paylov.uz'),
+        // merchants/creating-payment-link: "Combine encoded query with base URL (https://my.paylov.uz/checkout/create/{query})"
+        'checkout_url' => env('PAYLOV_CHECKOUT_URL', 'https://my.paylov.uz/checkout/create/'),
     ],
 
     // Review S#7: Tizim → To'lov tizimlari may put a platform provider in `test` (Payme's sandbox checkout) on
@@ -92,6 +118,25 @@ return [
         // Seconds a request may wait for the request slot before the API answers 503 (with Retry-After): short, so a
         // queue of cache misses never ties up PHP workers
         'lock_wait' => 0.5,
+    ],
+
+    // SMS through Eskiz (sms_driver = eskiz): the email and password are control-centre settings, never here
+    'eskiz' => [
+        'timeout' => 10,
+        'connect_timeout' => 5,
+    ],
+
+    // Wave P: the owner's SMS gateway (sms_driver = onlinegroup). The API key is a control-centre secret
+    // (onlinegroup_api_key, or ONLINEGROUP_API_KEY in .env), never here. Docs: https://sms.onlinegroup.uz/docs
+    'onlinegroup' => [
+        'base_url' => env('ONLINEGROUP_SMS_BASE_URL', 'https://sms.onlinegroup.uz'),
+        'timeout' => 10,
+        'connect_timeout' => 5,
+        // A code lives 5 minutes (PhoneOtpService passes its own lifetime): a code the gateway could not hand to a SIM
+        // by then expires unsent. Every other message (a booking confirmation, a Telegram link) waits up to
+        // message_ttl_seconds in the gateway's queue.
+        'ttl_seconds' => 300,
+        'message_ttl_seconds' => (int) env('ONLINEGROUP_SMS_MESSAGE_TTL', 3600),
     ],
 
 ];

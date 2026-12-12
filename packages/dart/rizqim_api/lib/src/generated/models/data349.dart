@@ -4,32 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'summary13.dart';
-import 'tips16.dart';
+import 'movement.dart';
+import 'shift4.dart';
 
 part 'data349.g.dart';
 
 @JsonSerializable()
 class Data349 {
-  const Data349({
-    required this.shiftUuid,
-    required this.businessDate,
-    required this.ownOnly,
-    required this.summary,
-    required this.tips,
-  });
+  const Data349({required this.movement, required this.shift});
 
   factory Data349.fromJson(Map<String, Object?> json) =>
       _$Data349FromJson(json);
 
-  @JsonKey(name: 'shift_uuid')
-  final String? shiftUuid;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  @JsonKey(name: 'own_only')
-  final bool ownOnly;
-  final Summary13 summary;
-  final List<Tips16> tips;
+  final Movement movement;
+  final Shift4 shift;
 
   Map<String, Object?> toJson() => _$Data349ToJson(this);
 }

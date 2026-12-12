@@ -132,12 +132,29 @@ export const orders = defineSection({
     orders_refundable: 'Qaytarish mumkin',
     orders_paymentManual: "Qo'lda qaytarilishi kerak",
     orders_paymentManualDone: "{{amount}} qo'lda qaytarish tasdiqlangan",
+    // Wave P: Paylov's own states of a payment (backend PaylovPayments)
+    orders_paylovUnconfirmed: 'Paylov tasdiqlamagan',
+    orders_paylovMismatch: 'Paylov boshqa summa ko\'rsatdi',
+    orders_paylovRefunding: 'Paylov orqali qaytarilmoqda',
+    orders_paylovRefundFailed: 'Paylov qaytarmadi',
     orders_noPayments: "To'lov yozuvi yo'q",
     orders_refundRequests: "Qaytarish so'rovlari",
     orders_refundBy: "So'radi: {{name}}, {{time}}",
     orders_refundDecidedBy: "Ko'rib chiqdi: {{name}}, {{time}}",
     orders_refundAwaiting: 'Tasdiq kutilmoqda: uni boshqa xodim tasdiqlaydi',
     orders_refundManualLeft: "{{amount}} mijozga to'lov tizimi kabinetida yoki naqd qaytariladi",
+    // Owner decision 4 (refund_by: store_own_account)
+    orders_refundByStore: "Pulni ovqatxona o'z hisobidan qaytaradi",
+    orders_refundByStoreHint: "Pul ovqatxonaning o'z to'lov hisobida, RIZQIM'da emas: ovqatxonaga xabar bering. Yetkazilgan buyurtmaning komissiyasi faqat ikki xodim tekshiruvidan keyin qaytadi.",
+    orders_refundByStoreLeft: "{{amount}} mijozga ovqatxona o'z hisobidan qaytaradi",
+    // Review 5: the store's own refund is done (seen back, or marked by a member)
+    orders_refundByStoreDone: "Pulni ovqatxona o'z hisobidan qaytardi",
+    orders_refundedManually: "Qo'lda belgilandi: {{name}}, {{time}}",
+    orders_markStoreRefunded: 'Ovqatxona pulni qaytardi',
+    orders_markStoreRefundedText:
+      "Ovqatxona mijozning pulini o'z to'lov hisobidan qaytarganini tekshirdingizmi (chek, kabinet)? Click, Uzum va Paynet qaytarishni RIZQIM'ga tasdiqlamaydi. Belgilasangiz mijoz «qaytarildi» deb ko'radi. Hisob-kitob va komissiyaga tegmaydi: ular qaytarish tasdiqlanganda hal qilingan.",
+    orders_markStoreRefundedSubmit: 'Belgilash',
+    orders_markStoreRefundedDone: 'Belgilandi: ovqatxona pulni mijozga qaytardi.',
     orders_refundAutomatic: '{{amount}} avtomatik qaytdi (keshbek)',
     orders_approve: 'Tasdiqlash',
     orders_reject: 'Rad etish',
@@ -189,5 +206,52 @@ export const orders = defineSection({
     orders_rejectText: "{{amount}}. So'ragan xodim sababini ko'radi.",
     orders_approved: "Tasdiqlandi.",
     orders_rejected: "So'rov rad etildi.",
+
+    // Wave P: a refund the store made from its own Payme or (owner decision 2) Paylov cabinet (docs/API.md "Ovqatxona
+    // kassasidan qaytarish"); {{provider}} is the review's provider
+    orders_storeRefund: 'Ovqatxona kassasidan qaytarish',
+    orders_storeRefundExplain:
+      "Ovqatxona bu buyurtma pulini o'zining {{provider}} kabinetidan mijozga qaytardi. Mijoz uchun to'lov qaytarilgan, buyurtma esa yetkazilgan holatda qoladi. RIZQIM komissiyasi qaror chiqarilguncha saqlanadi.",
+    orders_storeRefundHow:
+      "Ovqatxonaning {{provider}} kabinetida pul haqiqatan mijozga qaytganini tekshiring. Qaytgan bo'lsa — tasdiqlang: bitta xodim taklif qiladi, boshqa xodim tasdiqlaydi, keyin buyurtma «Qaytarildi» bo'ladi va komissiya bekor qilinadi. Ovqatxona o'zi yuborgan so'rov yoki o'z hisobidan qilgan qaytarish bo'lsa — rad eting, komissiya saqlanadi.",
+    // Review: Paylov's own texts. Paylov itself confirmed the money went back (RIZQIM read it back from Paylov), the manager
+    // has no access to the store's Paylov cabinet: only RIZQIM's commission is decided
+    orders_storeRefundHowPaylov:
+      "Pul mijozga qaytganini Paylov o'zi tasdiqlagan (RIZQIM buni Paylov'dan o'qib tekshirgan): ovqatxona kabinetini tekshirish shart emas. Siz faqat RIZQIM komissiyasini hal qilasiz. Komissiya bekor qilinishi kerak bo'lsa — tasdiqlang: bitta xodim taklif qiladi, boshqa xodim tasdiqlaydi, keyin buyurtma «Qaytarildi» bo'ladi va komissiya bekor qilinadi. Komissiya saqlanishi kerak bo'lsa — rad eting.",
+    orders_storeRefundAmountMismatch: "Qaytarilgan summa to'lov summasidan farq qiladi — tasdiqlashdan oldin tekshiring.",
+    orders_storeRefundAmounts: "Paylov xabarida: {{reported}} · Paylov ma'lumotida: {{paylov}} · to'lov: {{amount}}",
+    orders_storeRefundBeforeDelivery: "Paylov bu bekor qilishni buyurtma yetkazilishidan oldin xabar qilgan (o'shanda tasdiqlab bo'lmagan, Paylov keyin tasdiqladi).",
+    orders_storeRefundPending: 'Qaror kutilmoqda',
+    orders_storeRefundApproved: 'Tasdiqlandi',
+    orders_storeRefundDismissed: 'Rad etildi',
+    orders_storeRefundReported: '{{provider}} · ovqatxona qaytardi: {{time}}',
+    orders_storeRefundProposedBy: 'Taklif qildi: {{name}}, {{time}}',
+    orders_storeRefundDecidedBy: "Ko'rib chiqdi: {{name}}, {{time}}",
+    orders_storeRefundMember: 'xodim #{{id}}',
+    orders_storeRefundMine: 'Siz taklif qilgansiz: ikkinchi tasdiqni boshqa xodim beradi. Rad etish mumkin.',
+    orders_storeRefundNeedsSecond: 'Qaytarish taklif qilingan: endi boshqa xodim tasdiqlashi kerak.',
+    orders_storeRefundViewOnly: "Qarorni moliya ruxsati bor xodim chiqaradi (buyurtmalar: qaytarishni tasdiqlash).",
+    orders_storeRefundPropose: 'Qaytarishni taklif qilish',
+    orders_storeRefundConfirm: 'Tasdiqlash',
+    orders_storeRefundDismiss: 'Rad etish',
+    orders_storeRefundProposeTitle: 'Qaytarishni taklif qilish',
+    orders_storeRefundProposeText:
+      "{{amount}}. Pul ovqatxonaning {{provider}} kabinetida haqiqatan qaytganini tekshirdingizmi? Taklifingizni boshqa xodim tasdiqlaganidan keyin buyurtma «Qaytarildi» bo'ladi va komissiya bekor qilinadi.",
+    orders_storeRefundProposeTextPaylov:
+      "{{amount}}. Pul mijozga qaytganini Paylov tasdiqlagan. RIZQIM komissiyasini bekor qilishni taklif qilasizmi? Taklifingizni boshqa xodim tasdiqlaganidan keyin buyurtma «Qaytarildi» bo'ladi va komissiya bekor qilinadi.",
+    orders_storeRefundProposeSubmit: 'Taklif qilish',
+    orders_storeRefundConfirmTitle: 'Qaytarishni tasdiqlash (ikkinchi xodim)',
+    orders_storeRefundConfirmText:
+      "{{amount}}. Buyurtma «Qaytarildi» bo'ladi, komissiya bekor qilinadi va ovqatxonaga yozilgan hamma narsa bir marta qaytariladi. Pul mijozga ovqatxonaning {{provider}} kabinetidan allaqachon qaytgan: qo'lda hech narsa qaytarilmaydi.",
+    orders_storeRefundConfirmTextPaylov:
+      "{{amount}}. Buyurtma «Qaytarildi» bo'ladi, RIZQIM komissiyasi bekor qilinadi va ovqatxonaga yozilgan hamma narsa bir marta qaytariladi. Pulni mijozga Paylov allaqachon qaytargan (Paylov tasdiqlagan): qo'lda hech narsa qaytarilmaydi.",
+    orders_storeRefundDismissTitle: 'Qaytarishni rad etish',
+    orders_storeRefundDismissText:
+      "{{amount}}. RIZQIM komissiyasi saqlanadi, buyurtma yetkazilgan holatda qoladi. Kutilayotgan taklif ham yopiladi.",
+    orders_storeRefundProposed: 'Qaytarish taklif qilindi: uni boshqa xodim tasdiqlashi kerak.',
+    orders_storeRefundDoneApproved: 'Qaytarish tasdiqlandi: buyurtma qaytarildi, komissiya bekor qilindi.',
+    orders_storeRefundDoneDismissed: 'Qaytarish rad etildi: komissiya saqlanadi.',
+    orders_storeRefundFourEyes: 'Siz bu qaytarishni taklif qilgansiz: ikkinchi tasdiqni boshqa xodim berishi kerak.',
+    orders_storeRefundGone: "Bu qaytarish bo'yicha qaror allaqachon chiqarilgan. Karta yangilandi.",
   },
 });

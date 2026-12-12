@@ -101,8 +101,13 @@ export interface RefundExecution {
   payment_method: string;
   automatic_amount: string;
   manual_amount: string;
-  provider_refund: 'manual' | 'none';
+  provider_refund: 'manual' | 'none' | 'paylov';
+  /** Owner decision 4: the manual part is the store's to give back from its own account (null: the approver's, as before) */
+  refund_by?: RefundBy | null;
 }
+
+/** Owner decision 4: who gives the money back — the store, from its own provider account (RIZQIM holds none of it) */
+export type RefundBy = 'store_own_account';
 
 export interface RefundRequest {
   id: number;
@@ -117,6 +122,8 @@ export interface RefundRequest {
   decided_at: string | null;
   decision_note: string | null;
   execution: RefundExecution | null;
+  /** Owner decision 4: the store refunds it from its own account (also on a request not decided yet), else null */
+  refund_by: RefundBy | null;
   mine: boolean;
   can_decide: boolean;
 }
@@ -138,6 +145,31 @@ export interface SlaTimelineStage {
   late_by_minutes: number;
 }
 
+// Wave P (docs/API.md "Ovqatxona kassasidan qaytarish"): a Payme cancel signed with the store's own key on a delivered order,
+// or (owner decision 2) a refund made in the store's own Paylov cabinet that Paylov confirmed (`provider` says which).
+// The customer sees it refunded, RIZQIM keeps its commission until the team decides. Ids only for the members (their names
+// are on the card's audit entries of the same decision).
+export interface StoreRefundReview {
+  status: 'pending' | 'approved' | 'dismissed';
+  provider: string | null;
+  payment_uuid: string;
+  amount: string;
+  reason_code: number | null;
+  reported_at: string | null;
+  proposed_by: number | null;
+  proposed_at: string | null;
+  proposal_note: string | null;
+  decided_at: string | null;
+  decided_by: number | null;
+  note: string | null;
+  // Review (Paylov): what the cancel webhook and Paylov's read-back said went back (so'm, null when not said); a mismatch with
+  // the payment's amount is warned about; the cancel first reported while the order was still in progress
+  reported_amount?: string | null;
+  paylov_amount?: string | null;
+  amount_mismatch?: boolean;
+  reported_before_delivery?: boolean;
+}
+
 export interface OrderCard extends Omit<OrderRow, 'store' | 'branch' | 'courier'> {
   notes: string | null;
   delivery_address: string | null;
@@ -156,6 +188,15 @@ export interface OrderCard extends Omit<OrderRow, 'store' | 'branch' | 'courier'
     paid_at: string | null;
     manual_refund_required: boolean;
     manual_refund_approved: { refund_request_id: number; amount: string; approved_at: string | null }[];
+    // Wave P: Paylov only (null otherwise): whether Paylov confirmed the payment yet, and its full refund through Paylov
+    confirmation?: 'unconfirmed' | 'confirmed' | 'rejected' | 'mismatch' | 'cancelled' | null;
+    provider_refund?: 'requested' | 'retrying' | 'done' | 'failed' | null;
+    /** Owner decision 4: a refund of this payment is recorded and the store gives it back from its own account */
+    refund_by?: RefundBy | null;
+    /** Review 5: that refund is done (the provider's cancel arrived, or a member marked it); null when there is none */
+    refund_returned?: boolean | null;
+    /** Review 5: marked done by hand by a member ("Ovqatxona pulni qaytardi"), never the provider's confirmation */
+    refunded_manually?: { by: Actor | null; at: string | null } | null;
     created_at: string | null;
   }[];
   refunds: { paid: string; refunded: string; refundable: string; requests: RefundRequest[] };
@@ -164,6 +205,13 @@ export interface OrderCard extends Omit<OrderRow, 'store' | 'branch' | 'courier'
   sla_events: { stage: SlaStage; stage_label: string; state: 'warning' | 'late'; limit_minutes: number; crossed_at: string }[];
   fiscal_receipts: { uuid: string; type: string; status: string; provider: string | null; total: string; receipt_number: string | null; qr_url: string | null; issued_at: string | null; error: string | null }[];
   audit: { id: number; action: string; actor: Actor | null; reason: string | null; before: Record<string, unknown> | null; after: Record<string, unknown> | null; meta: Record<string, unknown> | null; created_at: string }[];
+  /** The latest store refund review (null when none) and all of them, the latest first */
+  store_refund_review: StoreRefundReview | null;
+  store_refund_reviews: StoreRefundReview[];
+  /** Owner decision 4: `store_own_account` once a refund of money paid into the store's own account is recorded */
+  refund_by?: RefundBy | null;
+  /** Review 5: that refund is done (every such payment seen back); null when there is none */
+  refund_returned?: boolean | null;
   actions: {
     can_intervene: boolean;
     can_cancel: boolean;
@@ -173,6 +221,12 @@ export interface OrderCard extends Omit<OrderRow, 'store' | 'branch' | 'courier'
     message_customer: boolean;
     can_request_refund: boolean;
     can_approve_refund: boolean;
+    /** A store refund review waits and the member may approve or dismiss it */
+    can_decide_store_refund: boolean;
+    /** ... and may approve it: false for the member who proposed it (four eyes) */
+    can_approve_store_refund: boolean;
+    /** Review 5: "Ovqatxona pulni qaytardi" — the store's own refund was decided and is not seen back yet */
+    can_mark_store_refunded?: boolean;
   };
 }
 
@@ -241,6 +295,15 @@ export const requestRefund = (uuid: string, input: { amount: string; reason: str
 export const decideRefund = (id: number, decision: 'approve' | 'reject', reason: string, key: string) =>
   data<RefundRequest>(call('POST', `/refund-requests/${id}/${decision}`, { body: { reason }, headers: { 'Idempotency-Key': key } }));
 
+// Wave P: the first approve proposes, a different member's approve refunds; dismiss keeps the commission. Answers the card.
+export type StoreRefundDecision = 'approve' | 'dismiss';
+export const decideStoreRefund = (uuid: string, decision: StoreRefundDecision, reason: string, key: string) =>
+  data<OrderCard>(call('POST', `/orders/${encodeURIComponent(uuid)}/store-refund-review/${decision}`, { body: { reason }, headers: { 'Idempotency-Key': key } }));
+
+// Review 5: one member records that the store gave the money back from its own account (no ledger change). Answers the card.
+export const markStoreRefunded = (uuid: string, reason: string, key: string) =>
+  data<OrderCard>(call('POST', `/orders/${encodeURIComponent(uuid)}/store-own-refund/returned`, { body: { reason }, headers: { 'Idempotency-Key': key } }));
+
 export const listRefundRequests = (status: 'pending' | 'all', signal?: AbortSignal) =>
   data<{ data: QueuedRefundRequest[]; next_cursor: string | null }>(call('GET', '/refund-requests', { query: { status, per_page: 50 }, signal }));
 
@@ -306,6 +369,19 @@ export const useRequestRefund = () =>
   useOrderWrite(({ uuid, key, ...body }: { uuid: string; amount: string; reason: string; key: string }) => requestRefund(uuid, body, key), (input) => input.uuid);
 export const useDecideRefund = () =>
   useOrderWrite((input: { id: number; decision: 'approve' | 'reject'; reason: string; key: string; uuid?: string }) => decideRefund(input.id, input.decision, input.reason, input.key), (input) => input.uuid ?? null);
+
+// Answers the card; any refusal refreshes it too (decided by someone else meanwhile: 409; the proposer: 403 four_eyes)
+export function useDecideStoreRefund() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { uuid: string; decision: StoreRefundDecision; reason: string; key: string }) => decideStoreRefund(input.uuid, input.decision, input.reason, input.key),
+    onSuccess: (result, input) => client.setQueryData(ORDER_KEYS.card(input.uuid), result),
+    onSettled: () => client.invalidateQueries({ queryKey: ORDER_KEYS.all }),
+  });
+}
+
+export const useMarkStoreRefunded = () =>
+  useOrderWrite(({ uuid, reason, key }: { uuid: string; reason: string; key: string }) => markStoreRefunded(uuid, reason, key), (input) => input.uuid);
 
 export function useUpdateSla() {
   const client = useQueryClient();

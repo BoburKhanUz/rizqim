@@ -46,7 +46,7 @@ export interface PaymentProviderSettings {
   enabled?: boolean;
   merchant_id?: string;
   service_id?: string;
-  available?: boolean; // false for a provider the platform cannot process yet (uzum, paynet)
+  available?: boolean; // false for a provider the platform cannot process yet (uzum, paynet) or, Paylov, not configured
 }
 
 // Store.payment_settings (a JSON column). A provider is either a bare boolean (legacy) or a settings object.
@@ -56,6 +56,8 @@ export interface PaymentSettings {
   payme?: boolean | PaymentProviderSettings;
   uzum?: boolean | PaymentProviderSettings;
   paynet?: boolean | PaymentProviderSettings;
+  // Wave P: {enabled: false, available: false} unless RIZQIM switched it on and its keys are all set
+  paylov?: boolean | PaymentProviderSettings;
   delivery_fee?: Amount; // a JSON column: whatever the owner's form saved
   delivery_enabled?: boolean;
   pickup_enabled?: boolean;
@@ -157,10 +159,21 @@ export interface StoreListItem {
   delivery_time?: string; // not sent by this endpoint
 }
 
+// Wave P (receipts): who sells the food (App\Domain\Receipts\SellerDetails): the store's legal name, STIR, legal
+// address, phone and complaint contact. Any of them may be null (the screen leaves it out).
+export interface StoreSeller {
+  legal_name: string | null;
+  tin: string | null;
+  legal_address: string | null;
+  phone: string | null;
+  complaint_contact: string | null;
+}
+
 // What GET /catalog?store_id=... returns as `store`: the store plus its branches and reviews.
 export interface StoreCatalogStore extends StoreBase {
   branches: BranchSummary[];
   ratings: StoreRating[];
+  seller?: StoreSeller | null; // wave P (missing on an older backend)
 }
 
 // GET /owner/settings (the owner's own store, settings screen).

@@ -138,7 +138,7 @@ docker compose exec -T backend tar czf - -C /var/www/html/storage/app . > backup
 | Fon ishlari | Shu monitorda kalit so'z `"status":"ok"` | 5 daqiqa `ok` bo'lmasa (scheduler/navbat muammosi) |
 | Xatolar | Sentry (1-bo'lim) | Yangi xato turi, xatolar keskin oshishi |
 | Navbat | `/health` dagi `default_backlog`, `reports_backlog` (ichki tarmoqdan yoki `X-Health-Token` bilan); `failed_jobs` jadvali: `docker compose exec -u www-data backend php artisan queue:failed` | Backlog o'smoqda; `failed_jobs` bo'sh emas |
-| Moliyaviy xato | Settlement xatolari `TELEGRAM_SUPERADMIN_CHAT_ID` ga keladi; `php artisan orders:retry-settlements` | Har bir xabar |
+| Moliyaviy xato | Settlement xatolari `TELEGRAM_SUPERADMIN_CHAT_ID` ga keladi; `php artisan orders:retry-settlements` (belgisiz buyurtma — avval moliya tuzatishlarini tekshirib, `--confirm-unbooked` bilan; «Kechikkan to'lovning hisob-kitobi yiqilsa») | Har bir xabar |
 | Zaxira yangiligi | `find backups -name '*.dump' -mmin -1560 \| grep -q .` (26 soat ichida dump bor) cron'da | Dump yo'q yoki `docker compose logs backup` da `XATO` |
 | Disk | `df -h`, `docker system df`; Postgres volume va `backups/` hajmi | 80% dan oshsa |
 | Redis xotira | `docker compose exec redis redis-cli info memory` (parol bo'lsa `-a`) | `used_memory` konteyner xotirasiga yaqinlashsa. `maxmemory-policy` ni `allkeys-*` qilmang (navbat kalitlari o'chadi) |
@@ -234,6 +234,7 @@ Eski tokenlarni scheduler `auth:prune-tokens` buyrug'i bilan o'zi tozalaydi (u P
 cd backend
 php artisan rizqim:admin:create boss@rizqim.uz "Bosh admin"            # superadmin
 php artisan rizqim:admin:create op@rizqim.uz "Navbatchi" --role=operator
+php artisan rizqim:admin:create ali@rizqim.uz "Ali" --role=operator,sales   # bir nechta rol: ruxsatlari qo'shiladi
 ```
 
 Buyruq bir martalik taklif havolasini chiqaradi (`{ADMIN_APP_URL}/invite/...`, 72 soat). Uni egasiga xavfsiz
@@ -286,6 +287,22 @@ portni firewall bilan yoping.
 
 Jurnal (`audit_logs`) o'zgarmaydi: PostgreSQL trigger yozuvni yangilash va o'chirishni rad etadi. Zaxiradan
 tiklash (`pg_restore`) bunga ta'sir qilmaydi.
+
+**Bir nechta rol: migratsiya va orqaga qaytarish (Wave P).** `2026_12_05_100000_add_platform_roles_to_users_table`
+migratsiyasi har bir a'zoning rolini bitta rolli to'plamga (`users.platform_roles`) ko'chiradi. Undan oldin
+`users.role` va `platform_role` bir-biriga mos kelmagan qatorlarni tuzatadi va har birini logga yozadi
+(`platform_roles migration: role and platform role brought into line`, `user_id`, oldin/keyin): jamoa hisobida
+`users.role` ni platforma roli belgilaydi; do'kon darajasidagi hisob (`owner`, `cashier`...) do'kon rolini saqlab,
+platforma rolini yo'qotadi; platforma rolisiz `super_admin` — superadmin. Deploydan keyin logni ko'zdan kechiring.
+
+Migratsiyani orqaga qaytarish (`php artisan migrate:rollback`) har bir a'zoga **faqat asosiy rolini** qoldiradi
+(`platform_role`, to'plamning birinchisi): qolgan rollar **yo'qoladi**, ularning ruxsatlari bilan. Yo'qolgan rollar
+logga yoziladi (`platform_roles rollback: secondary roles dropped`, `user_id`, `kept`, `dropped`) va konsolga
+chiqariladi; kerak bo'lsa ularni shu logdan qo'lda qaytaring. Orqaga qaytarishdan oldin ro'yxatni saqlab qo'ying:
+
+```bash
+psql -c "SELECT id, email, platform_roles FROM users WHERE jsonb_array_length(platform_roles) > 1"
+```
 
 ## 11. Boshqaruv markazi: monitoring va ogohlantirishlar (P4-15)
 
@@ -354,11 +371,11 @@ turgan so'rov shundan keyin xato oladi. Staging: 15 / 5 / 20.
 Hisob (production, `max_connections = 100`):
 - Postgres'ga: `PGBOUNCER_MAX_DB_CONNECTIONS` (30) + to'g'ridan-to'g'ri (~15: queue 1, queue-reports 1, scheduler va u
   ishga tushirgan buyruqlar ≤ 6, reverb 1, backup 1, migratsiya 1, qo'lda `psql`/`artisan` 3–4) + 3 superuser zaxirasi = **48 < 100**.
-- php-fpm tomoni: har konteynerda `FPM_CRITICAL_CHILDREN + FPM_MARKET_CHILDREN + FPM_DEFAULT_CHILDREN` (standart 4+4+4 = 12)
-  ulanish; konteynerlar soni × 12 ≤ `PGBOUNCER_MAX_CLIENT_CONN` (1000). Ishchilarni ko'paytirish uchun `max_connections` ni
-  oshirish shart emas, lekin **ishchilarni erkin qo'shib bo'lmaydi**: uchala php-fpm puli PgBouncer'ning bitta pulini
+- php-fpm tomoni: har konteynerda `FPM_CRITICAL_CHILDREN + FPM_MARKET_CHILDREN + FPM_DEFAULT_CHILDREN + FPM_ANALYTICS_CHILDREN`
+  (standart 4+4+4+2 = 14) ulanish; konteynerlar soni × 14 ≤ `PGBOUNCER_MAX_CLIENT_CONN` (1000). Ishchilarni ko'paytirish uchun `max_connections` ni
+  oshirish shart emas, lekin **ishchilarni erkin qo'shib bo'lmaydi**: to'rttala php-fpm puli PgBouncer'ning bitta pulini
   (`PGBOUNCER_POOL_SIZE` ta server ulanishi) bo'lishadi. Har ishchiga bir vaqtda ko'pi bilan bitta ulanish kerak, shuning
-  uchun **konteynerlar soni × (uchala pul ishchilari yig'indisi) ≤ `PGBOUNCER_POOL_SIZE`** bo'lishi shart: aks holda bazada
+  uchun **konteynerlar soni × (to'rttala pul ishchilari yig'indisi) ≤ `PGBOUNCER_POOL_SIZE`** bo'lishi shart: aks holda bazada
   sekinlashgan bozor so'rovlari barcha ulanishlarni olib, kassa so'rovi bo'sh ulanish kutib qoladi (sinovda pul 4, ishchilar
   12: kassaning `/health` i 9 s kutdi; pul 12: 0,05 s). Backend konteyneri ishga tushganda buni o'zi tekshiradi
   (`backend/docker/pools.sh`; compose `PGBOUNCER_POOL_SIZE` ni backend'ga ham beradi) va shart buzilsa ishga tushmaydi. Bir
@@ -424,7 +441,7 @@ urinish o'tadi). Hozircha o'zgartirilmadi; shikoyat bo'lsa IP chegarasini ovqatx
 ## 14. PHP-FPM pullari: kassa bozor yukidan ajratilgan (M1)
 
 **Nima uchun.** Avval kassa ham, Mini App ham bitta php-fpm pulida edi: 250 mijozlik bozor to'lqini kassa so'rovlarining
-p95 ini 0,16 s dan 9 s ga chiqardi (`docs/scale/RESULTS.md`, 3-topilma). Endi `backend` konteynerida uchta pul bor va nginx
+p95 ini 0,16 s dan 9 s ga chiqardi (`docs/scale/RESULTS.md`, 3-topilma). Endi `backend` konteynerida to'rtta pul bor va nginx
 (`backend/docker/nginx.conf`) so'rovni yo'liga qarab yuboradi:
 
 | Pul | Yo'llar (`/api/v1/...`) | Ishchilar | Cheklov |
@@ -432,6 +449,7 @@ p95 ini 0,16 s dan 9 s ga chiqardi (`docs/scale/RESULTS.md`, 3-topilma). Endi `b
 | `critical` | `pos/*`, `staff/*` (buyurtmalar doskasi, oshxona chiptalari), `terminal*`, `devices/pair`, `devices/{uuid}/staff-session` (PIN), `auth/refresh`, `payments/click/webhook`, `payments/payme/webhook`, `health`; `/health`, `/up`; POS ilovasining (`X-Rizqim-App` + Sanctum token) aynan kassa shaklidagi so'rovlari: `catalog?channel=pos_hall` / `pos_takeaway` (+ `branch_id`, `store_id`) va `catalog/availability?store_id=...&branch_id=...` | `FPM_CRITICAL_CHILDREN` (4), `static`: doim tayyor | hech qanday nginx cheklovi yo'q |
 | `market` | Mini App mijoz ekranlarining **o'qish** (GET) so'rovlari: `stores` (ro'yxat), `stores/{id}/zones`, `catalog` (mijoz), `catalog/availability` (`branch_id` siz), `orders` (o'z buyurtmalari), `notifications`, `addresses`, `locations`, `geocode/*`, `complaints` | `FPM_MARKET_CHILDREN` (4), `ondemand`, `nice` 10 | ha (pastda) |
 | `default` | qolgan hammasi: `owner/*` (hamkor panel), `admin/*`, `auth/*` (Mini App kirishi `auth/telegram` ham), `user`, `me/*`, `features`, `devices`, `couriers`, `reports/*`, `promo/validate`, `store-applications`, `telegram/webhook`, `/api/broadcasting/auth`, yuqoridagi mijoz yo'llarining **yozuvlari** (POST/PUT/DELETE: buyurtma berish `POST /orders`, bekor qilish, baho, manzil, shikoyat); buyurtma berish kutadigan o'qishlar: `delivery/quote`, `stores/{id}/branches/{id}/pickup-slots`, savatning do'koni `stores?for=checkout`; `pos_*` kanal yoki `branch_id` aytilgan, lekin kassa shaklida bo'lmagan `catalog*` so'rovlari | `FPM_DEFAULT_CHILDREN` (4), `ondemand`, `nice` 5 | yo'q |
+| `analytics` | faqat Mini App statistikasi `POST analytics/events` (oxiridagi `/` bilan ham; P to'lqini, 2-qadam): nginx'da o'z `location`i | `FPM_ANALYTICS_CHILDREN` (2), `ondemand`, `nice` 15, navbat `FPM_ANALYTICS_BACKLOG` (8) | ha (pastda): tana ≤ 32 KB, limitlar, qisqa kutish |
 
 Fiskal callback yo'q (cheklar tashqariga yuboriladi), shuning uchun alohida qator yo'q. Ro'yxatdagi hech bir yo'lga mos kelmagan
 so'rov `default` ga tushadi; `tests/Feature/FpmPoolRoutingTest.php` esa har bir ro'yxatga olingan marshrutni nginx'dagi
@@ -458,6 +476,20 @@ POS kanali yoki filial aytilgan boshqa har qanday shakl `default` ga boradi (hec
 qo'shsa ham rad etilmaydi). Usulni almashtirish (`X-HTTP-Method-Override`, `_method`) GET/HEAD ga ruxsat etilmaydi
 (`bootstrap/app.php`), shuning uchun POST hech qachon GET marshruti sifatida xizmat qilmaydi.
 
+**Statistika puli (`analytics`) nima uchun alohida.** Avval `analytics/events` `default` pulida, buyurtma berish bilan bir
+joyda edi: statistika paketlari oqimi (yoki bitta yomon niyatli mijoz) buyurtma beradigan ishchilarni egallashi mumkin edi,
+nginx esa 16 MB gacha tanani o'tkazib yuborardi va Laravel JSON'ni kontrollerning 413 tekshiruvidan oldin o'qib chiqardi.
+Endi bu yo'l nginx'ning alohida `location`ida va o'z kichik pulida: (1) tana 32 KB dan katta bo'lsa (`Content-Length` yoki
+`chunked`) nginx PHP'ga yetkazmasdan **413** qaytaradi (tana kontrollerdagi bilan bir xil JSON: `payload_too_large`); (2) tanani
+nginx o'zi to'liq o'qiydi, keyin ishchi oladi (sekin mijoz ishchini ushlab turmaydi; `client_body_timeout 5s`); (3) limitlar:
+bir vaqtda `NGINX_ANALYTICS_MAX_INFLIGHT` (ishchilar × 4 = 8; bir IP yarmi, bir mijoz chorak qismi) dan ko'p bo'lsa **503**, bir
+mijoz (IP + token raqami) daqiqasiga `NGINX_ANALYTICS_RATE` (30) + `NGINX_ANALYTICS_BURST` (10), bir IP daqiqasiga
+`NGINX_ANALYTICS_IP_RATE` (600) + `NGINX_ANALYTICS_IP_BURST` (100) dan oshsa **429**, ikkalasida `Retry-After`; (4)
+`fastcgi_connect_timeout 2s`, `fastcgi_read_timeout 10s`. Pul to'lsa statistika paketi yo'qoladi (ilova qayta yuboradi yoki
+tashlaydi) — bu qabul qilingan narx; buyurtma berish sekinlashmaydi. Laravel'ning o'z limitlari (foydalanuvchi va sessiya
+20/daq, IP 600/daq, kunlik byudjet; `docs/API.md`, «Analitika hodisalari») shundan keyin ishlaydi. `pools.sh` bozordagi
+qoidalarni bu pulga ham qo'llaydi (bitta mijoz/IP pulni to'ldira olmaydi; in-flight ≤ ishchilar + navbat).
+
 **Bozor cheklovlari** (faqat `market` puliga; `critical` va `default` ga hech qachon):
 - butun pul: bir vaqtda PHP'dagi bozor so'rovlari `NGINX_MARKET_MAX_INFLIGHT` dan (standart ishchilar × 4 = 16) oshsa, nginx darhol
   **503** + `Retry-After: 2` qaytaradi (soniyalab navbatda kutmaydi);
@@ -480,10 +512,10 @@ qo'shsa ham rad etilmaydi). Usulni almashtirish (`X-HTTP-Method-Override`, `_met
 - `FPM_MARKET_BACKLOG` (32) — market pulining `listen.backlog` i; `FPM_MARKET_PRIORITY` (10) va `FPM_DEFAULT_PRIORITY` (5) —
   ishchilarning `nice` qiymati: protsessor yetmaganda kassa ishchilari oldin oladi.
 
-**O'lchamlarni tanlash.** Har ishchi ~30–50 MB xotira (opcache umumiy). Standart 4+4+4 = 12 ishchi (avval 5): ~0,5 GB.
+**O'lchamlarni tanlash.** Har ishchi ~30–50 MB xotira (opcache umumiy). Standart 4+4+4+2 = 14 ishchi (avval 5): ~0,5–0,7 GB.
 `critical` ni filialdagi bir vaqtda ishlaydigan kassa+oshxona ekranlari soniga qarab (har 10–15 qurilmaga ~1 ishchi; ular
 ko'pincha 50–150 ms li qisqa so'rovlar), `market` ni protsessor yadrolariga qarab (yadro × 1–2) tanlang. Bazaga ulanishlar
-hisobi (konteynerlar × 12 ishchi): 12-bo'lim.
+hisobi (konteynerlar × 14 ishchi): 12-bo'lim. `analytics` ni oshirishga odatda hojat yo'q (har paket bitta `INSERT`).
 
 **Kuzatish.** `docker compose logs backend`:
 - php-fpm kirish logi har so'rovni pul nomi bilan yozadi: `market 172.18.0.5 - ... "GET /api/v1/stores" 200 85.2 ms`;
@@ -492,6 +524,8 @@ hisobi (konteynerlar × 12 ishchi): 12-bo'lim.
 - nginx'da `limiting connections by zone "rizqim_market_all"` — bozor 503 berdi; `"rizqim_market_client"` / `"rizqim_market_ip"` —
   bitta mijoz / IP o'z ulushidan oshdi; `limiting requests ... "rizqim_market_rate"` (`"rizqim_market_ip_rate"`) — bir mijoz (IP)
   429 oldi. Bular ko'p va doimiy bo'lsa, `FPM_MARKET_CHILDREN`/`NGINX_MARKET_MAX_INFLIGHT` ni (protsessor yetsa) oshiring.
+- `"rizqim_analytics_*"` zonalari — statistika paketlari rad etildi (yo'qotilsa ham bo'ladi); `client intended to send too
+  large body` — 32 KB dan katta statistika tanasi (413).
 O'zgartirish: `backend/.env` da qiymat, so'ng `docker compose up -d backend`. Qaytarish: qatorni o'chiring (standart qaytadi).
 Yuk sinovi haqiqiy konfiguratsiya bilan: `SERVER=fpm scripts/scale-test/server.sh start` (`scripts/scale-test/README.md`).
 
@@ -726,6 +760,16 @@ CI dagi kichik sinov bazasida natija: tiklash 2 s, yo'qotish oynasi 61 s edi. **
 | `audit_logs` | 7 oy | `ARCHIVE_AUDIT_MONTHS` | faylga olinadi, S3 da tasdiqlangach bazadan o'chadi; arxiv fayli **hech qachon o'chirilmaydi** |
 | `fiscal_receipts` | 13 oy | `ARCHIVE_FISCAL_MONTHS` | xuddi shunday (arxiv fayli hech qachon o'chirilmaydi) |
 | `notification_logs` | 6 oy | `ARCHIVE_NOTIFICATION_MONTHS` | arxivlanmaydi, o'chiriladi (eski xabarnomalar kerak emas) |
+| `analytics_events` (P to'lqini, 2-qadam) | 3 oy: joriy oy va undan oldingi ikkitasi | `ANALYTICS_EVENTS_MONTHS` | arxivlanmaydi, o'chiriladi: oy shu oynadan chiqqan kunning kechasi (`db:partitions:archive`, 03:40) bazadan o'chadi, ya'ni eng eski yozuv taxminan 3 oy, eng ko'pi bilan 3 oy + 1 kun turadi (Mini App harakatlari; maxfiylik siyosatidagi muddat shu sozlamaga mos bo'lishi shart). Bo'laklar faqat shu oynadan boshlab yaratiladi (`PARTITIONS_FIRST_MONTH` unga tegmaydi) |
+
+**`analytics_events` haqida ikki ogohlantirish.** (1) Kod orqaga qaytarilsa-yu, migratsiya qaytarilmasa (`migrate:rollback`
+qilinmasa), jadval bazada qoladi, lekin `config/partitions.php` dagi yozuvi yo'qoladi: **uni hech narsa o'chirmaydi** —
+saqlash muddati to'xtaydi. Unda maxfiylik siyosatidagi muddatga rioya qilish uchun migratsiyani ham qaytaring
+(`php artisan migrate:rollback --path=database/migrations/2026_12_08_100000_create_analytics_events_table.php`, jadvalni oylari bilan o'chiradi) yoki eski oylarni qo'lda o'chiring. (2) Scheduler
+uzoq to'xtab qolgan bo'lsa, oylar ulanmagani uchun yozuvlar «zaxira» (DEFAULT) bo'lakka tushadi; keyingi
+`db:partitions:ensure` ularni o'z oyiga ko'chirayotganda jadvalni qulflaydi va shu vaqt ichida **statistika yozuvi
+to'xtaydi** (`POST /analytics/events` kutadi yoki nginx'ning qisqa kutish vaqtidan keyin yo'qoladi; buyurtmalarga ta'sir
+qilmaydi). DEFAULT katta bo'lsa (`db:partitions:status`), `ensure` ni tinch vaqtda qo'lda ishga tushiring.
 
 Qolgan ixtiyoriy sozlamalar (standart qiymatlar yaxshi; `backend/.env.example` da izoh sifatida turibdi, kerak bo'lsa `backend/.env` ga ko'chiring): `PARTITIONS_FIRST_MONTH` (2026-01, migratsiya yaratadigan birinchi oy), `PARTITIONS_INLINE_MAX_ROWS` (200000, undan katta jadval onlayn ko'chiriladi, pastga qarang), `PARTITIONS_LOCK_TIMEOUT` (2s), `PARTITIONS_DETACH_LOCK_TIMEOUT` (3s), `ARCHIVE_ALLOW_LOCAL_ONLY` (standart o'chiq, pastga qarang). O'zgartirgandan keyin: `docker compose up -d --force-recreate backend queue queue-reports scheduler`.
 
@@ -1047,3 +1091,748 @@ kerak emas), egasi roli bilan har jadvalga: `ALTER TABLE <jadval> DISABLE ROW LE
   ularni yaratadi.
 - Qo'lda `psql` bilan `rizqim_app` yoki superuser sifatida ulansangiz hamma qatorni ko'rasiz. Do'kon ko'zi bilan ko'rish:
   `BEGIN; SET LOCAL ROLE rizqim_tenant; SET LOCAL app.store_id = '<do'kon id>'; SELECT ...; ROLLBACK;`.
+
+## 25. Kassa navbatini fayldan tiklash (M5 S4)
+
+Kassa internetsiz ishlaganda sotuv va to'lovlar uning navbatida (jurnal faylida) turadi. Kassa buzilsa, Windows qayta
+o'rnatilishi kerak bo'lsa yoki uzoq vaqt internetga chiqa olmasa, navbat **faylga** saqlanadi va serverga qo'lda
+yuklanadi. Server faylni tekshiradi va amallarni o'sha kassa nomidan, oddiy sinxron bilan bir xil qo'llaydi: hech
+narsa ikki marta yozilmaydi, to'lov hech qachon tashlanmaydi. Texnik tafsilotlar: `docs/API.md` «Navbat faylidan
+tiklash», `docs/scale/M5_DESIGN.md` 5-bo'lim.
+
+**Qachon kerak.** Kassada «yuborilmagan amallar» bor va: kassa internetga chiqa olmaydi (2 soatdan ko'p), kassani
+uzish yoki almashtirish kerak, yoki kassa ilovasi qayta o'rnatiladi. Kassa ishlab tursa va internet qaytsa, hech narsa
+qilish shart emas: navbat o'zi ketadi.
+
+**1. Faylni kassadan oling** (kassa ishga tushishi kerak: faylni faqat kassaning o'zi imzolay oladi).
+- Kassa → Sozlamalar → «Zaxira» → «Navbatni faylga saqlash». Ekranda fayl joyi ko'rinadi, nomi
+  `rizqim-navbat-<kassa uuid>-<birinchi>-<oxirgi>.rzq` (Windows: `Hujjatlar\RIZQIM\<kassa uuid>\`).
+- Faylni fleshkaga yoki telefonga ko'chiring. **Faylni ochib saqlamang** (Bloknot va boshqa muharrirlar qator
+  oxirini o'zgartiradi): bitta bayt o'zgarsa ham server faylni `file_mac_invalid` bilan rad etadi.
+- Kassani **uzishdan oldin** faylni oling. Uzilgandan keyin sanalgan amallar ham yoziladi (sotuv va to'lov hech qachon
+  tashlanmaydi), lekin har biri «Sinxronlash xatolari»da `device_revoked` bo'lib turadi va menejer tekshirishi kerak;
+  shu paytdagi chegirma va taom o'chirish qabul qilinmaydi (schyot to'liq narxda).
+- Amal ko'p bo'lsa kassa bir nechta fayl yozadi (har birida 10 000 tagacha amal): hammasini `seq` tartibida yuklang
+  (fayl nomidagi birinchi raqam bo'yicha). Tartib buzilsa ham hech narsa yo'qolmaydi, lekin natijada «Fayl N-amaldan
+  boshlanadi, serverda esa oldingilari yo'q» ogohlantirishi chiqadi (`earlier_numbers_missing`): qolgan faylni ham
+  yuklang.
+
+**2. Faylni yuklang** (imkon qadar **3 kun ichida**: kechroq yuklangan faylda kassir tekshiruvi o'tmaydi — sotuvlar
+`staff_not_signed_in` bilan rad etiladi, to'lovlar `staff_unverified` bo'lib yoziladi).
+- Egasi yoki filial menejeri: hamkor paneli → Qurilmalar → «Navbat faylini yuklash» (`devices.manage` huquqi; kassa
+  PIN sessiyasidan emas). Menejer faqat o'z filiali kassasining faylini yuklay oladi.
+- Ega yuklay olmasa — RIZQIM qo'llab-quvvatlash: boshqaruv markazi → POS → Qurilmalar → «Navbat faylini import
+  qilish» (`stores.manage`, qayta tasdiq va sabab yoziladi). Har qanday do'kon kassasi uchun ishlaydi.
+- Ekranlar tayyor bo'lmaguncha (M5 S4-c) yo'lning o'zi: `POST /api/v1/owner/pos/sync/import` (egasining panel tokeni,
+  `multipart/form-data`, maydon `file`) yoki `POST /api/v1/admin/pos/sync-import` (qo'shimcha `reason`).
+- Fayl 8 MB gacha (nginx 16 MB gacha o'tkazadi).
+
+**3. Natijani o'qing.**
+- «Fayl o'qildi: N ta amal yozildi, M tasi avval kelgan.» — tayyor. Faylni ikkinchi marta yuklash zararsiz: hammasi
+  «avval kelgan» bo'lib qaytadi.
+- «... ta amal qoldi: shu faylni yana bir marta yuklang.» (`complete: false`) — bitta so'rov ~20 soniya ishlaydi yoki
+  kassaning o'zi aynan shu paytda yuborayotgan edi. **Shu faylni** yana yuklang, toki qoldiq 0 bo'lguncha.
+- Rad etilgan va farq bilan qabul qilingan amallar (masalan imzosi buzuq, kassa uzilganidan keyin yozilgan —
+  `device_revoked`, 12 oydan eski — `operation_too_old`) odatdagi «Sinxronlash xatolari»da turadi: menejer ularni har
+  doimgidek hal qiladi. «O'tkazib yuborilgan qatorlar» (`skipped`) — o'qib bo'lmaydigan qatorlar, kassaning avvalgi
+  ulanishi bo'lmagan qurilmaga (ishlab turgan kassa, boshqa filial) yozilgan qatorlar (`device_unknown`) yoki avvalgi
+  ulanish kaliti bilan imzolanmagan qatorlar (`signature_invalid`); ular uchun hech narsa yozilmagan.
+- Importdan keyin kassaning navbat hisoboti kamayadi: kassa smenasini yopish mumkin.
+
+**Butun fayl rad etilsa** (hech narsa yozilmaydi):
+
+| Sabab | Nima qilish kerak |
+|---|---|
+| `device_not_found` (404) | Fayl boshqa do'kon (yoki boshqa filial) kassasiniki. To'g'ri do'kon egasi yuklasin yoki boshqaruv markazidan |
+| `not_export_file` | Bu `.rzq` navbat fayli emas yoki u kesilgan (to'liq ko'chirilmagan). Faylni kassadan qaytadan oling |
+| `version_unsupported` | Fayl yangiroq kassa ilovasida yozilgan. Serverni yangilang yoki dasturchiga yozing |
+| `file_too_large` | 8 MB yoki 10 000 amaldan ko'p. Kassa kichikroq fayllarga bo'lib yozadi: ularni yuklang |
+| `not_a_till` | Fayldagi qurilma kassa emas (KDS, ekran). Dasturchiga yozing |
+| `key_unavailable` | Serverda kassaning kaliti yo'q: kassa uzilganiga 30 kundan oshgan (kalit avtomatik o'chiriladi) yoki kalit ikki marta almashtirilgan. Faylni tekshirib bo'lmaydi; dasturchiga yozing (amallarni qo'lda kiritish kerak bo'ladi) |
+| `file_mac_invalid` | Fayl o'zgartirilgan, to'liq emas yoki boshqa kassa kaliti bilan. Asl faylni kassadan qaytadan oling; muharrirda ochmang |
+
+**Bilib qo'ying.**
+- Uzilgan kassaning kaliti uzilgandan keyin **30 kun** saqlanadi (`pos:erase-sync-keys`, har kuni). Shu muddat ichida
+  uning fayli qabul qilinadi; keyin — `key_unavailable`.
+- Favqulodda o'chirgich `POS_SYNC_SIGNING=false` kassalarda «Navbatni faylga saqlash»ni yashiradi (`offline.export:
+  false`), lekin allaqachon yozilgan fayllarni yuklash ishlaydi.
+- Har yuklash auditda: do'kon jurnalida `pos.sync_imported` (kim, qaysi kassa, sonlar, birinchi va oxirgi `seq`;
+  so'rov xato bilan uzilsa ham — shu paytgacha qilingani bilan), boshqaruv markazidan bo'lsa qo'shimcha
+  `admin.pos.sync_imported` (sabab bilan). Rad etilgan urinish (`device_not_found`, `not_a_till`, `key_unavailable`,
+  `file_mac_invalid`) — urinish qilgan do'kon jurnalida `pos.sync_import_refused` (sabab va fayldagi kassa uuid).
+  Bir xil sabab bilan ko'p rad etish — kimdir begona yoki o'zgartirilgan fayllarni sinayapti: tekshiring. Kalit va
+  amallar mazmuni auditda yo'q.
+- Import kassaning «oxirgi xabari» hisoblanmaydi: jim kassa monitoringi (`sync_reported_at`) importdan keyin ham
+  kassani jim deb ko'radi — bu to'g'ri, kassaning o'zi hali xabar bermagan.
+- Faylni faqat **qaytib sinxronlamaydigan** kassa uchun yuklang (uzilgan, almashtirilgan, qayta o'rnatiladigan). Ishlab
+  turgan kassa keyin o'zi sinxronlasa, ikki marta hech narsa yozilmaydi (`op_id`), lekin import raqamlarni qayta
+  bergan bo'lsa (`renumbered_from`) kassa o'z navbatini qayta raqamlaydi va egaga bir marta yolg'on «kassa navbatidan
+  amal yo'qolgan» (`chain_gap`) xabari kelishi mumkin. Amallar yo'qolmagan: menejer «Sinxronlash xatolari»ni ko'radi.
+- Kassa navbatining **ko'zgu nusxasi** (mirror) kassa kompyuterida ochiq papkada turadi: Windows — `Hujjatlar\RIZQIM\<kassa
+  uuid>\`, Android — ilovaning tashqi fayllar papkasi (`Android/data/.../files/RIZQIM/<uuid>`). Unda buyurtmalar, summalar
+  va xodim raqamlari bor (kalit yo'q, qatorlar imzolangan: o'zgartirilsa server sezadi). Kim o'qiy olishini biling:
+  Android 9 va undan eski qurilmalarda bu papkani boshqa ilovalar ham o'qiy oladi; Windows'da «Hujjatlar» OneDrive
+  bilan sinxronlansa nusxa bulutga ham ketadi. Kassa kompyuterida OneDrive «Hujjatlar» zaxirasini o'chiring yoki bu
+  papkani istisno qiling, kassa kompyuteriga begonalarni qo'ymang, eski Android kassalarga boshqa ilova o'rnatmang.
+- Kassa umuman ishga tushmasa (disk buzilgan), fayl yozib bo'lmaydi: imzo kaliti shu kassaning himoyalangan
+  xotirasida. Bu holat hozircha dasturchi orqali (M5 S4 ochiq masalasi).
+
+## 26. POS ilovalarini chiqarish (M5 S5)
+
+Kassa, Ofitsiant, Oshxona ekrani va Mijoz ekrani ilovalarining yangi versiyasi do'konsiz, pos.rizqim.uz orqali tarqatiladi.
+Kassalar yangilanish xabarini serverdan oladi (reyestrdagi qator bo'yicha), shuning uchun fayl **va** reyestr qatori ikkalasi
+bo'lishi kerak. Hech qanday xabar savdoni to'xtatmaydi.
+
+**Bir martalik tayyorgarlik** (kassalar o'rnatilishidan oldin, keyinga qoldirib bo'lmaydi):
+
+1. Android imzo kalitini yarating va xavfsiz joyda saqlang (parol menejeri, ikki nusxa): `keytool -genkeypair -v -keystore release.keystore -alias rizqim -keyalg RSA -keysize 4096 -validity 10000`. **Kalit yo'qolsa yoki o'zgarsa, o'rnatilgan kassalarni joyida yangilab bo'lmaydi** (ularni o'chirib qayta o'rnatish kerak, ma'lumot yo'qoladi). Debug kalit bilan chiqarilgan fayl ham yangilanmaydi.
+2. GitHub repository secrets: `ANDROID_KEYSTORE_BASE64` (`base64 -w0 release.keystore`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Ular bo'lmasa Android qadami «imzo kaliti hali yo'q» deb to'xtaydi va hech narsa chiqarilmaydi.
+3. Serverda `.env` ga `POS_SITE_PORT` (standart 8090) va kerak bo'lsa `POS_FILES_DIR` (standart `./pos-files`) yozing, `docker compose up -d --build pos-site`. Tashqi TLS proksi `pos.rizqim.uz` ni shu portga yo'naltiradi (boshqa saytlar kabi). Sahifa `https://pos.rizqim.uz/` da ochilishini tekshiring.
+
+**Har yangi versiya:**
+
+1. **Versiyani ko'taring.** Chiqariladigan ilovaning `pos/apps/<ilova>/pubspec.yaml` dagi `version:` (masalan `1.4.0+7`; build raqami har safar oshadi) va shu ilovaning `lib/src/app_config.dart` dagi `version`/`build` bir xil bo'lsin (`scripts/check-app-versions.sh` tekshiradi). O'zgarishni main ga qo'shing.
+2. **Tag qo'ying.** `git tag pos-v1.4.0 && git push origin pos-v1.4.0`. Har ilovaning versiyasi o'z pubspec'idan olinadi; tag faqat ishni boshlaydi va GitHub release nomi bo'ladi.
+3. **Ishning tugashini kuting** (Actions > «Release POS apps»; taxminan 30–60 daqiqa). Android uchun to'rt ilova, Windows uchun to'rt ilova va oxirida «GitHub release» qadami. Qizil bo'lsa: «imzo kaliti hali yo'q» — yuqoridagi 2-qadam; boshqa xato bo'lsa jurnalni o'qing, tuzatib yangi tag qo'ying (eski tagni o'chirmang va ustidan yozmang).
+4. **Fayllarni oling va tekshiring.** GitHub release'dan hamma faylni yuklab oling. Har fayl yonida `.sha256` bor: `sha256sum -c fayl.sha256`.
+5. **pos.rizqim.uz ga ko'chiring.** Serverda `POS_FILES_DIR` ichiga `<ilova>/<platforma>/` papkalar bo'yicha: `cashier/android/`, `cashier/windows/`, `waiter/...`, `kds/...`, `customer_display/...` (ilova nomlari shu to'rtta, platforma `android` yoki `windows`). Papkada `rizqim-<ilova>-<versiya>+<build>-arm64-v8a.apk` (va `-armeabi-v7a.apk`) yoki `...-windows-x64.zip` bo'ladi. Eski fayllarni o'chirmang: kerak bo'lsa orqaga qaytarish mumkin. Fayl ochilishini tekshiring: `https://pos.rizqim.uz/files/cashier/android/<fayl>`.
+6. **Reyestrga qator qo'shing.** Boshqaruv markazi > POS va obunalar > **Versiyalar** > «Versiya qo'shish»: ilova, platforma, versiya, build, fayl manzili (`https://pos.rizqim.uz/files/...`), SHA-256 (`.sha256` fayldan), hajmi baytda (`stat -c %s fayl`), izoh (nima o'zgardi, qisqa). Sabab yozing va 2FA kodini tasdiqlang. Har ilova va platforma uchun alohida qator. Android uchun reyestrga asosiy `arm64-v8a` faylni yozing; 32-bitli eski kassalar (`armeabi-v7a`) uchun fayl o'sha papkada turadi, havolasini qo'lda bering. Qator qo'shilishi bilan sahifada ko'rinadi va kassalarda «yangi versiya bor» xabari chiqadi (kuniga bir marta yopiladigan xabar).
+7. **Tekshiring.** https://pos.rizqim.uz da yangi versiya ko'rinadi; Boshqaruv markazi > Qurilmalar da «Eskirgan» soni o'zgarganini ko'ring.
+
+**Minimum qachon qo'yiladi.** Oddiy yangilanishda qo'ymang: kassalar faqat xabar oladi. «Minimal versiya» (qatorni tahrirlab yoki yaratishda yoqing) faqat eski versiya haqiqiy muammo bo'lganda: xavfsizlik yoki pul xatosi, server bilan mos kelmaslik. Minimum qo'yilsa:
+
+- undan eski versiyadagi kassalarda qizil, yopilmaydigan xabar chiqadi (savdo davom etadi, «Davom etish» doim ishlaydi) va yangi kassani ulash 426 `app_outdated` bilan to'xtaydi;
+- «Qachondan» maydoni bo'sh bo'lsa 14 kun beriladi; shundan keyin ega Telegram'da xabar oladi (qaysi kassalar eskirgan). Shoshilinch bo'lsa sanani qisqartiring, lekin kassa egalariga avval xabar bering;
+- kassa hech qachon to'xtatilmaydi, ya'ni minimum «majburlash» emas, faqat qat'iy eslatma.
+
+**Versiyani qaytarib olish.** Muammoli versiyani reyestrda «Olib tashlash» (sabab bilan): u sahifadan va xabardan chiqadi, avvalgi versiya yana «eng yangi» bo'ladi; o'rnatilgan kassalar ishlashda davom etadi. «O'chirish» faqat xato qo'shilgan qator uchun. Olib tashlangan minimum o'z kuchini yo'qotadi.
+
+**Cheklovlar.** Windows hozircha o'rnatuvchisiz zip: papkani yoyib .exe faylini ishga tushiring (`cashier.exe`, `waiter.exe`, `kds.exe`, `customer_display.exe`), `%APPDATA%` va `Documents\RIZQIM` (kassaning ulanishi va navbati) ga tegmang. Zip eski papka ustiga yoyiladi. O'rnatuvchi (Inno Setup) keyingi qadam.
+
+## 27. rizqim.uz landing (P)
+
+Landing va "Hamkor bo'lish" sahifasi: statik sayt `infra/landing/` (nginx, build qadamisiz), compose xizmati `landing`. Sahifalar: `/`, `/hamkor`, `/maxfiylik`, `/shartlar`, 404.
+
+1. Serverda `.env` ga `LANDING_PORT` (standart 8091), `docker compose up -d --build landing`. Tashqi TLS proksi `rizqim.uz` (va `www`) ni shu portga yo'naltiradi. Tekshiring: `https://rizqim.uz/`, `https://rizqim.uz/hamkor`.
+2. Forma `POST /api/v1/store-applications` va `GET /api/v1/locations` ni bir xil origin orqali yuboradi: `landing` ichidagi nginx faqat shu ikki yo'lni `backend` ga uzatadi (boshqa `/api/` yopiq). IP bo'yicha limit (429) ishlashi uchun tashqi proksi `X-Forwarded-For` ni uzatsin.
+3. **Egasi beradigan qiymatlar** (telefon, Telegram, manzil, bot havolasi, ijtimoiy tarmoqlar, FAQ javoblari, tariflar) hammasi bitta faylda: `infra/landing/site/site.config.js`. Matnlar: `site/i18n/uz.js` va `ru.js`. FAQ javobi `null` bo'lsa "Tez orada" ko'rinadi; tariflar `null` bo'lsa blok yashirin. Fayl o'zgargach `docker compose up -d --build landing`. Maxfiylik siyosati va foydalanish shartlari yakuniy matn (versiya 1.0, 23.11.2026; huquqiy asoslar: [legal/README.md](legal/README.md)); kompaniya rekvizitlari `site.config.js` dagi `legal.*` dan olinadi, bo'sh bo'lsa "[egasi kiritadi]" ko'rinadi.
+4. Tekshiruv: `node infra/landing/tests/check.mjs` (bog'liqliksiz; `--sync` o'zbekcha matnni `uz.js` dan HTML ga yozadi), brauzer testi `node infra/landing/tests/smoke.mjs` (partner/web dagi Playwright'dan foydalanadi), mahalliy ko'rish `node infra/landing/tests/serve.mjs`.
+5. Logo: `site/img/logo.svg`, `logo-light.svg`, `logo-mark.svg`, `favicon.svg` vaqtincha (konsept asosida); dizayner SVG'si bilan shu fayllar almashtiriladi.
+6. **HSTS va TLS.** `landing` ichidagi nginx oddiy HTTP (root bo'lmagan `nginx-unprivileged`, port 8080) beradi; `Strict-Transport-Security` sarlavhasini tashqi TLS proksi qo'shadi (`rizqim.uz` va `www`), landing konfigida HSTS yo'q. Maxfiylik va shartlar sahifalari indekslanadi va `sitemap.xml` da bor. Aloqa maydonlari (`phone`, `telegramHandle`, `social.*`, `address`) bo'sh yuboriladi: egasi to'ldirmaguncha sahifada ko'rinmaydi.
+
+## 28. SMS: sms.onlinegroup.uz (P)
+
+Kirish kodlari (hamkor paneli, xodim va kassa telefon orqali kirishi, Mini App'da raqamni tasdiqlash) va boshqa SMS'lar `sms_driver` bo'yicha ketadi: `log` (standart — hech narsa yuborilmaydi, kod faqat server jurnalida), `eskiz` yoki `onlinegroup` (egasining gateway'i). Hujjat: https://sms.onlinegroup.uz/docs.
+
+**Yoqish (egasi):**
+
+1. sms.onlinegroup.uz kabinetida chap menyu → **Ilovalar** → yangi ilova (masalan `RIZQIM`), ruxsati **`sms:send`** (`otp:send` kerak emas). Kalit (`sk_...`) faqat bir marta ko'rsatiladi — darhol nusxalang. Webhook manzilini hozircha bermang.
+2. Boshqaruv markazi → Tizim → Tizim sozlamalari → Sozlamalar → SMS: **«Onlinegroup API kaliti»** → «Almashtirish», kalitni qo'ying, sabab yozing, 2FA. Javobda va jurnalda faqat oxirgi 4 belgi.
+3. Shu yerda **«SMS yuborish usuli»** → «Onlinegroup (haqiqiy SMS)», sabab bilan saqlang. Kalit kiritilmagan bo'lsa 422 `onlinegroup_not_configured`. Ishlab turganda kalitni o'chirib bo'lmaydi (422 `in_use`) — avval «Log» ga qaytaring.
+4. Sinov: hamkor panelida telefon bilan kirish → o'z raqamingizga «RIZQIM tasdiqlash kodi: NNNNNN» kelishi kerak. Kabinetdagi «Xabarlar» sahifasida xabar holati (`queued` → `sent` → `delivered`) ko'rinadi. Kelmasa: `error_code` (`BLOCKED_NOT_ALLOWED` — gateway serverida raqam ruxsat ro'yxatida yo'q; `TTL_EXPIRED` — 5 daqiqada bo'sh SIM topilmadi), server jurnalida `Onlinegroup SMS` qatorlari (raqam yashirilgan, kod va kalit yozilmaydi).
+
+**Qanday ishlaydi.** Kodni o'zimiz yaratamiz va tekshiramiz (`PhoneOtpService`: hash, 5 daqiqa, urinish va kunlik limitlar, `otp-send`/`otp-verify` throttle, audit — avvalgidek); gateway'ga faqat `POST /v1/sms` (`X-API-Key`, `kind: transactional`, kod uchun `ttl_seconds: 300`, raqam `+998XXXXXXXXX`). Har yuborishda bitta `Idempotency-Key`: javob kelmasa yoki 5xx bo'lsa shu kalit bilan yana 2 marta uriniladi, gateway ikkinchi SMS yaratmaydi. 401/403/422/429 qayta urinilmaydi. Redirect kuzatilmaydi, timeout 10 s (ulanish 5 s). Kalitni `.env` da `ONLINEGROUP_API_KEY` bilan ham berish mumkin (boshqaruv markazidagisi ustun); manzil `ONLINEGROUP_SMS_BASE_URL` (standart `https://sms.onlinegroup.uz`).
+
+**Maxfiy kalitlar shifrlangan (review 17).** `onlinegroup_api_key` va `eskiz_password` `settings` jadvalida `APP_KEY` bilan shifrlangan holda saqlanadi (`Crypt::encryptString`); keshda (Redis) ham faqat shifrlangan matn turadi, `.env` dagi qiymat keshlanmaydi. Mavjud ochiq qiymatlarni `2026_12_06_100000_encrypt_secret_settings` migratsiyasi shifrlaydi (qayta ishga tushirish xavfsiz: shifrlangani qayta shifrlanmaydi; `migrate:rollback` ochiq matnga qaytaradi). **`APP_KEY` almashtirilsa** eski kalitni `APP_PREVIOUS_KEYS` ga qo'ying, aks holda kalitlar o'qilmaydi («sozlanmagan» deb hisoblanadi va `sms_failures` ogohlantirishi chiqadi) — kalitni boshqaruv markazida qayta kiriting.
+
+**Ogohlantirish `sms_failures` (review 17).** Har yuborilmagan SMS keshda sanaladi (sabab bo'yicha, daqiqalik), Monitoring → Qoidalar → «SMS yuborilmayapti» (standart: 15 daqiqa oynasi, chegara 3) navbatchi guruhiga (yoki superadmin chatiga) yozadi:
+- `config` (kritik, 1 tadan): API kalit yo'q, gateway kalitni rad etdi (401/403 — kalit bekor qilingan yoki `sms:send` ruxsati yo'q), manzil https emas, noma'lum `sms_driver`. Bu holatlar Sentry'ga ham yuboriladi (`SmsGatewayException`, kalitsiz). Barcha kirish kodlari to'xtaydi — darhol kalitni tekshiring;
+- `disabled` (kritik): `local`/`testing` dan boshqa muhitda (production, staging ham) `sms_driver = log` — hech kimga SMS ketmaydi (staging'da ataylab `log` bo'lsa, u yerda bu qoidani o'chirib qo'ying). Jurnalga faqat yashirilgan raqam yoziladi (kod va matn yo'q); to'liq satr faqat `local`/`testing` da;
+- `delivery` (diqqat, chegaradan): gateway limiti (429), 422, javob yo'q / 5xx (3 urinishdan keyin), gateway xabari bo'lmagan javob (muvaffaqiyat faqat 200/201 + `id` + ma'lum holat).
+Oyna davomida xato bo'lmasa ogohlantirish o'zi yopiladi.
+
+**Limitlar (review 17).** `otp-send` throttle'ida raqam va foydalanuvchi limitlaridan tashqari butun platforma uchun umumiy chegara: daqiqasiga `SMS_OTP_GLOBAL_PER_MINUTE` (standart 40; gateway kalit bo'yicha daqiqasiga 60 so'rov oladi) va kuniga `SMS_OTP_GLOBAL_PER_DAY` (standart 1000; SIM paketlari oylik). Oshsa 429 «Juda ko'p urinish...». Gateway'ning o'z 429 javobi ham foydalanuvchiga xuddi shunday 429 bo'lib qaytadi (avval 500 edi). Diqqat: umumiy chegarani bir kishi to'ldirib, boshqalarning kirishini bir daqiqaga to'xtatishi mumkin — hujum paytida `delivery`/429 ko'paysa chegarani vaqtincha oshiring yoki manzillarni bloklang.
+
+**Navbat muddati.** Kod `ttl_seconds: 300` bilan ketadi (kod 5 daqiqa yashaydi); boshqa SMS (bron tasdig'i, Telegram havolasi) `ONLINEGROUP_SMS_MESSAGE_TTL` (standart 3600 s) gacha navbatda kutadi.
+
+**Xavfsizlik.** `+` bilan yozilgan raqam faqat `+998...` bo'lsa qabul qilinadi (chet el raqami o'zbek raqamiga aylantirilmaydi). `ONLINEGROUP_SMS_BASE_URL` https bo'lishi shart (oddiy http faqat `local`/`testing` da `localhost`/`127.0.0.1` ga). Sentry filtri «kodi: 123456» kabi o'zbekcha shakllarni va `sk_...` kalitlarni, audit filtri `sk_...` kalitlarni yashiradi.
+
+**Ma'lum cheklov.** Bitta yuborish ichidagi qayta urinishlar bir `Idempotency-Key` bilan ketadi; lekin chaqiruvchining o'zi qayta yuborsa (bron ishi qayta urinsa, foydalanuvchi kodni qayta so'rasa) bu yangi xabar, yangi kalit — gateway olib, javobi yo'qolgan xabar bo'lsa SMS ikki marta kelishi mumkin.
+
+**Narx.** Matnda faqat oddiy `'` (U+0027) va lotin harflari: tipografik apostrof (`ʻ`, `’`) yoki kirill matnni UCS-2 ga o'tkazadi va segmentni 160 dan 70 belgiga tushiradi. Kod matni 30 belgi — bitta segment.
+
+**Hali yo'q.** Yetkazilganlik webhook'i (`X-Signature` HMAC-SHA256) — keyingi qadam; hozir holat faqat kabinetda.
+
+## 29. Payme kaliti dayjesti va to'lovning merchant hisobi (2026_12_09 migratsiyalari)
+
+To'rt migratsiya (security review F5/F6, uchinchi review M1/L1/L3 va to'rtinchi review):
+
+| Migratsiya | Nima qiladi | Qulf va vaqt |
+|---|---|---|
+| `2026_12_09_100000_add_payme_key_digest_to_stores_table` | `stores.payme_key_digest` — do'konning o'z Payme kassa kalitining HMAC'i (kalitning o'zi emas), indeks orqali Payme so'rovi qaysi do'konniki ekanini topish uchun | ustun: faqat metama'lumot, ACCESS EXCLUSIVE ≤ 0,5 s kutadi; indeks `CONCURRENTLY` (yozish to'xtamaydi); to'ldirish: **har bir** do'kon qatori qayta hisoblanadi (idempotent), to'g'ri bo'lganlari yozilmaydi, qolgani bitta qatorli `UPDATE` (faqat shu do'kon qatoriga qator qulfi, jadval qulfi yo'q), band qatorni ≤ 5 s kutadi. Vaqt: do'konlar soniga chiziqli (har do'konga shifrni ochish + bitta yozuv, millisekundlar); pilotda soniyalar |
+| `2026_12_09_100100_scope_payment_transaction_ids_by_merchant_account` | `payments.merchant_scope` (`platform` yoki `store:<id>`), triggerlar, eski to'lovlarni to'ldirish, `(provider, provider_transaction_id, merchant_scope)` unikal indeksi, eski `(provider, provider_transaction_id)` cheklovi olib tashlanadi | ustun va triggerlar: qisqa qulf (≤ min(0,5 s, deadlock_timeout/2)); to'ldirish 20 000 talik bo'laklarda, band qatorlar o'tkazib yuborilib keyin bittadan (≤ 5 s); `VALIDATE` yozishni to'xtatmaydi; indeks `CONCURRENTLY`; eski cheklovni olib tashlash qisqa ACCESS EXCLUSIVE. Vaqt `payments` hajmiga chiziqli, `payments.store_id` migratsiyasiga (DEPLOY.md, 7-bo'lim: ~30 s / 1 mln) yaqin deb kutiladi, alohida o'lchanmagan |
+| `2026_12_09_100200_inline_payments_parent_store_lookup` | `payments_store_id()` trigger funksiyasi buyurtma do'konini o'zi o'qiydi (SECURITY DEFINER); chaqirib bo'ladigan `payments_parent_store()` o'chiriladi (L1: har qanday rol istalgan buyurtmaning do'konini o'qiy olardi) | jadval qulfi yo'q |
+| `2026_12_09_100300_add_payme_statement_index_to_payments` | to'rtinchi review: qisman indeks `payments_payme_statement_index` (`merchant_scope`, Payme `time`) `WHERE provider = 'payme' AND provider_transaction_id IS NOT NULL` — `GetStatement` endi barcha Payme to'lovlarini o'qimaydi (unikal indeks tartibi o'zgargach uning indeks yo'li qolmagan edi) | `CONCURRENTLY` (yozish to'xtamaydi); vaqt Payme to'lovlari soniga chiziqli |
+
+Hammasi migratsiya paytida ishlaydi (backend so'rovlarga javob bermaydi, kassalar oflayn navbatga yozadi), keshga/Redis'ga tegmaydi, qayta ishga tushirish xavfsiz (to'xtagan joyidan davom etadi).
+
+**Dayjest — faqat indeks yordamchisi.** Payme so'rovi hech qachon dayjest bilan tasdiqlanmaydi: topilgan har do'konning kaliti ochilib, doimiy vaqtda solishtiriladi. Dayjest eskirgan bo'lsa ham to'lov yo'qolmaydi: `CheckPerformTransaction`/`CreateTransaction` buyurtma kaliti bilan tasdiqlanadi va o'sha do'kon so'rovga qo'shiladi; tranzaksiya id'si bo'yicha usullar (`Perform`/`Cancel`/`Check`/`SetFiscalData`) shu id'ni saqlagan do'konlarni (ko'pi bilan 8 ta, indeks orqali) kalit bilan tekshiradi; shunday topilgan do'konning dayjesti o'sha zahoti tuzatiladi (logda «stores.payme_key_digest was stale and has been repaired»). Faqat `GetStatement` (na hisob, na id) eskirgan dayjestli do'kon uchun tuzatilguncha `-32504` oladi — Payme uni keyin qayta so'raydi, pul harakati yo'q. Sozlamasi ochilmaydigan do'kon (APP_KEY almashib, eskisi `APP_PREVIOUS_KEYS` da yo'q) dayjesti NULL qoladi (`none` emas): har so'rovda tekshiriladi va keyingi ishga tushishda qayta urinadi.
+
+**`php artisan payments:payme-digests`.** Hamma do'kon dayjestini kalitdan qayta hisoblaydi (idempotent; to'g'rilariga yozmaydi). Backend entrypoint uni har deploy'da `migrate` dan keyin o'zi ishga tushiradi; qo'lda: `docker compose exec -u www-data backend php artisan payments:payme-digests`. Chiqish kodi 1 va «yozilmadi: N» — N ta do'konning sozlamasini o'qib bo'lmadi yoki qatori band edi: logdagi `store_id` larni tekshiring (kalitni egasi qayta kiritadi yoki `APP_PREVIOUS_KEYS`), so'ng qayta ishga tushiring.
+
+**Koddan orqaga qaytish (faqat kod, baza o'zgarmaydi).** Bu migratsiyalar eski kod bilan ishlaydi: eski kod `merchant_scope` ni bilmaydi — trigger uni o'zi yozadi. Lekin:
+- eski release'da `Store` modelida `payme_key_digest` yashirilmagan, shuning uchun do'kon JSON javoblarida (`payme_key_digest`) ko'rinadi. Bu kalitning HMAC'i (qat'iy yorliq bilan), kalitning o'zi emas va undan kalitni tiklab bo'lmaydi; eski kodga tegmasdan uni yashirib bo'lmaydi (ustun huquqini olib qo'ysak yangi kod ham o'qiy olmaydi);
+- eski kod tranzaksiya id'sini hisobsiz qidiradi: bitta id ikki hisobda yozilgan bo'lsa birinchisini oladi (javobi «boshqa buyurtmaniki» bo'ladi, ikkinchi to'lov yaratilmaydi);
+- eski kod kalit o'zgarganda dayjestni yangilamaydi. **Yangi kod qayta joylangach dayjestlarni qayta hisoblang**: entrypoint buni o'zi qiladi; deploy'siz qayta ishga tushirilgan bo'lsa yuqoridagi buyruqni qo'lda bajaring.
+
+**`down()` ni yangi kod ishlab turganda bajarmang.** `100100` ning `down()` i `payments.merchant_scope` ni o'chiradi — yangi kod har to'lovga uni yozadi, to'lov yozuvlari xato bilan yiqiladi; bitta id ikki hisobda bo'lsa `down()` o'zi rad etadi (qaysi birini o'chirish — pul haqidagi qaror). `100000` ning `down()` i `stores.payme_key_digest` ni o'chiradi — yangi kodda har do'kon saqlash va do'konning o'z Payme kaliti bilan kelgan har so'rov yiqiladi. `100200` ning `down()` i xavfsiz, lekin L1 teshigini (`payments_parent_store()`) qaytaradi. Kerak bo'lsa avval kodni qaytaring, keyin (eski kod ishlayotganda) `migrate:rollback` qiling — DEPLOY.md, 7-bo'lim.
+
+**Platforma kalitini o'z kaliti sifatida saqlagan do'kon.** Bu noto'g'ri sozlama: do'kon mijozlarining puli platforma kassasiga tushadi. Egasining 1-qaroridan beri kod uni saqlash paytida rad etadi (422 `platform_credential`, 30-bo'lim); undan oldin saqlanganlari o'zgartirilmaydi. Platforma kaliti bilan kelgan so'rov hech qachon shu do'konning POS QR'iga yo'naltirilmaydi (L2), va to'rtinchi review'dan beri shu do'kon QR'iga oid har bir Payme so'rovi (`CheckPerformTransaction`, `pos_qr_` hisobli `CreateTransaction` ham) darhol `-32504` oladi: QR hech qachon id ushlab qolmaydi (aks holda uning `Perform`/`Cancel` i QR'ga yetmasdi va QR 12 soat kutib qolardi). Bunday do'kon kassada Payme QR'ini ishlata olmaydi — o'z kalitini kiritishi kerak. Topish uchun: `payments:own-credentials-check` (30-bo'lim; Payme kalitidan tashqari hamma kalitlarni ham ko'radi), yoki platforma kalitining dayjestini oling — `docker compose exec -u www-data backend php artisan tinker --execute='echo App\Services\Payment\PaymeCashbox::digest(App\Models\PaymentProvider::platformCredential("payme", "secret_key"));'` — va `SELECT id, name FROM stores WHERE payme_key_digest = '<dayjest>';`.
+
+**Dasturchi bazalari.** Shu branch'dagi `2026_12_09_100000` / `100100` migratsiyalarining oldingi versiyalarini ishga tushirgan dasturchi bazasini `php artisan migrate:fresh` bilan qayta yarating: o'sha versiyalar `main` ga hech qachon tushmagan va `migrate` ularni qayta bajarmaydi (production'ga tegishli emas).
+
+**Vaqt farqi (qabul qilingan).** Mavjud tranzaksiya id'sini ko'rsatgan noto'g'ri kalitli so'rov noma'lum id'li so'rovdan biroz uzoqroq javob oladi (id'ni saqlagan ko'pi bilan 8 ta do'kon kaliti ochilib solishtiriladi). Bu faqat id mavjudligini taxmin qilishga imkon beradi, hech narsani tasdiqlamaydi; Payme id'lari tasodifiy — qabul qilingan.
+
+## 30. Platforma kalitlari do'kon kaliti sifatida (egasining 1-qarori) va Paylov kabinet qaytarishi (2-qarori)
+
+**Rad etish.** Do'kon o'z hisobi uchun RIZQIM platformasining shu to'lov tizimidagi kalitini (Tizim → To'lov tizimlari'dagi qiymat, bo'lmasa `.env`) saqlay olmaydi: Payme `merchant_id`/`secret_key`, Click `service_id`/`merchant_id`/`secret_key`, Paylov `merchant_id`/`consumer_key`/`consumer_secret`/`password`/`callback_password`, Uzum va Paynet `merchant_id`/`secret_key`. Saqlash 422 `platform_credential` oladi (maydon nomi bilan; qiymat javobda ham, logda ham yo'q). Har rad etish `warning` logiga yoziladi — faqat `store_id` va maydon nomlari.
+
+**Past entropiyali loginlar tekshirilmaydi.** Paylov `username` va `callback_login`, Click `merchant_user_id` platformanikiga teng bo'lsa ham yolg'iz o'zi rad etish sababi emas: aks holda rad etish javobi (qaysi maydon) do'kon egasiga platformaning ochiq bo'lmagan, taxmin qilsa bo'ladigan qiymatini sinab ko'rish imkonini berardi. Ular `payments:own-credentials-check` da ham chiqmaydi.
+
+**Rad etishlar chegarasi.** Bitta do'kon 24 soatda ko'pi bilan 5 marta `platform_credential` oladi; keyin oyna o'tguncha **kalitni o'zgartiradigan** har saqlash 429 `platform_credential_limited` (`data.retry_after` — soniya, `Retry-After` sarlavhasi) oladi, hatto to'g'ri kalit bilan ham. Kalitga tegmaydigan saqlash (switch, yetkazish narxi, bo'sh yoki yulduzchali maxfiy maydon) cheklanmaydi. Hisoblagich keshda (Laravel `RateLimiter`, `platform-credential-refusals:<do'kon id>`; production'da Redis), yangi jadval yo'q. Egasi haqiqatan o'z kalitini kiritolmay qolsa va kutib bo'lmasa: `docker compose exec -u www-data backend php artisan tinker --execute='Illuminate\Support\Facades\RateLimiter::clear("platform-credential-refusals:<id>");'`.
+
+**Platformaning Paylov paroli va webhook paroli uzun tasodifiy bo'lishi shart.** Paylov `password` va `callback_password` (Tizim → To'lov tizimlari yoki `.env`: `PAYLOV_PASSWORD`, `PAYLOV_CALLBACK_PASSWORD`) — kamida 32 belgili tasodifiy qiymat (masalan `openssl rand -base64 32`). Rad etish chegarasi taxminlarni sekinlashtiradi, lekin qisqa yoki so'zli parolni himoya qilmaydi; login (`username`, `callback_login`) maxfiy emas deb hisoblanadi.
+
+**Identifikatorlar kanonik solishtiriladi.** `merchant_id`, `service_id`, `terminal_id`, `consumer_key` ikkala tomonda ham har qanday Unicode bo'sh joy, nol kenglikdagi va boshqaruv belgilaridan tozalanib, katta-kichik harf farqisiz, faqat raqamli bo'lsa boshidagi nollarsiz solishtiriladi (platformaning id'si boshqa registrda, NBSP/ZWSP bilan yoki `0` bilan boshlab yozilsa ham — platformaniki). Maxfiy kalitlar aniq solishtiriladi (faqat boshi/oxiridagi bo'sh joy olib tashlanadi). Bundan tashqari `POST /owner/settings` yangi yuborilgan identifikatorda bo'sh joy, boshqaruv/ko'rinmas belgi yoki `& ; = ? # /` bo'lsa 422 (oddiy validatsiya xatosi, shu maydonda) qaytaradi — ular to'lov havolasiga to'g'ridan-to'g'ri qo'shiladi. Provayderga xos format (hex/UUID) talab qilinmaydi. Avval saqlangan va o'zgarmay qayta yuborilgan qiymat saqlashni to'xtatmaydi.
+
+**O'qib bo'lmaydigan provayder qatori.** `payment_providers.credentials` qatorini ochib bo'lmasa (APP_KEY `APP_PREVIOUS_KEYS` siz almashtirilgan; faol bo'lmagan Uzum qatori ham), tekshiruv uni bo'sh deb oladi va `.env` qiymatlarini ishlatadi, logga `warning` (faqat `provider` slug) yozadi — do'kon saqlashlari 500 bermaydi. Kalitlarni Tizim → To'lov tizimlari'da qayta kiriting. Qoida `Store` modelining `saving` hook'ida (`App\Services\Payment\PlatformCredentialGuard`), shuning uchun hamma yozish yo'llari qamrab olingan: `POST /owner/settings` (hamkor paneli), Boshqaruv markazidagi do'kon yaratish (`StoreProvisioner`, ariza qabul qilish — boshlang'ich sozlamada kalit yo'q), seeder'lar (`PosStackSeeder`, `E2EStackSeeder`), `tinker`/import — Eloquent orqali yozadigan har narsa. Admin do'konning kalitlarini o'zi kiritadigan vosita yo'q (faqat hisob turini o'zgartiradi). Faqat xom SQL (migratsiyalar) chetlab o'tadi.
+
+**Mavjud do'konlar.** Qoidadan oldin saqlangan qiymat o'zgartirilmaydi va boshqa saqlashlarni (egasi boshqa sozlamani o'zgartirsa, ledger yozuvi) to'xtatmaydi — faqat shu qiymatni qayta yuborish rad etiladi. Bunday do'konlarni ko'rish (faqat o'qiydi, hech narsa yozmaydi):
+
+```
+docker compose exec -u www-data backend php artisan payments:own-credentials-check
+```
+
+Chiqishda soni, har do'kon id'si va maydon nomlari (`payme.secret_key`...), qiymatlar hech qachon chiqmaydi. Chiqish kodi: **0** — hech narsa topilmadi; **1** — kamida bitta do'kon topildi; **2** — xato: biror do'kon sozlamasini yoki biror provayderning platforma kalitlari qatorini (`payment_providers`) o'qib bo'lmadi (`APP_KEY`/`APP_PREVIOUS_KEYS`; chiqishda «Xato: uzum to'lov tizimining platforma kalitlarini o'qib bo'lmadi (provider uzum credentials unreadable…)») — o'qib bo'lmagan provayder `.env` qiymatlari bilan tekshiriladi, topilgan do'konlar baribir ro'yxatda chiqadi. Xato ham, topilgan do'kon ham bo'lsa — 2. Platforma kaliti Tizim → To'lov tizimlari'da almashtirilgach ham ishga tushiring (yangi qiymat biror do'konnikiga teng bo'lib qolishi mumkin). Topilgan do'kon egasi hamkor panelida («Sozlamalar» → to'lov) o'z kabinetidagi kalitni kiritadi; shu paytgacha uning Payme QR'i ishlamaydi (29-bo'lim) va mijozlar puli platforma hisobiga tushadi — moliya jamoasi ularni qo'lda hisob-kitob qiladi.
+
+**Paylov kabinet qaytarishi.** O'z Paylov hisobiga yig'adigan do'konning yetkazilgan buyurtmasi uchun Paylov'dan kelgan va Paylov tasdiqlagan `transaction.cancel` (RIZQIM o'zi `payment/cancel` so'ramagan bo'lsa) endi darhol qaytarilmaydi: Payme'dagidek Bugun → «Diqqat talab qiladi» → «Ovqatxona kassasidan qaytarishlar» ga tushadi, komissiya menejer qaroriga qadar saqlanadi, buyurtma kartasida «Ovqatxona kassasidan qaytarish» bloki (ikki xodim tasdiqlaydi yoki bittasi rad etadi). Tasdiqlashdan oldin pul haqiqatan qaytganini do'konning Paylov biznes panelida emas, RIZQIM Paylov'dan o'qigan holat (`cancel`/`refunded`) allaqachon tasdiqlagan; menejer hal qiladigani — komissiya qaytadimi (admin kartasidagi matn ham shuni aytadi: tasdiqlash — komissiya bekor qilinadi, rad etish — saqlanadi; Payme matni o'zgarmagan). Tekshiruvga webhook aytgan summa (`reported_amount_tiyin`) va Paylov'dan o'qilgan summa (`paylov_amount_tiyin`) yoziladi; ulardan biri to'lov summasidan farq qilsa `amount_mismatch: true` va kartada ogohlantirish: «Qaytarilgan summa to'lov summasidan farq qiladi — tasdiqlashdan oldin tekshiring» (qisman kabinet qaytarishi bo'lishi mumkin). Tasdiqlash avvalgidek to'lovni to'liq qaytgan deb hisoblab komissiyani to'liq bekor qiladi — farq bo'lsa, menejer Paylov bilan aniqlashtirguncha tasdiqlamasin. Bekor qilish birinchi marta buyurtma yetkazilishidan oldin xabar qilingan bo'lsa (Paylov o'shanda javob bermagan, keyin `payments:paylov-reconcile` tasdiqlagan), tekshiruvda `reported_before_delivery: true` va kartada bir qator. Ma'lumotlar to'lovning `payload.store_refund_review` ida — migratsiya yo'q, kesh/Redis'ga tegilmaydi (faqat rad etishlar hisoblagichi keshda).
+
+
+## 31. Do'st taklifi bonusi faqat tasdiqlangan to'lov uchun (egasining 3-qarori) va ovqatxona o'z hisobidan qaytaradigan pul (4-qarori)
+
+Migratsiya yo'q, kesh/Redis'ga tegilmaydi: hamma narsa mavjud ustunlardan (`orders.payment_owner`, `payment_method`, `payment_status`, `payments.payload`, `store_transactions.type` — oddiy satr) o'qiladi va yoziladi.
+
+### 3-qaror: taklif bonusi
+
+**Qoida (bitta joyda: `App\Services\Auth\ReferralService::qualifiesForReferralBonus()`).** Taklif qilganga 5 000 ball
+do'stning **mos** yetkazilgan buyurtmasi uchun beriladi. Buyurtma mos, agar:
+
+1. summasi kamida **50 000** so'm (`ReferralService::MIN_ORDER`);
+2. to'lovini **platformaning o'zi tasdiqlagan** (`paymentVerifiedByPlatform`, jadval quyida);
+3. **egasining A qoidasi:** buyurtmaning yozilgan komissiyasi (`orders.commission_amount`, checkout'da olingan va
+   yetkazishda yechiladigan snapshot) bonusdan (`ReferralService::BONUS` = 5 000) **kam emas** — bonus platforma shu
+   buyurtmadan oladigan puldan oshmaydi. 50 000 × 10% = 5 000 — beriladi; 50 000 × 9% = 4 500 — yo'q; 100 000 × 5% —
+   beriladi; 0% kanal — hech qachon.
+
+Bundan tashqari, bonus berish paytida (qulflar ostida, `LedgerService::grantReferralReward`):
+
+4. mijozning bonusi hali turmagan bo'lishi kerak (hamma ovqatxonalar bo'yicha, qaytarib olinganlar ayirilgan —
+   `LedgerService::referralRewardedNet`; o'chirilgan (soft-delete) buyurtmalar ham hisobga olinadi);
+5. **egasining B qoidasi:** taklif qiluvchiga shu Toshkent oyida **berilgan** bonuslar (oylik hisobotdagi chegara bilan —
+   `MonthlyRevenueReport::monthBounds`) `ReferralService::MONTHLY_CAP_PER_REFERRER` (**10**) dan kam bo'lishi kerak.
+   Bu yalpi chegara (review L1): qaytarib olish faqat o'zi qaytargan bonus berilgan oydagi o'rinni bo'shatadi —
+   oktyabrdagi 10 bonusdan 3 tasi noyabrda qaytarib olinsa, noyabr baribir faqat 10 ta beradi (avval −3 dan
+   boshlanib 13 ta berardi); oktyabr ichida qaytarilgan oktyabr bonusi esa oktyabrda bitta o'rin bo'shatadi.
+
+**Kim taklif qiluvchi bo'la oladi (`ReferralService::validReferrerId`).** Har qanday mavjud foydalanuvchi, xodimlar ham
+(ular do'stlarini taklif qilishi mumkin) — faqat o'zi emas (bir xil telegram id) va **qabul qilinmagan xodim taklifi
+qatori emas** (`telegram_id` `temp_` bilan boshlanadi): u hech qayerga kira olmaydi, unga yozilgan bonusni ishlatib
+bo'lmaydi. Bunday `ref_<id>` havolasi `referred_by` ni o'rnatmaydi. Eski ma'lumotda shunday qatorni ko'rsatgan do'stlar
+qolishi mumkin — u qator birlashtirilganda o'chirilmaydi, nofaol qilinadi (§32 yonidagi keshbek qoidasi, quyida).
+
+**Mos bo'lmagan buyurtma taklifni «ishlatmaydi».** Tasdiqlanmagan to'lov, 50 000 dan kam summa, bonusdan kam komissiya,
+oylik chegara to'lgan — bularning hech biri bonus bermaydi va taklif kutishda qoladi: keyingi mos buyurtma (oylik
+chegara bo'lsa — keyingi oyda ham) bonus oladi. Taklif faqat **turgan bonus** bilan yopiladi. (Bu tarmoqdan oldin
+birinchi yetkazilgan buyurtma 50 000 dan kam bo'lsa ham taklif yopilardi — endi yopilmaydi; deploy oldidan hisob quyida.)
+
+| To'lov | Tasdiqlangan |
+|---|---|
+| Platformaning o'z merchant hisobiga onlayn (Click, Payme, Paylov, Uzum, Paynet — `payment_owner: PLATFORM`), `paid` | ha |
+| Ovqatxonaning o'z Paylov hisobiga, Paylov'dan o'qib tasdiqlangan (`payload.paylov.state: confirmed`, `refused` yo'q) | ha |
+| **Keshbek** | **yo'q** (keshbek faqat shu bonusdan keladi: hisobga olinsa zanjir — A → B → C, B C uchun olgan keshbek bilan to'laydi) |
+| Naqd | yo'q |
+| Ovqatxonaning o'z Click / Payme / Uzum / Paynet hisobiga | yo'q (ovqatxona o'z kalitini biladi va «to'landi» xabarini o'zi yuborishi mumkin) |
+
+**Konstantalar va ularni o'zgartirish.** Hammasi `App\Services\Auth\ReferralService` da (config/.env'da emas, ataylab):
+`BONUS = 5000`, `MIN_ORDER = 50000`, `MONTHLY_CAP_PER_REFERRER = 10`; A qoidasi — `commissionCoversBonus()`.
+O'zgartirish — shu qiymatni o'zgartirib, testlarni (`tests/Feature/Referral/ReferralRulesTest`,
+`ReferralConcurrencyTest`) yangilab deploy qilish; migratsiya kerak emas. `LedgerService::REFERRAL_REWARD` /
+`REFERRAL_MIN_ORDER` shulardan olinadi.
+
+**Qachon beriladi.** Yetkazilganda (`SettlementRecoveryService::book`, hisob-kitob bilan bir savepoint'da, qismlar catch-up'idan keyin; xato bo'lsa hisob-kitob
+kabi qayta uriniladi), yoki to'lov yetkazilgandan keyin tushsa — `MarkOrderAsPaid` da (Paylov: Paylov'dan o'qib
+tasdiqlangan paytda). Kechikkan to'lovda (review 3, review H1) to'lov holati va do'konga hisob-kitob **avval o'z
+tranzaksiyasida yoziladi va commit qilinadi**, bonus esa shundan keyin **alohida tranzaksiyada**
+(`SettlementRecoveryService::bookAfterPayment` → `book`): bonus xatosi (deadlock, lock timeout) to'lov holatini ham,
+hisob-kitobni ham bekor qila olmaydi — buyurtma `settlement_failed_at` bilan belgilanadi, superadminga xabar ketadi va
+`RetryFailedSettlementsJob` uni keyinroq bir marta beradi (provayder javob olgan to'lovni qayta yubormaydi, boshqa qayta
+urinish yo'q edi). Muvaffaqiyatli `book` avvalgi `settlement_failed_at` ni ham shu savepoint'da tozalaydi (review L5).
+
+**Yo'qolgan bonusni qidirish (egasining C qarori).** Jarayon ikki tranzaksiya orasida to'xtasa (to'lov va hisob-kitob
+commit qilingan, bonus tranzaksiyasi boshlanmagan), belgi ham yozilmaydi (`settlement_failed_at` ni faqat ishlab,
+yiqilgan yozuv yozadi) — `RetryFailedSettlementsJob` buyurtmani ko'rmaydi, provayder esa qayta yubormaydi. Shuning
+uchun `App\Jobs\SweepMissedReferralBonusesJob` **har soatda** (scheduler, navbatsiz; `withoutOverlapping`) shunday
+buyurtmalarga **faqat bonusni** beradi (`LedgerService::grantMissedReferralBonus`).
+
+- **Faqat shu bo'shliq (review M1).** Nomzod — to'lovi **yetkazilgandan keyin** tushgan buyurtma (`payments.paid_at`
+  `order_status_histories` dagi birinchi `delivered` qatorining `created_at` idan keyin; bunday qatori yo'q eski
+  buyurtma nomzod emas) va buyurtmaning o'z bonus yozuvi yo'q. Yetkazilishdan oldin to'langan buyurtmaning bonusi
+  yetkazilishda hal qilingan, rad etilgani ham (oylik chegara, mijozning bonusi allaqachon turgan): **rad etilgan buyurtma
+  hech narsa olmaydi, taklif KEYINGI buyurtma uchun ochiq qoladi** — qidiruv uni hech qachon bermaydi (masalan,
+  31 oktyabrda chegarada rad etilgan 11-buyurtma 1 noyabrdagi birinchi qidiruvda ham, oktyabr bonusi qaytarib olinib joy
+  bo'shaganda ham berilmaydi). Kechikkan to'lovning ikkinchi tranzaksiyasi ishlab rad etgan bo'lishi ham mumkin (u hech
+  narsa yozmaydi): shuning uchun qaror **to'lov paytidagi holat bo'yicha** ham tekshiriladi — o'sha paytgacha yozilgan
+  bonus va qaytarib olishlar bo'yicha mijozning bonusi turmagan bo'lishi va taklif qiluvchining to'lov oyidagi chegarasida
+  joy bo'lishi kerak (`referralRewardedNet` / `ReferralService::monthlyBonusesOf`, `$asOf` bilan), hozirgi qoidalar
+  ham (hozirgi oy chegarasi, bonus turmagani, komissiya ≥ bonus, to'liq qaytarilmagan). Keyingi qaytarib olish, qayta
+  ochilgan taklif yoki yangi oy rad etishni bekor qilmaydi.
+- **Faqat bonus (review L1+L2).** Har nomzod alohida tranzaksiyada: avval buyurtma qatori qulflanadi (hamma joydagi
+  «buyurtma → ovqatxona → users» tartibi), qulf ostida qayta tekshiriladi — hali yetkazilgan, to'langan, belgisiz,
+  komissiyasi va (platforma yig'gan bo'lsa) hisob-kitobi yozilgan; keyin faqat bonus (`grantReferralReward` bilan bir xil
+  qulflar: ovqatxona, mijoz va taklif qiluvchi). Komissiya yoki hisob-kitob hech qachon yozilmaydi: yetishmasa — logga
+  `warning`, ular `RetryFailedSettlementsJob` yoki moliya tekshirgandan keyin `orders:retry-settlements
+  --confirm-unbooked` ishi. Berish yiqilsa (lock timeout, deadlock) — faqat `error` log (`Missed referral bonus sweep of
+  order <uuid> could not run…`): `settlement_failed_at` belgisi ham, «hisob-kitob yozilmadi» xabari ham yo'q; keyingi
+  soatdagi ishga tushish yana urinadi.
+- **Nomzodlar (review L3).** Ikki so'rov: avval faqat `payments` dan oyna (`latePaidOrderIds`: so'nggi 7 kun, kamida
+  15 daqiqa oldin, yetkazilgandan keyin to'langan, naqd/keshbek emas; `payments_paid_at_index` orqali, eng yangi
+  to'lovlar birinchi, ko'pi bilan `LATE_PAYMENTS_PER_RUN` = 1000), so'ng shu buyurtmalardan (id bo'yicha) ko'pi bilan
+  `MAX_PER_RUN` = 200, **eng yangisi birinchi** (bitta birlashgan so'rovni statistikasiz baza `orders` dan boshlab
+  rejalashtirgan edi — CI app-role ishi): yetkazilgan, hali to'langan, belgisiz, taklif bilan kelgan mijozning (`users.referred_by`)
+  buyurtmasi; to'lovi so'nggi **7 kun** (`WINDOW_DAYS`) ichida, kamida 15 daqiqa oldin (listener o'zi yozishga
+  ulgursin) va yetkazilgandan keyin; o'z bonus yozuvi yo'q; mijozning bonusi turmagan (sof), eski ovqatxona to'lagan
+  bonusi yo'q. Hech qachon bonus olmaydigan shakllar SQL da chiqarib tashlanadi: 50 000 dan kam, komissiya bonusdan kam,
+  naqd va keshbek, ovqatxonaning o'z hisobiga (o'qib tasdiqlangan Paylov to'lovidan boshqa), keshbek ulushi bor platforma
+  buyurtmasi, qismlari bilan to'liq qaytarilgan buyurtma (`order_ledger_reversals.is_full`). Qolgan «abadiy rad»
+  holatlari (to'lov paytidagi chegara yoki turgan bonus) berishning o'zida hal qilinadi; holat saqlanmaydi (kursor
+  yo'q). Chegara: haqiqiy nomzod faqat 7 kun ichida undan **yangiroq** 1000 dan ortiq kechikkan to'lov yoki 200 dan
+  ortiq rad etiladigan nomzod bo'lsa kechikadi (oyiga 10 bonusli chegara bilan bu bitta taklif qiluvchining 200 dan ortiq kechikkan to'lovli do'stini
+  talab qiladi). Partiya ichida bir mijozning buyurtmalari eskisidan, bir ishga tushishda ko'pi bilan bitta bonus.
+- **Faqat buyurtmani to'lagan to'lov (review: rad etilgan dublikat).** Kechikkan to'lov va «to'lov payti» faqat
+  buyurtmani haqiqatan to'lagan to'lovdan olinadi (`LedgerService::wherePaidTheOrder`): holati `paid` va
+  `payload.paylov.refused` bo'sh. Paylov buyurtma ololmaydigan pulni (allaqachon to'langan buyurtmaning eski checkout'i —
+  `order_already_paid`, `order_not_payable`, `amount_mismatch`) `paid` to'lov qatori sifatida yozadi va qaytarishni
+  so'raydi; qaytarish tugaguncha (balki hech qachon) qator `paid` bo'lib turadi, lekin u kechikkan to'lov emas
+  (masalan, 31 oktyabrda chegarada rad etilgan buyurtmaning 1 noyabr 00:01 dagi rad etilgan Paylov dublikati bonus
+  bermaydi). Click va Payme bunday pulni qator `paid` bo'lishidan oldin rad etadi (`already_paid` / `accountError`).
+  Bir nechta haqiqiy to'lov bo'lsa — **eng birinchisi** (`min(paid_at)`); bunday to'lov yo'q bo'lsa — rad.
+- **Qabul qilingan bo'shliq.** Taqqoslash qat'iy (`payments.paid_at` > birinchi `delivered` qatorining `created_at`):
+  yetkazilish qatori bilan **bir soniyada** commit qilingan kechikkan to'lov nomzod emas, uning yo'qolgan bonusi
+  qidiruvda topilmaydi (yetkazilishdan oldingi to'lovdan ajratib bo'lmaydi; amalda juda kam). Shunday buyurtma topilsa,
+  qo'lda hal qilinadi.
+
+Bergan har bonusi logda: `Missed referral bonus of order <uuid> booked by the sweep` (`info`) va oxirida jami
+(`warning`). Monitoring topilmasi qo'shilmadi. Qidiruv chegaralangan: 7 kundan eski yo'qolgan bonus (masalan, bu
+o'zgarishdan oldingisi) o'zi topilmaydi — uni ko'rib chiqib qo'lda hal qilish kerak. `ReferralMissedBonusSweepTest`.
+
+**Kechiktirilgan qismlar va qaytarishlar.** Hisob-kitob qisman turgan paytda (masalan, kechikkan to'lovning hisob-kitobi
+yozilgan, komissiya esa hali ham yozilmayapti) tasdiqlangan qisman qaytarish faqat turgan qismni qaytaradi va
+`order_ledger_reversals` qatorini yozadi. Avval qayta urinish bunday so'rovni «qaytarilgan» deb o'tkazib yuborardi —
+keyin yozilgan komissiyaning qaytarilgan ulushi do'konga qaytmasdi (100 000 li buyurtma, 10 000 komissiya, yarmi
+qaytarilgan → do'kondan 5 000 emas, 10 000 olinardi). Endi `book` (`reverseDeferredParts` →
+`LedgerService::reverseOutstandingShare`) yetkazilgandan keyin tasdiqlangan har so'rov uchun, tasdiqlangan tartibda,
+hisob-kitobning har qismidan (komissiya, hisob-kitob, qarz to'lovi) **qolgan** ulushni qaytaradi: hozir yozilgandan
+so'rovning jamlangan ulushi minus buyurtmaning reversal qatorlari allaqachon qaytargani. Qolgan narsa bo'lmasa hech narsa
+yozilmaydi (hammasi buyurtma qulfi ostida). O'z qatori bor so'rovning qo'shimcha qatori `order_refund_request_id = null`,
+`components.catch_up_for_request = <id>` bilan yoziladi; `is_full` buyurtmada bittadan ko'p bo'lmaydi. So'rovga
+`execution.ledger_reversal_caught_up_at` (vaqt) va `ledger_reversal_catch_up_reason` (`retry` — belgili buyurtmaning
+qayta urinishi; `late_payment` — kechikkan to'lovning hisob-kitobi; `replay` — provayderning takroriy xabari; `manual` —
+belgisiz buyurtmani `orders:retry-settlements --confirm-unbooked` qo'lda yozdi) yoziladi;
+eski `ledger_reversal_on_retry: true` endi yozilmaydi (eski so'rovlarda qoladi, uni hech narsa o'qimaydi).
+`FinanceDeferredLedgerPartsTest`.
+
+**Qachon ishlaydi (review M1).** Faqat sabab bo'lsa: buyurtmada `settlement_failed_at` belgisi bor edi (yozuv yiqilgan,
+o'shandan beri tasdiqlangan qismlar ledger'da hech narsa topmagan bo'lishi mumkin), yoki shu yozuv komissiyani yoki
+hisob-kitobni **birinchi marta** yozdi (`LedgerService::bookCommissionAndSettlement` nimani yozganini qaytaradi; kechikkan
+to'lovning hisob-kitobi `SettlementRecoveryService::settleLatePayment` da xuddi shunday). To'liq yozilgan buyurtmaning
+takroriy `PaymentPaid` i, ikkinchi qayta urinish hech narsani qimirlatmaydi — eski so'rov ham, qo'lda tuzatish ham (moliya
+tuzatishida `order_id` yo'q) ikkinchi marta qaytarilmaydi. **Eski so'rovlar qoidasi:** P4-23 (6ce13ffb, 28.10.2026) dan
+oldin tasdiqlangan qism ledger'ga tegmagan va bu haqda hech narsa yozmagan; bunday so'rov — `execution` da
+`ledger_reversal` kaliti umuman yo'q **va** uni hech bir `order_ledger_reversals` qatori (`order_refund_request_id` yoki
+`components.catch_up_for_request`) nomlamaydi — catch-up'da hech qachon qaytarilmaydi (P4-23 dan beri yetkazilgan
+buyurtma qismining har tasdig'i bu kalitni yozadi, qiymati null bo'lsa ham). U keyingi qismlarning jamlangan ulushida
+hisoblanadi — o'sha qismlar tasdiqlanganda ham shunday hisoblangan (`deliveryShareOf`).
+
+**Referal bonusi va to'liq qaytgan qismlar (review L1).** `book` tartibi: komissiya va hisob-kitob → qismlarning
+catch-up'i → referal bonusi. Qismlar jami to'langanga yetgan bo'lsa catch-up komissiyani to'liq qaytaradi va `is_full`
+qatorini yozadi; bonus shundan keyin ko'riladi va `is_full` qatori bor buyurtmaga berilmaydi — bonus qatori umuman
+yozilmaydi (avval yozuv paytida hech narsa turmagan bo'lsa +5 000 / −5 000 juftligi yozilardi). Qismlar to'liqqa
+yetmagan bo'lsa bonus odatdagidek bir marta beriladi.
+
+**Kechikkan to'lovning hisob-kitobi yiqilsa (review H1).** Click, Payme va Paylov to'lov commit qilingandan keyin
+`PaymentPaid` ni yuboradi va tinglovchi xatosini faqat log'ga yozadi — javob baribir muvaffaqiyat (go-live review M1),
+ya'ni provayder qayta yubormaydi. Avval `settlePlatformOrder` xatosi tinglovchi tranzaksiyasini butunlay qaytarardi:
+`payment_status = paid` qolardi, belgi yo'q — hech qanday qayta urinish uni yozmasdi, hech narsa ogohlantirmasdi. Endi
+hisob-kitob o'z savepoint'ida (`settleLatePayment`); xato tutiladi va `bookAfterPayment` → `book` uni qayta yozadi, yana
+yiqilsa buyurtma `settlement_failed_at` bilan belgilanadi (superadminga xabar, `RetryFailedSettlementsJob` 10 daqiqada).
+Belgining o'zi ham yozilmasa `bookAfterPayment` o'z tranzaksiyasida yana urinadi, bo'lmasa **`SettlementNotMarked`
+tashlaydi** (critical log «could not be marked for a retry», superadminga «avtomatik qayta urinish bo'lmaydi» xabari —
+bir marta, ikkinchi urinish natijasi ma'lum bo'lgandan keyin);
+hisob-kitobdan hech narsa commit qilinmagan. Provayder javobi o'zgarmaydi (u log'ga `... PaymentPaid listener failed`
+yozadi): Complete/Perform'ga xato javob provayderga to'lovni muvaffaqiyatsiz deb ko'rsatishi mumkin edi, bizda esa u
+allaqachon `paid`. Bunday buyurtmani monitoring topadi: `settlement_failures` qoidasining ikkinchi topilmasi (subject
+`unmarked`) va «Bugun»dagi «To'langan, lekin do'konga yozilmagan» guruhi (`UnbookedSettlementsSource`) — yetkazilgan,
+`payment_owner = PLATFORM`, `payment_status = paid`, belgisiz, settlement / qarz to'lovi qatori yo'q, to'lovi
+(`payments.paid_at`) 15 daqiqadan oldin va 30 kundan keyin tushgan buyurtmalar
+(`SettlementRecoveryService::unbookedLatePayments`; oyna `payments_paid_at_index` orqali o'qiladi — har monitoring
+yurishida barcha yetkazilgan buyurtmalar ko'rib chiqilmaydi; to'lov qatorisiz «to'langan» buyurtma bu yerda chiqmaydi).
+30 kundan eskilarini quyidagi (ii) so'rov topadi. Admin paneldagi «qayta urinish» tugmasi bunday buyurtmani **yozmaydi**
+(u faqat belgili buyurtmalar uchun) — ataylab: pastdagi tekshiruvsiz bir bosishda ikki marta yozish xavfi bor.
+
+**Belgisiz buyurtmani qo'lda yozish (ikki marta yozmaslik uchun).** Moliya bunday buyurtmaning pulini do'konga
+allaqachon qo'lda yozgan bo'lishi mumkin: qo'lda tuzatishda (`finance_adjustments`, uning ledger qatori) `order_id`
+yo'q, buyurtma faqat erkin matnda (`reason`, `notes`) tilga olinishi mumkin — shuning uchun monitoring ularni
+ajrata olmaydi va buyurtma ro'yxatda qolaveradi. Avval sababini bartaraf eting, so'ng:
+
+1. `php artisan orders:retry-settlements <id>` — **bayroqsiz** belgisiz buyurtmani yozmaydi: buyurtmani (do'kon,
+   summa, to'lov vaqti) va buyurtma berilgandan beri do'konning qo'lda tuzatishlarini (Moliya → Qo'lda tuzatish:
+   rad etilmaganlari; buyurtmasiz qo'lda `adjustment` qatorlari qarz va hamyon ledger'ida; eski paneldan qo'lda
+   top-up'lar) chiqaradi va 1 kodi bilan tugaydi.
+2. Ularni va do'konning qarz / hamyon ledger'ini (Moliya → do'kon) shu buyurtma vaqtidan beri tekshiring: shu
+   buyurtmaning puli (masalan, `wallet_credit` 90 000 «Click to'lovi yozilmagan») qo'lda yozilgan bo'lsa, buyruqni
+   **ishga tushirmang** — buyurtma ro'yxatda qoladi, buni moliya bilan kelishing.
+3. Faqat hech biri bu buyurtmani yozmagan bo'lsa: `php artisan orders:retry-settlements <id> --confirm-unbooked` —
+   bir marta yozadi (`bookAfterPayment`, catch-up sababi `manual`), qayta ishga tushirilsa hech narsa qilmaydi.
+
+Belgili buyurtmalar (`settlement_failed_at`) avvalgidek bayroqsiz yoziladi. Provayderning takroriy Complete/Perform'i
+ham belgisiz buyurtmani yozadi. `FinanceLatePaymentSettlementFailureTest`.
+
+**Deploydan oldin (faqat o'qish).** Shu o'zgarish bilan nimaga tegishini oldindan sanash uchun:
+
+```sql
+-- (i) tasdiqlangan, yetkazilgan buyurtma qismi, lekin uni hech bir order_ledger_reversals qatori nomlamaydi
+--     (legacy: execution'da ledger_reversal kaliti ham yo'q — catch-up ularni hech qachon qaytarmaydi)
+SELECT count(*) AS approved_delivered_without_reversal_row,
+       count(*) FILTER (WHERE NOT (r.execution ? 'ledger_reversal')) AS of_them_legacy
+FROM order_refund_requests r
+WHERE r.status = 'approved'
+  AND r.execution->>'order_status_before' = 'delivered'
+  AND NOT EXISTS (
+      SELECT 1 FROM order_ledger_reversals l
+      WHERE l.order_refund_request_id = r.id
+         OR l.components->>'catch_up_for_request' = r.id::text);
+
+-- (ii) yetkazilgan, platforma yig'gan, to'langan buyurtma: hisob-kitob qatori ham, belgi ham yo'q (review H1 holati)
+SELECT count(*) AS delivered_paid_platform_without_settlement_or_marker
+FROM orders o
+WHERE o.status = 'delivered'
+  AND o.payment_owner = 'PLATFORM'
+  AND o.payment_status = 'paid'
+  AND o.settlement_failed_at IS NULL
+  AND o.total_price > 0
+  AND NOT EXISTS (SELECT 1 FROM store_wallet_transactions w WHERE w.order_id = o.id AND w.type = 'settlement')
+  AND NOT EXISTS (SELECT 1 FROM store_transactions t WHERE t.order_id = o.id AND t.type = 'topup');
+```
+
+(i) dagi legacy bo'lmaganlari — yozuvi yiqilgan paytda tasdiqlangan qismlar (`ledger_reversal_deferred: true`): ular
+o'sha buyurtma yozilganda qaytariladi. (ii) dagilar — to'lovi oxirgi 30 kunda tushganlarini deploydan keyin 15 daqiqada
+monitoring ko'rsatadi (eskilari faqat shu so'rovda). Ularning puli moliya tomonidan qo'lda yozilgan bo'lishi mumkin
+(tuzatishda `order_id` yo'q): har biri uchun **avval** do'konning moliya tuzatishlarini tekshiring —
+`php artisan orders:retry-settlements <id>` (bayroqsiz) buyurtmani va do'konning o'sha vaqtdan beri qo'lda
+tuzatishlarini chiqaradi, hech narsa yozmaydi; yuqoridagi «Belgisiz buyurtmani qo'lda yozish». Faqat hech biri bu
+buyurtmani yozmagan bo'lsa: `php artisan orders:retry-settlements <id> --confirm-unbooked` (u yozilgandan keyin o'sha
+orada tasdiqlangan qismlarning ulushini ham qaytaradi, sababi `manual`).
+
+**Deadlock savepoint'da (review H1).** Laravel ichki (nested) tranzaksiyadagi deadlock / serialization xatosida
+savepoint'ga qaytmasdan `DeadlockException` tashlardi; PostgreSQL esa butun tashqi tranzaksiyani «aborted» holatda
+qoldirardi: belgi (`settlement_failed_at`) yozilmasdi, keyingi «commit» esa hech narsani saqlamay muvaffaqiyat
+qaytarardi (yetkazish holati, komissiya, hisob-kitob jimgina yo'qolardi, after-commit hodisalari esa ketardi). Endi
+`RevisionPostgresConnection::handleTransactionException` bunday darajani avval o'z savepoint'iga qaytaradi
+(`NestedTransactionDeadlockTest`): yetkazishda faqat hisob-kitob savepoint'i (komissiya, hisob-kitob, bonus) bekor
+bo'ladi, yetkazish belgi bilan commit qilinadi va qayta urinishda hammasi bir marta yoziladi. Agar tashqi tranzaksiya
+baribir aborted bo'lsa (belgi yozilmasa, 25P02), `book` xatoni tashlaydi — tranzaksiya butunlay va ochiq bekor bo'ladi,
+hech narsa commit qilinmaydi va hodisa ketmaydi (`ReferralLatePaymentFailureTest`: haqiqiy PostgreSQL 40P01 bilan).
+
+**Bir marta va poyga yo'q.** Qulf tartibi boshqa ledger yo'llari kabi: avval ovqatxona qatori, keyin mijoz va taklif
+qiluvchining `users` qatorlari (bitta so'rovda, id tartibida — bir-birini taklif qilgan ikki akkaunt ham deadlock
+bermaydi). Shundan keyin bonus turganmi va oylik son o'qiladi — bir vaqtda ikki yetkazish (bir mijozniki) yoki bir
+taklif qiluvchining ikki do'sti oxirgi (10-) o'rinni ikki marta ololmaydi (`ReferralConcurrencyTest`, ikkala holat ham
+fork qilingan jarayonlarda). Hamma ovqatxonalar bo'yicha o'qish RLS'dan login roli bilan o'tadi (`TenantRls::asApp`,
+bitta chaqiriq: faqat ha/yo'q va son qaytadi). `RefundRequestService::approve` ham endi ovqatxona qatorini mijoz
+balansidan (keshbek ulushi) oldin qulflaydi — avval teskari edi va bonus bilan deadlock berishi mumkin edi.
+
+**Ovqatxona qatori `FOR NO KEY UPDATE` bilan qulflanadi (review H1).** Keshbek bilan checkout (`CreateOrderAction`)
+avval mijozning `users` qatorini `FOR UPDATE` qulflaydi, keyin buyurtmani qo'shadi — uning foreign key tekshiruvi
+ovqatxona qatoriga `FOR KEY SHARE` oladi. Bonus/qaytarib olish esa avval ovqatxonani, keyin `users` ni qulflaydi:
+ovqatxona `FOR UPDATE` bo'lganda ikkalasi bir-birini kutib deadlock (40P01) berardi. Endi hamma pul yo'llari
+(`LedgerService` ning barcha ovqatxona qulflari, `RefundRequestService::approve`, `AdjustmentService`,
+`PayoutService::complete`) ovqatxona qatorini `Store::ledgerLock()` — `FOR NO KEY UPDATE` bilan oladi: u o'zi bilan va
+`FOR UPDATE` bilan to'qnashadi (ledger yo'llari bir-birini avvalgidek kutadi, ovqatxonani o'chirish ham kutadi), lekin
+foreign key tekshiruvini kutdirmaydi. Bu yo'llar ovqatxonaning faqat kalit bo'lmagan ustunlarini (`debt_balance`,
+`wallet_balance`, holat...) yozadi; yangi buyurtma qo'shilishini to'xtatib turishga hech bir yo'l tayanmaydi.
+Tekshiruv: `ReferralConcurrencyTest` (ikki ulanish: keshbek checkout va bir vaqtdagi yetkazish bonusi).
+
+**To'liq qaytarilgan buyurtma: bonus qaytarib olinadi (review 1).** Bonus bergan buyurtma to'liq qaytarilsa — qaysi yo'l
+bilan bo'lmasin (butun buyurtma uchun qaytarish so'rovi, tasdiqlangan ovqatxona kassasi qaytarishi, provayder tasdiqlagan
+qaytarish, naqd/platforma buyurtmasini bitta xodim qaytarishi, yoki tasdiqlangan qismlar to'langan hammasiga yetsa) —
+`LedgerService::reverseDelivery` ning o'sha tranzaksiyasida `clawBackReferralReward`: taklif qiluvchi balansidan −5 000
+va qarama-qarshi `referral_bonus` yozuvi (`amount` −5 000, ovqatxona balansiga ta'sirsiz, izohi `Referral bonus taken
+back for referred user #<id>: order #<kod> refunded`). Bir marta: buyurtmaning bonus yozuvlari yig'indisi musbat
+bo'lgandagina, grant bilan bir xil qulflar ostida. Oylik hisobot uni qaytarish bo'lgan oyda ayiradi (`referral_bonuses`
+yig'indi, `referral_count` sof son). Shundan so'ng taklif **yana ochiq**: keyingi haqiqiy mos buyurtma bonusni bir marta
+oladi; qaytarib olingan buyurtmaning o'zi esa (yoki to'lovi endi `paid` emas) hech qachon olmaydi. Qisman qaytarish
+bonusni qaytarib olmaydi. Eski, ovqatxona to'lagan bonus (`commission` + izoh) qaytarib olinmaydi (RIZQIM uni
+to'lamagan) va taklifni yopiq saqlaydi. Raqamlar (`ReferralClawbackTest`): 50 000 / komissiya 5 000 / bonus 5 000 →
+to'liq qaytarish → taklif qiluvchi 0, bitta +5 000 va bitta −5 000 yozuv, hisobot sof 0; qayta ishlash hech narsani
+o'zgartirmaydi; keyingi mos buyurtma yana bir marta beradi; «buyurtma → bonus → qaytarish» aylanishi taklif qiluvchini
+hech qachon 0 dan yuqorida qoldirmaydi.
+
+**Taklif qiluvchi balansi manfiy bo'lishi mumkin (tanlov va sababi).** Bonusni ishlatib bo'lgan taklif qiluvchidan
+qaytarib olinsa, `users.balance` manfiy bo'ladi (masalan −5 000). Bu xavfsiz: ustunda CHECK cheklovi yo'q; keshbek bilan
+to'lash balans ≥ buyurtma summasini talab qiladi (`CreateOrderAction`: qulf ostida tekshiradi va
+`where balance >= total` bilan yechadi) — manfiy balans hech narsaga to'lamaydi; akkaunt birlashtirish balans 0 bo'lmasa
+rad etiladi. Qarz keyingi bonuslardan yopiladi (+5 000 avval qarzni qoplaydi). Mini App va boshqaruv markazi manfiy
+keshbekni «qarz» sifatida ko'rsatadi. Shuning uchun «bor bo'lganini yechish va kamomadni yozish» varianti tanlanmadi —
+u taklifni yopiq qoldirishni talab qilardi.
+
+**Admin.** Mijoz kartasi (`GET /admin/users/{id}`, «Profil»): `profile.referral_bonus` — `{status: granted|pending,
+reason, label, order, unverified_deliveries}`. `pending` sabablari (`reason`): `booking_pending` (mos buyurtmaning
+hisob-kitobi qayta urinishda), `referrer_cap` («taklif qiluvchining oylik chegarasi to'lgan»), `taken_back` (bonus
+qaytarib olingan, keyingi mos buyurtmada beriladi), `not_granted` (mos buyurtma taklif ochiq bo'lmagan paytda
+yetkazilgan), `commission_below_bonus` («buyurtma komissiyasi bonusdan kam»), `below_minimum`, `no_qualifying_order`.
+Taklif qiluvchining o'z kartasida `profile.referral_month` — `{count, cap, label: "Bu oy: N/10"}`. Keshbek tarixida
+bonus «referral» qatori (plus), qaytarib olingani ham (minus, «… qaytarib olindi»).
+
+**Naqdni ham qo'shish (egasining tanlovi).** `ReferralService::paymentVerifiedByPlatform()` ning birinchi qatoriga:
+
+```php
+if ($order->payment_method === 'cash') { return true; }
+```
+
+Shu bitta qator bonusni ham, admin kartasini ham naqd buyurtmalarga kengaytiradi (A va B qoidalari baribir amal qiladi).
+Testlar (`ReferralVerifiedPaymentTest`) naqd uchun `false` kutadi — ularni ham o'zgartiring. Ovqatxona o'z Click/Payme
+hisobini qo'shish ham shu joyda, lekin u soxta «to'landi» bilan bonus olish yo'lini ochadi.
+
+**Ochiq qolgan xavflar.** O'zini o'zi taklif qilish ikkinchi Telegram akkaunti bilan (`referrerIdFromParam` faqat bir
+xil telegram id'ni rad etadi) — endi oylik chegara bilan cheklangan: bitta taklif qiluvchiga oyiga ko'pi bilan
+10 × 5 000 = **50 000 so'm**. Qurilma yoki telefon tekshiruvi yo'q.
+
+### Deploy oldidan (faqat o'qiydigan SQL, mahalliy bazada sinab ko'rilgan)
+
+(a) Yangi qoida bilan taklifi **qayta ochiladigan** mijozlar: taklif bilan kelgan, yetkazilgan (yoki qaytarilgan)
+buyurtmasi bor, lekin hech qanday bonus yozuvi yo'q (eski kodda birinchi yetkazish taklifni yopardi). Maksimal
+majburiyat = son × 5 000 (oylik chegara bilan bundan ham kam):
+
+```sql
+SELECT count(*) AS reopened, count(*) * 5000 AS max_liability_som
+FROM users u
+WHERE u.referred_by IS NOT NULL
+  AND EXISTS (SELECT 1 FROM orders o WHERE o.user_id = u.id AND o.status IN ('delivered', 'refunded'))
+  AND NOT EXISTS (
+    SELECT 1 FROM store_transactions st JOIN orders o2 ON o2.id = st.order_id
+    WHERE o2.user_id = u.id
+      AND (st.type = 'referral_bonus'
+        OR (st.type = 'commission' AND st.notes = 'Referral cashback reward cost for referred user #' || u.id)));
+```
+
+(b) Bonussiz taklif qilingan mijozlarning yetkazilgan, lekin hali to'lanmagan onlayn buyurtmalari (to'lov tushsa
+`MarkOrderAsPaid` bonus berishi mumkin; naqd va keshbek chiqarib tashlangan — ular hech qachon bonus bermaydi):
+
+```sql
+SELECT o.payment_method, o.payment_owner, count(*) AS orders, count(DISTINCT o.user_id) AS customers
+FROM orders o JOIN users u ON u.id = o.user_id
+WHERE u.referred_by IS NOT NULL
+  AND o.status = 'delivered' AND o.payment_status <> 'paid' AND o.payment_method NOT IN ('cash', 'keshbek')
+  AND o.deleted_at IS NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM store_transactions st JOIN orders o2 ON o2.id = st.order_id
+    WHERE o2.user_id = u.id
+      AND (st.type = 'referral_bonus'
+        OR (st.type = 'commission' AND st.notes = 'Referral cashback reward cost for referred user #' || u.id)))
+GROUP BY o.payment_method, o.payment_owner ORDER BY orders DESC;
+```
+
+(c) 2026-10-18 dan oldin yaratilgan, `STORE` deb belgilangan yetkazilgan eski Click / Payme buyurtmalari (ularning
+qaytarishi endi ikki kishilik tekshiruvga tushadi va `store_own_account` belgisini oladi; qayta belgilash — egasining
+qarori, kod buni qilmaydi):
+
+```sql
+SELECT payment_method, count(*) AS orders, min(created_at) AS first, max(created_at) AS last
+FROM orders
+WHERE payment_owner = 'STORE' AND payment_method IN ('click', 'payme') AND status = 'delivered'
+  AND created_at < '2026-10-18' AND deleted_at IS NULL
+GROUP BY payment_method;
+```
+
+### Bonusni platforma to'laydi (3-qarorga qo'shimcha)
+
+**Nima o'zgardi.** 5 000 ballni RIZQIM o'z komissiya daromadidan to'laydi; ovqatxona qarzi va hamyoni bonusdan o'zgarmaydi. Har bonus — bonusni olib kelgan buyurtma ovqatxonasi ledger'ida (`store_transactions`) **bitta** `type: referral_bonus` yozuvi: `amount` — platforma to'lagan summa (5 000), `balance_before` = `balance_after` = o'sha paytdagi qarz (ta'siri yo'q), izohi `Referral bonus paid by the platform for referred user #<id>`, `order_id` — buyurtma. Shu yozuv bir martalik belgisi ham (avvalgi `commission` yozuvi o'rniga, xuddi shu qulflar ostida); to'liq qaytarishda
+unga qarama-qarshi −5 000 yozuv qo'shiladi (yuqorida). Migratsiya yo'q: `type` oddiy satr ustuni, yangi qiymat `StoreTransactionType::REFERRAL_BONUS`.
+
+Raqamlar (`ReferralVerifiedPaymentTest`): 50 000 so'mlik buyurtma, komissiya 5 000 — birinchi tasdiqlangan yetkazishdan keyin ovqatxona qarzi **5 000** (faqat komissiya, 10 000 emas), taklif qilgan balansi +5 000, platforma xarajati 5 000 bir marta yozilgan; qayta urinish, ikkinchi hisob-kitob va keyingi yetkazish hech narsani o'zgartirmaydi.
+
+**Kim nimani ko'radi.**
+- Ovqatxona: `GET /owner/finance` (`ledger_transactions`), `GET /owner/finance/ledger` (hamkor paneli, `type=referral_bonus` filtri — 422) — `referral_bonus` yozuvlari chiqmaydi. Boshqaruv markazida ovqatxona kartasi (oxirgi 10 yozuv) va Moliya → ovqatxona ledger'i (`/admin/finance/stores/{id}/ledger`) ham ularni ko'rsatmaydi (ovqatxona hisobi emas).
+- Platforma: Moliya → Oylik hisobot (`GET /admin/finance/reports/monthly`, Excel ham): `totals.referral_bonuses` (oyda yozilgan `referral_bonus` summasi — qaytarib olinganlar ayirilgan), `referral_count` (sof son: bonus +1, qaytarib olish −1), `net` = `total` − `referral_bonuses`. `total` (komissiya + obuna) o'zgarmagan.
+- Platforma: Moliya → Oylik hisobot → "Keshbek" (`GET /admin/finance/reports/keshbek`, Excel ham; API.md "Keshbek hisoboti"): oyda berilgan (`issued`, faqat `referral_bonus` +), qaytarib olingan (`clawed_back`), eski ovqatxona to'lagan bonuslar alohida (`legacy_store_paid`), ishlatilgan va qaytgan keshbek, hozirgi majburiyat va harakatlar bilan `SUM(users.balance)` farqi (`reconciliation.difference`; 0 bo'lmasa — yozuvsiz balans o'zgarishi, tekshirish kerak; yonida o'qib bo'lmagan to'lov payload qiymatlari soni — `unrecorded.invalid_payload_values`). Keshbegi bor (balans 0 emas yoki taklif qilgan do'sti bor) `users` qatori o'chirilmaydi (`User::holdsKeshbek`): xodim ovqatxonadan chiqariladi; birlashtirilgan taklif qatori esa avval balansini va do'stlarini uni qabul qilgan hisobga o'tkazadi, keyin o'chiriladi (pastda, «Keshbek yozuvlari», A). Ovqatxonadan chiqarishda `User::retireFromStore`: mijoz roli; ovqatxona, filial, xodim kodi, taklif tokeni, PIN yo'q; barcha sessiyalar (Sanctum, refresh, push tokenlar) bekor qilinadi — qolgan qurilma tokeni bilan mijoz sifatida kirib bo'lmaydi; balans saqlanadi. Tekshiruv va o'chirish/nofaol qilish bitta tranzaksiyada, `users` qatori(lar)i avval qulflanadi (`lockForUpdate`, id tartibida); ovqatxona qatori qulflanmaydi, shuning uchun bonus berishning «ovqatxona → users» tartibi buzilmaydi.
+- Komissiya hisoblari (`CommissionStats`, 50% chegirma, qaytarishdagi komissiya qaytarish `LedgerService::reverseDelivery`, `hasCommission`) faqat `commission` turini o'qiydi — `referral_bonus` ularga kirmaydi; eski izohli `commission` yozuvlari avvalgidek chiqarib tashlanadi.
+- Admin mijoz kartasi (`referral_bonus`), keshbek tarixi va «bir marta» tekshiruvi ikkala shaklni o'qiydi (`LedgerService::referralRewardedNet`, `whereReferralRewardOf` / `whereAnyReferralReward`).
+
+**Eski yozuvlar.** O'zgartirilmaydi: ovqatxonadan haqiqatan olingan. Ular — `type = 'commission'` va izohi `Referral cashback reward cost for referred user #…`; har taklif qilingan mijozga ko'pi bilan bitta (lekin 3-qarordan oldingi kodda ham har mijozga bir marta edi). Soni — taklif bilan kelib birinchi yetkazilgan buyurtmasi 50 000 dan katta bo'lgan mijozlar soni, ko'pi bilan `SELECT count(*) FROM users WHERE referred_by IS NOT NULL`. Topish (faqat o'qiydi):
+
+```sql
+SELECT store_id, count(*) AS rows, sum(amount) AS charged
+FROM store_transactions
+WHERE type = 'commission' AND notes LIKE 'Referral cashback reward cost%'
+GROUP BY store_id ORDER BY charged DESC;
+```
+
+Ularni ovqatxonaga qaytarish (masalan Moliya → tuzatish, ikki kishilik) — egasining qarori; kod buni o'zi qilmaydi.
+
+**Platforma buyurtmada zarar ko'rmaydi (A qoidasi).** Komissiya = buyurtma summasi × stavka (`orders.commission_amount`, buyurtma paytida `CommissionPolicy::rateFor` bilan olingan: tarif rejasidagi kanal stavkasi — kuryer, o'z yetkazishi, olib ketish — yoki ovqatxonaning o'z `commission_rate` i; docs/BILLING.md «Komissiya»). Bonus faqat komissiya ≥ 5 000 bo'lsa beriladi: S summali buyurtmada stavka ≥ 5 000 / S (50 000 da ≥ 10%, 100 000 da ≥ 5%, 200 000 da ≥ 2,5%); 0% kanal hech qachon bermaydi. Bunday buyurtma taklifni ishlatmaydi.
+
+### 4-qaror: ovqatxona o'z hisobidan qaytaradigan pul
+
+**«Ovqatxona hisobidagi» buyurtma** (`StoreOwnRefund::isStoreOwned`): `payment_owner: STORE` va to'lov usuli naqd emas — pul ovqatxonaning o'z Click/Payme/Uzum/Paynet/Paylov hisobiga tushgan. Naqd buyurtmalar (POS buyurtmalari ham) bunga kirmaydi va o'zgarmagan.
+
+**Belgi.** RIZQIM pulni o'zi qaytara olmasa (Click/Payme/Uzum/Paynet — qaytarish faqat ovqatxona kabinetida; Paylov — RIZQIM'ning `payment/cancel` i butunlay bajarilmagan, `manual_refund_required`) yoki ovqatxona o'z kabinetida qaytargan bo'lsa (`store_refund_review`), qaytarish `refund_by: store_own_account` oladi, matni **«Pulni ovqatxona o'z hisobidan qaytaradi»**:
+
+| Qayerda | Maydon |
+|---|---|
+| Admin buyurtma kartasi | `refund_by`, `payments[].refund_by`, tarix izohida matn |
+| Qaytarish so'rovi (admin) | `refund_by`, `execution.refund_by`, tasdiq xabari |
+| Admin bekor qilish javobi | «Buyurtma bekor qilindi. Pulni ovqatxona o'z hisobidan qaytaradi: ovqatxonaga xabar bering.» |
+| Hamkor paneli buyurtma tafsiloti | `GET /staff/orders/{uuid}` → `refund_by` (uz/ru/en matn) |
+| Mijoz (Mini App) | `GET /orders` → `refund {refund_by, returned}`; `returned: false` bo'lsa «Pulni ovqatxona o'z hisobidan qaytaradi» |
+| Mijozga Telegram / push | bekor qilish va qaytarish xabarida shu qator; push sarlavhasi «Pulni ovqatxona qaytaradi» (pul qaytmaguncha «qaytarildi» yo'q) |
+
+**Qaytarildi (review 5).** Har bir shunday to'lov qaytgan bo'lsa — provayderning bekor qilishi kelgan (`refunded` /
+`cancelled`: Payme, Paylov) yoki xodim qo'lda belgilagan (quyida) — qaytarish **tugagan**: admin kartasida
+`refund_returned: true` (`payments[].refund_returned`), hamkor paneli tafsilotida `refund_returned: true` va matn
+**«Pulni ovqatxona o'z hisobidan qaytardi»** (qaytarish ko'rsatmasi emas: qaytarib bo'lgan ovqatxonaga yana «qaytaring»
+deyilmaydi — ikki marta qaytarish xavfi), Mini App'da `refund.returned: true` («Qaytarildi»).
+
+**«Ovqatxona pulni qaytardi» (bitta xodim).** Click, Uzum, Paynet (va `manual_refund_required` dan keyingi Paylov)
+qaytarish tasdig'ini yubormaydi — mijoz abadiy «Qaytarilmoqda» ko'rardi. `POST /admin/orders/{uuid}/store-own-refund/returned`
+(`orders.refund_approve`, step-up, `reason`, Idempotency-Key; jurnal `admin.orders.store_own_refund.returned`: kim,
+qachon, qaysi to'lovlar): ovqatxona pulni qaytarganini (chek, kabinet) tekshirgan xodim belgilaydi. To'lovga
+`payload.refunded_manually_by` / `_at` / `_covers` yoziladi (to'lovning `status` i provayder aytganicha qoladi — bu
+provayder tasdig'i emas), mijozda «qaytarildi», kartadagi ko'rsatmalar tozalanadi. Ledger va komissiyaga **tegmaydi**
+(ularni ikki kishilik oqim hal qilgan). Qayta bosish hech narsani o'zgartirmaydi (200). Rad etiladi: platforma yig'gan
+pul (422 `not_store_own_refund`) va qaytarishi hal qilinmagan buyurtma (422 `no_approved_refund`: tasdiqlangan so'rov
+ulushi yoki bekor qilingan/qaytarilgan buyurtmadagi `manual_refund_required` yo'q). Ovqatxona tomonida bunday tugma
+**yo'q** (ovqatxona mijozga «qaytardim» deya olmasin). Admin buyurtma kartasida «Ovqatxona pulni qaytardi» tugmasi
+(`actions.can_mark_store_refunded`).
+
+**Komissiya faqat ikki kishilik tekshiruvdan keyin qaytadi** (yetkazilgan buyurtma, 50 000 / komissiya 5 000 misolida — testlar `StoreOwnAccountRefundTest`):
+
+| Yo'l | Bugun | Natija |
+|---|---|---|
+| `OrderStatusService::refund` bitta xodim (superadmin, tinker) | ilgari komissiyani darhol qaytarardi | 422 `two_person_check`, qarz 5 000 qoladi |
+| Admin «holatni tuzatish» → `refunded` | 422 `use_refund_request` | o'zgarmagan |
+| Admin «bekor qilish» yetkazilgan buyurtmada | 422 (holat bekor qilinmaydi) | o'zgarmagan |
+| Ovqatxona/xodim (`/staff/orders/{uuid}/status`, `/orders/{uuid}/status`, Telegram tugmalari) | `refunded` qabul qilinmaydi, OrderPolicy rad etadi | o'zgarmagan |
+| Qaytarish so'rovi, to'liq | ikki kishi | birinchi xodim so'raydi — qarz 5 000; o'zi tasdiqlay olmaydi (403 `four_eyes`); boshqa xodim tasdiqlaydi — 0, bitta reversal; takror tasdiq hech narsa qilmaydi |
+| Qaytarish so'rovi, qisman (20 000) | ikki kishi | tasdiqdan keyin 3 000 (5 000 × 20/50 qaytdi, `deliveryShareOf`), qolgan 30 000 — 0; har so'rov bir marta |
+| Ovqatxona kassasidan qaytarish (Payme `CancelTransaction`, Paylov tasdiqlangan `transaction.cancel`) | taklif + boshqa xodim | taklifdan keyin 5 000, tasdiqdan keyin 0; rad etish — 5 000 qoladi |
+| Paylov: RIZQIM so'ragan qaytarishning tasdig'i (`payment/cancel` javobi yoki webhook) | so'rov tasdiqlangandan keyin keladi | butun buyurtma uchun so'rov: buyurtma allaqachon `refunded`, yangi qaytarish yo'q. Buyurtmaning **bir qismi** uchun tasdiqlangan so'rov (`payload.paylov.refund.reason: refund_request_<id>`, `execution.mode` ≠ `order_refunded`; masalan Paylov 30 000 + Payme 20 000): faqat to'lov `refunded` bo'ladi, buyurtma `delivered` qoladi, komissiya o'zgarmaydi (o'z ulushi tasdiqda qaytgan) — review 4, `PaylovPayments::applyCancel` |
+| `SettlementRecoveryService` qayta urinishi | tasdiqlangan qismlarni qaytaradi | o'zgarmagan (har biri ikki kishi tasdiqlagan) |
+| Moliya tuzatishlari (`/admin/finance/adjustments`) | o'z ikki kishilik tasdig'i bor | o'zgarmagan, buyurtma komissiyasi emas |
+
+`OrderStatusService` nomlangan tekshiruvni (`refund_request:<id>`, `store_refund_review`) qulf ostida tekshiradi: so'rov shu buyurtmaniki va kutilmoqda, so'ragan/taklif qilgan — boshqa odam. So'ragan xodimning akkaunti o'chirilgan bo'lsa (`requested_by` NULL) bu «boshqa odam» emas: 422 `requester_missing` — «… So'rovni rad eting va yangi qaytarish so'rovini yarating» (to'liq va qisman so'rov ham). Tizim (aktyorsiz) faqat provayder tasdiqlagan qaytarishni (`refunded_by_provider`) o'tkazadi: Paylov'da RIZQIM o'zi so'ragan `payment/cancel` (u esa tasdiqlangan qaytarish so'rovidan keladi); ovqatxonaning o'z kabinetidagi qaytarishlar avvalgidek tekshiruvga tushadi.
+
+**Yetkazilmagan buyurtma.** Ovqatxona hisobiga to'langan buyurtma bekor qilinsa komissiya yozilmagan bo'ladi (yetkazishda yoziladi) — faqat belgi qo'yiladi; Paylov'ni RIZQIM o'zi qaytaradi (belgi faqat u bajarilmasa).
+
+**O'zgarmaganlar.** Platforma yig'gan buyurtmalar (`payment_owner: PLATFORM`) qaytarishi, naqd buyurtma qaytarishi, Payme/Paylov kabinet qaytarishini ushlab turish (29–30-bo'limlar).
+
+### Keshbek yozuvlari (egasining A, B, C qarorlari)
+
+**A: taklif qatori birlashtirilganda balans ko'chiriladi.** Qabul qilinmagan xodim taklifi qatori (`temp_…`) uni qabul
+qilgan mavjud hisobga birlashtirilganda (bot `/start invite_…` yoki Mini App `start_param`, `User::mergeInviteInto`)
+qatorda keshbek bo'lsa, u endi muzlab qolmaydi: balans (qarz — manfiy — ham) hisobga o'tkaziladi, qator 0 bo'ladi va
+`keshbek_transfers` jadvaliga yozuv qo'shiladi (`from_user_id` — taklif qatori, `to_user_id` — hisob, `amount`,
+`reason: invite_merge`, `moved_friend_ids`). Qatorni taklif qiluvchi deb ko'rsatgan do'stlar endi hisobni ko'rsatadi
+(kelgusi bonuslar kira oladigan qatorga tushadi). Istisnolar: do'stning o'zi shu hisob bo'lsa — `referred_by` NULL
+(o'zini o'zi taklif qilish yo'q); review L5: hisobni o'zi taklif qilgan do'st F bo'lsa (hisobning `referred_by` = F) —
+F ning `referred_by` i ham NULL (ikki kishilik aylana yo'q), hisob F ni saqlaydi.
+
+**Hisobning o'z buyurtmasi uchun bonus (review M2).** Hisob A ning o'zini taklif qatori P taklif qilgan bo'lsa va A ning
+o'z buyurtmasi P ga hali turgan bonus bergan bo'lsa, birlashtirishda avval shu bonus odatdagi qaytarib olish bilan
+qaytariladi (`LedgerService::clawBackReferralReward`: P dan −5 000, o'sha buyurtmada −5 000 lik `referral_bonus` yozuvi,
+izoh `Referral bonus taken back for referred user #A: order #…, its referrer's invite row merged into this customer`) —
+keshbek hisoboti (`clawed_back`), oylik hisobot va oylik chegara uni boshqa qaytarib olish kabi sanaydi —, so'ng qolgan
+balans ko'chiriladi. Aks holda A o'z buyurtmasi uchun bonusni olib qolardi va `referred_by` tozalangani uchun keyingi
+to'liq qaytarish uni hech qachon qaytarib ololmasdi. Raqamlar (`InviteMergeKeshbekTransferTest`): A ni P taklif qilgan;
+A ning 60 000 lik buyurtmasi P ga 5 000 berdi → birlashtirish: P ning 0 qoldig'i (ko'chadigan narsa yo'q, o'tkazma
+yozuvi yo'q), A balansi **0** (5 000 emas), bitta +5 000 va bitta −5 000 yozuv, hisobot `difference` 0; keyin buyurtma
+to'liq qaytarilsa hech narsa o'zgarmaydi, ikkinchi marta qaytarib olinmaydi. P ning boshqa do'stlari bergan bonuslar
+avvalgidek A ga ko'chadi.
+
+**Qator o'chiriladimi.** Shundan keyin qator, tarixi bo'lmasa, o'chiriladi. Tarixi bo'lsa (`User::hasHistory` — xodimni
+o'chirishdagi bir xil tekshiruv: istalgan ovqatxonadagi o'z buyurtmasi — `orders.user_id` ON DELETE CASCADE, buyurtmalar
+u bilan o'chib ketardi —, shikoyat, baho, audit, yetkazish, ish sessiyasi, choy puli, kassa yozuvlari yoki hali keshbek)
+— o'chirilmaydi, `retireFromStore` bilan nofaol qilinadi (mijoz roli, ovqatxona, taklif tokeni, PIN, sessiyalar yo'q).
+
+Hammasi bitta tranzaksiyada. Qulflar tartibi: avval (M2 holatida) A ning bonusli buyurtmalari ovqatxonalari
+(`Store::ledgerLock`, id tartibida), so'ng o'zgaradigan har `users` qatori (ikkala qator va do'stlar) bitta so'rovda id
+tartibida — bonus berish va qaytarib olishdagi «ovqatxona → mijoz va taklif qiluvchi» tartibi. Qulflar ostida hammasi
+qayta o'qiladi; ovqatxonalar o'qilgandan keyin, `users` qulflaridan oldin commit qilingan bonus oldindan qulflanmagan
+ovqatxonani ko'rsatsa, urinish hech narsa yozmay tugaydi va birlashtirish boshidan boshlanadi (ko'pi bilan 3 marta,
+`User::mergeInviteAttempt`) — ovqatxona hech qachon `users` qatorlaridan keyin qulflanmaydi. Do'stining bonusi aynan shu paytda berilayotgan bo'lsa, u qulfni kutadi, so'ng taklif qiluvchi
+o'zgarganini ko'rib bermaydi — bonusni do'stning keyingi buyurtmasi yangi taklif qiluvchiga beradi (yetkazilishdan oldin
+to'langan buyurtmani C qidiruvi bermaydi). Do'stning keyin qaytarilgan buyurtmasi bonusi yangi hisobdan qaytarib olinadi
+(pul ham o'sha yerda). Keshbek hisobotida `transferred` («Taklif hisobidan ko'chirilgan»): bir qatordan chiqib boshqasiga
+kiradi, platforma bo'yicha 0 — `movement` ga kirmaydi, `difference` 0 qoladi. Mijoz kartasida «Taklif hisobidan
+ko'chirildi» (`kind: transfer`); birlashtirishda qaytarib olingan bonus — «Taklif hisobi birlashtirilgani uchun bonus
+qaytarib olindi» (buyurtma qaytarilgani deb emas); ko'chgan do'stlarning o'tkazmadan oldingi bonuslari taklif qatoriga tushgan va o'tkazma
+ichida — qayta ko'rsatilmaydi, ro'yxat balansga mos keladi. `InviteMergeKeshbekTransferTest`,
+`InvitePlaceholderKeshbekTest`.
+
+**Migratsiya `2026_12_12_100000_create_keshbek_transfers_table`** (nega kerak: keshbek ledger'i yo'q;
+`store_transactions` yozuvi ovqatxona va buyurtmaga bog'liq, o'tkazma esa ikkalasiga ham emas; `audit_logs` oylarga
+bo'lingan va eski oylari arxivlanib o'chiriladi — 20-bo'lim —, hisobot esa barcha davr harakatlarini o'qiydi). Yangi bo'sh
+jadval: mavjud jadvallarni bloklamaydi (faqat `users` ga tashqi kalit — bir lahzalik). `store_id` yo'q — RLS ostida emas;
+RevisionMap: `NONE`. Faqat qo'shiladi (`KeshbekTransfer` o'zgartirish va o'chirishni rad etadi). Kesh/Redis'ga
+tegilmaydi. Qaytarish: `php artisan migrate:rollback --step=1` jadvalni o'chiradi — o'tkazmalar yozuvi yo'qoladi (balanslar
+joyida qoladi, `difference` 0 qoladi, faqat `transferred` va kartadagi yozuv yo'qoladi).
+
+**B: yozuvsiz eski keshbek buyurtmasi qaytarilganda yozuv yaratiladi.** Keshbek to'lovi yozuvi **umuman yo'q** (hech
+qanday holatda; review L4: `paid` bo'lmagan — masalan, allaqachon qaytarilgan — yozuvi bor buyurtmaga hech narsa
+qaytarilmaydi va yozuv yaratilmaydi, ikki marta berilmaydi) eski keshbek buyurtmasi (o'sha davr kodi balansni yechib, hech narsa yozmagan) bekor qilinsa yoki qaytarilsa,
+`OrderStatusService::refundKeshbek` avvalgidek to'liq summani balansga qaytaradi va shu tranzaksiyada yo'q yozuvni
+yaratadi: keshbek to'lovi, `refunded`, summa = jami, `payload`: `refunded_to_balance`, `refunded_at` (offset bilan),
+`backfilled_without_debit_record: true`, `debited_at` (buyurtma berilgan vaqt). Hisobot uni `spent` da `debited_at`
+bo'yicha, `returned` da `refunded_at` bo'yicha sanaydi. Raqamlar (`KeshbekLiabilityReportTest`): avgustda 50 000 yozilgan
+balans; 15 oktyabrda 50 000 lik eski buyurtma yozuvsiz yechildi → `live` 0, `expected_now` 50 000, farq **−50 000**,
+`keshbek_orders_without_payment` 1; 10 noyabrda qaytarildi → balans 50 000, oktyabr: `spent` 1 ta / 50 000, `returned` 0,
+`movement` −50 000, `after_period` +50 000, farq **0**; noyabr: `returned` 1 ta / 50 000; `keshbek_orders_without_payment`
+0. Yechish o'tgan oyga tushsa, o'sha oyning hisoboti ham o'zgaradi (haqiqatda o'sha oyda yechilgan). Bu o'zgarishdan oldin
+qaytarilgan bunday buyurtmalar (hech narsa yozilmagan, farqi 0) `keshbek_orders_without_payment` da qoladi. Migratsiya
+kerak emas (mavjud `payments` ustunlari).
+
+**C: yo'qolgan bonusni qidirish** — yuqorida, «Qachon beriladi» dan keyin.
+
+## 32. Maxfiylik so'rovlari: statistikani o'chirish
+
+Mijoz (yoki uning nomidan kimdir) Mini App'dagi foydalanish statistikasini o'chirishni so'rasa (maxfiylik siyosati,
+"Huquqlaringiz"; so'rov siyosatdagi aloqa e-pochtasi yoki Telegram orqali keladi):
+
+1. **Shaxsni tasdiqlang.** So'rov hisobga bog'langan Telegram yoki telefon raqamidan kelganini tekshiring (siyosatdagi
+   tartib). Boshqa raqamdan kelsa, hisob egasidan tasdiq so'rang.
+2. **Hisobni toping.** Boshqaruv markazi → Mijozlar va yordam → Foydalanuvchilar (ism yoki to'liq telefon), kartani oching.
+   "Foydalanish statistikasi" blokida saqlangan yozuvlar soni ko'rinadi.
+3. **O'chiring.** "Statistikasini o'chirish" (ruxsat `support.manage`, yangi 2FA kodi), sababga so'rov qanday kelganini
+   yozing (masalan, "Telegram orqali so'radi, 26.11.2026"). Javobda nechta yozuv o'chgani chiqadi; jurnalda
+   `admin.users.analytics_forgotten` (kim, qaysi hisob, soni, sabab). Bosish takrorlansa ikki marta bajarilmaydi
+   (Idempotency-Key).
+   Panelga kira olmasangiz, serverda: `docker compose exec -u www-data backend php artisan analytics:forget-user <users.id>
+   --reason="..."` — xuddi shu o'chirish, sonini chiqaradi, jurnalda `cli_analytics_forgotten`.
+4. **Javob bering.** Mijozga yozuvlar o'chirilganini va zaxiralar haqidagi izohni (pastda) qonunchilikdagi muddatda
+   yozing.
+
+**Nima o'chadi.** Faqat shu hisobning `analytics_events` yozuvlari, hamma oylarda (`App\Domain\Analytics\AnalyticsErasure`).
+Buyurtmalar, to'lovlar, cheklar, keshbek, harakatlar jurnali va shaxssiz kunlik raqamlar (keyingi qadamlardagi
+`analytics_funnel_daily` kabi) o'zgarmaydi — ular boshqa asos bilan saqlanadi (siyosat 6-bo'lim). O'chirish statistika
+yig'ishni to'xtatmaydi: mijoz Mini App'dan foydalanishda davom etsa, yangi yozuvlar yana paydo bo'ladi (to'liq to'xtatish
+uchun hisobni o'chirish so'rovi kerak).
+
+**Zaxiralar.** O'chirilgan yozuvlar zaxira nusxalarda o'z muddati tugaguncha qoladi va ulardan alohida o'chirilmaydi:
+uzluksiz zaxira (PITR, 17-bo'lim) — serverda ~14 kun, S3 da ~28 kun; kunlik `pg_dump` (4-bo'lim) — `BACKUP_RETENTION_DAYS`
+(14) kun va S3 dagi saqlash muddati (statistika ma'lumotini dump'dan chiqarib tashlash maxfiylik siyosati tarmog'ida
+alohida). Bazani vaqtga qaytarib tiklasangiz (18-bo'lim), tiklangan nuqtadan keyin qilingan o'chirishlar qaytib keladi:
+tiklashdan keyin jurnaldan `admin.users.analytics_forgotten` va `cli_analytics_forgotten` yozuvlarini topib, shu
+hisoblar uchun o'chirishni qaytadan bajaring. Mijozga javobda yozing: "zaxira nusxalarda yozuvlar ko'pi bilan 28 kun
+qolishi va keyin avtomatik o'chirilishi mumkin".
+
+**Muddat bo'yicha.** Batafsil yozuvlar baribir 3 oydan keyin o'zi o'chadi (20-bo'lim, `ANALYTICS_EVENTS_MONTHS`).
+

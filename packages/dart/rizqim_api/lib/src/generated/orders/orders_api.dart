@@ -31,6 +31,14 @@ abstract class OrdersApi {
   /// says more exist). `scope=history`: finished orders (delivered, canceled, rejected, refunded), keyset-paginated:.
   /// send `meta.next_cursor` back as `cursor` until it is null.
   ///
+  /// Wave P (receipts): a customer's own orders (the customer role only) also carry `seller` ({legal_name, tin (a.
+  /// 9-digit STIR or null), legal_address, phone, complaint_contact}: the seller when the order was placed, or the.
+  /// store's current details for an older order) and `receipts` (list of {uuid, type: sale|refund, status:.
+  /// ready|pending|unavailable, provider, url, issued_at}; `url` only ever an https ofd.soliq.uz link) and `refund`.
+  /// (owner decision 4: {refund_by: store_own_account, returned: bool} when a refund of money paid into the.
+  /// restaurant's own account was recorded — the restaurant gives it back, `returned` once the provider shows it back.
+  /// or a RIZQIM team member recorded the restaurant's refund — else null). Staff lists (floor staff's own till orders included) do not.
+  ///
   /// [scope] - Omit for the full legacy list.
   ///
   /// [perPage] - Only with `scope=history`: page size, 1-50 (larger values are capped at 50).
@@ -49,7 +57,8 @@ abstract class OrdersApi {
   /// Place an order (checkout).
   ///
   /// Prices, stock, the promo code and the delivery fee are checked on the server. `payment_url` is set for online.
-  /// payment methods (Click, Payme): open it to pay; the order is cancelled when it stays unpaid. 400 with the reason.
+  /// payment methods (Click, Payme, Paylov): open it to pay; the order is cancelled when it stays unpaid (a Paylov payment.
+  /// still being confirmed with Paylov is never cancelled as unpaid). 400 with the reason.
   /// when the order cannot be placed (store closed, item unavailable, minimum not reached...).
   ///
   /// P1-21 (docs/MENU.md): `items.*.quantity` may be a fraction for items sold by weight (kg/l, at least.
@@ -76,6 +85,8 @@ abstract class OrdersApi {
   /// P4-32: a payment provider the RIZQIM team switched off (Tizim → To'lov tizimlari) is a 422 with `code` and.
   /// `data.reason` `payment_provider_inactive` (and `errors.payment_method`); the store's payment settings already.
   /// show it `{enabled: false, available: false}`. In test mode a Payme `payment_url` opens Payme's sandbox checkout.
+  /// The same 422 shape with `payment_provider_unconfigured` when the order would be paid to the platform's merchant.
+  /// account and its ids are not set (no order is created).
   ///
   /// [idempotencyKey] - Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer.
   @POST('/v1/orders')

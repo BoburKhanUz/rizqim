@@ -18,6 +18,12 @@ class PosOfflineSettings {
     this.limits = const OfflineLimits(),
     this.serviceChargeLocked = false,
     this.packaging = const <PosPackagingRule>[],
+    this.discount = false,
+    this.signing = false,
+    this.signingKid,
+    this.export = false,
+    this.staffResume = false,
+    this.staffWindowOver = false,
   });
 
   factory PosOfflineSettings.fromJson(PosJson j) => PosOfflineSettings(
@@ -30,6 +36,12 @@ class PosOfflineSettings {
     guestItems: j.objects('guest_items', PosOfflineGuestItem.fromJson),
     limits: OfflineLimits.fromJson(j.objOrNull('limits')?.map),
     serviceChargeLocked: j.boolean('service_charge_locked'),
+    discount: j.boolean('discount'),
+    signing: j.boolean('signing'),
+    signingKid: j.intOrNull('signing_kid'),
+    export: j.boolean('export'),
+    staffResume: j.boolean('staff_resume'),
+    staffWindowOver: j.boolean('staff_window_over'),
   );
 
   /// Bootstrap javobidan (`offline` bo'lmasa — standart qiymatlar). P6-34: qadoq qoidalari `takeaway` qismidan.
@@ -56,6 +68,12 @@ class PosOfflineSettings {
         limits: limits,
         serviceChargeLocked: serviceChargeLocked,
         packaging: rules,
+        discount: discount,
+        signing: signing,
+        signingKid: signingKid,
+        export: export,
+        staffResume: staffResume,
+        staffWindowOver: staffWindowOver,
       );
 
   /// Lokal raqam prefiksi (`K1`); server bermagan bo'lsa `K`.
@@ -73,6 +91,36 @@ class PosOfflineSettings {
 
   /// P6-34: filialning qadoq qoidalari (`packaging` moduli o'chiq — bo'sh; `OfflinePackaging`).
   final List<PosPackagingRule> packaging;
+
+  /// M5 S2: server `order.discount` amalini qabul qiladi (`offline.discount: true`). Eski server aytmaydi: kassa
+  /// internetsiz chegirma bermaydi (aks holda butun navbat 422 bilan to'xtab qolardi).
+  final bool discount;
+
+  /// M5 S3: the server takes signed operations (`offline.signing: true`). An older server does not say so: the till
+  /// queues in the old unsigned shape, even when it holds a key.
+  final bool signing;
+
+  /// M5 S3: the number of the key the server holds for this till (`offline.signing_kid`), when the server says it.
+  /// Larger than the number of the till's own key: the key was rotated on the server and the till fetches a new one
+  /// (`PosSyncKeys`). `null`: not said (nothing is concluded from that).
+  final int? signingKid;
+
+  /// M5 S4: the server imports the till's rescue file (`offline.export: true`, only while it signs). Only then does
+  /// the till offer "Navbatni faylga saqlash" (`SyncExporter`). An older server does not say so: nothing is offered.
+  /// (The restore from the mirror copy does not depend on it: it is read from the folder the copy replaces.)
+  final bool export;
+
+  /// M5 S6-a: the server records the mark of operations queued by a staff member resumed without a PIN after an app
+  /// restart (`offline.staff_resume: true`; `staff_resumed` in the payload, shown as "PIN'siz davom etilgan"). Only
+  /// then does the till offer "Davom etish" (PosSession.resumeOffer). An older server does not say so: nothing is
+  /// offered and the mark is never sent.
+  final bool staffResume;
+
+  /// Owner decision Q1 (21.11.2026): the server records the mark of operations made past the 12 h after the PIN login
+  /// by a resumed staff member (`offline.staff_window_over: true`; `staff_window_over` in the payload, a payment
+  /// becomes a `staff_unverified` conflict for the manager). Only then does a resumed staff member go on past the 12 h,
+  /// for payment and closing only. An older server does not say so: they are signed out at the 12 h as before.
+  final bool staffWindowOver;
 
   /// Zal va kanal bo'yicha xizmat haqi va joy narxi (zalniki bo'lmasa — filialniki).
   PosOfflineFee? feeFor(int? hallId, String channel) {

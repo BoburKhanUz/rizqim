@@ -16,8 +16,11 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(
             \App\Services\Sms\SmsServiceInterface::class,
-            \App\Services\Sms\EskizSmsService::class
+            // The control centre's sms_driver chooses: log (default), eskiz or onlinegroup
+            \App\Services\Sms\SmsDriver::class
         );
+        // Review 17 M2: the SMS failure counter (and why the last send of this request / job failed)
+        $this->app->scoped(\App\Services\Sms\SmsFailures::class);
 
         // P4-32: the payment providers' switches, read once per request or queued job (a store list asks per store)
         $this->app->scoped(\App\Services\Payment\PaymentProviderSwitch::class);
@@ -52,6 +55,10 @@ class AppServiceProvider extends ServiceProvider
         // Generous: staff dashboards poll several endpoints every 8-15s
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(300)->by($byUser($request)));
 
+        // Click / Payme callbacks (server-to-server, a few provider IPs): generous, per endpoint and IP, so a provider's
+        // retry burst or a busy evening never hits it; it only stops a flood of unsigned requests from one address
+        RateLimiter::for('payment-webhooks', fn (Request $request) => Limit::perMinute(1200)->by('payment-webhook:' . $request->path() . ':' . $request->ip()));
+
         RateLimiter::for('telegram-auth', function (Request $request) {
             // Generous per IP: behind an outer proxy / carrier NAT many users share one address
             $limits = [Limit::perMinute(300)->by('ip:' . $request->ip())];
@@ -77,6 +84,10 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perMinute(1)->by('cooldown:' . $phone),
                 Limit::perHour(5)->by('hourly:' . $user),
                 Limit::perHour(5)->by('hourly:' . $phone),
+                // Review 17 M3: a platform-wide budget (the gateway takes 60 requests a minute per key and its SIMs
+                // have monthly packages), counted last so a request the limits above refuse does not spend it
+                Limit::perMinute(max(1, (int) config('auth.phone_verification.global_per_minute', 40)))->by('global:minute'),
+                Limit::perDay(max(1, (int) config('auth.phone_verification.global_per_day', 1000)))->by('global:day'),
             ];
         });
 
@@ -113,6 +124,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('delivery-quote', fn (Request $request) => Limit::perMinute(60)->by('ip:' . $request->ip()));
         // P6-34 (review P6W3 S2): the Mini App's public pickup times (cached per branch and minute)
         RateLimiter::for('pickup-slots', fn (Request $request) => Limit::perMinute(30)->by('ip:' . $request->ip()));
+
+        // Wave P step 2: POST /analytics/events, per user, per session and per IP address (an HMAC of it, never the
+        // address itself) a minute; the per-user daily event budget is EventIngestor's (App\Domain\Analytics\AnalyticsLimits)
+        RateLimiter::for('analytics-events', fn (Request $request) => \App\Domain\Analytics\AnalyticsLimits::forRequest($request));
 
         // P2-12: CSV report downloads from the partner web panel (streamed, but a period's orders are read in full)
         RateLimiter::for('report-csv', fn (Request $request) => [

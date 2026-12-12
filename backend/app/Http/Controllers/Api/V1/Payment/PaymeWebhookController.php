@@ -20,6 +20,12 @@ use App\Services\Payment\Fiscal\OnlineFiscalReceipt;
 use App\Services\Payment\Fiscal\OnlineFiscalReceiptBuilder;
 use App\Services\Payment\Fiscal\OnlineFiscalRecorder;
 use App\Services\Payment\Fiscal\PaymeReceiptDetail;
+use App\Services\Payment\PaymeCashbox;
+use App\Services\Payment\PaymeRpcMessage;
+use App\Services\Payment\StoreRefundReview;
+use App\Domain\Pos\QrPayments\Webhooks\PaymePosQrWebhook;
+use App\Models\PosQrPayment;
+use Brick\Math\BigDecimal;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -32,6 +38,32 @@ class PaymeWebhookController extends Controller
     private const TRANSACTION_TIMEOUT_MS = 43200000;
 
     /**
+     * Payme's `time` of a payment (CreateTransaction's, payload.time) as a bigint, null when it is not 1 to 18 digits
+     * (always within a bigint: a longer one never fails a query or an insert). The very expression of the partial index
+     * payments_payme_statement_index (migration 2026_12_09_100300): GetStatement is read through it.
+     */
+    public const STATEMENT_TIME = "(CASE WHEN payload->>'time' ~ '^[0-9]{1,18}$' THEN CAST(payload->>'time' AS BIGINT) END)";
+
+    /**
+     * Security review F5/F6: the cashbox the request's key speaks for (cashboxOf): null for the platform's, the ids of the
+     * stores whose own key it is, false for no known key. A transaction id is looked up only within that cashbox's
+     * merchant accounts (Payment::merchant_scope), so a transaction of another cashbox is, to this caller, simply
+     * unknown. Reset per request: the route keeps its controller instance.
+     *
+     * @var list<int>|false|null
+     */
+    private array|false|null $cashbox = false;
+
+    /**
+     * The stores whose own Payme key the request's key is, also when it is the platform's (a store that saved the
+     * platform's key as its own still has its transactions found). Third review M1: also the store of an order whose
+     * own key authorised CheckPerformTransaction / CreateTransaction (authorizeAccount), whatever its digest says.
+     *
+     * @var list<int>
+     */
+    private array $keyStores = [];
+
+    /**
      * Payme: Merchant API (JSON-RPC 2.0)
      *
      * Payme Merchant API methods (CheckPerformTransaction, CreateTransaction, PerformTransaction, CancelTransaction,
@@ -41,6 +73,12 @@ class PaymeWebhookController extends Controller
      */
     public function handle(Request $request): JsonResponse
     {
+        // "Общие ошибки": a body that is not JSON is -32700 (Laravel would read it as an empty request)
+        $raw = (string) $request->getContent();
+        if (trim($raw) !== '' && !is_array(json_decode($raw, true))) {
+            return $this->rpcError(null, -32700, 'Parse error');
+        }
+
         $payload = $request->all();
         Log::info("Payme Webhook Received", $payload);
 
@@ -48,22 +86,35 @@ class PaymeWebhookController extends Controller
         $params = is_array($payload['params'] ?? null) ? $payload['params'] : [];
         $id = $payload['id'] ?? null;
 
-        // P6-41: a QR shown at a POS till (`pos_qr_<uuid>`, or a transaction one holds) confirms a bill, never an order:
-        // the store's own key, no `detail` and no SetFiscalData record (Rizqim issues the receipt)
-        if (\App\Domain\Pos\QrPayments\Webhooks\PaymePosQrWebhook::claims($params)) {
-            return app(\App\Domain\Pos\QrPayments\Webhooks\PaymePosQrWebhook::class)->handle($request, (string) $method, $params, $id);
+        try {
+            // Inside a try: a database error looking the key up is a -32400, never an HTTP 500
+            $this->cashbox = $this->cashboxOf($request, $this->transactionId($params));
+
+            // P6-41: a QR shown at a POS till (`pos_qr_<uuid>`, or a transaction id one of this cashbox's QRs holds and
+            // none of its payments does) confirms a bill, never an order: the store's own key, no `detail` and no
+            // SetFiscalData record (Rizqim issues the receipt). Third review L2: the platform's cashbox has no QRs, so
+            // a call signed with the platform key is never routed by transaction id to the QRs of a store that saved
+            // the platform's key as its own (qrStores()); fourth review: that store's QR calls by account are refused
+            // too (-32504, PaymePosQrWebhook::authorized), so none of its QRs ever holds an id
+            $qrRoute = PaymePosQrWebhook::claims($params, $this->qrStores());
+        } catch (\Throwable $e) {
+            Log::error('Payme Webhook Exception: ' . $e->getMessage());
+
+            return $this->rpcError($id, -32400, 'System error');
+        }
+        if ($qrRoute) {
+            return app(PaymePosQrWebhook::class)->handle($request, (string) $method, $params, $id, $this->qrStores());
         }
 
-        // 1. Basic Auth check for Payme (merchant key validation)
-        if (!$this->authorizePayme($request, $params)) {
-            return response()->json([
-                'jsonrpc' => '2.0',
-                'id' => $id,
-                'error' => [
-                    'code' => -32504,
-                    'message' => 'Unauthorized merchant key'
-                ]
-            ]);
+        // 1. HTTP Basic `Paycom:<key>`. Security review F3: a method about an account (CheckPerformTransaction,
+        // CreateTransaction) is signed by that account's key, whatever transaction id it names; one about a transaction
+        // id (PerformTransaction, CancelTransaction, CheckTransaction, SetFiscalData) and GetStatement by a known key,
+        // the id then looked up within that key's cashbox only
+        $authorized = in_array($method, ['CheckPerformTransaction', 'CreateTransaction'], true)
+            ? $this->authorizeAccount($request, $params)
+            : $this->cashbox !== false;
+        if (!$authorized) {
+            return $this->rpcError($id, -32504, 'Insufficient privileges');
         }
 
         try {
@@ -79,74 +130,140 @@ class PaymeWebhookController extends Controller
                 case 'CheckTransaction':
                     return $this->checkTransaction($params, $id);
                 case 'GetStatement':
-                    return $this->getStatement($params, $id);
+                    // GetStatement names no account: the key says which cashbox asks (the platform's, or a restaurant's own)
+                    return $this->getStatement($params, $id, $this->cashbox === false ? null : $this->cashbox);
                 case 'SetFiscalData':
                     return $this->setFiscalData($params, $id);
                 default:
-                    return response()->json([
-                        'jsonrpc' => '2.0',
-                        'id' => $id,
-                        'error' => [
-                            'code' => -32601,
-                            'message' => 'Method not found'
-                        ]
-                    ]);
+                    // "Общие ошибки": the requested method's name goes in `data`
+                    return $this->rpcError($id, -32601, 'Method not found', is_scalar($method) ? (string) $method : null);
             }
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            // -32400: a system failure (database, undefined behaviour) inside a method's transaction, which rolled back:
+            // nothing was recorded, so Payme may retry. What runs after a commit (PerformTransaction's PaymentPaid) never
+            // gets here: a performed transaction is always answered as performed.
             Log::error("Payme Webhook Exception: " . $e->getMessage());
-            return response()->json([
-                'jsonrpc' => '2.0',
-                'id' => $id,
-                'error' => [
-                    'code' => -31008,
-                    'message' => 'Internal server error'
-                ]
-            ]);
+
+            return $this->rpcError($id, -32400, 'System error');
         }
     }
 
     /**
-     * Authorize Payme via HTTP Basic Authentication.
+     * CheckPerformTransaction and CreateTransaction: signed with the key of the account they name (the platform's for
+     * a top-up or an account that does not exist, so an unknown account is answered "not found" only to the platform).
      */
-    protected function authorizePayme(Request $request, array $params): bool
+    protected function authorizeAccount(Request $request, array $params): bool
+    {
+        $presented = $this->presentedKey($request);
+        if ($presented === null) {
+            return false;
+        }
+
+        $order = $this->findTarget($this->accountReference($params))[0];
+        $expectedKey = $this->secretKey($order);
+        if ($expectedKey === null) {
+            Log::error('Payme webhook rejected: no merchant key is configured for this payment (PAYME_SECRET_KEY or the store\'s own key).');
+
+            return false;
+        }
+
+        if (!hash_equals($expectedKey, $presented)) {
+            return false;
+        }
+
+        // Third review M1: the order's own key signed this, so its store's account is the request's whatever the
+        // store's digest says (a stale one is repaired): the replay of a CreateTransaction always finds its payment
+        if (OrderMerchantAccount::isStore($order)) {
+            $storeId = (int) $order->store_id;
+            if ($order->store?->getAttribute('payme_key_digest') !== PaymeCashbox::digest($presented)) {
+                PaymeCashbox::remember($storeId, $presented, $order->store?->getRawOriginal('payment_settings'));
+            }
+            if (!in_array($storeId, $this->keyStores, true)) {
+                $this->keyStores[] = $storeId;
+                sort($this->keyStores);
+            }
+            if ($this->cashbox !== null) {
+                $this->cashbox = $this->keyStores;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The key of HTTP Basic `Paycom:<key>`, or null.
+     */
+    protected function presentedKey(Request $request): ?string
     {
         $header = (string) $request->header('Authorization');
         if (!str_starts_with($header, 'Basic ')) {
-            return false;
+            return null;
         }
 
         $credentials = base64_decode(substr($header, 6), true);
         if ($credentials === false) {
-            return false;
+            return null;
         }
 
         // Payme sends basic auth as 'Paycom:secret_key'
         $parts = explode(':', $credentials, 2);
-        if (count($parts) < 2 || $parts[0] !== 'Paycom') {
-            return false;
+        if (count($parts) < 2 || $parts[0] !== 'Paycom' || trim($parts[1]) === '') {
+            return null;
         }
 
-        $expectedKey = $this->secretKey($this->orderForAuthorization($params));
-        if ($expectedKey === null) {
-            Log::error('Payme webhook rejected: no merchant key is configured for this payment (PAYME_SECRET_KEY or the store\'s own key).');
-            return false;
-        }
-
-        return hash_equals($expectedKey, trim($parts[1]));
+        return trim($parts[1]);
     }
 
     /**
-     * The order whose merchant key must sign this request (null means the platform key).
+     * Which cashbox the request's key speaks for: null for the platform's key, the ids of the stores whose own Payme key
+     * it is (one cashbox may serve several stores of a chain, each saving the same key), or false for no known key. The
+     * platform key wins. Security review F6: the stores are found through the indexed digest of their key
+     * (PaymeCashbox), never by decrypting every store's settings.
+     *
+     * Third review M1: with the request's transaction id, the stores that hold it are checked against their decrypted key
+     * too when their digest is stale (PaymeCashbox::storesWithKey, bounded).
+     *
+     * @return list<int>|false|null
      */
-    protected function orderForAuthorization(array $params): ?Order
+    protected function cashboxOf(Request $request, string $transactionId = ''): array|false|null
     {
-        $payment = $this->findPayment($params);
-        if ($payment) {
-            // An existing transaction is always authorised by its own order, whatever `account` claims.
-            return $payment->order;
+        $this->keyStores = [];
+        $presented = $this->presentedKey($request);
+        if ($presented === null) {
+            return false;
         }
 
-        return $this->findTarget($this->accountReference($params))[0];
+        $this->keyStores = PaymeCashbox::storesWithKey($presented, $transactionId);
+        $platformKey = OrderMerchantAccount::secretKey('payme', null);
+        if ($platformKey !== null && hash_equals($platformKey, $presented)) {
+            return null;
+        }
+
+        return $this->keyStores !== [] ? $this->keyStores : false;
+    }
+
+    /**
+     * The stores whose POS QRs a call may be about by its transaction id: the key's stores, none for the platform's
+     * key (third review L2: the platform's cashbox has no QRs).
+     *
+     * @return list<int>
+     */
+    protected function qrStores(): array
+    {
+        return $this->cashbox === null ? [] : $this->keyStores;
+    }
+
+    /**
+     * The merchant accounts (Payment::merchant_scope) of the request's cashbox.
+     *
+     * @return list<string>
+     */
+    protected function scopes(): array
+    {
+        return [
+            ...($this->cashbox === null ? [Payment::SCOPE_PLATFORM] : []),
+            ...array_map(fn (int $storeId) => Payment::storeScope($storeId), $this->keyStores),
+        ];
     }
 
     /**
@@ -224,11 +341,20 @@ class PaymeWebhookController extends Controller
         }
 
         return DB::transaction(function () use ($params, $id, $trxId, $order, $topupRequest) {
+            // Security review F2: one transaction id of a cashbox is one payment or one POS QR, never both; every
+            // CreateTransaction of this id (order, top-up or QR) is serialised here, so the first one to commit owns it
+            // and the other is answered "belongs to another order"
+            PaymeCashbox::lockTransaction($trxId);
             // All transactions of one account are serialised on its row.
             [$order, $topupRequest] = $this->lockTarget($order, $topupRequest);
 
+            // Security review F4/F5: the id within this cashbox's merchant accounts only. An id another cashbox holds
+            // is unknown here and answered as such (a payment of this account is created under it), never "belongs to
+            // another order", which told a store which Payme ids exist elsewhere
             $payment = Payment::where('provider', 'payme')
+                ->whereIn('merchant_scope', $this->scopes())
                 ->where('provider_transaction_id', $trxId)
+                ->orderBy('id')
                 ->lockForUpdate()
                 ->first();
 
@@ -252,6 +378,11 @@ class PaymeWebhookController extends Controller
                     'transaction' => (string) $payment->id,
                     'state' => 1
                 ]);
+            }
+
+            // Security review F2: a POS QR of this cashbox holds the id: its transaction, not this account's
+            if (PaymePosQrWebhook::heldByQr($trxId, $this->keyStores)) {
+                return $this->rpcError($id, -31050, 'Transaction belongs to another order', 'order_id');
             }
 
             if ($error = $this->accountError($order, $topupRequest, $params['amount'] ?? null)) {
@@ -280,6 +411,7 @@ class PaymeWebhookController extends Controller
                 // M4: the order's store, or the store topping up its balance
                 'store_id' => $order->store_id ?? $topupRequest?->store_id,
                 'provider' => 'payme',
+                'merchant_scope' => Payment::merchantScopeOf($order),
                 'provider_transaction_id' => $trxId,
                 'amount' => Money::fromTiyin($params['amount'])->toString(), // Payme sends tiyin
                 'status' => PaymentStatus::PENDING,
@@ -313,27 +445,27 @@ class PaymeWebhookController extends Controller
 
         [$order, $topupRequest] = $this->targetOf($payment);
 
-        [$response, $paidPayment] = DB::transaction(function () use ($params, $id, $payment, $order, $topupRequest) {
+        [$response, $paidPayment, $replayed] = DB::transaction(function () use ($params, $id, $payment, $order, $topupRequest) {
             [$order, $topupRequest] = $this->lockTarget($order, $topupRequest);
             $payment = Payment::whereKey($payment->id)->lockForUpdate()->first();
 
             if ($payment->status === PaymentStatus::PAID) {
-                // Repeated PerformTransaction with the same id returns the same result.
-                return [$this->performResult($id, $payment), null];
+                // Repeated PerformTransaction with the same id returns the same result (and re-fires PaymentPaid below).
+                return [$this->performResult($id, $payment), null, $payment];
             }
 
             if ($payment->status !== PaymentStatus::PENDING) {
-                return [$this->rpcError($id, -31008, 'Invalid transaction state'), null];
+                return [$this->rpcError($id, -31008, 'Invalid transaction state'), null, null];
             }
 
             if ($this->isExpired($payment)) {
                 $this->cancelPayment($payment, 4);
-                return [$this->rpcError($id, -31008, 'Transaction timed out'), null];
+                return [$this->rpcError($id, -31008, 'Transaction timed out'), null, null];
             }
 
             // Re-check under lock: the account may have been paid, cancelled or changed since CreateTransaction.
             if ($this->accountError($order, $topupRequest, Money::of($payment->amount)->toTiyin())) {
-                return [$this->rpcError($id, -31008, 'Unable to perform operation'), null];
+                return [$this->rpcError($id, -31008, 'Unable to perform operation'), null, null];
             }
 
             // Mark payment as paid
@@ -353,24 +485,55 @@ class PaymeWebhookController extends Controller
 
                 app(LedgerService::class)->creditTopup($topupRequest, 'Payme');
 
-                return [$this->performResult($id, $payment), null];
+                return [$this->performResult($id, $payment), null, null];
             }
 
             $order->update(['payment_status' => PaymentStatus::PAID->value]);
 
-            return [$this->performResult($id, $payment), $payment];
+            return [$this->performResult($id, $payment), $payment, null];
         });
 
         if ($paidPayment) {
-            // Dispatch decoupled event only on the real transition, after commit
-            event(new PaymentPaid($paidPayment));
+            // Go-live review M1: the payment is committed PAID, so the answer is the success whatever a listener does.
+            // A replay of the performed transaction fires the event again (the listener books everything once), which
+            // is how a failed settlement or auto-accept catches up.
+            $this->firePaid($paidPayment);
+        } elseif ($replayed) {
+            $this->firePaid($replayed, true);
         }
 
         return $response;
     }
 
     /**
-     * Cancel/refund payment transaction.
+     * PaymentPaid after the commit; a listener failure is logged (with the ids, never a key) and never changes the
+     * answer to Payme. A replay re-fires it only for an order still paid (never revives a refunded or reverted one).
+     */
+    protected function firePaid(Payment $payment, bool $replay = false): void
+    {
+        if (!$payment->order_id) {
+            return;
+        }
+
+        try {
+            if ($replay && Order::whereKey($payment->order_id)->first(['id', 'payment_status'])?->payment_status !== PaymentStatus::PAID) {
+                return;
+            }
+
+            event(new PaymentPaid($payment, $replay));
+        } catch (\Throwable $e) {
+            Log::error('Payme PaymentPaid listener failed after the payment was committed: ' . $e->getMessage(), [
+                'payment_id' => $payment->id,
+                'order_id' => $payment->order_id,
+                'replay' => $replay,
+            ]);
+        }
+    }
+
+    /**
+     * Cancel/refund payment transaction. Wave P: a performed transaction of a delivered STORE-owned order (the store
+     * knows the key that signed this) is cancelled and shown refunded, but RIZQIM's commission is kept until a manager
+     * decides it (StoreRefundReview); answered state -2 like any cancel, so Payme never retries it or sees it broken.
      */
     protected function cancelTransaction(array $params, $id): JsonResponse
     {
@@ -380,7 +543,12 @@ class PaymeWebhookController extends Controller
             return $this->rpcError($id, -31003, 'Transaction not found');
         }
 
-        $reason = (int) ($params['reason'] ?? 0);
+        // Wave P review F4: Payme sends an integer reason (1-5, 10); anything else is a malformed request, refused
+        // before anything changes (-32600), never coerced into a reason code
+        $reason = $params['reason'] ?? null;
+        if (!is_int($reason) || $reason < 1 || $reason > 10) {
+            return $this->rpcError($id, -32600, 'Invalid parameter: reason');
+        }
         [$order, $topupRequest] = $this->targetOf($payment);
 
         return DB::transaction(function () use ($id, $payment, $reason, $order, $topupRequest) {
@@ -390,7 +558,8 @@ class PaymeWebhookController extends Controller
             if ($payment->status === PaymentStatus::PAID) {
                 // Refused only while the money is passed on: a top-up reduced the store's debt, or a platform-collected
                 // order was credited to the store's wallet and not taken back by the admin refund (the path for it).
-                // A STORE-owned order's money is the store's to refund.
+                // A STORE-owned order's money is the store's to refund (wave P: of a delivered one, without RIZQIM's
+                // commission until a manager decides it, StoreRefundReview below).
                 if ($topupRequest || ($order && $order->payment_owner === 'PLATFORM' && $order->status !== OrderStatus::REFUNDED
                     && app(LedgerService::class)->hasSettlement($order))) {
                     return $this->rpcError($id, -31007, 'Unable to cancel transaction');
@@ -405,6 +574,12 @@ class PaymeWebhookController extends Controller
 
             if ($topupRequest && $topupRequest->status === 'pending') {
                 $topupRequest->update(['status' => 'cancelled']);
+            } elseif ($wasPaid && StoreRefundReview::applies($order)) {
+                // Wave P: the store's own cashbox key signed this, and the store knows it: a forged cancel and a real
+                // cabinet refund look the same, and Payme's Merchant API has no read-back of the transaction. Answered
+                // as cancelled (state -2, Payme's side stays consistent), shown as refunded, the commission kept until a
+                // manager decides it (StoreRefundReview)
+                app(StoreRefundReview::class)->hold($order, $payment, 'payme', $reason);
             } elseif ($wasPaid && $order?->status === OrderStatus::DELIVERED) {
                 // Refunded after delivery: the order is refunded with it, which reverses its commission.
                 $payment->update(['payload' => array_merge($payment->payload ?? [], ['refunded_after_delivery' => true])]);
@@ -416,14 +591,21 @@ class PaymeWebhookController extends Controller
                     'payment_owner' => $order->payment_owner,
                     'amount' => Money::of($payment->amount)->toString(),
                 ]);
-            } elseif ($wasPaid && $order?->status === OrderStatus::REFUNDED) {
-                // The money an admin refund left for a manual refund went back through Payme.
+            } elseif ($wasPaid && $order && in_array($order->status, [OrderStatus::REFUNDED, OrderStatus::CANCELED, OrderStatus::REJECTED], true)) {
+                // The money an admin refund, or the cancellation of a paid order, left for a manual refund went back
+                // through Payme: the order is refunded, never unpaid again (as Paylov's applyCancel)
                 $order->update(['payment_status' => PaymentStatus::REFUNDED->value]);
             } elseif ($wasPaid && $order?->payment_status === PaymentStatus::PAID) {
                 // If order was already paid, revert back to pending
                 $order->update([
                     'payment_status' => PaymentStatus::PENDING->value,
                 ]);
+            }
+
+            // Security review F1: money given back while the order is still in progress is no part of what delivery
+            // books the commission on (RefundRequestService::deliveryShareOf)
+            if ($wasPaid && $order && !in_array($order->status, [OrderStatus::DELIVERED, OrderStatus::REFUNDED, OrderStatus::CANCELED, OrderStatus::REJECTED], true)) {
+                $payment->update(['payload' => array_merge($payment->payload ?? [], ['refunded_before_delivery' => true])]);
             }
 
             return $this->cancelResult($id, $payment);
@@ -454,7 +636,10 @@ class PaymeWebhookController extends Controller
     /**
      * Transactions Payme created within [from, to] (ms), for reconciliation.
      */
-    protected function getStatement(array $params, $id): JsonResponse
+    /**
+     * @param  list<int>|null  $cashbox  the stores of a restaurant's own cashbox, null for the platform's
+     */
+    protected function getStatement(array $params, $id, ?array $cashbox = null): JsonResponse
     {
         $from = $params['from'] ?? null;
         $to = $params['to'] ?? null;
@@ -463,18 +648,16 @@ class PaymeWebhookController extends Controller
             return $this->rpcError($id, -32600, 'Invalid statement period');
         }
 
-        $transactions = Payment::with('order.store')
+        // The platform cashbox: the platform-collected orders and top-ups; a store's: its STORE-owned orders (the
+        // merchant account each payment was made in, Payment::merchant_scope). Fourth review: these predicates are the
+        // partial index payments_payme_statement_index (merchant_scope, STATEMENT_TIME) WHERE provider = 'payme' AND
+        // provider_transaction_id IS NOT NULL; keep them in step with it
+        $transactions = Payment::query()
             ->where('provider', 'payme')
+            ->whereIn('merchant_scope', $cashbox === null ? [Payment::SCOPE_PLATFORM] : array_map(fn (int $storeId) => Payment::storeScope($storeId), $cashbox))
             ->whereNotNull('provider_transaction_id')
-            ->whereRaw(
-                "(CASE WHEN payload->>'time' ~ '^[0-9]+$' THEN CAST(payload->>'time' AS BIGINT) END) BETWEEN ? AND ?",
-                [(int) $from, (int) $to]
-            )
+            ->whereRaw(self::STATEMENT_TIME . ' BETWEEN ? AND ?', [(int) $from, (int) $to])
             ->get()
-            // A statement request names no account, so it is the platform cashbox asking: leave out stores' own cashboxes.
-            ->filter(fn (Payment $payment) => !OrderMerchantAccount::isStore($payment->order))
-            ->sortBy(fn (Payment $payment) => $this->createTime($payment))
-            ->values()
             ->map(fn (Payment $payment) => [
                 'id' => $payment->provider_transaction_id,
                 'time' => $this->createTime($payment),
@@ -489,8 +672,25 @@ class PaymeWebhookController extends Controller
                 'receivers' => null,
             ]);
 
+        // A store's own cashbox also takes the till's QR payments (P6-41)
+        if ($cashbox !== null) {
+            $qrWebhook = app(PaymePosQrWebhook::class);
+            $transactions = $transactions->concat(PosQrPayment::query()
+                ->whereIn('store_id', $cashbox)
+                ->where('provider', \App\Domain\Pos\QrPayments\QrProvider::PAYME->value)
+                ->where('driver', 'payme')
+                ->whereNotNull('provider_transaction_id')
+                ->whereRaw(
+                    "(CASE WHEN provider_payload->'payme'->>'time' ~ '^[0-9]+$' THEN CAST(provider_payload->'payme'->>'time' AS BIGINT) END) BETWEEN ? AND ?",
+                    [(int) $from, (int) $to]
+                )
+                ->get()
+                ->map(fn (PosQrPayment $qr) => $qrWebhook->statementRow($qr)));
+        }
+
+        // "по возрастанию даты создания"
         return $this->result($id, [
-            'transactions' => $transactions,
+            'transactions' => $transactions->sortBy('time')->values(),
         ]);
     }
 
@@ -531,8 +731,16 @@ class PaymeWebhookController extends Controller
             return $this->rpcError($id, -32001, 'Receipt not found');
         }
 
-        DB::transaction(function () use ($payment, $type, $data, $accepted) {
+        $recorded = DB::transaction(function () use ($payment, $type, $data, $accepted) {
             $payment = Payment::whereKey($payment->id)->lockForUpdate()->first();
+
+            // Payme registers a sale receipt after PerformTransaction and a refund receipt after cancelling a performed
+            // transaction. A store's own cashbox key is known to the store, so a report out of that order (a sale of a
+            // transaction never performed, a refund of one still paid) is no receipt of ours: answered like an
+            // unknown one, nothing recorded
+            if (!$this->hasReceipt($payment, $type)) {
+                return false;
+            }
             $fiscal = is_array($payment->payload['fiscal'] ?? null) ? $payment->payload['fiscal'] : [];
             $key = $type === 'PERFORM' ? 'perform_data' : 'cancel_data';
             $stored = is_array($fiscal[$key] ?? null) ? $fiscal[$key] : null;
@@ -548,7 +756,7 @@ class PaymeWebhookController extends Controller
                     ]);
                 }
 
-                return;
+                return true;
             }
 
             $fiscalData = array_intersect_key($data, array_flip(['receipt_id', 'status_code', 'message', 'terminal_id', 'fiscal_sign', 'qr_code_url', 'date']));
@@ -572,7 +780,7 @@ class PaymeWebhookController extends Controller
                     $payment,
                     'payme',
                     $type === 'PERFORM' ? FiscalReceiptType::SALE : FiscalReceiptType::REFUND,
-                    'payme:' . $payment->provider_transaction_id . ':' . strtolower($type),
+                    $this->fiscalKey($payment, $order, $type),
                     ['id' => $payment->provider_transaction_id, 'type' => $type] + $fiscalData,
                     $type === 'CANCEL' ? ($fiscal['receipt_uuid'] ?? null) : null,
                 );
@@ -584,9 +792,67 @@ class PaymeWebhookController extends Controller
             }
 
             app(OnlineFiscalRecorder::class)->mark($payment, $marks);
+
+            return true;
         });
 
+        if (!$recorded) {
+            return $this->rpcError($id, -32001, 'Receipt not found');
+        }
+
         return $this->result($id, ['success' => true]);
+    }
+
+    /**
+     * The idempotency key of the receipt Payme registered for this payment. Security review F5: one id may be a payment
+     * of the platform's cashbox and of the store's own, both of this store, so the platform's key names its account
+     * (`payme:platform:<id>:<type>`). A receipt recorded before that change has the old key (`payme:<id>:<type>`): when
+     * this order's receipt is on record under it, that key is kept, so a replay finds it instead of recording the sale
+     * again (the old key of another order — the store's own payment with the same id — is never taken).
+     *
+     * Fourth review: the old key is looked up through fiscal_receipt_keys (store_id, idempotency_key), as
+     * FiscalService::existing() does — one index probe, never one per month of the partitioned fiscal_receipts — and
+     * the receipt then in its own month only, its subject checked. A receipt whose month is archived (its key row kept,
+     * its row gone) is this payment's unless the store's own cashbox has a payment of the same id (the only other
+     * payment an old key of this id and store can name: one payment per merchant account and id).
+     */
+    protected function fiscalKey(Payment $payment, Order $order, string $type): string
+    {
+        $legacy = 'payme:' . $payment->provider_transaction_id . ':' . strtolower($type);
+        if ($payment->merchant_scope !== Payment::SCOPE_PLATFORM) {
+            return $legacy;
+        }
+        $platform = 'payme:platform:' . $payment->provider_transaction_id . ':' . strtolower($type);
+
+        $key = DB::table('fiscal_receipt_keys')->where('store_id', $order->store_id)->where('idempotency_key', $legacy)->first();
+        if ($key === null) {
+            return $platform;
+        }
+        $receipt = \App\Models\FiscalReceipt::query()->whereKey((int) $key->receipt_id)->where('created_at', $key->receipt_created_at)
+            ->first(['id', 'subject_type', 'subject_id']);
+        if ($receipt !== null) {
+            return $receipt->subject_type === 'order' && (int) $receipt->subject_id === (int) $order->id ? $legacy : $platform;
+        }
+
+        $storeHolds = Payment::query()->where('provider', 'payme')->where('provider_transaction_id', $payment->provider_transaction_id)
+            ->where('merchant_scope', Payment::storeScope((int) $order->store_id))->exists();
+
+        return $storeHolds ? $platform : $legacy;
+    }
+
+    /**
+     * Whether Payme can have registered a receipt of this type for the payment: a sale (PERFORM) once the transaction
+     * was performed (paid, or refunded after it), a refund (CANCEL) once a performed transaction was cancelled.
+     */
+    protected function hasReceipt(Payment $payment, string $type): bool
+    {
+        if ($payment->paid_at === null) {
+            return false;
+        }
+
+        return $type === 'PERFORM'
+            ? in_array($payment->status, [PaymentStatus::PAID, PaymentStatus::REFUNDED], true)
+            : $payment->status === PaymentStatus::REFUNDED;
     }
 
     protected function state(Payment $payment): int
@@ -620,7 +886,8 @@ class PaymeWebhookController extends Controller
             if ($order->payment_status === PaymentStatus::PAID) {
                 return [-31051, 'Order already paid', 'order_id'];
             }
-            if (in_array($order->status, [OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::REFUNDED], true)) {
+            if (in_array($order->status, [OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::REFUNDED], true)
+                || StoreRefundReview::moneyWentBack($order)) {
                 return [-31051, 'Order is not payable', 'order_id'];
             }
             $expectedAmount = $order->total_price;
@@ -628,8 +895,8 @@ class PaymeWebhookController extends Controller
             return [-31050, 'Order not found', 'order_id'];
         }
 
-        // Payme sends tiyin (UZS * 100)
-        if (!is_numeric($amount) || !Money::fromTiyin($amount)->equals($expectedAmount)) {
+        // Payme sends whole tiyin (UZS * 100): a fraction would be rounded into a match
+        if (!is_numeric($amount) || BigDecimal::of((string) $amount)->hasNonZeroFractionalPart() || !Money::fromTiyin($amount)->equals($expectedAmount)) {
             return [-31001, 'Incorrect amount'];
         }
 
@@ -694,6 +961,10 @@ class PaymeWebhookController extends Controller
             && ($payment->payload['account']['order_id'] ?? null) === 'topup_' . $topupRequest->uuid;
     }
 
+    /**
+     * The payment of this transaction id within the request's cashbox (security review F5: a transaction of another
+     * cashbox is unknown to this caller).
+     */
     protected function findPayment(array $params): ?Payment
     {
         $trxId = $this->transactionId($params);
@@ -702,7 +973,9 @@ class PaymeWebhookController extends Controller
         }
 
         return Payment::where('provider', 'payme')
+            ->whereIn('merchant_scope', $this->scopes())
             ->where('provider_transaction_id', $trxId)
+            ->orderBy('id')
             ->first();
     }
 
@@ -777,9 +1050,10 @@ class PaymeWebhookController extends Controller
      */
     protected function rpcError($id, int $code, string $message, ?string $data = null): JsonResponse
     {
+        // The payer sees `message` in their language; SetFiscalData's parameter errors (-32602, -32001) stay plain text
         $error = [
             'code' => $code,
-            'message' => $message
+            'message' => in_array($code, [-32602, -32001], true) ? $message : PaymeRpcMessage::of($message),
         ];
 
         // Account errors name the offending account field

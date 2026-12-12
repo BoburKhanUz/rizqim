@@ -636,6 +636,9 @@ $owner = [
     'GET api/v1/owner/fiscal/settings' => ['ok' => $o(200, 403, 403)],
     'PUT api/v1/owner/fiscal/settings' => ['body' => fn (array $s) => ['tax_regime' => 'vat'], 'ok' => $o(200, 403, 403)],
     'GET api/v1/owner/fiscal/terminal-flow' => ['body' => $branch, 'ok' => $o(200, 403, 403)],
+    // Wave P: the UzQR credentials (a till's key is write-only; removing it is the body both sides can send alike)
+    'GET api/v1/owner/fiscal/uzqr' => ['body' => $branch, 'filter' => true, 'ok' => $o(200, 403, 403)],
+    'PUT api/v1/owner/fiscal/uzqr/tills/{uuid}' => ['params' => fn (array $s) => ['uuid' => $s['till']['device']->uuid], 'body' => fn (array $s) => ['remove_api_key' => true], 'ok' => $o(200, 403, 403)],
     'GET api/v1/owner/halls' => ['body' => $branch, 'filter' => true, 'ok' => $o(200, 200, 403)],
     'POST api/v1/owner/halls' => ['body' => fn (array $s) => ['branch_id' => $s['branch']->id, 'name' => 'Ayvon'], 'ok' => $o(201, 201, 403)],
     'PATCH api/v1/owner/halls/{id}' => ['params' => $id('hall'), 'body' => fn (array $s) => ['sort_order' => 3], 'ok' => $o(200, 200, 403)],
@@ -697,7 +700,13 @@ $owner = [
     'PUT api/v1/owner/pos/lan' => ['body' => fn (array $s) => ['branch_id' => $s['branch']->id, 'hub_device_id' => $s['till']['device']->uuid, 'port' => 8787], 'ok' => $o(200, 403, 403)],
     'POST api/v1/owner/pos/lan/rotate' => ['body' => $branch, 'ok' => $o(200, 403, 403)],
     'GET api/v1/owner/pos/qr-payments' => ['body' => $branch, 'ok' => $o(200, 403, 403)],
+    'GET api/v1/owner/pos/qr-payments/unmatched' => ['body' => $branch, 'filter' => true, 'ok' => $o(200, 403, 403)],
     'PUT api/v1/owner/pos/qr-payments' => ['body' => fn (array $s) => ['branch_id' => $s['branch']->id, 'providers' => ['click'], 'default_provider' => 'click'], 'ok' => $o(200, 403, 403)],
+    // Wave M5 S3-d: the store's own signature mode; no id in the request
+    'GET api/v1/owner/pos/sync-signing' => ['ok' => $o(200, 403, 403)],
+    'PUT api/v1/owner/pos/sync-signing' => ['body' => fn (array $s) => ['enforce' => true, 'confirm_unsigned' => true], 'ok' => $o(200, 403, 403)],
+    // Wave M5 S4-b: a multipart upload (uncovered below); another store's till is 404 (PosSyncImportTest)
+    'POST api/v1/owner/pos/sync/import' => ['ok' => $o(422, 422, 403)],
     'GET api/v1/owner/pos/service-charge-rules' => ['body' => $branch, 'ok' => $o(200, 403, 403)],
     'PUT api/v1/owner/pos/service-charge-rules' => ['body' => fn (array $s) => ['branch_id' => $s['branch']->id, 'hall_id' => $s['hall']->id, 'large_group_min_guests' => 10, 'large_group_percent' => '15'], 'ok' => $o(200, 403, 403)],
     'GET api/v1/owner/pos/tips' => ['body' => $period, 'filter' => true, 'ok' => $o(200, 200, 403)],
@@ -819,6 +828,8 @@ $rest = [
     'GET api/v1/terminal' => ['ok' => ['device' => 200]],
     'DELETE api/v1/terminal' => ['ok' => ['device' => 200]],
     'GET api/v1/terminal/staff' => ['ok' => ['device' => 200]],
+    // M5 S3: the till's own queue signing key (no ids in the request: the token's device only)
+    'POST api/v1/terminal/sync-key' => ['ok' => ['device' => 200]],
     // The staff side of complaints: the store's list and the owner's (or branch manager's) reply
     'GET api/v1/complaints' => ['ok' => $o(200)],
     'POST api/v1/complaints/{id}/reply' => ['params' => $id('complaint'), 'body' => fn (array $s) => ['reply' => 'Uzr so\'raymiz'], 'ok' => $o(200, 200, 403)],
@@ -834,6 +845,7 @@ $notTenant = [
     'POST api/v1/admin/auth/2fa/verify' => 'admin sign-in step before the admin guard: no tenant data',
     'POST api/v1/admin/auth/invite/accept' => 'admin sign-in step before the admin guard: no tenant data',
     'POST api/v1/devices/pair' => 'unauthenticated: the one-time pairing code is the credential and names its own store',
+    'GET api/v1/pos/releases' => 'public manifest of POS app releases (M5 S5): platform-wide, no store data, no auth',
     'GET /' => 'web root',
     'GET up' => 'health probe',
     'GET health' => 'health probe',
@@ -848,6 +860,7 @@ $notTenant = [
     'POST api/broadcasting/auth' => 'realtime channel auth, checked per channel in routes/channels.php (M4_DESIGN section 2)',
     'POST api/v1/payments/click/webhook' => 'provider webhook: signed with the order\'s own merchant key, no ambient tenant',
     'POST api/v1/payments/payme/webhook' => 'provider webhook: signed with the platform or store cashbox key, no ambient tenant',
+    'POST api/v1/payments/paylov/webhook' => 'provider webhook (wave P): Basic Auth of the account the order is paid into (platform or store), no ambient tenant',
     'POST api/v1/telegram/webhook' => 'Telegram webhook: secret token, staff of the order\'s store checked per callback',
     'POST api/v1/auth/phone/select-account' => 'sign-in',
     'POST api/v1/auth/phone/send-code' => 'sign-in',
@@ -886,6 +899,7 @@ $notTenant = [
     'POST api/v1/complaints' => 'customer: H2, agent F (ComplaintController)',
     'POST api/v1/complaints/{id}/escalate' => 'customer: H2, agent F (ComplaintController)',
     'POST api/v1/stores/{id}/rate' => 'customer: H1, agent F (StoreRatingController)',
+    'POST api/v1/analytics/events' => "customer: the caller's own Mini App events about any store; writes only analytics_events (no store reads it) and order_placed resolves the caller's own orders only (EventIngestor)",
 ];
 
 return [
@@ -894,6 +908,7 @@ return [
     'uncovered' => [
         'POST api/v1/owner/categories' => 'the platform category tree: super_admin only (EnsureUserHasRole:super_admin), no store actor gets past it',
         'POST api/v1/owner/settings/upload' => 'a multipart file upload; the harness sends JSON only',
+        'POST api/v1/owner/pos/sync/import' => 'a multipart file upload (a till\'s rescue file); the harness sends JSON only. The file names its till: another store\'s is 404 device_not_found (PosSyncImportTest::test_another_stores_till_is_not_found)',
         'POST api/v1/pos/shifts' => 'one open shift per till: the world\'s till keeps its shift open for every payment route (A\'s call answers 409 shift already open)',
         'POST api/v1/pos/clock/in' => 'the world clocks the cashier in so that clock/out is proved; clock in again is 409 (no ids in the route either)',
         'POST api/v1/pos/orders/{uuid}/close' => 'paying the last bill closes the order itself; close only finishes an order whose receipt was pending (409 order_not_settled otherwise)',

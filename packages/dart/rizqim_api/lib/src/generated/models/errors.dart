@@ -5,7 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'staff27.dart';
-import 'device21.dart';
+import 'device22.dart';
 import 'origin_device.dart';
 import 'order13.dart';
 import 'resolved_by.dart';
@@ -22,6 +22,8 @@ class Errors {
     required this.status,
     required this.reason,
     required this.message,
+    required this.sigStatus,
+    required this.staffContinued,
     required this.staff,
     required this.device,
     required this.originDevice,
@@ -49,8 +51,12 @@ class Errors {
   final String status;
   final String? reason;
   final String? message;
+  @JsonKey(name: 'sig_status')
+  final String? sigStatus;
+  @JsonKey(name: 'staff_continued')
+  final bool staffContinued;
   final Staff27? staff;
-  final Device21? device;
+  final Device22? device;
   @JsonKey(name: 'origin_device')
   final OriginDevice? originDevice;
   @JsonKey(name: 'occurred_at')

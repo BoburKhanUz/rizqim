@@ -23,11 +23,33 @@ class OwnerSettingsController extends Controller
     /** A payment provider as the owner sees it: secrets never, only whether one is set (has_secret_key...). */
     private const PROVIDER_OUT = 'array{enabled?: bool, merchant_id?: string|null, service_id?: string|null, available?: bool, unavailable_reason?: \'not_integrated\'|\'switched_off\', has_secret_key?: bool}';
 
+    /** Wave P: Paylov as the owner sees it (its seven keys: PaylovAccount::KEYS), the secrets as has_* flags only */
+    private const PAYLOV_OUT = 'array{enabled?: bool, merchant_id?: string|null, available?: bool, unavailable_reason?: \'not_integrated\'|\'switched_off\', has_consumer_key?: bool, has_consumer_secret?: bool, has_username?: bool, has_password?: bool, has_callback_login?: bool, has_callback_password?: bool}';
+
     /** The store's payment_settings JSON as GET /owner/settings sends it (a legacy provider may be a bare boolean). */
-    private const SETTINGS_OUT = 'array{cash?: bool|' . self::PROVIDER_OUT . ', click?: bool|' . self::PROVIDER_OUT . ', payme?: bool|' . self::PROVIDER_OUT . ', uzum?: bool|' . self::PROVIDER_OUT . ', paynet?: bool|' . self::PROVIDER_OUT . ', delivery_fee?: float|int|string, delivery_enabled?: bool, pickup_enabled?: bool, working_hours?: array{open?: string|null, close?: string|null}, allowed_methods?: list<string>}';
+    private const SETTINGS_OUT = 'array{cash?: bool|' . self::PROVIDER_OUT . ', click?: bool|' . self::PROVIDER_OUT . ', payme?: bool|' . self::PROVIDER_OUT . ', uzum?: bool|' . self::PROVIDER_OUT . ', paynet?: bool|' . self::PROVIDER_OUT . ', paylov?: bool|' . self::PAYLOV_OUT . ', delivery_fee?: float|int|string, delivery_enabled?: bool, pickup_enabled?: bool, working_hours?: array{open?: string|null, close?: string|null}, allowed_methods?: list<string>}';
 
     /** A provider in POST /owner/settings: `enabled`; with an own merchant account its credentials (a blank or masked secret keeps the stored one). */
     private const PROVIDER_IN = 'array{enabled?: bool, merchant_id?: string|null, service_id?: string|null, secret_key?: string|null}';
+
+    /** Wave P: Paylov in POST /owner/settings: `enabled`; with an own merchant account its seven keys */
+    private const PAYLOV_IN = 'array{enabled?: bool, merchant_id?: string|null, consumer_key?: string|null, consumer_secret?: string|null, username?: string|null, password?: string|null, callback_login?: string|null, callback_password?: string|null}';
+
+    /** Review 2 (L4): the shortest webhook (callback) password an owner may set for its own Paylov account */
+    private const PAYLOV_CALLBACK_PASSWORD_MIN = 16;
+
+    /** Review: refusals of a platform credential a store may get per window (a guess oracle otherwise) */
+    public const PLATFORM_CREDENTIAL_REFUSALS = 5;
+
+    public const PLATFORM_CREDENTIAL_WINDOW_SECONDS = 86400;
+
+    public const PLATFORM_CREDENTIAL_LIMITED = 'platform_credential_limited';
+
+    /** Review: an identifier goes into a checkout link as it is (PaymentProviderSwitch): none of these in it */
+    private const IDENTIFIER_FORBIDDEN = '/[\s\p{Z}\p{C}&;=?#\/]/u';
+
+    /** Wave P: the own-account keys an owner may save per provider (Paylov's: PaylovAccount::KEYS) */
+    private const OWN_FIELDS = ['merchant_id', 'service_id', 'secret_key'];
 
 
     /**
@@ -38,7 +60,7 @@ class OwnerSettingsController extends Controller
      * link that routes the store's orders and notices to a Telegram group (null while the bot has no username);
      * `group_linked`: whether a group is linked.
      */
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{id: int, name: string, timezone: string, logo: string|null, logo_url: string|null, banner: string|null, banner_url: string|null, description: string|null, phone: string|null, address: string|null, location_url: string|null, is_open: bool, min_order_amount: float, payment_settings: ' . self::SETTINGS_OUT . ', payment_account_type: \'own_account\'|\'platform_account\', status: StoreStatus, is_order_locked: bool, allowed_methods: list<string>, tin: string|null, tax_regime: \'vat\'|\'vat_simplified\'|\'turnover\'|null, telegram: array{group_link: string|null, group_linked: bool}, fiscal_settings: array{enabled: bool, driver: string, active_driver: string, charges: array<string, ' . \App\Http\Controllers\Api\V1\Fiscal\FiscalSettingsController::CHARGE . '>, sandbox: array{latency_ms: int, fail_attempts: int, failure_rate: int, reject: bool}, deposit_refund_receipt: bool|null, retained_deposit_receipt: bool|null}}}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{id: int, name: string, timezone: string, logo: string|null, logo_url: string|null, banner: string|null, banner_url: string|null, description: string|null, phone: string|null, address: string|null, location_url: string|null, is_open: bool, min_order_amount: float, payment_settings: ' . self::SETTINGS_OUT . ', payment_account_type: \'own_account\'|\'platform_account\', status: StoreStatus, is_order_locked: bool, allowed_methods: list<string>, tin: string|null, tax_regime: \'vat\'|\'vat_simplified\'|\'turnover\'|null, legal_name: string|null, legal_address: string|null, complaint_contact: string|null, telegram: array{group_link: string|null, group_linked: bool}, fiscal_settings: array{enabled: bool, driver: string, active_driver: string, charges: array<string, ' . \App\Http\Controllers\Api\V1\Fiscal\FiscalSettingsController::CHARGE . '>, sandbox: array{latency_ms: int, fail_attempts: int, failure_rate: int, reject: bool}, deposit_refund_receipt: bool|null, retained_deposit_receipt: bool|null}}}')]
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -78,12 +100,17 @@ class OwnerSettingsController extends Controller
             'status' => $store->status->value ?? $store->status,
             'is_order_locked' => $store->is_order_locked,
             'allowed_methods' => array_values(array_filter(
-                (array) ($store->payment_settings['allowed_methods'] ?? ['cash', 'click', 'payme', 'uzum', 'paynet']),
+                (array) ($store->payment_settings['allowed_methods'] ?? ['cash', 'click', 'payme', 'uzum', 'paynet', 'paylov']),
                 fn ($method) => Store::isPaymentMethodAvailable((string) $method)
             )),
             // P3-11: the store as a taxpayer and its fiscal settings (also GET /owner/fiscal/settings)
             'tin' => $store->tin,
             'tax_regime' => $store->tax_regime,
+            // Wave P (receipts): the seller's details customers see. The legal name is RIZQIM's to set (checked when the
+            // store was admitted): shown, not editable here
+            'legal_name' => $store->legal_name,
+            'legal_address' => $store->legal_address,
+            'complaint_contact' => $store->complaint_contact,
             // P4-32 (was the old store panel's Telegram tab): the bot link that routes the store's orders and notices to a
             // Telegram group; the owner or a store-wide manager opens it in the group (TelegramMessageHandler)
             'telegram' => [
@@ -100,10 +127,28 @@ class OwnerSettingsController extends Controller
      * Update store settings.
      *
      * `payment_settings` is an object (not a list): the delivery fee and switches, working hours and one entry per
-     * provider. A provider that cannot be enabled yet (uzum, paynet) is a 422 on `payment_settings`.
+     * provider. A provider that cannot be enabled yet (uzum, paynet) is a 422 on `payment_settings`. Wave P: with an own
+     * merchant account, `paylov` takes merchant_id, consumer_key, consumer_secret, username, password, callback_login and
+     * callback_password (every one of them, or Paylov orders are paid to the platform); none of them is ever sent back
+     * (has_consumer_secret...).
+     *
+     * Owner decision 1: an own-account credential equal to the platform's own one for that provider (Payme merchant_id /
+     * secret_key, Click service_id / merchant_id / secret_key, Paylov merchant_id / consumer_key / consumer_secret /
+     * password / callback_password; never a login alone) is a 422 with `code` and `data.reason` `platform_credential`
+     * and `data.fields` (the refused field names, never a value); nothing is saved. Identifiers are compared without
+     * spaces or invisible characters, case-insensitively, a number without its leading zeros. Only a value sent now is
+     * judged: one already stored and not sent again never blocks a save (App\Services\Payment\PlatformCredentialGuard,
+     * run by the Store model on every write). After 5 such refusals in 24 hours a save that changes a credential is a
+     * 429 `platform_credential_limited` (`data.retry_after` seconds) until the window passes; one that changes none is not
+     * limited. A new merchant_id / service_id / consumer_key with whitespace, a control or invisible character or any of
+     * & ; = ? # / is a 422 on that field.
      *
      * P3-11: optional `tin` (9 digits), `tax_regime` (vat | vat_simplified | turnover) and `fiscal_settings`, as
      * PUT /owner/fiscal/settings takes them; left out = kept.
+     *
+     * Wave P (receipts): optional `legal_address` and `complaint_contact` (the seller's details customers see; left out =
+     * kept, empty = cleared); a change is written to the audit log (`store.seller_details_updated`). `legal_name` is
+     * not taken here.
      */
     // The nested rules below describe the object (BodyParameter); left in, Scramble would fold them into a list
     #[IgnoreParam('payment_settings.delivery_fee')]
@@ -115,10 +160,19 @@ class OwnerSettingsController extends Controller
     #[IgnoreParam('payment_settings.*.merchant_id')]
     #[IgnoreParam('payment_settings.*.service_id')]
     #[IgnoreParam('payment_settings.*.secret_key')]
+    #[IgnoreParam('payment_settings.*.consumer_key')]
+    #[IgnoreParam('payment_settings.*.consumer_secret')]
+    #[IgnoreParam('payment_settings.*.username')]
+    #[IgnoreParam('payment_settings.*.password')]
+    #[IgnoreParam('payment_settings.*.callback_login')]
+    #[IgnoreParam('payment_settings.*.callback_password')]
+    #[IgnoreParam('payment_settings.paylov.callback_password')]
+    #[BodyParameter('legal_address', description: "Wave P: yuridik manzil (mijozga \"Sotuvchi\" blokida ko'rinadi), ko'pi bilan 500 belgi.", required: false, type: 'string|null')]
+    #[BodyParameter('complaint_contact', description: "Wave P: shikoyat uchun aloqa (telefon yoki Telegram), ko'pi bilan 255 belgi.", required: false, type: 'string|null')]
     #[BodyParameter('tin', description: "P3-11: STIR, 9 ta raqam.", required: false, type: 'string|null')]
     #[BodyParameter('tax_regime', description: 'P3-11: vat | vat_simplified | turnover.', required: false, type: "'vat'|'vat_simplified'|'turnover'|null")]
     #[BodyParameter('fiscal_settings', description: 'P3-11: fiskal sozlamalar (PUT /owner/fiscal/settings kabi).', required: false, infer: false, type: 'array{enabled?: bool, driver?: string|null, charges?: array<string, array{name?: string|null, mxik?: string|null, package_code?: string|null, unit?: string|null}>, sandbox?: array{latency_ms?: int, fail_attempts?: int, failure_rate?: int, reject?: bool}, deposit_refund_receipt?: bool|null, retained_deposit_receipt?: bool|null}')]
-    #[BodyParameter('payment_settings', description: "To'lov va yetkazish sozlamalari (obyekt).", required: true, infer: false, type: 'array{delivery_fee?: float|null, delivery_enabled?: bool|null, pickup_enabled?: bool|null, working_hours?: array{open?: string|null, close?: string|null}|null, cash?: ' . self::PROVIDER_IN . ', click?: ' . self::PROVIDER_IN . ', payme?: ' . self::PROVIDER_IN . ', uzum?: ' . self::PROVIDER_IN . ', paynet?: ' . self::PROVIDER_IN . '}')]
+    #[BodyParameter('payment_settings', description: "To'lov va yetkazish sozlamalari (obyekt). Paylov callback_password (o'z hisobi): kamida 16 belgi.", required: true, infer: false, type: 'array{delivery_fee?: float|null, delivery_enabled?: bool|null, pickup_enabled?: bool|null, working_hours?: array{open?: string|null, close?: string|null}|null, cash?: ' . self::PROVIDER_IN . ', click?: ' . self::PROVIDER_IN . ', payme?: ' . self::PROVIDER_IN . ', uzum?: ' . self::PROVIDER_IN . ', paynet?: ' . self::PROVIDER_IN . ', paylov?: ' . self::PAYLOV_IN . '}')]
     public function update(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -133,6 +187,25 @@ class OwnerSettingsController extends Controller
             return $this->error('Do\'kon topilmadi.', [], 404);
         }
 
+        // Review: an own-account identifier (merchant_id, service_id, consumer_key) goes into the checkout link as it is
+        // (PaymentProviderSwitch joins it into the query): no whitespace, control or invisible character, none of
+        // & ; = ? # /. No provider-specific format is imposed. Only a value sent now is judged: the one already stored,
+        // sent back unchanged, never blocks a save (nor does one a platform-account store sends, which is not saved).
+        // (as stored: never what an earlier refused save left on this instance)
+        $storedSettings = Store::normalizePaymentSettings($store->getOriginal('payment_settings') ?? []);
+        $identifier = function (string $attribute, mixed $value, \Closure $fail) use ($store, $storedSettings) {
+            if (!is_string($value) || $store->payment_account_type !== 'own_account') {
+                return;
+            }
+            $stored = data_get($storedSettings, substr($attribute, strlen('payment_settings.')));
+            if (is_string($stored) && trim($stored) === trim($value)) {
+                return;
+            }
+            if (preg_match(self::IDENTIFIER_FORBIDDEN, trim($value)) === 1) {
+                $fail("Bu identifikatorda bo'sh joy, ko'rinmas belgi yoki & ; = ? # / belgilari bo'lishi mumkin emas: uni kabinetingizdan aynan nusxalang.");
+            }
+        };
+
         $request->validate([
             // P2-12: the store's name and timezone (the panel's settings page edits them too); left out = kept
             'name' => 'sometimes|required|string|max:255',
@@ -145,6 +218,9 @@ class OwnerSettingsController extends Controller
             'location_url' => 'nullable|string|max:1000',
             'is_open' => 'required|boolean',
             'min_order_amount' => 'nullable|numeric|min:0',
+            // Wave P (receipts): the seller's details (SellerDetails)
+            'legal_address' => 'nullable|string|max:500',
+            'complaint_contact' => 'nullable|string|max:255',
             'payment_settings' => 'required|array',
             'payment_settings.delivery_fee' => 'nullable|numeric|min:0',
             'payment_settings.delivery_enabled' => 'nullable|boolean',
@@ -152,20 +228,46 @@ class OwnerSettingsController extends Controller
             'payment_settings.working_hours' => 'nullable|array',
             'payment_settings.working_hours.open' => 'nullable|string',
             'payment_settings.working_hours.close' => 'nullable|string',
-            'payment_settings.*.merchant_id' => 'nullable|string|max:255',
-            'payment_settings.*.service_id' => 'nullable|string|max:255',
+            'payment_settings.*.merchant_id' => ['nullable', 'string', 'max:255', $identifier],
+            'payment_settings.*.service_id' => ['nullable', 'string', 'max:255', $identifier],
             'payment_settings.*.secret_key' => 'nullable|string|max:255',
+            // Wave P: Paylov's own-account keys
+            'payment_settings.*.consumer_key' => ['nullable', 'string', 'max:255', $identifier],
+            'payment_settings.*.consumer_secret' => 'nullable|string|max:255',
+            'payment_settings.*.username' => 'nullable|string|max:255',
+            'payment_settings.*.password' => 'nullable|string|max:255',
+            'payment_settings.*.callback_login' => 'nullable|string|max:255',
+            'payment_settings.*.callback_password' => 'nullable|string|max:255',
+            // Review 2 (L4): Paylov's webhook password is the only thing guarding the callbacks of the store's own
+            // account: at least PAYLOV_CALLBACK_PASSWORD_MIN characters (a blank or masked value keeps the stored one)
+            'payment_settings.paylov.callback_password' => [function (string $attribute, mixed $value, \Closure $fail) {
+                if (is_string($value) && preg_match('/^[\s*•]*$/u', $value) !== 1 && mb_strlen(trim($value)) < self::PAYLOV_CALLBACK_PASSWORD_MIN) {
+                    $fail("Paylov webhook paroli kamida " . self::PAYLOV_CALLBACK_PASSWORD_MIN . " belgidan iborat bo'lishi kerak.");
+                }
+            }],
         ], [
             'name.required' => "Do'kon nomini kiriting.",
             'name.max' => "Do'kon nomi ko'pi bilan 255 belgi bo'lishi mumkin.",
             'timezone.required' => 'Vaqt mintaqasini kiriting.',
             'timezone.timezone' => "Vaqt mintaqasi noto'g'ri (masalan Asia/Tashkent).",
+            'legal_address.max' => "Yuridik manzil ko'pi bilan 500 belgi bo'lishi mumkin.",
+            'complaint_contact.max' => "Shikoyat uchun aloqa ko'pi bilan 255 belgi bo'lishi mumkin.",
         ]);
+
+        // Wave P (receipts): only the fields sent; trimmed, an empty one cleared
+        $sellerUpdate = [];
+        foreach (['legal_address', 'complaint_contact'] as $field) {
+            if ($request->exists($field)) {
+                $value = trim((string) $request->input($field));
+                $sellerUpdate[$field] = $value === '' ? null : $value;
+            }
+        }
+        $sellerBefore = $store->only(array_keys($sellerUpdate));
 
         // P3-11: TIN, tax regime and fiscal settings (validated before anything is saved)
         $fiscalUpdate = \App\Domain\Fiscal\FiscalSettings::validatedUpdate($request->only(['tin', 'tax_regime', 'fiscal_settings']), $store);
 
-        $currentSettings = $store->payment_settings ?? [];
+        $currentSettings = $storedSettings;
         $newSettings = $request->payment_settings ?? [];
 
         foreach (Store::unavailablePaymentMethods() as $method) {
@@ -189,7 +291,7 @@ class OwnerSettingsController extends Controller
             }
         }
 
-        foreach (['cash', 'click', 'payme', 'uzum', 'paynet'] as $provider) {
+        foreach (['cash', 'click', 'payme', 'uzum', 'paynet', 'paylov'] as $provider) {
             // A method not offered yet keeps whatever the store saved for it
             if (isset($newSettings[$provider]) && Store::isPaymentMethodAvailable($provider)) {
                 if (!isset($currentSettings[$provider]) || !is_array($currentSettings[$provider])) {
@@ -199,7 +301,7 @@ class OwnerSettingsController extends Controller
 
                 // Own merchant credentials, as in the panel; a blank or masked secret keeps the stored one (see Store).
                 if ($store->payment_account_type === 'own_account' && is_array($newSettings[$provider])) {
-                    foreach (['merchant_id', 'service_id', 'secret_key'] as $field) {
+                    foreach ($provider === 'paylov' ? \App\Services\Payment\Paylov\PaylovAccount::KEYS : self::OWN_FIELDS as $field) {
                         if (array_key_exists($field, $newSettings[$provider])) {
                             $currentSettings[$provider][$field] = $newSettings[$provider][$field];
                         }
@@ -208,18 +310,33 @@ class OwnerSettingsController extends Controller
             }
         }
 
-        $store->update([
-            'logo' => $request->logo,
-            'banner' => $request->banner,
-            'description' => $request->description,
-            'address' => $request->address,
-            'location_url' => $request->location_url,
-            'is_open' => $request->is_open,
-            'min_order_amount' => $request->min_order_amount ?? 0,
-            'payment_settings' => $currentSettings,
-        ] + ($request->has('phone') ? ['phone' => $request->phone] : []) // a client that never sends phone keeps it
-            + $request->only(['name', 'timezone']) // P2-12
-            + $fiscalUpdate); // P3-11
+        // Review: a store whose saves were refused as the platform's credential PLATFORM_CREDENTIAL_REFUSALS times in the
+        // window changes no credential until it passes (429 platform_credential_limited); a save that changes none is
+        // not limited. Counted per store (cache-backed RateLimiter), only on a refusal.
+        $limiterKey = 'platform-credential-refusals:' . $store->id;
+        $changesCredentials = \App\Services\Payment\PlatformCredentialGuard::changed($storedSettings, Store::normalizePaymentSettings($currentSettings)) !== [];
+        if ($changesCredentials && \Illuminate\Support\Facades\RateLimiter::tooManyAttempts($limiterKey, self::PLATFORM_CREDENTIAL_REFUSALS)) {
+            $retryAfter = max(1, \Illuminate\Support\Facades\RateLimiter::availableIn($limiterKey));
+
+            return response()->json([
+                'success' => false,
+                'message' => "To'lov kalitlarini kiritishga urinishlar juda ko'p bo'ldi. To'lov kalitlarini " . (int) ceil($retryAfter / 3600) . " soatdan so'ng qayta o'zgartirishingiz mumkin; boshqa sozlamalarni hozir ham saqlash mumkin.",
+                'code' => self::PLATFORM_CREDENTIAL_LIMITED,
+                'data' => ['reason' => self::PLATFORM_CREDENTIAL_LIMITED, 'retry_after' => $retryAfter],
+            ], 429, ['Retry-After' => (string) $retryAfter]);
+        }
+
+        try {
+            $this->saveStore($store, $request, $currentSettings, $fiscalUpdate, $sellerUpdate);
+        } catch (\App\Services\Payment\PlatformCredentialException $e) {
+            \Illuminate\Support\Facades\RateLimiter::hit($limiterKey, self::PLATFORM_CREDENTIAL_WINDOW_SECONDS);
+
+            throw $e;
+        }
+
+        if ($sellerUpdate !== [] && $sellerBefore != $sellerUpdate) {
+            app(\App\Services\Audit\AuditLogger::class)->record('store.seller_details_updated', $store, $sellerBefore, $sellerUpdate);
+        }
 
         // The main (first) branch follows the store's address, and its location when the link holds one
         $branch = $store->branches()->oldest('id')->first();
@@ -241,6 +358,28 @@ class OwnerSettingsController extends Controller
         $branch->update($branchUpdate);
 
         return $this->success($store, 'Do\'kon sozlamalari muvaffaqiyatli yangilandi.');
+    }
+
+    /**
+     * @param  array<string, mixed>  $paymentSettings
+     * @param  array<string, mixed>  $fiscalUpdate
+     * @param  array<string, string|null>  $sellerUpdate
+     */
+    private function saveStore(Store $store, Request $request, array $paymentSettings, array $fiscalUpdate, array $sellerUpdate): void
+    {
+        $store->update([
+            'logo' => $request->logo,
+            'banner' => $request->banner,
+            'description' => $request->description,
+            'address' => $request->address,
+            'location_url' => $request->location_url,
+            'is_open' => $request->is_open,
+            'min_order_amount' => $request->min_order_amount ?? 0,
+            'payment_settings' => $paymentSettings,
+        ] + ($request->has('phone') ? ['phone' => $request->phone] : []) // a client that never sends phone keeps it
+            + $request->only(['name', 'timezone']) // P2-12
+            + $fiscalUpdate // P3-11
+            + $sellerUpdate); // Wave P (receipts)
     }
 
     /**

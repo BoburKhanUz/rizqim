@@ -38,6 +38,11 @@ class OrderStatusService
      *  - from: statuses the caller's action was offered in (e.g. a Telegram button); the order must still be in one;
      *  - notes: status history note;
      *  - refunded_by_provider: a refund the payment provider already made (nothing is flagged for a manual refund);
+     *  - two_person_check: owner decision 4 — what two-person check a refund of a DELIVERED order paid online into
+     *    the store's own provider account (StoreOwnRefund::isStoreOwned; not cash) went through (`refund_request:<id>`, `store_refund_review`). Without it a person cannot
+     *    refund such an order (422 `two_person_check`): RIZQIM's commission on it goes back only after one member
+     *    asked and another confirmed. The system (null actor) refunds such an order only for a refund the provider
+     *    confirmed (refunded_by_provider), after a refund RIZQIM itself had asked for;
      *  - cancel_reason (CancelReason|string), required for canceled/rejected: staff pick any but payment_timeout,
      *    which is the system's (null actor) own, and no_show only for a pickup order already accepted
      *    (CancelReason::appliesTo); cancel_note: optional free text (max 500);
@@ -96,6 +101,20 @@ class OrderStatusService
                 throw OrderTransitionException::illegal($from, $to);
             }
 
+            // Owner decision 4: RIZQIM's commission on a delivered order paid into the store's own provider account goes
+            // back only after a two-person check (a refund request asked by one member and approved by another, or a
+            // held cabinet refund proposed and confirmed: StoreRefundReviewDecision). Cash orders are not concerned
+            if ($to === OrderStatus::REFUNDED && $from === OrderStatus::DELIVERED && \App\Services\Payment\StoreOwnRefund::isStoreOwned($order)
+                && !($actor === null && !empty($options['refunded_by_provider']))
+                && !$this->twoPersonCheckHolds($order, $actor, $options['two_person_check'] ?? null)) {
+                throw new OrderTransitionException(
+                    "Ovqatxona o'z hisobiga olgan buyurtmani bitta xodim qaytara olmaydi: komissiya faqat ikki xodim tekshiruvidan keyin qaytadi. "
+                    . "Boshqaruv markazida pulni qaytarish so'rovini yarating — uni boshqa xodim tasdiqlaydi.",
+                    422,
+                    'two_person_check',
+                );
+            }
+
             $cancellation = $to->isCancellation() ? $this->cancellation($order, $from, $actor, $options) : [];
 
             // P2-33: the kitchen correcting itself is not news: a line recalled from a ready order (ready -> preparing),
@@ -141,6 +160,9 @@ class OrderStatusService
                 $this->restoreStock($order);
                 $this->refundKeshbek($order);
 
+                if ($providerNote = $this->refundThroughProvider($order, $to)) {
+                    $notes[] = $providerNote;
+                }
                 if ($refundNote = $this->flagManualRefund($order, $to)) {
                     $notes[] = $refundNote;
                     $manualRefund = true;
@@ -154,6 +176,9 @@ class OrderStatusService
                 }
                 $this->refundKeshbek($order);
 
+                if (empty($options['refunded_by_provider']) && ($providerNote = $this->refundThroughProvider($order, $to))) {
+                    $notes[] = $providerNote;
+                }
                 if (empty($options['refunded_by_provider']) && ($refundNote = $this->flagManualRefund($order, $to))) {
                     $notes[] = $refundNote;
                     $manualRefund = true;
@@ -174,7 +199,9 @@ class OrderStatusService
             $tracker?->statusChanged($order, $from, $to);
 
             if ($to === OrderStatus::DELIVERED) {
-                // In a savepoint: a failed booking is marked on the order, alerted and retried, never fails the delivery
+                // In a savepoint: a failed booking (a deadlock too, review H1) is rolled back to it, marked on the order,
+                // alerted and retried, never fails the delivery. Only if the marker cannot be written either (the
+                // transaction is aborted) does book() throw: the delivery then rolls back whole, no event is sent
                 $this->settlements->book($order, $actor?->id);
             }
 
@@ -222,6 +249,8 @@ class OrderStatusService
                 'reason' => $cancellation['cancel_reason'] ?? null,
                 'note' => $cancellation['cancel_note'] ?? ($to === OrderStatus::REFUNDED ? ($options['notes'] ?? null) : null),
                 'refunded_by_provider' => $to === OrderStatus::REFUNDED ? !empty($options['refunded_by_provider']) : null,
+                // Owner decision 4: the two-person check a store-owned delivered order's refund went through
+                'two_person_check' => $to === OrderStatus::REFUNDED ? ($options['two_person_check'] ?? null) : null,
                 'total_price' => in_array($to, [OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::REFUNDED], true) ? $order->total_price : null,
                 'payment_method' => $order->payment_method,
             ], fn ($value) => $value !== null),
@@ -230,21 +259,76 @@ class OrderStatusService
     }
 
     /**
+     * Owner decision 4: whether the two-person check a refund of a delivered store-owned order names really took place,
+     * read under the order's lock: `refund_request:<id>` — a pending request for this order asked by someone other than
+     * $actor (RefundRequestService::approve refunds before it marks the request approved); `store_refund_review` — a
+     * pending cabinet refund of this order proposed by someone other than $actor (StoreRefundReviewDecision). Anything
+     * else, or the asker/proposer acting alone, is no check.
+     */
+    protected function twoPersonCheckHolds(Order $order, ?User $actor, mixed $check): bool
+    {
+        if ($actor === null || !is_string($check)) {
+            return false;
+        }
+
+        if (preg_match('/^refund_request:(\d+)$/', $check, $match) === 1) {
+            $request = \App\Models\OrderRefundRequest::query()->whereKey((int) $match[1])->where('order_id', $order->id)
+                ->where('status', \App\Models\OrderRefundRequest::PENDING)
+                ->first(['id', 'requested_by']);
+            // Review finding 7: an asker whose account was deleted (requested_by NULL) is no "different person"
+            if ($request !== null && $request->requested_by === null) {
+                throw self::requesterMissing();
+            }
+
+            return $request !== null && (int) $request->requested_by !== (int) $actor->id;
+        }
+
+        if ($check === 'store_refund_review') {
+            return \App\Models\Payment::query()->where('order_id', $order->id)->get(['id', 'payload'])
+                ->contains(function (\App\Models\Payment $payment) use ($actor) {
+                    $review = \App\Services\Payment\StoreRefundReview::of($payment);
+
+                    return ($review['status'] ?? null) === \App\Services\Payment\StoreRefundReview::PENDING
+                        && is_numeric($review['proposed_by'] ?? null) && (int) $review['proposed_by'] !== (int) $actor->id;
+                });
+        }
+
+        return false;
+    }
+
+    /**
+     * Review finding 7: a refund request whose asker's account was deleted cannot be the first person of a two-person
+     * check; the admin makes a new request (and another member approves it).
+     */
+    public static function requesterMissing(): OrderTransitionException
+    {
+        return new OrderTransitionException(
+            "Bu so'rovni yaratgan xodimning akkaunti o'chirilgan: ikki kishilik tekshiruv bajarilmaydi. "
+            . "So'rovni rad eting va yangi qaytarish so'rovini yarating — uni boshqa xodim tasdiqlaydi.",
+            422,
+            'requester_missing',
+        );
+    }
+
+    /**
      * The one way to refund a delivered order (super_admin; a null actor is the system, e.g. a refund Payme made).
-     * Calling it again is a no-op.
+     * Calling it again is a no-op. Owner decision 4: an order paid into the store's own account needs $twoPersonCheck
+     * (the refund request or store refund review it went through) when a person refunds it.
      *
      * @throws OrderTransitionException
      */
-    public function refund(Order $order, ?User $actor, string $reason, bool $refundedByProvider = false): OrderTransitionResult
+    public function refund(Order $order, ?User $actor, string $reason, bool $refundedByProvider = false, ?string $twoPersonCheck = null): OrderTransitionResult
     {
         if (trim($reason) === '') {
             throw new OrderTransitionException("Qaytarish sababini kiriting.", 422, 'reason');
         }
 
-        return $this->transition($order, OrderStatus::REFUNDED, $actor, [
+        return $this->transition($order, OrderStatus::REFUNDED, $actor, array_filter([
             'notes' => trim($reason),
             'refunded_by_provider' => $refundedByProvider,
-        ]);
+            // Owner decision 4: required for a delivered order paid into the store's own account (see transition)
+            'two_person_check' => $twoPersonCheck,
+        ], fn ($value) => $value !== null));
     }
 
     /**
@@ -460,8 +544,10 @@ class OrderStatusService
     /**
      * Gives the keshbek still on the order back to the customer's balance: each paid keshbek payment minus what
      * approved refund requests already returned from it (the Boshqaruv markazi's partial refunds, as
-     * RefundRequestService::balanceOf counts them), nothing when nothing is left. An old order without a payment
-     * row (no request can have refunded any of it) gives back its total.
+     * RefundRequestService::balanceOf counts them), nothing when nothing is left. An old order without any keshbek
+     * payment row (no request can have refunded any of it) gives back its total, with the record its debit never had
+     * (refundUnrecordedKeshbek). Review L4: only without any row, whatever its status: an order whose keshbek row
+     * exists but is no longer paid (given back already, refunded or cancelled) gets nothing back again.
      */
     protected function refundKeshbek(Order $order): void
     {
@@ -469,16 +555,16 @@ class OrderStatusService
             return;
         }
 
-        $payments = $order->payments()
+        $rows = $order->payments()
             ->where('provider', 'keshbek')
-            ->where('status', PaymentStatus::PAID->value)
             ->orderBy('id')
             ->lockForUpdate()
             ->get();
+        $payments = $rows->filter(fn (\App\Models\Payment $payment) => $payment->status === PaymentStatus::PAID)->values();
 
-        if ($payments->isEmpty()) {
-            $this->creditBalance($order, Money::of($order->total_price));
-        } else {
+        if ($rows->isEmpty()) {
+            $this->refundUnrecordedKeshbek($order);
+        } elseif ($payments->isNotEmpty()) {
             $returned = RefundRequestService::balanceOf($payments, RefundRequestService::approvedRequests([(int) $order->id])->get())['allocated'];
             foreach ($payments as $payment) {
                 $before = Money::min(Money::of($payment->amount), $returned[(int) $payment->id] ?? Money::zero());
@@ -500,6 +586,41 @@ class OrderStatusService
         $order->update(['payment_status' => PaymentStatus::REFUNDED->value]);
     }
 
+    /**
+     * Owner decision B: a legacy keshbek order whose debit left no keshbek payment row (the code of the time debited
+     * the balance and wrote nothing) gets its total back, and the row it never had, in the same transaction: provider
+     * keshbek, the total, refunded, the give-back in the payload as for any cancellation (refunded_to_balance,
+     * refunded_at) and `backfilled_without_debit_record` with `debited_at` (the order's placing).
+     * KeshbekLiabilityReport counts the row as spent at debited_at and as returned at refunded_at, so the debit and the
+     * give-back are both recorded and the reconciliation's difference (−total while the order stood) is 0 again;
+     * KeshbekHistory shows both. The payment is written refunded, never paid: nothing else can take it for money still
+     * on the order. Callers hold the order's lock (refund: the order is then refunded, so this runs once).
+     */
+    private function refundUnrecordedKeshbek(Order $order): void
+    {
+        $total = Money::of($order->total_price);
+        if (!$total->isPositive()) {
+            return;
+        }
+        $this->creditBalance($order, $total);
+
+        \App\Models\Payment::create([
+            'order_id' => $order->id,
+            'store_id' => $order->store_id,
+            'merchant_scope' => \App\Models\Payment::merchantScopeOf($order),
+            'provider' => 'keshbek',
+            'amount' => $total->toString(),
+            'status' => PaymentStatus::REFUNDED,
+            'cancelled_at' => now(),
+            'payload' => [
+                'refunded_to_balance' => $total->toFloat(),
+                'refunded_at' => now()->toIso8601String(),
+                'backfilled_without_debit_record' => true,
+                'debited_at' => ($order->created_at ?? now())->toIso8601String(),
+            ],
+        ]);
+    }
+
     private function creditBalance(Order $order, Money $amount): void
     {
         if ($amount->isPositive()) {
@@ -511,6 +632,8 @@ class OrderStatusService
     /**
      * Money already taken by Click/Payme (or collected cash) cannot be returned from here: the payment stays
      * paid and is flagged for a manual refund. Returns the history note, or null when nothing is owed.
+     * Wave P: a Paylov payment is given back in full through Paylov's payment/cancel instead (RefundPaylovPayment, after
+     * the commit; PaylovPayments::refund flags it for a manual refund only if Paylov refuses it for good).
      */
     protected function flagManualRefund(Order $order, OrderStatus $to): ?string
     {
@@ -519,6 +642,60 @@ class OrderStatusService
         }
 
         $payments = $order->payments()->where('status', PaymentStatus::PAID->value)->lockForUpdate()->get();
+        // Wave P: Paylov payments are refunded through Paylov (refundThroughProvider), never flagged here
+        $paylov = $payments->filter(fn ($payment) => self::refundsThroughPaylov($payment));
+        $payments = $payments->reject(fn ($payment) => self::refundsThroughPaylov($payment))->values();
+        if ($payments->isEmpty() && $paylov->isNotEmpty()) {
+            return null;
+        }
+
+        return $this->flagPaymentsForManualRefund($order, $to, $payments);
+    }
+
+    protected static function refundsThroughPaylov(\App\Models\Payment $payment): bool
+    {
+        return $payment->provider === 'paylov' && $payment->provider_transaction_id !== null;
+    }
+
+    /**
+     * Wave P: the full refund of the order's paid Paylov payments through Paylov's payment/cancel, queued for after the
+     * commit (RefundPaylovPayment). Returns the history note, or null when there is none.
+     */
+    protected function refundThroughProvider(Order $order, OrderStatus $to): ?string
+    {
+        if ($order->payment_status !== PaymentStatus::PAID) {
+            return null;
+        }
+
+        $payments = $order->payments()->where('status', PaymentStatus::PAID->value)->where('provider', 'paylov')->whereNotNull('provider_transaction_id')->lockForUpdate()->get();
+        if ($payments->isEmpty()) {
+            return null;
+        }
+
+        foreach ($payments as $payment) {
+            $payload = $payment->payload ?? [];
+            $refund = $payload['paylov']['refund'] ?? null;
+            if (!is_array($refund) || !in_array($refund['status'] ?? null, [\App\Services\Payment\Paylov\PaylovPayments::REFUND_REQUESTED, \App\Services\Payment\Paylov\PaylovPayments::REFUND_RETRYING], true)) {
+                $payload['paylov']['refund'] = [
+                    'status' => \App\Services\Payment\Paylov\PaylovPayments::REFUND_REQUESTED,
+                    'reason' => "order_{$to->value}",
+                    'requested_at' => now()->toIso8601String(),
+                ];
+                $payment->update(['payload' => $payload]);
+            }
+            \App\Jobs\RefundPaylovPayment::dispatch((int) $payment->id);
+        }
+
+        $amount = Money::sum(...$payments->pluck('amount')->all());
+
+        return "To'lov Paylov orqali mijozga avtomatik qaytarilmoqda: " . number_format($amount->toFloat(), 0, '.', ' ') . ' UZS.';
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, \App\Models\Payment>  $payments  paid payments, locked
+     */
+    protected function flagPaymentsForManualRefund(Order $order, OrderStatus $to, \Illuminate\Support\Collection $payments): string
+    {
         foreach ($payments as $payment) {
             $payment->update(['payload' => array_merge($payment->payload ?? [], [
                 'manual_refund_required' => true,
@@ -529,15 +706,19 @@ class OrderStatusService
 
         $paid = Money::sum(...$payments->pluck('amount')->all());
         $amount = $paid->isZero() ? Money::of($order->total_price) : $paid;
+        // Owner decision 4: money in the store's own account goes back from there, never from RIZQIM
+        $stores = $payments->contains(fn (\App\Models\Payment $payment) => \App\Services\Payment\StoreOwnRefund::isStores($order, $payment));
 
         Log::warning("Manual refund required for {$to->value} order {$order->uuid}", [
             'order_id' => $order->id,
             'payment_method' => $order->payment_method,
             'amount' => $amount->toString(),
+            'refund_by' => $stores ? \App\Services\Payment\StoreOwnRefund::REFUND_BY : null,
         ]);
 
         return "To'lov avtomatik qaytarilmadi: " . number_format($amount->toFloat(), 0, '.', ' ')
-            . " UZS ({$order->payment_method}) mijozga qo'lda qaytarilishi kerak.";
+            . " UZS ({$order->payment_method}) mijozga qo'lda qaytarilishi kerak."
+            . ($stores ? ' ' . \App\Services\Payment\StoreOwnRefund::LABEL . " (pul ovqatxonaning o'z to'lov hisobida, RIZQIM'da emas)." : '');
     }
 
     /**

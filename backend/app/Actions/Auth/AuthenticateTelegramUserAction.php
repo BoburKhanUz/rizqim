@@ -15,6 +15,9 @@ class AuthenticateTelegramUserAction
     ) {}
 
     /**
+     * $store: the store the sign-in came through (a store bot, an active `store_<uuid>` link or the person's own
+     * store); null on the global marketplace bot without one. It never attaches the customer to a store.
+     *
      * $botStore: the store whose OWN bot token signed the initData. Its owner holds that token and can sign any
      * Telegram id, so such logins are limited to customers and that store's staff (null = refused).
      *
@@ -24,7 +27,7 @@ class AuthenticateTelegramUserAction
      * @throws PlatformAccountSignInException
      * @throws \App\Services\Auth\AccountBlockedException an invite claimed by someone blocked in that store
      */
-    public function execute(array $telegramUser, Store $store, ?string $startParam = null, ?Store $botStore = null): ?User
+    public function execute(array $telegramUser, ?Store $store, ?string $startParam = null, ?Store $botStore = null): ?User
     {
         $telegramId = (string) $telegramUser['id'];
 
@@ -70,17 +73,15 @@ class AuthenticateTelegramUserAction
                     ->first();
 
                 if ($alreadyExists) {
-                    // Update existing user with new role, branch, and name
-                    $alreadyExists->update([
+                    // Update existing user with new role, branch, and name, and clean up/delete the dummy/temp
+                    // employee row (its keshbek moves to the account first: User::mergeInviteInto)
+                    $invitedEmployee->mergeInviteInto($alreadyExists, [
                         'role' => $invitedEmployee->role,
                         'branch_id' => $invitedEmployee->branch_id,
                         'name' => $invitedEmployee->name,
                         'telegram_username' => $telegramUser['username'] ?? null,
                         'telegram_photo_url' => $telegramUser['photo_url'] ?? null,
                     ]);
-
-                    // Clean up/delete the dummy/temp employee row we just created
-                    $invitedEmployee->delete();
                     return $alreadyExists;
                 }
 
@@ -113,7 +114,7 @@ class AuthenticateTelegramUserAction
             ->first();
 
         if (!$user) {
-            $holders = User::where('telegram_id', $telegramId)->get(['id', 'role', 'platform_role']);
+            $holders = User::where('telegram_id', $telegramId)->get(['id', 'role', 'platform_role', 'platform_roles']);
 
             // Other stores' staff exist for this id (a store's own bot): refuse instead of creating a shadow account
             if ($botStore && $holders->contains(fn (User $holder) => !$holder->isPlatformAccount())) {

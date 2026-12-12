@@ -26,7 +26,8 @@ use Throwable;
  * - foreign-key checks. A row of the tenant's own store may reference another store's parent
  *   (order_bills.order_id, pos_refunds.payment_id, cash_movements.shift_id): the policy looks at store_id only. The
  *   row cannot be used to read the parent. payments is the exception: its trigger takes the store from the order
- *   (payments_parent_store, SECURITY DEFINER), so "my store, your order" is refused;
+ *   (the payments_store_id trigger function, SECURITY DEFINER; no callable helper since 2026_12_09_100200), so "my
+ *   store, your order" is refused;
  * - the children without a store_id of their own (order_items, order_bill_items, staff_pay_statement_lines,
  *   pos_tip_distribution_lines, ...): reached only through their parents, guarded by the application.
  */
@@ -282,8 +283,8 @@ final class TenantRls
      * that must read or write a row of another store or of the platform on a table of TABLES. Under the tenant role
      * such a read finds nothing and such a write does nothing or fails, whatever the Eloquent scope says.
      *
-     * The uses (TenantRlsInventoryTest lists them: a new one is a decision, not a habit): the referral's "is this the
-     * customer's first delivery at any store" (LedgerService::isFirstDelivery) and an audit line for no store
+     * The uses (TenantRlsInventoryTest lists them: a new one is a decision, not a habit): the referral's "does the
+     * customer's bonus stand at any store, and how many has the referrer this month" (LedgerService::grantReferralReward) and an audit line for no store
      * (AuditLog::performInsert). Every use carries a comment saying which rows it needs and why that is safe. Keep the
      * callback to the statements that need it and load their results inside it (a lazy cursor read later runs as the tenant role
      * again). Outside a tenant transaction, and with TENANT_RLS off, it only calls $callback. A transaction opened

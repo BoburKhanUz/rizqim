@@ -1,3 +1,5 @@
+import 'dart:io' show Directory;
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,18 +22,22 @@ class CashierHarness {
     bool realtime = true,
     SyncStore? offlineStore,
     CashierHardware? hardware,
+    Directory? Function()? exportDirectory,
+    SecureKeyValueStore? store,
+    FakePosAdapter? adapter,
   }) {
-    adapter = FakePosAdapter(clock: () => now);
+    this.adapter = adapter ?? FakePosAdapter(clock: () => now);
     // Sex printeri testda matn rejimida (rasm rejimi Flutter dvigatelini kutadi)
-    for (final Map<String, Object?> p in adapter.state.printers) {
+    for (final Map<String, Object?> p in this.adapter.state.printers) {
       p['print_as_image'] = false;
     }
     hub = FakePosRealtimeHub();
-    adapter.state.onEvent = hub.broadcast;
+    this.adapter.state.onEvent = hub.broadcast;
     client = RizqimClient(
       baseUrl: 'https://api.test/api',
-      store: MemoryKeyValueStore(),
-      dio: Dio()..httpClientAdapter = adapter,
+      // M5 S6-a: a restart keeps the secure storage of the run before
+      store: store ?? MemoryKeyValueStore(),
+      dio: Dio()..httpClientAdapter = this.adapter,
       clock: () => now,
     );
     settings = ShellSettingsController(MemoryShellSettingsStore());
@@ -40,6 +46,7 @@ class CashierHarness {
       settings: settings,
       clock: () => now,
       offlineStore: offlineStore,
+      exportDirectory: exportDirectory,
       // P6 hardware: discovery, scanners and the second screen with fake channels (default: none, not Android)
       hardware: hardware ?? CashierHardware(android: false),
       printing: CashierPrinting(

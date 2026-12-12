@@ -30,7 +30,9 @@ Build vaqtida bundle ichiga yoziladi; o'zgartirgandan keyin qayta build qiling. 
 | `VITE_BOT_USERNAME` | `rizqimbot` | Bot username'i (`@` siz). Loginda `bot_username` sifatida yuboriladi (backend `TELEGRAM_BOT_TOKEN` ni shu bo'yicha tanlaydi, `TELEGRAM_BOT_USERNAME` bilan bir xil bo'lsin), referral havolasi va "Bot orqali ochish" tugmasi shundan quriladi |
 | `VITE_MAP_TILE_URL` | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | Xarita tile shabloni (`{z}/{x}/{y}` bilan). Ochiq OSM serveri faqat ishlab chiqish va kam trafik uchun: productionda akkauntingiz bor provayder yoki o'z tile serveringizni bering |
 | `VITE_MAP_ATTRIBUTION` | OpenStreetMap attribution (HTML) | Tile provayderi talab qiladigan attribution matni (HTML); xaritada ko'rsatiladi |
+| `VITE_SITE_URL` | `https://rizqim.uz` | Ochiq sayt (`infra/landing`). Mijozning birinchi ochilishidagi rozilik qatori va profildagi "Hujjatlar" shu saytning `/shartlar` va `/maxfiylik` sahifalariga olib boradi (Telegram `openLink` orqali). Bo'sh = standart. Deploy'da repozitoriy Variable `PROD_VITE_SITE_URL` (staging: `STAGING_VITE_SITE_URL`); berilmasa `https://<domen>`. Backend bot uchun o'zining `SITE_URL` ini ishlatadi |
 | `VITE_APP_DEBUG` | o'chiq | `true` bo'lsa Telegramsiz ochishga ruxsat beradi va auth debug panelini ko'rsatadi. Productionda qo'ymang |
+| `VITE_ANALYTICS_ENABLED` | o'chiq | `true` bo'lsa Mini App o'z serverimizga foydalanish statistikasini yuboradi (pastdagi "Analitika" bo'limi). O'chiq bo'lsa statistika klienti yuklanmaydi ham: hech narsa yuborilmaydi, navbatga qo'yilmaydi va `sessionStorage` ga yozilmaydi. Build vaqtidagi qiymat: serverda repozitoriy Variable `PROD_VITE_ANALYTICS_ENABLED` (staging: `STAGING_VITE_ANALYTICS_ENABLED`) = `true` va qayta deploy bilan yoqiladi (`.github/workflows/deploy.yml`; yo'q = o'chiq). Maxfiylik siyosatining yangi matni e'lon qilingandan keyingina yoqing. Ishlayotgan o'chirgich — serverdagi `ANALYTICS_ENABLED` (o'chiq bo'lsa server hech narsa saqlamaydi) |
 
 ## Skriptlar
 
@@ -55,8 +57,8 @@ Build vaqtida bundle ichiga yoziladi; o'zgartirgandan keyin qayta build qiling. 
 | `features/address/` | manzil tanlash: `AddressLocationField` (GPS, qidiruv, pin), `geocodeApi`, `geolocation`, `coordinates` |
 | `hooks/` | `useTelegramAuth`, `useOrders`/`useStaffOrders`, `useStores`, `useCatalog`, `useNotifications`, `useVisibleInterval` |
 | `services/api.ts` | axios klienti: token qo'shish va 401 da qayta autentifikatsiya |
-| `store/` | zustand. `localStorage` ga saqlanadiganlar: `authStore` (`auth-storage`), `cartStore` (`cart-storage`), `useAddressStore` (`address-storage`), `languageStore` (`restaurant-language-store`; `uz`/`ru`/`en`). `useAppStore` (UI holati) saqlanmaydi |
-| `lib/` | sof yordamchi funksiyalar: `money`, `format`, `orderStatus`, `polling`, `roles`, `phone`, `stock`, `catalog`, `location`, `analytics`, `apiError`, `telegram`, `lazyWithRetry`, `user` |
+| `store/` | zustand. `localStorage` ga saqlanadiganlar: har bir Telegram foydalanuvchisi uchun alohida kalitda (`lib/userStorage.ts`) `authStore` (`auth-storage:<telegram id>`), `cartStore` (`cart-storage:<telegram id>`), `useAddressStore` (`address-storage:<telegram id>`); qurilma sozlamasi `languageStore` (`restaurant-language-store`; `uz`/`ru`/`en`). `useAppStore` (UI holati) saqlanmaydi |
+| `lib/` | sof yordamchi funksiyalar: `money`, `format`, `orderStatus`, `polling`, `roles`, `phone`, `stock`, `catalog`, `location`, `analytics` (o'z serverimizga statistika, "Analitika" bo'limi), `apiError`, `telegram`, `lazyWithRetry`, `user` |
 | `types/` | API JSON shakllari (backend controller va modellaridan yozilgan) va `telegram.d.ts` |
 | `test/` | `setup.ts`, `factories.ts`, `httpErrors.ts` |
 
@@ -64,16 +66,90 @@ Build vaqtida bundle ichiga yoziladi; o'zgartirgandan keyin qayta build qiling. 
 
 ## Autentifikatsiya (`hooks/useTelegramAuth.ts`, `services/api.ts`)
 
-1. Ishga tushganda saqlangan sessiya (`auth-storage`) joriy Telegram foydalanuvchisiga mos va `start_param` yo'q bo'lsa ilova darhol ochiladi, `GET /user` fonda yangilaydi (401 bo'lsa chiqish). Aks holda `POST /auth/telegram` ga `initData`, `bot_username`, `start_param` yuboriladi (10 s timeout); javobdagi Sanctum tokeni saqlanadi. `start_param` (Mini App `startapp` havolasidan) bo'lsa saqlangan sessiya ishlatilmaydi, login qaytadan bajariladi: backend `start_param` ni taklif (`invite_...`), referral (`rizqim_<id>`) yoki do'kon (`store_<uuid>`) sifatida qayta ishlaydi.
+0. Qurilmaning `localStorage` i undagi barcha Telegram akkauntlari uchun umumiy: shu sababli foydalanuvchi ma'lumotlari (sessiya, savat, manzillar) `initData` dagi Telegram foydalanuvchisi kaliti ostida saqlanadi (`lib/userStorage.ts`, ishga tushishda bir marta tanlanadi; dev serverda `mock_telegram_id`). Bir akkaunt boshqasinikini o'qimaydi va ustidan yozmaydi. Telegram foydalanuvchisi bo'lmasa (production) faqat xotirada, qurilmada hech narsa o'chirilmaydi.
+   - Eski kalitlar (per-user saqlashdan oldingi versiya): `cart-storage` va `address-storage` har doim o'chiriladi, hech kimga ko'rsatilmaydi va ko'chirilmaydi (eski versiya akkaunt almashganda ularni tozalamagan, kimniki ekani noma'lum). `auth-storage` ichidagi foydalanuvchining `telegram_id` si bo'lsa, ilovani kim ochganidan qat'i nazar, o'sha egasining kalitiga (`auth-storage:<uning telegram_id>`) ko'chiriladi — agar u kalitda allaqachon sessiya bo'lmasa; aks holda o'chiriladi. Har bir qadam alohida: `localStorage` xato bersa (to'lgan, private mode) ham qolgan kalitlar o'chiriladi; o'chmay qolgan eski kalitni hech bir store o'qimaydi, keyingi ishga tushirish uni yana o'chiradi (sessiyani yana o'sha egasiga ko'chiradi).
+   - Ishlatilmagan akkauntlar: har ishga tushirishda joriy foydalanuvchi sanasi (`user-storage-last-used`) yoziladi. 90 kun ochilmagan akkaunt ma'lumotlari faqat ikki ishga tushirishda (yozilgan sanalar bo'yicha kamida 1 kun oralig'ida) eskirgan deb ko'rilsa o'chiriladi (birinchi ko'rilgani `user-storage-expiring` da), shuning uchun soati ancha oldinga qo'yilgan bitta ishga tushirish boshqa akkauntlarni o'chira olmaydi. Kelajakdagi sanalar hozirgi vaqtga tushiriladi; soati eng yangi yozilgan sanadan orqada bo'lgan ishga tushirish hech narsani o'chirmaydi; joriy foydalanuvchi hech qachon o'chirilmaydi.
+1. Ishga tushganda saqlangan sessiya (`auth-storage:<telegram id>`) joriy Telegram foydalanuvchisiga mos va `start_param` yo'q bo'lsa ilova darhol ochiladi, `GET /user` fonda yangilaydi (javob faqat so'rov yuborilgan token hali joriy bo'lsa qo'llanadi; 401 bo'lsa chiqish). Aks holda `POST /auth/telegram` ga `initData`, `bot_username`, `start_param` yuboriladi (10 s timeout); javobdagi Sanctum tokeni saqlanadi. `start_param` (Mini App `startapp` havolasidan) bo'lsa saqlangan sessiya ishlatilmaydi, login qaytadan bajariladi: backend `start_param` ni taklif (`invite_...`), referral (`rizqim_<id>`) yoki do'kon (`store_<uuid>`) sifatida qayta ishlaydi.
 2. So'rov interceptori har so'rovga `Authorization: Bearer <token>` qo'shadi.
-3. 401 da: `/auth/telegram` ning o'zi yoki allaqachon qayta yuborilgan so'rov bo'lsa — chiqish (`logout`); boshqa so'rov token'ni allaqachon yangilagan bo'lsa — yangi token bilan qayta yuborish; qayta autentifikatsiya 30 soniya ichida muvaffaqiyatsiz bo'lgan bo'lsa — chiqish; aks holda parallel 401 lar bitta qayta autentifikatsiyani bo'lishadi (shu ishga tushirishdagi `initData` bilan, interceptorsiz `authClient` orqali) va so'rov bir marta qayta yuboriladi. Yangilab bo'lmasa — chiqish.
-4. Chegara: backend `initData` ni faqat 10 daqiqadan yosh bo'lsa qabul qiladi, shuning uchun bu mexanizm eski token bilan ilovani ochish holatini tiklaydi, uzoq ochiq turgan sessiyani emas. Token muddati serverda (`SANCTUM_TOKEN_EXPIRATION`, standart 30 kun).
+3. 401 da: `/auth/telegram` ning o'zi yoki allaqachon qayta yuborilgan so'rov bo'lsa — chiqish (`lib/session.ts` `signOut`: sessiya, React Query keshi va revision tokenlari tozalanadi, kirish xatosi ekrani ko'rsatiladi; savat va manzillar qoladi); boshqa so'rov token'ni allaqachon yangilagan bo'lsa — yangi token bilan qayta yuborish; aks holda qayta kirish (`lib/telegramSignIn.ts`): bitta vaqtda bittasi — `useTelegramAuth` (ishga tushirish, `signInAgain`) va interceptor bir xil yo'ldagi kirishni bo'lishadi, ikkinchi `POST /auth/telegram` ketmaydi; interceptorsiz `authClient` orqali (rad etilgan kirish o'zi hech kimni chiqarib yubormaydi). Qayta kirish 30 soniya ichida muvaffaqiyatsiz bo'lgan bo'lsa — yangi so'rovsiz chiqish. Muvaffaqiyatli kirish oldingi xato holatini tozalaydi. So'rov bir marta qayta yuboriladi; yangilab bo'lmasa — chiqish.
+4. Eski ishga tushirish (`lib/launch.ts`): backend `initData` ni faqat 10 daqiqadan yosh bo'lsa qabul qiladi (`auth_date`; `ValidateTelegramInitDataAction`), sahifani qayta yuklash esa o'sha `initData` ni saqlaydi. Server `POST /auth/telegram` ga 401 qaytarsa, bu sahifada o'sha `initData` boshqa yuborilmaydi; kirish muvaffaqiyatsiz bo'lsa va (401 bo'lgan yoki qurilma soati bo'yicha `auth_date` dan 9 daqiqadan ko'p o'tgan bo'lsa) xato ekrani "Kirish muddati tugadi" deydi va qayta yuklash o'rniga "Ilovani yopish" (`Telegram.WebApp.close()`, keyin Telegram'dan qayta ochiladi) tugmasini beradi; `initData` hali yosh bo'lsa vaqtinchalik xatolar uchun "Qayta urinish" (reload) qoladi. Qurilma soati noto'g'ri bo'lishi mumkin, shuning uchun kirish baribir bir marta sinab ko'riladi (qarorni server qiladi). Deep link (`start_param`) bilan qayta kirishda shu odamning amaldagi saqlangan sessiyasi bo'lsa, har qanday xatoda (401 ham) o'sha sessiya qoladi; token faqat server o'sha tokenni rad etganda tashlanadi. Token o'lik va `initData` eskirgan bo'lsa — "yoping va qayta oching" ekraniga toza chiqish, so'rovlar takrorlanmaydi. Token muddati serverda (`SANCTUM_TOKEN_EXPIRATION`, standart 30 kun).
+
+**Ma'lum cheklovlar (known limits).** Per-user kalit va saqlangan sessiya bilan darhol ochilish Telegram'ning imzolanmagan `initDataUnsafe.user.id` siga tayanadi. Shuning uchun umumiy desktop brauzer profilida (Telegram Web) launch hash'ini soxtalashtira oladigan yoki devtools ochgan odam o'sha brauzerdagi boshqa akkauntning saqlangan ma'lumotlariga yeta oladi — bu o'zgarishdan oldingidek. Mobil Telegram webview'lariga soxta hash berib bo'lmaydi. Buni yopish har ishga tushirishda `initData` ni server bilan tekshirishni talab qiladi (darhol ochilish yo'qoladi).
 
 ## Xarita va manzil
 
 - Hamma geokodlash backend orqali (`/geocode/reverse`, `/geocode/search`): ilova geokoderga o'zi murojaat qilmaydi. Server tomoni: [../README.md](../README.md).
 - `AddressLocationField`: "Joylashuvimni aniqlash" (avval Telegram `LocationManager`, Bot API 8.0+, so'ng brauzer geolokatsiyasi), manzil qidirish (kamida 3 belgi), xaritada bosish yoki pinni sudrash — 500 ms dan keyin nuqta manzilga aylantiriladi. Mijoz o'zi yozgan manzil ustidan yozilmaydi, faqat taklif qilinadi. Pin — haqiqat manbai: koordinata haqiqiy nuqta tanlanmaguncha `null`, standart yoki "o'ylab topilgan" nuqta yo'q (shunday eski saqlangan manzillarni `useAddressStore` migratsiyasi tozalaydi).
 - Leaflet va CSS'i faqat manzil formasi ochilganda yuklanadi (`LazyMapPicker`, alohida `leaflet` chunk); yuklanmasa `MapErrorBoundary` faqat xarita o'rnini almashtiradi, forma ishlashda qoladi. Pin ham, qo'shimcha markaz (masalan, do'kon joylashuvi) ham bo'lmasa xarita Toshkentga qaratiladi (faqat ko'rinish, manzil emas).
+
+## To'liq ekran va xavfsiz hududlar (safe area)
+
+Telegram Bot API 8.0+ to'liq ekran rejimida ilova telefon status bari va Telegramning "Yopish" / "⌄ ⋯" tugmalari ostidan
+chiziladi. `src/index.css` `--rz-inset-*` (top/bottom/left/right) = qurilma xavfsiz hududi (`--tg-safe-area-inset-*`,
+eski klientlarda `env(safe-area-inset-*)`) + Telegram tugmalari hududi (`--tg-content-safe-area-inset-*`). `lib/twa.ts`
+(`applySafeAreas`) ularni `safeAreaInset` / `contentSafeAreaInset` dan `--rz-tg-*` sifatida ham yozadi va
+`safeAreaChanged`, `contentSafeAreaChanged`, `fullscreenChanged` hodisalarini kuzatadi. Oddiy rejimda hammasi 0.
+Ilova o'zi to'liq ekran so'ramaydi (`requestFullscreen` chaqirilmaydi): buni foydalanuvchi yoki BotFather sozlamasi hal
+qiladi. Tekshiruv: `e2e/safe-area.spec.ts` (`MINIAPP_SHOTS_DIR=<papka>` bilan skrinshotlar ham oladi).
+
+## Analitika (P to'lqini, 3-qadam)
+
+Mini App voronka hodisalarini (ochildi → restoran → savat → buyurtmaga o'tish → buyurtma) **faqat o'z serverimizga**
+yuboradi: `POST /api/v1/analytics/events`, mijoz tokeni bilan. Shartnoma va hodisalar ro'yxati:
+[docs/API.md](../../docs/API.md) "Analitika hodisalari"; reja: [docs/ANALYTICS_PLAN.md](../../docs/ANALYTICS_PLAN.md) 4.1, A.4.
+
+- `src/lib/analytics.ts` — kirish bundle'idagi kichik qism: `track`, `trackAppOpen`, `setAnalyticsAuth`. Build'da
+  `VITE_ANALYTICS_ENABLED=true` bo'lsagina klient (`src/lib/analyticsClient.ts`, alohida chunk) birinchi chaqiruvda
+  yuklanadi; yuklanguncha chaqiruvlar kichik buferda turadi va o'z vaqti bilan, tartibda uzatiladi (`app_open` birinchi).
+  O'chiq bo'lsa hech narsa yuklanmaydi.
+- `src/lib/analyticsClient.ts` — klient (qaramliksiz): xotiradagi navbat (200 tadan oshsa eng eskisi tashlanadi), ~10 s da
+  bir paket (≤ 50 hodisa, ≤ 32 KB); `order_placed` va `payment_redirect` darhol, `fetch keepalive` bilan; sahifa
+  yashirilganda/yopilganda `keepalive`. Bir vaqtda bitta so'rov; sahifa yashirilganda yo'ldagi so'rov yonida yana bitta
+  (yo'lda bo'lmagan hodisalar bilan; nginx mijozga 2 tagacha ruxsat beradi, server `uid` bo'yicha takrorni tanib oladi),
+  daqiqasiga ko'pi bilan 10 ta. `202` — tayyor (`accepted: 0` ham: server standart bo'yicha o'chiq); `429`/`5xx`/tarmoq —
+  o'sha `uid` lar bilan, kutish o'sib boradi (`Retry-After` birinchi, ko'pi bilan 5 daqiqa); faqat HTTP xatolari 3
+  urinishga sanaladi (uzilgan aloqa va sahifa yopilishidagi oxirgi urinish sanalmaydi); `413`/`422` — paket tashlanadi;
+  `401` — o'sha hisobning yangi tokeni kelguncha kutadi.
+  Har hodisa qaysi hisob ostida yozilgani bilan navbatda turadi va faqat o'sha hisob tokeni bilan ketadi: kirishdan
+  oldingi (yoki chiqishdan keyingi) hodisalar shu sahifada keyin kirgan hisobniki; boshqa hisob kirsa oldingisining
+  hodisalari tashlanadi va yangi sessiya boshlanadi. Xom `start_param` hech qachon yuborilmaydi (unda xodim taklif tokeni
+  yoki boshqa odamning referral id'si bo'lishi mumkin): faqat `app_open.props.start_kind` (kampaniya bo'lsa
+  `campaign_code`).
+  Sessiya: tasodifiy UUID; mijoz ekani ma'lum bo'lgandan keyingina `sessionStorage` dagi `rz_session` ga yoziladi (id,
+  oxirgi harakat, ishga tushirish va hisobning qisqa hash'i — xom qiymat emas). 30 daqiqa hodisasiz o'tsa, boshqa hisob
+  kirsa yoki yangi ishga tushirish bo'lsa (Telegram Web bir tabda qayta ochilganda `sessionStorage` saqlanadi; yangi
+  `initData` = yangi ishga tushirish) yangi sessiya va uning `app_open` i; o'sha ishga tushirishni sahifani qayta
+  yuklash sessiyani davom ettiradi. `localStorage` ga hech narsa yozilmaydi. Hech qachon xato otmaydi va
+  buyurtma/to'lov so'rovlarini kutdirmaydi.
+- `src/hooks/useAnalytics.ts` — React qismi: kirishni uzatish (`useAnalyticsAuth`; roli `customer` bo'lmagan yoki
+  do'konga biriktirilgan hisob, shuningdek saqlangan hisobning `telegram_id` si shu ishga tushirishdagi Telegram
+  foydalanuvchisiga mos kelmasa — **hech narsa yuborilmaydi**, navbat tozalanadi, sessiya yozuvi o'chiriladi), bir
+  harakatga bitta hodisa (`useTrackOnce` — StrictMode va qayta render ikki marta yubormaydi), qidiruv (`useTrackSearch` —
+  faqat natijalar soni va so'z uzunligi, matn hech qachon).
+- Hodisalar qayerda: `App.tsx` (`app_open`, har ishga tushirishda bir marta, `start_param` turi bilan),
+  `StoreDetail.tsx` (`store_view`, `category_view`), `ProductSheet.tsx` (`product_view`), `useAddToCart.ts` va
+  `ReplaceCartDialog.tsx` (`add_to_cart`), `Cart.tsx` (`cart_view`; `checkout_start` — "Buyurtma berish" ilovaning
+  o'z tekshiruvlaridan o'tib `POST /orders` yuborilganda; `checkout_error` — ilova yoki server rad etganda, yetkazib
+  berish narxi hali hisoblanayotgan bo'lsa emas; `order_placed` — `POST /orders` 2xx dan keyin, `payment_redirect` —
+  `tg.openLink` dan oldin), `Home.tsx`, `Stores.tsx`, `CategoryDetail.tsx` (`search`), `HeroPromoSlider.tsx`
+  (`promo_banner_click`).
+- Testlar: `src/lib/analytics.test.ts` (yuklovchi va bufer), `src/lib/analyticsClient.test.ts` (navbat, paketlar, qayta
+  urinish, hisob almashishi, sessiya, qayta ishga tushirish, xodim, o'chirgich, maxfiylik),
+  `src/hooks/useAnalytics.test.tsx`, `src/pages/StoreDetail.analytics.test.tsx`, `src/pages/Cart.analytics.test.tsx`,
+  `src/test/analyticsPlaces.test.tsx`; e2e: `e2e/analytics.spec.ts` (e2e build'ida `VITE_ANALYTICS_ENABLED=true`, soxta
+  API serverning konvert va ruxsat ro'yxati qoidalarini takrorlaydi: paketlar `api.analyticsBatches` da, server
+  tashlaydiganlari `api.analyticsDropped` da).
+
+**Yangi hodisa qo'shish** (shu tartibda, aks holda server hodisani jim tashlaydi):
+
+1. **Ro'yxat:** `docs/API.md` "Hodisalar ro'yxati" jadvaliga qator — nom, qachon, id'lar, ruxsat etilgan `props` va
+   ularning qoidasi. Erkin matn, ism, telefon, manzil, Telegram id hech qachon prop bo'lmaydi; maxfiylik siyosati
+   (`privacy.s2.b`) yangi turdagi ma'lumotni qamrab olishini tekshiring.
+2. **Server:** `backend/app/Domain/Analytics/AnalyticsEvent.php` ga yangi `case` (keyingi raqam; raqamlar saqlangan
+   ma'lumot — hech qachon o'zgartirilmaydi) va `spec()` dagi ids/props; `EventIngestor` testi.
+3. **Klient:** `src/lib/analyticsClient.ts` dagi `AnalyticsCatalogue` (tur: ro'yxatda yo'q prop kompilyatsiya bo'lmaydi) va
+   `SPEC` (ishga tushganda ruxsat ro'yxati); hodisani joyida `track(...)` bilan chaqiring (bir harakatga bir marta:
+   kerak bo'lsa `useTrackOnce`), testini yozing; `e2e/fakeApi.ts` dagi `ANALYTICS_SPEC` ni yangilang.
 
 ## Ma'lumot yangilanishi
 

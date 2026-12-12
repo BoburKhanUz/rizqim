@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect, test } from './fixtures'
+import { expect, test, userStorageKey } from './fixtures'
 
 // The menu model of P1-21 in the Mini App (P1-31): modifiers, items sold by weight, the stop-list and the delivery quote.
 
@@ -17,6 +17,18 @@ const dish = (page: Page, name: string): Locator => page.getByRole('listitem').f
 async function openCart(page: Page) {
   await page.getByRole('link', { name: /Savatni ko'rish/ }).click()
   await expect(page.getByRole('heading', { name: 'Savat', level: 1 })).toBeVisible()
+}
+
+// From "Buyurtma qabul qilindi!" to the order's details in "Buyurtmalarim". The tap is a router transition into a lazily
+// loaded page: until its chunk is in, React keeps the success screen up, and that screen shows "#<code>" too. So the
+// code is looked for in the orders list only, never on whatever screen is still up.
+async function openPlacedOrder(page: Page, shortCode: string | null): Promise<Locator> {
+  expect(shortCode).toBeTruthy()
+  await page.getByRole('link', { name: 'Buyurtmani kuzatish' }).click()
+  const active = page.getByRole('region', { name: 'Faol buyurtmalar' })
+  await active.getByText(`#${shortCode}`, { exact: true }).click()
+  await expect(active.getByRole('button', { name: `#${shortCode}: Yig'ish` })).toHaveAttribute('aria-expanded', 'true')
+  return active
 }
 
 async function chooseSauce(page: Page, name: string) {
@@ -70,9 +82,8 @@ test.describe('modifiers', () => {
     expect(api.orders[0].total_price).toBe('55000.00')
 
     // The order history shows the choice
-    await page.getByRole('link', { name: 'Buyurtmani kuzatish' }).click()
-    await page.getByText(`#${api.orders[0].short_code}`, { exact: true }).click()
-    await expect(page.getByText('Pishloqli', { exact: true })).toBeVisible()
+    const order = await openPlacedOrder(page, api.orders[0].short_code)
+    await expect(order.getByText('Pishloqli', { exact: true })).toBeVisible()
   })
 
   test('the same dish with another choice is another line of the cart', async ({ page, api }) => {
@@ -141,9 +152,8 @@ test.describe('sold by weight', () => {
     expect(api.callsTo('POST', '/orders')[0].body).toMatchObject({ items: [{ variant_id: 'b0000000-0000-4000-8000-000000000004', quantity: 1.5 }] })
     expect(api.orders[0].total_price).toBe('50000.00')
 
-    await page.getByRole('link', { name: 'Buyurtmani kuzatish' }).click()
-    await page.getByText(`#${api.orders[0].short_code}`, { exact: true }).click()
-    await expect(page.getByText('1,5' + NBSP + 'kg', { exact: true })).toBeVisible()
+    const order = await openPlacedOrder(page, api.orders[0].short_code)
+    await expect(order.getByText('1,5' + NBSP + 'kg', { exact: true })).toBeVisible()
   })
 })
 
@@ -228,10 +238,10 @@ test.describe('the delivery quote', () => {
 
   async function seedAddresses(page: Page, selectedAddressId: number) {
     await page.addInitScript(
-      ({ addresses, selected }) => {
-        localStorage.setItem('address-storage', JSON.stringify({ state: { addresses, selectedAddressId: selected }, version: 1 }))
+      ({ key, addresses, selected }) => {
+        localStorage.setItem(key, JSON.stringify({ state: { addresses, selectedAddressId: selected }, version: 1 }))
       },
-      { addresses: [HOME, FAR], selected: selectedAddressId },
+      { key: userStorageKey('address-storage'), addresses: [HOME, FAR], selected: selectedAddressId },
     )
   }
 

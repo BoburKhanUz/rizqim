@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property \App\Enums\PaymentStatus $payment_status
  * @property \App\Enums\OrderType $order_type
  * @property array<string, mixed>|null $shipping_address
+ * @property array<string, mixed>|null $seller_snapshot Wave P: App\Domain\Receipts\SellerDetails when placed
  * @property numeric-string $subtotal
  * @property numeric-string $delivery_price
  * @property numeric-string $discount
@@ -24,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property numeric-string|null $commission_rate P4-21: the percent charged at checkout
  * @property \Illuminate\Support\Carbon|null $settlement_failed_at
  * @property int $settlement_attempts
+ * @property \Illuminate\Support\Carbon|null $store_refund_review_at Wave P: a provider refund of the store's own cashbox waits for a manager (StoreRefundReview)
  * @property \App\Enums\CancelReason|null $cancel_reason
  * @property string|null $cancel_note
  * @property int|null $cancelled_by
@@ -98,7 +100,7 @@ class Order extends Model
         'delivery_price', 'total_price', 'currency', 'notes', 'shipping_address', 'created_at', 'updated_at',
         'deleted_at', 'payment_method', 'courier_id', 'commission_amount', 'branch_id', 'address_id', 'manager_id',
         'payment_owner', 'discount', 'promo_code_id', 'settlement_failed_at', 'settlement_error',
-        'settlement_attempts', 'cancel_reason', 'cancel_note', 'cancelled_by', 'channel', 'external_id',
+        'settlement_attempts', 'store_refund_review_at', 'cancel_reason', 'cancel_note', 'cancelled_by', 'channel', 'external_id',
         'service_charge_amount', 'place_fee_amount', 'guests_count', 'hall_ref', 'table_ref', 'delivery_zone_id',
         'delivery_zone_name', 'delivery_zone_price', 'delivery_min_order_amount', 'hall_id', 'table_id', 'waiter_id',
         'device_id', 'version', 'room_fee_amount', 'min_spend_topup_amount', 'booking_id', 'due_at', 'shift_id',
@@ -107,7 +109,7 @@ class Order extends Model
         'discount_value', 'discount_reason', 'discount_by', 'commission_channel', 'commission_rate', 'fiscalized_by',
         'pickup_status', 'pickup_ready_at', 'pickup_called_at', 'pickup_call_count', 'pickup_handed_at',
         'table_label', 'assembled_at', 'assembled_by', 'packaging_amount', 'packaging_lines', 'pickup_at',
-        'kitchen_fire_at', 'kitchen_fired_at', 'promo_note', 'banquet_amount', 'banquet_lines',
+        'kitchen_fire_at', 'kitchen_fired_at', 'promo_note', 'banquet_amount', 'banquet_lines', 'seller_snapshot',
     ];
     
     protected static function boot()
@@ -116,13 +118,21 @@ class Order extends Model
         
         static::creating(function ($order) {
             if (empty($order->short_code)) {
-                // Generate a random 4-5 digit hex code like A1024
-                $order->short_code = 'A' . strtoupper(substr(uniqid(), -4));
+                // A random 4-digit hex code like A1024. uniqid()'s last digits cycle every ~65 ms, so two orders made
+                // that far apart collided on the unique index; draw at random and skip codes already taken (any store)
+                do {
+                    $code = 'A' . strtoupper(bin2hex(random_bytes(2)));
+                } while (static::withoutGlobalScopes()->withTrashed()->where('short_code', $code)->exists()); // the unique index spans every store
+                $order->short_code = $code;
             }
         });
     }
     
     protected $appends = ['address', 'type'];
+
+    // Wave P review: the platform's review of a store-initiated provider refund is internal (control centre only: the
+    // admin order card reads it explicitly); never serialized into the customer's, the store's or the POS order JSON
+    protected $hidden = ['store_refund_review_at', 'seller_snapshot'];
 
     /** The column default, so an order just created reads its channel like one loaded back (P1-21). */
     protected $attributes = [
@@ -136,6 +146,8 @@ class Order extends Model
             'payment_status' => \App\Enums\PaymentStatus::class,
             'order_type' => \App\Enums\OrderType::class,
             'shipping_address' => 'array',
+            // Wave P (receipts): the seller when the order was placed; the customer gets it as `seller` (hidden here)
+            'seller_snapshot' => 'array',
             'subtotal' => 'decimal:2',
             'delivery_price' => 'decimal:2',
             'discount' => 'decimal:2',
@@ -145,6 +157,8 @@ class Order extends Model
             // A delivered order whose ledger booking failed and is retried (SettlementRecoveryService)
             'settlement_failed_at' => 'datetime',
             'settlement_attempts' => 'integer',
+            // Wave P: since when a provider refund on the store's own cashbox waits for a manager (StoreRefundReview)
+            'store_refund_review_at' => 'datetime',
             // Why the order was cancelled or rejected; null on older cancellations (App\Enums\CancelReason)
             'cancel_reason' => \App\Enums\CancelReason::class,
             // P1-21: where the order came from; service charge and place fee lines (POS hall), guests

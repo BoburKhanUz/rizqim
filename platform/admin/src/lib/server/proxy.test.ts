@@ -275,6 +275,27 @@ describe('admin proxy', () => {
       expect(calls).toHaveLength(1);
     });
 
+    it('passes the till queue file (M5 S4) on to the import path only, with room for a slow import', async () => {
+      const calls: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: string | URL, init: RequestInit) => {
+          calls.push(`${new Headers(init.headers).get('Content-Type')?.split(';')[0]} ${String(input)}`);
+          return reply({ success: true, data: { complete: true } }, 200);
+        }),
+      );
+      const form = new FormData();
+      form.set('reason', 'Kassa buzildi');
+      form.set('file', new Blob(['{}'], { type: 'application/octet-stream' }), 'navbat.rzq');
+      const upload = (path: string) =>
+        new NextRequest(`http://localhost:3100/api/backend/${path}`, { method: 'POST', headers: { Host: 'localhost:3100', Origin: 'http://localhost:3100', Cookie: `${SESSION_COOKIE}=tok` }, body: form });
+      expect((await forward(upload('v1/admin/pos/sync-import'), ['v1', 'admin', 'pos', 'sync-import'])).status).toBe(200);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]).toMatch(/^multipart\/form-data .*\/v1\/admin\/pos\/sync-import$/);
+      expect((await forward(upload('v1/admin/pos/devices/x/revoke'), ['v1', 'admin', 'pos', 'devices', 'x', 'revoke'])).status).toBe(415);
+      expect(calls).toHaveLength(1);
+    });
+
     it('passes the Excel export on as a file, but never a file from another path or of another type', async () => {
       const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
       stubBackend(() => new Response(new Uint8Array([80, 75, 3, 4]), { status: 200, headers: { 'Content-Type': xlsx, 'Content-Disposition': 'attachment; filename=rizqim-daromad-2026-10.xlsx' } }));
@@ -283,6 +304,12 @@ describe('admin proxy', () => {
       expect(file.headers.get('Content-Type')).toBe(xlsx);
       expect(file.headers.get('Content-Disposition')).toContain('rizqim-daromad-2026-10.xlsx');
       expect(new Uint8Array(await file.arrayBuffer())).toEqual(new Uint8Array([80, 75, 3, 4]));
+
+      // The keshbek report's Excel file too
+      stubBackend(() => new Response(new Uint8Array([80, 75, 3, 4]), { status: 200, headers: { 'Content-Type': xlsx, 'Content-Disposition': 'attachment; filename=rizqim-keshbek-2026-10.xlsx' } }));
+      const keshbek = await forward(request('GET', 'v1/admin/finance/reports/keshbek/export?period=2026-10', { cookie: 'tok' }), ['v1', 'admin', 'finance', 'reports', 'keshbek', 'export']);
+      expect(keshbek.status).toBe(200);
+      expect(keshbek.headers.get('Content-Disposition')).toContain('rizqim-keshbek-2026-10.xlsx');
 
       // Not a download path: the bytes never pass (said as a bad gateway answer)
       const other = await forward(request('GET', 'v1/admin/team', { cookie: 'tok' }), ['v1', 'admin', 'team']);
@@ -325,6 +352,16 @@ describe('admin proxy', () => {
       await forward(request('GET', 'v1/admin/stores', { cookie: 'tok' }), ['v1', 'admin', 'stores']);
       await forward(request('POST', 'v1/admin/exports/orders', { cookie: 'tok', body: {} }), ['v1', 'admin', 'exports', 'orders']);
       expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([20_000, 20_000]);
+      timeout.mockRestore();
+    });
+
+    // The test SMS: the backend tries the gateway up to 3 times (10 s each), so its own answer must not be cut at 20 s
+    it('gives the test SMS a 60 s timeout', async () => {
+      const timeout = vi.spyOn(AbortSignal, 'timeout');
+      stubBackend(() => reply({ success: true, data: {} }));
+      await forward(request('POST', 'v1/admin/system/settings/sms-test', { cookie: 'tok', body: { phone: '+998901234567' } }), ['v1', 'admin', 'system', 'settings', 'sms-test']);
+      await forward(request('PATCH', 'v1/admin/system/settings', { cookie: 'tok', body: {} }), ['v1', 'admin', 'system', 'settings']);
+      expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([60_000, 20_000]);
       timeout.mockRestore();
     });
   });

@@ -28,9 +28,12 @@ use Illuminate\Support\Facades\DB;
  *    flagged for a manual refund) is spread over the payments still paid, oldest first: a keshbek payment's share goes
  *    back to the customer's balance at once (as OrderStatusService::refundKeshbek does it; once a keshbek payment is
  *    given back in full it is `refunded`), any other share is a manual refund the approver makes in the provider's
- *    cabinet or in cash — mode `balance` when all of it went to the balance, `manual` otherwise. No provider refund API
- *    is called: the code base has none (Payme's refunds arrive as its CancelTransaction webhook, Click and Uzum have
+ *    cabinet or in cash — mode `balance` when all of it went to the balance, `manual` otherwise. No Click/Payme refund
+ *    API is called: the code base has none (Payme's refunds arrive as its CancelTransaction webhook, Click and Uzum have
  *    no refund call here), see docs/API.md "Buyurtmalar".
+ * Wave P: Paylov refunds only a whole transaction (payment/cancel has no amount): a request for a Paylov order must be
+ * for everything still refundable (`paylov_partial_refund_not_supported` otherwise), none while one is under way
+ * (`paylov_refund_in_progress`); its share is kind `provider`, given back by RefundPaylovPayment after the commit.
  * P4-23: a part of a delivered order also reverses the same share of the store's ledger booking (commission,
  * settlement, debt payoff; LedgerService::reverseDeliveredOrderShare), recorded as `execution.ledger_reversal`. While
  * delivery's booking has failed (settlement_failed_at) there is nothing to take back yet: the part is marked
@@ -39,6 +42,9 @@ use Illuminate\Support\Facades\DB;
  * (balanceOf): paid = payments paid or refunded; refunded = the full amount of every refunded payment (keshbek
  * returned on cancel, a Payme cancel — whether or not an approval covered a part of it before) + the approved shares
  * on payments that are still paid. So a provider refund after a partial approval never leaves money to refund twice.
+ * Security review F1: the ledger share is NOT that ratio (a payment paid and cancelled before delivery would count as
+ * both paid and refunded): it is what approved requests gave back after delivery of what was paid at delivery
+ * (deliveryShareOf), and the whole order through the order's own refund path when that is everything paid at delivery.
  *
  * Approving twice is a no-op (the same answer), under a row lock; the HTTP layer also honours Idempotency-Key.
  */
@@ -53,6 +59,9 @@ class RefundRequestService
     /** A share the approver returns by hand (provider's cabinet or cash). */
     public const KIND_MANUAL = 'manual';
 
+    /** Wave P: a share the provider gives back by itself (Paylov's payment/cancel, a full refund of the payment). */
+    public const KIND_PROVIDER = 'provider';
+
     public function __construct(
         private readonly OrderStatusService $orders,
         private readonly AdminPermissionService $permissions,
@@ -65,7 +74,7 @@ class RefundRequestService
     public function balance(Order $order): array
     {
         return self::balanceOf(
-            Payment::query()->where('order_id', $order->id)->get(['id', 'provider', 'amount', 'status', 'payload']),
+            Payment::query()->where('order_id', $order->id)->get(['id', 'provider', 'amount', 'status', 'payload', 'cancelled_at']),
             self::approvedRequests([(int) $order->id])->get(),
         );
     }
@@ -144,6 +153,66 @@ class RefundRequestService
     }
 
     /**
+     * Security review F1: the two amounts a part of a delivered order reverses its share of the ledger booking by
+     * (LedgerService::reverseDeliveredOrderShare): `refunded` — what was given back after delivery, i.e. the approved
+     * requests made while the order was delivered (+ $plus, the request being approved now); `paid` — what was paid when
+     * the commission was booked: the payments still paid and those refunded after delivery. A payment refunded while the
+     * order was still in progress (a Payme or Paylov transaction paid and cancelled before delivery, each leaving a
+     * `refunded` payment) takes no part in either: the commission was booked on the money the order was finally paid
+     * with. A provider refund after delivery that is not an approved request (StoreRefundReview's hold) counts in `paid`
+     * only: RIZQIM's commission on it is decided by the review, never by a later part. balanceOf stays what may still
+     * be refunded; this is only the ratio of the ledger reversal.
+     *
+     * @param  iterable<Payment>  $payments  the order's payments (any status)
+     * @param  iterable<OrderRefundRequest>  $approved  the order's approved requests (those to count)
+     * @return array{refunded: Money, paid: Money}
+     */
+    public static function deliveryShareOf(Order $order, iterable $payments, iterable $approved, ?Money $plus = null): array
+    {
+        $refunded = $plus ?? Money::zero();
+        $touched = [];
+        foreach ($approved as $request) {
+            if (($request->execution['order_status_before'] ?? null) !== OrderStatus::DELIVERED->value) {
+                continue;
+            }
+            $refunded = $refunded->plus($request->amount);
+            foreach (self::allocations($request) ?? [] as $share) {
+                $touched[$share['payment_id']] = true;
+            }
+        }
+
+        $deliveredAt = false; // not read yet
+        $paid = Money::zero();
+        foreach ($payments as $payment) {
+            if ($payment->status === PaymentStatus::PAID) {
+                $paid = $paid->plus($payment->amount);
+
+                continue;
+            }
+            if ($payment->status !== PaymentStatus::REFUNDED) {
+                continue;
+            }
+            $payload = $payment->payload ?? [];
+            if (($payload['refunded_before_delivery'] ?? false) === true) {
+                continue;
+            }
+            if (($payload['refunded_after_delivery'] ?? false) !== true && !isset($touched[(int) $payment->id]) && $payment->cancelled_at !== null) {
+                // Refunded before the marker was written: told apart by the time, against the order's first delivery
+                if ($deliveredAt === false) {
+                    $first = \App\Models\OrderStatusHistory::where('order_id', $order->id)->where('status', OrderStatus::DELIVERED->value)->min('created_at');
+                    $deliveredAt = $first !== null ? \Illuminate\Support\Carbon::parse((string) $first) : null;
+                }
+                if ($deliveredAt !== null && $payment->cancelled_at->lt($deliveredAt)) {
+                    continue;
+                }
+            }
+            $paid = $paid->plus($payment->amount);
+        }
+
+        return ['refunded' => $refunded, 'paid' => $paid];
+    }
+
+    /**
      * How an approval was spread over the payments, or null when it was not recorded.
      *
      * @return list<array{payment_id: int, amount: Money}>|null
@@ -192,6 +261,7 @@ class RefundRequestService
 
             $money = Money::of($amount);
             $refundable = $this->balance($order)['refundable'];
+            $this->assertPaylovRefundable($order, $money, $refundable);
             if (!$money->isPositive() || $money->isGreaterThan($refundable)) {
                 throw new AdminOrderException(
                     $refundable->isPositive()
@@ -228,6 +298,18 @@ class RefundRequestService
             }
 
             $order = Order::whereKey($refund->order_id)->lockForUpdate()->firstOrFail();
+            // Review finding 7: a delivered store-owned order's commission goes back only after two people; an asker
+            // whose account was deleted is nobody (whole or partial request alike: make a new request)
+            if ($refund->requested_by === null && $order->status === OrderStatus::DELIVERED && \App\Services\Payment\StoreOwnRefund::isStoreOwned($order)) {
+                $missing = \App\Services\Order\OrderStatusService::requesterMissing();
+                throw new AdminOrderException($missing->getMessage(), $missing->reason, 422);
+            }
+            // The store row before the customer's balance (spread raises it for a keshbek share), the order every ledger
+            // path takes — store → customer → referrer (LedgerService::grantReferralReward, clawBackReferralReward,
+            // reverseDelivery). Taken the other way round, this approval and a delivery of another of the customer's
+            // orders at the same store would deadlock. FOR NO KEY UPDATE (Store::ledgerLock, review H1): a keshbek checkout
+            // of the customer (users row, then its order's foreign key check on the store) does not wait on it
+            \App\Models\Store::whereKey($order->store_id)->lock(\App\Models\Store::ledgerLock())->first();
             $amount = Money::of($refund->amount);
             $payments = Payment::where('order_id', $order->id)->orderBy('id')->lockForUpdate()->get();
             $balance = self::balanceOf($payments, self::approvedRequests([(int) $order->id])->get());
@@ -239,16 +321,24 @@ class RefundRequestService
                     ['refundable' => $balance['refundable']->toString()],
                 );
             }
+            $this->assertPaylovRefundable($order, $amount, $balance['refundable']);
 
             $statusBefore = $order->status;
             $now = now();
             $ledgerReversal = null;
 
-            // The whole order and nothing of it given back yet: the order's own refund path (ledger reversal included)
-            if ($order->status === OrderStatus::DELIVERED && $balance['refunded']->isZero() && $amount->equals($balance['paid'])) {
+            // F1: the ledger share counts only what was paid when delivery booked it and given back since
+            $approvedBefore = self::approvedRequests([(int) $order->id])->get();
+            $deliveryShare = self::deliveryShareOf($order, $payments, $approvedBefore);
+
+            // The whole order and nothing of it given back since delivery: the order's own refund path (ledger reversal
+            // included). Payments refunded before delivery are not part of it.
+            if ($order->status === OrderStatus::DELIVERED && $deliveryShare['refunded']->isZero() && $amount->equals($deliveryShare['paid'])
+                && $amount->equals($balance['refundable'])) {
                 $paidBefore = $payments->filter(fn (Payment $payment) => $payment->status === PaymentStatus::PAID)->keyBy('id');
                 try {
-                    $this->orders->refund($order, $approver, "Boshqaruv markazi, qaytarish so'rovi #{$refund->id}: {$refund->reason}");
+                    // Owner decision 4: asked by one member, approved by another (lockForDecision): the two-person check
+                    $this->orders->refund($order, $approver, "Boshqaruv markazi, qaytarish so'rovi #{$refund->id}: {$refund->reason}", false, "refund_request:{$refund->id}");
                 } catch (OrderTransitionException $e) {
                     throw new AdminOrderException($e->getMessage(), 'refund_failed', $e->status === 403 ? 403 : 422);
                 }
@@ -260,7 +350,12 @@ class RefundRequestService
                     $shares[] = [
                         'payment' => $payment,
                         'amount' => Money::of($payment->amount),
-                        'kind' => $payment->status === PaymentStatus::REFUNDED ? self::KIND_BALANCE : self::KIND_MANUAL,
+                        'kind' => match (true) {
+                            $payment->status === PaymentStatus::REFUNDED => self::KIND_BALANCE,
+                            // Wave P: OrderStatusService::refund queued Paylov's payment/cancel for it
+                            self::paylovRefundRequested($payment) => self::KIND_PROVIDER,
+                            default => self::KIND_MANUAL,
+                        },
                     ];
                 }
             } else {
@@ -270,12 +365,13 @@ class RefundRequestService
                 // P4-23: a part of a delivered order takes back the same share of the store's commission and settlement
                 // (pro-rata of what is given back in all; each request once, parts adding up to the whole reverse it all)
                 if ($statusBefore === OrderStatus::DELIVERED) {
-                    $reversed = $this->ledger->reverseDeliveredOrderShare($order, (int) $refund->id, $balance['refunded']->plus($amount), $balance['paid'], (int) $approver->id);
+                    $share = self::deliveryShareOf($order, $payments, $approvedBefore, $amount);
+                    $reversed = $this->ledger->reverseDeliveredOrderShare($order, (int) $refund->id, $share['refunded'], $share['paid'], (int) $approver->id);
                     $ledgerReversal = array_map(fn (Money $value) => $value->toString(), $reversed);
                 }
             }
 
-            $automatic = Money::sum(...array_map(fn (array $share) => $share['amount'], array_filter($shares, fn (array $share) => $share['kind'] === self::KIND_BALANCE)));
+            $automatic = Money::sum(...array_map(fn (array $share) => $share['amount'], array_filter($shares, fn (array $share) => in_array($share['kind'], [self::KIND_BALANCE, self::KIND_PROVIDER], true))));
             $manual = $amount->minus($automatic);
 
             // Only the payments this approval touched carry it (never one refunded before it)
@@ -307,8 +403,17 @@ class RefundRequestService
                     'payment_method' => $order->payment_method,
                     'automatic_amount' => $automatic->toString(),
                     'manual_amount' => $manual->toString(),
-                    // Provider refunds are not automated in this code base: the money is returned by hand
-                    'provider_refund' => $manual->isPositive() ? 'manual' : 'none',
+                    // Owner decision 4: who returns the manual part — the store from its own account (RIZQIM holds none
+                    // of that money), or null (the approver, as before)
+                    'refund_by' => collect($shares)->contains(fn (array $share) => $share['kind'] === self::KIND_MANUAL
+                        && \App\Services\Payment\StoreOwnRefund::isStores($order, $share['payment'])) ? \App\Services\Payment\StoreOwnRefund::REFUND_BY : null,
+                    // Provider refunds are not automated for Click/Payme: the money is returned by hand; wave P: Paylov's
+                    // are (payment/cancel, the whole payment)
+                    'provider_refund' => match (true) {
+                        $manual->isPositive() => 'manual',
+                        collect($shares)->contains(fn (array $share) => $share['kind'] === self::KIND_PROVIDER) => 'paylov',
+                        default => 'none',
+                    },
                     // P4-23: what this part took back from the store (null: the order's own refund path did it all)
                     'ledger_reversal' => $ledgerReversal ?? null,
                     // Review W2: delivery's booking had failed, nothing was on the ledger to take back yet; the retry
@@ -359,6 +464,20 @@ class RefundRequestService
             $left = $left->minus($share);
 
             $toBalance = $payment->provider === 'keshbek';
+            // Wave P: a Paylov payment goes back whole through Paylov (assertPaylovRefundable refused any part of it)
+            if ($payment->provider === 'paylov' && $payment->provider_transaction_id !== null && $share->equals(Money::of($payment->amount))) {
+                $payload = $payment->payload ?? [];
+                $payload['paylov']['refund'] = [
+                    'status' => \App\Services\Payment\Paylov\PaylovPayments::REFUND_REQUESTED,
+                    'reason' => "refund_request_{$refund->id}",
+                    'requested_at' => $now->toIso8601String(),
+                ];
+                $payment->update(['payload' => $payload]);
+                \App\Jobs\RefundPaylovPayment::dispatch((int) $payment->id);
+                $shares[] = ['payment' => $payment, 'amount' => $share, 'kind' => self::KIND_PROVIDER];
+
+                continue;
+            }
             if ($toBalance) {
                 // A numeric string keeps the amount exact; Laravel accepts it although the stub says float|int
                 User::whereKey($order->user_id)->increment('balance', $share->toString()); // @phpstan-ignore argument.type
@@ -394,6 +513,47 @@ class RefundRequestService
         }
 
         return $shares;
+    }
+
+    /**
+     * Wave P: Paylov only refunds a whole transaction (developer.paylov.uz/subscribe/cancel-payment takes no amount), so
+     * a refund request for a Paylov order is for everything still refundable, and none while a refund through Paylov is
+     * still under way (it would be given back twice).
+     *
+     * @throws AdminOrderException
+     */
+    private function assertPaylovRefundable(Order $order, Money $amount, Money $refundable): void
+    {
+        $paylov = Payment::where('order_id', $order->id)->where('provider', 'paylov')->whereNotNull('provider_transaction_id')
+            ->where('status', PaymentStatus::PAID->value)->get();
+        if ($order->payment_method !== 'paylov' && $paylov->isEmpty()) {
+            return;
+        }
+
+        if ($paylov->contains(fn (Payment $payment) => self::paylovRefundRequested($payment))) {
+            throw new AdminOrderException(
+                "Bu buyurtma puli Paylov orqali mijozga qaytarilmoqda: natijasini kuting, so'ng kerak bo'lsa yangi so'rov yarating.",
+                'paylov_refund_in_progress',
+                422,
+            );
+        }
+
+        if (!$amount->equals($refundable)) {
+            throw new AdminOrderException(
+                "Paylov faqat to'liq qaytarishni qo'llaydi: bu buyurtma bo'yicha faqat butun summani (" . self::uzs($refundable) . ") qaytarish mumkin. Qisman qaytarish kerak bo'lsa, pulni Paylov biznes panelidan yoki boshqa yo'l bilan qo'lda qaytaring.",
+                'paylov_partial_refund_not_supported',
+                422,
+                ['refundable' => $refundable->toString()],
+            );
+        }
+    }
+
+    private static function paylovRefundRequested(Payment $payment): bool
+    {
+        $refund = $payment->payload['paylov']['refund'] ?? null;
+
+        return $payment->provider === 'paylov' && is_array($refund)
+            && in_array($refund['status'] ?? null, [\App\Services\Payment\Paylov\PaylovPayments::REFUND_REQUESTED, \App\Services\Payment\Paylov\PaylovPayments::REFUND_RETRYING], true);
     }
 
     /**
