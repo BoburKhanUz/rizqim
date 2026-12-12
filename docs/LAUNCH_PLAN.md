@@ -28,6 +28,7 @@ Har to'lqin bitta PR: kod, testlar, ikki mustaqil tekshiruv, yashil CI. Merge fa
 | M4 | **Do'konlar orasidagi himoya** | Har jadvalda do'kon belgisi; avtomatik filtr; baza darajasidagi himoya (RLS); ilova bazaga superfoydalanuvchi sifatida ulanmaydi | Maxsus testlar: bir do'kon boshqasining ma'lumotini ko'ra olmaydi |
 | M5 | **Internetsiz rejim va yangilanish** | 24 soatlik qattiq to'xtashni qayta ko'rish; chegirmani internetsiz ruxsat qilish; navbatdagi amallarni imzolash; kassada mahalliy zaxira; ilovalar uchun minimal versiya va yangilanish xabari | Internetsiz ssenariy testlari |
 | H | **Egaga hisobotlar** | Har kecha egasining Telegram guruhiga avtomatik kunlik hisobot (tushum, buyurtmalar, o'rtacha chek, kechagi kun bilan solishtirish, eng ko'p sotilganlar, xodimlar, to'lov turlari); hamkor panelida soatlik savdo va eng gavjum soat | Hisobot vaqtida keladi, raqamlar kassa smena hisobotiga mos |
+| Q | **Elektron tijorat qonuni (O'RQ-1173, 12.12.2026 dan)** | Do'konga pul alohida bank hisobvarag'iga; oferta, foydalanish shartlari va maxfiylik siyosati, rozilik va 30 kunlik e'lon; do'kon sahifasida sotuvchi ma'lumoti va qaytarish shartlari; sharhlar o'chirilmaydi; tartiblash qoidasi sahifasi; cheklangan mahsulotlar va litsenziya hujjati. Tahlil: [legal/ONLINE_SAVDO_QONUNI_1173.md](legal/ONLINE_SAVDO_QONUNI_1173.md) | Hujjatdagi 12 band yopiladi, yurist tasdiqlaydi |
 | P | **Pilotga tayyorlash** | Staging serverga o'rnatish va tekshirish; ilova qismini bir nechta serverda ishlatish tartibi; haqiqiy fiskal drayver; Click/Payme haqiqiy kalitlari; qurilmalarda tekshiruv ro'yxati ([HARDWARE_TEST.md](HARDWARE_TEST.md)); staging'da yuk sinovi | Tekshiruv ro'yxati to'liq yopiladi |
 | L | **Ochiq ishga tushirish** | **1 000 do'konlik yuk sinovi staging serverda** (sinov skriptlari bilan, tushlik va market to'lqini birga); pilot xulosalari bo'yicha tuzatishlar; navbatchilik tartibi; hamkorlar uchun qo'llanmalar yangilanadi | Pilot do'konlarda 2 hafta jiddiy nosozliksiz |
 
@@ -65,6 +66,8 @@ qarab.
 | Server qayerda joylashishi (shaxsiy ma'lumotlar qonuni bo'yicha yurist fikri) | Ochiq ishga tushirish | Huquqiy xavf |
 | Do'konlar internetsiz butun kun ishlashi shartmi | M5 hajmi | M5 tor doirada qilinadi |
 | Har do'konning o'rtacha kunlik buyurtmasi (POS va market alohida) | M3 sig'im hisobi | Taxmin bilan hisoblanadi: 150 POS + 20 market buyurtma |
+| RIZQIM yuridik shaxsi uchun elektron tijorat hisob-kitoblari uchun alohida bank hisobvarag'i (O'RQ-1173, 23-m.) | Pilot (market onlayn to'lovi) | Qonunga zid |
+| Yurist: oferta, foydalanish shartlari, maxfiylik siyosati, do'kon bilan shartnoma va [legal/ONLINE_SAVDO_QONUNI_1173.md](legal/ONLINE_SAVDO_QONUNI_1173.md) dagi 8 savol | Q to'lqini, pilot | Market ishga tushmaydi |
 
 ## Domenlar
 
@@ -121,4 +124,5 @@ ikkinchi yil oxirida taxminan 1 TB ga yetadi, shuning uchun eski buyurtmalarni a
 | M4 Do'konlar orasidagi himoya | **Tugadi** (PR #27, #28, #29, 18-19.11.2026). 1-bosqich bajarildi (PR #27, 18.11.2026): himoya sinovi, teshiklar, baza rollari. 2-bosqich bajarildi (PR #28, 18.11.2026): avtomatik do'kon filtri (88 model), to'lovlarda do'kon belgisi. 3-bosqich bajarildi (PR #29, 19.11.2026): baza darajasidagi himoya 20 ta pul va audit jadvalida, himoya o'chib qolsa tizim ishga tushmaydi va ogohlantirish keladi; yuk ostida baza yuklamasi +3,2 % ([scale/RESULTS_M4.md](scale/RESULTS_M4.md)). Loyiha: [scale/M4_DESIGN.md](scale/M4_DESIGN.md), qo'llanma: [OPERATIONS.md](OPERATIONS.md) 22-24-bo'limlar. Keyinga qoldirilgan: o'qishlarni ham himoya ostiga olish (alohida o'lchov kerak), jadvallar orasidagi "birga o'chirish" bog'lanishlarini "rad etish"ga almashtirish |
 | M5 | Alohida sessiyada ishlanmoqda (loyiha [scale/M5_DESIGN.md](scale/M5_DESIGN.md), `m5-offline` tarmog'ida) |
 | Ombor va retsept | Tahlil qilinmoqda |
+| Q (qonun talablari) | Taklif, egasi va yurist kutilmoqda |
 | H, P, L | Navbatda |
