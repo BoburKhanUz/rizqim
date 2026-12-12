@@ -437,10 +437,11 @@ class OrderStatusService
         }
         ksort($quantities);
 
-        // Variant id order, as CreateOrderAction locks them, so a cancel and a checkout cannot deadlock
+        // Variant id order, as CreateOrderAction locks them, so a cancel and a checkout cannot deadlock. Only a variant
+        // under stock control gets its portions back: NULL (not tracked) stays NULL
         foreach ($quantities as $variantId => $quantity) {
             if ($quantity->isPositive()) {
-                ProductVariant::withTrashed()->whereKey($variantId)->increment('stock', $quantity->toString()); // @phpstan-ignore argument.type
+                ProductVariant::withTrashed()->whereKey($variantId)->whereNotNull('stock')->increment('stock', $quantity->toString()); // @phpstan-ignore argument.type
             }
         }
 

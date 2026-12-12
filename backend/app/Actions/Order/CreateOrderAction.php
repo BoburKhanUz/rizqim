@@ -260,7 +260,8 @@ class CreateOrderAction
 
                 $this->assertSellable($variant, $channelMenu, $stopList);
 
-                if (Quantity::of($variant->stock)->isLessThan($quantity)) {
+                // Not under stock control (stock NULL): never refused for it
+                if ($variant->stock !== null && Quantity::of($variant->stock)->isLessThan($quantity)) {
                     throw $this->outOfStock($variant, $variant->stock);
                 }
             }
@@ -484,12 +485,15 @@ class CreateOrderAction
                     app(\App\Domain\Pos\Menu\ComboKitchen::class)->createParts($created, $data['combo_parts']);
                 }
                 
-                // Deduct stock (conditional: never below zero, even if the row changed after it was read)
-                $deducted = ProductVariant::whereKey($data['product_variant_id'])
-                    ->where('stock', '>=', $data['quantity']->toString())
-                    ->decrement('stock', $data['quantity']->toString()); // @phpstan-ignore argument.type
-                if ($deducted !== 1) {
-                    throw $this->outOfStock($data['variant_model']);
+                // Deduct stock (conditional: never below zero, even if the row changed after it was read); only of a
+                // variant under stock control
+                if ($data['variant_model']->stock !== null) {
+                    $deducted = ProductVariant::whereKey($data['product_variant_id'])
+                        ->where('stock', '>=', $data['quantity']->toString())
+                        ->decrement('stock', $data['quantity']->toString()); // @phpstan-ignore argument.type
+                    if ($deducted !== 1) {
+                        throw $this->outOfStock($data['variant_model']);
+                    }
                 }
             }
 

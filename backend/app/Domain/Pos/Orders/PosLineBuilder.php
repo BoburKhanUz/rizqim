@@ -177,7 +177,8 @@ class PosLineBuilder
             }
         }
 
-        // The variant stock, against the round's combined quantity of each variant
+        // The variant stock, against the round's combined quantity of each variant. A variant that is not under stock
+        // control (stock NULL) is never refused for it
         $needed = [];
         foreach ($priced as $line) {
             $id = (int) $line['variant']->id;
@@ -185,7 +186,7 @@ class PosLineBuilder
         }
         foreach ($needed as $id => $quantity) {
             $variant = $variants->first(fn (ProductVariant $variant) => (int) $variant->id === $id);
-            if ($variant !== null && Quantity::of($variant->stock)->isLessThan($quantity)) {
+            if ($variant !== null && $variant->stock !== null && Quantity::of($variant->stock)->isLessThan($quantity)) {
                 if (!$lenient) {
                     throw $this->outOfStock($variant);
                 }
@@ -229,12 +230,14 @@ class PosLineBuilder
             ] + $this->restaurantFields($line)));
             $this->comboParts($created->last(), $line['combo_parts']);
 
-            // Conditional, as checkout: never below zero even if the row changed after it was read
-            $deducted = ProductVariant::whereKey($variant->id)
-                ->where('stock', '>=', $line['quantity']->toString())
-                ->decrement('stock', $line['quantity']->toString()); // @phpstan-ignore argument.type
-            if ($deducted !== 1) {
-                throw $this->outOfStock($variant);
+            // Conditional, as checkout: never below zero even if the row changed after it was read. Tracked rows only
+            if ($variant->stock !== null) {
+                $deducted = ProductVariant::whereKey($variant->id)
+                    ->where('stock', '>=', $line['quantity']->toString())
+                    ->decrement('stock', $line['quantity']->toString()); // @phpstan-ignore argument.type
+                if ($deducted !== 1) {
+                    throw $this->outOfStock($variant);
+                }
             }
         }
 
@@ -415,14 +418,17 @@ class PosLineBuilder
                 $flags[] = ['flag' => 'oversold', 'line_id' => $line['client_line_id'] ?? null, 'name' => $name, 'batch_id' => $last !== null ? (int) $last->id : null, 'quantity' => $need->toString()];
             }
 
-            // The variant stock: what is there, never below zero
-            $stock = Quantity::of(ProductVariant::withTrashed()->whereKey($variant->id)->value('stock') ?? 0);
-            $deduct = $stock->isLessThan($line['quantity']) ? $stock : $line['quantity'];
-            if ($deduct->isPositive()) {
-                ProductVariant::withTrashed()->whereKey($variant->id)->where('stock', '>=', $deduct->toString())->decrement('stock', $deduct->toString()); // @phpstan-ignore argument.type
-            }
-            if ($deduct->isLessThan($line['quantity'])) {
-                $flags[] = ['flag' => 'stock_short', 'line_id' => $line['client_line_id'] ?? null, 'name' => $name, 'quantity' => $line['quantity']->minus($deduct)->toString()];
+            // The variant stock: what is there, never below zero. Not tracked (NULL): nothing to take, nothing short
+            $left = ProductVariant::withTrashed()->whereKey($variant->id)->value('stock');
+            if ($left !== null) {
+                $stock = Quantity::of($left);
+                $deduct = $stock->isLessThan($line['quantity']) ? $stock : $line['quantity'];
+                if ($deduct->isPositive()) {
+                    ProductVariant::withTrashed()->whereKey($variant->id)->where('stock', '>=', $deduct->toString())->decrement('stock', $deduct->toString()); // @phpstan-ignore argument.type
+                }
+                if ($deduct->isLessThan($line['quantity'])) {
+                    $flags[] = ['flag' => 'stock_short', 'line_id' => $line['client_line_id'] ?? null, 'name' => $name, 'quantity' => $line['quantity']->minus($deduct)->toString()];
+                }
             }
 
             $created->push($this->createLine($order, [
@@ -543,7 +549,8 @@ class PosLineBuilder
     /**
      * P6-25: the real weight of a line (PosOrderService::setWeight, under the order's lock): the quantity, the line's
      * total at its own unit price and modifiers, and the variant stock moved by the difference (taken only from what is
-     * there: the fish was weighed, the sale is never refused for the stock; given back when it weighed less).
+     * there: the fish was weighed, the sale is never refused for the stock; given back when it weighed less; a variant
+     * that is not under stock control is left alone).
      */
     public function reweigh(OrderItem $item, Quantity $weight): void
     {
@@ -554,13 +561,14 @@ class PosLineBuilder
         if ($item->product_variant_id !== null) {
             $delta = $weight->minus($before);
             if ($delta->isPositive()) {
+                // Not tracked (NULL): nothing to take
                 $stock = Quantity::of(ProductVariant::withTrashed()->whereKey($item->product_variant_id)->value('stock') ?? 0);
                 $take = $stock->isLessThan($delta) ? $stock : $delta;
                 if ($take->isPositive()) {
                     ProductVariant::withTrashed()->whereKey($item->product_variant_id)->where('stock', '>=', $take->toString())->decrement('stock', $take->toString()); // @phpstan-ignore argument.type
                 }
             } elseif ($delta->isLessThan(0)) {
-                ProductVariant::withTrashed()->whereKey($item->product_variant_id)->increment('stock', $before->minus($weight)->toString()); // @phpstan-ignore argument.type
+                ProductVariant::withTrashed()->whereKey($item->product_variant_id)->whereNotNull('stock')->increment('stock', $before->minus($weight)->toString()); // @phpstan-ignore argument.type
             }
         }
 
@@ -590,12 +598,13 @@ class PosLineBuilder
     }
 
     /**
-     * Gives a voided line's stock and kazan portions back (the batch only while it is still open).
+     * Gives a voided line's stock and kazan portions back (the batch only while it is still open; the stock only of a
+     * variant under stock control, NULL stays NULL).
      */
     public function release(OrderItem $item): void
     {
         if ($item->product_variant_id !== null) {
-            ProductVariant::withTrashed()->whereKey($item->product_variant_id)
+            ProductVariant::withTrashed()->whereKey($item->product_variant_id)->whereNotNull('stock')
                 ->increment('stock', Quantity::of($item->getRawOriginal('quantity') ?? 0)->toString()); // @phpstan-ignore argument.type
         }
 

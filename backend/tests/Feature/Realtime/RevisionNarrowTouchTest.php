@@ -129,6 +129,24 @@ class RevisionNarrowTouchTest extends TestCase
         $this->assertSame('999', (string) ProductVariant::findOrFail($this->tea->id)->stock);
     }
 
+    public function test_an_untracked_variant_is_not_written_by_a_sale_and_switching_the_stock_control_moves_the_store(): void
+    {
+        // Out of stock control (NULL): the Mini App's cart limit goes away, so the menu document is refreshed
+        $before = $this->tokens();
+        ProductVariant::query()->whereKey($this->tea->id)->update(['stock' => null]);
+        $this->assertSame(['store'], $this->moved($before), 'stock control off');
+
+        $before = $this->tokens();
+        $this->sell($this->tea, 3, 'Stol A');
+        $this->assertSame(['branch'], $this->moved($before), 'a sold line of an untracked variant');
+        $this->assertNull(ProductVariant::findOrFail($this->tea->id)->stock);
+
+        // Back under stock control, above the band: the limit appears
+        $before = $this->tokens();
+        ProductVariant::query()->whereKey($this->tea->id)->update(['stock' => 500]);
+        $this->assertSame(['store'], $this->moved($before), 'stock control on');
+    }
+
     public function test_stock_inside_the_band_and_the_last_unit_move_the_store_but_no_other_branch(): void
     {
         ProductVariant::query()->whereKey($this->tea->id)->update(['stock' => 25]); // 1000 -> 25: both above the band

@@ -108,7 +108,7 @@ final class FormatProfileTemplateApplier
                             'product_id' => $product->id,
                             'name' => $variant['name'],
                             'price' => '0.00',
-                            'stock' => 999,
+                            'stock' => null, // not under stock control: sold without a count
                             'is_active' => true,
                             'unit' => $variant['unit'],
                         ]);

@@ -11,10 +11,10 @@ import { ErrorBanner, SuccessNote } from './ErrorBanner';
 import { parseDecimal } from './numbers';
 import { ProductThumb } from './ProductThumb';
 import { describeError, unplacedMessages } from './serverError';
-import { emptyVariant, variantFromApi, VariantFields, type VariantDraft } from './VariantFields';
+import { emptyVariant, stockPayload, variantFromApi, VariantFields, type VariantDraft } from './VariantFields';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const KNOWN_FIELDS = /^(name|description|category_id|sort_order|image|kind|mxik_code|package_code|vat_rate|variants(\.\d+\.(name|price|unit|quantity_step|min_quantity|batch_consumption|unit_label))?)$/;
+const KNOWN_FIELDS = /^(name|description|category_id|sort_order|image|kind|mxik_code|package_code|vat_rate|variants(\.\d+\.(name|price|unit|quantity_step|min_quantity|batch_consumption|unit_label|stock))?)$/;
 
 interface Draft {
   name: string;
@@ -106,7 +106,7 @@ export function ProductForm({ product, categories, canManage, onCreated }: Produ
     draft.variants.forEach((variant, index) => {
       if (variant.name.trim() === '') found[`variants.${index}.name`] = t('menu_err_required');
       if (parseDecimal(variant.price) === null) found[`variants.${index}.price`] = variant.price.trim() === '' ? t('menu_err_required') : t('menu_err_number');
-      const optional: Array<[string, string]> = [['quantity_step', variant.step], ['min_quantity', variant.min], ['menu_batch_consumption', variant.consumption]];
+      const optional: Array<[string, string]> = [['quantity_step', variant.step], ['min_quantity', variant.min], ['menu_batch_consumption', variant.consumption], ['stock', variant.stock]];
       for (const [field, text] of optional) if (text.trim() !== '' && parseDecimal(text) === null) found[`variants.${index}.${field}`] = t('menu_err_number');
     });
     return found;
@@ -133,6 +133,8 @@ export function ProductForm({ product, categories, canManage, onCreated }: Produ
         ...(variant.consumption.trim() !== '' ? { batch_consumption: parseDecimal(variant.consumption) } : {}),
         // The unit on the receipt: sent when it has a text, or to clear one the variant had
         ...(variant.unitLabel.trim() !== '' ? { unit_label: variant.unitLabel.trim() } : variant.unitLabelWas ? { unit_label: null } : {}),
+        // The stock: a number puts the variant under stock control, empty takes it out; untouched, it is not sent
+        ...stockPayload(variant, parseDecimal),
       };
     });
     const form = productEditorFormData({

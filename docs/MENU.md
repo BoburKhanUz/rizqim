@@ -41,7 +41,8 @@ aynan teng (2 × (0.5 kg + 5 000 sous) = 2 × 55 000 = 110 000). Qoldiq variantn
 
 Variantda `unit`: `piece` (dona), `kg`, `l`. `price` — bir birlik narxi (dona yoki 1 kg). Kg va l uchun `quantity_step`
 (standart 0.1) va `min_quantity` (standart bitta qadam). Buyurtmada `quantity` kasr bo'lishi mumkin (ko'pi bilan 3 xona):
-`0.5`, `1.2`. Dona butun son bo'lishi shart. Qoldiq (`stock`) ham kasr: 0.5 kg ayiriladi, bekor qilinsa qaytadi.
+`0.5`, `1.2`. Dona butun son bo'lishi shart. Qoldiq (`stock`) ham kasr: 0.5 kg ayiriladi, bekor qilinsa qaytadi
+(faqat qoldiq hisobi yoqilgan variantda; `stock: null` — hisobsiz, pastda).
 Javoblarda butun miqdor avvalgidek butun son (`2`), kasr esa son (`1.5`).
 
 ## 3. Yaxlitlash qoidasi
@@ -67,11 +68,16 @@ Partiya variantsiz ochilsa, taomning hamma variantlari undan oladi: har bir vari
   buyurtmalar hech qachon qolgandan ko'p sotmaydi, qoldiq manfiy bo'lmaydi). Yetmasa 422: "Uzr, 'Osh (1 porsiya)'
   tugadi." yoki "... yetarli emas (faqat 2 ta qoldi)".
 - Taom **"qozon bo'yicha sotiladi"** (`products.batch_tracked`) bo'lsa, filialda ochiq partiya bo'lmasa ham "tugadi".
-  Belgilanmagan taom partiyasiz oddiy qoldiq bilan sotiladi. `GET /owner/branch-variants` ham har bir taomda
+  Belgilanmagan taom partiyasiz sotiladi (qoldiq hisobi yoqilgan bo'lsa — oddiy qoldiq bilan). `GET /owner/branch-variants` ham har bir taomda
   `batch_tracked` ni beradi (P2-30).
 - **Variant qoldig'i (P2-30).** Mahsulot yaratilganda (yoki tahrirlashda yangi variant qo'shilganda) `variants` JSON
-  qatorida ixtiyoriy `stock` (0–1 000 000; donali taomda butun son, kg/l da 3 xonagacha) — yuborilmasa avvalgidek 999.
-  Mavjud variantning qoldig'i tahrirlash formasida o'zgarmaydi (uni buyurtmalar o'zgartiradi).
+  qatorida ixtiyoriy `stock` (0–1 000 000; donali taomda butun son, kg/l da 3 xonagacha). **Yuborilmasa yoki bo'sh
+  bo'lsa `stock = null`: qoldiq hisobi yo'q** — taom kassada ham, Mini App'da ham qoldiq sababli hech qachon rad
+  etilmaydi, sotuv hech narsa ayirmaydi, bekor qilish hech narsa qaytarmaydi (avval yashirin 999 qo'yilar va 999 ta
+  sotuvdan keyin taom sotilmay qolar edi). Taomni yopish yo'li — stop-list va qozon. Son yuborilsa variant qoldiq
+  hisobiga o'tadi: har sotuvda kamayadi, yetmasa 422, bekor qilinsa qaytadi. Mavjud variantda ham shu maydon: son —
+  qoldiqni belgilaydi yoki to'ldiradi, `null`/bo'sh — hisobni o'chiradi, kalit yuborilmasa qoldiq o'zgarmaydi (panel
+  faqat o'zgartirilgan qoldiqni yuboradi). Javoblarda `stock` — son yoki `null`.
 - Bekor qilingan buyurtma partiyaga qaytariladi (partiya hali ochiq bo'lsa).
 - Xodimlar (`batches.manage`: ega, menejer, oshpaz): `GET /owner/batches?branch_id=&include_closed=1`,
   `POST /owner/batches {branch_id?, product_id, product_variant_id?, quantity, label?}`,
