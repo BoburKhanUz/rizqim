@@ -4,7 +4,9 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user36.dart';
+import 'order.dart';
+import 'store.dart';
+import 'user.dart';
 
 part 'store_rating.g.dart';
 
@@ -19,7 +21,10 @@ class StoreRating {
     required this.comment,
     required this.createdAt,
     required this.updatedAt,
-    required this.user,
+    this.hiddenBy,
+    this.user,
+    this.store,
+    this.order,
   });
 
   factory StoreRating.fromJson(Map<String, Object?> json) =>
@@ -38,7 +43,11 @@ class StoreRating {
   final DateTime? createdAt;
   @JsonKey(name: 'updated_at')
   final DateTime? updatedAt;
-  final User36 user;
+  @JsonKey(name: 'hidden_by')
+  final User? hiddenBy;
+  final User? user;
+  final Store? store;
+  final Order? order;
 
   Map<String, Object?> toJson() => _$StoreRatingToJson(this);
 }

@@ -19,7 +19,18 @@ StoreRating _$StoreRatingFromJson(Map<String, dynamic> json) => StoreRating(
   updatedAt: json['updated_at'] == null
       ? null
       : DateTime.parse(json['updated_at'] as String),
-  user: User36.fromJson(json['user'] as Map<String, dynamic>),
+  hiddenBy: json['hidden_by'] == null
+      ? null
+      : User.fromJson(json['hidden_by'] as Map<String, dynamic>),
+  user: json['user'] == null
+      ? null
+      : User.fromJson(json['user'] as Map<String, dynamic>),
+  store: json['store'] == null
+      ? null
+      : Store.fromJson(json['store'] as Map<String, dynamic>),
+  order: json['order'] == null
+      ? null
+      : Order.fromJson(json['order'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$StoreRatingToJson(StoreRating instance) =>
@@ -32,5 +43,8 @@ Map<String, dynamic> _$StoreRatingToJson(StoreRating instance) =>
       'comment': instance.comment,
       'created_at': instance.createdAt?.toIso8601String(),
       'updated_at': instance.updatedAt?.toIso8601String(),
+      'hidden_by': instance.hiddenBy,
       'user': instance.user,
+      'store': instance.store,
+      'order': instance.order,
     };

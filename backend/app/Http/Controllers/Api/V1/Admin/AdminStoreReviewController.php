@@ -172,7 +172,8 @@ class AdminStoreReviewController extends AdminController
      */
     private function row(StoreRating $review, User $member): array
     {
-        $author = $review->user;
+        // The relation has a stand-in for a deleted author (StoreRating::user): the column says whether there is one
+        $author = $review->user_id !== null ? $review->user : null;
         $moderator = $review->hiddenBy;
 
         return [

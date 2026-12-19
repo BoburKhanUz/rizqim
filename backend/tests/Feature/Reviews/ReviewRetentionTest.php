@@ -127,17 +127,40 @@ class ReviewRetentionTest extends TestCase
     {
         $author = $this->makeCustomer();
         $review = $this->review($author);
+        // A review whose author is gone, and one hidden on legal grounds
+        $gone = $this->makeCustomer();
+        $orphan = $this->review($gone, 3, 'Muallifi yo\'q');
+        DB::table('users')->where('id', $gone->id)->delete();
+        $hidden = $this->review($this->customer, 1, 'Yashirilgan');
+        DB::table('store_ratings')->where('id', $hidden->id)->update(['hidden_at' => now(), 'hidden_by' => $this->owner->id, 'hidden_reason' => 'Sud qarori']);
 
         $migration = require database_path('migrations/2026_12_19_100000_keep_store_ratings.php');
         $migration->down();
         $this->assertFalse(Schema::hasColumn('store_ratings', 'hidden_at'));
         $this->assertSame(['c', 'c'], $this->deleteRules());
+        // No review is deleted to roll back: all three are there, the orphan still without an author (so user_id
+        // stays nullable); which one was hidden is lost (the audit journal still says)
+        $this->assertSame(3, DB::table('store_ratings')->count());
+        $this->assertNull(DB::table('store_ratings')->where('id', $orphan->id)->value('user_id'));
+        $this->assertTrue((bool) collect(Schema::getColumns('store_ratings'))->firstWhere('name', 'user_id')['nullable']);
 
         $migration->up();
         $this->assertTrue(Schema::hasColumns('store_ratings', ['hidden_at', 'hidden_by', 'hidden_reason']));
         // n: SET NULL (the author), r: RESTRICT (the store)
         $this->assertSame(['n', 'r'], $this->deleteRules());
+        $this->assertSame(3, StoreRating::count());
+        $this->assertSame(3, StoreRating::visible()->count());
+        $this->assertSame('Yashirilgan', StoreRating::findOrFail($hidden->id)->comment);
         $this->assertSame(1, StoreRating::whereKey($review->id)->count());
+    }
+
+    public function test_the_indexes_of_the_store_page_and_the_delete_rules_exist(): void
+    {
+        $indexes = DB::table('pg_indexes')->where('tablename', 'store_ratings')->pluck('indexdef', 'indexname');
+
+        $this->assertStringContainsString('(store_id, created_at)', (string) $indexes->get('store_ratings_store_id_created_at_index'));
+        $this->assertStringContainsString('(user_id)', (string) $indexes->get('store_ratings_user_id_index'));
+        $this->assertStringContainsString('WHERE (hidden_by IS NOT NULL)', (string) $indexes->get('store_ratings_hidden_by_index'));
     }
 
     /**

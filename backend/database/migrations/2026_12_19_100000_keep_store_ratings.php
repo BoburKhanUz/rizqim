@@ -13,6 +13,9 @@ return new class extends Migration
 
     private const LOCK_RETRY_SECONDS = 60;
 
+    /** The longest one attempt of a foreign key swap waits for users / stores (everything behind it waits as long) */
+    private const FK_LOCK_WAIT_MS = 100;
+
     private ?float $retryUntil = null;
 
     /**
@@ -27,11 +30,19 @@ return new class extends Migration
      * - hidden_at, hidden_by, hidden_reason: a review a team member hid on legal grounds (admin.reviews.moderate).
      *   The row, its stars and its text are never changed. hidden_by is ON DELETE SET NULL (the audit journal keeps who).
      *
-     * Locks: the column changes are metadata only (ACCESS EXCLUSIVE on store_ratings for an instant). Each foreign key
-     * is replaced in one statement as NOT VALID (SHARE ROW EXCLUSIVE on store_ratings and on users / stores, no scan)
-     * and validated on its own (SHARE UPDATE EXCLUSIVE on store_ratings, ROW SHARE on the parent: tills go on). Every
-     * lock is waited for at most min(500 ms, deadlock_timeout / 2) and tried again for up to a minute, so a till
-     * transaction holding stores or users makes the migration wait, never the till. Each step can be run again.
+     * Locks (review: stated as they are). Every step needs ACCESS EXCLUSIVE for an instant:
+     * - the column changes: on store_ratings (metadata only, no rewrite, no scan);
+     * - each foreign key swap (DROP CONSTRAINT + ADD ... NOT VALID in one statement, no scan): on store_ratings AND on
+     *   the parent, users or stores. Dropping a foreign key removes its triggers from the referenced table too, and
+     *   PostgreSQL cannot change ON DELETE in place, so the parent's lock cannot be avoided. While the migration waits
+     *   for it behind an open transaction, every later statement on that parent (a plain SELECT too) queues behind
+     *   the migration;
+     * - VALIDATE is the light one: SHARE UPDATE EXCLUSIVE on store_ratings, ROW SHARE on the parent (tills go on).
+     * So each wait is kept short: at most FK_LOCK_WAIT_MS (100 ms) per attempt for the swaps, min(500 ms,
+     * deadlock_timeout / 2) for the rest; on a timeout the step gives up, lets the queue drain for half a second and
+     * tries again, for up to a minute in all. The till waits at most one such attempt at a time; the migration is the
+     * one that fails. Each step can be run again. Run it off-peak and not during the nightly backup
+     * (docs/OPERATIONS.md, "Sharhlar migratsiyasi").
      */
     public function up(): void
     {
@@ -66,8 +77,9 @@ return new class extends Migration
     }
 
     /**
-     * Back to ON DELETE CASCADE, without the moderation columns (which reviews were hidden is lost: the audit journal
-     * still says). user_id is NOT NULL again only when no review has lost its author; otherwise it stays nullable,
+     * Back to ON DELETE CASCADE, without the moderation columns: every hidden review is PUBLIC again and counts in its
+     * store's rating at the next recount (which ones were hidden is lost: the audit journal still says), and deleting
+     * a users or stores row deletes its reviews again. The same locks as up(). user_id is NOT NULL again only when no review has lost its author; otherwise it stays nullable,
      * because no review is deleted to roll a migration back.
      */
     public function down(): void
@@ -104,25 +116,26 @@ return new class extends Migration
 
     /**
      * Drops the constraint (when it is there) and adds it again with the given ON DELETE action, NOT VALID, in one
-     * statement; then validates it. Run again, it does the same.
+     * statement (ACCESS EXCLUSIVE on store_ratings and on $parent, each attempt waiting FK_LOCK_WAIT_MS at most); then
+     * validates it. Run again, it does the same.
      */
     private function replaceForeignKey(string $name, string $column, string $parent, string $onDelete): void
     {
         $this->locked(fn () => DB::statement(
             "ALTER TABLE store_ratings DROP CONSTRAINT IF EXISTS {$name}, "
             . "ADD CONSTRAINT {$name} FOREIGN KEY ({$column}) REFERENCES {$parent} (id) ON DELETE {$onDelete} NOT VALID"
-        ));
+        ), self::FK_LOCK_WAIT_MS);
         $this->locked(fn () => DB::statement("ALTER TABLE store_ratings VALIDATE CONSTRAINT {$name}"));
     }
 
     /**
-     * One step under a short lock_timeout, tried again on a lock timeout (55P03) for up to a minute in all, as
+     * One step under a short lock_timeout ($maxWaitMs at most), tried again on a lock timeout (55P03) for up to a minute in all, as
      * 2026_12_12_100000_make_product_variant_stock_nullable does.
      */
-    private function locked(callable $step): void
+    private function locked(callable $step, int $maxWaitMs = 500): void
     {
         $deadlock = (int) DB::selectOne("SELECT setting::int AS ms FROM pg_settings WHERE name = 'deadlock_timeout'")->ms;
-        $timeout = max(10, min(500, intdiv($deadlock, 2))) . 'ms';
+        $timeout = max(10, min($maxWaitMs, intdiv($deadlock, 2))) . 'ms';
         while (true) {
             try {
                 DB::transaction(function () use ($step, $timeout) {

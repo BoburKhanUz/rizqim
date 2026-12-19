@@ -64,22 +64,6 @@ class StoreRating extends Model
     }
 
     /**
-     * With the author loaded and gone (the account was deleted), the review carries DELETED_AUTHOR in its place, so
-     * every public list shows the same.
-     *
-     * @return array<string, mixed>
-     */
-    public function toArray()
-    {
-        $array = parent::toArray();
-        if ($this->relationLoaded('user') && $this->getRelation('user') === null) {
-            $array['user'] = ['id' => null, 'name' => self::DELETED_AUTHOR];
-        }
-
-        return $array;
-    }
-
-    /**
      * @return BelongsTo<User, $this>
      */
     public function hiddenBy(): BelongsTo
@@ -92,7 +76,10 @@ class StoreRating extends Model
      */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        // Wave Q1: a review whose author's account is gone (user_id NULL) carries a nameless stand-in, so every list
+        // serializes `user` as {id: null, name: DELETED_AUTHOR}. Ask user_id, not this relation, whether there is an
+        // author. (A relation default, not a toArray() override: the API spec reads `user` as a User either way.)
+        return $this->belongsTo(User::class)->withDefault(['id' => null, 'name' => self::DELETED_AUTHOR]);
     }
 
     /**

@@ -14406,11 +14406,10 @@ export interface components {
             created_at: string | null;
             /** Format: date-time */
             updated_at: string | null;
-            user: {
-                id: null;
-                /** @constant */
-                name: "O'chirilgan foydalanuvchi";
-            };
+            hidden_by?: components["schemas"]["User"] | null;
+            user?: components["schemas"]["User"];
+            store?: components["schemas"]["Store"];
+            order?: components["schemas"]["Order"] | null;
         };
         /**
          * StoreStatus

@@ -181752,20 +181752,30 @@
                         ],
                         "format": "date-time"
                     },
-                    "user": {
-                        "type": "object",
-                        "properties": {
-                            "id": {
-                                "type": "null"
+                    "hidden_by": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/User"
                             },
-                            "name": {
-                                "type": "string",
-                                "const": "O'chirilgan foydalanuvchi"
+                            {
+                                "type": "null"
                             }
-                        },
-                        "required": [
-                            "id",
-                            "name"
+                        ]
+                    },
+                    "user": {
+                        "$ref": "#/components/schemas/User"
+                    },
+                    "store": {
+                        "$ref": "#/components/schemas/Store"
+                    },
+                    "order": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Order"
+                            },
+                            {
+                                "type": "null"
+                            }
                         ]
                     }
                 },
@@ -181777,8 +181787,7 @@
                     "rating",
                     "comment",
                     "created_at",
-                    "updated_at",
-                    "user"
+                    "updated_at"
                 ],
                 "title": "StoreRating"
             },

@@ -204,6 +204,12 @@ class AdminReviewModerationTest extends TestCase
         $this->assertNull($this->adminJson('GET', "/stores/{$this->store->id}/reviews", $token)->assertOk()->json('data.data.0.author'));
 
         $this->adminJson('GET', '/stores/999999/reviews', $token)->assertNotFound();
+
+        // Without admin.stores.view there is no list (finance loses it here)
+        $this->adminJson('PUT', '/roles', $token, ['role' => 'finance', 'permission' => 'admin.stores.view', 'allowed' => false])->assertOk();
+        $finance = $this->makeMember(PlatformRole::FINANCE);
+        $this->adminJson('GET', "/stores/{$this->store->id}/reviews", $this->signIn($finance))
+            ->assertForbidden()->assertJsonPath('code', 'forbidden');
     }
 
     public function test_the_store_owner_cannot_hide_or_edit_a_review(): void
