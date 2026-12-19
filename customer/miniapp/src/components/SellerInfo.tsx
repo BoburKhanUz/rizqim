@@ -61,3 +61,17 @@ export function SellerInfo({
     </div>
   );
 }
+
+// Wave Q1 (e-commerce law art. 16): the store's return and refund terms. The server always sends a text (the store's own
+// or the platform default); nothing is shown on an older backend that sends none.
+export function ReturnPolicyInfo({ seller, className }: { seller: StoreSeller | null | undefined; className?: string }) {
+  const { t } = useLanguageStore();
+  const policy = seller?.return_policy?.trim();
+  if (!policy) return null;
+  return (
+    <div data-testid="return-policy" className={cx('flex flex-col gap-2 rounded-control bg-surface-2 p-3 text-footnote', className)}>
+      <p className="select-text whitespace-pre-line break-words text-fg">{policy}</p>
+      {seller?.return_policy_is_default && <p className="text-caption text-fg-muted">{t('returnPolicyDefaultNote')}</p>}
+    </div>
+  );
+}

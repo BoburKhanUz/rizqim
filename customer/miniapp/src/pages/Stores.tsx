@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useLanguageStore } from '../store/languageStore';
 import { hapticFeedback } from '../lib/telegram';
@@ -33,7 +34,7 @@ function useNearScreen(target: RefObject<Element | null>, onNear: () => void, ac
 // Every restaurant serving the address, nearest first. Wave M2: 20 at a time (GET /stores?page=&per_page=), the next
 // page as the list is scrolled; a search loads the remaining pages, so it still looks at every store.
 export default function Stores() {
-  const { language } = useLanguageStore();
+  const { language, t } = useLanguageStore();
   const uz = language === 'uz';
   const [searchQuery, setSearchQuery] = useState('');
   // Favourite restaurants of this visit (not stored anywhere yet)
@@ -74,6 +75,14 @@ export default function Stores() {
         title={uz ? 'Barcha oshxonalar' : 'Все рестораны'}
         subtitle={loading || error ? undefined : `${count} ${uz ? 'oshxona' : 'ресторанов'}`}
       />
+
+      <Link
+        to="/stores/ranking"
+        onClick={() => hapticFeedback('light')}
+        className="-mt-2 self-start text-footnote font-medium text-brand underline underline-offset-2"
+      >
+        {t('rankingLink')}
+      </Link>
 
       <SearchField
         value={searchQuery}

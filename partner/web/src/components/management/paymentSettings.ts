@@ -100,6 +100,8 @@ export interface SettingsDraft {
   // Wave P (receipts): the seller's details customers see (null: a backend that does not send them, left out of the request)
   legalAddress: string | null;
   complaintContact: string | null;
+  // Wave Q1: the store's own return and refund conditions (null: not sent by the server; empty: the platform default applies)
+  returnPolicy: string | null;
   isOpen: boolean;
   minOrder: string;
   deliveryFee: string;
@@ -124,6 +126,7 @@ export function draftFromSettings(settings: StoreSettings): SettingsDraft {
     locationUrl: settings.location_url ?? '',
     legalAddress: settings.legal_address === undefined ? null : (settings.legal_address ?? ''),
     complaintContact: settings.complaint_contact === undefined ? null : (settings.complaint_contact ?? ''),
+    returnPolicy: settings.return_policy === undefined ? null : (settings.return_policy ?? ''),
     isOpen: settings.is_open,
     minOrder: String(settings.min_order_amount ?? 0),
     deliveryFee: String(payment.delivery_fee ?? 0),
@@ -172,6 +175,8 @@ export function inputFromDraft(settings: StoreSettings, draft: SettingsDraft, nu
     // Wave P (receipts): sent only when the server sent them (an empty one clears it)
     ...(draft.legalAddress !== null ? { legal_address: draft.legalAddress.trim() || null } : {}),
     ...(draft.complaintContact !== null ? { complaint_contact: draft.complaintContact.trim() || null } : {}),
+    // An empty string clears it (the server then shows the platform default)
+    ...(draft.returnPolicy !== null ? { return_policy: draft.returnPolicy.trim() } : {}),
     is_open: draft.isOpen,
     min_order_amount: numbers.minOrder,
     payment_settings: {

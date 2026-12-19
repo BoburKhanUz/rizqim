@@ -42,6 +42,7 @@ const CustomerProfile = lazyWithRetry(() => import('./pages/CustomerProfile'));
 const Success = lazyWithRetry(() => import('./pages/Success'));
 const Profile = lazyWithRetry(() => import('./pages/Profile'));
 const Complaints = lazyWithRetry(() => import('./pages/Complaints'));
+const StoreRanking = lazyWithRetry(() => import('./pages/StoreRanking'));
 const Notifications = lazyWithRetry(() => import('./pages/Notifications'));
 const CourierDashboard = lazyWithRetry(() => import('./pages/CourierDashboard'));
 const ManagerDashboard = lazyWithRetry(() => import('./pages/ManagerDashboard'));
@@ -268,6 +269,7 @@ function AppContent() {
             <Route path="/notifications" element={<Notifications />} />
             <Route path="/category/:id" element={<CategoryDetail />} />
             <Route path="/stores" element={<Stores />} />
+            <Route path="/stores/ranking" element={<StoreRanking />} />
           </Routes>
         </Suspense>
       </RouteErrorBoundary>

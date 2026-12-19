@@ -77,7 +77,7 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
       onSuccess: () => setSaved(t('settings_saved')),
       onError: (err) => {
         const next: Record<string, string> = {};
-        for (const field of ['name', 'timezone', 'phone', 'min_order_amount', 'payment_settings', 'description', 'address', 'location_url', 'legal_address', 'complaint_contact']) {
+        for (const field of ['name', 'timezone', 'phone', 'min_order_amount', 'payment_settings', 'description', 'address', 'location_url', 'legal_address', 'complaint_contact', 'return_policy']) {
           const message = getApiFieldError(err, field);
           if (message) next[field] = message;
         }
@@ -143,7 +143,7 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
         </Card>
       </Section>
 
-      {(draft.legalAddress !== null || draft.complaintContact !== null) && (
+      {(draft.legalAddress !== null || draft.complaintContact !== null || draft.returnPolicy !== null) && (
         <Section title={t('settings_sellerSection')}>
           <Card className="flex flex-col gap-4">
             <p className="text-footnote text-fg-muted">{t('settings_sellerHint')}</p>
@@ -167,6 +167,17 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
               <Field label={t('settings_complaintContact')} hint={t('settings_complaintContactHint')} error={errors.complaint_contact}>
                 {(props) => <input {...props} type="text" maxLength={255} autoComplete="off" value={draft.complaintContact ?? ''} onChange={(event) => patch('complaintContact', event.target.value)} className={fieldClass} />}
               </Field>
+            )}
+            {draft.returnPolicy !== null && (
+              <Field label={t('settings_returnPolicy')} hint={t('settings_returnPolicyHint')} error={errors.return_policy}>
+                {(props) => <textarea {...props} rows={5} maxLength={2000} placeholder={settings.default_return_policy} value={draft.returnPolicy ?? ''} onChange={(event) => patch('returnPolicy', event.target.value)} className={`${fieldClass} resize-y`} />}
+              </Field>
+            )}
+            {draft.returnPolicy !== null && settings.default_return_policy && (
+              <div className="flex flex-col gap-1 rounded-control border border-line p-3">
+                <p className="text-footnote font-bold text-fg">{t('settings_returnPolicyDefaultTitle')}</p>
+                <p className="whitespace-pre-line text-footnote text-fg-muted">{settings.default_return_policy}</p>
+              </div>
             )}
           </Card>
         </Section>

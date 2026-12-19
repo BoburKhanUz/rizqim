@@ -5,7 +5,7 @@ import { useAddressStore } from '../store/useAddressStore';
 import type { Address } from '../store/useAddressStore';
 import { hapticFeedback } from '../lib/telegram';
 import { selectionChanged } from '../lib/twa';
-import { ChevronRight, Crown, ExternalLink, FileText, LifeBuoy, MapPin, Pencil, Plus, Share2, Trash2, UserRound, X } from 'lucide-react';
+import { ArrowDownUp, ChevronRight, Crown, ExternalLink, FileText, LifeBuoy, MapPin, Pencil, Plus, Share2, Trash2, UserRound, X } from 'lucide-react';
 import api from '../services/api';
 import PhoneVerificationModal from '../components/PhoneVerificationModal';
 import AddressLocationField from '../features/address/AddressLocationField';
@@ -556,6 +556,21 @@ export default function CustomerProfile() {
         >
           <LifeBuoy aria-hidden="true" className="size-5 shrink-0 text-brand" />
           <span className="flex-1">{t('supportRow')}</span>
+          <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-fg-muted" />
+        </button>
+      </Card>
+
+      <Card padded={false}>
+        <button
+          type="button"
+          onClick={() => {
+            hapticFeedback('light');
+            navigate('/stores/ranking');
+          }}
+          className="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-card px-4 text-left text-body font-medium text-fg focus-visible:outline-2 focus-visible:outline-brand"
+        >
+          <ArrowDownUp aria-hidden="true" className="size-5 shrink-0 text-brand" />
+          <span className="flex-1">{t('rankingLink')}</span>
           <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-fg-muted" />
         </button>
       </Card>
