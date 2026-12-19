@@ -33,6 +33,33 @@ final class SellerDetails
         ];
     }
 
+    /** Wave Q1: the longest return policy a store may write (OwnerSettingsController validates against it) */
+    public const RETURN_POLICY_MAX = 2000;
+
+    /**
+     * Wave Q1 (e-commerce law O'RQ-1173 art. 16): the seller as the store's page shows it ("Sotuvchi haqida"): of()
+     * plus the return and refund conditions. `return_policy` is the store's own text, or the platform's default
+     * (config marketplace.default_return_policy) while the store has none; `return_policy_is_default` says which.
+     * Not part of an order's snapshot (FIELDS): an order's receipt names who sold, not the conditions.
+     *
+     * @return array{legal_name: string|null, tin: string|null, legal_address: string|null, phone: string|null, complaint_contact: string|null, return_policy: string, return_policy_is_default: bool}
+     */
+    public static function forStorePage(Store $store, ?string $branchPhone = null): array
+    {
+        $own = $store->getAttribute('return_policy');
+        $own = is_string($own) && trim($own) !== '' ? mb_substr(trim($own), 0, self::RETURN_POLICY_MAX) : null;
+
+        return self::of($store, $branchPhone) + [
+            'return_policy' => $own ?? self::defaultReturnPolicy(),
+            'return_policy_is_default' => $own === null,
+        ];
+    }
+
+    public static function defaultReturnPolicy(): string
+    {
+        return (string) config('marketplace.default_return_policy');
+    }
+
     /**
      * A stored snapshot read back: only the known fields, as strings or null (never anything else it might hold).
      *

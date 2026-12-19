@@ -30,7 +30,8 @@ class StoreRatingController extends Controller
      * Only the customer who placed the order, for a delivered order of this store, once per order (400 when this order
      * was already rated; a rating is not edited). Staff accounts of any store are refused (403). A missing order and
      * somebody else's order (or an order of another store) answer the same 404; 422 while the order is not delivered.
-     * Returns the store's new average and count, recomputed from the stored ratings.
+     * Returns the store's new average and count, recomputed from the stored ratings (wave Q1: without the ones a
+     * team member hid on legal grounds). A review is kept for good: it outlives its author's account and its store.
      */
     public function rate(Request $request, int $storeId): JsonResponse
     {
@@ -85,14 +86,8 @@ class StoreRatingController extends Controller
                     'comment' => $request->input('comment'),
                 ]);
 
-                $ratingsInfo = StoreRating::where('store_id', $locked->id)
-                    ->selectRaw('COUNT(*) as count, AVG(rating) as average')
-                    ->first();
-
-                $locked->update([
-                    'rating' => round((float) ($ratingsInfo->average ?? 0), 2),
-                    'review_count' => (int) ($ratingsInfo->count ?? 0),
-                ]);
+                // Wave Q1: from the visible reviews only (one hidden on legal grounds counts for nothing)
+                StoreRating::recount($locked);
 
                 return $locked;
             });

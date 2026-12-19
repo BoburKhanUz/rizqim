@@ -78,6 +78,7 @@ class StoreQualityService
         $ratings = DB::table('store_ratings')
             ->whereIn('store_id', $ids)
             ->where('created_at', '>=', $from)
+            ->whereNull('hidden_at') // wave Q1: as stores.rating, without the reviews hidden on legal grounds
             ->groupBy('store_id')
             ->selectRaw('store_id, count(*) as ratings, avg(rating) as average')
             ->get()

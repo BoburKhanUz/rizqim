@@ -44,6 +44,16 @@ return [
     'feed_limit' => 50,
 
     // GET /stores?page=..: the page size when per_page is not sent, and the most a client may ask for
+    /*
+    | Wave Q1 (e-commerce law O'RQ-1173 art. 16): the return and refund conditions shown on a store's page ("Sotuvchi
+    | haqida") while the store has not written its own (stores.return_policy is empty). One text for every such store.
+    | PENDING LAWYER REVIEW: a working draft, to be replaced by the wording the lawyer approves with the public offer.
+    */
+    'default_return_policy' => "Taom sifatsiz bo'lsa yoki buyurtmangizga mos kelmasa, yetkazilganidan keyin 24 soat ichida RIZQIM orqali shikoyat qiling. "
+        . "Do'kon shikoyatni ko'rib chiqadi va pulni qaytaradi yoki taomni almashtirib beradi. "
+        . "Online to'langan pulni RIZQIM qaytaradi. "
+        . "Do'kon asossiz rad etsa, RIZQIM qonun va do'kon bilan tuzilgan shartnoma asosida pulni o'zi qaytarishi mumkin.",
+
     'page_size' => 20,
     'page_size_max' => 50,
 

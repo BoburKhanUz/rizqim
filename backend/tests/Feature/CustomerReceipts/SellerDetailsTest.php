@@ -60,6 +60,9 @@ class SellerDetailsTest extends TestCase
             'legal_address' => 'Toshkent sh., Chilonzor t., Bunyodkor 1',
             'phone' => '+998901112233',
             'complaint_contact' => '@lazzat_support',
+            // Wave Q1: the return and refund conditions (SellerReturnPolicyTest)
+            'return_policy' => (string) config('marketplace.default_return_policy'),
+            'return_policy_is_default' => true,
         ], $store['seller']);
 
         // The raw columns stay out of the serialized store; so do the other internal ones
@@ -79,6 +82,8 @@ class SellerDetailsTest extends TestCase
             'legal_address' => null,
             'phone' => '+998901112233',
             'complaint_contact' => null,
+            'return_policy' => (string) config('marketplace.default_return_policy'),
+            'return_policy_is_default' => true,
         ], $before);
 
         // A 14-digit JShShIR (a sole proprietor's personal ID) is never published: the 9-digit STIR or nothing

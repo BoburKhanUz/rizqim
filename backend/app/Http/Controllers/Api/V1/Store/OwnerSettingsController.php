@@ -60,7 +60,7 @@ class OwnerSettingsController extends Controller
      * link that routes the store's orders and notices to a Telegram group (null while the bot has no username);
      * `group_linked`: whether a group is linked.
      */
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{id: int, name: string, timezone: string, logo: string|null, logo_url: string|null, banner: string|null, banner_url: string|null, description: string|null, phone: string|null, address: string|null, location_url: string|null, is_open: bool, min_order_amount: float, payment_settings: ' . self::SETTINGS_OUT . ', payment_account_type: \'own_account\'|\'platform_account\', status: StoreStatus, is_order_locked: bool, allowed_methods: list<string>, tin: string|null, tax_regime: \'vat\'|\'vat_simplified\'|\'turnover\'|null, legal_name: string|null, legal_address: string|null, complaint_contact: string|null, telegram: array{group_link: string|null, group_linked: bool}, fiscal_settings: array{enabled: bool, driver: string, active_driver: string, charges: array<string, ' . \App\Http\Controllers\Api\V1\Fiscal\FiscalSettingsController::CHARGE . '>, sandbox: array{latency_ms: int, fail_attempts: int, failure_rate: int, reject: bool}, deposit_refund_receipt: bool|null, retained_deposit_receipt: bool|null}}}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{id: int, name: string, timezone: string, logo: string|null, logo_url: string|null, banner: string|null, banner_url: string|null, description: string|null, phone: string|null, address: string|null, location_url: string|null, is_open: bool, min_order_amount: float, payment_settings: ' . self::SETTINGS_OUT . ', payment_account_type: \'own_account\'|\'platform_account\', status: StoreStatus, is_order_locked: bool, allowed_methods: list<string>, tin: string|null, tax_regime: \'vat\'|\'vat_simplified\'|\'turnover\'|null, legal_name: string|null, legal_address: string|null, complaint_contact: string|null, return_policy: string|null, default_return_policy: string, telegram: array{group_link: string|null, group_linked: bool}, fiscal_settings: array{enabled: bool, driver: string, active_driver: string, charges: array<string, ' . \App\Http\Controllers\Api\V1\Fiscal\FiscalSettingsController::CHARGE . '>, sandbox: array{latency_ms: int, fail_attempts: int, failure_rate: int, reject: bool}, deposit_refund_receipt: bool|null, retained_deposit_receipt: bool|null}}}')]
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -111,6 +111,10 @@ class OwnerSettingsController extends Controller
             'legal_name' => $store->legal_name,
             'legal_address' => $store->legal_address,
             'complaint_contact' => $store->complaint_contact,
+            // Wave Q1 (e-commerce law art. 16): the store's own return and refund conditions (null: customers see the
+            // platform's default text, sent here so the panel can show what that is)
+            'return_policy' => $store->return_policy,
+            'default_return_policy' => \App\Domain\Receipts\SellerDetails::defaultReturnPolicy(),
             // P4-32 (was the old store panel's Telegram tab): the bot link that routes the store's orders and notices to a
             // Telegram group; the owner or a store-wide manager opens it in the group (TelegramMessageHandler)
             'telegram' => [
@@ -149,6 +153,10 @@ class OwnerSettingsController extends Controller
      * Wave P (receipts): optional `legal_address` and `complaint_contact` (the seller's details customers see; left out =
      * kept, empty = cleared); a change is written to the audit log (`store.seller_details_updated`). `legal_name` is
      * not taken here.
+     *
+     * Wave Q1 (e-commerce law O'RQ-1173 art. 16): optional `return_policy`, the store's own return and refund conditions
+     * (up to 2000 characters; left out = kept, empty = cleared, and customers then see the platform's default text);
+     * audited with the other seller details (`store.seller_details_updated`).
      */
     // The nested rules below describe the object (BodyParameter); left in, Scramble would fold them into a list
     #[IgnoreParam('payment_settings.delivery_fee')]
@@ -169,6 +177,7 @@ class OwnerSettingsController extends Controller
     #[IgnoreParam('payment_settings.paylov.callback_password')]
     #[BodyParameter('legal_address', description: "Wave P: yuridik manzil (mijozga \"Sotuvchi\" blokida ko'rinadi), ko'pi bilan 500 belgi.", required: false, type: 'string|null')]
     #[BodyParameter('complaint_contact', description: "Wave P: shikoyat uchun aloqa (telefon yoki Telegram), ko'pi bilan 255 belgi.", required: false, type: 'string|null')]
+    #[BodyParameter('return_policy', description: "Wave Q1: qaytarish va pulni qaytarish shartlari (mijozga \"Sotuvchi haqida\" blokida ko'rinadi), ko'pi bilan 2000 belgi; bo'sh bo'lsa platformaning namunaviy matni ko'rsatiladi.", required: false, type: 'string|null')]
     #[BodyParameter('tin', description: "P3-11: STIR, 9 ta raqam.", required: false, type: 'string|null')]
     #[BodyParameter('tax_regime', description: 'P3-11: vat | vat_simplified | turnover.', required: false, type: "'vat'|'vat_simplified'|'turnover'|null")]
     #[BodyParameter('fiscal_settings', description: 'P3-11: fiskal sozlamalar (PUT /owner/fiscal/settings kabi).', required: false, infer: false, type: 'array{enabled?: bool, driver?: string|null, charges?: array<string, array{name?: string|null, mxik?: string|null, package_code?: string|null, unit?: string|null}>, sandbox?: array{latency_ms?: int, fail_attempts?: int, failure_rate?: int, reject?: bool}, deposit_refund_receipt?: bool|null, retained_deposit_receipt?: bool|null}')]
@@ -221,6 +230,8 @@ class OwnerSettingsController extends Controller
             // Wave P (receipts): the seller's details (SellerDetails)
             'legal_address' => 'nullable|string|max:500',
             'complaint_contact' => 'nullable|string|max:255',
+            // Wave Q1: the store's own return and refund conditions (SellerDetails::forStorePage)
+            'return_policy' => 'nullable|string|max:' . \App\Domain\Receipts\SellerDetails::RETURN_POLICY_MAX,
             'payment_settings' => 'required|array',
             'payment_settings.delivery_fee' => 'nullable|numeric|min:0',
             'payment_settings.delivery_enabled' => 'nullable|boolean',
@@ -252,11 +263,13 @@ class OwnerSettingsController extends Controller
             'timezone.timezone' => "Vaqt mintaqasi noto'g'ri (masalan Asia/Tashkent).",
             'legal_address.max' => "Yuridik manzil ko'pi bilan 500 belgi bo'lishi mumkin.",
             'complaint_contact.max' => "Shikoyat uchun aloqa ko'pi bilan 255 belgi bo'lishi mumkin.",
+            'return_policy.string' => "Qaytarish shartlari matn bo'lishi kerak.",
+            'return_policy.max' => "Qaytarish shartlari ko'pi bilan " . \App\Domain\Receipts\SellerDetails::RETURN_POLICY_MAX . " belgi bo'lishi mumkin.",
         ]);
 
         // Wave P (receipts): only the fields sent; trimmed, an empty one cleared
         $sellerUpdate = [];
-        foreach (['legal_address', 'complaint_contact'] as $field) {
+        foreach (['legal_address', 'complaint_contact', 'return_policy'] as $field) { // wave Q1: return_policy
             if ($request->exists($field)) {
                 $value = trim((string) $request->input($field));
                 $sellerUpdate[$field] = $value === '' ? null : $value;
