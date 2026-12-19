@@ -26,6 +26,7 @@ class V1OwnerSettingsRequestBody {
     this.minOrderAmount,
     this.legalAddress,
     this.complaintContact,
+    this.returnPolicy,
     this.tin,
     this.taxRegime,
     this.fiscalSettings,
@@ -56,6 +57,10 @@ class V1OwnerSettingsRequestBody {
   /// Wave P: shikoyat uchun aloqa (telefon yoki Telegram), ko'pi bilan 255 belgi.
   @JsonKey(name: 'complaint_contact')
   final String? complaintContact;
+
+  /// Wave Q1: qaytarish va pulni qaytarish shartlari (mijozga "Sotuvchi haqida" blokida ko'rinadi), ko'pi bilan 2000 belgi; bo'sh bo'lsa platformaning namunaviy matni ko'rsatiladi.
+  @JsonKey(name: 'return_policy')
+  final String? returnPolicy;
 
   /// P3-11: STIR, 9 ta raqam.
   final String? tin;

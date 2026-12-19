@@ -38,6 +38,8 @@ Data198 _$Data198FromJson(Map<String, dynamic> json) => Data198(
   legalName: json['legal_name'] as String?,
   legalAddress: json['legal_address'] as String?,
   complaintContact: json['complaint_contact'] as String?,
+  returnPolicy: json['return_policy'] as String?,
+  defaultReturnPolicy: json['default_return_policy'] as String,
   telegram: Telegram.fromJson(json['telegram'] as Map<String, dynamic>),
   fiscalSettings: FiscalSettings4.fromJson(
     json['fiscal_settings'] as Map<String, dynamic>,
@@ -68,6 +70,8 @@ Map<String, dynamic> _$Data198ToJson(Data198 instance) => <String, dynamic>{
   'legal_name': instance.legalName,
   'legal_address': instance.legalAddress,
   'complaint_contact': instance.complaintContact,
+  'return_policy': instance.returnPolicy,
+  'default_return_policy': instance.defaultReturnPolicy,
   'telegram': instance.telegram,
   'fiscal_settings': instance.fiscalSettings,
 };

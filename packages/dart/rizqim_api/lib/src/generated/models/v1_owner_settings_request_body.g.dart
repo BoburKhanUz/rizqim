@@ -24,6 +24,7 @@ V1OwnerSettingsRequestBody _$V1OwnerSettingsRequestBodyFromJson(
   minOrderAmount: json['min_order_amount'] as num?,
   legalAddress: json['legal_address'] as String?,
   complaintContact: json['complaint_contact'] as String?,
+  returnPolicy: json['return_policy'] as String?,
   tin: json['tin'] as String?,
   taxRegime: json['tax_regime'] == null
       ? null
@@ -50,6 +51,7 @@ Map<String, dynamic> _$V1OwnerSettingsRequestBodyToJson(
   'min_order_amount': instance.minOrderAmount,
   'legal_address': instance.legalAddress,
   'complaint_contact': instance.complaintContact,
+  'return_policy': instance.returnPolicy,
   'tin': instance.tin,
   'tax_regime': instance.taxRegime,
   'fiscal_settings': instance.fiscalSettings,
