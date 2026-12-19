@@ -47,6 +47,13 @@ Kassa (POS) qismiga qonun bevosita tegmaydi.
 7. Murojaatlarga javob berish muddati qancha?
 8. Mijozlarning shaxsiy ma'lumoti saqlanadigan server O'zbekistonda bo'lishi shartmi?
 
+## Bajarilganlar
+
+- **Q1 (19.12.2026):** 4, 5 va 6-bandlar.
+  - 4-band: do'kon sahifasida "Sotuvchi haqida" va qaytarish shartlari. Bu shartlarni do'kon egasi panelda yozadi, yozmasa platformaning namuna matni ko'rsatiladi (uni yurist tekshirishi kerak).
+  - 5-band: sharhlar o'chirilmaydi. Muallif o'chsa, "O'chirilgan foydalanuvchi" ko'rinadi. Admin sharhni faqat sabab bilan, qayta tasdiqlab yashiradi va bu auditga yoziladi.
+  - 6-band: Mini App'da "Do'konlar qanday tartiblanadi" sahifasi.
+
 ## Taklif: pilotdan oldin kod ishi
 
 **Kichik kod ishlari, bitta to'lqin (Q):**
