@@ -8,13 +8,20 @@ import { orderTypeLabel, paymentLabel } from '@/lib/labels';
 import { useAccess } from '../AuthProvider';
 import { useI18n } from '../I18nProvider';
 import { useBranchScope } from '../shell/BranchScope';
+import { AccountingSection } from './AccountingSection';
 import { Breakdown } from './Breakdown';
+import { DaySection } from './DaySection';
+import { HourlySection } from './HourlySection';
 import { ExportButton } from './ExportButton';
 import { formatDay } from './format';
 import { PeriodPicker, type PeriodState } from './PeriodPicker';
 import { DEFAULT_TIMEZONE, getPeriodProblem, resolvePeriod, todayIn } from './period';
 import { RevenueChart } from './RevenueChart';
 import { TopProducts } from './TopProducts';
+
+type Section = 'sales' | 'day' | 'hourly' | 'accounting';
+const SECTIONS: readonly Section[] = ['sales', 'day', 'hourly', 'accounting'];
+const SECTION_LABEL = { sales: 'dr_tab_sales', day: 'dr_tab_day', hourly: 'dr_tab_hourly', accounting: 'dr_tab_acc' } as const;
 
 const INITIAL: PeriodState = { preset: 'last7', custom: {}, groupBy: 'day' };
 
@@ -24,6 +31,7 @@ export function ReportsView() {
   const { t, language } = useI18n();
   const [state, setState] = useState<PeriodState>(INITIAL);
   const [sort, setSort] = useState<TopProductsSort>('quantity');
+  const [section, setSection] = useState<Section>('sales');
 
   // The store's calendar day and timezone come from the server (a store need not be in Tashkent's zone)
   const today = useOwnerAnalytics('today');
@@ -60,11 +68,39 @@ export function ReportsView() {
       <PageHeader
         title={t('report_title')}
         subtitle={subtitle}
-        action={<ExportButton period={base && { ...base, group_by: state.groupBy, sort }} />}
+        action={section === 'sales' ? <ExportButton period={base && { ...base, group_by: state.groupBy, sort }} /> : undefined}
       />
       <div className="flex flex-col gap-6">
-        <PeriodPicker state={state} onChange={change} problem={problem || null} />
-        {(valid || storeToday === null) && <ReportBody sales={sales} top={top} groupBy={state.groupBy} sort={sort} onSort={setSort} waiting={storeToday === null} />}
+        <div role="tablist" aria-label={t('dr_tabs')} className="flex flex-wrap gap-1 rounded-control bg-surface-2 p-1 self-start">
+          {SECTIONS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`reports-tab-${id}`}
+              aria-selected={section === id}
+              aria-controls="reports-panel"
+              onClick={() => setSection(id)}
+              className={cx(
+                'min-h-11 min-w-24 cursor-pointer rounded-control px-4 text-body font-bold focus-visible:outline-2 focus-visible:outline-brand',
+                section === id ? 'bg-surface text-fg shadow-sm' : 'text-fg-muted',
+              )}
+            >
+              {t(SECTION_LABEL[id])}
+            </button>
+          ))}
+        </div>
+        <div id="reports-panel" role="tabpanel" aria-labelledby={`reports-tab-${section}`} className="flex flex-col gap-6">
+          {section === 'sales' && (
+            <>
+              <PeriodPicker state={state} onChange={change} problem={problem || null} />
+              {(valid || storeToday === null) && <ReportBody sales={sales} top={top} groupBy={state.groupBy} sort={sort} onSort={setSort} waiting={storeToday === null} />}
+            </>
+          )}
+          {section === 'day' && <DaySection storeToday={storeToday} branchId={branchId} />}
+          {section === 'hourly' && <HourlySection storeToday={storeToday} branchId={branchId} />}
+          {section === 'accounting' && <AccountingSection storeToday={storeToday} branchId={branchId} />}
+        </div>
       </div>
     </>
   );
