@@ -7,15 +7,15 @@ part of 'data224.dart';
 // **************************************************************************
 
 Data224 _$Data224FromJson(Map<String, dynamic> json) => Data224(
-  token: json['token'] as String,
-  permission: json['permission'] as String,
-  expiresAt: json['expires_at'] as String,
-  approvedBy: ApprovedBy.fromJson(json['approved_by'] as Map<String, dynamic>),
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  role: UserRole.fromJson(json['role'] as String),
+  branchId: (json['branch_id'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data224ToJson(Data224 instance) => <String, dynamic>{
-  'token': instance.token,
-  'permission': instance.permission,
-  'expires_at': instance.expiresAt,
-  'approved_by': instance.approvedBy,
+  'id': instance.id,
+  'name': instance.name,
+  'role': instance.role,
+  'branch_id': instance.branchId,
 };

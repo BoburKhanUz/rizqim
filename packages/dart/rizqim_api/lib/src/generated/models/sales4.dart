@@ -8,12 +8,43 @@ part 'sales4.g.dart';
 
 @JsonSerializable()
 class Sales4 {
-  const Sales4({required this.count, required this.amount});
+  const Sales4({
+    required this.bills,
+    required this.received,
+    required this.refunded,
+    required this.net,
+    required this.billsTotal,
+    required this.subtotal,
+    required this.discount,
+    required this.roomFee,
+    required this.minSpendTopup,
+    required this.serviceCharge,
+    required this.placeFee,
+    required this.packaging,
+    required this.averageBill,
+  });
 
   factory Sales4.fromJson(Map<String, Object?> json) => _$Sales4FromJson(json);
 
-  final int count;
-  final String amount;
+  final int bills;
+  final String received;
+  final String refunded;
+  final String net;
+  @JsonKey(name: 'bills_total')
+  final String billsTotal;
+  final String subtotal;
+  final String discount;
+  @JsonKey(name: 'room_fee')
+  final String roomFee;
+  @JsonKey(name: 'min_spend_topup')
+  final String minSpendTopup;
+  @JsonKey(name: 'service_charge')
+  final String serviceCharge;
+  @JsonKey(name: 'place_fee')
+  final String placeFee;
+  final String packaging;
+  @JsonKey(name: 'average_bill')
+  final String averageBill;
 
   Map<String, Object?> toJson() => _$Sales4ToJson(this);
 }

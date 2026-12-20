@@ -5,7 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'working_hours6.dart';
-import 'cash.dart';
+import 'cash2.dart';
 import 'click.dart';
 import 'payme.dart';
 import 'uzum.dart';
@@ -40,7 +40,7 @@ class PaymentSettings2 {
   final bool? pickupEnabled;
   @JsonKey(name: 'working_hours')
   final WorkingHours6? workingHours;
-  final Cash? cash;
+  final Cash2? cash;
   final Click? click;
   final Payme? payme;
   final Uzum? uzum;

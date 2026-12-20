@@ -7,19 +7,25 @@ part of 'data357.dart';
 // **************************************************************************
 
 Data357 _$Data357FromJson(Map<String, dynamic> json) => Data357(
-  shiftUuid: json['shift_uuid'] as String?,
-  businessDate: json['business_date'] as String,
-  ownOnly: json['own_only'] as bool,
-  summary: Summary13.fromJson(json['summary'] as Map<String, dynamic>),
-  tips: (json['tips'] as List<dynamic>)
-      .map((e) => Tips16.fromJson(e as Map<String, dynamic>))
+  serverTime: json['server_time'] as String,
+  clockSkewSeconds: (json['clock_skew_seconds'] as num?)?.toInt(),
+  clockWarning: json['clock_warning'] as bool,
+  stoppedAt: (json['stopped_at'] as num?)?.toInt(),
+  results: (json['results'] as List<dynamic>)
+      .map((e) => Results2.fromJson(e as Map<String, dynamic>))
       .toList(),
+  unreadable: (json['unreadable'] as List<dynamic>)
+      .map((e) => Unreadable.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  device: Device21.fromJson(json['device'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data357ToJson(Data357 instance) => <String, dynamic>{
-  'shift_uuid': instance.shiftUuid,
-  'business_date': instance.businessDate,
-  'own_only': instance.ownOnly,
-  'summary': instance.summary,
-  'tips': instance.tips,
+  'server_time': instance.serverTime,
+  'clock_skew_seconds': instance.clockSkewSeconds,
+  'clock_warning': instance.clockWarning,
+  'stopped_at': instance.stoppedAt,
+  'results': instance.results,
+  'unreadable': instance.unreadable,
+  'device': instance.device,
 };

@@ -18,7 +18,7 @@ PaymentSettings2 _$PaymentSettings2FromJson(Map<String, dynamic> json) =>
             ),
       cash: json['cash'] == null
           ? null
-          : Cash.fromJson(json['cash'] as Map<String, dynamic>),
+          : Cash2.fromJson(json['cash'] as Map<String, dynamic>),
       click: json['click'] == null
           ? null
           : Click.fromJson(json['click'] as Map<String, dynamic>),

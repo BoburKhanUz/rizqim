@@ -8,20 +8,20 @@ part of 'hours.dart';
 
 Hours _$HoursFromJson(Map<String, dynamic> json) => Hours(
   hour: (json['hour'] as num).toInt(),
-  count: (json['count'] as num).toInt(),
-  medianSeconds: (json['median_seconds'] as num?)?.toInt(),
-  p90Seconds: (json['p90_seconds'] as num?)?.toInt(),
-  withTarget: (json['with_target'] as num).toInt(),
-  overTarget: (json['over_target'] as num).toInt(),
-  overTargetShare: json['over_target_share'] as String?,
+  payments: (json['payments'] as num).toInt(),
+  bills: (json['bills'] as num).toInt(),
+  revenue: json['revenue'] as String,
+  onlineOrders: (json['online_orders'] as num).toInt(),
+  onlineRevenue: json['online_revenue'] as String,
+  averagePerDay: json['average_per_day'] as String,
 );
 
 Map<String, dynamic> _$HoursToJson(Hours instance) => <String, dynamic>{
   'hour': instance.hour,
-  'count': instance.count,
-  'median_seconds': instance.medianSeconds,
-  'p90_seconds': instance.p90Seconds,
-  'with_target': instance.withTarget,
-  'over_target': instance.overTarget,
-  'over_target_share': instance.overTargetShare,
+  'payments': instance.payments,
+  'bills': instance.bills,
+  'revenue': instance.revenue,
+  'online_orders': instance.onlineOrders,
+  'online_revenue': instance.onlineRevenue,
+  'average_per_day': instance.averagePerDay,
 };

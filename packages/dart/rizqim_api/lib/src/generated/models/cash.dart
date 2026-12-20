@@ -4,21 +4,29 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'by_category.dart';
+
 part 'cash.g.dart';
 
 @JsonSerializable()
 class Cash {
-  const Cash({this.enabled, this.merchantId, this.serviceId, this.secretKey});
+  const Cash({
+    required this.purchases,
+    required this.cashOut,
+    required this.wages,
+    required this.total,
+    required this.byCategory,
+  });
 
   factory Cash.fromJson(Map<String, Object?> json) => _$CashFromJson(json);
 
-  final bool? enabled;
-  @JsonKey(name: 'merchant_id')
-  final String? merchantId;
-  @JsonKey(name: 'service_id')
-  final String? serviceId;
-  @JsonKey(name: 'secret_key')
-  final String? secretKey;
+  final String purchases;
+  @JsonKey(name: 'cash_out')
+  final String cashOut;
+  final String wages;
+  final String total;
+  @JsonKey(name: 'by_category')
+  final List<ByCategory> byCategory;
 
   Map<String, Object?> toJson() => _$CashToJson(this);
 }

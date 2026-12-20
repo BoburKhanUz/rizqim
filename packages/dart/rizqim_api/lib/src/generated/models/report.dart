@@ -4,24 +4,24 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period4.dart';
-import 'sales.dart';
-import 'by_tender2.dart';
+import 'period5.dart';
+import 'sales2.dart';
+import 'by_tender3.dart';
 import 'cards.dart';
 import 'qr_providers.dart';
 import 'by_channel3.dart';
-import 'by_waiter.dart';
-import 'discounts.dart';
+import 'by_waiter2.dart';
+import 'discounts2.dart';
 import 'continued.dart';
-import 'voids.dart';
-import 'batch_writeoffs.dart';
-import 'refunds5.dart';
+import 'voids2.dart';
+import 'batch_writeoffs2.dart';
+import 'refunds6.dart';
 import 'deposits.dart';
 import 'credit4.dart';
 import 'tips11.dart';
 import 'vouchers2.dart';
 import 'banquets.dart';
-import 'cash2.dart';
+import 'cash3.dart';
 import 'movements.dart';
 
 part 'report.g.dart';
@@ -58,29 +58,29 @@ class Report {
   final String shiftUuid;
   @JsonKey(name: 'generated_at')
   final String generatedAt;
-  final Period4 period;
-  final Sales sales;
+  final Period5 period;
+  final Sales2 sales;
   @JsonKey(name: 'by_tender')
-  final List<ByTender2> byTender;
+  final List<ByTender3> byTender;
   final List<Cards> cards;
   @JsonKey(name: 'qr_providers')
   final List<QrProviders> qrProviders;
   @JsonKey(name: 'by_channel')
   final List<ByChannel3> byChannel;
   @JsonKey(name: 'by_waiter')
-  final List<ByWaiter> byWaiter;
-  final Discounts discounts;
+  final List<ByWaiter2> byWaiter;
+  final Discounts2 discounts;
   final Continued? continued;
-  final Voids voids;
+  final Voids2 voids;
   @JsonKey(name: 'batch_writeoffs')
-  final BatchWriteoffs batchWriteoffs;
-  final Refunds5 refunds;
+  final BatchWriteoffs2 batchWriteoffs;
+  final Refunds6 refunds;
   final Deposits deposits;
   final Credit4 credit;
   final Tips11 tips;
   final Vouchers2 vouchers;
   final Banquets banquets;
-  final Cash2 cash;
+  final Cash3 cash;
   final List<Movements> movements;
 
   Map<String, Object?> toJson() => _$ReportToJson(this);

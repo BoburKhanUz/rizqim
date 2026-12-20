@@ -6,10 +6,12 @@ part of 'data382.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data382 _$Data382FromJson(Map<String, dynamic> json) =>
-    Data382(key: json['key'] as String, kid: (json['kid'] as num).toInt());
+Data382 _$Data382FromJson(Map<String, dynamic> json) => Data382(
+  rating: json['rating'] as String,
+  reviewCount: (json['review_count'] as num).toInt(),
+);
 
 Map<String, dynamic> _$Data382ToJson(Data382 instance) => <String, dynamic>{
-  'key': instance.key,
-  'kid': instance.kid,
+  'rating': instance.rating,
+  'review_count': instance.reviewCount,
 };

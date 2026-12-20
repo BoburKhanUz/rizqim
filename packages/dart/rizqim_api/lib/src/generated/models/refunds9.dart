@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'by_method10.dart';
+import 'by_method9.dart';
 
 part 'refunds9.g.dart';
 
@@ -22,7 +22,7 @@ class Refunds9 {
   final int count;
   final String amount;
   @JsonKey(name: 'by_method')
-  final List<ByMethod10> byMethod;
+  final List<ByMethod9> byMethod;
 
   Map<String, Object?> toJson() => _$Refunds9ToJson(this);
 }

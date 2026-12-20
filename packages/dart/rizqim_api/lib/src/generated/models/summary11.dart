@@ -4,24 +4,24 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period6.dart';
-import 'sales5.dart';
-import 'by_tender4.dart';
+import 'period7.dart';
+import 'sales6.dart';
+import 'by_tender5.dart';
 import 'cards3.dart';
 import 'qr_providers3.dart';
 import 'by_channel5.dart';
-import 'by_waiter3.dart';
-import 'discounts3.dart';
+import 'by_waiter4.dart';
+import 'discounts4.dart';
 import 'continued3.dart';
-import 'voids3.dart';
-import 'batch_writeoffs3.dart';
-import 'refunds7.dart';
+import 'voids4.dart';
+import 'batch_writeoffs4.dart';
+import 'refunds8.dart';
 import 'deposits3.dart';
 import 'credit6.dart';
 import 'tips13.dart';
 import 'vouchers4.dart';
 import 'banquets3.dart';
-import 'cash4.dart';
+import 'cash5.dart';
 import 'movements3.dart';
 import 'pending_receipts.dart';
 
@@ -62,29 +62,29 @@ class Summary11 {
   final String shiftUuid;
   @JsonKey(name: 'generated_at')
   final String generatedAt;
-  final Period6 period;
-  final Sales5 sales;
+  final Period7 period;
+  final Sales6 sales;
   @JsonKey(name: 'by_tender')
-  final List<ByTender4> byTender;
+  final List<ByTender5> byTender;
   final List<Cards3> cards;
   @JsonKey(name: 'qr_providers')
   final List<QrProviders3> qrProviders;
   @JsonKey(name: 'by_channel')
   final List<ByChannel5> byChannel;
   @JsonKey(name: 'by_waiter')
-  final List<ByWaiter3> byWaiter;
-  final Discounts3 discounts;
+  final List<ByWaiter4> byWaiter;
+  final Discounts4 discounts;
   final Continued3? continued;
-  final Voids3 voids;
+  final Voids4 voids;
   @JsonKey(name: 'batch_writeoffs')
-  final BatchWriteoffs3 batchWriteoffs;
-  final Refunds7 refunds;
+  final BatchWriteoffs4 batchWriteoffs;
+  final Refunds8 refunds;
   final Deposits3 deposits;
   final Credit6 credit;
   final Tips13 tips;
   final Vouchers4 vouchers;
   final Banquets3 banquets;
-  final Cash4 cash;
+  final Cash5 cash;
   final List<Movements3> movements;
   @JsonKey(name: 'open_orders')
   final List<String>? openOrders;

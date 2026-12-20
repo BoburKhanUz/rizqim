@@ -10,10 +10,10 @@ import 'waiter2.dart';
 import 'discount_kind.dart';
 import 'pickup.dart';
 import 'charges6.dart';
-import 'offline.dart';
+import 'offline2.dart';
 import 'queue.dart';
 import 'courses.dart';
-import 'items12.dart';
+import 'items13.dart';
 
 part 'order4.g.dart';
 
@@ -140,13 +140,13 @@ class Order4 {
   @JsonKey(name: 'total_price')
   final String totalPrice;
   final Charges6 charges;
-  final Offline? offline;
+  final Offline2? offline;
   final Queue? queue;
   final int rounds;
   final List<Courses> courses;
   @JsonKey(name: 'weight_pending')
   final int weightPending;
-  final List<Items12> items;
+  final List<Items13> items;
 
   Map<String, Object?> toJson() => _$Order4ToJson(this);
 }

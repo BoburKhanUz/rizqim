@@ -8,13 +8,34 @@ part 'branches4.g.dart';
 
 @JsonSerializable()
 class Branches4 {
-  const Branches4({required this.id, required this.name});
+  const Branches4({
+    required this.branchId,
+    required this.name,
+    required this.bills,
+    required this.received,
+    required this.refunded,
+    required this.net,
+    required this.openShifts,
+    required this.onlineOrders,
+    required this.onlineRevenue,
+  });
 
   factory Branches4.fromJson(Map<String, Object?> json) =>
       _$Branches4FromJson(json);
 
-  final int id;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
   final String name;
+  final int bills;
+  final String received;
+  final String refunded;
+  final String net;
+  @JsonKey(name: 'open_shifts')
+  final int openShifts;
+  @JsonKey(name: 'online_orders')
+  final int onlineOrders;
+  @JsonKey(name: 'online_revenue')
+  final String onlineRevenue;
 
   Map<String, Object?> toJson() => _$Branches4ToJson(this);
 }

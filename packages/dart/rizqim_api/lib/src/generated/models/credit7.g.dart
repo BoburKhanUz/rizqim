@@ -7,7 +7,7 @@ part of 'credit7.dart';
 // **************************************************************************
 
 Credit7 _$Credit7FromJson(Map<String, dynamic> json) => Credit7(
-  sales: Sales8.fromJson(json['sales'] as Map<String, dynamic>),
+  sales: Sales9.fromJson(json['sales'] as Map<String, dynamic>),
   repayments: Repayments4.fromJson(json['repayments'] as Map<String, dynamic>),
 );
 

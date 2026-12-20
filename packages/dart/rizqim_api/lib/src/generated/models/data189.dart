@@ -4,32 +4,23 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period3.dart';
-import 'products8.dart';
-import 'combo_parts.dart';
-
 part 'data189.g.dart';
 
 @JsonSerializable()
 class Data189 {
   const Data189({
-    required this.period,
-    required this.branchId,
-    required this.sort,
-    required this.products,
-    required this.comboParts,
+    required this.queued,
+    required this.businessDate,
+    required this.chats,
   });
 
   factory Data189.fromJson(Map<String, Object?> json) =>
       _$Data189FromJson(json);
 
-  final Period3 period;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final String sort;
-  final List<Products8> products;
-  @JsonKey(name: 'combo_parts')
-  final List<ComboParts> comboParts;
+  final bool queued;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  final int chats;
 
   Map<String, Object?> toJson() => _$Data189ToJson(this);
 }

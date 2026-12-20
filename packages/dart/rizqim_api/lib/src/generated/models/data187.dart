@@ -4,50 +4,53 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'summary2.dart';
-import 'orders.dart';
-import 'stations8.dart';
-import 'products7.dart';
-import 'hours.dart';
-import 'expo.dart';
+import 'last_run.dart';
 
 part 'data187.g.dart';
 
 @JsonSerializable()
 class Data187 {
   const Data187({
-    required this.branchId,
-    required this.from,
-    required this.to,
+    required this.enabled,
+    required this.sendTime,
+    required this.recipients,
+    required this.branchIds,
+    required this.perBranch,
     required this.timezone,
-    required this.dayStartsAt,
-    required this.stationId,
-    required this.summary,
-    required this.orders,
-    required this.stations,
-    required this.products,
-    required this.hours,
-    required this.expo,
+    required this.nextDueAt,
+    required this.sendTimes,
+    required this.storeChatLinked,
+    required this.ownersWithTelegram,
+    required this.paused,
+    required this.lastError,
+    required this.lastRun,
   });
 
   factory Data187.fromJson(Map<String, Object?> json) =>
       _$Data187FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String from;
-  final String to;
+  final bool enabled;
+  @JsonKey(name: 'send_time')
+  final String sendTime;
+  final String recipients;
+  @JsonKey(name: 'branch_ids')
+  final List<int>? branchIds;
+  @JsonKey(name: 'per_branch')
+  final bool perBranch;
   final String timezone;
-  @JsonKey(name: 'day_starts_at')
-  final String dayStartsAt;
-  @JsonKey(name: 'station_id')
-  final int? stationId;
-  final Summary2 summary;
-  final Orders orders;
-  final List<Stations8> stations;
-  final List<Products7> products;
-  final List<Hours> hours;
-  final Expo? expo;
+  @JsonKey(name: 'next_due_at')
+  final String? nextDueAt;
+  @JsonKey(name: 'send_times')
+  final List<String> sendTimes;
+  @JsonKey(name: 'store_chat_linked')
+  final bool storeChatLinked;
+  @JsonKey(name: 'owners_with_telegram')
+  final int ownersWithTelegram;
+  final String? paused;
+  @JsonKey(name: 'last_error')
+  final String? lastError;
+  @JsonKey(name: 'last_run')
+  final LastRun? lastRun;
 
   Map<String, Object?> toJson() => _$Data187ToJson(this);
 }

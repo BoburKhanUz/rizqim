@@ -4,18 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'releases.dart';
+import 'qr5.dart';
 
 part 'data343.g.dart';
 
 @JsonSerializable()
 class Data343 {
-  const Data343({required this.releases});
+  const Data343({required this.qr});
 
   factory Data343.fromJson(Map<String, Object?> json) =>
       _$Data343FromJson(json);
 
-  final List<Releases> releases;
+  final Qr5 qr;
 
   Map<String, Object?> toJson() => _$Data343ToJson(this);
 }
