@@ -283,3 +283,23 @@ Flutter kassa ilovalariga o'zgarish yo'q.
 4. Hisobotlar, ko'p filialli umumiy hisobot bilan birga, **hamma tarifda**.
 5. Obunasi qulflangan do'konga kunlik hisobot **kelmaydi**, kassa ishlayveradi.
 6. Buxgalter namunasi — hali yo'q. Eksport 6-bo'limdagi ustunlar bilan qilinadi, namuna kelgach moslanadi.
+
+## Amalga oshirishdagi farqlar (20.12.2026)
+
+Yuqoridagi dizayndan amalga oshirishda chetga chiqilgan joylar (qolgani o'zgarmagan):
+
+- **`correction_due_at` ustuni** (`owner_report_runs`): tuzatish xabarining vaqti run qatorida saqlanadi, `reports.daily.correction_after_minutes` (60) dan hisoblanadi.
+- **Qayta yuborish** alohida tugma/endpoint emas: `POST /owner/reports/daily-settings/test` ga `date` beriladi (ko'pi bilan 7 kun oldin); run qatoriga tegmaydi.
+- **"Tushum" = `received`** (qaytarishdan oldingi olingan pul); qaytarish alohida qator, `net` — undan keyin.
+- **Bekor qilingan (voided) qatorlar** "Eng ko'p sotilgan" ro'yxatidan chiqarilgan.
+- **Bitta ish bir nechta chatga** yuboradi; qaysi xabar ketganini `totals.delivered` bilan yuritadi va qayta urinishda ketganini takrorlamaydi.
+- **Tuzatish** faqat hisobot yuborilgan filiallarni solishtiradi (keyin qo'shilgan filial hisobga kirmaydi).
+- **Bloklangan egalar** (hisobi bloklangan foydalanuvchi) shaxsiy chat ro'yxatiga kirmaydi: ularga hech narsa yuborilmaydi, boshqa egalarga ketaveradi.
+- **Eskirgan `pending`** 30 daqiqadan keyin qayta navbatga qo'yiladi; buning uchun `(status, updated_at)` indeksi qo'shilgan.
+- **Run bo'yicha `Cache::lock`**: bir qatorni ikki ishchi yubormaydi; kesh ishchilar orasida umumiy (Redis) bo'lishi shart (OPERATIONS.md 33).
+- **Eksport smenalarni bir marta o'qiydi** (`DayReport::days`): kunlar varag'i va jami bloki bir manbadan.
+- **"Filialsiz" qatori**: filialsiz onlayn buyurtmalar eksportda alohida qator.
+- **`next_due_at` o'chirilganda `null`** qilinadi (o'chirilgan hisobot kechikkan hisoblanmaydi).
+- **Runlar 400 kundan keyin** `model:prune` bilan o'chadi.
+- **B1** (eski CSV hisobot, `OrderReportService`): mijoz ismi va telefoni ustunlari faqat so'ragan xodimning shaxsiy chatiga boradigan faylda qoladi; do'kon guruhiga ketadigan faylda yo'q (`SendOrderReport::$withCustomer`, standart `false`). Izohdagi "XLSX" — "CSV"; kategoriyasi yo'q qator "Drinks/Burgers" deb taxmin qilinmaydi.
+- **B2**: monitoring qoidasi `owner_reports` (chegaralar qoidada: 60 daqiqada 3 ta `failed`/`unknown`, `next_due_at` 15 daqiqa kechikishi); do'kon kartasida `daily_report` bloki.
