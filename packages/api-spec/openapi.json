@@ -17770,6 +17770,7 @@
                                 "tls_expiry",
                                 "pos_sync_signature",
                                 "sms_failures",
+                                "owner_reports",
                                 null
                             ]
                         }
