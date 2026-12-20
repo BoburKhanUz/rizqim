@@ -4,14 +4,30 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'summary2.dart';
+import 'orders.dart';
+import 'stations8.dart';
+import 'products7.dart';
+import 'hours2.dart';
+import 'expo.dart';
+
 part 'data192.g.dart';
 
 @JsonSerializable()
 class Data192 {
   const Data192({
     required this.branchId,
-    required this.weekendDays,
-    required this.holidays,
+    required this.from,
+    required this.to,
+    required this.timezone,
+    required this.dayStartsAt,
+    required this.stationId,
+    required this.summary,
+    required this.orders,
+    required this.stations,
+    required this.products,
+    required this.hours,
+    required this.expo,
   });
 
   factory Data192.fromJson(Map<String, Object?> json) =>
@@ -19,9 +35,19 @@ class Data192 {
 
   @JsonKey(name: 'branch_id')
   final int branchId;
-  @JsonKey(name: 'weekend_days')
-  final List<int> weekendDays;
-  final List<String> holidays;
+  final String from;
+  final String to;
+  final String timezone;
+  @JsonKey(name: 'day_starts_at')
+  final String dayStartsAt;
+  @JsonKey(name: 'station_id')
+  final int? stationId;
+  final Summary2 summary;
+  final Orders orders;
+  final List<Stations8> stations;
+  final List<Products7> products;
+  final List<Hours2> hours;
+  final Expo? expo;
 
   Map<String, Object?> toJson() => _$Data192ToJson(this);
 }

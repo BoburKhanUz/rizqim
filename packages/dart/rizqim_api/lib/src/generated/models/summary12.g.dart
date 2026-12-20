@@ -9,10 +9,10 @@ part of 'summary12.dart';
 Summary12 _$Summary12FromJson(Map<String, dynamic> json) => Summary12(
   shiftUuid: json['shift_uuid'] as String,
   generatedAt: json['generated_at'] as String,
-  period: Period7.fromJson(json['period'] as Map<String, dynamic>),
-  sales: Sales7.fromJson(json['sales'] as Map<String, dynamic>),
+  period: Period8.fromJson(json['period'] as Map<String, dynamic>),
+  sales: Sales8.fromJson(json['sales'] as Map<String, dynamic>),
   byTender: (json['by_tender'] as List<dynamic>)
-      .map((e) => ByTender5.fromJson(e as Map<String, dynamic>))
+      .map((e) => ByTender6.fromJson(e as Map<String, dynamic>))
       .toList(),
   cards: (json['cards'] as List<dynamic>)
       .map((e) => Cards4.fromJson(e as Map<String, dynamic>))
@@ -24,20 +24,20 @@ Summary12 _$Summary12FromJson(Map<String, dynamic> json) => Summary12(
       .map((e) => ByChannel6.fromJson(e as Map<String, dynamic>))
       .toList(),
   byWaiter: (json['by_waiter'] as List<dynamic>)
-      .map((e) => ByWaiter4.fromJson(e as Map<String, dynamic>))
+      .map((e) => ByWaiter5.fromJson(e as Map<String, dynamic>))
       .toList(),
-  discounts: Discounts4.fromJson(json['discounts'] as Map<String, dynamic>),
-  voids: Voids4.fromJson(json['voids'] as Map<String, dynamic>),
-  batchWriteoffs: BatchWriteoffs4.fromJson(
+  discounts: Discounts5.fromJson(json['discounts'] as Map<String, dynamic>),
+  voids: Voids5.fromJson(json['voids'] as Map<String, dynamic>),
+  batchWriteoffs: BatchWriteoffs5.fromJson(
     json['batch_writeoffs'] as Map<String, dynamic>,
   ),
-  refunds: Refunds8.fromJson(json['refunds'] as Map<String, dynamic>),
+  refunds: Refunds9.fromJson(json['refunds'] as Map<String, dynamic>),
   deposits: Deposits4.fromJson(json['deposits'] as Map<String, dynamic>),
   credit: Credit7.fromJson(json['credit'] as Map<String, dynamic>),
   tips: Tips14.fromJson(json['tips'] as Map<String, dynamic>),
   vouchers: Vouchers5.fromJson(json['vouchers'] as Map<String, dynamic>),
   banquets: Banquets4.fromJson(json['banquets'] as Map<String, dynamic>),
-  cash: Cash5.fromJson(json['cash'] as Map<String, dynamic>),
+  cash: Cash6.fromJson(json['cash'] as Map<String, dynamic>),
   movements: (json['movements'] as List<dynamic>)
       .map((e) => Movements4.fromJson(e as Map<String, dynamic>))
       .toList(),

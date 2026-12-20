@@ -133,3 +133,86 @@ export const invoiceRows = [
   { uuid: 'i-2', number: 'OB-202609-000042', period: '2026-09', period_start: '2026-09-01', period_end: '2026-09-30', plan: { code: 'mixed', name: 'Aralash' }, terminals_count: 1, included_terminals: 1, base_fee: 100000, fee_per_terminal: 100000, lines: [], amount: 100000, status: 'issued', due_date: '2026-10-10', issued_at: '2026-10-01T00:15:00+05:00', paid_at: null, voided_at: null },
   { uuid: 'i-1', number: 'OB-202608-000042', period: '2026-08', period_start: '2026-08-01', period_end: '2026-08-31', plan: { code: 'mixed', name: 'Aralash' }, terminals_count: 1, included_terminals: 1, base_fee: 100000, fee_per_terminal: 100000, lines: [], amount: 100000, status: 'paid', due_date: '2026-09-10', issued_at: '2026-09-01T00:15:00+05:00', paid_at: '2026-09-05T10:00:00+05:00', voided_at: null },
 ];
+
+// --- H wave: the day report, the hourly sales and the daily Telegram report's settings ---
+
+export const dayReport = {
+  business_date: '2026-10-20',
+  timezone: 'Asia/Tashkent',
+  generated_at: '2026-10-21T10:30:00+05:00',
+  basis: 'shifts',
+  final: false,
+  store: { id: 1, name: 'Osh markazi' },
+  sales: {
+    bills: 212, received: '14380000.00', refunded: '85000.00', net: '14295000.00', bills_total: '14700000.00', subtotal: '15000000.00', discount: '312000.00',
+    room_fee: '0.00', min_spend_topup: '0.00', service_charge: '342000.00', place_fee: '0.00', packaging: '0.00', average_bill: '67830.00',
+  },
+  by_tender: [
+    { tender: 'cash', count: 120, amount: '8950000.00' },
+    { tender: 'card', count: 80, amount: '4210000.00' },
+    { tender: 'qr', count: 12, amount: '1020000.00' },
+    { tender: 'voucher', count: 0, amount: '0.00' },
+  ],
+  by_waiter: [{ waiter_id: 5, name: 'Jasur', orders: 40, bills: 41, amount: '3420000.00', service_charge: '342000.00' }],
+  discounts: { count: 14, amount: '312000.00', offline: { count: 2, amount: '40000.00' } },
+  voids: { count: 6, amount: '174000.00' },
+  refunds: { count: 1, amount: '85000.00', by_method: [{ method: 'cash', count: 1, amount: '85000.00' }] },
+  cash: { purchases: '1500000.00', cash_out: '0.00', wages: '460000.00', total: '1960000.00', by_category: [] },
+  batch_writeoffs: { count: 0, items: [] },
+  shifts: [
+    { uuid: 's-1', branch_id: 1, branch_name: 'Chorsu', device_name: 'Kassa 1', z_number: 41, status: 'closed', opened_by: 'Dilnoza', opened_at: '2026-10-20T09:00:00+05:00', closed_at: '2026-10-20T23:00:00+05:00', bills: 131, received: '9100000.00', refunded: '0.00', net: '9100000.00' },
+    { uuid: 's-2', branch_id: 2, branch_name: 'Yunusobod', device_name: 'Kassa 2', z_number: null, status: 'open', opened_by: 'Sardor', opened_at: '2026-10-20T09:00:00+05:00', closed_at: null, bills: 81, received: '5280000.00', refunded: '85000.00', net: '5195000.00' },
+  ],
+  branches: [
+    { branch_id: 1, name: 'Chorsu', bills: 131, received: '9100000.00', refunded: '0.00', net: '9100000.00', open_shifts: 0, online_orders: 0, online_revenue: '0.00' },
+    { branch_id: 2, name: 'Yunusobod', bills: 81, received: '5280000.00', refunded: '85000.00', net: '5195000.00', open_shifts: 1, online_orders: 9, online_revenue: '640000.00' },
+  ],
+  online: { orders: 9, revenue: '640000.00' },
+  grand_total: '15020000.00',
+  unassigned_payments: { count: 2, amount: '180000.00' },
+  top_products: [
+    { name: "To'y oshi", quantity: 318, revenue: '9540000.00', orders: 150 },
+    { name: 'Achchiq-chuchuk', quantity: 140, revenue: '1120000.00', orders: 90 },
+  ],
+  compare: {
+    previous_day: { date: '2026-10-19', received: '13300000.00', percent: 8 },
+    previous_week: { date: '2026-10-13', received: '14820000.00', percent: -3 },
+  },
+};
+
+// 24 hours in the business-day order of the API (05 ... 04); the busiest is 13:00
+export const hourlyReport = {
+  period: { from: '2026-10-15', to: '2026-10-21', days: 7, timezone: 'Asia/Tashkent', basis: 'paid_at' },
+  branch_id: null,
+  hours: Array.from({ length: 24 }, (_, index) => {
+    const hour = (5 + index) % 24;
+    const base = hour === 13 ? 1240000 : hour >= 10 && hour <= 20 ? 400000 : 0;
+    return {
+      hour,
+      payments: base > 0 ? 10 : 0,
+      bills: base > 0 ? 9 : 0,
+      revenue: `${base * 7}.00`,
+      online_orders: 0,
+      online_revenue: '0.00',
+      average_per_day: `${base}.00`,
+    };
+  }),
+  peak: { hour: 13, revenue: '8680000.00', payments: 10 },
+  totals: { received: '40000000.00', refunded: '100000.00', bills: 900 },
+};
+
+export const dailySettings = {
+  enabled: true,
+  send_time: '23:30',
+  recipients: 'owners',
+  branch_ids: null,
+  per_branch: false,
+  timezone: 'Asia/Tashkent',
+  next_due_at: '2026-10-21T23:30:00+05:00',
+  send_times: ['22:00', '22:30', '23:00', '23:30', '00:00'],
+  store_chat_linked: true,
+  owners_with_telegram: 1,
+  paused: null,
+  last_error: null,
+  last_run: { business_date: '2026-10-20', status: 'sent', due_at: '2026-10-20T23:30:00+05:00', sent_at: '2026-10-20T23:30:05+05:00', error: null },
+};

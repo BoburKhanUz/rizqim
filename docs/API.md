@@ -651,6 +651,40 @@ analitikasi bilan bir xil raqam). Filialga biriktirilgan menejer doim o'z filial
   `products` — 366 kun. Formula sifatida o'qilishi mumkin bo'lgan katak (`=`, `+`, `-`, `@` bilan boshlanadi) oldiga `'`
   qo'yiladi. Mijoz telefoni CSV'ga yozilmaydi.
 
+**Kunlik, soatlik hisobot va buxgalter eksporti** (H to'lqini, [H_DESIGN.md](H_DESIGN.md)). Asos — kassa smenalari (yopilgan
+smena — Z, ochiq smena — X), buyurtma kuni emas; "biznes kun" — do'kon vaqt mintaqasidagi kun. Pul — ikki xonali satr. Terminal
+PIN sessiyasidan emas (`not-staff-session`); filialga biriktirilgan menejer doim o'z filialini oladi.
+- `GET /owner/reports/day?date&branch_id` (`reports.view`) — bir biznes kun (Telegram hisobotidagi raqamlar). `date` —
+  `YYYY-MM-DD`, 2020-01-01 dan keyin, standart: bugungi kun. `sales` = kunning smenalari yig'indisi (Z bilan tiyingacha teng),
+  `basis: "shifts"`, `final: false` — ochiq smena bor. `online` — kassada to'lanmagan, yetkazilgan onlayn buyurtmalar;
+  `grand_total` = `sales.received` + `online.revenue`. `unassigned_payments` — smenaga tushmagan to'lovlar (tushumga kirmaydi).
+  `compare.previous_day|previous_week.percent` — o'zgarish, o'sha kunda tushum bo'lmasa `null`. `top_products` — bekor qilingan
+  qatorlarsiz. Javob 60 soniya keshlanadi.
+- `GET /owner/reports/hourly?from&to&branch_id` (`reports.view`) — soatlar bo'yicha savdo; `from`, `to` biznes kunlar, ko'pi
+  bilan 93 kun. `hours` — 24 ta (05, 06 … 04): `payments`, `bills`, `revenue`, `online_orders`, `online_revenue`,
+  `average_per_day`; soatlar yig'indisi smenalarning `received` iga teng, qaytarishlar `totals` da. Internetsiz olingan to'lov —
+  haqiqiy soatida. `peak` — tushum bo'yicha eng gavjum soat (kassa pul olmagan bo'lsa `null`). 60 soniya keshlanadi.
+- `GET /owner/reports/accounting-export?from&to&branch_id` (`reports.view`, `report-csv` limiti: 6/daq, 100/kun) — buxgalter uchun
+  `.xlsx` (openspout), ko'pi bilan 93 kun. Varaqlar: "Kunlar" (filial va kun bo'yicha; filialsiz to'lovlar "Filialsiz" qatorida),
+  "Sotuv" (MXIK bilan taomlar va chek jami bilan tugaydigan jami bloki), "Chiqimlar", "Qozon hosili", "Hisobdan chiqarish",
+  "Ma'lumot" (do'kon, davr, cheklovlar). Matn katakchalari formula sifatida o'qilmaydi. Audit: `reports.accounting_exported`.
+- `GET /owner/reports/daily-settings` (`settings.manage`) — kechki Telegram hisobot sozlamalari: `enabled`, `send_time` (standart
+  `23:30`), `recipients` (`owners` — egalarning shaxsiy chati, `store_chat` — do'kon guruhi), `branch_ids` (`null` — hamma
+  filial), `per_branch`, `next_due_at`, `send_times` (tanlash mumkin bo'lgan vaqtlar), `paused` (yoqiq bo'lsa ham hisobot
+  ketmasligi sababi: `store_inactive`, `subscription_locked`, `subscription_ended`), `last_error` (`no_chat`, `chat_unreachable`,
+  `telegram_failed`), `last_run` (`status`: `pending`, `sent`, `failed`, `unknown`, `skipped_empty`, `skipped_no_chat`,
+  `skipped_paused`, `missed`). Sozlama saqlanmagan do'kon uchun standart qiymatlar qaytadi. Butun do'kon uchun: bitta filialga
+  biriktirilgan chaqiruvchi 403 (`store_wide_only`) oladi.
+- `PUT /owner/reports/daily-settings` (`settings.manage`) — `enabled`, `send_time` (20:00–11:00, yarim soatlik qadam),
+  `recipients`, `branch_ids`, `per_branch`. Obuna qulflangan bo'lsa ham ishlaydi (hisobotni o'chirish mumkin). Har o'zgarish
+  auditga yoziladi: `reports.daily_settings.updated`. Hisobot yuborilayotgan kun — yuborish lahzasidan 12 soat oldingi kun
+  (23:30 — bugun, 06:00 — kecha).
+- `POST /owner/reports/daily-settings/test` (`settings.manage`, soatiga 6 ta) — hisobotni hozir yuborish: `{date?}` (ko'pi bilan 7 kun
+  oldin, kelajak emas; standart — oxirgi biznes kun). Bo'sh kun uchun ham yuboriladi, `owner_report_runs` yozilmaydi va
+  o'zgarmaydi. 200: `{queued: true, business_date, chats}`. 422 `reason`: **`paused`** (do'kon faol emas yoki obuna
+  to'xtatilgan: unga hisobot test bilan ham yuborilmaydi), `no_chat` (yuboradigan chat yo'q), `telegram_not_configured`.
+  Audit: `reports.daily_report.test_sent`. Ketmay qolgan (`unknown`) hisobotni qayta yuborish yo'li shu.
+
 **Moliya tarixi** (`finance.view`, terminal PIN sessiyasidan emas; Laravel sahifalari, `per_page` 1–100, standart 25;
 `from`/`to` do'kon vaqtida):
 - `GET /owner/finance/ledger?type=` — qarz hisobi (`store_transactions`), musbat summa qarzni oshiradi. Platforma

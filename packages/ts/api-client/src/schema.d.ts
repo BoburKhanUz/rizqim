@@ -8182,6 +8182,29 @@ export interface paths {
         patch: operations["productPosService.update"];
         trace?: never;
     };
+    "/v1/owner/reports/accounting-export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Accountant's workbook (Excel)
+         * @description One .xlsx for the period (`from`, `to`: business days, at most 93): "Kunlar" (the day report per branch and
+         *     day), "Sotuv" (dishes with MXIK, with the totals block that ends in the bills' total), "Chiqimlar" (cash taken
+         *     out of the drawers), "Qozon hosili" and "Hisobdan chiqarish" (branches with batches) and "Ma'lumot" (store,
+         *     period, limits). Recorded in the audit log. Rate limited (`report-csv`).
+         */
+        get: operations["report.accountingExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/owner/reports/channel-revenue": {
         parameters: {
             query?: never;
@@ -8225,6 +8248,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/owner/reports/daily-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Nightly Telegram report settings
+         * @description The store's settings (the defaults while nothing was saved: on, 23:30, `owners`). `recipients`: `owners` — each
+         *     owner's private Telegram chat; `store_chat` — the store's group (the owners when no group is linked).
+         *     `branch_ids` null: every branch. `send_times`: the local times that can be chosen. `paused`: why no report goes
+         *     out although it is on (`store_inactive`, `subscription_locked`, `subscription_ended`). `last_error`: `no_chat`
+         *     (nobody to send to), `chat_unreachable` (the bot is blocked or the group is gone: link it again) or
+         *     `telegram_failed`, until a report is delivered again. `last_run`: the latest report and its state (`pending`,
+         *     `sent`, `failed`, `unknown`, `skipped_empty`, `skipped_no_chat`, `skipped_paused`, `missed`).
+         */
+        get: operations["dailyReportSettings.show"];
+        /**
+         * Change the nightly Telegram report settings
+         * @description `send_time` is the store's local time, one of `send_times` (20:00–11:00, half-hour steps); the report sent at
+         *     it is about the business day twelve hours earlier (23:30: today, 06:00: yesterday). `per_branch`: one message
+         *     per branch instead of one for the store. Works with a locked subscription too. Audited
+         *     (`reports.daily_settings.updated`).
+         */
+        put: operations["dailyReportSettings.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/reports/daily-settings/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the nightly report now
+         * @description Queues the report of the last business day (or of `date`, at most 7 days back) to the current recipients right
+         *     away: a test of the settings, and the way to send a report again. It is sent even for a day without sales, and
+         *     no report run is written or changed. 422 `paused`: the store gets no report now (it is not active, or its
+         *     subscription is locked or ended: `paused` of the settings says which); 422 `no_chat`: nobody to send to (link
+         *     the store's group, or an owner signs in to the bot); 422 `telegram_not_configured`. At most 6 an hour. Audited (`reports.daily_report.test_sent`).
+         */
+        post: operations["dailyReportSettings.test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/reports/day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One business day (the nightly Telegram report's figures)
+         * @description The till's day as the sum of its shifts' reports (a closed shift's Z, an open shift's X as of now: `final` is
+         *     false then), so `sales` equals the day's Z reports to the tiyin; `basis` is `shifts`. `online`: delivered
+         *     online orders of the day that were not paid at the till; `grand_total` = `sales.received` + `online.revenue`.
+         *     `unassigned_payments`: payments taken on a terminal that belong to no shift (not in the takings).
+         *     `compare.*.percent`: the change of `sales.received` against the day before and a week before, null when that
+         *     day took nothing. `date` is a business day (YYYY-MM-DD, default: today's); `branch_id` narrows to a branch (a
+         *     branch-bound manager always gets theirs). The result is kept for a minute.
+         */
+        get: operations["report.day"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/owner/reports/export": {
         parameters: {
             query?: never;
@@ -8240,6 +8346,31 @@ export interface paths {
          *     Too many orders for one file: 422, pick a shorter period. Rate limited (`report-csv`).
          */
         get: operations["report.export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/reports/hourly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sales by the hour of the day
+         * @description `from` and `to` (YYYY-MM-DD, both included, at most 93 days) are business days. `hours` has the 24 hours of the
+         *     store's time zone in business-day order (05, 06 ... 04): the till's payments (money taken, by the hour it was
+         *     taken, an offline payment at its real time), their bills, `revenue`, the online orders that did not pass the
+         *     till and the revenue's `average_per_day`. The hours add up to the shifts' `received`; refunds are in `totals`.
+         *     `peak` is the busiest hour by revenue (null when the till took nothing). The result is kept for a minute.
+         *     `branch_id` narrows to a branch (a branch-bound manager always gets theirs).
+         */
+        get: operations["report.hourly"];
         put?: never;
         post?: never;
         delete?: never;
@@ -20128,7 +20259,7 @@ export interface operations {
         parameters: {
             query?: {
                 state?: "active" | "all" | "open" | "acknowledged" | "resolved" | null;
-                kind?: "failed_jobs_spike" | "queue_backlog" | "pos_device_offline" | "fiscal_failures" | "settlement_failures" | "backup_stale" | "scheduler_stale" | "db_connections" | "db_long_transaction" | "db_lock_waits" | "wal_archive" | "pitr_backup_stale" | "restore_drill_stale" | "disk_usage" | "redis_memory" | "queue_worker_stale" | "realtime_down" | "table_bloat" | "partitions" | "tls_expiry" | "pos_sync_signature" | "sms_failures" | null;
+                kind?: "failed_jobs_spike" | "queue_backlog" | "pos_device_offline" | "fiscal_failures" | "settlement_failures" | "backup_stale" | "scheduler_stale" | "db_connections" | "db_long_transaction" | "db_lock_waits" | "wal_archive" | "pitr_backup_stale" | "restore_drill_stale" | "disk_usage" | "redis_memory" | "queue_worker_stale" | "realtime_down" | "table_bloat" | "partitions" | "tls_expiry" | "pos_sync_signature" | "sms_failures" | "owner_reports" | null;
                 severity?: "critical" | "warning" | "info" | null;
                 store_id?: number | null;
                 per_page?: number | null;
@@ -39804,6 +39935,51 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "report.accountingExport": {
+        parameters: {
+            query?: {
+                /** @description Birinchi biznes kun (YYYY-MM-DD). */
+                from?: string;
+                /** @description Oxirgi biznes kun (YYYY-MM-DD), ko'pi bilan 93 kun. */
+                to?: string;
+                /** @description Filial. */
+                branch_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Excel fayl (xlsx) */
+            200: {
+                headers: {
+                    /** @example attachment; filename=.xlsx */
+                    "Content-Disposition": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description An error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Error overview.
+                         * @example Faylni tayyorlab bo'lmadi.
+                         */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "channelRevenue.show": {
         parameters: {
             query?: {
@@ -39881,6 +40057,315 @@ export interface operations {
             };
         };
     };
+    "dailyReportSettings.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            enabled: boolean;
+                            send_time: string;
+                            recipients: string;
+                            branch_ids: number[] | null;
+                            per_branch: boolean;
+                            timezone: string;
+                            next_due_at: string | null;
+                            send_times: string[];
+                            store_chat_linked: boolean;
+                            owners_with_telegram: number;
+                            paused: string | null;
+                            last_error: string | null;
+                            last_run: {
+                                business_date: string;
+                                status: string;
+                                due_at: string | null;
+                                sent_at: string | null;
+                                error: string | null;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "dailyReportSettings.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    /** @enum {string} */
+                    send_time: "20:00" | "20:30" | "21:00" | "21:30" | "22:00" | "22:30" | "23:00" | "23:30" | "00:00" | "00:30" | "01:00" | "01:30" | "02:00" | "02:30" | "03:00" | "03:30" | "04:00" | "04:30" | "05:00" | "05:30" | "06:00" | "06:30" | "07:00" | "07:30" | "08:00" | "08:30" | "09:00" | "09:30" | "10:00" | "10:30" | "11:00";
+                    /** @enum {string} */
+                    recipients: "owners" | "store_chat";
+                    branch_ids?: number[] | null;
+                    per_branch?: boolean | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            enabled: boolean;
+                            send_time: string;
+                            recipients: string;
+                            branch_ids: number[] | null;
+                            per_branch: boolean;
+                            timezone: string;
+                            next_due_at: string | null;
+                            send_times: string[];
+                            store_chat_linked: boolean;
+                            owners_with_telegram: number;
+                            paused: string | null;
+                            last_error: string | null;
+                            last_run: {
+                                business_date: string;
+                                status: string;
+                                due_at: string | null;
+                                sent_at: string | null;
+                                error: string | null;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "dailyReportSettings.test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    date?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            queued: boolean;
+                            business_date: string;
+                            chats: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Do'konga hisobot yuborilmaydi (`paused`), yuboradigan chat yo'q (`no_chat`) yoki bot sozlanmagan (`telegram_not_configured`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "report.day": {
+        parameters: {
+            query?: {
+                /** @description Biznes kun (YYYY-MM-DD); standart: bugungi. */
+                date?: string;
+                /** @description Filial. */
+                branch_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            business_date: string;
+                            timezone: string;
+                            generated_at: string;
+                            basis: string;
+                            final: boolean;
+                            store: {
+                                id: number;
+                                name: string;
+                            };
+                            sales: {
+                                bills: number;
+                                received: string;
+                                refunded: string;
+                                net: string;
+                                bills_total: string;
+                                subtotal: string;
+                                discount: string;
+                                room_fee: string;
+                                min_spend_topup: string;
+                                service_charge: string;
+                                place_fee: string;
+                                packaging: string;
+                                average_bill: string;
+                            };
+                            by_tender: {
+                                tender: string;
+                                count: number;
+                                amount: string;
+                            }[];
+                            by_waiter: {
+                                waiter_id: number | null;
+                                name: string | null;
+                                orders: number;
+                                bills: number;
+                                amount: string;
+                                service_charge: string;
+                            }[];
+                            discounts: {
+                                count: number;
+                                amount: string;
+                                offline: {
+                                    count: number;
+                                    amount: string;
+                                };
+                            };
+                            voids: {
+                                count: number;
+                                amount: string;
+                            };
+                            refunds: {
+                                count: number;
+                                amount: string;
+                                by_method: {
+                                    method: string;
+                                    count: number;
+                                    amount: string;
+                                }[];
+                            };
+                            cash: {
+                                purchases: string;
+                                cash_out: string;
+                                wages: string;
+                                total: string;
+                                by_category: {
+                                    type: string;
+                                    category: string | null;
+                                    amount: string;
+                                }[];
+                            };
+                            batch_writeoffs: {
+                                count: number;
+                                items: {
+                                    product_id: number;
+                                    product_name: string | null;
+                                    unit: string;
+                                    reason: string;
+                                    reason_label: string;
+                                    quantity: number;
+                                }[];
+                            };
+                            shifts: {
+                                uuid: string;
+                                branch_id: number;
+                                branch_name: string | null;
+                                device_name: string | null;
+                                z_number: number | null;
+                                status: string;
+                                opened_by: string | null;
+                                opened_at: string | null;
+                                closed_at: string | null;
+                                bills: number;
+                                received: string;
+                                refunded: string;
+                                net: string;
+                            }[];
+                            branches: {
+                                branch_id: number;
+                                name: string;
+                                bills: number;
+                                received: string;
+                                refunded: string;
+                                net: string;
+                                open_shifts: number;
+                                online_orders: number;
+                                online_revenue: string;
+                            }[];
+                            online: {
+                                orders: number;
+                                revenue: string;
+                            };
+                            grand_total: string;
+                            unassigned_payments: {
+                                count: number;
+                                amount: string;
+                            };
+                            top_products: {
+                                name: string;
+                                quantity: number;
+                                revenue: string;
+                                orders: number;
+                            }[];
+                            compare: {
+                                previous_day: {
+                                    date: string;
+                                    received: string;
+                                    percent: number | null;
+                                };
+                                previous_week: {
+                                    date: string;
+                                    received: string;
+                                    percent: number | null;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "report.export": {
         parameters: {
             query?: {
@@ -39924,6 +40409,65 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+        };
+    };
+    "report.hourly": {
+        parameters: {
+            query?: {
+                /** @description Birinchi biznes kun (YYYY-MM-DD). */
+                from?: string;
+                /** @description Oxirgi biznes kun (YYYY-MM-DD), ko'pi bilan 93 kun. */
+                to?: string;
+                /** @description Filial. */
+                branch_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            period: {
+                                from: string;
+                                to: string;
+                                days: number;
+                                timezone: string;
+                                basis: string;
+                            };
+                            branch_id: number | null;
+                            hours: {
+                                hour: number;
+                                payments: number;
+                                bills: number;
+                                revenue: string;
+                                online_orders: number;
+                                online_revenue: string;
+                                average_per_day: string;
+                            }[];
+                            peak: {
+                                hour: number;
+                                revenue: string;
+                                payments: number;
+                            } | null;
+                            totals: {
+                                received: string;
+                                refunded: string;
+                                bills: number;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
         };
     };
     "prepTimeReport.show": {

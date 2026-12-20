@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'flags7.dart';
+import 'flags6.dart';
 
 part 'offline8.g.dart';
 
@@ -26,7 +26,7 @@ class Offline8 {
   final String? createdAt;
   @JsonKey(name: 'synced_at')
   final String? syncedAt;
-  final List<Flags7> flags;
+  final List<Flags6> flags;
 
   Map<String, Object?> toJson() => _$Offline8ToJson(this);
 }

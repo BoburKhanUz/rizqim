@@ -4,43 +4,33 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'rows4.dart';
+import 'packages2.dart';
+import 'extras3.dart';
+import 'halls6.dart';
+import 'settings6.dart';
+import 'event_types2.dart';
 
 part 'data233.g.dart';
 
 @JsonSerializable()
 class Data233 {
   const Data233({
-    required this.daysBefore,
-    required this.rulePercent,
-    required this.paid,
-    required this.computedRetained,
-    required this.retained,
-    required this.refund,
-    required this.overridden,
-    required this.cashRefund,
-    required this.transferRefund,
-    required this.rows,
+    required this.packages,
+    required this.extras,
+    required this.halls,
+    required this.settings,
+    required this.eventTypes,
   });
 
   factory Data233.fromJson(Map<String, Object?> json) =>
       _$Data233FromJson(json);
 
-  @JsonKey(name: 'days_before')
-  final int daysBefore;
-  @JsonKey(name: 'rule_percent')
-  final String rulePercent;
-  final String paid;
-  @JsonKey(name: 'computed_retained')
-  final String computedRetained;
-  final String retained;
-  final String refund;
-  final bool overridden;
-  @JsonKey(name: 'cash_refund')
-  final String cashRefund;
-  @JsonKey(name: 'transfer_refund')
-  final String transferRefund;
-  final List<Rows4> rows;
+  final List<Packages2> packages;
+  final List<Extras3> extras;
+  final List<Halls6> halls;
+  final Settings6 settings;
+  @JsonKey(name: 'event_types')
+  final List<EventTypes2> eventTypes;
 
   Map<String, Object?> toJson() => _$Data233ToJson(this);
 }

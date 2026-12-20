@@ -4,38 +4,41 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch19.dart';
-import 'store3.dart';
-import 'device12.dart';
-import 'modules2.dart';
-import 'cart.dart';
-
 part 'data299.g.dart';
 
 @JsonSerializable()
 class Data299 {
   const Data299({
-    required this.branch,
-    required this.store,
-    required this.device,
-    required this.tillUuid,
-    required this.modules,
-    required this.serverTime,
-    required this.cart,
+    required this.uuid,
+    required this.name,
+    required this.phone,
+    required this.code,
+    required this.dailyLimit,
+    required this.mealsPerDay,
+    required this.isActive,
+    required this.note,
+    required this.createdAt,
+    required this.updatedAt,
   });
 
   factory Data299.fromJson(Map<String, Object?> json) =>
       _$Data299FromJson(json);
 
-  final Branch19 branch;
-  final Store3? store;
-  final Device12 device;
-  @JsonKey(name: 'till_uuid')
-  final String? tillUuid;
-  final Modules2 modules;
-  @JsonKey(name: 'server_time')
-  final String serverTime;
-  final Cart? cart;
+  final String uuid;
+  final String name;
+  final String? phone;
+  final String code;
+  @JsonKey(name: 'daily_limit')
+  final String? dailyLimit;
+  @JsonKey(name: 'meals_per_day')
+  final int? mealsPerDay;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  final String? note;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data299ToJson(this);
 }

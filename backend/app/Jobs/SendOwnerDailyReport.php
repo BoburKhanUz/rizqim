@@ -1,0 +1,306 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Domain\Pos\Reports\OwnerDailyReports;
+use App\Models\OwnerReportRun;
+use App\Models\OwnerReportSetting;
+use App\Models\Store;
+use App\Services\Telegram\TelegramBotApi;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * Wave H (docs/H_DESIGN.md 3): one store's nightly report (or its one correction, or a test send), built by the worker
+ * of the `reports` queue when it sends — never by the dispatcher, never on the till's path — and sent as plain
+ * Telegram messages to the store's recipients (OwnerDailyReports::chats).
+ *
+ * The outcome is written to owner_report_runs:
+ * - a `pending` run only is sent (a job delivered twice sends nothing the second time), by one worker at a time (a
+ *   cache lock per run: the dispatcher queues a run again when it stayed `pending` for long);
+ * - Telegram's rate limit and Telegram/network outages are tried again (5 times, with backoff);
+ * - every message that went out is written to the run at once (`totals.delivered`) and never sent again, whoever
+ *   runs the run next (the queue's next attempt, the queue after a killed worker, the dispatcher's re-queue);
+ * - a chat Telegram refuses is not tried again: `failed` when nobody got the report, and the settings' last_error
+ *   says why — `chat_unreachable` (a blocked bot, a deleted group: the owner's to mend) or `telegram_failed` (a bad
+ *   token, a message Telegram does not take: ours). The report is never switched off by itself;
+ * - an unexpected exception or a timeout ends the job at once ($maxExceptions, $failOnTimeout) in failed():
+ *   `unknown` — the report may have arrived, so it is NOT sent again;
+ * - nothing to send: `skipped_empty`, `skipped_no_chat`, `skipped_paused`.
+ *
+ * Nothing here can fail or slow a sale: a report's error ends in its run row and the log.
+ */
+class SendOwnerDailyReport extends SendTelegramRequest
+{
+    public const DAILY = 'daily';
+
+    public const CORRECTION = 'correction';
+
+    public const TEST = 'test';
+
+    /** Releases only (Telegram's rate limit, an outage, a failed read): an exception is never tried again */
+    public int $tries = 5;
+
+    /** The first unexpected exception goes to failed(): what was sent before it is unknown to nobody, the rest is */
+    public int $maxExceptions = 1;
+
+    public int $timeout = 120;
+
+    /** A timeout goes to failed() too, instead of another attempt */
+    public bool $failOnTimeout = true;
+
+    /** Telegram's 400 answers that are about the chat, like a 403: the owner links the chat again */
+    private const CHAT_ERRORS = ['chat not found', 'group chat was upgraded', 'have no rights to send', 'peer_id_invalid'];
+
+    /**
+     * @param  string  $kind  DAILY, CORRECTION or TEST
+     * @param  int|null  $runId  the owner_report_runs row (none for a test send)
+     */
+    public function __construct(
+        public string $kind,
+        public int $storeId,
+        public string $businessDate,
+        public ?int $runId = null,
+    ) {
+        parent::__construct('sendMessage', []);
+
+        $this->onQueue((string) config('orders.reports.queue', 'reports'));
+    }
+
+    public function handle(TelegramBotApi $telegram): void
+    {
+        // One worker at a time per run: a run queued a second time (OwnerDailyReports::requeueStale) waits for nobody
+        // and sends nothing while the first job is at it; a lock left by a killed worker ends by itself
+        $lock = $this->runId !== null ? Cache::lock("owner-report-run:{$this->kind}:{$this->runId}", $this->timeout + 30) : null;
+        if ($lock !== null && !$lock->get()) {
+            return;
+        }
+
+        try {
+            $this->deliver($telegram);
+        } finally {
+            $lock?->release();
+        }
+    }
+
+    private function deliver(TelegramBotApi $telegram): void
+    {
+        $run = $this->run();
+        if ($this->kind !== self::TEST && !$this->due($run)) {
+            return;
+        }
+
+        $reports = app(OwnerDailyReports::class);
+        $store = Store::find($this->storeId);
+        // A test send too: a store that gets no report gets none by asking for a test
+        if ($store === null || $reports->pausedReason($store) !== null) {
+            $this->finish($run, OwnerReportRun::SKIPPED_PAUSED, $store === null ? 'store_missing' : $reports->pausedReason($store));
+            return;
+        }
+        $setting = $reports->settings($store);
+        if ($this->kind !== self::TEST && !$setting->enabled) {
+            $this->finish($run, OwnerReportRun::SKIPPED_PAUSED, 'disabled');
+            return;
+        }
+        if (!$telegram->isConfigured()) {
+            Log::warning('Owner daily report dropped: the bot token is not configured', ['store_id' => $this->storeId]);
+            $this->finish($run, OwnerReportRun::FAILED, 'telegram_not_configured');
+            return;
+        }
+        $chats = $reports->chats($store, $setting);
+        if ($chats === []) {
+            $this->finish($run, OwnerReportRun::SKIPPED_NO_CHAT, 'no_chat', $setting, 'no_chat');
+            return;
+        }
+
+        try {
+            if ($this->kind === self::CORRECTION) {
+                $composed = $reports->composeCorrection($store, $setting, $this->businessDate, $run !== null ? ($run->totals ?? []) : []);
+                $messages = $composed['message'] !== null ? [$composed['message']] : [];
+            } else {
+                $composed = $reports->compose($store, $setting, $this->businessDate, $this->kind === self::TEST);
+                if ($composed['skip'] !== null) {
+                    $this->finish($run, $composed['skip'], null, null, null, $composed['totals']);
+                    return;
+                }
+                $messages = $composed['messages'];
+            }
+        } catch (Throwable $e) {
+            // Nothing was sent yet: a failed read (a statement timeout, a database hiccup) is tried again
+            Log::warning('Owner daily report could not be built', ['store_id' => $this->storeId, 'date' => $this->businessDate, 'error' => mb_substr($e->getMessage(), 0, 300)]);
+            if ($this->canRetry()) {
+                $this->release($this->backoff()[$this->attempts() - 1] ?? 300);
+                return;
+            }
+            $this->finish($run, OwnerReportRun::FAILED, 'build_failed');
+            return;
+        }
+
+        $delivered = $this->kind === self::TEST ? [] : array_values(array_filter((array) ($run?->totals['delivered'][$this->kind] ?? []), 'is_string'));
+        $refused = null;
+        $problem = null;
+        foreach ($chats as $chat) {
+            foreach ($messages as $index => $text) {
+                $key = substr(hash('sha256', $chat . '|' . $index), 0, 16);
+                if (in_array($key, $delivered, true)) {
+                    continue;
+                }
+                $retryAfter = null;
+                try {
+                    $response = $telegram->call('sendMessage', ['chat_id' => $chat, 'text' => $text]);
+                    $failure = $response->successful() ? null : $response->body();
+                    $chatError = $response->status() === 403
+                        || ($response->status() === 400 && \Illuminate\Support\Str::contains(mb_strtolower((string) $response->json('description')), self::CHAT_ERRORS));
+                    $retryable = !$response->successful() && $telegram->isRetryable($response);
+                    $retryAfter = $retryable ? $telegram->retryAfter($response) : null;
+                } catch (ConnectionException $e) {
+                    $failure = $telegram->redact($e->getMessage());
+                    $retryable = true;
+                    $chatError = false;
+                }
+
+                if ($failure === null) {
+                    // Kept at once: whatever happens to this attempt next, this chat has this message
+                    $delivered[] = $key;
+                    $this->remember($run, $delivered);
+                    continue;
+                }
+                if ($retryable) {
+                    if ($this->canRetry()) {
+                        $this->release($retryAfter ?? $this->backoff()[$this->attempts() - 1] ?? 300);
+                        return;
+                    }
+                    Log::warning('Owner daily report failed', ['store_id' => $this->storeId, 'attempts' => $this->attempts(), 'error' => mb_substr($failure, 0, 300)]);
+                    $this->close($run, $setting, $composed['totals'], $delivered, 'telegram_failed', mb_substr($failure, 0, 300));
+                    return;
+                }
+                // Refused: this chat is not tried again; the next one still is. A blocked bot or a chat that is gone
+                // (403, 400 "chat not found") is the owner's to mend; any other 400/401 is not about their chat
+                $refused = mb_substr($failure, 0, 300);
+                $problem = $chatError && $problem !== 'telegram_failed' ? 'chat_unreachable' : 'telegram_failed';
+                Log::warning('Owner daily report refused by Telegram', ['store_id' => $this->storeId, 'error' => $refused]);
+                break;
+            }
+        }
+
+        $this->close($run, $setting, $composed['totals'], $delivered, $problem, $refused, $messages === []);
+    }
+
+    /**
+     * The worker gave up after an unexpected exception or a timeout: whether the report arrived is unknown, so it is
+     * not sent again (the owner can ask for it from the panel).
+     */
+    public function failed(?Throwable $e): void
+    {
+        try {
+            $run = $this->run();
+            if ($run === null) {
+                return;
+            }
+            if ($this->kind === self::CORRECTION) {
+                $run->forceFill(['corrected_at' => now()])->save();
+            } elseif ($run->status === OwnerReportRun::PENDING) {
+                $run->forceFill(['status' => OwnerReportRun::UNKNOWN, 'error' => mb_substr(app(TelegramBotApi::class)->redact((string) $e?->getMessage()), 0, 300) ?: 'worker_lost'])->save();
+            }
+        } catch (Throwable $inner) {
+            Log::error("Failed to record the owner daily report outcome: {$inner->getMessage()}");
+        }
+    }
+
+    /** The run row, read with its store named (the worker has no tenant binding). */
+    private function run(): ?OwnerReportRun
+    {
+        return $this->runId === null ? null : OwnerReportRun::where('store_id', $this->storeId)->whereKey($this->runId)->first();
+    }
+
+    /** A daily report is sent for a `pending` run only; a correction once, for a sent run. */
+    private function due(?OwnerReportRun $run): bool
+    {
+        if ($run === null) {
+            return false;
+        }
+
+        return $this->kind === self::CORRECTION
+            ? $run->status === OwnerReportRun::SENT && $run->corrected_at === null
+            : $run->status === OwnerReportRun::PENDING;
+    }
+
+    private function canRetry(): bool
+    {
+        // The sync driver (tests, local) cannot retry later; a test send is never sent a second time
+        return $this->kind !== self::TEST && $this->job && !$this->job instanceof \Illuminate\Queue\Jobs\SyncJob && $this->attempts() < $this->tries;
+    }
+
+    /**
+     * Keeps which messages went out, so a later attempt does not send them again.
+     *
+     * @param  list<string>  $delivered
+     */
+    private function remember(?OwnerReportRun $run, array $delivered): void
+    {
+        if ($run !== null && $this->kind !== self::TEST) {
+            $totals = $run->totals ?? [];
+            $totals['delivered'][$this->kind] = $delivered;
+            $run->forceFill(['totals' => $totals])->save();
+        }
+    }
+
+    /**
+     * The end of a send: what went out decides the run's state.
+     *
+     * @param  array<string, mixed>  $totals
+     * @param  list<string>  $delivered
+     */
+    private function close(?OwnerReportRun $run, OwnerReportSetting $setting, array $totals, array $delivered, ?string $problem, ?string $error, bool $nothingToSend = false): void
+    {
+        if ($setting->exists && $this->kind !== self::CORRECTION) {
+            // Cleared by the first report that reaches everybody
+            $setting->forceFill(['last_error' => $problem ?? ($delivered !== [] ? null : $setting->last_error)])->save();
+        }
+        if ($run === null) {
+            return;
+        }
+
+        $kept = ['delivered' => [$this->kind => $delivered] + (array) ($run->totals['delivered'] ?? [])];
+        if ($this->kind === self::CORRECTION) {
+            // Looked at once, whatever came of it: later changes are seen in the panel only
+            $run->forceFill(['corrected_at' => now(), 'totals' => ['corrected' => $nothingToSend ? null : $totals] + $kept + ($run->totals ?? [])])->save();
+
+            return;
+        }
+
+        $sent = $delivered !== [];
+        $run->forceFill([
+            'status' => $sent ? OwnerReportRun::SENT : OwnerReportRun::FAILED,
+            'sent_at' => $sent ? now() : null,
+            'totals' => $kept + $totals,
+            'error' => $error,
+            'correction_due_at' => $sent && ($store = Store::find($this->storeId)) !== null
+                ? app(OwnerDailyReports::class)->correctionDueAt($store, $this->businessDate, now())
+                : null,
+        ])->save();
+    }
+
+    /**
+     * A run that ends without a send.
+     *
+     * @param  array<string, mixed>|null  $totals
+     */
+    private function finish(?OwnerReportRun $run, string $status, ?string $error, ?OwnerReportSetting $setting = null, ?string $problem = null, ?array $totals = null): void
+    {
+        if ($setting !== null && $setting->exists && $problem !== null) {
+            $setting->forceFill(['last_error' => $problem])->save();
+        }
+        if ($run === null) {
+            return;
+        }
+        if ($this->kind === self::CORRECTION) {
+            $run->forceFill(['corrected_at' => now()])->save();
+
+            return;
+        }
+        $run->forceFill(['status' => $status, 'error' => $error] + ($totals !== null ? ['totals' => $totals] : []))->save();
+    }
+}

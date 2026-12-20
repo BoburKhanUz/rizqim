@@ -177,6 +177,7 @@ class StorePresenter
             'plan' => $this->plans->card($store),
             'devices' => $this->devices($store, $now),
             'fiscal' => $this->fiscalState($store, $now),
+            'daily_report' => $this->dailyReport($store),
             'finance' => $this->finance($store, $member),
             'orders' => $this->orders($store),
             'complaints' => $this->complaints($store),
@@ -425,6 +426,29 @@ class StorePresenter
                     'total' => Money::of($receipt->total)->toString(),
                     'created_at' => $this->iso($receipt->created_at),
                 ])->values()->all(),
+        ];
+    }
+
+    /**
+     * Wave H B2: the store's nightly owner report: whether it is on, when it is next due and how the latest run ended
+     * (no figures, no chat: status and times only).
+     *
+     * @return array{enabled: bool, next_due_at: string|null, last: array{business_date: string, status: string, due_at: string|null, sent_at: string|null}|null}
+     */
+    private function dailyReport(Store $store): array
+    {
+        $setting = \App\Models\OwnerReportSetting::query()->where('store_id', $store->id)->first();
+        $run = \App\Models\OwnerReportRun::query()->where('store_id', $store->id)->orderByDesc('business_date')->first();
+
+        return [
+            'enabled' => $setting !== null && (bool) $setting->enabled,
+            'next_due_at' => $this->iso($setting?->next_due_at),
+            'last' => $run === null ? null : [
+                'business_date' => $run->business_date->format('Y-m-d'),
+                'status' => (string) $run->status,
+                'due_at' => $this->iso($run->due_at),
+                'sent_at' => $this->iso($run->sent_at),
+            ],
         ];
     }
 

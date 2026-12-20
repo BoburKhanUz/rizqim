@@ -7,29 +7,25 @@ part of 'data233.dart';
 // **************************************************************************
 
 Data233 _$Data233FromJson(Map<String, dynamic> json) => Data233(
-  daysBefore: (json['days_before'] as num).toInt(),
-  rulePercent: json['rule_percent'] as String,
-  paid: json['paid'] as String,
-  computedRetained: json['computed_retained'] as String,
-  retained: json['retained'] as String,
-  refund: json['refund'] as String,
-  overridden: json['overridden'] as bool,
-  cashRefund: json['cash_refund'] as String,
-  transferRefund: json['transfer_refund'] as String,
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows4.fromJson(e as Map<String, dynamic>))
+  packages: (json['packages'] as List<dynamic>)
+      .map((e) => Packages2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  extras: (json['extras'] as List<dynamic>)
+      .map((e) => Extras3.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  halls: (json['halls'] as List<dynamic>)
+      .map((e) => Halls6.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  settings: Settings6.fromJson(json['settings'] as Map<String, dynamic>),
+  eventTypes: (json['event_types'] as List<dynamic>)
+      .map((e) => EventTypes2.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data233ToJson(Data233 instance) => <String, dynamic>{
-  'days_before': instance.daysBefore,
-  'rule_percent': instance.rulePercent,
-  'paid': instance.paid,
-  'computed_retained': instance.computedRetained,
-  'retained': instance.retained,
-  'refund': instance.refund,
-  'overridden': instance.overridden,
-  'cash_refund': instance.cashRefund,
-  'transfer_refund': instance.transferRefund,
-  'rows': instance.rows,
+  'packages': instance.packages,
+  'extras': instance.extras,
+  'halls': instance.halls,
+  'settings': instance.settings,
+  'event_types': instance.eventTypes,
 };

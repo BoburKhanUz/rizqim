@@ -4,11 +4,11 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'halls9.dart';
-import 'quote4.dart';
-import 'lines19.dart';
-import 'payments7.dart';
-import 'warnings15.dart';
+import 'halls8.dart';
+import 'quote3.dart';
+import 'lines18.dart';
+import 'payments6.dart';
+import 'warnings12.dart';
 
 part 'data237.g.dart';
 
@@ -93,7 +93,7 @@ class Data237 {
   final String endsAt;
   @JsonKey(name: 'hall_ids')
   final List<int> hallIds;
-  final List<Halls9> halls;
+  final List<Halls8> halls;
   @JsonKey(name: 'event_type')
   final String eventType;
   @JsonKey(name: 'event_type_label')
@@ -141,7 +141,7 @@ class Data237 {
   final String extrasTotal;
   @JsonKey(name: 'orders_total')
   final String ordersTotal;
-  final Quote4? quote;
+  final Quote3? quote;
   @JsonKey(name: 'frozen_at')
   final String? frozenAt;
   final String? note;
@@ -165,9 +165,9 @@ class Data237 {
   final String? createdAt;
   @JsonKey(name: 'updated_at')
   final String? updatedAt;
-  final List<Lines19> lines;
-  final List<Payments7> payments;
-  final List<Warnings15> warnings;
+  final List<Lines18> lines;
+  final List<Payments6> payments;
+  final List<Warnings12> warnings;
 
   Map<String, Object?> toJson() => _$Data237ToJson(this);
 }

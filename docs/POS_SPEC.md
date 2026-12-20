@@ -455,6 +455,21 @@ qolgan so'rovni ham o'zi chiqaradi (review C6).
   sotilgan porsiya.
 - Mavjud ega analitikasi (`GET /owner/analytics`) kanal bo'yicha (`by_channel`) POS'ni ham ko'rsatadi.
 
+**Kunlik hisobot (H to'lqini, [H_DESIGN.md](H_DESIGN.md)).** Egaga har kuni 23:30 da (do'kon vaqti; panelda o'zgaradi, standart
+hamma do'konda yoqiq) Telegram'ga keladi; xuddi shu raqamlar `GET /owner/reports/day` da. **Asos — smenalar yig'indisi**: yopilgan
+smena — Z, ochiq smena — X (hisobotda "Smena hali ochiq ... raqamlar yakuniy emas"), shuning uchun "Tushum" (`received`) kunning Z
+hisobotlari bilan tiyingacha teng; buyurtma kuni emas (eski ega analitikasi buyurtma kuni bo'yicha — ikkisi bir kunda har xil
+raqam berishi mumkin, ekranda asos yoziladi). "Tushum" — olingan pul (qaytarishgacha); qaytarish alohida qatorda, `net` — undan
+keyin. Onlayn (RIZQIM) buyurtmalar alohida: "Jami (kassa + onlayn)". Smenaga tushmagan to'lovlar "Smenaga tushmagan to'lovlar:
+... (menejer tekshirsin)" qatorida chiqadi va tushumga kirmaydi.
+
+**Kech kelgan internetsiz to'lovlar.** Internetsiz olingan to'lov hisobot yuborilgandan keyin serverga kelishi mumkin. Hisobot
+yuborilganda saqlangan jami (`totals`) keyingi biznes kunning 60-daqiqasida qayta o'qiladi va, farq bo'lsa, **bitta** tuzatish
+xabari ketadi: "Tuzatish: 20.12 hisoboti yuborilgandan keyin N ta chek qo'shildi: tushum A → B" (qaytarish bo'lsa "sof tushum").
+Tuzatish faqat hisobot yuborilgan filiallarni solishtiradi; bir hisobotga bitta tuzatish. Soatlik kesimda internetsiz to'lov
+o'zi olingan soatda turadi. Buxgalterga — `GET /owner/reports/accounting-export` (xlsx; qo'llanma:
+[kunlik-hisobot.md](guides/kunlik-hisobot.md)).
+
 ### 2.14. Buyurtma raqami va chaqiruv (P6-13)
 
 Tez kassa formatlari (osh markazi, lag'monxona, kafe, fast food, qahvaxona...) uchun: mijoz talon oladi, buyurtma

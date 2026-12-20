@@ -7,11 +7,11 @@ part of 'data259.dart';
 // **************************************************************************
 
 Data259 _$Data259FromJson(Map<String, dynamic> json) => Data259(
-  qrs: (json['qrs'] as List<dynamic>)
-      .map((e) => Qrs.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  requestId: json['request_id'] as String,
+  claimed: json['claimed'] as bool,
 );
 
 Map<String, dynamic> _$Data259ToJson(Data259 instance) => <String, dynamic>{
-  'qrs': instance.qrs,
+  'request_id': instance.requestId,
+  'claimed': instance.claimed,
 };

@@ -26,6 +26,7 @@ class SendOrderReport extends SendTelegramRequest
         public ?string $endDate,
         int|string $chatId,
         public CarbonImmutable $asOf,
+        public bool $withCustomer = false,
     ) {
         parent::__construct('sendDocument', ['chat_id' => $chatId]);
 
@@ -35,7 +36,7 @@ class SendOrderReport extends SendTelegramRequest
     protected function send(TelegramBotApi $telegram): Response
     {
         $reports = app(OrderReportService::class);
-        $report = $reports->build($this->storeId, $this->branchId, $this->timeframe, $this->startDate, $this->endDate, $this->asOf);
+        $report = $reports->build($this->storeId, $this->branchId, $this->timeframe, $this->startDate, $this->endDate, $this->asOf, $this->withCustomer);
 
         // The CSV stream is read as the request is sent; PHP closes it (and drops its temporary file) once the request
         // no longer holds it

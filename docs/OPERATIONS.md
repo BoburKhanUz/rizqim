@@ -1852,3 +1852,53 @@ qolishi va keyin avtomatik o'chirilishi mumkin".
 
 **Muddat bo'yicha.** Batafsil yozuvlar baribir 3 oydan keyin o'zi o'chadi (20-bo'lim, `ANALYTICS_EVENTS_MONTHS`).
 
+
+## 33. Egalarning kechki Telegram hisoboti (H to'lqini)
+
+Dizayn: [H_DESIGN.md](H_DESIGN.md). Har do'konning egalariga (standart) har kuni 23:30 da (do'kon vaqti) kunlik hisobot boradi.
+Hisobot kassa yo'lidan tashqarida quriladi va yuboriladi: u yiqilsa ham sotuv, smena yopish va chek ishlayveradi — xato faqat
+`owner_report_runs` qatorida va logda qoladi.
+
+**`reports` navbati ishchisi.** Hisobotni `reports` navbati ishchisi yuboradi — `docker compose` dagi `queue-reports` xizmati
+(`--queue=reports`, vazifa vaqt chegarasi 120 s). U ishlamasa hisobotlar to'planadi (`/health` da `reports_backlog`), eski
+CSV hisobotlar ham shu navbatda. Yangi xizmat kerak emas; faqat `queue-reports` ishlab turishi shart.
+
+**Buyruqlar** (ikkalasi `scheduler` da, qo'lda ishga tushirish xavfsiz — takror yuborilmaydi):
+- `php artisan reports:dispatch-daily` — har daqiqa: vaqti kelgan (`next_due_at <= now`) do'konlarga `owner_report_runs` qatorini
+  ochadi (noyob `(store_id, business_date)`: bir kunga bitta) va `SendOwnerDailyReport` ni `reports` navbatiga, sekundiga
+  `rate_per_second` tezlikda qo'yadi. Shuningdek: 2 kundan oshib o'tib ketgan kunni `missed` qiladi; `pending` bo'lib 30 daqiqadan
+  ortiq turib qolgan qatorni (navbat yo'qotgan) qayta navbatga qo'yadi (ketib bo'lgan xabar qayta yuborilmaydi); ertangi
+  kuni (`correction_after_minutes`) yuborilgan hisobotga kech kelgan cheklar uchun bitta tuzatish xabarini qo'yadi (`correction_due_at`).
+- `php artisan reports:ensure-settings` — soatda bir: sozlamasi yo'q faol do'konlarga standart sozlama ochadi (yoqiq, 23:30,
+  `owners`).
+- Eski qatorlar (`owner_report_runs`) 400 kundan keyin kunlik `model:prune` bilan o'chadi (`OwnerReportRun::KEEP_DAYS`).
+
+**`config/reports.php`** (`daily.*`):
+| Kalit | Standart | Ma'nosi |
+|---|---|---|
+| `default_send_time` | `23:30` | Sozlamasi yo'q do'kon uchun yuborish vaqti |
+| `default_recipients` | `owners` | `owners` (egalarning shaxsiy chati) yoki `store_chat` (do'kon guruhi) |
+| `rate_per_second` | 5 (`REPORTS_DAILY_RATE_PER_SECOND`) | Sekundiga nechta hisobot; Telegram ~30/s, buyurtma xabarlari bilan bo'lishiladi |
+| `batch`, `max_per_run` | 500, 5000 (`REPORTS_DAILY_MAX_PER_RUN`) | Bitta so'rovda va bitta ishga tushishda olinadigan do'konlar; qolgani keyingi daqiqada |
+| `max_late_days` | 2 | Bundan eski kun yuborilmaydi (`missed`) |
+| `requeue_pending_after_minutes` | 30 | `pending` shuncha turib qolsa qayta navbatga qo'yiladi |
+| `retry_after_error_minutes` | 10 | Dispatch xato bergan do'kon shuncha keyin qayta olinadi |
+| `correction_after_minutes` | 60 | Tuzatish xabari keyingi biznes kunning shuncha daqiqasida tekshiriladi |
+| `statement_timeout_ms` | 10000 | Hisobot o'qish so'rovlarining chegarasi |
+
+**Kesh umumiy bo'lishi shart (Redis).** Har hisobot qatori uchun ishchi `Cache::lock("owner-report-run:...")` oladi: bir qator ikki
+marta navbatga tushsa ham, bitta ishchi yuboradi. Bu faqat kesh barcha ishchilar uchun **umumiy** bo'lsa ishlaydi: productionda
+`CACHE_STORE=redis` (`.env.example` dagidek). `file` yoki `array` keshda qulf ishchilar orasida ko'rinmaydi va ikki ishchi bir
+hisobotni ikki marta yuborishi mumkin. Qulf o'lgan ishchida o'zi tugaydi (`timeout + 30` s).
+
+**Holatlar.** `owner_report_runs.status`: `pending` (navbatda), `sent`, `failed` (Telegram rad etdi: bot bloklangan, guruh o'chgan; sozlamada
+`last_error`: `chat_unreachable` — egasi qayta bog'laydi, `telegram_failed` — bizniki), `skipped_empty` / `skipped_no_chat` /
+`skipped_paused` (obunasi qulflangan yoki faol bo'lmagan do'kon va egasiz chat — hisobot ketmaydi, bu xato emas), `missed`.
+- **`unknown`** — ishchi javobni ko'rmay qoldi (vaqt tugadi, kutilmagan xato): hisobot yetib borgan bo'lishi mumkin, shuning
+  uchun **o'zi qayta yuborilmaydi**. `error` ustunida xato matni, ishchi yo'qolgan bo'lsa `worker_lost`.
+- **Qayta yuborish.** Egasi panelda (yoki API orqali) `POST /owner/reports/daily-settings/test` ni `date` bilan chaqiradi
+  (ko'pi bilan 7 kun oldin): hisobot hozir yuboriladi, `owner_report_runs` ga tegmaydi. Do'kon faol emas yoki obunasi
+  qulflangan bo'lsa 422 `paused`.
+- Monitoring: Qoidalar → «Kunlik hisobot yuborilmayapti» (`owner_reports`): soat ichida 3 tadan ko'p `failed`/`unknown`, yoki yoqiq
+  sozlamaning `next_due_at` i 15 daqiqadan ortiq kechikkan bo'lsa ogohlantiradi. Kechikish — odatda `scheduler` yoki `queue-reports`
+  to'xtagan. Boshqaruv markazi do'kon kartasida `daily_report` (oxirgi hisobot vaqti va holati).

@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'by_method7.dart';
+import 'by_method8.dart';
 import 'by_staff5.dart';
 import 'corrections14.dart';
 
@@ -28,7 +28,7 @@ class Tips13 {
   final int count;
   final String amount;
   @JsonKey(name: 'by_method')
-  final List<ByMethod7> byMethod;
+  final List<ByMethod8> byMethod;
   final String personal;
   final String pool;
   final String unassigned;

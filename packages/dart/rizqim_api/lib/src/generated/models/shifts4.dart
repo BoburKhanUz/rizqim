@@ -4,20 +4,49 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'shift3.dart';
-import 'report2.dart';
-
 part 'shifts4.g.dart';
 
 @JsonSerializable()
 class Shifts4 {
-  const Shifts4({required this.shift, required this.report});
+  const Shifts4({
+    required this.uuid,
+    required this.branchId,
+    required this.branchName,
+    required this.deviceName,
+    required this.zNumber,
+    required this.status,
+    required this.openedBy,
+    required this.openedAt,
+    required this.closedAt,
+    required this.bills,
+    required this.received,
+    required this.refunded,
+    required this.net,
+  });
 
   factory Shifts4.fromJson(Map<String, Object?> json) =>
       _$Shifts4FromJson(json);
 
-  final Shift3 shift;
-  final Report2 report;
+  final String uuid;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'branch_name')
+  final String? branchName;
+  @JsonKey(name: 'device_name')
+  final String? deviceName;
+  @JsonKey(name: 'z_number')
+  final int? zNumber;
+  final String status;
+  @JsonKey(name: 'opened_by')
+  final String? openedBy;
+  @JsonKey(name: 'opened_at')
+  final String? openedAt;
+  @JsonKey(name: 'closed_at')
+  final String? closedAt;
+  final int bills;
+  final String received;
+  final String refunded;
+  final String net;
 
   Map<String, Object?> toJson() => _$Shifts4ToJson(this);
 }

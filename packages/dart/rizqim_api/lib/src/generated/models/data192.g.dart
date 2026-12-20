@@ -8,16 +8,38 @@ part of 'data192.dart';
 
 Data192 _$Data192FromJson(Map<String, dynamic> json) => Data192(
   branchId: (json['branch_id'] as num).toInt(),
-  weekendDays: (json['weekend_days'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
+  from: json['from'] as String,
+  to: json['to'] as String,
+  timezone: json['timezone'] as String,
+  dayStartsAt: json['day_starts_at'] as String,
+  stationId: (json['station_id'] as num?)?.toInt(),
+  summary: Summary2.fromJson(json['summary'] as Map<String, dynamic>),
+  orders: Orders.fromJson(json['orders'] as Map<String, dynamic>),
+  stations: (json['stations'] as List<dynamic>)
+      .map((e) => Stations8.fromJson(e as Map<String, dynamic>))
       .toList(),
-  holidays: (json['holidays'] as List<dynamic>)
-      .map((e) => e as String)
+  products: (json['products'] as List<dynamic>)
+      .map((e) => Products7.fromJson(e as Map<String, dynamic>))
       .toList(),
+  hours: (json['hours'] as List<dynamic>)
+      .map((e) => Hours2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  expo: json['expo'] == null
+      ? null
+      : Expo.fromJson(json['expo'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data192ToJson(Data192 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
-  'weekend_days': instance.weekendDays,
-  'holidays': instance.holidays,
+  'from': instance.from,
+  'to': instance.to,
+  'timezone': instance.timezone,
+  'day_starts_at': instance.dayStartsAt,
+  'station_id': instance.stationId,
+  'summary': instance.summary,
+  'orders': instance.orders,
+  'stations': instance.stations,
+  'products': instance.products,
+  'hours': instance.hours,
+  'expo': instance.expo,
 };

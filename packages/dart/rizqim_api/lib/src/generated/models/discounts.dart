@@ -4,20 +4,24 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'offline27.dart';
+import 'offline.dart';
 
 part 'discounts.g.dart';
 
 @JsonSerializable()
 class Discounts {
-  const Discounts({required this.count, required this.amount, this.offline});
+  const Discounts({
+    required this.count,
+    required this.amount,
+    required this.offline,
+  });
 
   factory Discounts.fromJson(Map<String, Object?> json) =>
       _$DiscountsFromJson(json);
 
   final int count;
   final String amount;
-  final Offline27? offline;
+  final Offline offline;
 
   Map<String, Object?> toJson() => _$DiscountsToJson(this);
 }

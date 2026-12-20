@@ -8,15 +8,95 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
+import '../models/get_v1_owner_reports_daily_settings_response.dart';
+import '../models/get_v1_owner_reports_day_response.dart';
+import '../models/get_v1_owner_reports_hourly_response.dart';
 import '../models/get_v1_owner_reports_kitchen_times_response.dart';
 import '../models/get_v1_owner_reports_sales_response.dart';
 import '../models/get_v1_owner_reports_top_products_response.dart';
+import '../models/post_v1_owner_reports_daily_settings_test_response.dart';
+import '../models/put_v1_owner_reports_daily_settings_response.dart';
+import '../models/v1_owner_reports_daily_settings_request_body.dart';
+import '../models/v1_owner_reports_daily_settings_test_request_body.dart';
 
 part 'owner_reports_api.g.dart';
 
 @RestApi()
 abstract class OwnerReportsApi {
   factory OwnerReportsApi(Dio dio, {String? baseUrl}) = _OwnerReportsApi;
+
+  /// Accountant's workbook (Excel).
+  ///
+  /// One .xlsx for the period (`from`, `to`: business days, at most 93): "Kunlar" (the day report per branch and.
+  /// day), "Sotuv" (dishes with MXIK, with the totals block that ends in the bills' total), "Chiqimlar" (cash taken.
+  /// out of the drawers), "Qozon hosili" and "Hisobdan chiqarish" (branches with batches) and "Ma'lumot" (store,.
+  /// period, limits). Recorded in the audit log. Rate limited (`report-csv`).
+  ///
+  /// [from] - Birinchi biznes kun (YYYY-MM-DD).
+  ///
+  /// [to] - Oxirgi biznes kun (YYYY-MM-DD), ko'pi bilan 93 kun.
+  ///
+  /// [branchId] - Filial.
+  @GET('/v1/owner/reports/accounting-export')
+  Future<String> reportAccountingExport({
+    @Query('from') String? from,
+    @Query('to') String? to,
+    @Query('branch_id') int? branchId,
+  });
+
+  /// Nightly Telegram report settings.
+  ///
+  /// The store's settings (the defaults while nothing was saved: on, 23:30, `owners`). `recipients`: `owners` — each.
+  /// owner's private Telegram chat; `store_chat` — the store's group (the owners when no group is linked).
+  /// `branch_ids` null: every branch. `send_times`: the local times that can be chosen. `paused`: why no report goes.
+  /// out although it is on (`store_inactive`, `subscription_locked`, `subscription_ended`). `last_error`: `no_chat`.
+  /// (nobody to send to), `chat_unreachable` (the bot is blocked or the group is gone: link it again) or.
+  /// `telegram_failed`, until a report is delivered again. `last_run`: the latest report and its state (`pending`,.
+  /// `sent`, `failed`, `unknown`, `skipped_empty`, `skipped_no_chat`, `skipped_paused`, `missed`).
+  @GET('/v1/owner/reports/daily-settings')
+  Future<GetV1OwnerReportsDailySettingsResponse> dailyReportSettingsShow();
+
+  /// Change the nightly Telegram report settings.
+  ///
+  /// `send_time` is the store's local time, one of `send_times` (20:00–11:00, half-hour steps); the report sent at.
+  /// it is about the business day twelve hours earlier (23:30: today, 06:00: yesterday). `per_branch`: one message.
+  /// per branch instead of one for the store. Works with a locked subscription too. Audited.
+  /// (`reports.daily_settings.updated`).
+  @PUT('/v1/owner/reports/daily-settings')
+  Future<PutV1OwnerReportsDailySettingsResponse> dailyReportSettingsUpdate({
+    @Body() required V1OwnerReportsDailySettingsRequestBody body,
+  });
+
+  /// Send the nightly report now.
+  ///
+  /// Queues the report of the last business day (or of `date`, at most 7 days back) to the current recipients right.
+  /// away: a test of the settings, and the way to send a report again. It is sent even for a day without sales, and.
+  /// no report run is written or changed. 422 `paused`: the store gets no report now (it is not active, or its.
+  /// subscription is locked or ended: `paused` of the settings says which); 422 `no_chat`: nobody to send to (link.
+  /// the store's group, or an owner signs in to the bot); 422 `telegram_not_configured`. At most 6 an hour. Audited (`reports.daily_report.test_sent`).
+  @POST('/v1/owner/reports/daily-settings/test')
+  Future<PostV1OwnerReportsDailySettingsTestResponse> dailyReportSettingsTest({
+    @Body() V1OwnerReportsDailySettingsTestRequestBody? body,
+  });
+
+  /// One business day (the nightly Telegram report's figures).
+  ///
+  /// The till's day as the sum of its shifts' reports (a closed shift's Z, an open shift's X as of now: `final` is.
+  /// false then), so `sales` equals the day's Z reports to the tiyin; `basis` is `shifts`. `online`: delivered.
+  /// online orders of the day that were not paid at the till; `grand_total` = `sales.received` + `online.revenue`.
+  /// `unassigned_payments`: payments taken on a terminal that belong to no shift (not in the takings).
+  /// `compare.*.percent`: the change of `sales.received` against the day before and a week before, null when that.
+  /// day took nothing. `date` is a business day (YYYY-MM-DD, default: today's); `branch_id` narrows to a branch (a.
+  /// branch-bound manager always gets theirs). The result is kept for a minute.
+  ///
+  /// [date] - Biznes kun (YYYY-MM-DD); standart: bugungi.
+  ///
+  /// [branchId] - Filial.
+  @GET('/v1/owner/reports/day')
+  Future<GetV1OwnerReportsDayResponse> reportDay({
+    @Query('date') String? date,
+    @Query('branch_id') int? branchId,
+  });
 
   /// Download a report as CSV.
   ///
@@ -45,6 +125,27 @@ abstract class OwnerReportsApi {
     @Query('branch_id') int? branchId,
     @Query('group_by') String? groupBy,
     @Query('sort') String? sort,
+  });
+
+  /// Sales by the hour of the day.
+  ///
+  /// `from` and `to` (YYYY-MM-DD, both included, at most 93 days) are business days. `hours` has the 24 hours of the.
+  /// store's time zone in business-day order (05, 06 ... 04): the till's payments (money taken, by the hour it was.
+  /// taken, an offline payment at its real time), their bills, `revenue`, the online orders that did not pass the.
+  /// till and the revenue's `average_per_day`. The hours add up to the shifts' `received`; refunds are in `totals`.
+  /// `peak` is the busiest hour by revenue (null when the till took nothing). The result is kept for a minute.
+  /// `branch_id` narrows to a branch (a branch-bound manager always gets theirs).
+  ///
+  /// [from] - Birinchi biznes kun (YYYY-MM-DD).
+  ///
+  /// [to] - Oxirgi biznes kun (YYYY-MM-DD), ko'pi bilan 93 kun.
+  ///
+  /// [branchId] - Filial.
+  @GET('/v1/owner/reports/hourly')
+  Future<GetV1OwnerReportsHourlyResponse> reportHourly({
+    @Query('from') String? from,
+    @Query('to') String? to,
+    @Query('branch_id') int? branchId,
   });
 
   /// Kitchen prep time report (tayyorlash vaqti).

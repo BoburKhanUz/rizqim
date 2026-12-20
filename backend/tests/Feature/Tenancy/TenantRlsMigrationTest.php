@@ -20,6 +20,9 @@ class TenantRlsMigrationTest extends TestCase
 
     private const MIGRATION = 'migrations/2026_11_28_100000_enable_tenant_row_level_security.php';
 
+    /** Tables of TenantRls::TABLES whose own migration puts the policy on them (not the one tested here). */
+    private const CREATED_UNDER_THE_POLICY = ['owner_report_runs'];
+
     private function state(): array
     {
         return [
@@ -41,7 +44,10 @@ class TenantRlsMigrationTest extends TestCase
         $this->assertSame([$n, $n, true, 'search_path=pg_catalog, pg_temp', null], $this->state());
 
         $migration->down();
-        $this->assertSame([0, 0, true, 'search_path=pg_catalog, pg_temp', null], $this->state());
+        // What is left belongs to later migrations that create their table under the policy themselves (wave H:
+        // owner_report_runs, 2026_12_20_100000): this migration's down() only takes back its own list
+        $later = count(self::CREATED_UNDER_THE_POLICY);
+        $this->assertSame([$later, $later, true, 'search_path=pg_catalog, pg_temp', null], $this->state());
 
         $migration->up();
         $migration->up(); // and again: nothing to do, no error
@@ -70,7 +76,8 @@ class TenantRlsMigrationTest extends TestCase
         } catch (RuntimeException $e) {
             $this->assertStringContainsString("ilova roli {$role} da BYPASSRLS yo'q", $e->getMessage());
         }
-        $this->assertSame([0, 0], array_slice($this->state(), 0, 2), 'nothing was changed');
+        $later = count(self::CREATED_UNDER_THE_POLICY);
+        $this->assertSame([$later, $later], array_slice($this->state(), 0, 2), 'nothing was changed');
     }
 
     /**

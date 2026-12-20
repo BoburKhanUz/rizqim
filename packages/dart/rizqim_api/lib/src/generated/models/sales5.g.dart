@@ -7,33 +7,11 @@ part of 'sales5.dart';
 // **************************************************************************
 
 Sales5 _$Sales5FromJson(Map<String, dynamic> json) => Sales5(
-  bills: (json['bills'] as num).toInt(),
-  received: json['received'] as String,
-  refunded: json['refunded'] as String,
-  net: json['net'] as String,
-  billsTotal: json['bills_total'] as String,
-  subtotal: json['subtotal'] as String,
-  discount: json['discount'] as String,
-  roomFee: json['room_fee'] as String,
-  minSpendTopup: json['min_spend_topup'] as String,
-  serviceCharge: json['service_charge'] as String,
-  placeFee: json['place_fee'] as String,
-  packaging: json['packaging'] as String,
-  averageBill: json['average_bill'] as String,
+  count: (json['count'] as num).toInt(),
+  amount: json['amount'] as String,
 );
 
 Map<String, dynamic> _$Sales5ToJson(Sales5 instance) => <String, dynamic>{
-  'bills': instance.bills,
-  'received': instance.received,
-  'refunded': instance.refunded,
-  'net': instance.net,
-  'bills_total': instance.billsTotal,
-  'subtotal': instance.subtotal,
-  'discount': instance.discount,
-  'room_fee': instance.roomFee,
-  'min_spend_topup': instance.minSpendTopup,
-  'service_charge': instance.serviceCharge,
-  'place_fee': instance.placeFee,
-  'packaging': instance.packaging,
-  'average_bill': instance.averageBill,
+  'count': instance.count,
+  'amount': instance.amount,
 };

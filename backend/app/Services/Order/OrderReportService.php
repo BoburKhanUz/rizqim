@@ -31,6 +31,14 @@ class OrderReportService
     }
 
     /**
+     * Whether the chat is the user's own Telegram chat (chatIdFor falls back to the store's admin group otherwise).
+     */
+    public function isPrivateChat(User $user, int|string $chatId): bool
+    {
+        return $user->telegram_id !== null && $user->telegram_id !== '' && (string) $user->telegram_id === (string) $chatId;
+    }
+
+    /**
      * @param array $input timeframe (today|weekly|monthly|yearly|custom), start_date, end_date
      */
     public function queue(User $user, int|string $chatId, array $input): void
@@ -45,6 +53,8 @@ class OrderReportService
             $input['end_date'] ?? null,
             $chatId,
             now()->toImmutable(),
+            // Customer name and phone go only to the requester's own private chat, never to the store's group
+            $this->isPrivateChat($user, $chatId),
         );
     }
 
@@ -85,9 +95,10 @@ class OrderReportService
      * The report: the CSV, newest order first, written to a temporary stream (kept on disk past a few MB) a chunk of
      * orders at a time, so a long period never sits in memory at once; and the caption with its totals.
      *
+     * @param bool $withCustomer customer name and phone columns: only for the requester's private chat
      * @return array{csv: resource, caption: string}
      */
-    public function build(int $storeId, ?int $branchId, string $timeframe, ?string $startDate, ?string $endDate, CarbonInterface $asOf): array
+    public function build(int $storeId, ?int $branchId, string $timeframe, ?string $startDate, ?string $endDate, CarbonInterface $asOf, bool $withCustomer = false): array
     {
         $csv = fopen('php://temp/maxmemory:' . (4 * 1024 * 1024), 'w+b');
         $totals = ['delivered' => 0, 'canceled' => 0, 'revenue' => Money::zero()];
@@ -104,7 +115,7 @@ class OrderReportService
             } elseif ($status === 'canceled') {
                 $totals['canceled']++;
             }
-        });
+        }, $withCustomer);
         rewind($csv);
 
         return [
@@ -119,20 +130,21 @@ class OrderReportService
      * @param resource $file
      * @param iterable<Order> $orders
      * @param callable(Order): void $each called with every order written
+     * @param bool $withCustomer false (the default) leaves out the customer name and phone: personal data
      */
-    public function writeCsv($file, iterable $orders, callable $each): void
+    public function writeCsv($file, iterable $orders, callable $each, bool $withCustomer = false): void
     {
         fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF)); // UTF-8 BOM
 
         $categories = Category::all();
 
         // Header columns starting with base columns
-        $headers = [
-            'Buyurtma ID',
-            'Mijoz nomi',
-            'Telefon',
-            'Sana'
-        ];
+        $headers = ['Buyurtma ID'];
+        if ($withCustomer) {
+            $headers[] = 'Mijoz nomi';
+            $headers[] = 'Telefon';
+        }
+        $headers[] = 'Sana';
 
         // Dynamically add a column for each category
         foreach ($categories as $category) {
@@ -149,27 +161,21 @@ class OrderReportService
         fputcsv($file, $headers);
 
         foreach ($orders as $order) {
-            $row = [
-                "#" . $order->short_code,
-                $order->user->name ?? 'Mijoz',
-                $order->user->phone ?? '-',
-                $order->created_at->format('Y-m-d H:i')
-            ];
+            $row = ["#" . $order->short_code];
+            if ($withCustomer) {
+                $row[] = $order->user->name ?? 'Mijoz';
+                $row[] = $order->user->phone ?? '-';
+            }
+            $row[] = $order->created_at->format('Y-m-d H:i');
 
             // For each category, collect the items of the order belonging to it
             foreach ($categories as $category) {
                 $categoryItems = [];
                 foreach ($order->items as $item) {
-                    // Fetch category with name-based fallback
+                    // The product's real category; a line without one lands in no category column
                     $itemCategoryName = $item->variant?->product?->category?->name;
                     if (!$itemCategoryName) {
-                        $itemCategoryName = (stripos($item->product_name, 'cola') !== false ||
-                                             stripos($item->product_name, 'water') !== false ||
-                                             stripos($item->product_name, 'fanta') !== false ||
-                                             stripos($item->product_name, 'sprite') !== false ||
-                                             stripos($item->product_name, 'pepsi') !== false ||
-                                             stripos($item->product_name, 'suv') !== false ||
-                                             stripos($item->product_name, 'choy') !== false) ? 'Drinks' : 'Burgers';
+                        continue;
                     }
 
                     if (strtolower($itemCategoryName) === strtolower($category->name)) {
@@ -208,7 +214,7 @@ class OrderReportService
             . "💰 *Jami tushum:* " . number_format($totals['revenue']->toFloat(), 0, '.', ' ') . " UZS\n"
             . "✅ *Muvaffaqiyatli:* {$totals['delivered']} ta\n"
             . "❌ *Bekor qilingan:* {$totals['canceled']} ta\n\n"
-            . "📁 _Barcha ma'lumotlar XLSX (Excel) formatidagi jadvalda biriktirildi._";
+            . "📁 _Barcha ma'lumotlar CSV (Excel'da ochiladi) faylida biriktirildi._";
     }
 
     public function filename(string $timeframe, CarbonInterface $asOf): string

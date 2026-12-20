@@ -2,6 +2,12 @@
 
 > Holat: tahlil tugadi (10.12.2026), egasining qarori kutilmoqda. Faqat tahlil — kod o'zgartirilmagan. Yo'nalish: faqat ovqatlanish (retail emas).
 
+## 0. Egasining qarori (20.12.2026)
+
+- 7-bo'limdagi tartib qabul qilindi. Hozir 1-bosqich (C, Excel) H to'lqini ichida qilinadi; 2-bosqich (A1) pilotdan keyin boshlanadi.
+- Tannarx va ombor hamma tariflarda bo'ladi (2-savol).
+- Pilot hamma formatlarda o'tadi (4-savol). A2 qozon orqali chiqimni ham, qozonsiz retseptni ham qamrashi kerak.
+
 ## 1. Qisqa xulosa
 
 - **Tavsiya: A varianti, lekin pilotdan keyin va uch bo'lakda.** Avval "tannarx kartasi" (har taom qanchaga tushadi va qancha foyda beradi — ombor yuritmasdan), keyin ombor daftari (kirim va avtomatik chiqim), keyin kam qoldi va sanash. B (to'liq ombor) hozir qilinmaydi; C (buxgalterga Excel) arzon qo'shimcha sifatida pilot davomida qilinadi.

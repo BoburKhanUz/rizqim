@@ -21,6 +21,7 @@ Restoran xodimlari uchun oddiy tilda yozilgan qo'llanmalar (o'zbekcha, lotin). T
 | [toyxona.md](toyxona.md) | Ega, menejer, kassir | **To'yxona va banket**: zalni band qilish (taqvim, birlashtirilgan zallar), paket, qo'shimcha va zal ijarasi, to'lov shabloni va bekor qilish qoidalari, narxlarni muzlatish va shartnoma raqami, zaklad va oraliq to'lov kassada, bank o'tkazmasi panelda, eslatmalar, ishlab chiqarish varag'i, osh kalkulyatori, bozorlik ro'yxati, tadbir kuni, yakuniy hisob (bitta chek), bekor qilish va qaytarish, hisobot |
 | [dark-kitchen.md](dark-kitchen.md) | Ega, menejer, kassir, oshpaz | **Dark kitchen**: bir oshxonada bir nechta brend (qisqa kod va rang, kanal narxi va ko'rinishi), brend kassada, oshxona ekranida, stikerda va yorliqda; ingredient bo'yicha stop-list ("Tovuq tugadi"); kanal tushumi hisoboti va komissiyalar |
 | [mini-app-xodim.md](mini-app-xodim.md) | Ega, menejer, kuryer | Telegram Mini App: buyurtmalar, stop-list va qozon, xodimlar va PIN, filial ish vaqti, kuryer qadamlari |
+| [kunlik-hisobot.md](kunlik-hisobot.md) | Ega (va buxgalter) | **Kunlik hisobot Telegramga**: yoqish va o'chirish, yuborish vaqti (23:30), qayerga boradi (egalar yoki do'kon guruhi), sinov va qayta yuborish, raqamlarni o'qish (smenalar asosi, tuzatish xabari), buxgalter uchun Excel (varaqlar va cheklovlar) |
 | [boshqaruv-markazi.md](boshqaruv-markazi.md) | RIZQIM jamoasi (superadmin, operator, yordam, moliya, savdo) | Birinchi ishga tushirish (birinchi superadmin, 2FA, jamoa), kirish va 2FA, `Ctrl+K` qidiruv; Bugun, Ko'rsatkichlar, Buyurtmalar (aralashish, pul qaytarish), Ovqatxonalar (karta, ulash jarayoni, CRM), POS va obunalar, Moliya (payout, ikki kishilik qoida, tuzatish), Mijozlar va yordam (bloklash, shikoyatlar), Marketing, Monitoring, Integratsiyalar, Tizim sozlamalari, jamoa, rollar, jurnal, Excel eksport; kundalik ishlar qadamma-qadam; qaysi amal kod va sabab so'rashi; telefonlarni kim ko'rishi |
 
 ## Qaysi qo'llanmadan boshlash kerak
@@ -43,6 +44,7 @@ Restoran xodimlari uchun oddiy tilda yozilgan qo'llanmalar (o'zbekcha, lotin). T
 - **Ofitsiant**: [ofitsiant.md](ofitsiant.md). Restoran yoki kafede qo'shimcha: [restoran.md](restoran.md).
 - **Menejer (internet uzilganda)**: kassir bergan navbat faylini business.rizqim.uz da yuklash — [internet-uzilsa.md](internet-uzilsa.md), batafsil [kassa.md](kassa.md#zaxira-navbatni-faylga-saqlash-va-menejerga-berish).
 - **Hostes**: [hostes.md](hostes.md).
+- **Kunlik Telegram hisobotni sozlaydigan ega yoki Excel yuklaydigan buxgalter**: [kunlik-hisobot.md](kunlik-hisobot.md).
 - **Restoran yoki kafe egasi**: [restoran.md](restoran.md) (11-bo'lim), keyin choy puli va ish haqi — [choy-puli-va-ish-haqi.md](choy-puli-va-ish-haqi.md).
 - **Oshxona planshetini birinchi marta ulaydigan odam**: [oshxona-ekrani.md](oshxona-ekrani.md) (1-bo'lim) va [hamkor-panel.md](hamkor-panel.md) (8-bo'lim).
 - **Kuryer**: [mini-app-xodim.md](mini-app-xodim.md) (10-bo'lim).

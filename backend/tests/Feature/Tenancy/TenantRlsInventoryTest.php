@@ -80,6 +80,9 @@ class TenantRlsInventoryTest extends TestCase
         'modifier_groups' => self::PUBLIC,
         'order_ledger_reversals' => self::LATER,
         'order_refund_requests' => self::LATER,
+        // Wave H: when and to whom the nightly report goes (no amount in it); the figures a report was sent with are in
+        // owner_report_runs, which is under the policy
+        'owner_report_settings' => self::CONFIG,
         'payout_requests' => self::LATER,
         'pos_approvals' => self::WORK,
         'pos_bill_print_requests' => self::WORK,

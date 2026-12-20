@@ -17770,6 +17770,7 @@
                                 "tls_expiry",
                                 "pos_sync_signature",
                                 "sms_failures",
+                                "owner_reports",
                                 null
                             ]
                         }
@@ -77441,6 +77442,88 @@
                 }
             }
         },
+        "/v1/owner/reports/accounting-export": {
+            "get": {
+                "operationId": "report.accountingExport",
+                "description": "One .xlsx for the period (`from`, `to`: business days, at most 93): \"Kunlar\" (the day report per branch and\nday), \"Sotuv\" (dishes with MXIK, with the totals block that ends in the bills' total), \"Chiqimlar\" (cash taken\nout of the drawers), \"Qozon hosili\" and \"Hisobdan chiqarish\" (branches with batches) and \"Ma'lumot\" (store,\nperiod, limits). Recorded in the audit log. Rate limited (`report-csv`).",
+                "summary": "Accountant's workbook (Excel)",
+                "tags": [
+                    "Owner: reports"
+                ],
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Birinchi biznes kun (YYYY-MM-DD).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Oxirgi biznes kun (YYYY-MM-DD), ko'pi bilan 93 kun.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "branch_id",
+                        "in": "query",
+                        "description": "Filial.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Excel fayl (xlsx)",
+                        "content": {
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "required": true,
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "example": "attachment; filename=.xlsx"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview.",
+                                            "examples": [
+                                                "Faylni tayyorlab bo'lmadi."
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/v1/owner/reports/channel-revenue": {
             "get": {
                 "operationId": "channelRevenue.show",
@@ -77597,6 +77680,1133 @@
                 }
             }
         },
+        "/v1/owner/reports/daily-settings": {
+            "get": {
+                "operationId": "dailyReportSettings.show",
+                "description": "The store's settings (the defaults while nothing was saved: on, 23:30, `owners`). `recipients`: `owners` — each\nowner's private Telegram chat; `store_chat` — the store's group (the owners when no group is linked).\n`branch_ids` null: every branch. `send_times`: the local times that can be chosen. `paused`: why no report goes\nout although it is on (`store_inactive`, `subscription_locked`, `subscription_ended`). `last_error`: `no_chat`\n(nobody to send to), `chat_unreachable` (the bot is blocked or the group is gone: link it again) or\n`telegram_failed`, until a report is delivered again. `last_run`: the latest report and its state (`pending`,\n`sent`, `failed`, `unknown`, `skipped_empty`, `skipped_no_chat`, `skipped_paused`, `missed`).",
+                "summary": "Nightly Telegram report settings",
+                "tags": [
+                    "Owner: reports"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "enabled": {
+                                                    "type": "boolean"
+                                                },
+                                                "send_time": {
+                                                    "type": "string"
+                                                },
+                                                "recipients": {
+                                                    "type": "string"
+                                                },
+                                                "branch_ids": {
+                                                    "type": [
+                                                        "array",
+                                                        "null"
+                                                    ],
+                                                    "items": {
+                                                        "type": "integer"
+                                                    }
+                                                },
+                                                "per_branch": {
+                                                    "type": "boolean"
+                                                },
+                                                "timezone": {
+                                                    "type": "string"
+                                                },
+                                                "next_due_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "send_times": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "store_chat_linked": {
+                                                    "type": "boolean"
+                                                },
+                                                "owners_with_telegram": {
+                                                    "type": "integer"
+                                                },
+                                                "paused": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_error": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_run": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "business_date": {
+                                                            "type": "string"
+                                                        },
+                                                        "status": {
+                                                            "type": "string"
+                                                        },
+                                                        "due_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "sent_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "error": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "business_date",
+                                                        "status",
+                                                        "due_at",
+                                                        "sent_at",
+                                                        "error"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "enabled",
+                                                "send_time",
+                                                "recipients",
+                                                "branch_ids",
+                                                "per_branch",
+                                                "timezone",
+                                                "next_due_at",
+                                                "send_times",
+                                                "store_chat_linked",
+                                                "owners_with_telegram",
+                                                "paused",
+                                                "last_error",
+                                                "last_run"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "put": {
+                "operationId": "dailyReportSettings.update",
+                "description": "`send_time` is the store's local time, one of `send_times` (20:00–11:00, half-hour steps); the report sent at\nit is about the business day twelve hours earlier (23:30: today, 06:00: yesterday). `per_branch`: one message\nper branch instead of one for the store. Works with a locked subscription too. Audited\n(`reports.daily_settings.updated`).",
+                "summary": "Change the nightly Telegram report settings",
+                "tags": [
+                    "Owner: reports"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "enabled": {
+                                        "type": "boolean"
+                                    },
+                                    "send_time": {
+                                        "type": "string",
+                                        "enum": [
+                                            "20:00",
+                                            "20:30",
+                                            "21:00",
+                                            "21:30",
+                                            "22:00",
+                                            "22:30",
+                                            "23:00",
+                                            "23:30",
+                                            "00:00",
+                                            "00:30",
+                                            "01:00",
+                                            "01:30",
+                                            "02:00",
+                                            "02:30",
+                                            "03:00",
+                                            "03:30",
+                                            "04:00",
+                                            "04:30",
+                                            "05:00",
+                                            "05:30",
+                                            "06:00",
+                                            "06:30",
+                                            "07:00",
+                                            "07:30",
+                                            "08:00",
+                                            "08:30",
+                                            "09:00",
+                                            "09:30",
+                                            "10:00",
+                                            "10:30",
+                                            "11:00"
+                                        ]
+                                    },
+                                    "recipients": {
+                                        "type": "string",
+                                        "enum": [
+                                            "owners",
+                                            "store_chat"
+                                        ]
+                                    },
+                                    "branch_ids": {
+                                        "type": [
+                                            "array",
+                                            "null"
+                                        ],
+                                        "items": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 1.0e+18
+                                        },
+                                        "maxItems": 200
+                                    },
+                                    "per_branch": {
+                                        "type": [
+                                            "boolean",
+                                            "null"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "enabled",
+                                    "send_time",
+                                    "recipients"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "enabled": {
+                                                    "type": "boolean"
+                                                },
+                                                "send_time": {
+                                                    "type": "string"
+                                                },
+                                                "recipients": {
+                                                    "type": "string"
+                                                },
+                                                "branch_ids": {
+                                                    "type": [
+                                                        "array",
+                                                        "null"
+                                                    ],
+                                                    "items": {
+                                                        "type": "integer"
+                                                    }
+                                                },
+                                                "per_branch": {
+                                                    "type": "boolean"
+                                                },
+                                                "timezone": {
+                                                    "type": "string"
+                                                },
+                                                "next_due_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "send_times": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "store_chat_linked": {
+                                                    "type": "boolean"
+                                                },
+                                                "owners_with_telegram": {
+                                                    "type": "integer"
+                                                },
+                                                "paused": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_error": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_run": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "business_date": {
+                                                            "type": "string"
+                                                        },
+                                                        "status": {
+                                                            "type": "string"
+                                                        },
+                                                        "due_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "sent_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "error": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "business_date",
+                                                        "status",
+                                                        "due_at",
+                                                        "sent_at",
+                                                        "error"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "enabled",
+                                                "send_time",
+                                                "recipients",
+                                                "branch_ids",
+                                                "per_branch",
+                                                "timezone",
+                                                "next_due_at",
+                                                "send_times",
+                                                "store_chat_linked",
+                                                "owners_with_telegram",
+                                                "paused",
+                                                "last_error",
+                                                "last_run"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/owner/reports/daily-settings/test": {
+            "post": {
+                "operationId": "dailyReportSettings.test",
+                "description": "Queues the report of the last business day (or of `date`, at most 7 days back) to the current recipients right\naway: a test of the settings, and the way to send a report again. It is sent even for a day without sales, and\nno report run is written or changed. 422 `paused`: the store gets no report now (it is not active, or its\nsubscription is locked or ended: `paused` of the settings says which); 422 `no_chat`: nobody to send to (link\nthe store's group, or an owner signs in to the bot); 422 `telegram_not_configured`. At most 6 an hour. Audited (`reports.daily_report.test_sent`).",
+                "summary": "Send the nightly report now",
+                "tags": [
+                    "Owner: reports"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "date": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "date"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "queued": {
+                                                    "type": "boolean"
+                                                },
+                                                "business_date": {
+                                                    "type": "string"
+                                                },
+                                                "chats": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "queued",
+                                                "business_date",
+                                                "chats"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Do'konga hisobot yuborilmaydi (`paused`), yuboradigan chat yo'q (`no_chat`) yoki bot sozlanmagan (`telegram_not_configured`)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/owner/reports/day": {
+            "get": {
+                "operationId": "report.day",
+                "description": "The till's day as the sum of its shifts' reports (a closed shift's Z, an open shift's X as of now: `final` is\nfalse then), so `sales` equals the day's Z reports to the tiyin; `basis` is `shifts`. `online`: delivered\nonline orders of the day that were not paid at the till; `grand_total` = `sales.received` + `online.revenue`.\n`unassigned_payments`: payments taken on a terminal that belong to no shift (not in the takings).\n`compare.*.percent`: the change of `sales.received` against the day before and a week before, null when that\nday took nothing. `date` is a business day (YYYY-MM-DD, default: today's); `branch_id` narrows to a branch (a\nbranch-bound manager always gets theirs). The result is kept for a minute.",
+                "summary": "One business day (the nightly Telegram report's figures)",
+                "tags": [
+                    "Owner: reports"
+                ],
+                "parameters": [
+                    {
+                        "name": "date",
+                        "in": "query",
+                        "description": "Biznes kun (YYYY-MM-DD); standart: bugungi.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "branch_id",
+                        "in": "query",
+                        "description": "Filial.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "business_date": {
+                                                    "type": "string"
+                                                },
+                                                "timezone": {
+                                                    "type": "string"
+                                                },
+                                                "generated_at": {
+                                                    "type": "string"
+                                                },
+                                                "basis": {
+                                                    "type": "string"
+                                                },
+                                                "final": {
+                                                    "type": "boolean"
+                                                },
+                                                "store": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name"
+                                                    ]
+                                                },
+                                                "sales": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "bills": {
+                                                            "type": "integer"
+                                                        },
+                                                        "received": {
+                                                            "type": "string"
+                                                        },
+                                                        "refunded": {
+                                                            "type": "string"
+                                                        },
+                                                        "net": {
+                                                            "type": "string"
+                                                        },
+                                                        "bills_total": {
+                                                            "type": "string"
+                                                        },
+                                                        "subtotal": {
+                                                            "type": "string"
+                                                        },
+                                                        "discount": {
+                                                            "type": "string"
+                                                        },
+                                                        "room_fee": {
+                                                            "type": "string"
+                                                        },
+                                                        "min_spend_topup": {
+                                                            "type": "string"
+                                                        },
+                                                        "service_charge": {
+                                                            "type": "string"
+                                                        },
+                                                        "place_fee": {
+                                                            "type": "string"
+                                                        },
+                                                        "packaging": {
+                                                            "type": "string"
+                                                        },
+                                                        "average_bill": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "bills",
+                                                        "received",
+                                                        "refunded",
+                                                        "net",
+                                                        "bills_total",
+                                                        "subtotal",
+                                                        "discount",
+                                                        "room_fee",
+                                                        "min_spend_topup",
+                                                        "service_charge",
+                                                        "place_fee",
+                                                        "packaging",
+                                                        "average_bill"
+                                                    ]
+                                                },
+                                                "by_tender": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "tender": {
+                                                                "type": "string"
+                                                            },
+                                                            "count": {
+                                                                "type": "integer"
+                                                            },
+                                                            "amount": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "tender",
+                                                            "count",
+                                                            "amount"
+                                                        ]
+                                                    }
+                                                },
+                                                "by_waiter": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "waiter_id": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "orders": {
+                                                                "type": "integer"
+                                                            },
+                                                            "bills": {
+                                                                "type": "integer"
+                                                            },
+                                                            "amount": {
+                                                                "type": "string"
+                                                            },
+                                                            "service_charge": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "waiter_id",
+                                                            "name",
+                                                            "orders",
+                                                            "bills",
+                                                            "amount",
+                                                            "service_charge"
+                                                        ]
+                                                    }
+                                                },
+                                                "discounts": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "offline": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "amount": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "count",
+                                                                "amount"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "count",
+                                                        "amount",
+                                                        "offline"
+                                                    ]
+                                                },
+                                                "voids": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "amount": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "count",
+                                                        "amount"
+                                                    ]
+                                                },
+                                                "refunds": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "by_method": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "method": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "count": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "amount": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "method",
+                                                                    "count",
+                                                                    "amount"
+                                                                ]
+                                                            }
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "count",
+                                                        "amount",
+                                                        "by_method"
+                                                    ]
+                                                },
+                                                "cash": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "purchases": {
+                                                            "type": "string"
+                                                        },
+                                                        "cash_out": {
+                                                            "type": "string"
+                                                        },
+                                                        "wages": {
+                                                            "type": "string"
+                                                        },
+                                                        "total": {
+                                                            "type": "string"
+                                                        },
+                                                        "by_category": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "type": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "category": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "amount": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "type",
+                                                                    "category",
+                                                                    "amount"
+                                                                ]
+                                                            }
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "purchases",
+                                                        "cash_out",
+                                                        "wages",
+                                                        "total",
+                                                        "by_category"
+                                                    ]
+                                                },
+                                                "batch_writeoffs": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "items": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "product_id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "product_name": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "unit": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "reason": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "reason_label": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "quantity": {
+                                                                        "type": "number"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "product_id",
+                                                                    "product_name",
+                                                                    "unit",
+                                                                    "reason",
+                                                                    "reason_label",
+                                                                    "quantity"
+                                                                ]
+                                                            }
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "count",
+                                                        "items"
+                                                    ]
+                                                },
+                                                "shifts": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "uuid": {
+                                                                "type": "string"
+                                                            },
+                                                            "branch_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "branch_name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "device_name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "z_number": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "status": {
+                                                                "type": "string"
+                                                            },
+                                                            "opened_by": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "opened_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "closed_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "bills": {
+                                                                "type": "integer"
+                                                            },
+                                                            "received": {
+                                                                "type": "string"
+                                                            },
+                                                            "refunded": {
+                                                                "type": "string"
+                                                            },
+                                                            "net": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "uuid",
+                                                            "branch_id",
+                                                            "branch_name",
+                                                            "device_name",
+                                                            "z_number",
+                                                            "status",
+                                                            "opened_by",
+                                                            "opened_at",
+                                                            "closed_at",
+                                                            "bills",
+                                                            "received",
+                                                            "refunded",
+                                                            "net"
+                                                        ]
+                                                    }
+                                                },
+                                                "branches": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "branch_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "bills": {
+                                                                "type": "integer"
+                                                            },
+                                                            "received": {
+                                                                "type": "string"
+                                                            },
+                                                            "refunded": {
+                                                                "type": "string"
+                                                            },
+                                                            "net": {
+                                                                "type": "string"
+                                                            },
+                                                            "open_shifts": {
+                                                                "type": "integer"
+                                                            },
+                                                            "online_orders": {
+                                                                "type": "integer"
+                                                            },
+                                                            "online_revenue": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "branch_id",
+                                                            "name",
+                                                            "bills",
+                                                            "received",
+                                                            "refunded",
+                                                            "net",
+                                                            "open_shifts",
+                                                            "online_orders",
+                                                            "online_revenue"
+                                                        ]
+                                                    }
+                                                },
+                                                "online": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "orders": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revenue": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "orders",
+                                                        "revenue"
+                                                    ]
+                                                },
+                                                "grand_total": {
+                                                    "type": "string"
+                                                },
+                                                "unassigned_payments": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "amount": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "count",
+                                                        "amount"
+                                                    ]
+                                                },
+                                                "top_products": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "quantity": {
+                                                                "type": "number"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "string"
+                                                            },
+                                                            "orders": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "name",
+                                                            "quantity",
+                                                            "revenue",
+                                                            "orders"
+                                                        ]
+                                                    }
+                                                },
+                                                "compare": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "previous_day": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "date": {
+                                                                    "type": "string"
+                                                                },
+                                                                "received": {
+                                                                    "type": "string"
+                                                                },
+                                                                "percent": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "date",
+                                                                "received",
+                                                                "percent"
+                                                            ]
+                                                        },
+                                                        "previous_week": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "date": {
+                                                                    "type": "string"
+                                                                },
+                                                                "received": {
+                                                                    "type": "string"
+                                                                },
+                                                                "percent": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "date",
+                                                                "received",
+                                                                "percent"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "previous_day",
+                                                        "previous_week"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "business_date",
+                                                "timezone",
+                                                "generated_at",
+                                                "basis",
+                                                "final",
+                                                "store",
+                                                "sales",
+                                                "by_tender",
+                                                "by_waiter",
+                                                "discounts",
+                                                "voids",
+                                                "refunds",
+                                                "cash",
+                                                "batch_writeoffs",
+                                                "shifts",
+                                                "branches",
+                                                "online",
+                                                "grand_total",
+                                                "unassigned_payments",
+                                                "top_products",
+                                                "compare"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/v1/owner/reports/export": {
             "get": {
                 "operationId": "report.export",
@@ -77689,6 +78899,194 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/owner/reports/hourly": {
+            "get": {
+                "operationId": "report.hourly",
+                "description": "`from` and `to` (YYYY-MM-DD, both included, at most 93 days) are business days. `hours` has the 24 hours of the\nstore's time zone in business-day order (05, 06 ... 04): the till's payments (money taken, by the hour it was\ntaken, an offline payment at its real time), their bills, `revenue`, the online orders that did not pass the\ntill and the revenue's `average_per_day`. The hours add up to the shifts' `received`; refunds are in `totals`.\n`peak` is the busiest hour by revenue (null when the till took nothing). The result is kept for a minute.\n`branch_id` narrows to a branch (a branch-bound manager always gets theirs).",
+                "summary": "Sales by the hour of the day",
+                "tags": [
+                    "Owner: reports"
+                ],
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Birinchi biznes kun (YYYY-MM-DD).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Oxirgi biznes kun (YYYY-MM-DD), ko'pi bilan 93 kun.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "branch_id",
+                        "in": "query",
+                        "description": "Filial.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "period": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "from": {
+                                                            "type": "string"
+                                                        },
+                                                        "to": {
+                                                            "type": "string"
+                                                        },
+                                                        "days": {
+                                                            "type": "integer"
+                                                        },
+                                                        "timezone": {
+                                                            "type": "string"
+                                                        },
+                                                        "basis": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "from",
+                                                        "to",
+                                                        "days",
+                                                        "timezone",
+                                                        "basis"
+                                                    ]
+                                                },
+                                                "branch_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "hours": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "hour": {
+                                                                "type": "integer"
+                                                            },
+                                                            "payments": {
+                                                                "type": "integer"
+                                                            },
+                                                            "bills": {
+                                                                "type": "integer"
+                                                            },
+                                                            "revenue": {
+                                                                "type": "string"
+                                                            },
+                                                            "online_orders": {
+                                                                "type": "integer"
+                                                            },
+                                                            "online_revenue": {
+                                                                "type": "string"
+                                                            },
+                                                            "average_per_day": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "hour",
+                                                            "payments",
+                                                            "bills",
+                                                            "revenue",
+                                                            "online_orders",
+                                                            "online_revenue",
+                                                            "average_per_day"
+                                                        ]
+                                                    }
+                                                },
+                                                "peak": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "hour": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revenue": {
+                                                            "type": "string"
+                                                        },
+                                                        "payments": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "hour",
+                                                        "revenue",
+                                                        "payments"
+                                                    ]
+                                                },
+                                                "totals": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "received": {
+                                                            "type": "string"
+                                                        },
+                                                        "refunded": {
+                                                            "type": "string"
+                                                        },
+                                                        "bills": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "received",
+                                                        "refunded",
+                                                        "bills"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "period",
+                                                "branch_id",
+                                                "hours",
+                                                "peak",
+                                                "totals"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
                                 }
                             }
                         }

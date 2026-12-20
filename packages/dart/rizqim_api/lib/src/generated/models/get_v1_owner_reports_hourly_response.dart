@@ -1,0 +1,28 @@
+// coverage:ignore-file
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, unused_import, invalid_annotation_target, unnecessary_import
+
+import 'package:json_annotation/json_annotation.dart';
+
+import 'data191.dart';
+
+part 'get_v1_owner_reports_hourly_response.g.dart';
+
+@JsonSerializable()
+class GetV1OwnerReportsHourlyResponse {
+  const GetV1OwnerReportsHourlyResponse({
+    required this.success,
+    required this.message,
+    required this.data,
+  });
+
+  factory GetV1OwnerReportsHourlyResponse.fromJson(Map<String, Object?> json) =>
+      _$GetV1OwnerReportsHourlyResponseFromJson(json);
+
+  final bool success;
+  final String message;
+  final Data191 data;
+
+  Map<String, Object?> toJson() =>
+      _$GetV1OwnerReportsHourlyResponseToJson(this);
+}

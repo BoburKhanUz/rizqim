@@ -10,6 +10,7 @@ use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -147,5 +148,84 @@ class ReportExportTest extends TestCase
         $this->assertSame([$night->id, $morning->id], $ids('today', null, null, '2026-11-18 17:00'));
         $this->assertSame([$late->id], $ids('custom', '2026-11-17', '2026-11-17', '2026-11-18 17:00'));
         $this->assertSame([$night->id, $morning->id], $ids('custom', '2026-11-18', '2026-11-18', '2026-11-18 17:00'));
+    }
+
+    /**
+     * Sends the report as the given user and returns the multipart body Telegram got (the CSV plus the caption).
+     */
+    private function sentReportBody(\App\Models\User $user): string
+    {
+        $sent = '';
+        Http::fake(function (HttpRequest $request) use (&$sent) {
+            $sent = $request->body();
+
+            return Http::response(['ok' => true, 'result' => true]);
+        });
+
+        $this->actingAs($user, 'sanctum')->postJson('/api/v1/reports/export', ['timeframe' => 'today'])->assertOk();
+
+        return $sent;
+    }
+
+    private function orderWithLine(string $productName): Order
+    {
+        $order = $this->makeOrder(OrderStatus::DELIVERED, ['short_code' => 'PII' . Str::random(4)]);
+        \App\Models\OrderItem::create([
+            'order_id' => $order->id,
+            'product_variant_id' => null,
+            'product_name' => $productName,
+            'quantity' => 1,
+            'unit_price' => 10000,
+            'total_price' => 10000,
+        ]);
+
+        return $order;
+    }
+
+    public function test_a_report_to_the_store_group_has_no_customer_name_or_phone(): void
+    {
+        $this->owner->update(['telegram_id' => null]);
+        $this->store->update(['telegram_admin_chat_id' => '-100777']);
+        $this->orderWithLine('Cheeseburger');
+
+        $sent = $this->sentReportBody($this->owner->refresh());
+
+        $this->assertStringContainsString('-100777', $sent);
+        $this->assertStringContainsString('#PII', $sent);
+        $this->assertStringNotContainsString('Mijoz nomi', $sent);
+        $this->assertStringNotContainsString('Telefon', $sent);
+        $this->assertStringNotContainsString($this->customer->name, $sent);
+        $this->assertStringNotContainsString($this->customer->phone, $sent);
+    }
+
+    public function test_a_report_to_the_owners_private_chat_keeps_the_customer_columns(): void
+    {
+        $this->orderWithLine('Cheeseburger');
+
+        $sent = $this->sentReportBody($this->owner);
+
+        $this->assertStringContainsString('Mijoz nomi', $sent);
+        $this->assertStringContainsString($this->customer->name, $sent);
+        $this->assertStringContainsString($this->customer->phone, $sent);
+    }
+
+    public function test_the_caption_says_csv_not_xlsx(): void
+    {
+        $sent = $this->sentReportBody($this->owner);
+
+        $this->assertStringContainsString('CSV', $sent);
+        $this->assertStringNotContainsString('XLSX', $sent);
+    }
+
+    public function test_a_line_without_a_category_is_not_guessed_into_burgers_or_drinks(): void
+    {
+        // Burgers exists as a category; the line has no variant, so no real category: it must land in no category column
+        $this->orderWithLine('Coca Cola');
+        $this->orderWithLine('Mystery dish');
+
+        $sent = $this->sentReportBody($this->owner);
+
+        $this->assertStringNotContainsString('Coca Cola', $sent);
+        $this->assertStringNotContainsString('Mystery dish', $sent);
     }
 }

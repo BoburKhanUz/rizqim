@@ -33,14 +33,14 @@ Online3 _$Online3FromJson(Map<String, dynamic> json) => Online3(
   waitingSeconds: (json['waiting_seconds'] as num).toInt(),
   delivery: json['delivery'] == null
       ? null
-      : Delivery6.fromJson(json['delivery'] as Map<String, dynamic>),
+      : Delivery5.fromJson(json['delivery'] as Map<String, dynamic>),
   courier: json['courier'] == null
       ? null
-      : Courier3.fromJson(json['courier'] as Map<String, dynamic>),
+      : Courier2.fromJson(json['courier'] as Map<String, dynamic>),
   itemsTotal: (json['items_total'] as num).toInt(),
   itemsReady: (json['items_ready'] as num).toInt(),
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items56.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items35.fromJson(e as Map<String, dynamic>))
       .toList(),
   createdAt: json['created_at'] as String?,
   updatedAt: json['updated_at'] as String?,
@@ -50,7 +50,7 @@ Online3 _$Online3FromJson(Map<String, dynamic> json) => Online3(
   closedAt: json['closed_at'] as String?,
   customer: json['customer'] == null
       ? null
-      : Customer3.fromJson(json['customer'] as Map<String, dynamic>),
+      : Customer2.fromJson(json['customer'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Online3ToJson(Online3 instance) => <String, dynamic>{

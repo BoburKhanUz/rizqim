@@ -22,6 +22,7 @@ const KINDS = [
   'pos_sync_signature',
   // Review 17: SMS (sign-in codes) that did not go out
   'sms_failures',
+  'owner_reports',
 ] as const;
 
 // Ogohlantirishlar: open ones first (critical before the rest), each with who took it; "Faol" is open + acknowledged together,
