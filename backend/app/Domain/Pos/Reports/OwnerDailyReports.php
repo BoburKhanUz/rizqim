@@ -31,7 +31,9 @@ use Illuminate\Support\Facades\DB;
  * is built by that worker when it sends (reads only, statement_timeout, no locks).
  *
  * Never twice: the dispatcher inserts the run row (UNIQUE store_id + business_date) and queues the job only when the
- * insert took; the job sends only a `pending` run.
+ * insert took; the job sends only a `pending` run, one worker at a time, and writes every message that went out to
+ * the run at once. So a run the queue lost (still `pending` after requeue_pending_after_minutes without a sign of
+ * life) is queued again and sends only what did not go out.
  *
  * Which day: D = the local calendar date of (the send moment − 12 hours): 23:30 → today, 01:00 and 06:00 →
  * yesterday. The send time is local, one of sendTimes() (20:00–11:00, half-hour steps).
@@ -162,6 +164,8 @@ final class OwnerDailyReports
                 sort($branchIds);
             }
             $timeChanged = !$setting->exists || (string) $setting->send_time !== $data['send_time'] || !$setting->enabled;
+            // The occurrence of the old time that is still to come (a report that was on)
+            $pending = $setting->exists && $setting->enabled ? $setting->next_due_at : null;
             $setting->fill([
                 'enabled' => $data['enabled'],
                 'send_time' => $data['send_time'],
@@ -173,7 +177,18 @@ final class OwnerDailyReports
             // A new time (or a report switched on again) starts from its next occurrence: no day is sent a second
             // time (the run row forbids it), and none is sent for the time it was off
             if ($data['enabled'] && ($timeChanged || $setting->next_due_at === null)) {
-                $setting->next_due_at = \Illuminate\Support\Carbon::instance(self::nextDueAt($data['send_time'], StoreTimezone::of($store), now()));
+                $zone = StoreTimezone::of($store);
+                $next = self::nextDueAt($data['send_time'], $zone, now());
+                // ... unless that would skip a day: 06:00 moved to 20:00 in the evening would next report tomorrow,
+                // and today (due tomorrow at 06:00) would never come. Then the old time's occurrence stays, once;
+                // the dispatcher goes on from it at the new time
+                if ($pending === null || self::businessDateFor($next, $zone) <= self::businessDateFor($pending, $zone)) {
+                    $setting->next_due_at = \Illuminate\Support\Carbon::instance($next);
+                }
+            }
+            if (!$data['enabled']) {
+                // Off: no moment for the dispatcher (its index on next_due_at holds only the stores to take)
+                $setting->next_due_at = null;
             }
             if ($before['recipients'] !== $data['recipients']) {
                 $setting->last_error = null;
@@ -245,7 +260,10 @@ final class OwnerDailyReports
      * do not reach Telegram in the same second. A send time missed while the scheduler was down is caught up; a day
      * more than max_late_days late is marked `missed` and not sent.
      *
-     * @return array{queued: int, missed: int, corrections: int}
+     * One store's error is reported and its store taken again retry_after_error_minutes later: the others go on, and
+     * the failing row is not the first due one of the next run.
+     *
+     * @return array{queued: int, missed: int, requeued: int, corrections: int}
      */
     public function dispatchDue(): array
     {
@@ -254,7 +272,7 @@ final class OwnerDailyReports
         $batch = max(1, (int) config('reports.daily.batch', 500));
         $limit = max($batch, (int) config('reports.daily.max_per_run', 5000));
         $lateDays = max(0, (int) config('reports.daily.max_late_days', 2));
-        $done = ['queued' => 0, 'missed' => 0, 'corrections' => 0];
+        $done = ['queued' => 0, 'missed' => 0, 'requeued' => 0, 'corrections' => 0];
         $position = 0;
         $taken = 0;
         $seen = [];
@@ -276,51 +294,129 @@ final class OwnerDailyReports
             foreach ($ids as $id) {
                 $taken++;
                 $seen[$id] = true;
-                DB::transaction(function () use ($id, $now, $rate, $lateDays, &$done, &$position) {
-                    // Another dispatcher run holding the row is doing this store: skip it
-                    $setting = OwnerReportSetting::whereKey($id)->lock('for update skip locked')->first();
-                    if ($setting === null || !$setting->enabled || $setting->next_due_at === null || $setting->next_due_at->greaterThan($now)) {
-                        return;
-                    }
-                    $store = Store::find($setting->store_id);
-                    $zone = StoreTimezone::of($store);
-
-                    $due = CarbonImmutable::instance($setting->next_due_at);
-                    // A bound on the catch-up (a store whose next_due_at is years old): only the last days matter
-                    $oldest = $now->subDays($lateDays + 2);
-                    if ($due->lessThan($oldest)) {
-                        $due = self::nextDueAt((string) $setting->send_time, $zone, $oldest);
-                    }
-                    for ($guard = 0; $due->lessThanOrEqualTo($now) && $guard < 10; $guard++) {
-                        $late = $due->lessThan($now->subDays($lateDays));
-                        $inserted = DB::table('owner_report_runs')->insertOrIgnore([
-                            'store_id' => $setting->store_id,
-                            'business_date' => self::businessDateFor($due, $zone),
-                            'status' => $late ? OwnerReportRun::MISSED : OwnerReportRun::PENDING,
-                            'due_at' => $due->format('Y-m-d H:i:s'),
-                            'created_at' => $now->format('Y-m-d H:i:s'),
-                            'updated_at' => $now->format('Y-m-d H:i:s'),
-                        ]);
-                        if ($inserted > 0 && $late) {
-                            $done['missed']++;
-                        } elseif ($inserted > 0) {
-                            $run = OwnerReportRun::where('store_id', $setting->store_id)->where('business_date', self::businessDateFor($due, $zone))->firstOrFail();
-                            // Queued once this transaction commits (ShouldQueueAfterCommit)
-                            Bus::dispatch((new SendOwnerDailyReport(SendOwnerDailyReport::DAILY, (int) $setting->store_id, $run->business_date->toDateString(), (int) $run->id))
-                                ->delay(intdiv($position++, $rate)));
-                            $done['queued']++;
-                        }
-                        $due = self::nextDueAt((string) $setting->send_time, $zone, $due);
-                    }
-
-                    $setting->forceFill(['next_due_at' => $due])->save();
-                });
+                try {
+                    // Counted only when the store's transaction committed
+                    [$queued, $missed] = DB::transaction(function () use ($id, $now, $rate, $lateDays, &$position) {
+                        return $this->dispatchStore((int) $id, $now, $rate, $lateDays, $position);
+                    });
+                    $done['queued'] += $queued;
+                    $done['missed'] += $missed;
+                } catch (\Throwable $e) {
+                    report($e);
+                    $this->postpone((int) $id, $now);
+                }
             }
         }
 
+        try {
+            $done['requeued'] = $this->requeueStale($now, $rate, $lateDays, $position);
+        } catch (\Throwable $e) {
+            report($e);
+        }
         $done['corrections'] = $this->dispatchCorrections($now, $rate, $position);
 
         return $done;
+    }
+
+    /**
+     * One due store, inside its transaction: its run row(s) and job(s), and its next send time.
+     *
+     * @return array{0: int, 1: int} [queued, missed]
+     */
+    private function dispatchStore(int $id, CarbonImmutable $now, int $rate, int $lateDays, int &$position): array
+    {
+        $done = ['queued' => 0, 'missed' => 0];
+        // Another dispatcher run holding the row is doing this store: skip it
+        $setting = OwnerReportSetting::whereKey($id)->lock('for update skip locked')->first();
+        if ($setting === null || !$setting->enabled || $setting->next_due_at === null || $setting->next_due_at->greaterThan($now)) {
+            return [0, 0];
+        }
+        $store = Store::find($setting->store_id);
+        $zone = StoreTimezone::of($store);
+
+        $due = CarbonImmutable::instance($setting->next_due_at);
+        // A bound on the catch-up (a store whose next_due_at is years old): only the last days matter
+        $oldest = $now->subDays($lateDays + 2);
+        if ($due->lessThan($oldest)) {
+            $due = self::nextDueAt((string) $setting->send_time, $zone, $oldest);
+        }
+        for ($guard = 0; $due->lessThanOrEqualTo($now) && $guard < 10; $guard++) {
+            $late = $due->lessThan($now->subDays($lateDays));
+            $inserted = DB::table('owner_report_runs')->insertOrIgnore([
+                'store_id' => $setting->store_id,
+                'business_date' => self::businessDateFor($due, $zone),
+                'status' => $late ? OwnerReportRun::MISSED : OwnerReportRun::PENDING,
+                'due_at' => $due->format('Y-m-d H:i:s'),
+                'created_at' => $now->format('Y-m-d H:i:s'),
+                'updated_at' => $now->format('Y-m-d H:i:s'),
+            ]);
+            if ($inserted > 0 && $late) {
+                $done['missed']++;
+            } elseif ($inserted > 0) {
+                $run = OwnerReportRun::where('store_id', $setting->store_id)->where('business_date', self::businessDateFor($due, $zone))->firstOrFail();
+                // Queued once this transaction commits (ShouldQueueAfterCommit)
+                Bus::dispatch((new SendOwnerDailyReport(SendOwnerDailyReport::DAILY, (int) $setting->store_id, $run->business_date->toDateString(), (int) $run->id))
+                    ->delay(intdiv($position++, $rate)));
+                $done['queued']++;
+            }
+            $due = self::nextDueAt((string) $setting->send_time, $zone, $due);
+        }
+
+        $setting->forceFill(['next_due_at' => $due])->save();
+
+
+        return [$done['queued'], $done['missed']];
+    }
+
+    /**
+     * A store whose dispatch failed is taken again a few minutes later (the same business day, a little late), so it
+     * is not the first due row of every run.
+     */
+    private function postpone(int $id, CarbonImmutable $now): void
+    {
+        try {
+            OwnerReportSetting::whereKey($id)->update(['next_due_at' => $now->addMinutes(max(1, (int) config('reports.daily.retry_after_error_minutes', 10)))->format('Y-m-d H:i:s')]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
+     * The runs the queue lost: still `pending` requeue_pending_after_minutes after their last sign of life
+     * (updated_at: the dispatcher's insert, each message the job sent). Queued again, at most once per that time (the
+     * claim moves updated_at); the job sends one worker at a time and only what the run does not hold as delivered,
+     * so nobody gets a report twice. A run whose send time is more than max_late_days old is not sent any more:
+     * `unknown` (it may have arrived in part). Index: owner_report_runs (status, updated_at).
+     */
+    private function requeueStale(CarbonImmutable $now, int $rate, int $lateDays, int &$position): int
+    {
+        $stale = $now->subMinutes(max(5, (int) config('reports.daily.requeue_pending_after_minutes', 30)))->format('Y-m-d H:i:s');
+        $runs = OwnerReportRun::query()
+            ->where('status', OwnerReportRun::PENDING)
+            ->where('updated_at', '<=', $stale)
+            ->orderBy('updated_at')
+            ->limit(max(1, (int) config('reports.daily.max_per_run', 5000)))
+            ->get(['id', 'store_id', 'business_date', 'due_at']);
+
+        $queued = 0;
+        foreach ($runs as $run) {
+            try {
+                DB::transaction(function () use ($run, $now, $stale, $rate, $lateDays, &$position, &$queued) {
+                    $late = $run->due_at->lessThan($now->subDays($lateDays));
+                    $taken = OwnerReportRun::whereKey($run->id)->where('status', OwnerReportRun::PENDING)->where('updated_at', '<=', $stale)
+                        ->update(['updated_at' => $now->format('Y-m-d H:i:s')] + ($late ? ['status' => OwnerReportRun::UNKNOWN, 'error' => 'worker_lost'] : []));
+                    if ($taken === 1 && !$late) {
+                        Bus::dispatch((new SendOwnerDailyReport(SendOwnerDailyReport::DAILY, (int) $run->store_id, $run->business_date->toDateString(), (int) $run->id))
+                            ->delay(intdiv($position++, $rate)));
+                        $queued++;
+                    }
+                });
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        return $queued;
     }
 
     /**

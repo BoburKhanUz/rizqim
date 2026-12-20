@@ -28,13 +28,17 @@ use Illuminate\Support\Facades\DB;
  * of a closed shift, the X of an open one), so "the day's takings = the sum of the day's Z reports" holds by
  * construction, to the tiyin. A key an older Z report lacks counts as zero.
  *
+ * `voids` is the one figure that is not a sum of the Z reports: a shift report counts the lines voided in its BRANCH
+ * during its time, so two tills of a branch open at the same moment both hold the same void. The day counts each
+ * voided line once: the lines voided in a branch within the union of the times of its shifts of the day.
+ *
  * Beside the till:
  * - `online`: delivered orders of a non-POS channel placed within the business day that have no payment on any shift
  *   (money that did not pass the till). An online order paid at the till is in the shift already and is not counted
  *   again. `grand_total` = sales.received + online.revenue;
  * - `unassigned_payments`: payments taken on a terminal that belong to no shift (an offline payment that arrived
  *   after its shift was closed: PosSyncApplier). On their own line, never in the takings: the equality with the Z
- *   reports stays;
+ *   reports stays. A payment of an order the online part counts is not here: an order is in one of the two;
  * - `top_products`: the best sellers among the orders with a bill paid on the day's shifts and the online orders
  *   (OwnerAnalyticsService::topProductRows; voided lines left out). An order split between two days' shifts counts
  *   whole on both;
@@ -117,6 +121,69 @@ final class DayReport
         $branches = $this->own($store, $branches);
 
         return $this->assemble($store, $branches, $businessDate, $wholeStore, $this->shifts->forDay((int) $store->id, $this->ids($branches), $businessDate));
+    }
+
+    /**
+     * Many days at once (the accounting export's "Kunlar" sheet): per business day and branch that has a shift or an
+     * online order, the figures summary() gives for that day and branch — the same sum of the same shift reports
+     * (till()) — from one read of the period's shifts and one online query per branch. `branch_id` null: the online
+     * orders without a branch (a whole-store report). By day, then by branch.
+     *
+     * An online order's day is the local date of the moment it was placed minus the branch's day start: the day
+     * dayBounds() puts it in.
+     *
+     * @param  list<Branch>  $branches
+     * @return list<array{business_date: string, branch_id: int|null, sales: array<string, mixed>, by_tender: list<array{tender: string, count: int, amount: string}>, discounts: array<string, mixed>, online: array{orders: int, revenue: string}}>
+     */
+    public function days(Store $store, array $branches, string $from, string $to, bool $wholeStore = false): array
+    {
+        $branches = $this->own($store, $branches);
+        $shifts = $this->shifts->between((int) $store->id, $this->ids($branches), $from, $to);
+        [$openers, $devices] = $this->names($shifts);
+        /** @var array<string, array<int, \Illuminate\Support\Collection<int, PosShift>>> $tills */
+        $tills = [];
+        foreach ($shifts->groupBy(fn (PosShift $shift) => $shift->business_date->toDateString() . '|' . (int) $shift->branch_id) as $key => $group) {
+            [$date, $branchId] = explode('|', (string) $key);
+            $tills[$date][(int) $branchId] = $group->values();
+        }
+
+        $zone = StoreTimezone::of($store);
+        $starts = [0 => PosSettings::timeOf(null)];
+        foreach ($branches as $branch) {
+            $starts[(int) $branch->id] = PosSettings::timeOf($branch->getAttribute('business_day_starts_at'));
+        }
+        $online = [];
+        foreach ($this->onlineScopes($store, $branches, $from, $to, $wholeStore) as $branchId => $scope) {
+            $rows = $scope(DB::table('orders'))
+                ->selectRaw("((((orders.created_at at time zone 'UTC') at time zone ?) - ?::interval)::date)::text as day, count(*) as orders, coalesce(sum(orders.total_price), 0) as revenue", [$zone, $starts[$branchId] . ':00'])
+                ->groupByRaw('1')
+                ->get();
+            foreach ($rows as $row) {
+                $online[(string) $row->day][$branchId] = ['orders' => (int) $row->orders, 'revenue' => Money::of($row->revenue)->toString()];
+            }
+        }
+
+        $dates = array_unique([...array_keys($tills), ...array_keys($online)]);
+        sort($dates);
+        $result = [];
+        foreach ($dates as $date) {
+            foreach ([...$this->ids($branches), 0] as $branchId) {
+                if (!isset($tills[$date][$branchId]) && !isset($online[$date][$branchId])) {
+                    continue;
+                }
+                $till = $this->till($tills[$date][$branchId] ?? new \Illuminate\Support\Collection(), $openers, $devices);
+                $result[] = [
+                    'business_date' => (string) $date,
+                    'branch_id' => $branchId ?: null,
+                    'sales' => $till['sales'],
+                    'by_tender' => $till['by_tender'],
+                    'discounts' => $till['discounts'],
+                    'online' => $online[$date][$branchId] ?? ['orders' => 0, 'revenue' => '0.00'],
+                ];
+            }
+        }
+
+        return $result;
     }
 
     /**
@@ -222,7 +289,7 @@ final class DayReport
             'by_tender' => $till['by_tender'],
             'by_waiter' => $till['by_waiter'],
             'discounts' => $till['discounts'],
-            'voids' => $till['voids'],
+            'voids' => $this->voids($store, $shifts),
             'refunds' => $till['refunds'],
             'cash' => $till['cash'],
             'batch_writeoffs' => $till['batch_writeoffs'],
@@ -239,12 +306,14 @@ final class DayReport
     }
 
     /**
-     * The sum of the shifts' reports.
+     * The sum of the shifts' reports (all but the voids: voids()).
      *
      * @param  \Illuminate\Support\Collection<int, PosShift>  $shifts
-     * @return array{sales: array<string, mixed>, by_tender: list<array{tender: string, count: int, amount: string}>, by_waiter: list<array<string, mixed>>, discounts: array<string, mixed>, voids: array{count: int, amount: string}, refunds: array<string, mixed>, cash: array<string, mixed>, batch_writeoffs: array<string, mixed>, shifts: \Illuminate\Support\Collection<int, array{uuid: string, branch_id: int, device_name: string|null, z_number: int|null, status: string, opened_by: string|null, opened_at: string, closed_at: string|null, bills: int, received: string, refunded: string, net: string}>}
+     * @param  \Illuminate\Support\Collection<int, string>|null  $openers  names by user id, when the caller read them already (days())
+     * @param  \Illuminate\Support\Collection<int, string>|null  $devices  names by device id, likewise
+     * @return array{sales: array<string, mixed>, by_tender: list<array{tender: string, count: int, amount: string}>, by_waiter: list<array<string, mixed>>, discounts: array<string, mixed>, refunds: array<string, mixed>, cash: array<string, mixed>, batch_writeoffs: array<string, mixed>, shifts: \Illuminate\Support\Collection<int, array{uuid: string, branch_id: int, device_name: string|null, z_number: int|null, status: string, opened_by: string|null, opened_at: string, closed_at: string|null, bills: int, received: string, refunded: string, net: string}>}
      */
-    private function till(\Illuminate\Support\Collection $shifts): array
+    private function till(\Illuminate\Support\Collection $shifts, ?\Illuminate\Support\Collection $openers = null, ?\Illuminate\Support\Collection $devices = null): array
     {
         $money = array_fill_keys(['received', 'refunded', 'bills_total', 'subtotal', 'discount', 'room_fee', 'min_spend_topup', 'service_charge', 'place_fee', 'packaging'], Money::zero());
         $bills = 0;
@@ -254,7 +323,6 @@ final class DayReport
         }
         $waiters = [];
         $discounts = ['count' => 0, 'amount' => Money::zero(), 'offline' => ['count' => 0, 'amount' => Money::zero()]];
-        $voids = ['count' => 0, 'amount' => Money::zero()];
         $refunds = ['count' => 0, 'amount' => Money::zero()];
         $methods = [];
         $cash = ['purchases' => Money::zero(), 'cash_out' => Money::zero(), 'wages' => Money::zero()];
@@ -262,8 +330,9 @@ final class DayReport
         $writeOffs = ['count' => 0, 'items' => []];
         $rows = [];
 
-        $openers = User::whereIn('id', $shifts->pluck('opened_by')->filter()->unique()->all())->pluck('name', 'id');
-        $devices = DB::table('devices')->whereIn('id', $shifts->pluck('device_id')->filter()->unique()->all())->pluck('name', 'id');
+        if ($openers === null || $devices === null) {
+            [$openers, $devices] = $this->names($shifts);
+        }
 
         foreach ($shifts as $shift) {
             $report = $this->shifts->report($shift);
@@ -295,9 +364,6 @@ final class DayReport
             $discounts['amount'] = $discounts['amount']->plus(self::amount($report['discounts']['amount'] ?? null));
             $discounts['offline']['count'] += (int) ($report['discounts']['offline']['count'] ?? 0);
             $discounts['offline']['amount'] = $discounts['offline']['amount']->plus(self::amount($report['discounts']['offline']['amount'] ?? null));
-
-            $voids['count'] += (int) ($report['voids']['count'] ?? 0);
-            $voids['amount'] = $voids['amount']->plus(self::amount($report['voids']['amount'] ?? null));
 
             $refunds['count'] += (int) ($report['refunds']['count'] ?? 0);
             $refunds['amount'] = $refunds['amount']->plus(self::amount($report['refunds']['amount'] ?? null));
@@ -387,7 +453,6 @@ final class DayReport
                 'amount' => $text($discounts['amount']),
                 'offline' => ['count' => $discounts['offline']['count'], 'amount' => $text($discounts['offline']['amount'])],
             ],
-            'voids' => ['count' => $voids['count'], 'amount' => $text($voids['amount'])],
             'refunds' => [
                 'count' => $refunds['count'],
                 'amount' => $text($refunds['amount']),
@@ -409,6 +474,71 @@ final class DayReport
     }
 
     /**
+     * The names of the people who opened the shifts and of their terminals: [by user id, by device id].
+     *
+     * @param  \Illuminate\Support\Collection<int, PosShift>  $shifts
+     * @return array{0: \Illuminate\Support\Collection<int, string>, 1: \Illuminate\Support\Collection<int, string>}
+     */
+    private function names(\Illuminate\Support\Collection $shifts): array
+    {
+        return [
+            User::whereIn('id', $shifts->pluck('opened_by')->filter()->unique()->all())->pluck('name', 'id'),
+            DB::table('devices')->whereIn('id', $shifts->pluck('device_id')->filter()->unique()->all())->pluck('name', 'id'),
+        ];
+    }
+
+    /**
+     * The lines voided during the day's shifts, each once. A void is ShiftReport's: a line (a combo as one) of an
+     * order of the shift's branch, voided between the shift's opening and its closing (now, while it is open). Two
+     * tills of a branch open at the same moment each hold it in their report, so the Z values are not added up: per
+     * branch the times of its shifts are merged and the lines voided within them counted in one query.
+     *
+     * @param  \Illuminate\Support\Collection<int, PosShift>  $shifts
+     * @return array{count: int, amount: string}
+     */
+    private function voids(Store $store, \Illuminate\Support\Collection $shifts): array
+    {
+        $now = now();
+        $windows = [];
+        foreach ($shifts->sortBy(fn (PosShift $shift) => $shift->opened_at->getTimestamp()) as $shift) {
+            $from = $shift->opened_at;
+            $to = $shift->closed_at ?? $now;
+            $branchId = (int) $shift->branch_id;
+            $last = isset($windows[$branchId]) ? count($windows[$branchId]) - 1 : -1;
+            if ($last >= 0 && $from->lessThanOrEqualTo($windows[$branchId][$last][1])) {
+                // Overlaps the window before it (or touches it): one window
+                if ($to->greaterThan($windows[$branchId][$last][1])) {
+                    $windows[$branchId][$last][1] = $to;
+                }
+            } else {
+                $windows[$branchId][] = [$from, $to];
+            }
+        }
+        if ($windows === []) {
+            return ['count' => 0, 'amount' => '0.00'];
+        }
+
+        $row = DB::table('order_items')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->where('orders.store_id', $store->id)
+            ->whereNotNull('order_items.voided_at')
+            ->whereNull('order_items.combo_parent_id')
+            ->where(function (Builder $query) use ($windows) {
+                foreach ($windows as $branchId => $times) {
+                    $query->orWhere(fn (Builder $query) => $query->where('orders.branch_id', $branchId)->where(function (Builder $query) use ($times) {
+                        foreach ($times as [$from, $to]) {
+                            $query->orWhereBetween('order_items.voided_at', [$from, $to]);
+                        }
+                    }));
+                }
+            })
+            ->selectRaw('count(*) as count, coalesce(sum(order_items.total_price), 0) as amount')
+            ->first();
+
+        return ['count' => (int) ($row->count ?? 0), 'amount' => Money::of($row->amount ?? 0)->toString()];
+    }
+
+    /**
      * Money that did not pass the till, by branch (key 0: orders without a branch, in a whole-store report).
      *
      * @param  list<Branch>  $branches
@@ -417,7 +547,7 @@ final class DayReport
     private function online(Store $store, array $branches, string $businessDate, bool $wholeStore): array
     {
         $result = [];
-        foreach ($this->onlineScopes($store, $branches, $businessDate, $wholeStore) as $branchId => $scope) {
+        foreach ($this->onlineScopes($store, $branches, $businessDate, $businessDate, $wholeStore) as $branchId => $scope) {
             $row = $scope(DB::table('orders'))->selectRaw('count(*) as orders, coalesce(sum(orders.total_price), 0) as revenue')->first();
             $result[$branchId] = ['orders' => (int) ($row->orders ?? 0), 'revenue' => Money::of($row->revenue ?? 0)->toString()];
         }
@@ -426,20 +556,24 @@ final class DayReport
     }
 
     /**
-     * Per branch (0: no branch), the WHERE of its online orders of the day: a non-POS channel, delivered, placed
-     * within the business day, without a payment on any shift. Indexes: orders (branch_id, created_at, id) and
-     * (store_id, created_at, id); payments (order_id).
+     * Per branch (0: no branch, in a whole-store report), the WHERE of its online orders of the business days
+     * $from..$to: a non-POS channel, delivered, placed within those days (from the branch's day start of $from to its
+     * day start after $to), without a payment on any shift. The one definition of the online part: the day report,
+     * the hourly sales (HourlySales) and the accounting export all use it. Indexes: orders (branch_id, created_at,
+     * id) and (store_id, created_at, id); payments (order_id).
      *
      * @param  list<Branch>  $branches
      * @return array<int, \Closure(Builder): Builder>
      */
-    private function onlineScopes(Store $store, array $branches, string $businessDate, bool $wholeStore): array
+    public function onlineScopes(Store $store, array $branches, string $from, string $to, bool $wholeStore): array
     {
+        $branches = $this->own($store, $branches);
         $zone = StoreTimezone::of($store);
-        $pos = array_map(fn (OrderChannel $channel) => $channel->value, array_filter(OrderChannel::cases(), fn (OrderChannel $channel) => $channel->isPos()));
+        $pos = self::posChannels();
 
-        $scope = function (?int $branchId, string $dayStart) use ($store, $businessDate, $zone, $pos): \Closure {
-            [$start, $end] = self::dayBounds($businessDate, $zone, $dayStart);
+        $scope = function (?int $branchId, string $dayStart) use ($store, $from, $to, $zone, $pos): \Closure {
+            $start = self::dayBounds($from, $zone, $dayStart)[0];
+            $end = self::dayBounds($to, $zone, $dayStart)[1];
 
             return fn (Builder $query): Builder => $query
                 ->where('orders.store_id', $store->id)
@@ -449,10 +583,7 @@ final class DayReport
                 ->where('orders.created_at', '<', $end->format('Y-m-d H:i:s'))
                 ->whereNotIn('orders.channel', $pos)
                 ->where('orders.status', OrderStatus::DELIVERED->value)
-                ->whereNotExists(fn (Builder $paid) => $paid->selectRaw('1')->from('payments')
-                    ->whereColumn('payments.order_id', 'orders.id')
-                    ->whereNotNull('payments.shift_id')
-                    ->whereIn('payments.status', ['paid', 'refunded']));
+                ->whereNotExists(self::paidOnAShift());
         };
 
         $scopes = [];
@@ -467,7 +598,30 @@ final class DayReport
     }
 
     /**
+     * @return list<string>
+     */
+    private static function posChannels(): array
+    {
+        return array_values(array_map(fn (OrderChannel $channel) => $channel->value, array_filter(OrderChannel::cases(), fn (OrderChannel $channel) => $channel->isPos())));
+    }
+
+    /**
+     * EXISTS: the order has a payment (paid or refunded) on a shift, so its money is in a shift report.
+     *
+     * @return \Closure(Builder): Builder
+     */
+    private static function paidOnAShift(): \Closure
+    {
+        return fn (Builder $paid): Builder => $paid->selectRaw('1')->from('payments')
+            ->whereColumn('payments.order_id', 'orders.id')
+            ->whereNotNull('payments.shift_id')
+            ->whereIn('payments.status', ['paid', 'refunded']);
+    }
+
+    /**
      * Payments taken on a terminal for the day's orders that belong to no shift (docs/H_DESIGN.md 1, finding 3).
+     * Not those of an order the online part counts (a delivered order of a non-POS channel without a payment on a
+     * shift: onlineScopes()): its whole total is in `online` already, so it would be shown twice.
      * Indexes: orders (branch_id, business_date, ...), payments (order_id).
      *
      * @param  list<Branch>  $branches
@@ -488,6 +642,13 @@ final class DayReport
             ->whereNull('payments.shift_id')
             ->whereNotNull('payments.device_id')
             ->whereIn('payments.status', ['paid', 'refunded'])
+            // Not an order of the online part: any of its conditions fails
+            ->where(fn (Builder $query) => $query
+                ->whereIn('orders.channel', self::posChannels())
+                ->orWhereNull('orders.channel')
+                ->orWhere('orders.status', '!=', OrderStatus::DELIVERED->value)
+                ->orWhereNotNull('orders.deleted_at')
+                ->orWhereExists(self::paidOnAShift()))
             ->selectRaw('count(*) as count, coalesce(sum(payments.amount), 0) as amount')
             ->first();
 
@@ -501,7 +662,7 @@ final class DayReport
      */
     private function topProducts(Store $store, array $branches, string $businessDate, bool $wholeStore, array $shiftIds): array
     {
-        $online = $this->onlineScopes($store, $branches, $businessDate, $wholeStore);
+        $online = $this->onlineScopes($store, $branches, $businessDate, $businessDate, $wholeStore);
         if ($shiftIds === [] && $online === []) {
             return [];
         }

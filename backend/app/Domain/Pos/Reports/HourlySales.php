@@ -19,8 +19,9 @@ use Illuminate\Support\Facades\DB;
  * status paid or refunded: the filter of the shift X/Z report, ShiftReport), so the hours add up to the days'
  * `sales.received`. The hour is the moment the money was taken, in the store's time zone: the till's own offline
  * moment (`offline_paid_at`) when the payment came in later. Refunds are not taken off the hours: `totals.refunded`
- * has them. The online part (orders of other channels, delivered, with no payment on a shift) is its own pair of
- * columns, by the hour the order was placed.
+ * has them. The online part is its own pair of columns, by the hour the order was placed: the day report's online
+ * orders (DayReport::onlineScopes: another channel, delivered, no paid or refunded payment on a shift; a whole-store
+ * report also has the orders without a branch), so the hours' online columns add up to the days' `online`.
  *
  * `bills` of an hour is the number of different bills paid in it; `totals.bills` counts the paid bills of the shifts
  * (the number of the day report), so a bill whose payments fall in two hours counts in both of them, once in the total.
@@ -37,9 +38,6 @@ final class HourlySales
 
     /** The day-start hour when the branches of a store do not share one. */
     private const DEFAULT_START_HOUR = 5;
-
-    /** Channels of the till: their orders are paid on a shift, never the online part. */
-    private const TILL_CHANNELS = ['pos_hall', 'pos_takeaway'];
 
     public const SHAPE = 'array{period: array{from: string, to: string, days: int, timezone: string, basis: string}, branch_id: int|null, hours: list<array{hour: int, payments: int, bills: int, revenue: string, online_orders: int, online_revenue: string, average_per_day: string}>, peak: array{hour: int, revenue: string, payments: int}|null, totals: array{received: string, refunded: string, bills: int}}';
 
@@ -96,7 +94,7 @@ final class HourlySales
             $billsTotal = (int) DB::table('order_bills')->whereIn('shift_id', $shiftIds)->where('status', 'paid')->count();
         }
 
-        $online = $this->online($store, $branches->all(), $from, $to, $zone);
+        $online = $this->online($store, array_values($branches->all()), $from, $to, $zone, $branch === null);
 
         $startHour = $this->startHour($branches->all());
         $hours = [];
@@ -134,32 +132,17 @@ final class HourlySales
     }
 
     /**
-     * Orders that did not pass the till (not a POS channel, delivered, no payment on a shift), placed in the business
-     * days of each branch, by the local hour they were placed.
+     * The day report's online orders of the business days (DayReport::onlineScopes(), the one definition of the
+     * online part), by the local hour they were placed.
      *
      * @param  list<Branch>  $branches
      * @return array<int, array{orders: int, revenue: Money}>
      */
-    private function online(Store $store, array $branches, string $from, string $to, string $zone): array
+    private function online(Store $store, array $branches, string $from, string $to, string $zone, bool $wholeStore): array
     {
         $hours = [];
-        foreach ($branches as $branch) {
-            $dayStart = PosSettings::timeOf($branch->getAttribute('business_day_starts_at'));
-            // created_at is stored in UTC: the local day start is compared as its UTC moment
-            $start = CarbonImmutable::parse("{$from} {$dayStart}", $zone)->utc();
-            $end = CarbonImmutable::parse("{$to} {$dayStart}", $zone)->addDay()->utc();
-
-            $rows = DB::table('orders')
-                ->where('orders.store_id', $store->id)
-                ->where('orders.branch_id', $branch->id)
-                ->whereNull('orders.deleted_at')
-                ->where('orders.status', 'delivered')
-                ->whereNotIn('orders.channel', self::TILL_CHANNELS)
-                ->where('orders.created_at', '>=', $start->format('Y-m-d H:i:s'))
-                ->where('orders.created_at', '<', $end->format('Y-m-d H:i:s'))
-                ->whereNotExists(fn ($query) => $query->select(DB::raw(1))->from('payments')
-                    ->whereColumn('payments.order_id', 'orders.id')
-                    ->whereNotNull('payments.shift_id'))
+        foreach (app(DayReport::class)->onlineScopes($store, $branches, $from, $to, $wholeStore) as $scope) {
+            $rows = $scope(DB::table('orders'))
                 ->selectRaw("extract(hour from ((orders.created_at at time zone 'UTC') at time zone ?))::int as hour, count(*) as orders, coalesce(sum(orders.total_price), 0) as revenue", [$zone])
                 ->groupByRaw('1')
                 ->get();

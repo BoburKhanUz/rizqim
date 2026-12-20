@@ -45,6 +45,9 @@ final class AccountingExport
 
     public const WRITEOFF_HEADERS = ['Sana', 'Filial', 'Taom', 'Miqdor', 'Birlik', 'Sabab', 'Kim'];
 
+    /** The "Kunlar" row of the online orders that have no branch (a whole-store workbook). */
+    public const NO_BRANCH = 'Filialsiz';
+
     /** Cash types that leave the drawer for the owner's costs, with the label the accountant reads. */
     private const MOVEMENT_TYPES = ['purchase' => 'Xarid', 'cash_out' => 'Chiqim', 'wage' => 'Ish haqi'];
 
@@ -60,7 +63,7 @@ final class AccountingExport
         "Chegirma schyot darajasida: taom qatoriga taqsimlanmagan, shuning uchun jami blokida alohida qator.",
         "Chiqimlar — faqat kassadan naqd chiqqani (xarid, chiqim, ish haqi), miqdorsiz; kartadan yoki o'tkazma bilan xarid tizimda yo'q.",
         "Tushum — kassada olingan pul (qaytarishdan oldin): shu kunning smena hisobotlari (Z) yig'indisi; qaytarish alohida ustunda.",
-        "Onlayn tushum — kassadan o'tmagan yetkazilgan buyurtmalar; Tushum ustuniga kirmaydi.",
+        "Onlayn tushum — kassadan o'tmagan yetkazilgan buyurtmalar; Tushum ustuniga kirmaydi. Filiali yo'q onlayn buyurtmalar \"Filialsiz\" qatorida.",
         "Qozon hosili va hisobdan chiqarish varaqlari faqat partiya moduli yoqilgan filiallar uchun.",
         "Ustunlar buxgalter namunasi kelgach o'zgarishi mumkin (1C formati hali noma'lum).",
     ];
@@ -101,7 +104,7 @@ final class AccountingExport
             'store' => ['name' => (string) $store->name, 'tin' => $store->tin !== null ? (string) $store->tin : null, 'timezone' => $zone],
             'period' => ['from' => $from, 'to' => $to, 'days' => (int) CarbonImmutable::parse($from)->diffInDays(CarbonImmutable::parse($to)) + 1],
             'branches' => $branches->map(fn (Branch $each) => ['id' => (int) $each->id, 'name' => (string) $each->name])->all(),
-            'days' => $this->days($store, $branches->all(), $from, $to),
+            'days' => $this->days($store, array_values($branches->all()), $from, $to, $branch === null),
             'sales' => $this->sales($store, $shiftIds, $names),
             'movements' => $this->movements($store, $shifts->keyBy('id')->all(), $names, $zone),
             'yield' => $this->yield($batchBranches->all(), $names, $from, $to),
@@ -196,45 +199,45 @@ final class AccountingExport
     }
 
     /**
-     * The day report per branch and business day: DayReport::summary(), the one source of a day's money (the sum of its
-     * shifts' Z reports). A day a branch did not trade (no bills, no money, no online orders) has no row.
+     * The day report per branch and business day: DayReport::days(), the figures of DayReport::summary() for every day
+     * of the period from one read of its shifts (the one source of a day's money: the sum of its shifts' Z reports).
+     * A day a branch did not trade (no bills, no money, no online orders) has no row. In a whole-store workbook the
+     * online orders without a branch are a row of their own ("Filialsiz"), so the online column adds up to the day
+     * reports' online part.
      *
      * @param  list<Branch>  $branches
      * @return list<array<string, mixed>>
      */
-    private function days(Store $store, array $branches, string $from, string $to): array
+    private function days(Store $store, array $branches, string $from, string $to, bool $wholeStore): array
     {
-        $reports = app(DayReport::class);
-        $first = CarbonImmutable::parse($from, 'UTC');
-        $count = (int) $first->diffInDays(CarbonImmutable::parse($to, 'UTC'));
+        $names = [];
+        foreach ($branches as $branch) {
+            $names[(int) $branch->id] = (string) $branch->name;
+        }
 
         $rows = [];
-        for ($i = 0; $i <= $count; $i++) {
-            $date = $first->addDays($i)->toDateString();
-            foreach ($branches as $branch) {
-                $day = $reports->summary($store, [$branch], $date);
-                $tenders = array_column($day['by_tender'], 'amount', 'tender');
+        foreach (app(DayReport::class)->days($store, $branches, $from, $to, $wholeStore) as $day) {
+            $tenders = array_column($day['by_tender'], 'amount', 'tender');
 
-                $row = [
-                    'date' => $date,
-                    'branch' => (string) $branch->name,
-                    'bills' => (int) $day['sales']['bills'],
-                    'revenue' => $day['sales']['received'],
-                    'cash' => $tenders['cash'] ?? '0.00',
-                    'card' => $tenders['card'] ?? '0.00',
-                    'qr' => $tenders['qr'] ?? '0.00',
-                    'account' => $tenders['account'] ?? '0.00',
-                    'prepayment' => $tenders['prepayment'] ?? '0.00',
-                    'voucher' => $tenders['voucher'] ?? '0.00',
-                    'refunded' => $day['sales']['refunded'],
-                    'discount' => $day['discounts']['amount'],
-                    'service_charge' => $day['sales']['service_charge'],
-                    'online' => $day['online']['revenue'],
-                ];
+            $row = [
+                'date' => $day['business_date'],
+                'branch' => $day['branch_id'] !== null ? ($names[$day['branch_id']] ?? '') : self::NO_BRANCH,
+                'bills' => (int) $day['sales']['bills'],
+                'revenue' => $day['sales']['received'],
+                'cash' => $tenders['cash'] ?? '0.00',
+                'card' => $tenders['card'] ?? '0.00',
+                'qr' => $tenders['qr'] ?? '0.00',
+                'account' => $tenders['account'] ?? '0.00',
+                'prepayment' => $tenders['prepayment'] ?? '0.00',
+                'voucher' => $tenders['voucher'] ?? '0.00',
+                'refunded' => $day['sales']['refunded'],
+                'discount' => $day['discounts']['amount'],
+                'service_charge' => $day['sales']['service_charge'],
+                'online' => $day['online']['revenue'],
+            ];
 
-                if ($row['bills'] > 0 || !Money::of($row['revenue'])->isZero() || !Money::of($row['refunded'])->isZero() || !Money::of($row['online'])->isZero()) {
-                    $rows[] = $row;
-                }
+            if ($row['bills'] > 0 || !Money::of($row['revenue'])->isZero() || !Money::of($row['refunded'])->isZero() || !Money::of($row['online'])->isZero()) {
+                $rows[] = $row;
             }
         }
 
@@ -306,9 +309,11 @@ final class AccountingExport
             'total' => Money::of($bills->total ?? 0)->toString(),
         ];
 
-        $lines = [['Taomlar jami', $totals['items'], false]];
-        // A bill line that has no row above (a line the bill kept but the order no longer shows): never lose money
+        // "Taomlar jami" is the sum of the rows above; what the bills' subtotal has beyond them (a line the bill kept
+        // but the order no longer shows) is its own line: never lose money, and never count it twice. The lines of
+        // the block add up to "Jami"
         $rest = $subtotal->minus($lineSum);
+        $lines = [['Taomlar jami', $rest->isZero() ? $totals['items'] : $lineSum->toString(), false]];
         if (!$rest->isZero()) {
             $lines[] = ['Qatorlarda ko\'rsatilmagan', $rest->toString(), false];
         }

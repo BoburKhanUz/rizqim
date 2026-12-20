@@ -123,7 +123,7 @@ Schedule::command('pos:notify-outdated-apps')->dailyAt('05:11')->withoutOverlapp
 // one correction of yesterday's reports. Writes only owner_report_* rows: nothing on the till's path.
 Artisan::command('reports:dispatch-daily', function (\App\Domain\Pos\Reports\OwnerDailyReports $reports) {
     $done = $reports->dispatchDue();
-    $this->info("{$done['queued']} daily report(s) queued, {$done['missed']} missed, {$done['corrections']} correction(s) queued");
+    $this->info("{$done['queued']} daily report(s) queued, {$done['missed']} missed, {$done['requeued']} lost run(s) queued again, {$done['corrections']} correction(s) queued");
 })->purpose('Queue the owners\' nightly Telegram reports that are due (safe to run again)');
 Schedule::command('reports:dispatch-daily')->everyMinute()->withoutOverlapping(5);
 

@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToStore;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -23,6 +25,10 @@ use Illuminate\Database\Eloquent\Model;
 class OwnerReportRun extends Model
 {
     use BelongsToStore;
+    use MassPrunable;
+
+    /** A run is kept this many days (the panel shows the latest only), then removed by the daily `model:prune`. */
+    public const KEEP_DAYS = 400;
 
     /** Queued, not sent yet */
     public const PENDING = 'pending';
@@ -59,4 +65,12 @@ class OwnerReportRun extends Model
         'correction_due_at' => 'datetime',
         'corrected_at' => 'datetime',
     ];
+
+    /**
+     * @return Builder<OwnerReportRun>
+     */
+    public function prunable(): Builder
+    {
+        return static::where('business_date', '<', now()->subDays(self::KEEP_DAYS)->toDateString());
+    }
 }

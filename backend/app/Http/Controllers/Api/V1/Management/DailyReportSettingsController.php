@@ -103,11 +103,12 @@ class DailyReportSettingsController extends ManagementController
      *
      * Queues the report of the last business day (or of `date`, at most 7 days back) to the current recipients right
      * away: a test of the settings, and the way to send a report again. It is sent even for a day without sales, and
-     * no report run is written or changed. 422 `no_chat`: nobody to send to (link the store's group, or an owner
-     * signs in to the bot); 422 `telegram_not_configured`. At most 6 an hour. Audited (`reports.daily_report.test_sent`).
+     * no report run is written or changed. 422 `paused`: the store gets no report now (it is not active, or its
+     * subscription is locked or ended: `paused` of the settings says which); 422 `no_chat`: nobody to send to (link
+     * the store's group, or an owner signs in to the bot); 422 `telegram_not_configured`. At most 6 an hour. Audited (`reports.daily_report.test_sent`).
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{queued: true, business_date: string, chats: int}}')]
-    #[ApiDocResponse(422, type: 'array{success: false, message: string, data: array{reason: string}}', description: "Yuboradigan chat yo'q (`no_chat`) yoki bot sozlanmagan (`telegram_not_configured`)")]
+    #[ApiDocResponse(422, type: 'array{success: false, message: string, data: array{reason: string}}', description: "Do'konga hisobot yuborilmaydi (`paused`), yuboradigan chat yo'q (`no_chat`) yoki bot sozlanmagan (`telegram_not_configured`)")]
     public function test(Request $request): JsonResponse
     {
         $this->assertStoreWide($request, self::STORE_WIDE);
@@ -124,6 +125,10 @@ class DailyReportSettingsController extends ManagementController
         ]), ['date' => 'Sana']);
 
         $reports = app(OwnerDailyReports::class);
+        // No report for a store that is not active or whose subscription is locked or ended: not by a test either
+        if ($reports->pausedReason($store) !== null) {
+            return $this->error("Hisobot hozir yuborilmaydi: do'kon faol emas yoki obuna to'xtatilgan.", ['reason' => 'paused'], 422);
+        }
         if (!app(TelegramBotApi::class)->isConfigured()) {
             return $this->error('Telegram bot sozlanmagan.', ['reason' => 'telegram_not_configured'], 422);
         }

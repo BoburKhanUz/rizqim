@@ -8,6 +8,7 @@ use App\Models\OwnerReportSetting;
 use App\Models\Store;
 use App\Services\Telegram\TelegramBotApi;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -17,12 +18,16 @@ use Throwable;
  * Telegram messages to the store's recipients (OwnerDailyReports::chats).
  *
  * The outcome is written to owner_report_runs:
- * - a `pending` run only is sent (a job delivered twice sends nothing the second time);
- * - Telegram's rate limit and Telegram/network outages are tried again (5 times, with backoff); the messages that
- *   already went out are remembered in the run (`totals.delivered`) and not sent again;
- * - a chat Telegram refuses (a blocked bot, a deleted group) is not tried again: `failed` when nobody got the report,
- *   and the settings' last_error says so (the report is never switched off by itself);
- * - the worker lost the job (a timeout, a crash): `unknown` — the report may have arrived, so it is NOT sent again;
+ * - a `pending` run only is sent (a job delivered twice sends nothing the second time), by one worker at a time (a
+ *   cache lock per run: the dispatcher queues a run again when it stayed `pending` for long);
+ * - Telegram's rate limit and Telegram/network outages are tried again (5 times, with backoff);
+ * - every message that went out is written to the run at once (`totals.delivered`) and never sent again, whoever
+ *   runs the run next (the queue's next attempt, the queue after a killed worker, the dispatcher's re-queue);
+ * - a chat Telegram refuses is not tried again: `failed` when nobody got the report, and the settings' last_error
+ *   says why — `chat_unreachable` (a blocked bot, a deleted group: the owner's to mend) or `telegram_failed` (a bad
+ *   token, a message Telegram does not take: ours). The report is never switched off by itself;
+ * - an unexpected exception or a timeout ends the job at once ($maxExceptions, $failOnTimeout) in failed():
+ *   `unknown` — the report may have arrived, so it is NOT sent again;
  * - nothing to send: `skipped_empty`, `skipped_no_chat`, `skipped_paused`.
  *
  * Nothing here can fail or slow a sale: a report's error ends in its run row and the log.
@@ -35,9 +40,19 @@ class SendOwnerDailyReport extends SendTelegramRequest
 
     public const TEST = 'test';
 
+    /** Releases only (Telegram's rate limit, an outage, a failed read): an exception is never tried again */
     public int $tries = 5;
 
+    /** The first unexpected exception goes to failed(): what was sent before it is unknown to nobody, the rest is */
+    public int $maxExceptions = 1;
+
     public int $timeout = 120;
+
+    /** A timeout goes to failed() too, instead of another attempt */
+    public bool $failOnTimeout = true;
+
+    /** Telegram's 400 answers that are about the chat, like a 403: the owner links the chat again */
+    private const CHAT_ERRORS = ['chat not found', 'group chat was upgraded', 'have no rights to send', 'peer_id_invalid'];
 
     /**
      * @param  string  $kind  DAILY, CORRECTION or TEST
@@ -56,6 +71,22 @@ class SendOwnerDailyReport extends SendTelegramRequest
 
     public function handle(TelegramBotApi $telegram): void
     {
+        // One worker at a time per run: a run queued a second time (OwnerDailyReports::requeueStale) waits for nobody
+        // and sends nothing while the first job is at it; a lock left by a killed worker ends by itself
+        $lock = $this->runId !== null ? Cache::lock("owner-report-run:{$this->kind}:{$this->runId}", $this->timeout + 30) : null;
+        if ($lock !== null && !$lock->get()) {
+            return;
+        }
+
+        try {
+            $this->deliver($telegram);
+        } finally {
+            $lock?->release();
+        }
+    }
+
+    private function deliver(TelegramBotApi $telegram): void
+    {
         $run = $this->run();
         if ($this->kind !== self::TEST && !$this->due($run)) {
             return;
@@ -63,7 +94,8 @@ class SendOwnerDailyReport extends SendTelegramRequest
 
         $reports = app(OwnerDailyReports::class);
         $store = Store::find($this->storeId);
-        if ($store === null || ($this->kind !== self::TEST && $reports->pausedReason($store) !== null)) {
+        // A test send too: a store that gets no report gets none by asking for a test
+        if ($store === null || $reports->pausedReason($store) !== null) {
             $this->finish($run, OwnerReportRun::SKIPPED_PAUSED, $store === null ? 'store_missing' : $reports->pausedReason($store));
             return;
         }
@@ -108,6 +140,7 @@ class SendOwnerDailyReport extends SendTelegramRequest
 
         $delivered = $this->kind === self::TEST ? [] : array_values(array_filter((array) ($run?->totals['delivered'][$this->kind] ?? []), 'is_string'));
         $refused = null;
+        $problem = null;
         foreach ($chats as $chat) {
             foreach ($messages as $index => $text) {
                 $key = substr(hash('sha256', $chat . '|' . $index), 0, 16);
@@ -118,19 +151,23 @@ class SendOwnerDailyReport extends SendTelegramRequest
                 try {
                     $response = $telegram->call('sendMessage', ['chat_id' => $chat, 'text' => $text]);
                     $failure = $response->successful() ? null : $response->body();
+                    $chatError = $response->status() === 403
+                        || ($response->status() === 400 && \Illuminate\Support\Str::contains(mb_strtolower((string) $response->json('description')), self::CHAT_ERRORS));
                     $retryable = !$response->successful() && $telegram->isRetryable($response);
                     $retryAfter = $retryable ? $telegram->retryAfter($response) : null;
                 } catch (ConnectionException $e) {
                     $failure = $telegram->redact($e->getMessage());
                     $retryable = true;
+                    $chatError = false;
                 }
 
                 if ($failure === null) {
+                    // Kept at once: whatever happens to this attempt next, this chat has this message
                     $delivered[] = $key;
+                    $this->remember($run, $delivered);
                     continue;
                 }
                 if ($retryable) {
-                    $this->remember($run, $delivered);
                     if ($this->canRetry()) {
                         $this->release($retryAfter ?? $this->backoff()[$this->attempts() - 1] ?? 300);
                         return;
@@ -139,14 +176,16 @@ class SendOwnerDailyReport extends SendTelegramRequest
                     $this->close($run, $setting, $composed['totals'], $delivered, 'telegram_failed', mb_substr($failure, 0, 300));
                     return;
                 }
-                // Refused (a blocked bot, a deleted group): this chat is not tried again; the next one still is
+                // Refused: this chat is not tried again; the next one still is. A blocked bot or a chat that is gone
+                // (403, 400 "chat not found") is the owner's to mend; any other 400/401 is not about their chat
                 $refused = mb_substr($failure, 0, 300);
+                $problem = $chatError && $problem !== 'telegram_failed' ? 'chat_unreachable' : 'telegram_failed';
                 Log::warning('Owner daily report refused by Telegram', ['store_id' => $this->storeId, 'error' => $refused]);
                 break;
             }
         }
 
-        $this->close($run, $setting, $composed['totals'], $delivered, $refused !== null ? 'chat_unreachable' : null, $refused, $messages === []);
+        $this->close($run, $setting, $composed['totals'], $delivered, $problem, $refused, $messages === []);
     }
 
     /**

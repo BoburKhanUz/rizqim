@@ -71,8 +71,9 @@ abstract class OwnerReportsApi {
   ///
   /// Queues the report of the last business day (or of `date`, at most 7 days back) to the current recipients right.
   /// away: a test of the settings, and the way to send a report again. It is sent even for a day without sales, and.
-  /// no report run is written or changed. 422 `no_chat`: nobody to send to (link the store's group, or an owner.
-  /// signs in to the bot); 422 `telegram_not_configured`. At most 6 an hour. Audited (`reports.daily_report.test_sent`).
+  /// no report run is written or changed. 422 `paused`: the store gets no report now (it is not active, or its.
+  /// subscription is locked or ended: `paused` of the settings says which); 422 `no_chat`: nobody to send to (link.
+  /// the store's group, or an owner signs in to the bot); 422 `telegram_not_configured`. At most 6 an hour. Audited (`reports.daily_report.test_sent`).
   @POST('/v1/owner/reports/daily-settings/test')
   Future<PostV1OwnerReportsDailySettingsTestResponse> dailyReportSettingsTest({
     @Body() V1OwnerReportsDailySettingsTestRequestBody? body,

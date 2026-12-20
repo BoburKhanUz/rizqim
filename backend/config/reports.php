@@ -20,6 +20,11 @@ return [
 
         // A day whose send time passed more than this many days ago is not sent any more (`missed`)
         'max_late_days' => 2,
+        // A run still `pending` this many minutes after its last sign of life was lost by the queue: the dispatcher
+        // queues it again (what went out already is not sent again); past max_late_days it is closed as `unknown`
+        'requeue_pending_after_minutes' => 30,
+        // A store whose dispatch failed (reported) is taken again this many minutes later; the others are not held up
+        'retry_after_error_minutes' => 10,
         // The one late-sales correction is looked at this many minutes into the next business day
         'correction_after_minutes' => 60,
         // statement_timeout of the report's read queries

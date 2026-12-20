@@ -181,8 +181,8 @@ class OwnerDailyReportsTest extends TestCase
         $this->setting(self::DAY . ' 18:30:00', ['enabled' => false], $off);
 
         // Not due yet
-        $this->assertSame(['queued' => 0, 'missed' => 0, 'corrections' => 0], $this->dispatchAt(self::DAY . ' 18:29:00'));
-        $this->assertSame(['queued' => 2, 'missed' => 0, 'corrections' => 0], $this->dispatchAt(self::DAY . ' 18:30:10'));
+        $this->assertSame(['queued' => 0, 'missed' => 0, 'requeued' => 0, 'corrections' => 0], $this->dispatchAt(self::DAY . ' 18:29:00'));
+        $this->assertSame(['queued' => 2, 'missed' => 0, 'requeued' => 0, 'corrections' => 0], $this->dispatchAt(self::DAY . ' 18:30:10'));
         // Twice more in the same minute and the next one: nothing new
         $this->assertSame(0, $this->reports()->dispatchDue()['queued']);
         $this->assertSame(0, $this->dispatchAt(self::DAY . ' 18:31:00')['queued']);
@@ -234,7 +234,7 @@ class OwnerDailyReportsTest extends TestCase
         $this->setting('2026-12-10 18:30:00');
 
         // The scheduler comes back on the 14th at 10:00 local: the 10th and 11th are too old, the 12th and 13th are sent
-        $this->assertSame(['queued' => 2, 'missed' => 2, 'corrections' => 0], $this->dispatchAt(self::DAY . ' 05:00:00'));
+        $this->assertSame(['queued' => 2, 'missed' => 2, 'requeued' => 0, 'corrections' => 0], $this->dispatchAt(self::DAY . ' 05:00:00'));
 
         $this->assertSame(
             ['2026-12-10' => 'missed', '2026-12-11' => 'missed', '2026-12-12' => 'pending', '2026-12-13' => 'pending'],
