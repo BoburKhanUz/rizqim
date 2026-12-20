@@ -274,3 +274,12 @@ Flutter kassa ilovalariga o'zgarish yo'q.
 4. Hisobotlar **hamma tarifda** bo'lsinmi? Ko'p filialli umumiy hisobot ham bepulmi? (Tavsiya: ha, hammasi.)
 5. Obunasi qulflangan do'konga kunlik hisobot **to'xtasinmi**? (Tavsiya: to'xtasin, kassa ishlayveradi.)
 6. Pilot buxgalteridan **namuna fayl** olib bera olasizmi (hozir qo'lda nima teradi, 1C ga nima kerak)?
+
+### Egasining javoblari (20.12.2026)
+
+1. Standart joy — **egalarning shaxsiy chati** (`owners`). Ega panelda do'kon guruhini tanlashi mumkin. 4-bo'limdagi "Z xabari boradigan joy" standarti shunga almashadi.
+2. Standart vaqt — **23:30**.
+3. Hisobot hamma do'konda **o'zi yoqilgan**, ega o'chira oladi.
+4. Hisobotlar, ko'p filialli umumiy hisobot bilan birga, **hamma tarifda**.
+5. Obunasi qulflangan do'konga kunlik hisobot **kelmaydi**, kassa ishlayveradi.
+6. Buxgalter namunasi — hali yo'q. Eksport 6-bo'limdagi ustunlar bilan qilinadi, namuna kelgach moslanadi.
