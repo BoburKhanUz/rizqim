@@ -84,7 +84,7 @@ Egasi qarori (19.11.2026): asosiy domen **rizqim.uz** (rizqim.com va rizq.im ham
 | links.rizqim.uz | Havolalar (deep links) | Band qilinadi; mobil ilova chiqqanda ishlatiladi |
 
 Sinov serveri uchun xuddi shu to'plam `stg.rizqim.uz` ostida. O'rnatish GitHub orqali (kalit GitHub Secrets'da).
-Tayyor (serversiz): edge proksi (`infra/edge`, avtomatik HTTPS, hamma yuqoridagi hostlar), GitHub Actions deploy (`.github/workflows/deploy.yml`, production faqat qo'lda va egasi tasdiqlagandan keyin), orqaga qaytarish, domen bo'yicha `.env` namunalari. Qo'llanma: [SERVER_SETUP.md](SERVER_SETUP.md). Ishchi serverga qo'lda deploy qilingan (27.11.2026, PR #65 gacha); keyingi deploy kutilmoqda. Pilotga tayyorlik: [PILOT_TAYYORLIK.md](PILOT_TAYYORLIK.md).
+Tayyor (serversiz): edge proksi (`infra/edge`, avtomatik HTTPS, hamma yuqoridagi hostlar), GitHub Actions deploy (`.github/workflows/deploy.yml`, production faqat qo'lda va egasi tasdiqlagandan keyin), orqaga qaytarish, domen bo'yicha `.env` namunalari. Qo'llanma: [SERVER_SETUP.md](SERVER_SETUP.md). Ishchi serverga qo'lda deploy qilingan: 27.11.2026 (PR #65 gacha) va 20.12.2026 (PR #72 gacha). Pilotga tayyorlik: [PILOT_TAYYORLIK.md](PILOT_TAYYORLIK.md).
 
 ## Maqsadli hajm
 

@@ -6,7 +6,7 @@ Sana: 20.12.2026. Pilot — 1–3 ta haqiqiy do'kon haqiqiy tushum bilan. Asos: 
 
 - **Kod.** Pilot uchun kerakli hamma to'lqinlar tugagan: M1, M2, M3, M4, M5, P (serversiz qismi), qoldiq tuzatishi (PR #70), Q1 (PR #71), H (PR #72).
 - **Server, domenlar, DNS.** Ishchi server bor. Deploy GitHub Actions orqali qo'lda va tasdiq bilan ishlaydi.
-- **Oxirgi deploy: 27.11.2026** (PR #65 gacha bo'lgan kod).
+- **Oxirgi deploy: 20.12.2026** (PR #72 gacha, a16c2b53): 16 xizmat ishlayapti, migratsiyalar bajarildi, `queue-reports` va scheduler ishga tushgan.
 - **Qo'llanmalar.** Kassa, ofitsiant, oshxona ekrani, ega sozlamalari, uskunalar, internet uzilsa, kunlik hisobot: [guides/](guides/README.md). Qurilmalarni sinash: [HARDWARE_TEST.md](HARDWARE_TEST.md).
 - **To'lovlar.** Click, Payme va Paylov haqiqiy kalitlarga tayyor: [PAYMENTS_GO_LIVE.md](PAYMENTS_GO_LIVE.md).
 - **Huquqiy matnlar.** Landingda maxfiylik siyosati va foydalanish shartlari bor (PR #48).
@@ -15,7 +15,7 @@ Sana: 20.12.2026. Pilot — 1–3 ta haqiqiy do'kon haqiqiy tushum bilan. Asos: 
 
 | # | Qadam | Kim | Holat |
 |---|---|---|---|
-| 1 | **Yangi deploy.** Serverga PR #66–#72 chiqadi: SMS sinovi, qoldiq tuzatishi, sharhlar va qaytarish shartlari, kunlik hisobot. Deploy migratsiyalarni ham bajaradi. Sharhlar migratsiyasi jadvallarni bir necha soniya band qiladi: hozir haqiqiy do'kon yo'qligi uchun istalgan vaqt mos, keyinchalik odam kam paytda. | Ega tasdiqlaydi, biz kuzatamiz | Kutilmoqda |
+| 1 | **Yangi deploy.** Serverga PR #66–#72 chiqadi: SMS sinovi, qoldiq tuzatishi, sharhlar va qaytarish shartlari, kunlik hisobot. Deploy migratsiyalarni ham bajaradi. Sharhlar migratsiyasi jadvallarni bir necha soniya band qiladi: hozir haqiqiy do'kon yo'qligi uchun istalgan vaqt mos, keyinchalik odam kam paytda. | Ega tasdiqlaydi, biz kuzatamiz | **Bajarildi** (20.12.2026) |
 | 2 | **Deploydan keyingi tekshiruv.** `queue-reports` ishchisi va scheduler ishlayaptimi (OPERATIONS 33), boshqaruv markazida ogohlantirishlar toza. | Biz (server loglari egadan) | Deploydan keyin |
 | 3 | **Kunlik hisobotni haqiqiy botda sinash.** Ega Telegram'ni bog'laydi, panelda "Kunlik" → "Sinov yuborish". | Ega | Deploydan keyin |
 | 4 | **Pilot do'kon(lar)ni tanlash.** Format, manzil, ega bilan kelishuv. Suhbat savollari: [INVENTORY_ANALYSIS.md](INVENTORY_ANALYSIS.md) 8-bo'lim. | Ega | ? |
