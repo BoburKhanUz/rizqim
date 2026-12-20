@@ -58,7 +58,7 @@ qarab.
 
 | Nima | Qaysi marra uchun | Kelmasa nima bo'ladi |
 |---|---|---|
-| Server (staging va ishchi) va domen | Pilot | Haqiqiy sig'im o'lchanmaydi, hech kim ulanolmaydi |
+| Server (staging va ishchi) va domen | Pilot | **Bor:** ishchi server, domenlar va DNS sozlangan; birinchi deploy 27.11.2026 |
 | Fiskal provayder: API hujjati va sinov kalitlari | Pilot | Haqiqiy tushum bilan ishlab bo'lmaydi (VM 393) |
 | Click va Payme merchant kalitlari | Pilot | Onlayn to'lov ishlamaydi, faqat naqd va alohida terminal |
 | Sinov qurilmalari: Android planshet yoki Sunmi, telefon, printer | Pilot | Qurilma kodi faqat CI'da yig'ilgan, haqiqiy qurilmada sinalmagan |
@@ -84,7 +84,7 @@ Egasi qarori (19.11.2026): asosiy domen **rizqim.uz** (rizqim.com va rizq.im ham
 | links.rizqim.uz | Havolalar (deep links) | Band qilinadi; mobil ilova chiqqanda ishlatiladi |
 
 Sinov serveri uchun xuddi shu to'plam `stg.rizqim.uz` ostida. O'rnatish GitHub orqali (kalit GitHub Secrets'da).
-Tayyor (serversiz): edge proksi (`infra/edge`, avtomatik HTTPS, hamma yuqoridagi hostlar), GitHub Actions deploy (`.github/workflows/deploy.yml`, production faqat qo'lda va egasi tasdiqlagandan keyin), orqaga qaytarish, domen bo'yicha `.env` namunalari. Server paydo bo'lganda faqat DNS va sirlar kerak: [SERVER_SETUP.md](SERVER_SETUP.md). Haqiqiy serverda sinalmagan.
+Tayyor (serversiz): edge proksi (`infra/edge`, avtomatik HTTPS, hamma yuqoridagi hostlar), GitHub Actions deploy (`.github/workflows/deploy.yml`, production faqat qo'lda va egasi tasdiqlagandan keyin), orqaga qaytarish, domen bo'yicha `.env` namunalari. Qo'llanma: [SERVER_SETUP.md](SERVER_SETUP.md). Ishchi serverga qo'lda deploy qilingan (27.11.2026, PR #65 gacha); keyingi deploy kutilmoqda. Pilotga tayyorlik: [PILOT_TAYYORLIK.md](PILOT_TAYYORLIK.md).
 
 ## Maqsadli hajm
 
