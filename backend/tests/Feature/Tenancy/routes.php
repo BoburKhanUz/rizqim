@@ -744,7 +744,17 @@ $owner = [
     'PATCH api/v1/owner/products/{id}/pos-service' => ['params' => $id('product'), 'body' => fn (array $s) => ['wait_minutes' => 15], 'ok' => $o(200, 403, 403)],
     'GET api/v1/owner/reports/channel-revenue' => ['body' => $period, 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/reports/channel-revenue/export' => ['body' => $period, 'filter' => true, 'ok' => $o(200, 200, 403)],
+    // Wave H: the nightly Telegram report (store-wide settings: settings.manage, so the owner alone) and the day report
+    'GET api/v1/owner/reports/daily-settings' => ['ok' => $o(200, 403, 403)],
+    'PUT api/v1/owner/reports/daily-settings' => [
+        'body' => fn (array $s) => ['enabled' => true, 'send_time' => '23:30', 'recipients' => 'owners', 'branch_ids' => [$s['branch']->id]],
+        'ok' => $o(200, 403, 403),
+    ],
+    'POST api/v1/owner/reports/daily-settings/test' => ['ok' => $o(200, 403, 403)],
+    'GET api/v1/owner/reports/day' => ['body' => fn (array $s) => ['date' => '2026-06-05', 'branch_id' => $s['branch']->id], 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/reports/export' => ['body' => fn (array $s) => ['report' => 'sales', 'from' => '2026-06-01', 'to' => '2026-06-10', 'branch_id' => $s['branch']->id], 'filter' => true, 'ok' => $o(200, 200, 403)],
+    'GET api/v1/owner/reports/hourly' => ['body' => fn (array $s) => ['from' => '2026-06-01', 'to' => '2026-06-10', 'branch_id' => $s['branch']->id], 'filter' => true, 'ok' => $o(200, 200, 403)],
+    'GET api/v1/owner/reports/accounting-export' => ['body' => fn (array $s) => ['from' => '2026-06-01', 'to' => '2026-06-10', 'branch_id' => $s['branch']->id], 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/reports/kitchen-times' => ['body' => fn (array $s) => ['branch_id' => $s['branch']->id, 'station_id' => $s['station']->id, 'from' => '2026-06-01', 'to' => '2026-06-10'], 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/reports/sales' => ['body' => $period, 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/reports/top-products' => ['body' => $period, 'filter' => true, 'ok' => $o(200, 200, 403)],

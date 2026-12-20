@@ -7,6 +7,7 @@
 */
 
 use App\Http\Controllers\Api\V1\Management\BranchController;
+use App\Http\Controllers\Api\V1\Management\DailyReportSettingsController;
 use App\Http\Controllers\Api\V1\Management\DeliveryZoneManageController;
 use App\Http\Controllers\Api\V1\Management\FinanceHistoryController;
 use App\Http\Controllers\Api\V1\Management\ReportController;
@@ -20,6 +21,13 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
         Route::get('/owner/reports/sales', [ReportController::class, 'sales']);
         Route::get('/owner/reports/top-products', [ReportController::class, 'topProducts']);
         Route::get('/owner/reports/export', [ReportController::class, 'export'])->middleware('throttle:report-csv');
+    });
+
+    // H wave: sales by the hour and the accountant's workbook; money views, never from a staff PIN session on a terminal
+    Route::middleware(['not-staff-session', 'permission:reports.view'])->group(function () {
+        Route::get('/owner/reports/day', [ReportController::class, 'day']);
+        Route::get('/owner/reports/hourly', [ReportController::class, 'hourly']);
+        Route::get('/owner/reports/accounting-export', [ReportController::class, 'accountingExport'])->middleware('throttle:report-csv');
     });
 
     // Branch list for anyone who works with orders, the menu, staff or reports; a branch-bound caller sees their own
@@ -47,6 +55,13 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
             // Who may add or edit whom: StaffAccountService (the panel's employee screen rules)
             Route::post('/owner/staff', [StaffController::class, 'store'])->middleware('throttle:staff-admin');
             Route::patch('/owner/staff/{id}', [StaffController::class, 'update'])->where('id', RowId::ROUTE_PATTERN)->middleware('throttle:staff-admin');
+        });
+
+        // H wave: the owner's nightly Telegram report. Not behind billing.unlocked: it can be switched off while locked
+        Route::middleware('permission:settings.manage')->group(function () {
+            Route::get('/owner/reports/daily-settings', [DailyReportSettingsController::class, 'show']);
+            Route::put('/owner/reports/daily-settings', [DailyReportSettingsController::class, 'update']);
+            Route::post('/owner/reports/daily-settings/test', [DailyReportSettingsController::class, 'test'])->middleware('throttle:6,60');
         });
 
         Route::middleware('permission:finance.view')->group(function () {

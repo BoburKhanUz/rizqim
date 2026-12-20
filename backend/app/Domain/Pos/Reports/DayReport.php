@@ -1,0 +1,564 @@
+<?php
+
+namespace App\Domain\Pos\Reports;
+
+use App\Domain\Pos\Billing\BillStatus;
+use App\Domain\Pos\Contracts\PosTender;
+use App\Domain\Pos\Setup\PosSettings;
+use App\Domain\Pos\Shifts\CashMovementType;
+use App\Enums\OrderChannel;
+use App\Enums\OrderStatus;
+use App\Models\Branch;
+use App\Models\PosShift;
+use App\Models\Store;
+use App\Models\User;
+use App\Services\Order\OwnerAnalyticsService;
+use App\Support\Money;
+use App\Support\Quantity;
+use App\Support\StoreTimezone;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Wave H (docs/H_DESIGN.md 2): one business day of a store (or of some of its branches) as the nightly Telegram
+ * report, GET /owner/reports/day and the accounting export read it.
+ *
+ * Not a second report engine: the till part is the SUM of the day's shift reports (ReportShifts::report: the frozen Z
+ * of a closed shift, the X of an open one), so "the day's takings = the sum of the day's Z reports" holds by
+ * construction, to the tiyin. A key an older Z report lacks counts as zero.
+ *
+ * Beside the till:
+ * - `online`: delivered orders of a non-POS channel placed within the business day that have no payment on any shift
+ *   (money that did not pass the till). An online order paid at the till is in the shift already and is not counted
+ *   again. `grand_total` = sales.received + online.revenue;
+ * - `unassigned_payments`: payments taken on a terminal that belong to no shift (an offline payment that arrived
+ *   after its shift was closed: PosSyncApplier). On their own line, never in the takings: the equality with the Z
+ *   reports stays;
+ * - `top_products`: the best sellers among the orders with a bill paid on the day's shifts and the online orders
+ *   (OwnerAnalyticsService::topProductRows; voided lines left out). An order split between two days' shifts counts
+ *   whole on both;
+ * - `compare`: sales.received against the day before and the same weekday a week before, always recomputed.
+ *
+ * The day is the branch's business day (branches.business_day_starts_at) in the store's time zone; a moment is
+ * compared as its UTC instant. Money is a decimal string; nothing here is a float. Reads only, no locks; every query
+ * names the store (the scheduler and the queue run without a tenant binding).
+ */
+final class DayReport
+{
+    /** The best sellers kept in a report. */
+    public const TOP_LIMIT = 10;
+
+    private const COUNT_AMOUNT = 'array{count: int, amount: string}';
+
+    /** The till and online figures of the day (DayReport::summary()). */
+    public const SUMMARY_FIELDS = 'business_date: string, timezone: string, generated_at: string, basis: string, final: bool, store: array{id: int, name: string}, sales: array{bills: int, received: string, refunded: string, net: string, bills_total: string, subtotal: string, discount: string, room_fee: string, min_spend_topup: string, service_charge: string, place_fee: string, packaging: string, average_bill: string}, by_tender: list<array{tender: string, count: int, amount: string}>, by_waiter: list<array{waiter_id: int|null, name: string|null, orders: int, bills: int, amount: string, service_charge: string}>, discounts: array{count: int, amount: string, offline: ' . self::COUNT_AMOUNT . '}, voids: ' . self::COUNT_AMOUNT . ', refunds: array{count: int, amount: string, by_method: list<array{method: string, count: int, amount: string}>}, cash: array{purchases: string, cash_out: string, wages: string, total: string, by_category: list<array{type: string, category: string|null, amount: string}>}, batch_writeoffs: array{count: int, items: list<array{product_id: int, product_name: string|null, unit: string, reason: string, reason_label: string, quantity: int|float}>}, shifts: list<array{uuid: string, branch_id: int, branch_name: string|null, device_name: string|null, z_number: int|null, status: string, opened_by: string|null, opened_at: string|null, closed_at: string|null, bills: int, received: string, refunded: string, net: string}>, branches: list<array{branch_id: int, name: string, bills: int, received: string, refunded: string, net: string, open_shifts: int, online_orders: int, online_revenue: string}>, online: array{orders: int, revenue: string}, grand_total: string';
+
+    /** GET /owner/reports/day and the Telegram report (DayReport::build()). */
+    public const REPORT = 'array{' . self::SUMMARY_FIELDS . ', unassigned_payments: ' . self::COUNT_AMOUNT . ', top_products: list<array{name: string, quantity: int|float, revenue: string, orders: int}>, compare: array{previous_day: array{date: string, received: string, percent: int|null}, previous_week: array{date: string, received: string, percent: int|null}}}';
+
+    public function __construct(
+        private readonly ReportShifts $shifts,
+        private readonly OwnerAnalyticsService $analytics,
+    ) {}
+
+    /**
+     * Every branch of the store, as a report of the whole store takes them (build(), summary() and totals() then
+     * also count the online orders that have no branch).
+     *
+     * @return list<Branch>
+     */
+    public function branchesOf(Store $store): array
+    {
+        return array_values(Branch::where('store_id', $store->id)->orderBy('id')->get()->all());
+    }
+
+    /**
+     * The whole day report (REPORT).
+     *
+     * @param  list<Branch>  $branches  the store's branches the report covers
+     * @param  string  $businessDate  YYYY-MM-DD
+     * @param  bool  $wholeStore  the report is of the whole store: online orders without a branch count too
+     * @return array<string, mixed>
+     */
+    public function build(Store $store, array $branches, string $businessDate, bool $wholeStore = false): array
+    {
+        $branches = $this->own($store, $branches);
+        $shifts = $this->shifts->forDay((int) $store->id, $this->ids($branches), $businessDate);
+        $report = $this->assemble($store, $branches, $businessDate, $wholeStore, $shifts);
+
+        $date = CarbonImmutable::parse($businessDate, 'UTC');
+        $compare = [];
+        foreach (['previous_day' => $date->subDay(), 'previous_week' => $date->subDays(7)] as $key => $day) {
+            $previous = $this->till($this->shifts->forDay((int) $store->id, $this->ids($branches), $day->toDateString()))['sales']['received'];
+            $compare[$key] = [
+                'date' => $day->toDateString(),
+                'received' => $previous,
+                'percent' => self::percentChange($previous, $report['sales']['received']),
+            ];
+        }
+
+        return $report + [
+            'unassigned_payments' => $this->unassignedPayments($store, $branches, $businessDate),
+            'top_products' => $this->topProducts($store, $branches, $businessDate, $wholeStore, $shifts->pluck('id')->all()),
+            'compare' => $compare,
+        ];
+    }
+
+    /**
+     * The day's till and online figures without the best sellers, the comparison and the payments outside shifts
+     * (SUMMARY_FIELDS): what a table of many days needs (the accounting export's "Kunlar" sheet).
+     *
+     * @param  list<Branch>  $branches
+     * @return array<string, mixed>
+     */
+    public function summary(Store $store, array $branches, string $businessDate, bool $wholeStore = false): array
+    {
+        $branches = $this->own($store, $branches);
+
+        return $this->assemble($store, $branches, $businessDate, $wholeStore, $this->shifts->forDay((int) $store->id, $this->ids($branches), $businessDate));
+    }
+
+    /**
+     * The few figures a sent report is remembered and compared by (owner_report_runs.totals): the takings, the bills,
+     * the online part and which shifts were still open.
+     *
+     * @param  list<Branch>  $branches
+     * @return array{bills: int, received: string, refunded: string, net: string, online_orders: int, online_revenue: string, shifts: int, open_shifts: int}
+     */
+    public function totals(Store $store, array $branches, string $businessDate, bool $wholeStore = false): array
+    {
+        $branches = $this->own($store, $branches);
+        $shifts = $this->shifts->forDay((int) $store->id, $this->ids($branches), $businessDate);
+        $till = $this->till($shifts);
+        $online = $this->online($store, $branches, $businessDate, $wholeStore);
+
+        return [
+            'bills' => $till['sales']['bills'],
+            'received' => $till['sales']['received'],
+            'refunded' => $till['sales']['refunded'],
+            'net' => $till['sales']['net'],
+            'online_orders' => array_sum(array_column($online, 'orders')),
+            'online_revenue' => Money::sum(...array_column($online, 'revenue'))->toString(),
+            'shifts' => $shifts->count(),
+            'open_shifts' => $shifts->filter(fn (PosShift $shift) => $shift->isOpen())->count(),
+        ];
+    }
+
+    /**
+     * The change from $previous to $current in whole percent (half away from zero), in tiyin integers; null when
+     * there is nothing to compare with (the earlier amount is zero).
+     */
+    public static function percentChange(string $previous, string $current): ?int
+    {
+        $before = Money::of($previous)->toTiyin();
+        if ($before <= 0) {
+            return null;
+        }
+        $change = (Money::of($current)->toTiyin() - $before) * 100;
+
+        return intdiv(abs($change) * 2 + $before, $before * 2) * ($change < 0 ? -1 : 1);
+    }
+
+    /**
+     * [start, end) of a business day in UTC: from the day start (HH:MM, the store's local time) to the next one.
+     *
+     * @return array{0: CarbonImmutable, 1: CarbonImmutable}
+     */
+    public static function dayBounds(string $businessDate, string $timezone, string $dayStart): array
+    {
+        $next = CarbonImmutable::parse($businessDate, $timezone)->addDay()->toDateString();
+
+        return [
+            CarbonImmutable::parse("{$businessDate} {$dayStart}", $timezone)->utc(),
+            CarbonImmutable::parse("{$next} {$dayStart}", $timezone)->utc(),
+        ];
+    }
+
+    /**
+     * @param  list<Branch>  $branches
+     * @param  \Illuminate\Support\Collection<int, PosShift>  $shifts
+     * @return array<string, mixed>
+     */
+    private function assemble(Store $store, array $branches, string $businessDate, bool $wholeStore, \Illuminate\Support\Collection $shifts): array
+    {
+        $till = $this->till($shifts);
+        $online = $this->online($store, $branches, $businessDate, $wholeStore);
+        $onlineRevenue = Money::sum(...array_column($online, 'revenue'));
+
+        $rows = [];
+        foreach ($branches as $branch) {
+            $own = $till['shifts']->where('branch_id', (int) $branch->id);
+            $received = Money::sum(...$own->pluck('received')->all());
+            $refunded = Money::sum(...$own->pluck('refunded')->all());
+            $rows[] = [
+                'branch_id' => (int) $branch->id,
+                'name' => (string) $branch->name,
+                'bills' => (int) $own->sum('bills'),
+                'received' => $received->toString(),
+                'refunded' => $refunded->toString(),
+                'net' => $received->minus($refunded)->toString(),
+                'open_shifts' => $own->where('status', 'open')->count(),
+                'online_orders' => $online[(int) $branch->id]['orders'] ?? 0,
+                'online_revenue' => $online[(int) $branch->id]['revenue'] ?? '0.00',
+            ];
+        }
+
+        $names = [];
+        foreach ($branches as $branch) {
+            $names[(int) $branch->id] = (string) $branch->name;
+        }
+
+        return [
+            'business_date' => $businessDate,
+            'timezone' => StoreTimezone::of($store),
+            'generated_at' => now()->toIso8601String(),
+            // The till part follows the shifts (payments by shift), not the orders' calendar day
+            'basis' => 'shifts',
+            // false while a shift of the day is still open: its figures are an X report as of now
+            'final' => $till['shifts']->where('status', 'open')->isEmpty(),
+            'store' => ['id' => (int) $store->id, 'name' => (string) $store->name],
+            'sales' => $till['sales'],
+            'by_tender' => $till['by_tender'],
+            'by_waiter' => $till['by_waiter'],
+            'discounts' => $till['discounts'],
+            'voids' => $till['voids'],
+            'refunds' => $till['refunds'],
+            'cash' => $till['cash'],
+            'batch_writeoffs' => $till['batch_writeoffs'],
+            'shifts' => $till['shifts']->map(fn (array $row) => ['branch_name' => $names[$row['branch_id']] ?? null] + $row)
+                ->map(fn (array $row) => [
+                    'uuid' => $row['uuid'], 'branch_id' => $row['branch_id'], 'branch_name' => $row['branch_name'], 'device_name' => $row['device_name'],
+                    'z_number' => $row['z_number'], 'status' => $row['status'], 'opened_by' => $row['opened_by'], 'opened_at' => $row['opened_at'],
+                    'closed_at' => $row['closed_at'], 'bills' => $row['bills'], 'received' => $row['received'], 'refunded' => $row['refunded'], 'net' => $row['net'],
+                ])->values()->all(),
+            'branches' => $rows,
+            'online' => ['orders' => array_sum(array_column($online, 'orders')), 'revenue' => $onlineRevenue->toString()],
+            'grand_total' => Money::of($till['sales']['received'])->plus($onlineRevenue)->toString(),
+        ];
+    }
+
+    /**
+     * The sum of the shifts' reports.
+     *
+     * @param  \Illuminate\Support\Collection<int, PosShift>  $shifts
+     * @return array{sales: array<string, mixed>, by_tender: list<array{tender: string, count: int, amount: string}>, by_waiter: list<array<string, mixed>>, discounts: array<string, mixed>, voids: array{count: int, amount: string}, refunds: array<string, mixed>, cash: array<string, mixed>, batch_writeoffs: array<string, mixed>, shifts: \Illuminate\Support\Collection<int, array{uuid: string, branch_id: int, device_name: string|null, z_number: int|null, status: string, opened_by: string|null, opened_at: string, closed_at: string|null, bills: int, received: string, refunded: string, net: string}>}
+     */
+    private function till(\Illuminate\Support\Collection $shifts): array
+    {
+        $money = array_fill_keys(['received', 'refunded', 'bills_total', 'subtotal', 'discount', 'room_fee', 'min_spend_topup', 'service_charge', 'place_fee', 'packaging'], Money::zero());
+        $bills = 0;
+        $tenders = [];
+        foreach (PosTender::cases() as $tender) {
+            $tenders[$tender->value] = ['tender' => $tender->value, 'count' => 0, 'amount' => Money::zero()];
+        }
+        $waiters = [];
+        $discounts = ['count' => 0, 'amount' => Money::zero(), 'offline' => ['count' => 0, 'amount' => Money::zero()]];
+        $voids = ['count' => 0, 'amount' => Money::zero()];
+        $refunds = ['count' => 0, 'amount' => Money::zero()];
+        $methods = [];
+        $cash = ['purchases' => Money::zero(), 'cash_out' => Money::zero(), 'wages' => Money::zero()];
+        $categories = [];
+        $writeOffs = ['count' => 0, 'items' => []];
+        $rows = [];
+
+        $openers = User::whereIn('id', $shifts->pluck('opened_by')->filter()->unique()->all())->pluck('name', 'id');
+        $devices = DB::table('devices')->whereIn('id', $shifts->pluck('device_id')->filter()->unique()->all())->pluck('name', 'id');
+
+        foreach ($shifts as $shift) {
+            $report = $this->shifts->report($shift);
+            $sales = is_array($report['sales'] ?? null) ? $report['sales'] : [];
+
+            foreach (array_keys($money) as $key) {
+                $money[$key] = $money[$key]->plus(self::amount($sales[$key] ?? null));
+            }
+            $bills += (int) ($sales['bills'] ?? 0);
+
+            foreach (self::rows($report['by_tender'] ?? null) as $row) {
+                $tender = (string) ($row['tender'] ?? '');
+                $tenders[$tender] ??= ['tender' => $tender, 'count' => 0, 'amount' => Money::zero()];
+                $tenders[$tender]['count'] += (int) ($row['count'] ?? 0);
+                $tenders[$tender]['amount'] = $tenders[$tender]['amount']->plus(self::amount($row['amount'] ?? null));
+            }
+
+            foreach (self::rows($report['by_waiter'] ?? null) as $row) {
+                $id = isset($row['waiter_id']) ? (int) $row['waiter_id'] : 0;
+                $waiters[$id] ??= ['waiter_id' => $id ?: null, 'name' => null, 'orders' => 0, 'bills' => 0, 'amount' => Money::zero(), 'service_charge' => Money::zero()];
+                $waiters[$id]['name'] = isset($row['name']) ? (string) $row['name'] : $waiters[$id]['name'];
+                $waiters[$id]['orders'] += (int) ($row['orders'] ?? 0);
+                $waiters[$id]['bills'] += (int) ($row['bills'] ?? 0);
+                $waiters[$id]['amount'] = $waiters[$id]['amount']->plus(self::amount($row['amount'] ?? null));
+                $waiters[$id]['service_charge'] = $waiters[$id]['service_charge']->plus(self::amount($row['service_charge'] ?? null));
+            }
+
+            $discounts['count'] += (int) ($report['discounts']['count'] ?? 0);
+            $discounts['amount'] = $discounts['amount']->plus(self::amount($report['discounts']['amount'] ?? null));
+            $discounts['offline']['count'] += (int) ($report['discounts']['offline']['count'] ?? 0);
+            $discounts['offline']['amount'] = $discounts['offline']['amount']->plus(self::amount($report['discounts']['offline']['amount'] ?? null));
+
+            $voids['count'] += (int) ($report['voids']['count'] ?? 0);
+            $voids['amount'] = $voids['amount']->plus(self::amount($report['voids']['amount'] ?? null));
+
+            $refunds['count'] += (int) ($report['refunds']['count'] ?? 0);
+            $refunds['amount'] = $refunds['amount']->plus(self::amount($report['refunds']['amount'] ?? null));
+            foreach (self::rows($report['refunds']['by_method'] ?? null) as $row) {
+                $method = (string) ($row['method'] ?? '');
+                $methods[$method] ??= ['method' => $method, 'count' => 0, 'amount' => Money::zero()];
+                $methods[$method]['count'] += (int) ($row['count'] ?? 0);
+                $methods[$method]['amount'] = $methods[$method]['amount']->plus(self::amount($row['amount'] ?? null));
+            }
+
+            foreach (array_keys($cash) as $key) {
+                $cash[$key] = $cash[$key]->plus(self::amount($report['cash'][$key] ?? null));
+            }
+            // What the money left the drawer for, by category (for reading only: the totals above are the report's
+            // own). Tips paid out are a wage movement of their own (cash.tip_payouts), not a wage
+            foreach (self::rows($report['movements'] ?? null) as $row) {
+                $type = (string) ($row['type'] ?? '');
+                $category = isset($row['category']) ? (string) $row['category'] : null;
+                if (!in_array($type, [CashMovementType::PURCHASE->value, CashMovementType::CASH_OUT->value, CashMovementType::WAGE->value], true)
+                    || ($type === CashMovementType::WAGE->value && $category === CashMovementType::TIPS_CATEGORY)) {
+                    continue;
+                }
+                $key = $type . '|' . $category;
+                $categories[$key] ??= ['type' => $type, 'category' => $category, 'amount' => Money::zero()];
+                $categories[$key]['amount'] = $categories[$key]['amount']->plus(self::amount($row['amount'] ?? null));
+            }
+
+            $writeOffs['count'] += (int) ($report['batch_writeoffs']['count'] ?? 0);
+            foreach (self::rows($report['batch_writeoffs']['items'] ?? null) as $row) {
+                $key = ($row['product_id'] ?? '') . '|' . ($row['unit'] ?? '') . '|' . ($row['reason'] ?? '');
+                $writeOffs['items'][$key] ??= [
+                    'product_id' => (int) ($row['product_id'] ?? 0),
+                    'product_name' => isset($row['product_name']) ? (string) $row['product_name'] : null,
+                    'unit' => (string) ($row['unit'] ?? ''),
+                    'reason' => (string) ($row['reason'] ?? ''),
+                    'reason_label' => (string) ($row['reason_label'] ?? ($row['reason'] ?? '')),
+                    'quantity' => Quantity::zero(),
+                ];
+                $writeOffs['items'][$key]['quantity'] = $writeOffs['items'][$key]['quantity']->plus(Quantity::tryOf($row['quantity'] ?? null) ?? Quantity::zero());
+            }
+
+            $received = self::amount($sales['received'] ?? null);
+            $refunded = self::amount($sales['refunded'] ?? null);
+            $rows[] = [
+                'uuid' => (string) $shift->uuid,
+                'branch_id' => (int) $shift->branch_id,
+                'device_name' => $shift->device_id !== null && isset($devices[$shift->device_id]) ? (string) $devices[$shift->device_id] : null,
+                'z_number' => $shift->z_number,
+                'status' => $shift->isOpen() ? 'open' : 'closed',
+                'opened_by' => $shift->getAttribute('opened_by') !== null && isset($openers[$shift->getAttribute('opened_by')]) ? (string) $openers[$shift->getAttribute('opened_by')] : null,
+                'opened_at' => $shift->opened_at->toIso8601String(),
+                'closed_at' => $shift->closed_at?->toIso8601String(),
+                'bills' => (int) ($sales['bills'] ?? 0),
+                'received' => $received->toString(),
+                'refunded' => $refunded->toString(),
+                'net' => $received->minus($refunded)->toString(),
+            ];
+        }
+
+        $text = fn (Money $amount) => $amount->toString();
+        usort($waiters, fn (array $a, array $b) => $b['amount']->compareTo($a['amount']) ?: [$a['waiter_id'] === null, $a['waiter_id']] <=> [$b['waiter_id'] === null, $b['waiter_id']]);
+        usort($categories, fn (array $a, array $b) => $b['amount']->compareTo($a['amount']) ?: strcmp($a['type'] . '|' . $a['category'], $b['type'] . '|' . $b['category']));
+        ksort($methods);
+
+        return [
+            'sales' => [
+                'bills' => $bills,
+                'received' => $text($money['received']),
+                'refunded' => $text($money['refunded']),
+                // Each Z report's net is its received - refunded, so the sum of the nets is the same subtraction
+                'net' => $text($money['received']->minus($money['refunded'])),
+                'bills_total' => $text($money['bills_total']),
+                'subtotal' => $text($money['subtotal']),
+                'discount' => $text($money['discount']),
+                'room_fee' => $text($money['room_fee']),
+                'min_spend_topup' => $text($money['min_spend_topup']),
+                'service_charge' => $text($money['service_charge']),
+                'place_fee' => $text($money['place_fee']),
+                'packaging' => $text($money['packaging']),
+                // As ShiftReport: whole tiyin, rounded down
+                'average_bill' => $bills > 0 ? Money::fromTiyin(intdiv($money['bills_total']->toTiyin(), $bills))->toString() : '0.00',
+            ],
+            'by_tender' => array_values(array_map(fn (array $row) => ['amount' => $text($row['amount'])] + $row, $tenders)),
+            'by_waiter' => array_map(fn (array $row) => ['amount' => $text($row['amount']), 'service_charge' => $text($row['service_charge'])] + $row, $waiters),
+            'discounts' => [
+                'count' => $discounts['count'],
+                'amount' => $text($discounts['amount']),
+                'offline' => ['count' => $discounts['offline']['count'], 'amount' => $text($discounts['offline']['amount'])],
+            ],
+            'voids' => ['count' => $voids['count'], 'amount' => $text($voids['amount'])],
+            'refunds' => [
+                'count' => $refunds['count'],
+                'amount' => $text($refunds['amount']),
+                'by_method' => array_values(array_map(fn (array $row) => ['amount' => $text($row['amount'])] + $row, $methods)),
+            ],
+            'cash' => [
+                'purchases' => $text($cash['purchases']),
+                'cash_out' => $text($cash['cash_out']),
+                'wages' => $text($cash['wages']),
+                'total' => $text(Money::sum($cash['purchases'], $cash['cash_out'], $cash['wages'])),
+                'by_category' => array_map(fn (array $row) => ['amount' => $text($row['amount'])] + $row, $categories),
+            ],
+            'batch_writeoffs' => [
+                'count' => $writeOffs['count'],
+                'items' => array_values(array_map(fn (array $row) => ['quantity' => $row['quantity']->toNumber()] + $row, $writeOffs['items'])),
+            ],
+            'shifts' => collect($rows),
+        ];
+    }
+
+    /**
+     * Money that did not pass the till, by branch (key 0: orders without a branch, in a whole-store report).
+     *
+     * @param  list<Branch>  $branches
+     * @return array<int, array{orders: int, revenue: string}>
+     */
+    private function online(Store $store, array $branches, string $businessDate, bool $wholeStore): array
+    {
+        $result = [];
+        foreach ($this->onlineScopes($store, $branches, $businessDate, $wholeStore) as $branchId => $scope) {
+            $row = $scope(DB::table('orders'))->selectRaw('count(*) as orders, coalesce(sum(orders.total_price), 0) as revenue')->first();
+            $result[$branchId] = ['orders' => (int) ($row->orders ?? 0), 'revenue' => Money::of($row->revenue ?? 0)->toString()];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Per branch (0: no branch), the WHERE of its online orders of the day: a non-POS channel, delivered, placed
+     * within the business day, without a payment on any shift. Indexes: orders (branch_id, created_at, id) and
+     * (store_id, created_at, id); payments (order_id).
+     *
+     * @param  list<Branch>  $branches
+     * @return array<int, \Closure(Builder): Builder>
+     */
+    private function onlineScopes(Store $store, array $branches, string $businessDate, bool $wholeStore): array
+    {
+        $zone = StoreTimezone::of($store);
+        $pos = array_map(fn (OrderChannel $channel) => $channel->value, array_filter(OrderChannel::cases(), fn (OrderChannel $channel) => $channel->isPos()));
+
+        $scope = function (?int $branchId, string $dayStart) use ($store, $businessDate, $zone, $pos): \Closure {
+            [$start, $end] = self::dayBounds($businessDate, $zone, $dayStart);
+
+            return fn (Builder $query): Builder => $query
+                ->where('orders.store_id', $store->id)
+                ->when($branchId !== null, fn (Builder $query) => $query->where('orders.branch_id', $branchId), fn (Builder $query) => $query->whereNull('orders.branch_id'))
+                ->whereNull('orders.deleted_at')
+                ->where('orders.created_at', '>=', $start->format('Y-m-d H:i:s'))
+                ->where('orders.created_at', '<', $end->format('Y-m-d H:i:s'))
+                ->whereNotIn('orders.channel', $pos)
+                ->where('orders.status', OrderStatus::DELIVERED->value)
+                ->whereNotExists(fn (Builder $paid) => $paid->selectRaw('1')->from('payments')
+                    ->whereColumn('payments.order_id', 'orders.id')
+                    ->whereNotNull('payments.shift_id')
+                    ->whereIn('payments.status', ['paid', 'refunded']));
+        };
+
+        $scopes = [];
+        foreach ($branches as $branch) {
+            $scopes[(int) $branch->id] = $scope((int) $branch->id, PosSettings::timeOf($branch->getAttribute('business_day_starts_at')));
+        }
+        if ($wholeStore) {
+            $scopes[0] = $scope(null, PosSettings::timeOf(null));
+        }
+
+        return $scopes;
+    }
+
+    /**
+     * Payments taken on a terminal for the day's orders that belong to no shift (docs/H_DESIGN.md 1, finding 3).
+     * Indexes: orders (branch_id, business_date, ...), payments (order_id).
+     *
+     * @param  list<Branch>  $branches
+     * @return array{count: int, amount: string}
+     */
+    private function unassignedPayments(Store $store, array $branches, string $businessDate): array
+    {
+        if ($branches === []) {
+            return ['count' => 0, 'amount' => '0.00'];
+        }
+
+        $row = DB::table('payments')
+            ->join('orders', 'orders.id', '=', 'payments.order_id')
+            ->where('orders.store_id', $store->id)
+            ->where('payments.store_id', $store->id)
+            ->whereIn('orders.branch_id', $this->ids($branches))
+            ->where('orders.business_date', $businessDate)
+            ->whereNull('payments.shift_id')
+            ->whereNotNull('payments.device_id')
+            ->whereIn('payments.status', ['paid', 'refunded'])
+            ->selectRaw('count(*) as count, coalesce(sum(payments.amount), 0) as amount')
+            ->first();
+
+        return ['count' => (int) ($row->count ?? 0), 'amount' => Money::of($row->amount ?? 0)->toString()];
+    }
+
+    /**
+     * @param  list<Branch>  $branches
+     * @param  list<int>  $shiftIds
+     * @return list<array{name: string, quantity: int|float, revenue: string, orders: int}>
+     */
+    private function topProducts(Store $store, array $branches, string $businessDate, bool $wholeStore, array $shiftIds): array
+    {
+        $online = $this->onlineScopes($store, $branches, $businessDate, $wholeStore);
+        if ($shiftIds === [] && $online === []) {
+            return [];
+        }
+
+        $orders = DB::table('orders')
+            ->where('orders.store_id', $store->id)
+            ->where(function (Builder $query) use ($shiftIds, $online) {
+                if ($shiftIds !== []) {
+                    $query->orWhereIn('orders.id', fn (Builder $bills) => $bills->select('order_bills.order_id')->from('order_bills')
+                        ->whereIn('order_bills.shift_id', $shiftIds)
+                        ->where('order_bills.status', BillStatus::PAID->value));
+                }
+                foreach ($online as $scope) {
+                    $query->orWhere(fn (Builder $query) => $scope($query));
+                }
+            })
+            // topProductRows() leaves out deleted lines only: a line voided on the POS keeps its row and its price
+            ->whereNull('order_items.voided_at');
+
+        return array_map(fn (array $row) => [
+            'name' => $row['name'],
+            'quantity' => $row['quantity']->toNumber(),
+            'revenue' => $row['revenue']->toString(),
+            'orders' => $row['orders'],
+        ], $this->analytics->topProductRows($orders, self::TOP_LIMIT));
+    }
+
+    /**
+     * Only the store's own branches, whatever was passed (a report never crosses the store).
+     *
+     * @param  array<mixed>  $branches
+     * @return list<Branch>
+     */
+    private function own(Store $store, array $branches): array
+    {
+        return array_values(array_filter($branches, fn ($branch) => $branch instanceof Branch && (int) $branch->store_id === (int) $store->id));
+    }
+
+    /**
+     * @param  list<Branch>  $branches
+     * @return list<int>
+     */
+    private function ids(array $branches): array
+    {
+        return array_map(fn (Branch $branch) => (int) $branch->id, $branches);
+    }
+
+    private static function amount(mixed $value): Money
+    {
+        return Money::of(is_numeric($value) ? (string) $value : 0);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private static function rows(mixed $value): array
+    {
+        return is_array($value) ? array_values(array_filter($value, 'is_array')) : [];
+    }
+}

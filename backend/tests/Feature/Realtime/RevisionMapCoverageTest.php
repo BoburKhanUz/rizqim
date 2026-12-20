@@ -98,6 +98,9 @@ class RevisionMapCoverageTest extends TestCase
             // Wave P step 2: raw Mini App analytics events (store_id = the store the event was about); read only by the
             // aggregation jobs, never by a polled or live screen, and an ingestion must move no ETag
             'analytics_events',
+            // Wave H: the nightly Telegram report's settings and runs; the panel reads them when the settings card
+            // opens (no ETag, no poll, no live channel), and the till never shows them
+            'owner_report_settings', 'owner_report_runs',
         ];
         foreach (RevisionMap::TABLES as $table => $rules) {
             if ($rules[0][0] !== RevisionMap::NONE) {

@@ -43,6 +43,8 @@ final class TenantRls
         'pos_qr_payments', 'customer_accounts', 'customer_account_entries', 'vouchers', 'voucher_entries',
         'booking_payments', 'banquet_payments', 'banquet_payment_entries', 'staff_pay_statements', 'store_transactions',
         'store_wallet_transactions', 'audit_logs',
+        // Wave H (migration 2026_12_20_100000_create_owner_report_tables): the figures a nightly report was sent with
+        'owner_report_runs',
     ];
 
     /** The policy's expression, as the migration writes it (setupProblems() compares what the catalog holds with it) */

@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers\Api\V1\Management;
 
+use App\Domain\Pos\Reports\AccountingExport;
+use App\Domain\Pos\Reports\HourlySales;
 use App\Enums\Permission;
 use App\Models\Store;
+use App\Services\Audit\AuditLogger;
 use App\Services\Order\SalesReportService;
 use App\Support\UzValidation;
 use Carbon\CarbonImmutable;
@@ -13,6 +16,7 @@ use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Http\JsonResponse;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -127,6 +131,97 @@ class ReportController extends ManagementController
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Cache-Control' => 'no-store',
         ]);
+    }
+
+    /**
+     * Sales by the hour of the day
+     *
+     * `from` and `to` (YYYY-MM-DD, both included, at most 93 days) are business days. `hours` has the 24 hours of the
+     * store's time zone in business-day order (05, 06 ... 04): the till's payments (money taken, by the hour it was
+     * taken, an offline payment at its real time), their bills, `revenue`, the online orders that did not pass the
+     * till and the revenue's `average_per_day`. The hours add up to the shifts' `received`; refunds are in `totals`.
+     * `peak` is the busiest hour by revenue (null when the till took nothing). The result is kept for a minute.
+     * `branch_id` narrows to a branch (a branch-bound manager always gets theirs).
+     */
+    #[QueryParameter('from', description: 'Birinchi biznes kun (YYYY-MM-DD).', type: 'string')]
+    #[QueryParameter('to', description: 'Oxirgi biznes kun (YYYY-MM-DD), ko\'pi bilan 93 kun.', type: 'string')]
+    #[QueryParameter('branch_id', description: 'Filial.', type: 'int', required: false)]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . HourlySales::SHAPE . '}')]
+    public function hourly(Request $request): JsonResponse
+    {
+        [$store] = $this->scope($request, app(SalesReportService::class), HourlySales::MAX_DAYS, []);
+        $branch = $this->branchFilter($request, Permission::REPORTS_VIEW);
+
+        return $this->success(app(HourlySales::class)->cached($store, $branch, (string) $request->input('from'), (string) $request->input('to')));
+    }
+
+    /**
+     * Accountant's workbook (Excel)
+     *
+     * One .xlsx for the period (`from`, `to`: business days, at most 93): "Kunlar" (the day report per branch and
+     * day), "Sotuv" (dishes with MXIK, with the totals block that ends in the bills' total), "Chiqimlar" (cash taken
+     * out of the drawers), "Qozon hosili" and "Hisobdan chiqarish" (branches with batches) and "Ma'lumot" (store,
+     * period, limits). Recorded in the audit log. Rate limited (`report-csv`).
+     */
+    #[QueryParameter('from', description: 'Birinchi biznes kun (YYYY-MM-DD).', type: 'string')]
+    #[QueryParameter('to', description: 'Oxirgi biznes kun (YYYY-MM-DD), ko\'pi bilan 93 kun.', type: 'string')]
+    #[QueryParameter('branch_id', description: 'Filial.', type: 'int', required: false)]
+    #[ApiDocResponse(200, type: 'string', mediaType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', description: 'Excel fayl (xlsx)')]
+    public function accountingExport(Request $request): BinaryFileResponse
+    {
+        [$store] = $this->scope($request, app(SalesReportService::class), AccountingExport::MAX_DAYS, []);
+        $branch = $this->branchFilter($request, Permission::REPORTS_VIEW);
+        $from = (string) $request->input('from');
+        $to = (string) $request->input('to');
+
+        $export = app(AccountingExport::class);
+        $data = $export->build($store, $branch, $from, $to);
+
+        $path = tempnam(sys_get_temp_dir(), 'rizqim-accounting-');
+        if ($path === false) {
+            abort(500, "Faylni tayyorlab bo'lmadi.");
+        }
+        $export->write($data, $path);
+        app(AuditLogger::class)->record('reports.accounting_exported', null, [], [], array_filter([
+            'from' => $from,
+            'to' => $to,
+            'branch_id' => $branch?->id,
+        ], fn ($value) => $value !== null), ['actor' => $request->user(), 'store_id' => (int) $store->id]);
+
+        return response()->download($path, 'rizqim_buxgalteriya_' . str_replace('-', '', $from) . '_' . str_replace('-', '', $to) . '.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'private, no-store',
+        ])->deleteFileAfterSend();
+    }
+
+    /**
+     * One business day (the nightly Telegram report's figures)
+     *
+     * The till's day as the sum of its shifts' reports (a closed shift's Z, an open shift's X as of now: `final` is
+     * false then), so `sales` equals the day's Z reports to the tiyin; `basis` is `shifts`. `online`: delivered
+     * online orders of the day that were not paid at the till; `grand_total` = `sales.received` + `online.revenue`.
+     * `unassigned_payments`: payments taken on a terminal that belong to no shift (not in the takings).
+     * `compare.*.percent`: the change of `sales.received` against the day before and a week before, null when that
+     * day took nothing. `date` is a business day (YYYY-MM-DD, default: today's); `branch_id` narrows to a branch (a
+     * branch-bound manager always gets theirs). The result is kept for a minute.
+     */
+    #[QueryParameter('date', description: 'Biznes kun (YYYY-MM-DD); standart: bugungi.', type: 'string', required: false)]
+    #[QueryParameter('branch_id', description: 'Filial.', type: 'int', required: false)]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . \App\Domain\Pos\Reports\DayReport::REPORT . '}')]
+    public function day(Request $request): JsonResponse
+    {
+        $request->validate([
+            'date' => 'nullable|date_format:Y-m-d|after_or_equal:2020-01-01',
+            'branch_id' => UzValidation::rowId(),
+        ], UzValidation::messages([
+            'date.date_format' => "Sana noto'g'ri (YYYY-MM-DD).",
+            'date.after_or_equal' => "Sana noto'g'ri (YYYY-MM-DD).",
+        ]), ['branch_id' => 'Filial', 'date' => 'Sana']);
+
+        $store = $this->currentStore($request);
+        $branch = $this->branchFilter($request, Permission::REPORTS_VIEW);
+
+        return $this->success(app(\App\Domain\Pos\Reports\OwnerDailyReports::class)->cachedDay($store, $branch, $request->filled('date') ? (string) $request->input('date') : null));
     }
 
     /**

@@ -116,3 +116,20 @@ Artisan::command('pos:notify-outdated-apps', function (\App\Domain\Pos\Releases\
     $this->info($notice->run() . ' outdated-app owner message(s) sent');
 })->purpose('Tell store owners about tills running an app version below the minimum, once per till and minimum');
 Schedule::command('pos:notify-outdated-apps')->dailyAt('05:11')->withoutOverlapping(30);
+
+// --- Wave H (docs/H_DESIGN.md 3): the owner's nightly Telegram report ---
+// Every minute: the stores whose send time has come get their run row (unique per store and business day: never sent
+// twice) and a SendOwnerDailyReport on the `reports` queue, spread at config('reports.daily.rate_per_second'); then the
+// one correction of yesterday's reports. Writes only owner_report_* rows: nothing on the till's path.
+Artisan::command('reports:dispatch-daily', function (\App\Domain\Pos\Reports\OwnerDailyReports $reports) {
+    $done = $reports->dispatchDue();
+    $this->info("{$done['queued']} daily report(s) queued, {$done['missed']} missed, {$done['corrections']} correction(s) queued");
+})->purpose('Queue the owners\' nightly Telegram reports that are due (safe to run again)');
+Schedule::command('reports:dispatch-daily')->everyMinute()->withoutOverlapping(5);
+
+// Hourly: active stores without a settings row get the default one (on, 23:30, the owners' private chats)
+Artisan::command('reports:ensure-settings', function (\App\Domain\Pos\Reports\OwnerDailyReports $reports) {
+    $this->info($reports->ensureSettings() . ' store(s) given the default nightly report settings');
+})->purpose('Give every active store without nightly report settings the default ones');
+Schedule::command('reports:ensure-settings')->hourly()->withoutOverlapping(30);
+// --- end Wave H ---
