@@ -354,6 +354,33 @@ export interface ConvertInput {
   reason: string;
 }
 
+// Q1: a store's reviews for moderation (GET /admin/stores/{id}/reviews, stores.view; hide/unhide need admin.reviews.moderate + step-up)
+export interface StoreReview {
+  id: number;
+  store_id: number;
+  order_id: number | null;
+  rating: number;
+  comment: string | null;
+  created_at: string | null;
+  author: { id: number; name: string; phone: string | null } | null;
+  hidden: boolean;
+  hidden_at: string | null;
+  hidden_by: Named | null;
+  hidden_reason: string | null;
+}
+
+export type ReviewFilter = 'all' | 'hidden' | 'visible';
+
+export interface StoreReviewPage {
+  data: StoreReview[];
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+  counts: { total: number; hidden: number };
+  store: { id: number; name: string; rating: number | string; review_count: number };
+}
+
 // --- Calls ------------------------------------------------------------------------------------------------------------
 
 const data = async <T>(promise: ReturnType<typeof call>): Promise<T> => (await promise).data as T;
@@ -404,6 +431,12 @@ export const convertApplication = (uuid: string, input: ConvertInput) =>
 export const rejectApplication = (uuid: string, reason: string) => data<ApplicationCard>(call('POST', `/store-applications/${encodeURIComponent(uuid)}/reject`, { body: { reason } }));
 export const addApplicationNote = (uuid: string, body: string) => data<Note>(call('POST', `/store-applications/${encodeURIComponent(uuid)}/notes`, { body: { body } }));
 
+export const listStoreReviews = (id: number, filter: ReviewFilter, page: number, signal?: AbortSignal) =>
+  data<StoreReviewPage>(call('GET', `/stores/${id}/reviews`, { query: { page, per_page: 20, ...(filter === 'hidden' ? { hidden: 1 } : filter === 'visible' ? { hidden: 0 } : {}) }, signal }));
+// Both need a reason (3-500 chars) and a fresh step-up; the shell asks for it on 403 reauth_required and repeats the call
+export const hideStoreReview = (reviewId: number, reason: string) => data<{ review: StoreReview }>(call('POST', `/store-reviews/${reviewId}/hide`, { body: { reason } }));
+export const unhideStoreReview = (reviewId: number, reason: string) => data<{ review: StoreReview }>(call('POST', `/store-reviews/${reviewId}/unhide`, { body: { reason } }));
+
 export const listBroadcasts = (signal?: AbortSignal) => data<{ broadcasts: Broadcast[]; limit_per_day: number; sent_today: number }>(call('GET', '/store-broadcasts', { signal }));
 export const previewBroadcast = (audience: BroadcastAudience) => data<BroadcastPreview>(call('POST', '/store-broadcasts/preview', { body: audience }));
 export const sendBroadcast = (input: BroadcastAudience & { text: string; recipients: number; reason: string }) =>
@@ -420,6 +453,7 @@ export const STORE_KEYS = {
   application: (uuid: string) => ['admin-stores', 'application', uuid] as const,
   tasks: (query: Record<string, unknown>) => ['admin-stores', 'tasks', query] as const,
   broadcasts: ['admin-stores', 'broadcasts'] as const,
+  reviews: (id: number, filter: ReviewFilter, page: number) => ['admin-stores', 'reviews', id, filter, page] as const,
 };
 
 export const useStores = (filters: StoreFilters, enabled = true) =>
@@ -441,6 +475,9 @@ export const useApplication = (uuid: string, enabled = true) => useQuery({ query
 
 export const useTasks = (query: { assignee_id?: string; due?: string; done?: boolean }, enabled = true) =>
   useQuery({ queryKey: STORE_KEYS.tasks(query), queryFn: ({ signal }) => listTasks(query, signal), enabled });
+
+export const useStoreReviews = (id: number, filter: ReviewFilter, page: number, enabled = true) =>
+  useQuery({ queryKey: STORE_KEYS.reviews(id, filter, page), queryFn: ({ signal }) => listStoreReviews(id, filter, page, signal), enabled, placeholderData: keepPreviousData });
 
 export const useBroadcasts = (enabled = true) => useQuery({ queryKey: STORE_KEYS.broadcasts, queryFn: ({ signal }) => listBroadcasts(signal), enabled });
 
@@ -506,3 +543,7 @@ export const useApplicationNote = (uuid: string) => useStoreWrite((body: string)
 
 export const usePreviewBroadcast = () => useMutation({ mutationFn: previewBroadcast });
 export const useSendBroadcast = () => useStoreWrite(sendBroadcast);
+
+// Hiding or showing a review moves the store's rating too, so the card and every review page are fetched again
+export const useModerateReview = () =>
+  useStoreWrite((input: { id: number; hide: boolean; reason: string }) => (input.hide ? hideStoreReview(input.id, input.reason) : unhideStoreReview(input.id, input.reason)));

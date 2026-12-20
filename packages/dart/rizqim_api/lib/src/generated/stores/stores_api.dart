@@ -55,7 +55,8 @@ abstract class StoresApi {
   /// Only the customer who placed the order, for a delivered order of this store, once per order (400 when this order.
   /// was already rated; a rating is not edited). Staff accounts of any store are refused (403). A missing order and.
   /// somebody else's order (or an order of another store) answer the same 404; 422 while the order is not delivered.
-  /// Returns the store's new average and count, recomputed from the stored ratings.
+  /// Returns the store's new average and count, recomputed from the stored ratings (wave Q1: without the ones a.
+  /// team member hid on legal grounds). A review is kept for good: it outlives its author's account and its store.
   @POST('/v1/stores/{storeId}/rate')
   Future<PostV1StoresStoreIdRateResponse> storeRatingRate({
     @Path('storeId') required int storeId,

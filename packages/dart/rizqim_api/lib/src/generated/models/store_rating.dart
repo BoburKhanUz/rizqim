@@ -21,6 +21,7 @@ class StoreRating {
     required this.comment,
     required this.createdAt,
     required this.updatedAt,
+    this.hiddenBy,
     this.user,
     this.store,
     this.order,
@@ -31,7 +32,7 @@ class StoreRating {
 
   final int id;
   @JsonKey(name: 'user_id')
-  final int userId;
+  final int? userId;
   @JsonKey(name: 'store_id')
   final int storeId;
   @JsonKey(name: 'order_id')
@@ -42,6 +43,8 @@ class StoreRating {
   final DateTime? createdAt;
   @JsonKey(name: 'updated_at')
   final DateTime? updatedAt;
+  @JsonKey(name: 'hidden_by')
+  final User? hiddenBy;
   final User? user;
   final Store? store;
   final Order? order;

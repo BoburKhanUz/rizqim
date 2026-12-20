@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminStoreApplicationController;
 use App\Http\Controllers\Api\V1\Admin\AdminStoreBroadcastController;
 use App\Http\Controllers\Api\V1\Admin\AdminStoreController;
 use App\Http\Controllers\Api\V1\Admin\AdminStoreCrmController;
+use App\Http\Controllers\Api\V1\Admin\AdminStoreReviewController;
 use Illuminate\Support\Facades\Route;
 
 // P4-22: Ovqatxonalar. Loaded from routes/api_admin.php inside the auth:admin group (prefix /api/v1/admin, names admin.*).
@@ -25,6 +26,15 @@ Route::middleware('admin.can:stores.view')->group(function () use ($id) {
     Route::get('/store-applications/{uuid}', [AdminStoreApplicationController::class, 'show'])->whereUuid('uuid')->name('stores.application');
     Route::get('/store-tasks', [AdminStoreCrmController::class, 'tasks'])->name('stores.tasks');
     Route::get('/store-broadcasts', [AdminStoreBroadcastController::class, 'index'])->name('stores.broadcasts');
+    // Wave Q1: a store's customer reviews, the hidden ones too
+    Route::get('/stores/{id}/reviews', [AdminStoreReviewController::class, 'index'])->where('id', $id)->name('stores.reviews');
+});
+
+// Wave Q1 (e-commerce law O'RQ-1173 art. 13): a review is never edited or deleted; on legal grounds it is hidden, with
+// a permission of its own, a step-up and a `reason`
+Route::middleware(['admin.can:reviews.moderate', 'admin.recent'])->group(function () use ($id) {
+    Route::post('/store-reviews/{id}/hide', [AdminStoreReviewController::class, 'hide'])->where('id', $id)->name('stores.review_hidden');
+    Route::post('/store-reviews/{id}/unhide', [AdminStoreReviewController::class, 'unhide'])->where('id', $id)->name('stores.review_unhidden');
 });
 
 Route::middleware('admin.can:stores.manage')->group(function () use ($id) {

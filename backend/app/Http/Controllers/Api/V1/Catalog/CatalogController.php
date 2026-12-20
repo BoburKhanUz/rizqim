@@ -174,7 +174,7 @@ class CatalogController extends Controller
                 $q->select('id', 'store_id', 'name', 'latitude', 'longitude', 'radius_km', 'address', 'phone');
             },
             'ratings' => function ($q) {
-                $q->with('user:id,name')->orderBy('created_at', 'desc');
+                $q->visible()->with('user:id,name')->orderBy('created_at', 'desc'); // wave Q1: as the read model
             }
         ])->where($queryField, $storeUuid)->first();
             
@@ -240,7 +240,7 @@ class CatalogController extends Controller
 
         $payload = [
             // Wave P (receipts): with the seller's details (App\Domain\Receipts\SellerDetails), as the read model
-            'store' => $store->toArray() + ['seller' => \App\Domain\Receipts\SellerDetails::of($store, $store->branches->first()?->phone)],
+            'store' => $store->toArray() + ['seller' => \App\Domain\Receipts\SellerDetails::forStorePage($store, $store->branches->first()?->phone)],
             'categories' => $categories,
             'products' => $products,
             // P1-21: what is unavailable on each branch now (stop-list, sold-out batches); GET /catalog/availability

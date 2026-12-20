@@ -119,7 +119,8 @@ final class StoreMenu
     {
         $store = Store::with([
             'branches' => fn ($q) => $q->select('id', 'store_id', 'name', 'latitude', 'longitude', 'radius_km', 'address', 'phone'),
-            'ratings' => fn ($q) => $q->with('user:id,name')->orderBy('created_at', 'desc'),
+            // Wave Q1: without the reviews hidden on legal grounds; a deleted author shows as StoreRating::DELETED_AUTHOR
+            'ratings' => fn ($q) => $q->visible()->with('user:id,name')->orderBy('created_at', 'desc'),
         ])->whereKey($storeId)->first();
 
         if ($store === null) {
@@ -130,8 +131,9 @@ final class StoreMenu
         $offline = $store->getAttribute('marketplace_offline_minutes');
         $array = $store->toArray();
         unset($array['marketplace_offline_minutes']);
-        // Wave P (receipts): who sells the food (consumer law art. 28-1), only these fields
-        $array['seller'] = \App\Domain\Receipts\SellerDetails::of($store, $store->branches->first()?->phone);
+        // Wave P (receipts): who sells the food (consumer law art. 28-1), only these fields; wave Q1: with the return
+        // and refund conditions (e-commerce law art. 16)
+        $array['seller'] = \App\Domain\Receipts\SellerDetails::forStorePage($store, $store->branches->first()?->phone);
 
         return [
             'found' => true,

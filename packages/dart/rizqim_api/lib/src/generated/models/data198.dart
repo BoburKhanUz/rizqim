@@ -39,6 +39,8 @@ class Data198 {
     required this.legalName,
     required this.legalAddress,
     required this.complaintContact,
+    required this.returnPolicy,
+    required this.defaultReturnPolicy,
     required this.telegram,
     required this.fiscalSettings,
   });
@@ -82,6 +84,10 @@ class Data198 {
   final String? legalAddress;
   @JsonKey(name: 'complaint_contact')
   final String? complaintContact;
+  @JsonKey(name: 'return_policy')
+  final String? returnPolicy;
+  @JsonKey(name: 'default_return_policy')
+  final String defaultReturnPolicy;
   final Telegram telegram;
   @JsonKey(name: 'fiscal_settings')
   final FiscalSettings4 fiscalSettings;

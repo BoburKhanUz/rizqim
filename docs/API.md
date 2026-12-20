@@ -1063,6 +1063,23 @@ Iste'molchilar qonuni 28-1-modda (sotuvchi nomi, manzili, shikoyat tartibi shart
   Yuborilmagan maydon saqlanadi, bo'sh — tozalanadi. O'zgarish jurnalga `store.seller_details_updated` (telefon
   niqoblanadi). Hamkor panelida: Sozlamalar → Do'kon → "Sotuvchi ma'lumotlari".
 
+**Qaytarish shartlari (Q1 to'lqini, O'RQ-1173 16-modda).** Do'kon sahifasidagi `store.seller` da yana ikki maydon bor
+(`SellerDetails::forStorePage`; buyurtma nusxasi `seller_snapshot` ga kirmaydi):
+- `return_policy` (string): do'konning o'z matni (`stores.return_policy`), bo'sh bo'lsa platformaning namunaviy matni
+  (`config('marketplace.default_return_policy')`; yurist tasdig'ini kutmoqda);
+- `return_policy_is_default` (bool): namunaviy matn ko'rsatilayotgani.
+
+`GET /owner/settings`: `return_policy` (do'kon matni yoki `null`) va `default_return_policy` (namunaviy matn).
+`POST /owner/settings`: `return_policy` (≤ 2000 belgi; yuborilmasa saqlanadi, bo'sh — tozalanadi). Faqat ega (boshqalarga
+403); o'zgarish jurnalga `store.seller_details_updated`.
+
+**Sharhlar saqlanadi (Q1 to'lqini, O'RQ-1173 13-modda).** Sharh (`store_ratings`) hech qachon tahrirlanmaydi va
+o'chirilmaydi:
+- muallif hisobi o'chsa, sharh qoladi (`user_id` → `null`); `store.ratings[].user` = `{id: null, name: "O'chirilgan foydalanuvchi"}`;
+- do'kon faqat soft-delete qilinadi; sharhi bor do'kon qatorini bazadan o'chirishni baza rad etadi (`ON DELETE RESTRICT`);
+- qonuniy asosda admin sharhni yashiradi (quyida "Sharhlarni moderatsiya qilish"): yashirilgan sharh `store.ratings` da,
+  `stores.rating` va `review_count` da hisobga olinmaydi. Do'kon egasida bunday endpoint yo'q.
+
 **Ovqatxona qaytaradigan pul (`refund`, egasining 4-qarori).** `GET /orders` mijozning o'z buyurtmalarida `refund`:
 `{refund_by: "store_own_account", returned: bool}` — buyurtma puli ovqatxonaning o'z to'lov hisobiga tushgan va uni
 qaytarish yozilgan (bekor qilingan to'langan buyurtma, tasdiqlangan qaytarish so'rovi, ovqatxona kabinetidagi qaytarish);
@@ -3032,6 +3049,7 @@ olmaydi (403 `superadmin_only`); qolgan rollar bilan avvalgidek ishlaydi.
 
 Ruxsatlar (`App\Enums\AdminPermission`, `admin.*`): `today.view`, `orders.view`, `orders.intervene`,
 `orders.refund_request`, `orders.refund_approve`, `stores.view`, `stores.manage`, `stores.impersonate`,
+`reviews.moderate` (Q1: sharhni qonuniy asosda yashirish; standart: faqat superadmin),
 `finance.view`, `finance.manage`, `payouts.approve`, `subscriptions.manage`, `devices.view`, `monitoring.view`,
 `monitoring.manage`, `support.view`, `support.manage`, `users.view`, `marketing.manage`, `integrations.view`,
 `integrations.manage`, `system.manage`, `team.manage`, `audit.view`, `pii.view`, `export`, `marketing.view`. Standart jadval:
@@ -3736,6 +3754,8 @@ ko'rish uchun (pastda, `telegram-link`); u `PRIVILEGED` ro'yxatida: standart rol
 | `POST /admin/store-applications`, `PATCH .../{uuid}`, `POST .../{uuid}/stage`, `/checklist`, `/notes` | `stores.manage` | `faol` ga o'tish uchun ha | `faol` ga o'tish uchun ha |
 | `POST /admin/stores/{id}/notes`, `PUT .../next-contact`, `POST /admin/store-tasks`, `PATCH .../{id}`, `POST /admin/store-broadcasts/preview` | `stores.manage` | — | — |
 | `POST .../{uuid}/convert`, `/reject`; `POST /admin/stores/{id}/suspend`, `/activate`, `/telegram-link`, `/message`; `PUT .../credit-limit`, `/display`; `POST /admin/store-broadcasts` | `stores.manage` | ha | ha |
+| `GET /admin/stores/{id}/reviews` | `stores.view` | — | — |
+| `POST /admin/store-reviews/{id}/hide`, `/unhide` | `reviews.moderate` | ha | ha |
 
 Har bir yozish amali jurnalga yoziladi (amal nomi — route nomi): `admin.stores.suspended`, `admin.stores.activated`,
 `admin.stores.credit_limit_changed`, `admin.stores.display_changed`, `admin.stores.telegram_link_regenerated` (havolaning
@@ -3906,6 +3926,18 @@ ovqatxona yaratilgach uning kartasida ham ko'rinadi.
    navbat orqali "📣 RIZQIM e'loni" (`SendStoreBroadcastJob`). Cheklov: a'zoga soatiga 5 urinish
    (`throttle:admin-store-broadcast`), platformaga kuniga 10 ta e'lon (429 `daily_limit`). 422 `no_recipient`.
 3. `GET /admin/store-broadcasts` → oxirgi 50 ta, `limit_per_day`, `sent_today`.
+
+### Sharhlarni moderatsiya qilish (Q1 to'lqini, O'RQ-1173 13-modda)
+
+Sharh tahrirlanmaydi va o'chirilmaydi. Faqat qonunda nazarda tutilgan holatda yashiriladi:
+- `GET /admin/stores/{id}/reviews?hidden=1|0&page&per_page` (`stores.view`; o'chirilgan do'kon ham) →
+  `{data: [{id, store_id, order_id, rating, comment, created_at, author: {id, name, phone}|null, hidden, hidden_at,
+  hidden_by: {id, name}|null, hidden_reason}], current_page, last_page, per_page, total, counts: {total, hidden},
+  store: {id, name, rating, review_count}}`. `author.phone` `pii.view` bo'lmasa niqoblanadi; hisobi o'chgan muallif — `null`.
+- `POST /admin/store-reviews/{id}/hide {reason}` va `/unhide {reason}` (`reviews.moderate`, step-up) →
+  `{review, store}`. 409 `already_hidden` / `not_hidden`, 404 `not_found`. Yashirilganda faqat `hidden_at`, `hidden_by`,
+  `hidden_reason` yoziladi; baho va matn o'zgarmaydi. Do'konning `rating` va `review_count` ko'rinadigan sharhlardan
+  qayta hisoblanadi. Jurnal: `admin.stores.review_hidden`, `admin.stores.review_unhidden` (sabab, `review_id`, oldin/keyin).
 
 ### "Diqqat talab qiladi" manbalari (`stores.view`)
 

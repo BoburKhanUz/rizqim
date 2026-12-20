@@ -66,7 +66,7 @@ export interface PaymentSettings {
 }
 
 export interface StoreRatingAuthor {
-  id: number;
+  id: number | null; // null: the author's account is gone (the name is then "O'chirilgan foydalanuvchi")
   name: string;
 }
 
@@ -167,6 +167,9 @@ export interface StoreSeller {
   legal_address: string | null;
   phone: string | null;
   complaint_contact: string | null;
+  // Wave Q1 (law art. 16): the store's return and refund terms, or the platform default (always present when sent)
+  return_policy?: string;
+  return_policy_is_default?: boolean;
 }
 
 // What GET /catalog?store_id=... returns as `store`: the store plus its branches and reviews.

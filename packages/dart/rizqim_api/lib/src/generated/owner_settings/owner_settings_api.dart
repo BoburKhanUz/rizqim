@@ -53,6 +53,10 @@ abstract class OwnerSettingsApi {
   /// Wave P (receipts): optional `legal_address` and `complaint_contact` (the seller's details customers see; left out =.
   /// kept, empty = cleared); a change is written to the audit log (`store.seller_details_updated`). `legal_name` is.
   /// not taken here.
+  ///
+  /// Wave Q1 (e-commerce law O'RQ-1173 art. 16): optional `return_policy`, the store's own return and refund conditions.
+  /// (up to 2000 characters; left out = kept, empty = cleared, and customers then see the platform's default text);.
+  /// audited with the other seller details (`store.seller_details_updated`).
   @POST('/v1/owner/settings')
   Future<PostV1OwnerSettingsResponse> ownerSettingsUpdate({
     @Body() required V1OwnerSettingsRequestBody body,

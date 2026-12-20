@@ -5,7 +5,7 @@ import { hapticFeedback } from '../lib/telegram';
 import { isTelegramHost, selectionChanged } from '../lib/twa';
 import { EmptyState, IconButton, InlineError, ProductImage, cx } from '../components/ui';
 import api from '../services/api';
-import { ArrowLeft, ChevronDown, Clock, MessageSquare, Plus, Star, Store as StoreIcon } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Clock, MessageSquare, Plus, RotateCcw, Star, Store as StoreIcon } from 'lucide-react';
 import ProductSheet from '../components/ProductSheet';
 import { FavoriteButton } from '../components/catalog/FavoriteButton';
 import { QuantityStepper } from '../components/catalog/QuantityStepper';
@@ -23,7 +23,7 @@ import { formatDate, formatMoney } from '../lib/format';
 import { getProductBasePrice, getStoreInfo, needsProductSheet } from '../lib/catalog';
 import { isAcceptingOrders, NOT_ACCEPTING_TEXT } from '../lib/marketplace';
 import { hasSellerDetails } from '../lib/receipts';
-import { SellerInfo } from '../components/SellerInfo';
+import { ReturnPolicyInfo, SellerInfo } from '../components/SellerInfo';
 import { useLanguageStore } from '../store/languageStore';
 import type { ApiResponse, BranchAvailability, Category, Product, StoreCatalog, StoreCatalogStore } from '../types';
 
@@ -274,6 +274,17 @@ export default function StoreDetail() {
                 <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-fg-muted transition-transform group-open:rotate-180" />
               </summary>
               <SellerInfo seller={store.seller} withTitle={false} showOperator className="mt-1" />
+            </details>
+          )}
+          {/* Wave Q1: the return and refund terms (the store's own text or the platform default) */}
+          {store.seller?.return_policy?.trim() && (
+            <details className="group border-t border-line pt-1" data-testid="store-return-policy">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-footnote focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
+                <RotateCcw aria-hidden="true" className="size-4 shrink-0 text-brand" />
+                <span className="min-w-0 flex-1 truncate font-bold text-fg">{t('returnPolicyTitle')}</span>
+                <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-fg-muted transition-transform group-open:rotate-180" />
+              </summary>
+              <ReturnPolicyInfo seller={store.seller} className="mt-1" />
             </details>
           )}
         </section>

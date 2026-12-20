@@ -20,6 +20,8 @@ enum AdminPermission: string
     case STORES_VIEW = 'admin.stores.view';
     case STORES_MANAGE = 'admin.stores.manage';
     case STORES_IMPERSONATE = 'admin.stores.impersonate';
+    // Wave Q1 (e-commerce law O'RQ-1173 art. 13): hide a customer review on legal grounds, or show it again
+    case REVIEWS_MODERATE = 'admin.reviews.moderate';
     case FINANCE_VIEW = 'admin.finance.view';
     case FINANCE_MANAGE = 'admin.finance.manage';
     case PAYOUTS_APPROVE = 'admin.payouts.approve';
@@ -54,6 +56,7 @@ enum AdminPermission: string
             self::STORES_VIEW => "Ovqatxonalarni ko'rish",
             self::STORES_MANAGE => 'Ovqatxonalarni boshqarish',
             self::STORES_IMPERSONATE => 'Ovqatxona egasi sifatida kirish',
+            self::REVIEWS_MODERATE => "Sharhni qonuniy asosda yashirish va qayta ko'rsatish",
             self::FINANCE_VIEW => "Moliyani ko'rish",
             self::FINANCE_MANAGE => "Moliya: qo'lda tuzatish va hisobotlar",
             self::PAYOUTS_APPROVE => "Pul yechishni tasdiqlash",
@@ -84,7 +87,7 @@ enum AdminPermission: string
         return match ($this) {
             self::TODAY_VIEW => 'Bugun',
             self::ORDERS_VIEW, self::ORDERS_INTERVENE, self::ORDERS_REFUND_REQUEST, self::ORDERS_REFUND_APPROVE => 'Buyurtmalar',
-            self::STORES_VIEW, self::STORES_MANAGE, self::STORES_IMPERSONATE => 'Ovqatxonalar',
+            self::STORES_VIEW, self::STORES_MANAGE, self::STORES_IMPERSONATE, self::REVIEWS_MODERATE => 'Ovqatxonalar',
             self::SUBSCRIPTIONS_MANAGE, self::DEVICES_VIEW => 'POS va obunalar',
             self::FINANCE_VIEW, self::FINANCE_MANAGE, self::PAYOUTS_APPROVE => 'Moliya',
             self::SUPPORT_VIEW, self::SUPPORT_MANAGE, self::USERS_VIEW => 'Mijozlar va yordam',

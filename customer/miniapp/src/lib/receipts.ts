@@ -38,7 +38,7 @@ export function receiptLabelKey(receipt: OrderReceipt): ReceiptLabelKey {
   return refund ? 'receiptRefundUnavailable' : 'receiptUnavailable';
 }
 
-export type SellerField = keyof StoreSeller;
+export type SellerField = 'legal_name' | 'tin' | 'legal_address' | 'phone' | 'complaint_contact';
 
 const SELLER_FIELDS: SellerField[] = ['legal_name', 'tin', 'legal_address', 'phone', 'complaint_contact'];
 

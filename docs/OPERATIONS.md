@@ -408,6 +408,22 @@ sekinlatardi): `audit_logs_model_type_model_id_index` (`audit_logs_model_index` 
 yozuvlari to'xtamaydi. Yarim qolgan (INVALID) indeks qolsa, migratsiyani qayta ishga tushirish uni qayta quradi. Kuzatish:
 `pg_stat_user_indexes.idx_scan` (yangi indekslar ishlatilyaptimi), `pg_stat_statements` da `notification_logs` so'rovlari.
 
+**Sharhlar migratsiyasi (Q1, `2026_12_19_100000_keep_store_ratings`).** Sharhlarning tashqi kalitlarini almashtiradi
+(muallif o'chsa sharh qoladi, sharhi bor do'kon qatori o'chirilmaydi) va yashirish ustunlarini qo'shadi.
+- **Qulf.** Har bir tashqi kalitni almashtirish `store_ratings` ga ham, `users` yoki `stores` ga ham bir lahzalik
+  `ACCESS EXCLUSIVE` qulf oladi (PostgreSQL'da `ON DELETE` ni joyida o'zgartirib bo'lmaydi). Migratsiya qulfni kutayotganda
+  shu jadvaldagi boshqa so'rovlar (oddiy `SELECT` ham) uning ortida turadi: har urinishda ko'pi bilan 100 ms, so'ng
+  migratsiya chekinadi va yarim soniyadan keyin qayta urinadi (jami 1 daqiqagacha). Uzoq ochiq tranzaksiya bo'lsa
+  migratsiya xato bilan to'xtaydi — kassa emas; qayta ishga tushirsa bo'ladi, har qadam takrorlanishi mumkin.
+- **Qachon.** Buyurtma kam paytda; **tungi zaxira (`pg_dump`) vaqtida emas** — zaxira jadvallarni butun davomida ushlab
+  turadi, migratsiya qulf ololmay bir daqiqadan keyin to'xtaydi.
+- **Orqaga qaytarish** (`migrate:rollback`): yashirilgan sharhlar **yana ommaga ko'rinadi** (qaysi biri yashirilgani
+  faqat harakatlar jurnalida qoladi: `admin.stores.review_hidden`), `CASCADE` qaytadi (foydalanuvchi yoki do'kon qatori
+  o'chirilsa sharhlari ham o'chadi). Muallifi o'chgan sharh bo'lsa `user_id` nullable bo'lib qoladi; hech bir sharh
+  o'chirilmaydi. Qaytarishdan oldin yashirilganlar ro'yxatini saqlab oling:
+  `select id, hidden_at, hidden_by, hidden_reason from store_ratings where hidden_at is not null`.
+- `2026_12_19_100020_add_store_ratings_indexes`: uchta indeks, `CONCURRENTLY` (yozuvlar to'xtamaydi).
+
 **Token `last_used_at`.** Har so'rovda yozilmaydi: bitta token uchun ko'pi bilan `SANCTUM_LAST_USED_AT_THROTTLE_MINUTES`
 (standart 5) daqiqada bir marta (`sanctum` va `device` guard'lari). `0` = har so'rovda (avvalgidek). Admin sessiyasi o'z
 1 daqiqalik qoidasida qoladi (60 daqiqalik harakatsizlik chegarasi shu ustundan hisoblanadi). Terminal "oxirgi ko'rilgan"

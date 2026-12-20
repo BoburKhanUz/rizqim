@@ -3152,6 +3152,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/store-reviews/{id}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide a review
+         * @description Only on legal grounds; `reason` says which (it is kept with the review and in the audit entry). The review
+         *     leaves the public list and the store's rating and count; nothing of it is changed or deleted. Step-up. 409
+         *     `already_hidden`.
+         */
+        post: operations["admin.stores.review_hidden"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/store-reviews/{id}/unhide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Show a hidden review again
+         * @description `reason` (why the ground no longer holds). The review is back in the public list and in the store's rating and
+         *     count. Step-up. 409 `not_hidden`.
+         */
+        post: operations["admin.stores.review_unhidden"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/store-tasks": {
         parameters: {
             query?: never;
@@ -3442,6 +3485,28 @@ export interface paths {
          *     and refunds are verified with the account it was placed with, whatever this becomes. Answers the card.
          */
         put: operations["admin.stores.payment_account_changed"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/stores/{id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A store's reviews
+         * @description Every review of the store, newest first, the hidden ones too (`hidden`: 1 only hidden, 0 only shown). Pages
+         *     (`page`, `per_page` 1–100, default 30). `author` is null when the customer's account no longer exists; the phone
+         *     is masked unless admin.pii.view. `counts`: all reviews of the store and how many of them are hidden.
+         */
+        get: operations["admin.stores.reviews"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -8419,6 +8484,10 @@ export interface paths {
          *     Wave P (receipts): optional `legal_address` and `complaint_contact` (the seller's details customers see; left out =
          *     kept, empty = cleared); a change is written to the audit log (`store.seller_details_updated`). `legal_name` is
          *     not taken here.
+         *
+         *     Wave Q1 (e-commerce law O'RQ-1173 art. 16): optional `return_policy`, the store's own return and refund conditions
+         *     (up to 2000 characters; left out = kept, empty = cleared, and customers then see the platform's default text);
+         *     audited with the other seller details (`store.seller_details_updated`).
          */
         post: operations["ownerSettings.update"];
         delete?: never;
@@ -12543,7 +12612,8 @@ export interface paths {
          * @description Only the customer who placed the order, for a delivered order of this store, once per order (400 when this order
          *     was already rated; a rating is not edited). Staff accounts of any store are refused (403). A missing order and
          *     somebody else's order (or an order of another store) answer the same 404; 422 while the order is not delivered.
-         *     Returns the store's new average and count, recomputed from the stored ratings.
+         *     Returns the store's new average and count, recomputed from the stored ratings (wave Q1: without the ones a
+         *     team member hid on legal grounds). A review is kept for good: it outlives its author's account and its store.
          */
         post: operations["storeRating.rate"];
         delete?: never;
@@ -12829,7 +12899,7 @@ export interface components {
          * @description P4-11: what a RIZQIM team member may do in the Boshqaruv markazi (admin API /api/v1/admin, `admin.can:` middleware). Separate from the store-level App\Enums\Permission: an admin permission never lets anyone act inside a store as its staff. Defaults per platform role: App\Services\Admin\PlatformRolePermissions; the superadmin may change them. Stage B sections (Bugun, Buyurtmalar, Monitoring...) use the entries that are already here.
          * @enum {string}
          */
-        AdminPermission: "admin.today.view" | "admin.orders.view" | "admin.orders.intervene" | "admin.orders.refund_request" | "admin.orders.refund_approve" | "admin.stores.view" | "admin.stores.manage" | "admin.stores.impersonate" | "admin.finance.view" | "admin.finance.manage" | "admin.payouts.approve" | "admin.subscriptions.manage" | "admin.devices.view" | "admin.monitoring.view" | "admin.monitoring.manage" | "admin.support.view" | "admin.support.manage" | "admin.users.view" | "admin.marketing.view" | "admin.marketing.manage" | "admin.integrations.view" | "admin.integrations.manage" | "admin.system.manage" | "admin.team.manage" | "admin.audit.view" | "admin.pii.view" | "admin.export";
+        AdminPermission: "admin.today.view" | "admin.orders.view" | "admin.orders.intervene" | "admin.orders.refund_request" | "admin.orders.refund_approve" | "admin.stores.view" | "admin.stores.manage" | "admin.stores.impersonate" | "admin.reviews.moderate" | "admin.finance.view" | "admin.finance.manage" | "admin.payouts.approve" | "admin.subscriptions.manage" | "admin.devices.view" | "admin.monitoring.view" | "admin.monitoring.manage" | "admin.support.view" | "admin.support.manage" | "admin.users.view" | "admin.marketing.view" | "admin.marketing.manage" | "admin.integrations.view" | "admin.integrations.manage" | "admin.system.manage" | "admin.team.manage" | "admin.audit.view" | "admin.pii.view" | "admin.export";
         /**
          * BanquetEventStatus
          * @description A banquet event's life (P6-51): hold (the hall is held without a deposit until `hold_expires_at`; the minute command `pos:banquet-release-holds` cancels an expired hold and releases the hall) → confirmed (the deposit row of the payment schedule is paid, P6-53) → in_progress (the event-day tab is open, P6-54) → settled (the final sale receipt, P6-54). hold or confirmed → cancelled (P6-53 computes the refund/retained parts).
@@ -14327,7 +14397,7 @@ export interface components {
         /** StoreRating */
         StoreRating: {
             id: number;
-            user_id: number;
+            user_id: number | null;
             store_id: number;
             order_id: number | null;
             rating: number;
@@ -14336,6 +14406,7 @@ export interface components {
             created_at: string | null;
             /** Format: date-time */
             updated_at: string | null;
+            hidden_by?: components["schemas"]["User"] | null;
             user?: components["schemas"]["User"];
             store?: components["schemas"]["Store"];
             order?: components["schemas"]["Order"] | null;
@@ -23944,6 +24015,180 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "admin.stores.review_hidden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            review: {
+                                id: number;
+                                store_id: number;
+                                order_id: number | null;
+                                rating: number;
+                                comment: string | null;
+                                created_at: string | null;
+                                author: {
+                                    id: number;
+                                    name: string | null;
+                                    phone: string | null;
+                                } | null;
+                                hidden: boolean;
+                                hidden_at: string | null;
+                                hidden_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                hidden_reason: string | null;
+                            };
+                            store: {
+                                id: number;
+                                name: string;
+                                rating: string;
+                                review_count: number;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No admin.reviews.moderate (forbidden) or no recent step-up (reauth_required) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such review */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Already hidden (already_hidden) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.stores.review_unhidden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            review: {
+                                id: number;
+                                store_id: number;
+                                order_id: number | null;
+                                rating: number;
+                                comment: string | null;
+                                created_at: string | null;
+                                author: {
+                                    id: number;
+                                    name: string | null;
+                                    phone: string | null;
+                                } | null;
+                                hidden: boolean;
+                                hidden_at: string | null;
+                                hidden_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                hidden_reason: string | null;
+                            };
+                            store: {
+                                id: number;
+                                name: string;
+                                rating: string;
+                                review_count: number;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No admin.reviews.moderate (forbidden) or no recent step-up (reauth_required) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such review */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not hidden (not_hidden) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "admin.stores.tasks": {
         parameters: {
             query?: {
@@ -24693,6 +24938,82 @@ export interface operations {
             };
             /** @description An online payment is still on its way (payments_in_flight) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.stores.reviews": {
+        parameters: {
+            query?: {
+                per_page?: number | null;
+                page?: number | null;
+                /** @description 1: only hidden reviews; 0: only shown ones; left out: all. */
+                hidden?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            data: {
+                                id: number;
+                                store_id: number;
+                                order_id: number | null;
+                                rating: number;
+                                comment: string | null;
+                                created_at: string | null;
+                                author: {
+                                    id: number;
+                                    name: string | null;
+                                    phone: string | null;
+                                } | null;
+                                hidden: boolean;
+                                hidden_at: string | null;
+                                hidden_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                hidden_reason: string | null;
+                            }[];
+                            current_page: number;
+                            last_page: number;
+                            per_page: number;
+                            total: number;
+                            counts: {
+                                total: number;
+                                hidden: number;
+                            };
+                            store: {
+                                id: number;
+                                name: string;
+                                rating: string;
+                                review_count: number;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such store */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -40306,6 +40627,8 @@ export interface operations {
                             legal_name: string | null;
                             legal_address: string | null;
                             complaint_contact: string | null;
+                            return_policy: string | null;
+                            default_return_policy: string;
                             telegram: {
                                 group_link: string | null;
                                 group_linked: boolean;
@@ -40379,6 +40702,8 @@ export interface operations {
                     legal_address?: string | null;
                     /** @description Wave P: shikoyat uchun aloqa (telefon yoki Telegram), ko'pi bilan 255 belgi. */
                     complaint_contact?: string | null;
+                    /** @description Wave Q1: qaytarish va pulni qaytarish shartlari (mijozga "Sotuvchi haqida" blokida ko'rinadi), ko'pi bilan 2000 belgi; bo'sh bo'lsa platformaning namunaviy matni ko'rsatiladi. */
+                    return_policy?: string | null;
                     /** @description P3-11: STIR, 9 ta raqam. */
                     tin?: string | null;
                     /**

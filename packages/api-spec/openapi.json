@@ -29537,6 +29537,494 @@
                 ]
             }
         },
+        "/v1/admin/store-reviews/{id}/hide": {
+            "post": {
+                "operationId": "admin.stores.review_hidden",
+                "description": "Only on legal grounds; `reason` says which (it is kept with the review and in the audit entry). The review\nleaves the public list and the store's rating and count; nothing of it is changed or deleted. Step-up. 409\n`already_hidden`.",
+                "summary": "Hide a review",
+                "tags": [
+                    "Admin"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "reason": {
+                                        "type": "string",
+                                        "minLength": 3,
+                                        "maxLength": 500
+                                    }
+                                },
+                                "required": [
+                                    "reason"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "review": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "store_id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "order_id": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "rating": {
+                                                            "type": "integer"
+                                                        },
+                                                        "comment": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "created_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "author": {
+                                                            "type": [
+                                                                "object",
+                                                                "null"
+                                                            ],
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "name": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "phone": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "name",
+                                                                "phone"
+                                                            ]
+                                                        },
+                                                        "hidden": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "hidden_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "hidden_by": {
+                                                            "type": [
+                                                                "object",
+                                                                "null"
+                                                            ],
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "name": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "name"
+                                                            ]
+                                                        },
+                                                        "hidden_reason": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "store_id",
+                                                        "order_id",
+                                                        "rating",
+                                                        "comment",
+                                                        "created_at",
+                                                        "author",
+                                                        "hidden",
+                                                        "hidden_at",
+                                                        "hidden_by",
+                                                        "hidden_reason"
+                                                    ]
+                                                },
+                                                "store": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        },
+                                                        "rating": {
+                                                            "type": "string"
+                                                        },
+                                                        "review_count": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name",
+                                                        "rating",
+                                                        "review_count"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "review",
+                                                "store"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Already hidden (already_hidden)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such review",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "No admin.reviews.moderate (forbidden) or no recent step-up (reauth_required)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "admin": []
+                    }
+                ]
+            }
+        },
+        "/v1/admin/store-reviews/{id}/unhide": {
+            "post": {
+                "operationId": "admin.stores.review_unhidden",
+                "description": "`reason` (why the ground no longer holds). The review is back in the public list and in the store's rating and\ncount. Step-up. 409 `not_hidden`.",
+                "summary": "Show a hidden review again",
+                "tags": [
+                    "Admin"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "reason": {
+                                        "type": "string",
+                                        "minLength": 3,
+                                        "maxLength": 500
+                                    }
+                                },
+                                "required": [
+                                    "reason"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "review": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "store_id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "order_id": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "rating": {
+                                                            "type": "integer"
+                                                        },
+                                                        "comment": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "created_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "author": {
+                                                            "type": [
+                                                                "object",
+                                                                "null"
+                                                            ],
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "name": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "phone": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "name",
+                                                                "phone"
+                                                            ]
+                                                        },
+                                                        "hidden": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "hidden_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "hidden_by": {
+                                                            "type": [
+                                                                "object",
+                                                                "null"
+                                                            ],
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "name": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "name"
+                                                            ]
+                                                        },
+                                                        "hidden_reason": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "store_id",
+                                                        "order_id",
+                                                        "rating",
+                                                        "comment",
+                                                        "created_at",
+                                                        "author",
+                                                        "hidden",
+                                                        "hidden_at",
+                                                        "hidden_by",
+                                                        "hidden_reason"
+                                                    ]
+                                                },
+                                                "store": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        },
+                                                        "rating": {
+                                                            "type": "string"
+                                                        },
+                                                        "review_count": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name",
+                                                        "rating",
+                                                        "review_count"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "review",
+                                                "store"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Not hidden (not_hidden)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such review",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "No admin.reviews.moderate (forbidden) or no recent step-up (reauth_required)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "admin": []
+                    }
+                ]
+            }
+        },
         "/v1/admin/store-tasks": {
             "get": {
                 "operationId": "admin.stores.tasks",
@@ -31661,6 +32149,276 @@
                                 }
                             }
                         }
+                    }
+                },
+                "security": [
+                    {
+                        "admin": []
+                    }
+                ]
+            }
+        },
+        "/v1/admin/stores/{id}/reviews": {
+            "get": {
+                "operationId": "admin.stores.reviews",
+                "description": "Every review of the store, newest first, the hidden ones too (`hidden`: 1 only hidden, 0 only shown). Pages\n(`page`, `per_page` 1–100, default 30). `author` is null when the customer's account no longer exists; the phone\nis masked unless admin.pii.view. `counts`: all reviews of the store and how many of them are hidden.",
+                "summary": "A store's reviews",
+                "tags": [
+                    "Admin"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "hidden",
+                        "in": "query",
+                        "description": "1: only hidden reviews; 0: only shown ones; left out: all.",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "store_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "order_id": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "rating": {
+                                                                "type": "integer"
+                                                            },
+                                                            "comment": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "created_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "author": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "phone": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "id",
+                                                                    "name",
+                                                                    "phone"
+                                                                ]
+                                                            },
+                                                            "hidden": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "hidden_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "hidden_by": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "id",
+                                                                    "name"
+                                                                ]
+                                                            },
+                                                            "hidden_reason": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "store_id",
+                                                            "order_id",
+                                                            "rating",
+                                                            "comment",
+                                                            "created_at",
+                                                            "author",
+                                                            "hidden",
+                                                            "hidden_at",
+                                                            "hidden_by",
+                                                            "hidden_reason"
+                                                        ]
+                                                    }
+                                                },
+                                                "current_page": {
+                                                    "type": "integer"
+                                                },
+                                                "last_page": {
+                                                    "type": "integer"
+                                                },
+                                                "per_page": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                },
+                                                "counts": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "total": {
+                                                            "type": "integer"
+                                                        },
+                                                        "hidden": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "total",
+                                                        "hidden"
+                                                    ]
+                                                },
+                                                "store": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        },
+                                                        "rating": {
+                                                            "type": "string"
+                                                        },
+                                                        "review_count": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name",
+                                                        "rating",
+                                                        "review_count"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "current_page",
+                                                "last_page",
+                                                "per_page",
+                                                "total",
+                                                "counts",
+                                                "store"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such store",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 },
                 "security": [
@@ -79367,6 +80125,15 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "return_policy": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "default_return_policy": {
+                                                    "type": "string"
+                                                },
                                                 "telegram": {
                                                     "type": "object",
                                                     "properties": {
@@ -79500,6 +80267,8 @@
                                                 "legal_name",
                                                 "legal_address",
                                                 "complaint_contact",
+                                                "return_policy",
+                                                "default_return_policy",
                                                 "telegram",
                                                 "fiscal_settings"
                                             ]
@@ -79541,7 +80310,7 @@
             },
             "post": {
                 "operationId": "ownerSettings.update",
-                "description": "`payment_settings` is an object (not a list): the delivery fee and switches, working hours and one entry per\nprovider. A provider that cannot be enabled yet (uzum, paynet) is a 422 on `payment_settings`. Wave P: with an own\nmerchant account, `paylov` takes merchant_id, consumer_key, consumer_secret, username, password, callback_login and\ncallback_password (every one of them, or Paylov orders are paid to the platform); none of them is ever sent back\n(has_consumer_secret...).\n\nOwner decision 1: an own-account credential equal to the platform's own one for that provider (Payme merchant_id /\nsecret_key, Click service_id / merchant_id / secret_key, Paylov merchant_id / consumer_key / consumer_secret /\npassword / callback_password; never a login alone) is a 422 with `code` and `data.reason` `platform_credential`\nand `data.fields` (the refused field names, never a value); nothing is saved. Identifiers are compared without\nspaces or invisible characters, case-insensitively, a number without its leading zeros. Only a value sent now is\njudged: one already stored and not sent again never blocks a save (App\\Services\\Payment\\PlatformCredentialGuard,\nrun by the Store model on every write). After 5 such refusals in 24 hours a save that changes a credential is a\n429 `platform_credential_limited` (`data.retry_after` seconds) until the window passes; one that changes none is not\nlimited. A new merchant_id / service_id / consumer_key with whitespace, a control or invisible character or any of\n& ; = ? # / is a 422 on that field.\n\nP3-11: optional `tin` (9 digits), `tax_regime` (vat | vat_simplified | turnover) and `fiscal_settings`, as\nPUT /owner/fiscal/settings takes them; left out = kept.\n\nWave P (receipts): optional `legal_address` and `complaint_contact` (the seller's details customers see; left out =\nkept, empty = cleared); a change is written to the audit log (`store.seller_details_updated`). `legal_name` is\nnot taken here.",
+                "description": "`payment_settings` is an object (not a list): the delivery fee and switches, working hours and one entry per\nprovider. A provider that cannot be enabled yet (uzum, paynet) is a 422 on `payment_settings`. Wave P: with an own\nmerchant account, `paylov` takes merchant_id, consumer_key, consumer_secret, username, password, callback_login and\ncallback_password (every one of them, or Paylov orders are paid to the platform); none of them is ever sent back\n(has_consumer_secret...).\n\nOwner decision 1: an own-account credential equal to the platform's own one for that provider (Payme merchant_id /\nsecret_key, Click service_id / merchant_id / secret_key, Paylov merchant_id / consumer_key / consumer_secret /\npassword / callback_password; never a login alone) is a 422 with `code` and `data.reason` `platform_credential`\nand `data.fields` (the refused field names, never a value); nothing is saved. Identifiers are compared without\nspaces or invisible characters, case-insensitively, a number without its leading zeros. Only a value sent now is\njudged: one already stored and not sent again never blocks a save (App\\Services\\Payment\\PlatformCredentialGuard,\nrun by the Store model on every write). After 5 such refusals in 24 hours a save that changes a credential is a\n429 `platform_credential_limited` (`data.retry_after` seconds) until the window passes; one that changes none is not\nlimited. A new merchant_id / service_id / consumer_key with whitespace, a control or invisible character or any of\n& ; = ? # / is a 422 on that field.\n\nP3-11: optional `tin` (9 digits), `tax_regime` (vat | vat_simplified | turnover) and `fiscal_settings`, as\nPUT /owner/fiscal/settings takes them; left out = kept.\n\nWave P (receipts): optional `legal_address` and `complaint_contact` (the seller's details customers see; left out =\nkept, empty = cleared); a change is written to the audit log (`store.seller_details_updated`). `legal_name` is\nnot taken here.\n\nWave Q1 (e-commerce law O'RQ-1173 art. 16): optional `return_policy`, the store's own return and refund conditions\n(up to 2000 characters; left out = kept, empty = cleared, and customers then see the platform's default text);\naudited with the other seller details (`store.seller_details_updated`).",
                 "summary": "Update store settings",
                 "tags": [
                     "Owner: settings"
@@ -79626,6 +80395,13 @@
                                             "null"
                                         ],
                                         "description": "Wave P: shikoyat uchun aloqa (telefon yoki Telegram), ko'pi bilan 255 belgi."
+                                    },
+                                    "return_policy": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "description": "Wave Q1: qaytarish va pulni qaytarish shartlari (mijozga \"Sotuvchi haqida\" blokida ko'rinadi), ko'pi bilan 2000 belgi; bo'sh bo'lsa platformaning namunaviy matni ko'rsatiladi."
                                     },
                                     "tin": {
                                         "type": [
@@ -173276,7 +174052,7 @@
         "/v1/stores/{storeId}/rate": {
             "post": {
                 "operationId": "storeRating.rate",
-                "description": "Only the customer who placed the order, for a delivered order of this store, once per order (400 when this order\nwas already rated; a rating is not edited). Staff accounts of any store are refused (403). A missing order and\nsomebody else's order (or an order of another store) answer the same 404; 422 while the order is not delivered.\nReturns the store's new average and count, recomputed from the stored ratings.",
+                "description": "Only the customer who placed the order, for a delivered order of this store, once per order (400 when this order\nwas already rated; a rating is not edited). Staff accounts of any store are refused (403). A missing order and\nsomebody else's order (or an order of another store) answer the same 404; 422 while the order is not delivered.\nReturns the store's new average and count, recomputed from the stored ratings (wave Q1: without the ones a\nteam member hid on legal grounds). A review is kept for good: it outlives its author's account and its store.",
                 "summary": "Rate a store",
                 "tags": [
                     "Stores"
@@ -174585,6 +175361,7 @@
                     "admin.stores.view",
                     "admin.stores.manage",
                     "admin.stores.impersonate",
+                    "admin.reviews.moderate",
                     "admin.finance.view",
                     "admin.finance.manage",
                     "admin.payouts.approve",
@@ -180938,7 +181715,10 @@
                         "type": "integer"
                     },
                     "user_id": {
-                        "type": "integer"
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "store_id": {
                         "type": "integer"
@@ -180971,6 +181751,16 @@
                             "null"
                         ],
                         "format": "date-time"
+                    },
+                    "hidden_by": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/User"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "user": {
                         "$ref": "#/components/schemas/User"

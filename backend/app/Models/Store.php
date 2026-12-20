@@ -40,6 +40,7 @@ use App\Traits\Auditable;
  * @property string|null $legal_name set by RIZQIM (the application check), never by the owner
  * @property string|null $legal_address
  * @property string|null $complaint_contact a phone or a Telegram handle for complaints
+ * @property string|null $return_policy wave Q1: the store's own return and refund conditions; null: the platform default
  */
 class Store extends Model
 {
@@ -70,6 +71,7 @@ class Store extends Model
         // Wave P (receipts): reach customers only inside `seller` (App\Domain\Receipts\SellerDetails), the owner
         // through GET /owner/settings
         'legal_address', 'complaint_contact',
+        'return_policy', // wave Q1: inside `seller` too (SellerDetails::forStorePage, with the platform default)
     ];
 
     /**
