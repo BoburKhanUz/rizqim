@@ -127,7 +127,7 @@ ikkinchi yil oxirida taxminan 1 TB ga yetadi, shuning uchun eski buyurtmalarni a
 | P Pilotga tayyorlash | Boshlandi (21.11.2026). Reja egasi bilan kelishildi, quyida. Landing va "Hamkor bo'lish" sahifasi tayyor (infra/landing). |
 | Tuzatish: taom qoldig'i | **Tugadi** (PR #70, 12.12.2026): qoldiq kiritilmagan taom 999 sotuvdan keyin kassada va marketplace'da rad etilmaydi; qoldiqni panelda kiritish va to'ldirish mumkin, o'zgarishi audit qilinadi |
 | Ombor va retsept | Tahlil tugadi ([INVENTORY_ANALYSIS.md](INVENTORY_ANALYSIS.md)), egasi qarori kutilmoqda |
-| Q Elektron tijorat qonuni | Q1 qilindi (19.12.2026): sharhlar saqlanadi, sotuvchi ma'lumoti va qaytarish shartlari, tartiblash sahifasi. Qolgani (hisobvaraq, oferta, 30 kunlik e'lon, litsenziya) egasi va yuristni kutadi ([legal/ONLINE_SAVDO_QONUNI_1173.md](legal/ONLINE_SAVDO_QONUNI_1173.md)), egasi va yurist kutilmoqda |
+| Q Elektron tijorat qonuni | **Q1 tugadi** (PR #71, 20.12.2026): sharhlar saqlanadi, sotuvchi ma'lumoti va qaytarish shartlari, tartiblash sahifasi. Ishchi serverga qo'yishda sharhlar migratsiyasini odam kam paytda ishga tushirish kerak; qaytarish shartlarining namuna matnini yurist ko'rishi kerak. Qolgani (hisobvaraq, oferta, 30 kunlik e'lon, litsenziya) egasi, bank va yuristni kutadi ([legal/ONLINE_SAVDO_QONUNI_1173.md](legal/ONLINE_SAVDO_QONUNI_1173.md)) |
 | H Egaga hisobotlar | Navbatda (egasi qarori 10.12.2026) |
 | L | Navbatda |
 
