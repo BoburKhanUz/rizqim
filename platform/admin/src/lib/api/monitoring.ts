@@ -335,6 +335,8 @@ export interface ClientErrorGroup {
   last_24h: number;
   status: ClientErrorStatus;
   resolved: { by: AlertActor | null; at: string } | null;
+  // true when every report in the group came from callers without a token: such a group never triggers alerts
+  anonymous_only: boolean;
 }
 
 // A stored report: ids only for the person and the till (never a name or a phone)
@@ -370,7 +372,8 @@ export interface ClientErrorFilters {
 export const EMPTY_CLIENT_ERROR_FILTERS: ClientErrorFilters = { status: 'open', app: '', q: '' };
 
 export async function listClientErrors(filters: ClientErrorFilters, cursor: string | null, signal?: AbortSignal): Promise<ClientErrorsPage> {
-  const q = filters.q.trim();
+  // The backend answers 422 to a text search with status=all, so q is never sent then
+  const q = filters.status === 'all' ? '' : filters.q.trim();
   const raw = (await call('GET', '/monitoring/client-errors', { query: { status: filters.status, app: filters.app || null, q: q || null, cursor, per_page: 25 }, signal })).data;
   const page = isRecord(raw) ? raw : {};
   const counts = isRecord(page.counts) ? page.counts : {};

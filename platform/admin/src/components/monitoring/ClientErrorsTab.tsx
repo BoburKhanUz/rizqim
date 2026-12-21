@@ -112,6 +112,11 @@ export function ClientErrorsTab() {
             {t('monitoring_errors_searchButton')}
           </Button>
         </form>
+        {filters.status === 'all' && draft.trim() !== '' && (
+          <p role="status" className="mb-4 w-full text-footnote text-fg-muted">
+            {t('monitoring_errors_searchNeedsStatus')}
+          </p>
+        )}
       </div>
 
       {errors.isError ? (
@@ -152,6 +157,11 @@ function ErrorCard({ group, busy, manage, onAction }: { group: ClientErrorGroup;
         <div className="flex flex-wrap items-center gap-2">
           <Pill tone={STATUS_TONE[group.status]}>{t(`monitoring_errors_status_${group.status}`)}</Pill>
           <span className="text-footnote text-fg-muted">{appName(group.app, group.app_label, t)}</span>
+          {group.anonymous_only && (
+            <span title={t('monitoring_errors_anonymousOnlyHint')} className="rounded-control bg-surface-2 px-2 py-0.5 text-caption font-bold text-fg-muted">
+              {t('monitoring_errors_anonymousOnly')}
+            </span>
+          )}
         </div>
         <h3 className="break-words text-body font-bold text-fg">{group.type}</h3>
         {group.message && <p className="break-words text-footnote text-fg">{group.message}</p>}

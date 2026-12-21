@@ -181,7 +181,7 @@ function build(input: ClientErrorInput): Report | null {
     ...(type ? { type } : {}),
     ...(message ? { message } : {}),
     ...(input.stack ? { stack: scrub(input.stack, MAX_STACK) } : {}),
-    ...(config.release ? { release: config.release.slice(0, 32) } : {}),
+    ...(config.release ? { release: config.release.slice(0, 40) } : {}),
     platform: 'web',
     ...(path ? { path } : {}),
     context,

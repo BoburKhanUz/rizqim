@@ -23,6 +23,7 @@ const group = (overrides: Record<string, unknown> = {}) => ({
   last_24h: 12,
   status: 'open',
   resolved: null,
+  anonymous_only: false,
   ...overrides,
 });
 
@@ -159,5 +160,27 @@ describe('Monitoring: Ilova xatolari', () => {
     expect(await screen.findByText("Ochiq xato yo'q")).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Jim (0)' }));
     expect(await screen.findByText("Bu filtr bo'yicha xato yo'q")).toBeInTheDocument();
+  });
+
+  it('badges groups that came only from tokenless callers, with the explanation as a title', async () => {
+    setup({ 'GET /monitoring/client-errors': () => answer([group({ anonymous_only: true }), group({ id: 8, type: 'StateError', anonymous_only: false })]) });
+    const list = await screen.findByRole('list', { name: 'Ilova xatolari' });
+    const badge = within(list).getByText('Faqat tokensiz');
+    expect(badge).toHaveAttribute('title', "Barcha xabarlar kirmagan foydalanuvchilardan; ogohlantirishga kirmaydi");
+    expect(within(list).getAllByText('Faqat tokensiz')).toHaveLength(1);
+  });
+
+  it('never sends q with status=all and hints to pick a status', async () => {
+    const { user, calls } = setup();
+    await screen.findByRole('list', { name: 'Ilova xatolari' });
+    await user.click(screen.getByRole('button', { name: 'Hammasi' }));
+    await user.type(screen.getByLabelText('Qidirish'), 'total');
+    expect(await screen.findByText("Matn bo'yicha qidirish uchun holatni tanlang")).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Qidirish' }));
+    await waitFor(() => expect(calls.some((call) => call.query.get('status') === 'all')).toBe(true));
+    expect(calls.filter((call) => call.query.get('status') === 'all').every((call) => !call.query.has('q'))).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Ochiq (2)' }));
+    await waitFor(() => expect(calls.some((call) => call.query.get('status') === 'open' && call.query.get('q') === 'total')).toBe(true));
+    expect(screen.queryByText("Matn bo'yicha qidirish uchun holatni tanlang")).toBeNull();
   });
 });

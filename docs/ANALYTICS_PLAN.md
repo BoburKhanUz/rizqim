@@ -445,6 +445,13 @@ Ega istalgan javobni keyin o'zgartirishi mumkin. Ilova statistikasi kodi yozilad
 Bajarish tartibi: T1 (6–10, 19 va kichik qoldiqlar), T2 (11–12), T3 (4, 5, 21), T4 (13–18), T5 (M4 qoldiqlari); har biri bitta PR,
 CI yashil va tekshiruvda jiddiy xato qolmasa supervisor o'zi birlashtiradi (egasi ruxsati, 21.12.2026).
 
+**T1 bajarildi (22.12.2026):** 6–10 va 19-qadamlar (savdo tahlili: hafta kuni, soat, issiqlik xaritasi, solishtirish,
+filiallar, bekor qilishlar, sifat, CSV/XLSX; ilova xatolari: backend, veb va POS ushlagichlari, Monitoring → "Ilova xatolari"),
+sotuvdagi MXIK nusxasi (`order_items`), boshqaruv markazi restoran kartasida kunlik hisobot. Uch mustaqil tekshiruv (xatolar
+uchun ikkita) topilmalari tuzatilgan. T2 (Davr akti) savollariga dizayndagi tavsiyalar olindi (Q1–Q10): ledgerda yo'q qatorlar
+(ekvayring, platforma chegirmasi, yetkazish) faqat "ma'lumot uchun" blokida; akt rasmiy solishtirma dalolatnoma emas;
+to'lov qatori "Restoranga o'tkazilgan pul"; muvozanatsiz akt egaga ko'rsatilmaydi (409 + ogohlantirish).
+
 ---
 
 ## 8. Ataylab qilinmaydiganlar
