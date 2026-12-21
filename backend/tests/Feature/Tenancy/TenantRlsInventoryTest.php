@@ -215,6 +215,9 @@ class TenantRlsInventoryTest extends TestCase
         $expected = [
             // TenantRls::asApp(): a statement that must reach another store's or a platform row
             'asApp' => [
+                // T3 Q5: a row of the availability journal, for the store whose own row was just saved; it must never
+                // fail the save it records (a debt lock inside a sale's ledger booking, an admin action)
+                'app/Domain/Stores/AvailabilityJournal.php' => 1,
                 // "has this employee a customer's orders at any store": they must survive the employee's removal
                 'app/Http/Controllers/Api/V1/Store/OwnerEmployeeController.php' => 1,
                 'app/Models/AuditLog.php' => 1, // an audit line for no store (store_id NULL), never one for another store

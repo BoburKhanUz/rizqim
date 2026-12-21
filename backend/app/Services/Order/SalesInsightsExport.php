@@ -257,7 +257,10 @@ final class SalesInsightsExport
                     ["O'rtacha tayyorlash vaqti (soniya)", $data['avg_prep_seconds']],
                     ['Baholar soni', $ratings['count']],
                     ["O'rtacha baho", $ratings['average'] !== null ? (float) $ratings['average'] : null],
-                    ['Yopiq turgan vaqt (daqiqa)', $data['closed_minutes']],
+                    ['Ish vaqtida yopiq turgan vaqt (daqiqa)', $data['closed_minutes']],
+                    ["Shundan restoranning o'zi yopgan (daqiqa)", $data['closed_minutes_by']['owner'] ?? null],
+                    ["Shundan platforma to'xtatgan (daqiqa)", $data['closed_minutes_by']['platform'] ?? null],
+                    ['Yopiq vaqt shu kundan hisoblangan', $data['closed_minutes_from'] ?? null],
                 ],
             ],
             [

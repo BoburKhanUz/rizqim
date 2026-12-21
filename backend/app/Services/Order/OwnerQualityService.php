@@ -2,6 +2,7 @@
 
 namespace App\Services\Order;
 
+use App\Domain\Stores\AvailabilityReport;
 use App\Models\Store;
 use App\Services\Admin\Orders\AdminOrderQuery;
 use App\Services\Admin\Orders\OrderSla;
@@ -21,14 +22,17 @@ use Illuminate\Support\Facades\DB;
  *  - ratings: the visible ratings (not hidden by moderation) given in the period, their spread and a weekly series.
  *    No comment text or author is returned.
  * BASIS: orders by `orders.created_at` in the store's time zone; ratings by `store_ratings.created_at`.
- * `closed_minutes` (the minutes the restaurant was closed during working hours) needs the availability log of plan
- * step 5, which does not exist yet: it is null until then.
+ * `closed_minutes`: the minutes the restaurant was unavailable during its working hours in the period, from the
+ * availability journal of plan step 5 (App\Domain\Stores\AvailabilityReport holds the definition): the owner's switch,
+ * suspension and debt lock, and with `branch_id` that branch's pause. `closed_minutes_by` splits them into the
+ * restaurant's own (`owner`) and the platform's (`platform`); `closed_minutes_from` is the first day counted when the
+ * period starts before the journal does. All three are null for a period that ends before the journal starts.
  */
 final class OwnerQualityService
 {
     public const CACHE_SECONDS = 60;
 
-    public const SHAPE = 'array{period: array{from: string, to: string, days: int, timezone: string, basis: string}, branch_id: int|null, channels: list<string>, orders: int, accepted: int, acceptance_rate: string|null, canceled: int, cancel_rate: string|null, avg_accept_seconds: int|null, avg_prep_seconds: int|null, ratings: array{basis: string, count: int, average: string|null, distribution: list<int>, series: list<array{date: string, count: int, average: string}>}, closed_minutes: int|null}';
+    public const SHAPE = 'array{period: array{from: string, to: string, days: int, timezone: string, basis: string}, branch_id: int|null, channels: list<string>, orders: int, accepted: int, acceptance_rate: string|null, canceled: int, cancel_rate: string|null, avg_accept_seconds: int|null, avg_prep_seconds: int|null, ratings: array{basis: string, count: int, average: string|null, distribution: list<int>, series: list<array{date: string, count: int, average: string}>}, closed_minutes: int|null, closed_minutes_from: string|null, closed_minutes_by: array{owner: int, platform: int}|null}';
 
     public function __construct(
         private readonly OwnerAnalyticsService $analytics,
@@ -76,6 +80,7 @@ final class OwnerQualityService
             $online !== [] ? $online : [''],
         )->first();
 
+        $closed = app(AvailabilityReport::class)->closedMinutes($store, $branchId, $first, $last);
         $orders = (int) ($row->orders ?? 0);
         $accepted = (int) ($row->accepted ?? 0);
         $canceled = (int) ($row->canceled ?? 0);
@@ -92,7 +97,9 @@ final class OwnerQualityService
             'avg_accept_seconds' => isset($row->accept_seconds) ? (int) round((float) $row->accept_seconds) : null,
             'avg_prep_seconds' => isset($row->prep_seconds) ? (int) round((float) $row->prep_seconds) : null,
             'ratings' => $this->ratings($storeId, $branchId, $first, $last),
-            'closed_minutes' => null,
+            'closed_minutes' => $closed['minutes'],
+            'closed_minutes_from' => $closed['from'],
+            'closed_minutes_by' => $closed['by'],
         ];
     }
 

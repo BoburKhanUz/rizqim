@@ -104,6 +104,9 @@ class RevisionMapCoverageTest extends TestCase
             // Wave P step 6: stored samples of the apps' error reports (store_id = the store whose app sent it); read only
             // by the RIZQIM team's Monitoring, never by a store's screen
             'client_error_reports',
+            // Plan step 5 (T3): the availability journal, written next to the stores / branches row that changed (which
+            // touches its own scopes); read only when the owner opens the quality report
+            'store_availability_events',
         ];
         foreach (RevisionMap::TABLES as $table => $rules) {
             if ($rules[0][0] !== RevisionMap::NONE) {

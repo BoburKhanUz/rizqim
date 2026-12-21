@@ -403,6 +403,10 @@ class Store extends Model
             $context = $store->statusLogContext;
             $store->statusLogContext = null;
 
+            // Plan step 5: the availability journal (the owner's switch, and the status / is_active flips whoever
+            // makes them). Never throws and never fails this save (AvailabilityJournal::record)
+            \App\Domain\Stores\AvailabilityJournal::storeUpdated($store, $context);
+
             if (!$store->wasChanged('status')) {
                 return;
             }
@@ -417,6 +421,9 @@ class Store extends Model
                 'comment' => $context['comment'] ?? 'system',
             ]);
         });
+
+        // Plan step 5: where the store's availability journal starts
+        static::created(fn (Store $store) => \App\Domain\Stores\AvailabilityJournal::storeCreated($store));
 
         static::creating(function ($store) {
             if (empty($store->slug)) {

@@ -85,6 +85,14 @@ Schedule::command('menu:expire-stop-list')->everyMinute()->withoutOverlapping(5)
 // P3 integration fix: every prunable model of app/Models (MassPrunable / Prunable: Idempotency-Key responses, expired
 // manager approvals of the POS, pos_approvals) is pruned daily; a new prunable model is picked up without a change here
 Schedule::command('model:prune')->daily()->withoutOverlapping(60);
+// Plan step 5 (T3): the availability journal never fails the save it records, so a row can be lost; daily, every store
+// and branch is compared with the newest row of its tracks and a `system` row is written where they differ
+// (App\Domain\Stores\AvailabilityReconciler). Run once by hand right after the journal is deployed
+Artisan::command('stores:availability-reconcile', function (\App\Domain\Stores\AvailabilityReconciler $reconciler) {
+    $done = $reconciler->run();
+    $this->info("{$done['written']} availability journal correction(s) written, {$done['skipped']} left to the next run ({$done['stores']} store(s), {$done['branches']} branch(es) checked)");
+})->purpose('Write a correction row where a store or branch differs from the newest row of its availability journal');
+Schedule::command('stores:availability-reconcile')->dailyAt('04:23')->withoutOverlapping(30);
 // M3: failed queue jobs are kept 30 days (Monitoring's failed_jobs_spike reads the recent ones), then pruned
 Schedule::command('queue:prune-failed', ['--hours' => 720])->daily()->withoutOverlapping(30);
 

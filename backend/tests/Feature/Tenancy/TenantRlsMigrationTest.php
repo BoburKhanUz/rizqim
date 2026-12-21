@@ -21,7 +21,7 @@ class TenantRlsMigrationTest extends TestCase
     private const MIGRATION = 'migrations/2026_11_28_100000_enable_tenant_row_level_security.php';
 
     /** Tables of TenantRls::TABLES whose own migration puts the policy on them (not the one tested here). */
-    private const CREATED_UNDER_THE_POLICY = ['owner_report_runs'];
+    private const CREATED_UNDER_THE_POLICY = ['owner_report_runs', 'store_availability_events'];
 
     private function state(): array
     {

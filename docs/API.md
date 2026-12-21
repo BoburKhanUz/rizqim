@@ -677,8 +677,19 @@ analitikasi bilan bir xil raqam). Filialga biriktirilgan menejer doim o'z filial
   (`StoreQualityService`) qoidalari bilan, faqat Telegram va mobil buyurtmalar: `orders`, `accepted`, `acceptance_rate`,
   `canceled`, `cancel_rate` (%), `avg_accept_seconds` (to'lov onlayn bo'lmagan buyurtmalarda), `avg_prep_seconds` (qabul →
   tayyor; filiallar jadvalidagi `average_prep_seconds` dan farqli), `ratings` (`count`, `average`, `distribution[1..5 yulduz]`,
-  haftalik `series`; izoh matni va muallif yo'q), `closed_minutes` (restoran yopiq turgan daqiqalar — jurnal (5-qadam)
-  yozilguncha `null`). Hali qaror qilinmagan yangi buyurtma hisobga kirmaydi (platforma tekshiruvidagidek).
+  haftalik `series`; izoh matni va muallif yo'q), `closed_minutes` — restoran **ish vaqti ichida** buyurtma qabul qila olmagan daqiqalar, mavjudlik jurnalidan
+  (`store_availability_events`, 5-qadam): egasining «ochiq/yopiq» tugmasi (`is_open`), do'kon holati faol emasligi
+  (to'xtatish, qarz bloki, moderatsiya), `branch_id` berilsa — shu filialning pauzasi ham (filialsiz so'rovda filiallar
+  pauzasi hisoblanmaydi). Ish vaqti — do'konning `open_time` / `close_time` i; filial bilan va filialning o'z ikkala vaqti
+  berilgan bo'lsa — do'kon va filial jadvallarining **kesishmasi** (ikkalasi ham ochiq bo'lgan vaqt), do'kon vaqt zonasida: berilmagan yoki teng = kecha-kunduz, yopilish ochilishdan oldin = tundan o'tadi;
+  butun davr uchun **bugungi** ish vaqti olinadi (tarixi saqlanmaydi). Hozirgi paytgacha kesiladi; ustma-ust sabablar bir
+  marta sanaladi. `closed_minutes_by: {owner, platform}` — shu daqiqalarning bo'linishi: `platform` — do'kon holati faol
+  bo'lmagan vaqt (admin, qarz bloki, tizim) va RIZQIM xodimi o'chirgan tugma, `owner` — qolgani (egasining tugmasi,
+  filial pauzasi); ikkalasi bir vaqtda bo'lsa daqiqa `platform` ga yoziladi; `owner + platform = closed_minutes`.
+  `closed_minutes_from` — davr jurnal boshlanishidan (joriy etilgan kun yoki do'kon yaratilgan kun; ko'pi bilan 13 oy
+  orqaga) oldin boshlansa, hisob boshlangan kun (`YYYY-MM-DD`), aks holda `null`. Davr jurnal boshlanishidan oldin
+  tugasa uchala maydon ham `null`. Hali bir marta ham ishlamagan do'kon (moderatsiyada yaratilgan, rad etilgan) uchun
+  jurnal birinchi faollashuvdan boshlanadi: moderatsiya vaqti `platform` ga yozilmaydi, faollashguncha uchala maydon `null`. Eksport (`report=quality`) da ham shu uch qiymat bor. Hali qaror qilinmagan yangi buyurtma hisobga kirmaydi (platforma tekshiruvidagidek).
 - `GET /owner/reports/top-products?from&to&branch_id&limit=1..50&sort=quantity|revenue`.
 - `GET /owner/reports/export?report=orders|sales|products|weekdays|heatmap|hours|branches|cancellations|quality&from&to&...` —
   `text/csv; charset=UTF-8` (BOM bilan), oqim bilan yuboriladi. `orders` — ko'pi bilan 93 kun va 50 000 buyurtma (oshsa 422,

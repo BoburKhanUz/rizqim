@@ -128,8 +128,14 @@ class ReportController extends ManagementController
      * How the restaurant handles its marketplace orders (Telegram and the mobile app) in the period, by the day they
      * were placed: `acceptance_rate` and `cancel_rate` (percent, one decimal), the average time to accept (not paid
      * online) and to get ready after acceptance in seconds, and the ratings of the period (count, average, 1-5 spread,
-     * a weekly series; no comments or authors). `closed_minutes` is null until the availability log exists. Same rules
-     * as the platform's store quality check, for the restaurant's own period. `branch_id` narrows to a branch.
+     * a weekly series; no comments or authors). Same rules as the platform's store quality check, for the restaurant's
+     * own period. `branch_id` narrows to a branch.
+     *
+     * `closed_minutes`: the minutes the restaurant could not take orders during its working hours (the owner's switch,
+     * a suspension or debt lock, with `branch_id` also that branch's pause), up to now; today's working hours are used
+     * for the whole period. `closed_minutes_by` splits them into the restaurant's own (`owner`) and the platform's
+     * (`platform`). `closed_minutes_from` is the first day counted when the period starts before the availability
+     * journal does (else null); all three are null when the period ends before it.
      */
     #[QueryParameter('from', description: 'Birinchi kun (YYYY-MM-DD).', type: 'string')]
     #[QueryParameter('to', description: 'Oxirgi kun (YYYY-MM-DD), ko\'pi bilan 366 kun.', type: 'string')]

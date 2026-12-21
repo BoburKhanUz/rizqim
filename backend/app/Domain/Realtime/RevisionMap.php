@@ -264,6 +264,8 @@ final class RevisionMap
         // Wave H: the nightly Telegram report; the panel reads its settings card on open, nothing polls or listens
         'owner_report_settings' => [[self::NONE, 'nightly report settings: read when the settings card opens']],
         'owner_report_runs' => [[self::NONE, 'one row per sent nightly report, written by the reports queue; read with the settings card']],
+        // Plan step 5 (T3): the availability journal; read only by the quality report (closed_minutes), which is not polled
+        'store_availability_events' => [[self::NONE, 'availability journal: read by the owner quality report on request; the stores / branches row it records is touched itself']],
         'cache' => [[self::NONE, 'framework cache table']],
         'cache_locks' => [[self::NONE, 'framework cache locks']],
         'pos_app_releases' => [[self::NONE, 'RIZQIM team app release registry (control centre, not revision-scoped); tills read it from GET /terminal every 6 h']],

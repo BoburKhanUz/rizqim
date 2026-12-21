@@ -2011,3 +2011,69 @@ shunday yozuvlarni ID si bilan ko'rsatadi.
 `php artisan finance:statement-check` ni ishga tushiring: eski yozuvlari o'zini isbotlamaydigan do'konlar ro'yxati chiqadi —
 ularni oldindan tuzating, aks holda egalari 409 ko'radi. Migratsiya `2026_12_22_100000` ikki indeksni `CONCURRENTLY` yaratadi
 (jadval qulflanmaydi).
+
+## 36. Restoran mavjudligi jurnali (T3, 5-qadam)
+
+`store_availability_events` — do'kon yoki filial buyurtma qabul qilishdan to'xtagan / qayta boshlagan har bir paytning
+jurnali. Uch mustaqil iz (`track`): 1 — egasining «ochiq/yopiq» tugmasi (`stores.is_open`: `closed` / `opened`), 2 — do'kon
+holati (`status = active` va `is_active`: to'xtatish, qarz bloki, moderatsiya; `paused` / `resumed`), 3 — filial
+(`branches.status = active` va `is_active`; `branch_id` bilan). `source`: `owner`, `admin`, `credit_lock` (qarz bloki:
+`payment_required` ga kirish/chiqish), `system` (hech kim imzolamagan o'zgarish va kunlik solishtirish tuzatmasi), `baseline`
+(jurnal boshlangan yoki do'kon / filial yaratilgan paytdagi holat), `onboarding` (do'kon hali bir marta ham ishlamagan:
+moderatsiyada yaratilgan yoki jurnal boshlanganda `pending` / `under_review` / `rejected` bo'lgan — bu hech kimning
+to'xtab turishi emas; hisobot bunday do'konni birinchi `resumed` qatoridan sanaydi, ungacha `closed_minutes` `null`). Ish vaqti jurnalga yozilmaydi (jadval bo'yicha hech narsa almashmaydi). Mijoz ma'lumoti
+yo'q. `ANALYTICS_ENABLED` ga bog'liq emas — har doim yoziladi (o'tgan vaqtni keyin tiklab bo'lmaydi).
+
+**Qayerda yoziladi.** Faqat `Store` va `Branch` modellarining `updated` / `created` hook'larida
+(`App\Domain\Stores\AvailabilityJournal`), shuning uchun holatni kim o'zgartirmasin (admin, `LedgerService` qarz bloki,
+tuzatishlar, netting, tarif ko'chirish, egasining sozlamalari, filial tahriri) qator yoziladi. Faqat mavjudlik haqiqatan
+almashganda (`suspended` → `finance_hold` — yozilmaydi). **Jurnal hech qachon sotuvni, daftar yozuvini yoki sozlamani
+to'xtatmaydi:** hook'ning butun ishi (kim qildi, holat almashdimi) `rescue()` ichida, yozuvning o'zi bitta INSERT, savepoint
+ichida; xato bo'lsa `report()` qilinadi (Sentry / log) va asosiy amal davom etadi — bunday xato ko'rinsa, o'sha payt
+jurnalga tushmagan; uni keyingi kunlik solishtirish tuzatadi (pastda).
+
+**Kunlik solishtirish: `php artisan stores:availability-reconcile`** (har kuni 04:23 UTC, `withoutOverlapping`). Yo'qolgan
+qator (muvaffaqiyatsiz INSERT yoki model hook'laridan chetlab yozilgan o'zgarish — query builder, qo'lda SQL) o'zi
+tuzalmaydi, shuning uchun buyruq har do'kon va filialning hozirgi holatini har izning eng oxirgi qatori bilan solishtiradi
+va farq qilsa `system` manbali tuzatish qatorini yozadi (vaqti — buyruq ishlagan payt; yo'qolgan qator bilan shu payt
+orasida nima bo'lgani noma'lum va taxmin qilinmaydi). Izda qator yo'q = «mavjud» deb o'qiladi. Holat izida umuman qatori
+yo'q va `pending` / `under_review` / `rejected` do'konga `onboarding` qatori yoziladi — solishtirish moderatsiyadagi
+do'konning hisobini hech qachon boshlab yubormaydi. O'qish qulfsiz, 500 tadan; faqat farq topilgan do'kon / filial qatori
+`FOR SHARE` bilan qayta o'qiladi (shu orada commit bo'lgan o'zgarishni «tuzatib» qo'ymaslik uchun; 500 ms dan ortiq kutmaydi,
+band bo'lsa keyingi ishga qoldiradi — chiqishdagi «left to the next run»). Chiqish: nechta tuzatish yozilgani. Har kuni
+noldan katta son chiqsa — jurnalni chetlab yozayotgan kod bor, yoki INSERT xato beryapti (Sentry'da `store_availability_events`).
+**Joriy etgandan so'ng darhol bir marta qo'lda ishga tushiring** (migratsiya bilan yangi kod ishga tushishi orasidagi
+o'zgarishlar jurnalga tushmagan bo'lishi mumkin).
+
+**RLS.** Jadval `tenant` siyosati ostida (`TenantRls::TABLES`, jami 22 jadval — CI `tests-app-role` shu sonni tekshiradi).
+Yozuv login roli bilan ketadi (`TenantRls::asApp`, `TenantRlsInventoryTest` dagi ro'yxatda): qarz bloki boshqa so'rovning
+tranzaksiyasi ichida ham yozilishi kerak. O'qish — faqat `GET /owner/reports/quality` (`closed_minutes`, docs/API.md).
+
+**Saqlash.** 13 oy (`StoreAvailabilityEvent::KEEP_MONTHS`). Kunlik `model:prune` eskilarini o'chiradi, lekin har
+(do'kon, filial, iz) uchun 13 oydan eski qatorlarning **eng oxirgisi qoladi** — hisobot eng eski kunidagi holatni
+tiklay olishi uchun. Shu sabab uzoq vaqt o'zgarmagan do'konda bir necha juda eski qator turishi normal. Bo'laklanmagan
+(do'konga oyiga bir necha qator). Arxivlanmaydi.
+
+**Joriy etish.** Migratsiya `2026_12_23_100110_create_store_availability_events_table` jadvalni yaratadi va boshlang'ich
+qatorlarni yozadi: har do'konga holat izi — `resumed` yoki `paused`, manbasi `baseline` (jurnal do'konni shu paytdan biladi;
+shu payt to'xtatilgan yoki qarz blokidagi do'kon shu paytdan platformaning to'xtab turishi sifatida sanaladi), `pending` /
+`under_review` / `rejected` do'konga esa `paused` + `onboarding` (hisob birinchi faollashuvdan boshlanadi); tugmasi o'chiq
+do'konlar va faol bo'lmagan filiallarga o'z izining qatori. Bundan oldingi tarix yo'q va taxmin qilinmaydi: hisobot shu
+kundan sanaydi va `closed_minutes_from` da aytadi. Migratsiyadan keyin `php artisan stores:availability-reconcile` ni bir marta
+ishga tushiring (yuqorida).
+
+Qulflar: boshlang'ich qatorlar do'kon `id` si bo'yicha 1000 tadan, har bo'lak o'zining qisqa tranzaksiyasida yoziladi. Har
+qator tashqi kalit orqali o'z `stores` qatoriga `FOR KEY SHARE` qulf oladi va uni **shu bo'lak commit bo'lguncha** ushlaydi.
+Bu qulf faqat `FOR UPDATE` bilan to'qnashadi: daftarning `FOR NO KEY UPDATE` qulflari (sotuv, qaytarish, to'lov —
+`Store::ledgerLock`) va do'kon qatorining oddiy UPDATE'lari kutmaydi ham, kuttirmaydi ham. Do'kon qatorini `FOR UPDATE` bilan
+oladigan amallar (admin harakatlari `StoreActions`, tarif ko'chirish, obuna, qurilma ulash) o'sha do'kon tushgan bo'lak commit
+bo'lguncha kutadi (bir bo'lak — millisekundlar), bo'lak esa o'zidan oldin kelgan shunday tranzaksiyani kutadi
+(`lock_timeout` ≤ 500 ms, bir daqiqagacha qayta urinadi, so'ng migratsiya xato bilan to'xtaydi). Qayta ishga tushirish
+xavfsiz: jadval bor bo'lsa yaratilmaydi, boshlang'ich qatorlar **har do'kon uchun alohida** hal qilinadi — holat izida qatori
+bor do'kon (oldingi urinishda yozilgan bo'lak yoki yangi kod yaratgan do'kon) o'tkazib yuboriladi.
+Orqaga qaytarish: `down()` jadvalni o'chiradi; kod qaytarilsa-yu jadval qolsa, hech narsa unga yozmaydi va o'qimaydi.
+Rollar ajratilgan o'rnatmada yangi jadval huquqlarni standart huquqlardan oladi (db-roles, `ALTER DEFAULT PRIVILEGES`);
+yetishmasa `app:check-production` aytadi.
+
+**Qo'lda tekshirish.** `SELECT track, kind, source, at FROM store_availability_events WHERE store_id = <id> ORDER BY at, id;`
+
