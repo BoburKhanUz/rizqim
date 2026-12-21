@@ -1091,6 +1091,17 @@ Tekshiruvning o'zi ishlamasa (baza javob bermadi, so'rov vaqtida tugamadi), bu �
 `TENANT_RLS=1` bo'lsa Monitoring «holatini tekshirib bo'lmadi» DIQQAT ogohlantirishini beradi, ishga tushishda esa konteyner
 ishga tushmaydi. Tekshirilmaydigan yagona narsa: yuqorida aytilgan tashqi kalit amallari va `store_id` siz bola jadvallar.
 
+**O'qishlar rejimi (T5): bor, lekin O'CHIQ.** Yuqoridagi himoya «yozuvlar rejimi»: tranzaksiyadan tashqaridagi o'qishlar
+(masalan, zal yoki buyurtmalar ro'yxati) `rizqim_app` roli bilan bajariladi va ilovaning o'z filtriga tayanadi.
+`TENANT_RLS_READS=1` (faqat `TENANT_RLS=1` bilan birga ma'noga ega) bo'lsa, do'kon so'rovining siyosat ostidagi jadvalni
+nomlagan har bir tranzaksiyadan tashqari `SELECT`'i ham o'zining qisqa tranzaksiyasida `rizqim_tenant` roli bilan
+bajariladi: boshqa do'kon qatori o'qilmaydi (xato emas, bo'sh natija). Boshqa jadvallarning o'qishlari o'zgarmaydi.
+Narxi: har shunday o'qishga yana uchta xabar (BEGIN, rol va do'kon, COMMIT), tushlik yukida tranzaksiyalar soni 5-10
+barobar. **Yuk o'lchovi (`docs/scale/M4_DESIGN.md`, 4.3 «As built»; natija `docs/scale/RESULTS_M4.md` ga yoziladi)
+o'tmaguncha va egasi qaror qilmaguncha yoqilmaydi.** Yoqish: ildizdagi `.env` ga `TENANT_RLS_READS=1`, so'ng
+`docker compose up -d`; o'chirish: `TENANT_RLS_READS=0` (yoki qatorni o'chiring) va yana `docker compose up -d`
+(`restart` yetmaydi, quyidagi «O'chirish» bandidagi sabab bilan). `TENANT_RLS=0` ikkalasini ham o'chiradi.
+
 Harakatlar jurnali (`audit_logs`): do'kon so'rovi o'z do'koni nomidan yozadi; do'konsiz (platforma darajasidagi) yozuv
 o'tkaziladi; boshqa do'kon nomidan yozuv esa rad etiladi (yuqoridagi rad etish kabi ko'rinadi).
 

@@ -69,7 +69,8 @@ class TenantRoleSwitchTest extends TestCase
         }
         $this->tenant = $role;
         $this->login = (string) DB::scalar('SELECT session_user');
-        config(['database.tenant_rls.enabled' => true]);
+        // Writes mode unless a test says otherwise, whatever TENANT_RLS_READS the suite runs with
+        config(['database.tenant_rls.enabled' => true, 'database.tenant_rls.reads' => false]);
         self::$seen = [];
 
         $this->setUpLifecycleStore();
@@ -334,6 +335,209 @@ class TenantRoleSwitchTest extends TestCase
             "as-app-outside={$this->login}|", "next-transaction={$a}",
         ], self::$seen);
         $this->assertSame("{$this->login}|", self::probe());
+    }
+
+    /** "<role>|<app.store_id>:<orders the statement sees>", asked by ONE select that names a table under the policy */
+    private static function ordersSeen(): string
+    {
+        $row = DB::selectOne("SELECT current_user AS role, coalesce(current_setting('app.store_id', true), '') AS store, (SELECT count(*) FROM orders) AS n");
+
+        return "{$row->role}|{$row->store}:{$row->n}";
+    }
+
+    private function orderInEachStore(): Order
+    {
+        $this->makeOrder(OrderStatus::NEW);
+
+        return $this->makeOrder(OrderStatus::NEW, ['store_id' => $this->storeB->id, 'branch_id' => $this->makeBranch($this->storeB, 'B filial')->id]);
+    }
+
+    public function test_reads_mode_off_leaves_a_select_outside_a_transaction_as_it_was(): void
+    {
+        $foreign = $this->orderInEachStore();
+        $uri = $this->tenantRoute('reads-off', function () use ($foreign) {
+            self::$seen[] = self::ordersSeen();
+            self::$seen[] = 'foreign ' . DB::table('orders')->where('id', $foreign->id)->count();
+            self::$seen[] = 'cursor ' . count(iterator_to_array(DB::table('orders')->orderBy('id')->cursor()));
+        });
+        $before = RevisionPostgresConnection::$tenantTransactions;
+
+        $this->asOwner($uri); // the flag is off (setUp): the default
+        // The flag alone, without TENANT_RLS, is nothing
+        config(['database.tenant_rls.enabled' => false, 'database.tenant_rls.reads' => true]);
+        $this->assertFalse(TenantRls::readsEnabled());
+        $this->asOwner($uri);
+
+        $this->assertSame(["{$this->login}|:2", 'foreign 1', 'cursor 2', "{$this->login}|:2", 'foreign 1', 'cursor 2'], self::$seen);
+        $this->assertSame($before, RevisionPostgresConnection::$tenantTransactions, 'no transaction was opened for a read');
+    }
+
+    public function test_reads_mode_puts_a_select_of_a_table_under_the_policy_outside_a_transaction_under_the_role(): void
+    {
+        $foreign = $this->orderInEachStore();
+        $counts = [];
+        $uri = $this->tenantRoute('reads-on', function () use ($foreign, &$counts) {
+            $count = fn () => RevisionPostgresConnection::$tenantTransactions;
+            $from = $count();
+            self::$seen[] = self::ordersSeen(); // raw, in a subquery
+            self::$seen[] = 'foreign ' . DB::table('orders')->where('id', $foreign->id)->count(); // query builder
+            self::$seen[] = 'foreign model ' . Order::withoutGlobalScopes()->whereKey($foreign->id)->count(); // Eloquent
+            self::$seen[] = 'joined ' . DB::table('stores')->join('orders', 'orders.store_id', '=', 'stores.id')->count();
+            self::$seen[] = 'exists ' . DB::table('stores')->whereExists(fn ($q) => $q->from('orders')->whereColumn('orders.store_id', 'stores.id'))->count();
+            $counts['wrapped'] = $count() - $from;
+
+            // No table under the policy: no transaction, the login role, as before
+            $from = $count();
+            self::note('other-table');
+            self::$seen[] = 'stores as ' . DB::table('stores')->where('id', $this->store->id)->selectRaw('current_user AS r')->value('r');
+            self::$seen[] = 'level ' . DB::transactionLevel();
+            $counts['plain'] = $count() - $from;
+
+            // Inside a transaction and inside asApp() nothing is added
+            $from = $count();
+            DB::transaction(fn () => self::$seen[] = 'in transaction ' . self::ordersSeen());
+            self::$seen[] = 'as app ' . TenantRls::asApp(fn () => self::ordersSeen());
+            self::$seen[] = 'after ' . self::ordersSeen();
+            $counts['mixed'] = $count() - $from;
+
+            // A failing read ends its transaction like any other
+            try {
+                DB::select('SELECT 1 / 0 FROM orders');
+            } catch (QueryException) {
+            }
+            self::note('after-failed-read');
+        });
+        $level = DB::transactionLevel();
+        config(['database.tenant_rls.reads' => true]);
+        $this->assertTrue(TenantRls::readsEnabled());
+
+        $this->asOwner($uri);
+
+        $a = "{$this->tenant}|{$this->store->id}";
+        $this->assertSame([
+            "{$a}:1", 'foreign 0', 'foreign model 0', 'joined 1', 'exists 1',
+            "other-table={$this->login}|", "stores as {$this->login}", "level {$level}",
+            "in transaction {$a}:1", "as app {$this->login}|:2", "after {$a}:1",
+            "after-failed-read={$this->login}|",
+        ], self::$seen);
+        $this->assertSame(['wrapped' => 5, 'plain' => 0, 'mixed' => 2], $counts);
+        $this->assertSame($level, DB::transactionLevel());
+        $this->assertSame("{$this->login}|", self::probe());
+        // Unbound again (the request is over): the same select sees every store
+        $this->assertSame("{$this->login}|:2", self::ordersSeen());
+    }
+
+    public function test_reads_mode_keeps_a_cursor_under_the_role_until_it_is_read_out_or_dropped(): void
+    {
+        $this->orderInEachStore();
+        $this->makeOrder(OrderStatus::NEW);
+        $uri = $this->tenantRoute('reads-cursor', function () {
+            $level = DB::transactionLevel();
+            $cursor = DB::table('orders')->orderBy('id')->cursor();
+            self::note('made'); // nothing is sent before the first row is asked for
+            foreach ($cursor as $row) {
+                self::$seen[] = "row of {$row->store_id} " . (DB::transactionLevel() - $level) . ' ' . self::probe();
+            }
+            self::$seen[] = 'read out ' . (DB::transactionLevel() - $level) . ' ' . self::probe();
+
+            // Eloquent's lazy cursor, dropped after the first row: released when the generator goes
+            foreach (Order::withoutGlobalScopes()->orderBy('id')->cursor() as $order) {
+                self::$seen[] = "model of {$order->store_id} " . (DB::transactionLevel() - $level);
+                break;
+            }
+            unset($order);
+            gc_collect_cycles();
+            self::$seen[] = 'dropped ' . (DB::transactionLevel() - $level) . ' ' . self::probe();
+
+            // A cursor of another table is left alone
+            foreach (DB::table('stores')->orderBy('id')->cursor() as $row) {
+                self::$seen[] = 'store ' . (DB::transactionLevel() - $level) . ' ' . self::probe();
+                break;
+            }
+
+            // A statement that fails
+            try {
+                iterator_to_array(DB::cursor('SELECT 1 / 0 FROM orders'));
+            } catch (QueryException) {
+            }
+            self::$seen[] = 'failed ' . (DB::transactionLevel() - $level) . ' ' . self::probe();
+        });
+        config(['database.tenant_rls.reads' => true]);
+        $level = DB::transactionLevel();
+
+        $this->asOwner($uri);
+
+        $a = "{$this->tenant}|{$this->store->id}";
+        $own = $this->store->id;
+        $this->assertSame([
+            "made={$this->login}|",
+            "row of {$own} 1 {$a}", "row of {$own} 1 {$a}", "read out 0 {$this->login}|",
+            "model of {$own} 1", "dropped 0 {$this->login}|",
+            "store 0 {$this->login}|",
+            "failed 0 {$this->login}|",
+        ], self::$seen);
+        $this->assertSame($level, DB::transactionLevel());
+    }
+
+    /**
+     * The order's short code is unique across stores: the check before the insert must see every store's codes, in a
+     * tenant transaction (a till opening an order) and, in reads mode, outside one. Under the role a code taken by
+     * another store looked free, and the insert failed on the unique index instead of drawing again.
+     */
+    public function test_a_short_code_taken_by_another_store_is_seen_as_taken_in_a_tenant_request(): void
+    {
+        $foreign = $this->orderInEachStore();
+        $uri = $this->tenantRoute('short-code', function () use ($foreign) {
+            self::$seen[] = 'outside ' . json_encode(Order::shortCodeTaken($foreign->short_code));
+            DB::transaction(function () use ($foreign) {
+                self::$seen[] = 'inside ' . json_encode(Order::shortCodeTaken($foreign->short_code));
+                self::$seen[] = 'row ' . Order::withoutGlobalScopes()->where('short_code', $foreign->short_code)->count();
+                self::note('after');
+            });
+            self::$seen[] = 'free ' . json_encode(Order::shortCodeTaken('ZZZZZ'));
+        });
+        $a = "{$this->tenant}|{$this->store->id}";
+
+        $this->asOwner($uri);
+        config(['database.tenant_rls.reads' => true]);
+        $this->asOwner($uri);
+
+        $run = ['outside true', 'inside true', 'row 0', "after={$a}", 'free false'];
+        $this->assertSame([...$run, ...$run], self::$seen);
+    }
+
+    public function test_the_read_classifier_finds_a_table_under_the_policy_after_from_or_join_anywhere(): void
+    {
+        $wrapped = [
+            'select * from "orders" where "id" = ?',
+            'SELECT count(*) FROM orders',
+            "select * from\n  public.order_bills b",
+            'select * from "public"."payments"',
+            'select * from "stores" inner join "orders" on "orders"."store_id" = "stores"."id"',
+            'select * from "stores" where exists (select 1 from "audit_logs" where "store_id" = "stores"."id")',
+            'with t as (select store_id from pos_shifts) select * from t',
+            'select * from stores s left join lateral (select 1 from vouchers v where v.store_id = s.id) x on true',
+            'select * from only fiscal_receipts',
+            'select 1 from users union all select 1 from store_cohort_stats',
+        ];
+        $plain = [
+            'select * from "stores" where "id" = ?',
+            'select * from "order_items" where "order_id" = ?', // a child without a store_id: not under the policy
+            'select * from "orders_archive"',
+            'select "orders" from "users"',
+            'select * from "users" where "name" = ?',
+            'select current_user',
+        ];
+
+        foreach ($wrapped as $sql) {
+            $this->assertTrue(RevisionPostgresConnection::readsTenantTable($sql), $sql);
+        }
+        foreach ($plain as $sql) {
+            $this->assertFalse(RevisionPostgresConnection::readsTenantTable($sql), $sql);
+        }
+        foreach (TenantRls::TABLES as $table) {
+            $this->assertTrue(RevisionPostgresConnection::readsTenantTable("select * from \"{$table}\""), $table);
+        }
     }
 
     public function test_unbound_requests_and_tenant_rls_off_never_switch(): void

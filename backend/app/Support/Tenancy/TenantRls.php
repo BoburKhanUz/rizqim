@@ -61,6 +61,17 @@ final class TenantRls
         return (bool) config('database.tenant_rls.enabled', false);
     }
 
+    /**
+     * Wave T5, reads mode (TENANT_RLS_READS, off by default; means nothing without TENANT_RLS): a select of a tenant
+     * request outside a transaction that names one of TABLES runs under the policy too, in a short transaction of its
+     * own (RevisionPostgresConnection::asTenantRead). Not to be switched on before its load run has passed
+     * (docs/scale/M4_DESIGN.md 4.3 "As built", docs/OPERATIONS.md section 24).
+     */
+    public static function readsEnabled(): bool
+    {
+        return self::enabled() && (bool) config('database.tenant_rls.reads', false);
+    }
+
     /** The role a tenant transaction switches to; null when the configured name is not a plain identifier */
     public static function role(): ?string
     {
@@ -293,9 +304,11 @@ final class TenantRls
      *
      * The uses (TenantRlsInventoryTest lists them: a new one is a decision, not a habit): the referral's "does the
      * customer's bonus stand at any store, and how many has the referrer this month" (LedgerService::grantReferralReward) an audit line for no store
-     * (AuditLog::performInsert) and a row of the availability journal (AvailabilityJournal::record: it must never fail the save it records). Every use carries a comment saying which rows it needs and why that is safe. Keep the
+     * (AuditLog::performInsert) and a row of the availability journal (AvailabilityJournal::record: it must never fail the save it records), and "is this short code taken by an order of
+     * any store" (Order::shortCodeTaken: the unique index spans every store). Every use carries a comment saying which rows it needs and why that is safe. Keep the
      * callback to the statements that need it and load their results inside it (a lazy cursor read later runs as the tenant role
-     * again). Outside a tenant transaction, and with TENANT_RLS off, it only calls $callback. A transaction opened
+     * again). Outside a tenant transaction, and with TENANT_RLS off, it only calls $callback (in reads mode a select
+     * inside it is then not wrapped: it runs as the login role, as before). A transaction opened
      * inside it runs as the login role as a whole. Nested calls are fine.
      *
      * @template T

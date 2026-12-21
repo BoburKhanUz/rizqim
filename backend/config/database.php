@@ -179,10 +179,15 @@ return [
     | another store on the tables of App\Support\Tenancy\TenantRls::TABLES. Unset or 0 = no role switch: the
     | application guard and the store scope alone, exactly as before stage 3 (the policies bind only that role).
     | Needs the split roles (DB_OWNER_USERNAME): `php artisan app:check-production` refuses a setup that cannot switch.
+    |
+    | Wave T5, reads mode: TENANT_RLS_READS=1 (only with TENANT_RLS=1) also puts every select of a tenant request that
+    | names one of those tables and runs outside a transaction into a short transaction of its own, as that role. Off
+    | by default; not to be switched on before its load run has passed (docs/scale/M4_DESIGN.md 4.3 "As built").
     */
 
     'tenant_rls' => [
         'enabled' => (bool) env('TENANT_RLS', false),
+        'reads' => (bool) env('TENANT_RLS_READS', false),
         'role' => env('DB_TENANT_ROLE', 'rizqim_tenant'),
     ],
 

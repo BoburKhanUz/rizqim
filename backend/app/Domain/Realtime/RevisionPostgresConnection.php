@@ -25,6 +25,12 @@ use Throwable;
  * Transactions nested in a tenant transaction (savepoints) change nothing. Unbound (console, queue workers, scheduler,
  * webhooks, admin, marketplace), with TENANT_RLS off and on the owner connection nothing is switched at all.
  *
+ * Wave T5, "reads mode" (TENANT_RLS_READS on top of TENANT_RLS; off by default, docs/scale/M4_DESIGN.md 4.3 "As built"):
+ * a select outside a transaction that names a table under the policy gets a short transaction of its own too, so the
+ * reads of a tenant request are under the policy like its writes (asTenantRead()). A select of any other table is not
+ * touched. A session-level role instead is not possible: under transaction pooling the next statement may land on
+ * another server connection, and one transaction per request was rejected in M4.
+ *
  * "The first transaction opened" is level 1 in production. It is a savepoint when the bound code starts inside a
  * transaction somebody else opened: the test suite's wrapping transaction (RefreshDatabase), or unbound code. A
  * rollback to that savepoint undoes role and setting like everything else, but nothing ends when it is released, so
@@ -46,6 +52,9 @@ class RevisionPostgresConnection extends PostgresConnection
 
     /** @var array<string, true>|null TenantRls::TABLES as a set */
     private static ?array $tenantTables = null;
+
+    /** The pattern of readsTenantTable(), built once */
+    private static ?string $readPattern = null;
 
     /** Open TenantRls::asApp() sections (and queued jobs run inline by the sync queue): the login role inside them */
     private int $appRoleDepth = 0;
@@ -141,6 +150,45 @@ class RevisionPostgresConnection extends PostgresConnection
         return parent::setPdo($pdo);
     }
 
+    public function select($query, $bindings = [], $useReadPdo = true)
+    {
+        return $this->asTenantRead($query, fn () => parent::select($query, $bindings, $useReadPdo));
+    }
+
+    /**
+     * Reads mode: the cursor's transaction stays open for as long as the caller reads rows (a generator: nothing is
+     * sent before the first row is asked for), so what the caller does between two rows runs inside it, as the tenant
+     * role. It ends with the last row, with an exception, or when the caller drops the generator early; then it is
+     * committed, not rolled back: the caller's own statements between the rows were on their own before reads mode
+     * and must not be undone by a `break`.
+     */
+    public function cursor($query, $bindings = [], $useReadPdo = true)
+    {
+        $this->forgetLeftTenantLevel();
+        if (!$this->readsUnderPolicy((string) $query)) {
+            yield from parent::cursor($query, $bindings, $useReadPdo);
+
+            return;
+        }
+
+        $this->beginTransaction();
+        $level = $this->transactions;
+        try {
+            yield from parent::cursor($query, $bindings, $useReadPdo);
+        } catch (Throwable $e) {
+            if ($this->transactions >= $level) {
+                $this->rollBack($level - 1);
+            }
+
+            throw $e;
+        } finally {
+            // Still this cursor's level (not when the rollback above, or the caller, already ended it)
+            if ($this->transactions === $level) {
+                $this->commit();
+            }
+        }
+    }
+
     public function statement($query, $bindings = [])
     {
         return $this->asTenantWrite($query, fn () => parent::statement($query, $bindings));
@@ -221,6 +269,37 @@ class RevisionPostgresConnection extends PostgresConnection
         }
 
         return $this->transaction($write);
+    }
+
+    /**
+     * Reads mode (TENANT_RLS_READS, off by default): a select outside a tenant transaction that names a table under
+     * the policy, while a store is bound, runs in a short transaction of its own, which takes role and store exactly as
+     * any other (beginTransaction()). So a row of another store is not returned, whatever the statement asks for. The
+     * twin of asTenantWrite(); everything else as it is: inside a tenant transaction, inside TenantRls::asApp(),
+     * unbound, pretending, the flag off, and a select that names no such table (no extra round trip for those).
+     */
+    private function asTenantRead(mixed $query, Closure $read): mixed
+    {
+        $this->forgetLeftTenantLevel();
+
+        return $this->readsUnderPolicy((string) $query) ? $this->transaction($read) : $read();
+    }
+
+    private function readsUnderPolicy(string $query): bool
+    {
+        return $this->tenantLevel === null && $this->appRoleDepth === 0 && !$this->pretending && TenantRls::readsEnabled()
+            && $this->storeToEnter() !== null && self::readsTenantTable($query);
+    }
+
+    /**
+     * True when the statement names a table under the policy after `from` or `join`, anywhere in it (subqueries, CTEs
+     * and unions included). A mention the parser would not count (inside a string) only costs a transaction.
+     */
+    public static function readsTenantTable(string $query): bool
+    {
+        self::$readPattern ??= '/\\b(?:from|join)\\s+(?:lateral\\s+)?(?:only\\s+)?(?:"?public"?\\s*\\.\\s*)?"?(?:' . implode('|', TenantRls::TABLES) . ')\\b/i';
+
+        return preg_match(self::$readPattern, $query) === 1;
     }
 
     private static function writesTenantTable(string $query): bool

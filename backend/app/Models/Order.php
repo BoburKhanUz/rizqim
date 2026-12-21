@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToStore;
+use App\Support\Tenancy\TenantRls;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -122,12 +123,26 @@ class Order extends Model
                 // that far apart collided on the unique index; draw at random and skip codes already taken (any store)
                 do {
                     $code = 'A' . strtoupper(bin2hex(random_bytes(2)));
-                } while (static::withoutGlobalScopes()->withTrashed()->where('short_code', $code)->exists()); // the unique index spans every store
+                } while (static::shortCodeTaken($code));
                 $order->short_code = $code;
             }
         });
     }
     
+    /**
+     * Whether any order of any store, soft-deleted ones too, has this short code: the unique index spans every store.
+     *
+     * As the login role (TenantRls::asApp): under the tenant role, which every order a till opens is created as (and,
+     * in reads mode, a select outside a transaction too), the policy shows only the request's own store, a code taken
+     * by another store would look free, and the insert would then fail on the unique index instead of drawing again.
+     * Safe: the caller learns one bit about a code it has just drawn at random, no row.
+     */
+    public static function shortCodeTaken(string $code): bool
+    {
+        // Every store's orders: the unique index on short_code spans them all
+        return TenantRls::asApp(fn () => static::withoutGlobalScopes()->withTrashed()->where('short_code', $code)->exists());
+    }
+
     protected $appends = ['address', 'type'];
 
     // Wave P review: the platform's review of a store-initiated provider refund is internal (control centre only: the

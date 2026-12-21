@@ -54,7 +54,8 @@ class TenantRlsProductionShapeTest extends TestCase
         $this->tenant = $role;
         $this->login = (string) DB::scalar('SELECT session_user');
         $this->assertSame(0, DB::transactionLevel(), 'no wrapping transaction');
-        config(['database.tenant_rls.enabled' => true, 'app.debug' => false]);
+        // Writes mode unless a test says otherwise, whatever TENANT_RLS_READS the suite runs with
+        config(['database.tenant_rls.enabled' => true, 'database.tenant_rls.reads' => false, 'app.debug' => false]);
         self::$seen = [];
         $this->auditFrom = (int) DB::scalar('SELECT coalesce(max(id), 0) FROM audit_logs');
         $this->setUpLifecycleStore();
@@ -182,6 +183,55 @@ class TenantRlsProductionShapeTest extends TestCase
         ], self::$seen);
         $order->refresh();
         $this->assertSame(["top {$this->tenant}", "nested {$this->tenant}"], [$order->notes, $order->cancel_note]);
+    }
+
+    /**
+     * Wave T5, reads mode on real transactions: a select outside a transaction that names a table under the policy is
+     * BEGIN, role and store, the select, COMMIT; the next statement is the login role at level 0 again. A cursor holds
+     * its transaction until it is read out or dropped.
+     */
+    public function test_reads_mode_wraps_a_select_in_a_real_transaction_and_commit_ends_the_role(): void
+    {
+        $order = $this->makeOrder(OrderStatus::NEW);
+        $second = $this->makeOrder(OrderStatus::NEW);
+        $who = "SELECT current_user AS role, coalesce(current_setting('app.store_id', true), '') AS store, (SELECT count(*) FROM orders WHERE id IN (?, ?)) AS n";
+        $read = function () use ($who, $order, $second): string {
+            $row = DB::selectOne($who, [$order->id, $second->id]);
+
+            return "{$row->role}|{$row->store}:{$row->n}@" . DB::transactionLevel();
+        };
+
+        $this->request('reads-off', fn () => self::$seen[] = 'off ' . $read());
+        config(['database.tenant_rls.reads' => true]);
+        $this->request('reads-on', function () use ($read, $order) {
+            self::note('before');
+            self::$seen[] = 'on ' . $read();
+            self::note('after-read');
+            foreach (Order::whereKey($order->id)->cursor() as $row) {
+                self::note('in-cursor');
+            }
+            self::note('after-cursor');
+            foreach (DB::table('orders')->orderBy('id')->cursor() as $row) {
+                self::note('in-dropped-cursor');
+                break;
+            }
+            self::note('after-dropped-cursor');
+            // A write of the request after its reads: wrapped on its own, as in writes mode
+            Order::whereKey($order->id)->update(['notes' => DB::raw('current_user')]);
+            self::note('end');
+        });
+
+        $t = "{$this->tenant}|{$this->store->id}";
+        $this->assertSame([
+            // the level is read after the select: its transaction is over by then
+            "off {$this->login}|:2@0",
+            "before={$this->login}|@0", "on {$t}:2@0", "after-read={$this->login}|@0",
+            "in-cursor={$t}@1", "after-cursor={$this->login}|@0",
+            "in-dropped-cursor={$t}@1", "after-dropped-cursor={$this->login}|@0",
+            "end={$this->login}|@0",
+        ], self::$seen);
+        $this->assertSame($this->tenant, $order->refresh()->notes);
+        $this->assertSame("{$this->login}|@0", self::probe());
     }
 
     private static function probe(): string
