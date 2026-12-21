@@ -250,12 +250,21 @@ class TenantFkActionsTest extends TestCase
         $this->assertSame(['branch_id' => 'n', 'device_id' => 'n', 'store_id' => 'n', 'user_id' => 'n'], $journal(), 'the journal is as it was');
         $this->assertSame('a', collect($this->keys(['orders']))->firstWhere('col', 'store_id')->del, 'the plain tables are done');
 
-        // The step the message names, per partition: no lock that stops a till, and resumable
-        $partitions = array_column(DB::select("SELECT i.inhrelid::regclass::text AS name FROM pg_inherits i WHERE i.inhparent = 'audit_logs'::regclass"), 'name');
-        foreach ($partitions as $partition) {
-            foreach (['device_id' => 'devices', 'store_id' => 'stores', 'user_id' => 'users'] as $column => $parent) {
-                DB::statement("ALTER TABLE {$partition} ADD CONSTRAINT {$partition}_{$column}_t5 FOREIGN KEY ({$column}) REFERENCES {$parent}(id) NOT VALID");
-                DB::statement("ALTER TABLE {$partition} VALIDATE CONSTRAINT {$partition}_{$column}_t5");
+        // The step the message names, per partition: no lock that stops a till, and resumable. For both journals:
+        // with the limit at 0 any estimate above nothing refuses, and a partition of fiscal_receipts that was never
+        // analyzed is estimated from its size (one page left by an earlier test's rolled-back rows is enough)
+        $pending = [
+            'audit_logs' => ['device_id' => 'devices', 'store_id' => 'stores', 'user_id' => 'users'],
+            'fiscal_receipts' => ['branch_id' => 'branches', 'device_id' => 'devices', 'store_id' => 'stores'],
+        ];
+        foreach ($pending as $table => $columns) {
+            $partitions = array_column(DB::select('SELECT i.inhrelid::regclass::text AS name FROM pg_inherits i WHERE i.inhparent = ?::regclass', [$table]), 'name');
+            $this->assertNotSame([], $partitions);
+            foreach ($partitions as $partition) {
+                foreach ($columns as $column => $parent) {
+                    DB::statement("ALTER TABLE {$partition} ADD CONSTRAINT {$partition}_{$column}_t5 FOREIGN KEY ({$column}) REFERENCES {$parent}(id) NOT VALID");
+                    DB::statement("ALTER TABLE {$partition} VALIDATE CONSTRAINT {$partition}_{$column}_t5");
+                }
             }
         }
 
@@ -263,7 +272,7 @@ class TenantFkActionsTest extends TestCase
         $this->assertSame(['branch_id' => 'n', 'device_id' => 'a', 'store_id' => 'a', 'user_id' => 'a'], $journal());
         $this->assertSame([], $this->problems());
         // The partitions' own keys became the journal's (no second key on the same column)
-        $perColumn = array_count_values(array_map(fn (object $key) => "{$key->child}.{$key->col}", $this->keys(['audit_logs'])));
+        $perColumn = array_count_values(array_map(fn (object $key) => "{$key->child}.{$key->col}", $this->keys(['audit_logs', 'fiscal_receipts'])));
         $this->assertSame([1], array_values(array_unique($perColumn)));
     }
 

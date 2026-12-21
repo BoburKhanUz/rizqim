@@ -1124,7 +1124,7 @@ kerak emas), egasi roli bilan har jadvalga: `ALTER TABLE <jadval> DISABLE ROW LE
     ortiqcha cheklovni qo'lda olib tashlab, qayta ishga tushiring. Har bola jadvalda bir lahzaga (millisekund) ACCESS EXCLUSIVE oladi, so'ng kalitni kassalarni
     to'xtatmay tekshiradi. Bo'limlarga bo'lingan jurnallarda (`audit_logs`, `fiscal_receipts`) kalitni tekshiruv bilan qo'shadi:
     taxminan 0,1 s har million qatorga, shu vaqt jurnal va ota jadvallar (`users`, `stores`, `devices`, `branches`) to'liq qulflanadi:
-    tinch soatda joylang. Jurnallarda jami 20 mln qatordan oshsa (hech tahlil qilinmagan bo'lim hajmidan, qatoriga 100 bayt deb baholanadi), migratsiya bu kalitlarni o'zgartirmay, xabar berib to'xtaydi.
+    tinch soatda joylang. Jurnallarda jami 20 mln qatordan oshsa (hech tahlil qilinmagan bo'lim hajmidan, qatoriga 50 bayt deb baholanadi), migratsiya bu kalitlarni o'zgartirmay, xabar berib to'xtaydi.
     Shunda har bir bo'limga alohida, qulfsiz tekshiriladigan kalitni qo'ying (egasi roli bilan; `<ustun>` va ota jadval xabarda yozilgan):
     ```sql
     ALTER TABLE <bo'lim> ADD CONSTRAINT <bo'lim>_<ustun>_t5 FOREIGN KEY (<ustun>) REFERENCES <ota jadval>(id) NOT VALID;

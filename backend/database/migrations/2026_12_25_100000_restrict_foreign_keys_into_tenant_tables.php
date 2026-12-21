@@ -372,9 +372,10 @@ return new class extends Migration
         }
 
         // reltuples is -1 for a partition never analyzed or vacuumed: unknown, not empty. Then its size decides, at
-        // 100 bytes a row (less than a row of either journal takes, so the estimate errs towards refusing)
+        // 50 bytes a row: less than any row of either journal can take (the smallest audit line is about 60 with its
+        // header), so the estimate can only err towards refusing, never let a large journal through
         $rows = (int) DB::selectOne(
-            'SELECT coalesce(sum(CASE WHEN c.reltuples >= 0 THEN c.reltuples ELSE pg_relation_size(c.oid) / 100.0 END), 0)::bigint AS n
+            'SELECT coalesce(sum(CASE WHEN c.reltuples >= 0 THEN c.reltuples ELSE pg_relation_size(c.oid) / 50.0 END), 0)::bigint AS n
                FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid WHERE i.inhparent = ?::regclass',
             [$table],
         )->n;
