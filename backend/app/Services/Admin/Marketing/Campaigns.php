@@ -4,6 +4,7 @@ namespace App\Services\Admin\Marketing;
 
 use App\Domain\Analytics\Attribution\AttributionRecorder;
 use App\Domain\Analytics\StartParam;
+use App\Domain\Landing\LandingVisits;
 use App\Enums\CampaignChannel;
 use App\Enums\CampaignStatusFilter;
 use App\Models\Campaign;
@@ -266,6 +267,11 @@ class Campaigns
         // The stores' namespace: never RIZQIM's own campaign, and a store's only under that store's own prefix
         if ($typed !== null && preg_match(self::STORE_CODE, $typed) === 1 && ($storeId === null || !str_starts_with($typed, self::storePrefix($storeId)))) {
             throw new MarketingException("`r...` bilan boshlanadigan kodlar restoran kampaniyalari uchun: boshqa kod kiriting yoki bo'sh qoldiring.", 'code_reserved');
+        }
+        // T4 step 17: the landing counter's own bucket for a day's values past its limit (LandingVisits::OTHER) — a
+        // campaign with this code would be shown the bucket's page views as its own
+        if ($typed === LandingVisits::OTHER) {
+            throw new MarketingException('`' . LandingVisits::OTHER . "` kodi band (sayt hisobotidagi «boshqalar» qatori): boshqa kod kiriting yoki bo'sh qoldiring.", 'code_reserved');
         }
         $startsAt = $data['starts_at'] ?? now();
         $this->assertSchedule($startsAt, $data['ends_at'] ?? null);

@@ -10,6 +10,11 @@ use Illuminate\Database\Query\Builder;
  * aggregates of one SELECT: add() a source ($at a timestamp in the app's time zone, $amount the row's positive effect
  * on the balances or NULL when the row is not one of it, both SQL), select() the query, read() each source.
  *
+ * daily() is the same sources by Asia/Tashkent day instead (T4 step 18, the daily series): one grouped pass over the
+ * rows of a range, every expression evaluated once per row. A day is the local date of `$at`; the month report's
+ * bounds are that zone's midnights, so the days of a month add up to its `within` exactly
+ * (KeshbekDailySeriesTest::test_the_days_of_a_month_add_up_to_the_month_report).
+ *
  * @internal KeshbekLiabilityReport
  */
 final class KeshbekBuckets
@@ -57,5 +62,38 @@ final class KeshbekBuckets
             'count' => (int) $value('count'),
             'after' => Money::of($value('after')),
         ];
+    }
+
+    /**
+     * The sums of $amounts (name => SQL, each the row's amount or NULL) per local day of $at: the rows whose $at is in
+     * [$start, $end) — timestamps in the app's time zone, either may be null (unbounded) —, grouped by the date $at
+     * falls on in $zone. $at is a timestamp in the app's time zone ($appZone); both zones are SQL string literals.
+     *
+     * @param  array<string, string>  $amounts
+     * @return array<string, array<string, Money>> day (Y-m-d) => name => sum; only days with a row
+     */
+    public static function daily(Builder $query, string $at, array $amounts, ?string $start, ?string $end, string $appZone, string $zone): array
+    {
+        $day = "(({$at}) AT TIME ZONE {$appZone} AT TIME ZONE {$zone})::date";
+        $columns = ["{$day} AS day"];
+        foreach ($amounts as $name => $amount) {
+            $columns[] = "COALESCE(SUM({$amount}), 0) AS {$name}";
+        }
+        $query->selectRaw(implode(', ', $columns))->whereRaw("({$at}) IS NOT NULL");
+        if ($start !== null) {
+            $query->whereRaw("({$at}) >= ?", [$start]);
+        }
+        if ($end !== null) {
+            $query->whereRaw("({$at}) < ?", [$end]);
+        }
+
+        $days = [];
+        foreach ($query->groupByRaw($day)->get() as $row) {
+            foreach (array_keys($amounts) as $name) {
+                $days[(string) $row->day][$name] = Money::of((string) $row->{$name});
+            }
+        }
+
+        return $days;
     }
 }

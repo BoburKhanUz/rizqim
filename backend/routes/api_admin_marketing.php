@@ -67,3 +67,12 @@ Route::middleware('admin.can:marketing.manage')->group(function () use ($id) {
     Route::post('/marketing/campaigns/{id}/activate', [AdminMarketingCampaignController::class, 'activate'])->where('id', $id)->name('marketing.campaigns.activated');
     Route::post('/marketing/campaigns/{id}/deactivate', [AdminMarketingCampaignController::class, 'deactivate'])->where('id', $id)->name('marketing.campaigns.deactivated');
 });
+
+// T4 step 17 (B5): the reports of Kampaniyalar, Do'st taklifi and Sayt. Read-only; counts and sums (the referral
+// report's top list shows phones through AdminPii)
+Route::middleware('admin.can:marketing.view')->group(function () use ($id) {
+    Route::get('/marketing/campaigns/report', [\App\Http\Controllers\Api\V1\Admin\AdminMarketingReportController::class, 'campaigns'])->name('marketing.campaigns.report');
+    Route::get('/marketing/campaigns/{id}/report', [\App\Http\Controllers\Api\V1\Admin\AdminMarketingReportController::class, 'campaign'])->where('id', $id)->name('marketing.campaign.report');
+    Route::get('/marketing/referrals', [\App\Http\Controllers\Api\V1\Admin\AdminMarketingReportController::class, 'referrals'])->name('marketing.referrals');
+    Route::get('/marketing/landing', [\App\Http\Controllers\Api\V1\Admin\AdminMarketingReportController::class, 'landing'])->name('marketing.landing');
+});

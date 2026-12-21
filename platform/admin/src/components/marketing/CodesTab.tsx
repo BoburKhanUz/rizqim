@@ -145,14 +145,19 @@ export function CodesTab() {
 // The usage numbers of a code: how it is used against its limits, who used it and what it cost
 function Usage({ code }: { code: PromoCode }) {
   const t = useT();
-  const { uses, unique_customers: customers, discount_total: discount, gmv } = code.stats;
+  const { uses, unique_customers: customers, discount_total: discount, gmv, new_customers: fresh, returned_30d: returned } = code.stats;
   return (
-    <dl aria-label={t('marketing_code_stats', { code: code.code })} className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
-      <Stat label={t('marketing_code_uses')} value={code.usage_limit ? t('marketing_code_usesOf', { uses, limit: code.usage_limit }) : String(uses)} />
-      <Stat label={t('marketing_code_customers')} value={String(customers)} />
-      <Stat label={t('marketing_code_discountTotal')} value={money(discount)} />
-      <Stat label={t('marketing_code_gmv')} value={money(gmv)} />
-    </dl>
+    <>
+      <dl aria-label={t('marketing_code_stats', { code: code.code })} className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
+        <Stat label={t('marketing_code_uses')} value={code.usage_limit ? t('marketing_code_usesOf', { uses, limit: code.usage_limit }) : String(uses)} />
+        <Stat label={t('marketing_code_customers')} value={String(customers)} />
+        <Stat label={t('marketing_code_discountTotal')} value={money(discount)} />
+        <Stat label={t('marketing_code_gmv')} value={money(gmv)} />
+        <Stat label={t('marketing_code_newCustomers')} value={fresh === undefined ? '—' : String(fresh)} />
+        <Stat label={t('marketing_code_returned30')} value={returned === undefined ? '—' : String(returned)} />
+      </dl>
+      <p className="text-caption text-fg-muted">{t('marketing_code_effectNote')}</p>
+    </>
   );
 }
 

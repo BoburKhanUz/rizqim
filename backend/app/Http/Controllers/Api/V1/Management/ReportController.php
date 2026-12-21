@@ -35,6 +35,9 @@ class ReportController extends ManagementController
 {
     private const PERIOD = 'array{from: string, to: string, days: int, timezone: string, basis: string}';
 
+    /** T4 step 16: the `report` values of the export that FunnelReportService builds */
+    private const FUNNEL_REPORTS = ['funnel', 'menu_conversion'];
+
     /**
      * Sales for a period
      *
@@ -179,12 +182,20 @@ class ReportController extends ManagementController
      * `report`: `orders` (one row per order, at most 93 days and 50 000 orders), `sales` (the `group_by` series and a
      * total row, at most 366 days) or `products` (the top 50, `sort` as in top-products), and the analytics tables
      * `weekdays`, `heatmap`, `hours` (orders by the hour placed, `created_at` basis), `branches` (`compare` as in the branches report), `cancellations` and `quality` (at most
-     * 366 days). `format` is `csv` (default) or `xlsx`: the analytics tables are also available as an Excel workbook
+     * 366 days). `funnel` and `menu_conversion` (the Mini App funnel and menu conversion: whole finished weeks, only weeks with enough
+     * visitors, store-wide; 403 `store_wide_report` for a caller bound to one branch; csv or xlsx). `customers` (the
+     * customer report: summary, months, orders per customer and the regulars as a code, a short name, orders, revenue
+     * and the last order, never a phone; a branch-bound caller gets their branch, no regulars and no new/returning
+     * figures) and `cohorts` (the cohort table: `months` 6–24 instead of `from`/`to`; store-wide, 403
+     * `store_wide_report`); csv or xlsx, not for a staff PIN session on a terminal (403 `staff_session_not_allowed`),
+     * each download recorded in the audit log once the file is built (`reports.customers_exported`, with the branch).
+     * The `customers` file is the only one with customer data: the regulars' short names ("Aziz R."), no phone. `format` is `csv` (default) or `xlsx`: the analytics tables are also available as an Excel workbook
      * (a sheet per table, a title row with the period, time zone and basis first); `orders`, `sales` and `products` are CSV only. Streamed as `text/csv; charset=UTF-8` with a
-     * BOM; money in UZS with two decimals; times in the store's timezone. No customer data in any file.
+     * BOM; money in UZS with two decimals; times in the store's timezone. No customer data in any other file.
      * Too many orders for one file: 422, pick a shorter period. Rate limited (`report-csv`).
      */
-    #[QueryParameter('report', description: 'orders | sales | products | weekdays | heatmap | hours | branches | cancellations | quality.', type: 'string')]
+    #[QueryParameter('report', description: 'orders | sales | products | weekdays | heatmap | hours | branches | cancellations | quality | funnel | menu_conversion | customers | cohorts.', type: 'string')]
+    #[QueryParameter('months', description: 'cohorts uchun: 6–24 (standart 12); from/to o\'rniga.', type: 'int', required: false)]
     #[QueryParameter('format', description: 'csv | xlsx (standart csv); xlsx faqat tahlil jadvallari uchun.', type: 'string', required: false)]
     #[QueryParameter('compare', description: 'branches uchun: previous_period | previous_year.', type: 'string', required: false)]
     #[QueryParameter('from', description: 'Birinchi kun (YYYY-MM-DD).', type: 'string')]
@@ -196,11 +207,25 @@ class ReportController extends ManagementController
     #[ApiDocResponse(422, type: 'array{success: false, message: string, data: array{reason: string, limit: int}}', description: 'Davrda juda ko\'p buyurtma (`too_many_rows`)')]
     public function export(Request $request, SalesReportService $reports): StreamedResponse|JsonResponse|BinaryFileResponse
     {
-        $report = (string) $request->input('report');
+        // A list (report[]=) is not a report: left to the validation below (422), never cast to a string
+        $report = is_string($request->input('report')) ? $request->input('report') : '';
         $maxDays = $report === 'orders' ? (int) config('orders.reports.max_custom_days', 93) : SalesReportService::MAX_RANGE_DAYS;
+        // T4 step 16 (B4): the funnel tables are store-wide and whole weeks (their own checks, before the branch is read)
+        if (in_array($report, self::FUNNEL_REPORTS, true)) {
+            return $this->funnelExport($request, $report);
+        }
+        // T4 step 14 (B2): the customer report and the cohort table (CustomerReportController: its own checks, no staff
+        // PIN session). The audit line is written once the file is built, never for a download that failed
+        if (in_array($report, CustomerReportController::EXPORT_REPORTS, true)) {
+            [$data, $from, $to, $audit] = app(CustomerReportController::class)->exportData($request, $report);
+            $download = $this->tableDownload($report, (string) ($request->input('format') ?? 'csv'), $data, $from, $to);
+            $audit();
+
+            return $download;
+        }
 
         [$store, $branchId, $first, $last] = $this->scope($request, $reports, $maxDays, [
-            'report' => 'required|string|in:orders,sales,products,weekdays,heatmap,hours,branches,cancellations,quality',
+            'report' => 'required|string|in:orders,sales,products,weekdays,heatmap,hours,branches,cancellations,quality,funnel,menu_conversion,customers,cohorts',
             'group_by' => 'nullable|string|in:day,week,month',
             'sort' => 'nullable|string|in:quantity,revenue',
             'format' => 'nullable|string|in:csv,xlsx',
@@ -377,6 +402,28 @@ class ReportController extends ManagementController
     }
 
     /**
+     * T4 step 16 (B4): the Mini App funnel (`funnel`) or the menu conversion (`menu_conversion`) as a file, built from
+     * the very array the JSON endpoint returns (FunnelReportService: whole finished weeks; a running week and weeks
+     * below the minimum group left out). Store-wide: a caller bound to one branch is refused (403 `store_wide_report`), as on the endpoints.
+     */
+    private function funnelExport(Request $request, string $report): StreamedResponse|BinaryFileResponse
+    {
+        $user = $request->user();
+        if (!$user instanceof \App\Models\User || $this->permissions->actingBranchId($user) !== null) {
+            throw new \Illuminate\Http\Exceptions\HttpResponseException($this->error(FunnelReportController::STORE_WIDE, ['reason' => 'store_wide_report'], 403));
+        }
+        [$store] = $this->scope($request, app(SalesReportService::class), SalesReportService::MAX_RANGE_DAYS, ['format' => 'nullable|string|in:csv,xlsx']);
+        $from = (string) $request->input('from');
+        $to = (string) $request->input('to');
+        FunnelReportController::assertWeeks($from, $to);
+
+        $service = app(\App\Services\Order\FunnelReportService::class);
+        $data = $report === 'funnel' ? $service->funnel($store, $from, $to) : $service->menuConversion($store, $from, $to, \App\Services\Order\FunnelReportService::MENU_LIMIT_MAX);
+
+        return $this->tableDownload($report, (string) $request->input('format', 'csv'), $data, $data['period']['from'], $data['period']['to']);
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      * @param  string|null  $tableSet  the table set when it differs from the report's name
      */
@@ -430,12 +477,19 @@ class ReportController extends ManagementController
     private function scope(Request $request, SalesReportService $reports, int $maxDays, array $extra): array
     {
         $request->validate([
-            'from' => 'required|date_format:Y-m-d',
+            'from' => ['bail', 'required', 'string', 'date_format:Y-m-d'],
             'to' => [
-                'required', 'date_format:Y-m-d', 'after_or_equal:from',
+                'bail', 'required', 'string', 'date_format:Y-m-d',
+                // The order of the two days is checked here, not by `after_or_equal:from`: that rule throws on a
+                // `from` that is a list (from[]=)
                 function (string $attribute, mixed $value, \Closure $fail) use ($request, $maxDays) {
                     $from = $request->input('from');
                     if (!is_string($from) || !is_string($value) || !CarbonImmutable::hasFormat($from, 'Y-m-d') || !CarbonImmutable::hasFormat($value, 'Y-m-d')) {
+                        return;
+                    }
+                    if (CarbonImmutable::parse($value)->lessThan(CarbonImmutable::parse($from))) {
+                        $fail("Tugash sanasi boshlanish sanasidan oldin bo'lishi mumkin emas.");
+
                         return;
                     }
                     if (CarbonImmutable::parse($from)->diffInDays(CarbonImmutable::parse($value)) + 1 > $maxDays) {
@@ -449,7 +503,6 @@ class ReportController extends ManagementController
             'to.required' => 'Davrning tugash sanasini kiriting.',
             'from.date_format' => "Boshlanish sanasi noto'g'ri (YYYY-MM-DD).",
             'to.date_format' => "Tugash sanasi noto'g'ri (YYYY-MM-DD).",
-            'to.after_or_equal' => "Tugash sanasi boshlanish sanasidan oldin bo'lishi mumkin emas.",
             'report.required' => 'Hisobot turini tanlang (orders, sales yoki products).',
         ]), [
             'branch_id' => 'Filial',

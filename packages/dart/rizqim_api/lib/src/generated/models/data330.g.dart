@@ -7,12 +7,12 @@ part of 'data330.dart';
 // **************************************************************************
 
 Data330 _$Data330FromJson(Map<String, dynamic> json) => Data330(
-  order: Order12.fromJson(json['order'] as Map<String, dynamic>),
+  order: Order11.fromJson(json['order'] as Map<String, dynamic>),
   bills: (json['bills'] as List<dynamic>)
-      .map((e) => Bills5.fromJson(e as Map<String, dynamic>))
+      .map((e) => Bills3.fromJson(e as Map<String, dynamic>))
       .toList(),
   refunds: (json['refunds'] as List<dynamic>)
-      .map((e) => Refunds6.fromJson(e as Map<String, dynamic>))
+      .map((e) => Refunds5.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

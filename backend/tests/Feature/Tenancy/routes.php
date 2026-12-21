@@ -755,6 +755,8 @@ $owner = [
     'POST api/v1/owner/marketing/campaigns' => ['body' => fn (array $s) => ['name' => 'Yangi kampaniya', 'channel' => 'flyer'], 'ok' => $o(201, 403, 403)],
     'PATCH api/v1/owner/marketing/campaigns/{id}' => ['params' => $id('campaign'), 'body' => fn (array $s) => ['name' => 'Peshtaxta QR'], 'ok' => $o(200, 403, 403)],
     'POST api/v1/owner/marketing/campaigns/{id}/deactivate' => ['params' => $id('campaign'), 'ok' => $o(200, 403, 403)],
+    // T4 step 17 (B5): one campaign by day (store-wide, like the reads above)
+    'GET api/v1/owner/marketing/campaigns/{id}/report' => ['params' => $id('campaign'), 'body' => fn (array $s) => ['from' => '2026-06-01', 'to' => '2026-06-10'], 'ok' => $o(200, 403, 403)],
     'GET api/v1/owner/reports/daily-settings' => ['ok' => $o(200, 403, 403)],
     'PUT api/v1/owner/reports/daily-settings' => [
         'body' => fn (array $s) => ['enabled' => true, 'send_time' => '23:30', 'recipients' => 'owners', 'branch_ids' => [$s['branch']->id]],
@@ -766,6 +768,12 @@ $owner = [
     'GET api/v1/owner/reports/branches' => ['body' => $period, 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/reports/cancellations' => ['body' => $period, 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/reports/quality' => ['body' => $period, 'filter' => true, 'ok' => $o(200, 200, 403)],
+    // T4 step 14 (B2): the period's customers (a branch-bound manager: their own branch) and the store-wide cohort table (403)
+    'GET api/v1/owner/reports/customers' => ['body' => $period, 'filter' => true, 'ok' => $o(200, 200, 403)],
+    'GET api/v1/owner/reports/cohorts' => ['ok' => $o(200, 403, 403)],
+    // T4 step 16 (B4): store-wide reads of the store's own rollup rows; the manager of the world is bound to a branch (403)
+    'GET api/v1/owner/reports/funnel' => ['body' => fn (array $s) => ['from' => '2026-06-01', 'to' => '2026-06-10'], 'ok' => $o(200, 403, 403)],
+    'GET api/v1/owner/reports/menu-conversion' => ['body' => fn (array $s) => ['from' => '2026-06-01', 'to' => '2026-06-10'], 'ok' => $o(200, 403, 403)],
     'GET api/v1/owner/reports/hourly/export' => ['body' => $period, 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/reports/hourly' => ['body' => fn (array $s) => ['from' => '2026-06-01', 'to' => '2026-06-10', 'branch_id' => $s['branch']->id], 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/reports/accounting-export' => ['body' => fn (array $s) => ['from' => '2026-06-01', 'to' => '2026-06-10', 'branch_id' => $s['branch']->id], 'filter' => true, 'ok' => $o(200, 200, 403)],

@@ -14,6 +14,7 @@ use App\Services\Store\StoreCampaigns;
 use App\Support\UzValidation;
 use Carbon\Carbon;
 use Dedoc\Scramble\Attributes\Group;
+use Dedoc\Scramble\Attributes\QueryParameter;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
@@ -29,6 +30,8 @@ use Illuminate\Validation\Rule;
  * period statement, StatementController) and 403 `store_wide_only` on the changes. Every change is audited
  * (`marketing.campaign.*`). Counts only, and only from this store's own orders (StoreCampaigns): no customer is
  * named. Another store's campaign is a 404, and so is an id beyond the column.
+ *
+ * T4 step 17: a campaign's report by day (`reports.view`, store-wide like the other reads).
  */
 #[Group('Owner: marketing', "Restoran havolasi, QR kodi va o'z kampaniyalari (T3, 21-qadam).")]
 class OwnerMarketingController extends ManagementController
@@ -184,6 +187,53 @@ class OwnerMarketingController extends ManagementController
 
         return $this->change($request, $this->campaign($request, $id), ['is_active' => false], 'marketing.campaign.deactivated', "Kampaniya o'chirib qo'yildi.");
     }
+
+    // --- T4 step 17 (B5) ---
+
+    /**
+     * Report of a campaign of the store
+     *
+     * One campaign by day, for the days `from`..`to` (YYYY-MM-DD, the store's calendar, at most 366 days). `series`
+     * has every day: `signups` (accounts whose first touch was the campaign, created that day), `orders` and
+     * `revenue` (this store's delivered orders placed that day by the campaign's customers — orders the customer
+     * placed in the Mini App or the mobile app, never an order opened at the till; revenue is their total, a decimal
+     * string) by the store's own calendar (`period.timezone`), and `visits` (Mini App sessions opened by the
+     * campaign's link), which are counted once an hour by Asia/Tashkent days whatever the store's timezone: for a
+     * store in another timezone a day's `visits` are those of the Tashkent day with the same date. `totals` are the
+     * sums of the days, and `customers_ordered` is how many different customers placed those orders. Counts only: no
+     * customer is named; RIZQIM's commission, the campaign's cost and other stores' orders are never in it.
+     * `collecting` false: counting is switched off platform-wide and everything is 0. 404 for a campaign that is not
+     * this store's. 403 `staff_session_not_allowed` from a staff PIN session on a terminal (a money view, as the
+     * day report); 403 `store_wide_report` for a caller bound to one branch.
+     */
+    #[QueryParameter('from', description: 'Birinchi kun (YYYY-MM-DD).', type: 'string')]
+    #[QueryParameter('to', description: "Oxirgi kun (YYYY-MM-DD), ko'pi bilan 366 kun.", type: 'string')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . StoreCampaigns::REPORT . '}')]
+    #[ApiDocResponse(403, 'A caller bound to one branch (store_wide_report) or a staff PIN session on a terminal (staff_session_not_allowed)', type: self::ERROR)]
+    #[ApiDocResponse(404, 'No such campaign of this store', type: self::ERROR)]
+    #[ApiDocResponse(422, 'The period is not valid', type: 'array{success: false, message: string, errors: array<string, list<string>>}')]
+    public function report(Request $request, int $id): JsonResponse
+    {
+        $this->assertStoreWideReader($request);
+        $campaign = $this->campaign($request, $id);
+        $data = $request->validate([
+            'from' => ['required', 'date_format:Y-m-d', 'after_or_equal:2020-01-01'],
+            'to' => [
+                'required', 'date_format:Y-m-d', 'after_or_equal:from', 'before_or_equal:2100-01-01',
+                function (string $attribute, mixed $value, \Closure $fail) use ($request) {
+                    $from = $request->input('from');
+                    if (is_string($from) && is_string($value) && Carbon::hasFormat($from, 'Y-m-d') && Carbon::hasFormat($value, 'Y-m-d')
+                        && Carbon::parse($from)->diffInDays(Carbon::parse($value)) + 1 > StoreCampaigns::REPORT_MAX_DAYS) {
+                        $fail("Davr ko'pi bilan " . StoreCampaigns::REPORT_MAX_DAYS . " kun bo'lishi mumkin.");
+                    }
+                },
+            ],
+        ], UzValidation::messages(), ['from' => 'Boshlanish sanasi', 'to' => 'Tugash sanasi']);
+
+        return $this->success(app(StoreCampaigns::class)->report($this->currentStore($request), $campaign, (string) $data['from'], (string) $data['to']));
+    }
+
+    // --- end T4 step 17 ---
 
     /**
      * @param  array<string, mixed>  $data

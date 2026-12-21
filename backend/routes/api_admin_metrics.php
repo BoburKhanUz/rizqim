@@ -14,6 +14,11 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('metrics')->name('metrics.')->middleware('admin.can:finance.view,stores.view')->group(function () {
     Route::get('/', [AdminMetricsController::class, 'index'])->name('overview');
     Route::get('/funnel', [AdminMetricsController::class, 'funnel'])->name('funnel');
+    // T4 step 16 (B4): the Mini App funnel (analytics_funnel_daily); /funnel above is the application funnel
+    Route::get('/mini-app-funnel', [AdminMetricsController::class, 'miniAppFunnel'])->name('mini_app_funnel');
+    // T4 step 15 (B3): customers and cohorts (platform_customer_stats, platform_cohort_stats), counts only
+    Route::get('/customers', [AdminMetricsController::class, 'customers'])->name('customers');
+    Route::get('/cohorts', [AdminMetricsController::class, 'cohorts'])->name('cohorts');
 });
 
 Route::prefix('exports')->name('exports.')->middleware(['admin.can:export', 'throttle:admin-export'])->group(function () {
@@ -26,4 +31,8 @@ Route::prefix('exports')->name('exports.')->middleware(['admin.can:export', 'thr
     Route::get('/pos/invoices', [AdminExportController::class, 'invoices'])->middleware('admin.can:subscriptions.manage,finance.view')->name('pos_invoices');
     Route::get('/pos/devices', [AdminExportController::class, 'devices'])->middleware('admin.can:devices.view')->name('pos_devices');
     Route::get('/audit-logs', [AdminExportController::class, 'auditLogs'])->middleware('admin.can:audit.view')->name('audit_logs');
+    // T4 step 15 (B3): the cohort table, same view permission as the screen (finance.view or stores.view)
+    Route::get('/cohorts', [AdminExportController::class, 'cohorts'])->middleware('admin.can:finance.view,stores.view')->name('cohorts');
+    // T4 step 17 (B5): the campaigns report, same view permission as the screen (marketing.view)
+    Route::get('/campaigns', [AdminExportController::class, 'campaigns'])->middleware('admin.can:marketing.view')->name('campaigns');
 });

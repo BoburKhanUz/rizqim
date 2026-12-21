@@ -7,15 +7,41 @@ part of 'data221.dart';
 // **************************************************************************
 
 Data221 _$Data221FromJson(Map<String, dynamic> json) => Data221(
-  period: json['period'] as String,
-  periodLabel: json['period_label'] as String,
-  salesAttribution: json['sales_attribution'] as String,
-  salesAttributionLabel: json['sales_attribution_label'] as String,
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  role: json['role'] as String,
+  roleLabel: json['role_label'] as String,
+  branch: json['branch'] == null
+      ? null
+      : Branch13.fromJson(json['branch'] as Map<String, dynamic>),
+  courierType: json['courier_type'] as String?,
+  phone: json['phone'] as String?,
+  loginPhoneEnabled: json['login_phone_enabled'] as bool,
+  loginPhoneProof: json['login_phone_proof'] == null
+      ? null
+      : LoginPhoneProof.fromJson(json['login_phone_proof'] as String?),
+  hasPin: json['has_pin'] as bool,
+  staffCode: json['staff_code'] as String?,
+  telegramLinked: json['telegram_linked'] as bool,
+  invitePending: json['invite_pending'] as bool,
+  canEdit: json['can_edit'] as bool,
+  createdAt: json['created_at'] as String?,
 );
 
 Map<String, dynamic> _$Data221ToJson(Data221 instance) => <String, dynamic>{
-  'period': instance.period,
-  'period_label': instance.periodLabel,
-  'sales_attribution': instance.salesAttribution,
-  'sales_attribution_label': instance.salesAttributionLabel,
+  'id': instance.id,
+  'name': instance.name,
+  'role': instance.role,
+  'role_label': instance.roleLabel,
+  'branch': instance.branch,
+  'courier_type': instance.courierType,
+  'phone': instance.phone,
+  'login_phone_enabled': instance.loginPhoneEnabled,
+  'login_phone_proof': instance.loginPhoneProof,
+  'has_pin': instance.hasPin,
+  'staff_code': instance.staffCode,
+  'telegram_linked': instance.telegramLinked,
+  'invite_pending': instance.invitePending,
+  'can_edit': instance.canEdit,
+  'created_at': instance.createdAt,
 };

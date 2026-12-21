@@ -7,19 +7,27 @@ part of 'summary4.dart';
 // **************************************************************************
 
 Summary4 _$Summary4FromJson(Map<String, dynamic> json) => Summary4(
-  count: (json['count'] as num).toInt(),
-  medianSeconds: (json['median_seconds'] as num?)?.toInt(),
-  p90Seconds: (json['p90_seconds'] as num?)?.toInt(),
-  withTarget: (json['with_target'] as num).toInt(),
-  overTarget: (json['over_target'] as num).toInt(),
-  overTargetShare: json['over_target_share'] as String?,
+  active: (json['active'] as num).toInt(),
+  newValue: (json['new'] as num?)?.toInt(),
+  returning: (json['returning'] as num?)?.toInt(),
+  repeatRate: json['repeat_rate'] as String?,
+  deliveredOrders: (json['delivered_orders'] as num).toInt(),
+  frequency: json['frequency'] as String?,
+  revenue: json['revenue'] as String,
+  newRevenue: json['new_revenue'] as String?,
+  returningRevenue: json['returning_revenue'] as String?,
+  partiallyRefunded: json['partially_refunded'] as String,
 );
 
 Map<String, dynamic> _$Summary4ToJson(Summary4 instance) => <String, dynamic>{
-  'count': instance.count,
-  'median_seconds': instance.medianSeconds,
-  'p90_seconds': instance.p90Seconds,
-  'with_target': instance.withTarget,
-  'over_target': instance.overTarget,
-  'over_target_share': instance.overTargetShare,
+  'active': instance.active,
+  'new': instance.newValue,
+  'returning': instance.returning,
+  'repeat_rate': instance.repeatRate,
+  'delivered_orders': instance.deliveredOrders,
+  'frequency': instance.frequency,
+  'revenue': instance.revenue,
+  'new_revenue': instance.newRevenue,
+  'returning_revenue': instance.returningRevenue,
+  'partially_refunded': instance.partiallyRefunded,
 };

@@ -41,6 +41,24 @@ describe('CodesTab', () => {
     expect(within(fixed).getByRole('button', { name: "BEPUL5000 promo-kodini o'chirish" })).toBeInTheDocument();
   });
 
+  it('shows what a code brought (new and returned customers) with the note that the store carries the discount', async () => {
+    const rows = [
+      code({ stats: { uses: 12, unique_customers: 9, discount_total: '84000.00', gmv: '1250000.00', new_customers: 4, returned_30d: 2 } }),
+      code({ id: 2, code: 'ESKI', stats: { uses: 1, unique_customers: 1, discount_total: '1000.00', gmv: '5000.00' } }),
+    ];
+    mockMarketingFetch({ ...ME(MANAGE), 'GET /marketing/promo-codes': () => ok(codePage(rows)) });
+    renderPage(<CodesTab />);
+
+    const list = await screen.findByRole('list', { name: "Promo-kodlar ro'yxati" });
+    const [fresh, old] = within(list).getAllByRole('listitem');
+    const stats = within(fresh!).getByLabelText('YANGI10 ishlatilishi');
+    expect(within(stats).getByText('Yangi mijozlar').nextSibling).toHaveTextContent('4');
+    expect(within(stats).getByText('30 kunda qaytganlar').nextSibling).toHaveTextContent('2');
+    expect(within(fresh!).getByText(/Chegirmani restoran ko'taradi/)).toHaveTextContent('kamayishi mumkin');
+    // An older answer without the numbers: a dash, not 0
+    expect(within(within(old!).getByLabelText('ESKI ishlatilishi')).getByText('Yangi mijozlar').nextSibling).toHaveTextContent('—');
+  });
+
   it('sends the search and the status filter', async () => {
     const { callsTo } = mockMarketingFetch({ ...ME(MANAGE), 'GET /marketing/promo-codes': () => ok(codePage()) });
     const user = userEvent.setup();

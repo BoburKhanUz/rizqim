@@ -143,6 +143,42 @@ class _OwnerMarketingApi implements OwnerMarketingApi {
   }
 
   @override
+  Future<GetV1OwnerMarketingCampaignsIdReportResponse> ownerMarketingReport({
+    required int id,
+    required String from,
+    required String to,
+  }) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{r'from': from, r'to': to};
+    final _headers = <String, dynamic>{};
+    const Map<String, dynamic>? _data = null;
+    final _options =
+        _setStreamType<GetV1OwnerMarketingCampaignsIdReportResponse>(
+          Options(method: 'GET', headers: _headers, extra: _extra)
+              .compose(
+                _dio.options,
+                '/v1/owner/marketing/campaigns/${id}/report',
+                queryParameters: queryParameters,
+                data: _data,
+              )
+              .copyWith(
+                baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl),
+              ),
+        );
+    final _result = await _dio.fetch<Map<String, Object?>>(_options);
+    late GetV1OwnerMarketingCampaignsIdReportResponse _value;
+    try {
+      _value = GetV1OwnerMarketingCampaignsIdReportResponse.fromJson(
+        _result.data!,
+      );
+    } on Object catch (e, s) {
+      errorLogger?.logError(e, s, _options, response: _result);
+      rethrow;
+    }
+    return _value;
+  }
+
+  @override
   Future<GetV1OwnerMarketingLinkResponse> ownerMarketingLink() async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{};

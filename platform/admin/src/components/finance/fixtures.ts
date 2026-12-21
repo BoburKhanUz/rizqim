@@ -1,4 +1,4 @@
-import type { Adjustment, BalancePage, FinanceSummary, KeshbekReport, MonthlyReport, PayoutCard, PayoutPage, PayoutRow } from '@/lib/api/finance';
+import type { Adjustment, BalancePage, FinanceSummary, KeshbekDaily, KeshbekReport, MonthlyReport, PayoutCard, PayoutPage, PayoutRow } from '@/lib/api/finance';
 
 // Answers of the Moliya endpoints for the component tests (shapes of AdminFinance*Controller)
 
@@ -135,5 +135,21 @@ export const keshbekReport = (overrides: Partial<KeshbekReport> = {}): KeshbekRe
   outstanding: { positive: '30000.00', negative: '0.00', net: '30000.00', holders: 1, debtors: 0 },
   reconciliation: { opening: '50000.00', movement: '-20000.00', closing: '30000.00', after_period: '0.00', expected_now: '30000.00', live: '30000.00', difference: '0.00' },
   unrecorded: { keshbek_orders_without_payment: 0, invalid_payload_values: 0 },
+  paid_to_stores: { count: 1, amount: '50000.00' },
+  reversed: { count: 1, amount: '20000.00' },
+  ...overrides,
+});
+
+// T4: the daily series of October: two days calculated backwards (backfilled), then measured ones; holders / unexplained null where unknown
+export const keshbekDaily = (overrides: Partial<KeshbekDaily> = {}): KeshbekDaily => ({
+  period: { from: '2026-10-01', to: '2026-10-31', days: 31, timezone: 'Asia/Tashkent', basis: 'created_at' },
+  backfilled_from: '2026-10-03',
+  computed_at: '2026-11-01T00:07:00+05:00',
+  days: [
+    { date: '2026-10-01', liability: '50000.00', holders: null, issued: '0.00', clawed_back: '0.00', legacy_store_paid: '0.00', redeemed: '0.00', returned: '0.00', unexplained: null, backfilled: true },
+    { date: '2026-10-02', liability: '65000.00', holders: null, issued: '15000.00', clawed_back: '0.00', legacy_store_paid: '0.00', redeemed: '0.00', returned: '0.00', unexplained: '0.00', backfilled: true },
+    { date: '2026-10-03', liability: '35000.00', holders: 2, issued: '0.00', clawed_back: '5000.00', legacy_store_paid: '0.00', redeemed: '25000.00', returned: '0.00', unexplained: '0.00', backfilled: false },
+    { date: '2026-10-04', liability: '56000.00', holders: 3, issued: '0.00', clawed_back: '0.00', legacy_store_paid: '0.00', redeemed: '0.00', returned: '20000.00', unexplained: '1000.00', backfilled: false },
+  ],
   ...overrides,
 });

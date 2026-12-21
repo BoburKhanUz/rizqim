@@ -221,6 +221,45 @@ arizalar o'sha bosqichda **o'rtacha (median) necha kun** turgani. Tepada **konve
 medianasi. "Ariza va ovqatxonalar" havolasi ulash jarayoniga olib boradi. Median bosqichdan chiqqan arizalar bo'yicha hisoblanadi:
 "hali chiqqan yo'q" — hozircha hech kim o'tmagan.
 
+### Mijozlar, Kogorta va Voronka
+
+**Ko'rsatkichlar** sahifasida tepada bo'limlar bor: **Umumiy** (yuqorida tasvirlangan), **Mijozlar**, **Kogorta** va **Voronka**. Uchalasi
+ham faqat o'qish uchun; moliya yoki ovqatxonalarni ko'rish ruxsati kerak. Bu yerda **hech bir mijozning ismi yoki telefoni yo'q**:
+faqat sonlar va yig'indilar.
+
+**Muhim:** bu statistika maxfiylik siyosatining yangi tahriri kuchga kirguncha o'chiq. O'chiq paytda uch bo'limda ham
+«Statistika hali yig'ilmayapti» yozuvi chiqadi. Bu xato emas, raqamlar shunchaki hali yig'ilmayapti. «—» belgisi — «hali
+hisoblanmagan yoki hisoblash uchun asos yo'q» degani; u nol emas. Statistika yoqilgan, lekin tungi hisob hali o'tmagan bo'lsa,
+«Mijozlar» va «Kogorta» bo'limlarida nollar o'rniga «Hali hisoblanmagan» yozuvi turadi: ertasi kuni qarang.
+
+- **Mijozlar.** RIZQIM mijozlari oylar bo'yicha. **Yangi** — birinchi yetkazilgan buyurtmasi shu oyda; **qaytgan** — shu oyda buyurtma
+  berdi, birinchisi oldin bo'lgan. Tepada davr tanlovi (6, 12 yoki 24 oy) va kartalar: jami mijoz, takroriy mijoz (ikki va undan ko'p buyurtma), GMV, komissiya va
+  **LTV** (bitta o'rtacha mijoz bugungacha keltirgan summa). Pastda: faol mijozlar grafigi, qaytganlar ulushi (**30 kunda
+  qaytdi** — oyning yangi mijozlaridan birinchi buyurtmadan keyin 30 kun ichida yana buyurtma berganlar; oy tugab 30 kun
+  o'tmaguncha «—»), buyurtmalar soni bo'yicha mijozlar, bitta mijoz nechta ovqatxonadan buyurgani, mijoz qayerdan kelgani
+  (tabiiy, do'st taklifi, kampaniya, ovqatxona havolasi) va birinchi buyurtma kanali. Har grafikda **Grafik / Jadval** tugmasi bor.
+  Raqamlar har tunda hisoblanadi.
+- **Kogorta.** Davr tanlovi (6, 12 yoki 24 oy) ham shu yerda. Mijozlar birinchi yetkazilgan buyurtmasi oyi bo'yicha guruhlanadi. Qator — kogorta (oy), ustun — necha oydan keyin
+  (0-oy — birinchi buyurtma oyi). **Ko'rsatkich** tanlovi: *Qaytish* (kogortaning shu oyda yana buyurtma bergan ulushi) yoki
+  *LTV* (bitta mijozga GMV yoki komissiya, o'sib boradi). Katak qanchalik to'q rangda bo'lsa, qiymat shunchalik katta. Hali
+  boshlanmagan oy — «—». **Segment**: hamma mijoz, tabiiy, do'st taklifi, ovqatxona havolasi yoki **kampaniya**: kampaniyani
+  ro'yxatdan tanlaysiz (ro'yxatni ko'rish ruxsatingiz bo'lmasa, kampaniya raqamini yozasiz). **Excel yuklab olish** tugmasi
+  jadvalni shu filtrlar bilan fayl qiladi; u faqat eksport ruxsati borlarga ko'rinadi va jurnalga yoziladi.
+- **Voronka.** Mini App sessiyalari: ilovani ochdi → ovqatxonani ochdi → savatga qo'shdi → buyurtmani boshladi → buyurtma berdi →
+  tasdiqlandi → yetkazildi. Har bosqichda sessiyalar soni va ikki foiz: **oldingi bosqichdan** va **birinchisidan**. Davrni
+  (ko'pi bilan 93 kun), platformani va kampaniyani tanlash mumkin («Kampaniyasiz» — hech qaysi kampaniyadan kelmaganlar). Sessiya
+  hodisalari qabul qilingan kunda sanaladi, yarim tundan o'tgan sessiya ikki kunda ham bo'ladi. Pastda kunlik grafik va
+  platformalar jadvali. «N ta buyurtma sessiyasiz» qatori — Mini App va mobil ilova buyurtmalari, hodisasi kelmagan
+  (masalan, hodisa yuborilmagan yoki bloklangan): ular voronkadagi bosqichlarga kirmaydi. «Kunlik mijozlar yig'indisi»da bir
+  mijoz bir necha kunda qayta sanaladi, shuning uchun u davrning alohida mijozlari soni emas.
+
+| Ko'ringan holat | Sabab va nima qilish |
+|---|---|
+| «Statistika hali yig'ilmayapti» | Statistika hali yoqilmagan. Kutish kerak, tuzatadigan narsa yo'q |
+| «Hali hisoblanmagan» / «—» | Tungi hisob hali o'tmagan yoki hisoblash uchun asos yo'q. Ertasi kuni qarang |
+| «Davr ko'pi bilan 93 kun» | Voronkada sanalarni yaqinlashtiring |
+| Excel tugmasi yo'q | Sizda eksport ruxsati yo'q: jamoa rahbariga ayting |
+
 ## Buyurtmalar
 
 **Buyurtmalar** — hamma ovqatxonalarning RIZQIM boti, Mini App va ilova orqali kelgan buyurtmalari (kassada sotilgani
@@ -528,6 +567,27 @@ qaytarilganlari ayirilgan), kanallar bo'yicha komissiya, obuna hisob-fakturalari
 | Payout summasi so'ralganidan kam | Qarz ushlangan: kartada "Ushlangan qarz" yozilgan |
 | "Yana yozilmadi: …" (hisob-kitobda) | Qatordagi xatoni bartaraf eting yoki texnik jamoaga ayting |
 
+### Keshbek: kunlik balanslar va restoranlarga to'langan
+
+Oylik hisobotdagi **Keshbek** bo'limida (Moliya → Oylik hisobot, "Moliyani ko'rish" ruxsati bilan) uchta narsa bor:
+
+- **Restoranlarga to'langan (keshbek buyurtmalari)** va **Shundan qaytarib olingan** — ikki qator, faqat ma'lumot uchun.
+  **To'langan summa yalpi**: undan komissiya ham, keyingi qaytarishlar ham ayirilmagan; bu restoran kartasiga o'tkazilgan pul
+  emas (hamyonga yozilgan va qarzni yopgan qism birga). Bu qatorlar balanslarni solishtirishga kirmaydi. Oktyabrda to'langan,
+  noyabrda qaytarilgan buyurtma oktyabrning "to'langan"ida va noyabrning "qaytarib olingan"ida turadi.
+- **Kunlik balanslar** — tanlangan oyning har kuni uchun "**Balanslar jami**": kun oxirida hamma mijozlar balanslarining
+  yig'indisi, qarz (manfiy) balanslar ayirilgan. Bu "sof majburiyat" emas: sof majburiyat faqat musbat balanslar va u
+  yuqoridagi kartada turadi. Grafik chiziq ko'rinishida, yonida shu raqamlar jadvalda: sana, balanslar jami, harakatlar,
+  yozuvsiz farq va balansi musbat mijozlar soni.
+- **Taxminiy (orqaga hisoblangan) kunlar** grafikda bo'sh nuqta va uzuq chiziq bilan, jadvalda sana yonidagi yozuv bilan
+  belgilanadi. Bunday kun o'lchanmagan, keyingi kundan orqaga hisoblangan: unda yozuvsiz o'zgarish ko'rinmaydi, mijozlar soni
+  noma'lum.
+- **"—"** degani "noma'lum yoki hisoblanmagan", nol emas. Mijozlar soni noma'lum bo'lishi mumkin (taxminiy kun yoki kech
+  o'lchangan kun); "yozuvsiz farq" oldingi kun bo'lmasa noma'lum.
+- **Yozuvsiz farq** nol bo'lishi kerak. Nol bo'lmasa u qizil: balans hech qanday yozuvsiz o'zgargan. O'zgarish sanasi aniq
+  emas — farq chiqqan kunni "shu kun yoki uning atrofi" deb o'qing va oylik hisobotdagi "Solishtirish farqi" bilan
+  taqqoslang.
+
 ## Mijozlar va yordam
 
 **Mijozlar va yordam** — mijozlar, kuryerlar va ovqatxona xodimlari, ularning shikoyatlari va shubhali holatlar. Uch yorliq:
@@ -677,6 +737,32 @@ boshqasining ichiga qo'yib bo'lmaydi).
 - **Yangi kategoriya / tahrirlash**: nomi, asosiy kategoriya, ikonka (JPG, PNG yoki WebP, 4 MB gacha; "Ikonkani olib
   tashlash" bilan olinadi).
 - **O'chirish** faqat taomi ham, ichki kategoriyasi ham yo'q kategoriyada (2FA kodi bilan). Boshqa holda uni yashiring.
+
+### Hisobotlar: kampaniya, do'st taklifi, sayt
+
+Hammasi "Marketingni ko'rish" ruxsati bilan, faqat o'qish. Davrni **Boshlanishi** va **Tugashi** sanalari bilan tanlaysiz
+(ko'pi bilan 366 kun, Toshkent kunlari). Statistika hali yig'ilmayotgan bo'lsa (ishlab chiqarishda maxfiylik siyosati
+chiqquncha o'chiq) ekranda "**Statistika hali yig'ilmayapti**" yoziladi: bu xato emas, ko'rsatilgan nollar ham haqiqiy emas.
+**Chiziqcha ("—") nol degani emas**, "hisoblanmagan" degani.
+
+- **Kampaniya hisoboti** — "Kampaniyalar" yorlig'ida **Hisobot** tugmasi: hamma kampaniyalar bir jadvalda (ro'yxatdan
+  o'tganlar ko'p bo'lgani birinchi). Kampaniya nomini bosing yoki kartadagi **Hisobot** — bitta kampaniya kun-ma-kun:
+  Mini App ochilishlari, ro'yxatdan o'tganlar, birinchi buyurtmalar, buyurtmalar, grafik va jadval. **Pul** (30 kun va
+  hammasi, komissiya) tungi mijoz jamlanmasidan olinadi: u yoqilmagan yoki hali ishlamagan bo'lsa **"Hali hisoblanmagan"**,
+  bugungi buyurtmalar puli ertaga ko'rinadi. **Birinchi buyurtma narxi** = kampaniya xarajati ÷ birinchi buyurtmalar;
+  xarajat yozilmagan yoki birinchi buyurtma yo'q bo'lsa chiziqcha. Xarajat — jamoa yozgan eslatma, ledger puli emas.
+  "Eksport" ruxsati bo'lsa **Excel yuklab olish** shu davr hisobotini faylga yozadi (shaxsiy ma'lumotsiz).
+- **Do'st taklifi** — taklif qilganlar soni, taklif bilan ro'yxatdan o'tganlar, birinchi buyurtma bergan do'stlar, ularning
+  buyurtmalari puli; **bonuslar** va **qaytarib olingan bonuslar alohida** qatorlarda (bir-biridan ayirilmaydi); eng ko'p
+  taklif qilgan 20 kishi. Telefon niqoblangan; to'liq raqam faqat "Shaxsiy ma'lumotlarni ko'rish" ruxsati bor xodimga
+  ko'rinadi va har ko'rish jurnalga yoziladi. **Kampaniya va do'st taklifi hisobotlarini qo'shmang**: do'stini taklif
+  qilgan mijoz kampaniya havolasini ham ochgan bo'lishi mumkin, u ikkala hisobotda ham bor.
+- **Sayt** — saytning bosh sahifasi ochilishlari kun, sahifa, manba, kampaniya, qayerdan kelgani va til bo'yicha. Bu
+  **sahifa ko'rishlar**, odamlar soni emas: hisoblagich cookie, identifikator va manzil saqlamaydi, shu sababli bir odam
+  bir necha marta sanalishi mumkin.
+- **Promo-kodlar** — har kodda ikki yangi son: **Yangi mijozlar** (birinchi buyurtmasi shu kod bilan) va **30 kunda
+  qaytganlar**. **Chegirmani restoran ko'taradi**, RIZQIM emas. Buyurtmalar bekor qilinsa yoki qaytarilsa bu sonlar
+  **keyin kamayishi mumkin**; eski javobda ular yo'q bo'lsa chiziqcha turadi.
 
 ### Marketing xatolari
 
@@ -911,7 +997,7 @@ Shu sahifada 2FA holati, qolgan tiklash kodlari soni va **"Yangi tiklash kodlari
 ## Excel eksport
 
 Buyurtmalar, Ovqatxonalar, Ulash jarayoni (arizalar), Moliya (payoutlar, to'ldirishlar, balans va qarzlar), POS (hisob-fakturalar,
-qurilmalar) va Harakatlar jurnali ro'yxatlarida **Excel yuklab olish** tugmasi bor. Tugma faqat **Eksport** ruxsati borlarga
+qurilmalar), Harakatlar jurnali ro'yxatlarida va Ko'rsatkichlar → Kogorta jadvalida **Excel yuklab olish** tugmasi bor. Tugma faqat **Eksport** ruxsati borlarga
 ko'rinadi (standart: Moliya va Superadmin; rollar sahifasida o'zgartiriladi).
 
 - Fayl ekrandagi **filtrlar bo'yicha** tayyorlanadi: avval filtrni qo'ying, keyin yuklang. Fayl: birinchi varaq — ma'lumotlar,

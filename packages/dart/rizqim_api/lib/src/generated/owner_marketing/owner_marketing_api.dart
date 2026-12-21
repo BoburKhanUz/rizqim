@@ -5,6 +5,7 @@
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
+import '../models/get_v1_owner_marketing_campaigns_id_report_response.dart';
 import '../models/get_v1_owner_marketing_campaigns_response.dart';
 import '../models/get_v1_owner_marketing_link_response.dart';
 import '../models/patch_v1_owner_marketing_campaigns_id_response.dart';
@@ -58,6 +59,31 @@ abstract class OwnerMarketingApi {
   @POST('/v1/owner/marketing/campaigns/{id}/deactivate')
   Future<PostV1OwnerMarketingCampaignsIdDeactivateResponse>
   ownerMarketingDeactivate({@Path('id') required int id});
+
+  /// Report of a campaign of the store.
+  ///
+  /// One campaign by day, for the days `from`..`to` (YYYY-MM-DD, the store's calendar, at most 366 days). `series`.
+  /// has every day: `signups` (accounts whose first touch was the campaign, created that day), `orders` and.
+  /// `revenue` (this store's delivered orders placed that day by the campaign's customers — orders the customer.
+  /// placed in the Mini App or the mobile app, never an order opened at the till; revenue is their total, a decimal.
+  /// string) by the store's own calendar (`period.timezone`), and `visits` (Mini App sessions opened by the.
+  /// campaign's link), which are counted once an hour by Asia/Tashkent days whatever the store's timezone: for a.
+  /// store in another timezone a day's `visits` are those of the Tashkent day with the same date. `totals` are the.
+  /// sums of the days, and `customers_ordered` is how many different customers placed those orders. Counts only: no.
+  /// customer is named; RIZQIM's commission, the campaign's cost and other stores' orders are never in it.
+  /// `collecting` false: counting is switched off platform-wide and everything is 0. 404 for a campaign that is not.
+  /// this store's. 403 `staff_session_not_allowed` from a staff PIN session on a terminal (a money view, as the.
+  /// day report); 403 `store_wide_report` for a caller bound to one branch.
+  ///
+  /// [from] - Birinchi kun (YYYY-MM-DD).
+  ///
+  /// [to] - Oxirgi kun (YYYY-MM-DD), ko'pi bilan 366 kun.
+  @GET('/v1/owner/marketing/campaigns/{id}/report')
+  Future<GetV1OwnerMarketingCampaignsIdReportResponse> ownerMarketingReport({
+    @Path('id') required int id,
+    @Query('from') required String from,
+    @Query('to') required String to,
+  });
 
   /// The store's customer link.
   ///

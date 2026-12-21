@@ -7,25 +7,19 @@ part of 'data195.dart';
 // **************************************************************************
 
 Data195 _$Data195FromJson(Map<String, dynamic> json) => Data195(
-  period: Period3.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  compare: json['compare'] as String?,
-  previousPeriod: json['previous_period'] == null
-      ? null
-      : PreviousPeriod.fromJson(
-          json['previous_period'] as Map<String, dynamic>,
-        ),
-  branches: (json['branches'] as List<dynamic>)
-      .map((e) => Branches4.fromJson(e as Map<String, dynamic>))
+  productId: (json['product_id'] as num).toInt(),
+  quickMultipliers: (json['quick_multipliers'] as List<dynamic>?)
+      ?.map((e) => (e as num).toInt())
       .toList(),
-  totals: Totals4.fromJson(json['totals'] as Map<String, dynamic>),
+  waitMinutes: (json['wait_minutes'] as num?)?.toInt(),
+  weightMode: json['weight_mode'] == null
+      ? null
+      : WeightBasis.fromJson(json['weight_mode'] as String),
 );
 
 Map<String, dynamic> _$Data195ToJson(Data195 instance) => <String, dynamic>{
-  'period': instance.period,
-  'branch_id': instance.branchId,
-  'compare': instance.compare,
-  'previous_period': instance.previousPeriod,
-  'branches': instance.branches,
-  'totals': instance.totals,
+  'product_id': instance.productId,
+  'quick_multipliers': instance.quickMultipliers,
+  'wait_minutes': instance.waitMinutes,
+  'weight_mode': instance.weightMode,
 };

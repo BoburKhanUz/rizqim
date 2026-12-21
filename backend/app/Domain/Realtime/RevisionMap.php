@@ -272,6 +272,15 @@ final class RevisionMap
         'owner_report_runs' => [[self::NONE, 'one row per sent nightly report, written by the reports queue; read with the settings card']],
         // Plan step 5 (T3): the availability journal; read only by the quality report (closed_minutes), which is not polled
         'store_availability_events' => [[self::NONE, 'availability journal: read by the owner quality report on request; the stores / branches row it records is touched itself']],
+        // T4 (docs/ANALYTICS_PLAN.md rows 13-18): report rollups written by the reports queue, read when a report page opens
+        'store_customer_stats' => [[self::NONE, 'nightly report rollup; no screen polls it']],
+        'store_cohort_stats' => [[self::NONE, 'nightly report rollup; no screen polls it']],
+        'platform_customer_stats' => [[self::NONE, 'nightly report rollup; no screen polls it']],
+        'platform_cohort_stats' => [[self::NONE, 'nightly report rollup; no screen polls it']],
+        'analytics_funnel_daily' => [[self::NONE, 'Mini App funnel rollup (reports queue, every 15 minutes); no screen polls it']],
+        'analytics_product_daily' => [[self::NONE, 'Mini App menu conversion rollup (reports queue); no screen polls it']],
+        'campaign_daily_stats' => [[self::NONE, 'campaign report rollup (reports queue); no screen polls it']],
+        'keshbek_daily_snapshots' => [[self::NONE, 'nightly keshbek liability snapshot; no screen polls it']],
         'cache' => [[self::NONE, 'framework cache table']],
         'cache_locks' => [[self::NONE, 'framework cache locks']],
         'pos_app_releases' => [[self::NONE, 'RIZQIM team app release registry (control centre, not revision-scoped); tills read it from GET /terminal every 6 h']],

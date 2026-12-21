@@ -29,6 +29,7 @@ export function BarChart({
   tableRows,
   footer,
   headerExtra,
+  unit = 'month',
 }: {
   title: string;
   text?: string;
@@ -39,6 +40,8 @@ export function BarChart({
   tableRows: readonly (readonly ReactNode[])[];
   footer?: ReactNode;
   headerExtra?: ReactNode;
+  // What one bar is: a month (default), a day or a group; it only words the screen-reader label
+  unit?: 'month' | 'day' | 'bucket';
 }) {
   const t = useT();
   const [view, setView] = useState<'chart' | 'table'>('chart');
@@ -58,7 +61,7 @@ export function BarChart({
           </h2>
           {text && <p className="max-w-prose text-footnote text-fg-muted">{text}</p>}
         </div>
-        <ViewToggle label={title} view={view} onChange={setView} />
+        <ViewToggle label={t('metrics_viewToggle', { title })} view={view} onChange={setView} />
       </div>
       {headerExtra}
 
@@ -86,7 +89,7 @@ export function BarChart({
           <p className="min-h-5 text-footnote text-fg-muted" aria-live="polite">
             {selected ? selected.read : t('metrics_chartHint')}
           </p>
-          <div className="flex flex-col gap-1" role="group" aria-label={t('metrics_chartAria', { title, count: points.length })}>
+          <div className="flex flex-col gap-1" role="group" aria-label={t(unit === 'day' ? 'metrics_chartAria_day' : unit === 'bucket' ? 'metrics_chartAria_bucket' : 'metrics_chartAria', { title, count: points.length })}>
             <p className="text-caption text-fg-muted">{top}</p>
             <div className="relative h-44 border-b border-line" onMouseLeave={() => setActive(null)}>
               <div aria-hidden="true" className="absolute inset-x-0 top-0 border-t border-dashed border-line" />

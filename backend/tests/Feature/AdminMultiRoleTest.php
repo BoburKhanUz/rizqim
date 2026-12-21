@@ -570,6 +570,38 @@ class AdminMultiRoleTest extends TestCase
         $this->assertNotContains(AdminPermission::TEAM_MANAGE, app(AdminPermissionService::class)->permissionsFor($only));
     }
 
+    // --- T4 step 15 (B3): customer and cohort metrics under role sets ------------------------------------------------
+
+    public function test_a_viewer_sees_customer_metrics_but_has_no_cohort_export_until_another_role_adds_it(): void
+    {
+        $viewer = $this->confirmedSession($this->makeMultiMember([PlatformRole::VIEWER]));
+        $this->adminJson('GET', '/metrics/customers', $viewer)->assertOk()->assertJsonStructure(['data' => ['months', 'totals', 'histogram', 'acquisition']]);
+        $this->adminJson('GET', '/metrics/cohorts', $viewer)->assertOk()->assertJsonStructure(['data' => ['cohorts', 'segment']]);
+        $this->adminJson('GET', '/exports/cohorts', $viewer)->assertForbidden();
+
+        // The union: viewer + finance holds export and finance.view
+        $both = $this->confirmedSession($this->makeMultiMember([PlatformRole::VIEWER, PlatformRole::FINANCE]));
+        $this->adminJson('GET', '/exports/cohorts', $both)->assertOk();
+        $this->assertSame(1, AuditLog::where('action', 'admin.exports.cohorts')->count());
+    }
+
+    public function test_the_cohort_export_needs_both_export_and_a_view_permission_from_the_set(): void
+    {
+        // Export alone is not enough: a role set without finance.view and stores.view is refused on the metrics and the export
+        $service = app(AdminPermissionService::class);
+        foreach ([PlatformRole::SUPPORT, PlatformRole::OPERATOR] as $role) {
+            $service->setOverride($role, AdminPermission::EXPORT, true);
+            $service->setOverride($role, AdminPermission::FINANCE_VIEW, false);
+            $service->setOverride($role, AdminPermission::STORES_VIEW, false);
+        }
+        $member = $this->makeMultiMember([PlatformRole::SUPPORT, PlatformRole::OPERATOR]);
+        $token = $this->confirmedSession($member);
+
+        $this->adminJson('GET', '/metrics/customers', $token)->assertForbidden();
+        $this->adminJson('GET', '/metrics/cohorts', $token)->assertForbidden();
+        $this->adminJson('GET', '/exports/cohorts', $token)->assertForbidden();
+    }
+
     /**
      * The context of every warning logged from now on goes to $this->warnings.
      */

@@ -24,7 +24,7 @@ use Illuminate\Validation\Rule;
 #[Group('Admin')]
 class AdminMarketingPromoCodeController extends AdminMarketingController
 {
-    private const ROW = 'array{id: int, code: string, type: string, type_label: string, value: string, min_order_amount: string, max_discount_amount: string|null, usage_limit: int|null, per_user_limit: int|null, store: array{id: int, name: string}|null, is_active: bool, expires_at: string|null, status: string, status_label: string, stats: array{uses: int, unique_customers: int, discount_total: string, gmv: string}, locked: bool, created_at: string|null, updated_at: string|null}';
+    private const ROW = 'array{id: int, code: string, type: string, type_label: string, value: string, min_order_amount: string, max_discount_amount: string|null, usage_limit: int|null, per_user_limit: int|null, store: array{id: int, name: string}|null, is_active: bool, expires_at: string|null, status: string, status_label: string, stats: array{uses: int, unique_customers: int, discount_total: string, gmv: string, new_customers: int, returned_30d: int}, locked: bool, created_at: string|null, updated_at: string|null}';
 
     private const ERROR = 'array{success: false, message: string, code: string, data: array{reason: string}}';
 
@@ -43,6 +43,15 @@ class AdminMarketingPromoCodeController extends AdminMarketingController
      * `stats` counts the orders that use the code and are still standing (not cancelled, rejected or refunded, the
      * same orders the limits count): `uses`, `unique_customers`, `discount_total` (so'm given away) and `gmv` (the
      * orders' totals after the discount). `locked`: some order carries the code, so its value can no longer change.
+     * `stats.new_customers` (T4 step 18): customers whose first ever delivered order on RIZQIM used the code;
+     * `stats.returned_30d`: those of them who then placed a delivered order without any promo code less than 30 days
+     * after it. Both count the orders customers placed themselves (channels `telegram` and `mobile`; not POS or
+     * aggregator orders), and are refreshed at most every 2 minutes. They are read from the orders as they stand
+     * now, not kept as a record: when a customer's first order is refunded, cancelled or deleted, the customer leaves
+     * the code's `new_customers` and their next delivered order becomes the first (so they may then count for
+     * another code, or for none); an order still on its way counts for nobody until it is delivered. So the two
+     * numbers of a code can go down as well as up, and they are not parts of `uses` (which counts standing orders of
+     * every channel). The discount itself is the store's cost, not RIZQIM's.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{data: list<' . self::ROW . '>, current_page: int, last_page: int, per_page: int, total: int, statuses: array<string, string>, types: array<string, string>}}')]
     public function index(Request $request): JsonResponse

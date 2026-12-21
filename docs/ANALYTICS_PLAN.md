@@ -457,6 +457,12 @@ varianti, CSV/XLSX, chop etish sahifasi, `statement_unbalanced` ogohlantirishi, 
 Moliya → "Davr akti", boshqaruv markazida restoran kartasida. Backend va ekranlar uchun to'rtta mustaqil tekshiruv topilmalari
 tuzatilgan. Ekranni yoqishdan oldin production'da `php artisan finance:statement-check` ishga tushiriladi.
 
+**T3 bajarildi (21.12.2026, PR #75):** 4, 5 va 21-qadamlar — kampaniyalar va ro'yxatdan o'tish manbasi (admin va restoran
+egasi havolalari, QR, `data.start`, Mini App `startapp`), sayt tashriflari (cookie'siz kunlik hisob, IP saqlanmaydi),
+restoran mavjudligi jurnali (`store_availability_events`, `stores:availability-reconcile`). Hamkor panelida "Marketing"
+sahifasi, boshqaruv markazida "Kampaniyalar". Hammasi `ANALYTICS_ENABLED=0` ostida o'chiq. Deploydan keyin bir marta
+`php artisan stores:availability-reconcile` ishga tushiriladi.
+
 ---
 
 ## 8. Ataylab qilinmaydiganlar
@@ -709,6 +715,16 @@ Index (`store_id`, `first_order_at`), (`store_id`, `revenue` DESC) for top custo
 
 **`keshbek_daily_snapshots`**: PK `date`; `liability decimal`, `holders int`, `issued`, `redeemed`, `returned`,
 `computed_at`.
+
+**As built in T4 (21.12.2026; the migrations `2026_12_24_1000*` are the source of truth):**
+`analytics_funnel_daily` has a primary key (`grain`, `date`, `store_id`, `platform`, `campaign_id`) and no surrogate id;
+platform rows carry an all-campaigns row `campaign_id = -1`; store rows are written at week grain only (no store day
+rows) and only for finished weeks. `analytics_product_daily` has PK (`date`, `store_id`, `product_id`).
+`platform_customer_stats` adds `acquisition smallint` (organic / referral / campaign / store link) and
+`attributed_store_id`; `platform_cohort_stats` also has a `store_link` segment, so the segments partition `all`.
+`keshbek_daily_snapshots` adds `backfilled bool` (rows chained back from the first measured day); `holders = -1`
+means "not measured" (the API returns null). Customer orders are `orders.channel` telegram/mobile only; till and
+aggregator orders count as anonymous. Details: OPERATIONS §39–42.
 
 **`client_error_groups`**: `id`, `fingerprint char(40)`, `app varchar(24)` (partner_web, platform_admin, miniapp,
 pos_cashier, pos_waiter, pos_kds, pos_display), UNIQUE (app, fingerprint); `type varchar(120)`, `message varchar(500)`,

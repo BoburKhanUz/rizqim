@@ -7,13 +7,31 @@ part of 'data199.dart';
 // **************************************************************************
 
 Data199 _$Data199FromJson(Map<String, dynamic> json) => Data199(
-  queued: json['queued'] as bool,
-  businessDate: json['business_date'] as String,
-  chats: (json['chats'] as num).toInt(),
+  period: Period6.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  collecting: json['collecting'] as bool,
+  computedAt: json['computed_at'] as String?,
+  summary: Summary4.fromJson(json['summary'] as Map<String, dynamic>),
+  anonymous: Anonymous.fromJson(json['anonymous'] as Map<String, dynamic>),
+  months: (json['months'] as List<dynamic>)
+      .map((e) => Months.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  histogram: (json['histogram'] as List<dynamic>)
+      .map((e) => Histogram.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  top: (json['top'] as List<dynamic>?)
+      ?.map((e) => Top.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data199ToJson(Data199 instance) => <String, dynamic>{
-  'queued': instance.queued,
-  'business_date': instance.businessDate,
-  'chats': instance.chats,
+  'period': instance.period,
+  'branch_id': instance.branchId,
+  'collecting': instance.collecting,
+  'computed_at': instance.computedAt,
+  'summary': instance.summary,
+  'anonymous': instance.anonymous,
+  'months': instance.months,
+  'histogram': instance.histogram,
+  'top': instance.top,
 };

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { json, meBody, mockFetch, ok, refusal, renderPage } from '@/test/helpers';
 import { FinanceView, type FinanceInitial } from './FinanceView';
-import { adjustment, adjustmentPage, balances, keshbekReport, payoutCard, payoutPage, payoutRow, report, summary } from './fixtures';
+import { adjustment, adjustmentPage, balances, keshbekDaily, keshbekReport, payoutCard, payoutPage, payoutRow, report, summary } from './fixtures';
 
 const FINANCE = ['finance.view', 'finance.manage', 'payouts.approve', 'stores.view', 'export'].map((name) => `admin.${name}`);
 const START: FinanceInitial = { tab: 'payouts', payout: null, adjustment: null, topup: '' };
@@ -19,6 +19,7 @@ function setup(routes: Parameters<typeof mockFetch>[0] = {}, { permissions = FIN
     'GET /finance/adjustments': () => ok(adjustmentPage([adjustment()])),
     'GET /finance/payouts/12': () => ok(payoutCard()),
     'GET /finance/reports/keshbek': () => ok(keshbekReport()),
+    'GET /finance/reports/keshbek/daily': () => ok(keshbekDaily()),
     ...routes,
   });
   renderPage(<FinanceView initial={initial} />);
@@ -232,5 +233,17 @@ describe('FinanceView', () => {
   it('refuses the section without finance.view', async () => {
     setup({}, { permissions: ['admin.orders.view'] });
     expect(await screen.findByText("Bu amal uchun ruxsatingiz yo'q.")).toBeInTheDocument();
+  });
+});
+
+describe('FinanceView keshbek: paid to stores', () => {
+  it('shows paid_to_stores and reversed with the note that paid is gross', async () => {
+    setup({ 'GET /finance/reports/monthly': () => ok(report()) }, { initial: { ...START, tab: 'report' } });
+    expect(await screen.findByTestId('keshbek-paid-to-stores')).toHaveTextContent("Restoranlarga to'langan (keshbek buyurtmalari)");
+    expect(screen.getByTestId('keshbek-paid')).toHaveTextContent("50 000 so'm");
+    expect(screen.getByTestId('keshbek-reversed')).toHaveTextContent('Shundan qaytarib olingan');
+    expect(screen.getByTestId('keshbek-paid')).toHaveTextContent("20 000 so'm");
+    expect(screen.getByText(/Yalpi summa: komissiya ham, keyingi qaytarishlar ham ayirilmagan/)).toBeInTheDocument();
+    expect(await screen.findByTestId('keshbek-daily')).toBeInTheDocument();
   });
 });

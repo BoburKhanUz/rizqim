@@ -3,6 +3,7 @@
 namespace App\Services\Order;
 
 use App\Enums\CancelActor;
+use App\Enums\CustomerOrdersBucket;
 use App\Support\Money;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Cell\StringCell;
@@ -22,6 +23,12 @@ final class SalesInsightsExport
 {
     public const REPORTS = ['weekdays', 'heatmap', 'hours', 'branches', 'cancellations', 'quality'];
 
+    /** T4 step 16: what a week below the minimum group shows instead of its numbers */
+    public const SUPPRESSED_WEEK = "kam tashrif: ko'rsatilmaydi";
+
+    /** T4 step 16: what a week that has not ended shows instead of its numbers */
+    public const UNFINISHED_WEEK = "hafta tugamagan: ko'rsatilmaydi";
+
     /** The Excel sheet name limit */
     private const SHEET_NAME_MAX = 31;
 
@@ -39,6 +46,12 @@ final class SalesInsightsExport
             'branches' => [$this->branches($data)],
             'cancellations' => $this->cancellations($data),
             'quality' => $this->quality($data),
+            // T4 step 16 (B4): the Mini App funnel and menu conversion (FunnelReportService)
+            'funnel' => $this->funnel($data),
+            'menu_conversion' => [$this->menuConversion($data)],
+            // T4 step 14 (B2): the customer report and the cohort table (CustomerReportService, CohortReportService)
+            'customers' => $this->customers($data),
+            'cohorts' => $this->cohorts($data),
             default => [],
         };
     }
@@ -277,6 +290,172 @@ final class SalesInsightsExport
             ],
         ];
     }
+
+    // --- T4 step 16 (B4) ---
+
+    /**
+     * The funnel as its endpoint returns it: the steps (the weeks shown only) and the weeks; a week below the minimum
+     * group, or one that has not ended, is a row with its Monday and the notice, no number.
+     *
+     * @param  array<string, mixed>  $data  FunnelReportService::funnel()
+     * @return list<array{title: string, sheet: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}>
+     */
+    private function funnel(array $data): array
+    {
+        $percent = fn (?string $value): ?float => $value !== null ? (float) $value : null;
+        $steps = array_map(fn (array $row) => [
+            \App\Domain\Analytics\Funnel\FunnelStep::from($row['step'])->label(), $row['sessions'], $percent($row['of_previous']), $percent($row['of_first']),
+        ], $data['steps']);
+        $weeks = array_map(fn (array $row) => $row['shown']
+            ? [$row['week_start'], $row['sessions'], $row['add_to_cart_sessions'], $row['checkout_sessions'], $row['order_sessions'], $row['confirmed_sessions'], $row['delivered_sessions'], $row['orders_without_session']]
+            : [$row['week_start'], $row['reason'] === FunnelReportService::REASON_NOT_FINISHED ? self::UNFINISHED_WEEK : self::SUPPRESSED_WEEK, null, null, null, null, null, null], $data['weeks']);
+
+        return [
+            ['title' => $this->weeksTitle('Voronka (Mini App sessiyalari)', $data), 'sheet' => 'Voronka', 'headers' => ['Qadam', 'Sessiyalar', 'Oldingi qadamdan (%)', 'Birinchi qadamdan (%)'], 'rows' => $steps],
+            [
+                'title' => 'Haftalar',
+                'sheet' => 'Haftalar',
+                'headers' => ['Hafta boshi', 'Restoran sahifasi (sessiya)', "Savatga qo'shildi", "Buyurtmaga o'tildi", 'Buyurtma berildi', 'Tasdiqlangan', 'Yetkazilgan', 'Sessiyasiz buyurtmalar (Mini App va mobil ilova)'],
+                'rows' => $weeks,
+            ],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data  FunnelReportService::menuConversion()
+     * @return array{title: string, sheet: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}
+     */
+    private function menuConversion(array $data): array
+    {
+        $rows = array_map(fn (array $row) => [
+            $row['name'], $row['view_sessions'], $row['add_to_cart_sessions'], $row['ordered_quantity']->toNumber(), $row['cart_rate'] !== null ? (float) $row['cart_rate'] : null,
+        ], $data['products']);
+
+        return [
+            'title' => $this->weeksTitle('Menyu konversiyasi', $data),
+            'sheet' => 'Menyu konversiyasi',
+            'headers' => ['Taom', "Ko'rgan sessiyalar", "Savatga qo'shgan sessiyalar", 'Sotilgan miqdor', "Savatga qo'shish ulushi (%)"],
+            'rows' => $rows,
+        ];
+    }
+
+    /**
+     * "Name: Monday — Sunday · time zone · the minimum group rule (and how many weeks it hid)".
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function weeksTitle(string $name, array $data): string
+    {
+        $period = $data['period'];
+        $hidden = $data['suppressed_weeks'] > 0 ? ", {$data['suppressed_weeks']} ta hafta ko'rsatilmadi" : '';
+
+        return "{$name}: {$period['from']} — {$period['to']} · {$period['timezone']} · faqat tugagan va kamida {$data['min_group']} mijoz kirgan haftalar{$hidden}";
+    }
+
+    // --- end T4 step 16 ---
+
+    // --- T4 step 14 (B2) ---
+
+    /**
+     * The customer report as its endpoint returns it. The regulars are a code, a short name and their totals: a file
+     * never has a phone, masked or not (T4 design 2, Q3); without a list (one branch) the sheet is left out.
+     *
+     * @param  array<string, mixed>  $data  CustomerReportService::report()
+     * @return list<array{title: string, sheet: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}>
+     */
+    private function customers(array $data): array
+    {
+        $percent = fn (?string $value): ?float => $value !== null ? (float) $value : null;
+        // New and returning are null for a caller bound to one branch and before the first night run: an empty cell
+        $money = fn (?string $value): ?Money => $value !== null ? Money::of($value) : null;
+        // As texts: a spreadsheet reads "3-4" and "5-9" as dates
+        $buckets = [
+            CustomerOrdersBucket::One->value => '1 ta',
+            CustomerOrdersBucket::Two->value => '2 ta',
+            CustomerOrdersBucket::ThreeToFour->value => '3–4 ta',
+            CustomerOrdersBucket::FiveToNine->value => '5–9 ta',
+            CustomerOrdersBucket::TenPlus->value => "10 va undan ko'p",
+        ];
+        $summary = $data['summary'];
+        $tables = [
+            [
+                'title' => $this->title('Mijozlar', $data),
+                'sheet' => 'Mijozlar',
+                'headers' => ["Ko'rsatkich", 'Qiymat'],
+                'rows' => [
+                    ['Faol mijozlar', $summary['active']],
+                    ['Yangi mijozlar', $summary['new']],
+                    ['Qaytgan mijozlar', $summary['returning']],
+                    ['Qaytgan mijozlar ulushi (%)', $percent($summary['repeat_rate'])],
+                    ['Mijozlarning yetkazilgan buyurtmalari', $summary['delivered_orders']],
+                    ["Bir mijozga o'rtacha buyurtma", $percent($summary['frequency'])],
+                    ['Mijozlar tushumi (UZS)', Money::of($summary['revenue'])],
+                    ['Yangi mijozlar tushumi (UZS)', $money($summary['new_revenue'])],
+                    ['Qaytgan mijozlar tushumi (UZS)', $money($summary['returning_revenue'])],
+                    ['Mijoz buyurtmalaridan qisman qaytarilgan (UZS)', Money::of($summary['partially_refunded'])],
+                    ['Mijozsiz buyurtmalar (kassa, agregator)', $data['anonymous']['orders']],
+                    ['Mijozsiz buyurtmalar tushumi (UZS)', Money::of($data['anonymous']['revenue'])],
+                ],
+            ],
+            [
+                'title' => 'Oylar',
+                'sheet' => 'Oylar',
+                'headers' => ['Oy', 'Yangi', 'Qaytgan', 'Faol', '30 kunda qaytganlar (%)'],
+                'rows' => array_map(fn (array $row) => [$row['month'], $row['new'], $row['returning'], $row['active'], $percent($row['returned_30d'])], $data['months']),
+            ],
+            [
+                'title' => "Davrdagi buyurtmalar soni bo'yicha mijozlar",
+                'sheet' => 'Buyurtmalar soni',
+                'headers' => ['Buyurtmalar soni', 'Mijozlar'],
+                'rows' => array_map(fn (array $row) => [$buckets[(string) $row['bucket']] ?? ((string) $row['bucket']) . ' ta', $row['customers']], $data['histogram']),
+            ],
+        ];
+        if ($data['top'] !== null) {
+            $tables[] = [
+                'title' => 'Doimiy mijozlar (barcha davr)',
+                'sheet' => 'Doimiy mijozlar',
+                'headers' => ['Mijoz kodi', 'Mijoz', 'Buyurtmalar', 'Tushum (UZS)', 'Oxirgi buyurtma'],
+                'rows' => array_map(fn (array $row) => [$row['key'], $row['name'], $row['orders'], Money::of($row['revenue']), $row['last_order_on']], $data['top']),
+            ];
+        }
+
+        return $tables;
+    }
+
+    /**
+     * The cohort table: a sheet per figure (share that ordered, orders, revenue, revenue per customer), a row per
+     * cohort month, a column per month since; a month that has not started is empty.
+     *
+     * @param  array<string, mixed>  $data  CohortReportService::report()
+     * @return list<array{title: string, sheet: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}>
+     */
+    private function cohorts(array $data): array
+    {
+        $headers = ['Kogorta (birinchi buyurtma oyi)', 'Mijozlar'];
+        for ($offset = 0; $offset < $data['months']; $offset++) {
+            $headers[] = "{$offset}-oy";
+        }
+        $sheets = [
+            'retention' => ['Kogorta: qaytish (%)', 'Qaytish (%)', fn (?string $value) => $value !== null ? (float) $value : null],
+            'orders' => ['Kogorta: buyurtmalar', 'Buyurtmalar', fn (?int $value) => $value],
+            'revenue' => ['Kogorta: tushum (UZS)', 'Tushum', fn (?string $value) => $value !== null ? Money::of($value) : null],
+            'ltv' => ['Kogorta: bir mijozga jami tushum (UZS)', 'Bir mijozga tushum', fn (?string $value) => $value !== null ? Money::of($value) : null],
+        ];
+
+        $tables = [];
+        foreach ($sheets as $figure => [$title, $sheet, $cell]) {
+            $tables[] = [
+                'title' => $tables === [] ? "{$title} · {$data['timezone']} · {$data['basis']}" : $title,
+                'sheet' => $sheet,
+                'headers' => $headers,
+                'rows' => array_map(fn (array $row) => [$row['cohort'], $row['customers'], ...array_map($cell, $row[$figure])], $data['cohorts']),
+            ];
+        }
+
+        return $tables;
+    }
+
+    // --- end T4 step 14 ---
 
     /**
      * A CSV line; a text a spreadsheet would read as a formula (=, +, -, @, tab, CR) gets a leading ' (as SalesReportService).

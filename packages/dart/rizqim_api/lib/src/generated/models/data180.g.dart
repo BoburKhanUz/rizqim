@@ -7,8 +7,8 @@ part of 'data180.dart';
 // **************************************************************************
 
 Data180 _$Data180FromJson(Map<String, dynamic> json) => Data180(
-  settings: Settings4.fromJson(json['settings'] as Map<String, dynamic>),
-  options: Options7.fromJson(json['options'] as Map<String, dynamic>),
+  settings: Settings3.fromJson(json['settings'] as Map<String, dynamic>),
+  options: Options6.fromJson(json['options'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data180ToJson(Data180 instance) => <String, dynamic>{

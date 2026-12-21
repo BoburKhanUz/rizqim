@@ -674,6 +674,100 @@ analitikasi bilan bir xil raqam). Filialga biriktirilgan menejer doim o'z filial
   buyurtmalar soni, asosi alohida maydonda: `refunded_orders_basis: "created_at"`). `by_actor`: avval xodim roli (do'kon xodimi —
   `store`, platforma — `platform`), keyin `cancelled_by` = buyurtma egasi (`customer`): kassir o'z POS buyurtmasini bekor qilsa
   — `store`. Mijoz ma'lumoti yo'q.
+- `GET /owner/reports/customers?from&to&branch_id` (`reports.view`; T4, 14-qadam) — davrning yangi va qaytgan mijozlari
+  (`CustomerReportService`). Terminaldagi xodim PIN sessiyasida **mavjud emas** (403 `staff_session_not_allowed`,
+  `/owner/reports/day` kabi); noto'g'ri davr yoki `from[]=` — 422, begona filial — 404. Asos `created_at` (`period.basis`), do'kon vaqt zonasi, ko'pi bilan 366 kun; faqat
+  **yetkazilgan** buyurtmalar. **Mijoz buyurtmasi** — mijozning o'zi bergan buyurtma (`channel` = `telegram`, `mobile`);
+  kassa (`pos_*`: `user_id` — kassir) va agregator buyurtmalarida mijoz yo'q — ular `anonymous {orders, revenue}`.
+  Shuning uchun `summary.revenue + anonymous.revenue` = shu so'rovdagi `GET /owner/reports/sales` `summary.revenue`
+  (test bilan qotirilgan). `summary`: `new` (do'kondagi birinchi yetkazilgan buyurtmasi davr ichida), `returning` (birinchi
+  buyurtmasi davrdan oldin), `active` = ikkalasi, `repeat_rate` = returning ÷ active (%, bir xonali satr), `delivered_orders`,
+  `frequency` = buyurtmalar ÷ active (ikki xonali satr; mijoz bo'lmasa ikkalasi `null`), `revenue`, `new_revenue`,
+  `returning_revenue` (yig'indisi = `revenue`), `partially_refunded` (davrda tasdiqlangan qisman qaytarishlar — faqat
+  **mijoz buyurtmalariniki** (kassa va agregator buyurtmalarining qaytarishlari kirmaydi, ularning tushumi ham
+  `summary`da emas), `decided_at` asosida; tushumdan ayirilmaydi). `months[]`: `month` (YYYY-MM), `new`, `returning`, `active`, `returned_30d` (shu oyning
+  yangi mijozlaridan birinchi buyurtmadan keyin 30 kundan **kam** vaqt ichida yana buyurtma berganlar ulushi, % (roppa-rosa
+  30 kun o'tib berilgan buyurtma sanalmaydi — platforma hisobotlaridagi qoida); oyning oxirgi kuni + 30 kun
+  o'tmaguncha `null` va `complete: false`; yangi mijoz bo'lmasa ham `null`). Davr oyning bir qismini qamrasa — o'sha
+  kunlarigina; yangi mijoz davrdagi birinchi oyida `new`, shuning uchun Σ `months.new` = `summary.new`. `histogram[]`:
+  `bucket` (`1`, `2`, `3-4`, `5-9`, `10+` — `CustomerOrdersBucket`), `customers` — davrdagi buyurtmalar soni bo'yicha.
+  `top[]` — **doimiy mijozlar**, barcha davr bo'yicha, butun do'kon (egasining Q3 qarori): eng ko'p yetkazilgan
+  buyurtmali 20 mijoz, kamida 2 buyurtma; do'konning o'z xodimlari (`users.store_id` = do'kon), RIZQIM jamoasi
+  (`role` = `super_admin` / `platform` yoki `platform_role` bor) va o'chirilgan hisoblar kirmaydi. Har qator: `key`
+  (12 belgili kod: `c` + `HMAC-SHA256("customer-key|{store_id}|{user_id}", APP_KEY)` ning 11 ta hex belgisi — shu
+  do'konda o'zgarmaydi, boshqa do'konda boshqa, ya'ni ikki do'kon mijozlarini solishtira olmaydi; harf bilan boshlanadi,
+  jadval dasturi uni songa aylantirmaydi), `name` (qisqartirilgan: "Aziz R.";
+  raqam yoki `@` bor ism — "Mijoz"), `phone` (niqoblangan `+998 90 *** ** 67` yoki `null`), `orders`, `revenue`,
+  `last_order_on`. **Hech qachon**: `user_id`, `telegram_id`, manzil, to'liq ism, to'liq telefon. `branch_id` berilsa
+  davr sonlari shu filialniki, yangi/qaytgan baribir do'kon bo'yicha (istalgan filialdagi birinchi buyurtma), `top` esa
+  `null` (ro'yxat butun do'konniki). **Filialga biriktirilgan xodim** (menejer; doim o'z filiali) butun do'konga oid
+  sonlarni olmaydi: `summary.new`, `returning`, `repeat_rate`, `new_revenue`, `returning_revenue` va `months[].new`,
+  `returning`, `returned_30d` — `null` (ular mijozning boshqa filiallardagi buyurtmalarini oshkor qilardi); `active`,
+  `delivered_orders`, `frequency`, `revenue`, `histogram`, `anonymous` — o'z filialiniki. Egasi `branch_id` bilan
+  so'rasa bu maydonlar to'ldiriladi. Birinchi buyurtmalar tungi jamlanmadan (`store_customer_stats`,
+  `computed_at`); tungi hisobdan keyin birinchi marta buyurtma bergan mijoz davrdagi eng erta buyurtmasi bo'yicha sanaladi.
+  **`computed_at: null`** (jamlanma hali bir marta ham yozilmagan) va `collecting: true` bo'lsa o'sha maydonlar
+  (`new`, `returning`, `repeat_rate`, `new_revenue`, `returning_revenue`, `months[].new/returning/returned_30d`) `null`:
+  "hali hisoblanmagan" (aks holda hamma mijoz yangi bo'lib ko'rinardi); `top: []`.
+  `collecting: false` — mijoz statistikasi o'chiq (`ANALYTICS_CUSTOMERS_ENABLED`): o'sha shakl, hammasi nol, `top: []`,
+  hech narsa o'qilmaydi. Javob 120 soniya keshda (do'kon, filial, davr va chaqiruvchi turi bo'yicha): sonlar ko'pi bilan
+  2 daqiqa eskirgan bo'lishi mumkin.
+- `GET /owner/reports/cohorts?months=12` (`reports.view`; 6…24; T4, 14-qadam) — kogorta jadvali, tungi jamlanmadan
+  (`store_cohort_stats`; so'rov buyurtmalarni o'qimaydi). **Butun do'kon bo'yicha**: filialga biriktirilgan xodim — 403
+  `store_wide_report`; terminaldagi PIN sessiya — 403 `staff_session_not_allowed`. Bo'sh `months=` — standart 12;
+  6…24 dan tashqari yoki `months[]=` — 422. `timezone`, `months`, `collecting`, `computed_at`, `basis: "created_at"`, `cohorts[]` — oxirgi
+  `months` oy (joriy oy oxirgisi), eskisi birinchi: `cohort` (YYYY-MM — do'kondagi birinchi yetkazilgan buyurtma oyi),
+  `customers`, va uzunligi `months` bo'lgan to'rt ro'yxat, indeks = kogorta oyidan beri o'tgan oylar: `retention` (shu oyda
+  buyurtma bergan kogorta mijozlari, %; 0-oy — `100.0`), `orders`, `revenue`, `ltv` (0..k oylar tushumi ÷ kogorta mijozlari).
+  Hali boshlanmagan oy — `null`; yangi mijozsiz oyda `customers: 0`, `retention`/`ltv` — `null`. Faqat son va summalar.
+- `GET /owner/reports/export?report=customers&from&to&branch_id&format=csv|xlsx` va `?report=cohorts&months&format=` —
+  shu ikki javobning o'zi fayl ko'rinishida. Terminaldagi PIN sessiyada bu ikki hisobot berilmaydi (403
+  `staff_session_not_allowed`; `sales` va boshqalar avvalgidek). `customers`: "Mijozlar" (ko'rsatkichlar), "Oylar",
+  "Buyurtmalar soni" (qatorlar matn bilan: `1 ta`, `2 ta`, `3–4 ta`, `5–9 ta`, `10 va undan ko'p` — `3-4` ni jadval
+  dasturi sana deb o'qiydi), "Doimiy mijozlar" (mijoz kodi, qisqa ism, buyurtmalar, tushum, oxirgi buyurtma — **telefon
+  ustuni yo'q**, niqoblangani ham; filial bo'yicha so'rovda bu varaq yo'q). API'da `null` bo'lgan son (filialga
+  biriktirilgan xodim, hali hisoblanmagan) faylda bo'sh katak. `customers` — mijoz ma'lumoti bor yagona fayl (qisqa ism).
+  `cohorts`: qaytish (%), buyurtmalar, tushum, bir mijozga tushum (403 `store_wide_report`). Har yuklab olish fayl
+  **tayyor bo'lgach** audit jurnaliga yoziladi (tuzilmagan fayl yozilmaydi): `reports.customers_exported` — `report`,
+  `format`, davr (`from`, `to`, `branch_id`) yoki amaldagi `months`; yozuvning `branch_id` ustuni ham to'ldiriladi.
+  `report[]=` yoki `from[]=` — 422 (avval 500 edi; `/owner/reports/sales` va boshqa davrli hisobotlarda ham).
+- `GET /owner/reports/funnel?from&to` (`reports.view`; T4, 16-qadam) — restoranning Mini App voronkasi, tungi jamlanmadan
+  (`analytics_funnel_daily`; so'rov xom hodisalarni o'qimaydi). **Butun do'kon bo'yicha**: filialga biriktirilgan xodim —
+  403 `store_wide_report`. `from`..`to` (ko'pi bilan 366 kun) **butun ISO haftalarga** kengaytiriladi (do'kon vaqt zonasida
+  dushanba–yakshanba; kengaytirilgach ko'pi bilan 53 hafta, ko'pi 422): `period {from, to, weeks, timezone}`.
+  **Faqat tugagan hafta.** Hafta do'kon vaqt zonasida tugagan bo'lsa (`week_start` + 7 kun ≤ bugun) **va** qatori hafta
+  tugagandan keyin hisoblangan bo'lsa ko'rsatiladi. Davom etayotgan hafta hech qachon, qisman ham ko'rsatilmaydi
+  (`shown: false`, `reason: "not_finished"`): seshanba va chorshanba javoblari bir xil, ularni ayirib bir kunni topib
+  bo'lmaydi. **Eng kichik guruh qoidasi** (`min_group` = 5, egasining Q2 qarori): tugagan hafta faqat unda restoranga
+  kamida 5 xil mijoz kirgan bo'lsa ko'rsatiladi; aks holda `shown: false`, `reason: "below_minimum"` (kam tashrif, tashrif
+  yo'q yoki hafta bir necha soat oldin tugab, hali tunda hisoblanmagan) va hamma son `null`; bunday hafta `steps` ga ham
+  qo'shilmaydi. `suppressed_weeks` — ko'rsatilmagan haftalar soni (ikkala sabab). Hafta yakshanbadan keyingi tunda (00:37)
+  va ertasi tunda yana hisoblanadi; shundan keyin uning sonlari **o'zgarmaydi** (mijoz statistikasini o'chirtirsa ham).
+  Hech narsa yaxlitlanmaydi; javobdagi har son kamida 5 mijozli butun haftani qamraydi.
+  `steps[]` (`step`: `store_view` → `add_to_cart` → `checkout_start` → `order_placed` → `confirmed` → `delivered`;
+  `sessions`, `of_previous`, `of_first` — foiz, bir xonali satr, asos 0 bo'lsa `null`): `store_view` — restoranda biror
+  harakati bo'lgan sessiyalar. Qadamlar **jamlanuvchi**: keyingi qadamni qilgan sessiya oldingilarini ham qilgan deb
+  sanaladi (kechagi savatdan buyurtma bergan sessiya "savatga qo'shildi" da ham bor; yetkazilgan buyurtma — tasdiqlangan),
+  shuning uchun hech bir qadam oldingisidan katta emas. `confirmed` to'lov usuliga bog'liq: **onlayn** to'lovda — to'langan
+  (restoran nima qilganidan qat'i nazar), **boshqa** usulda (naqd, joyida karta) — restoran qabul qilgan (to'langan-
+  to'lanmaganidan qat'i nazar); oxirgi ikki qadam buyurtmaning **hozirgi** holatidan. Bir mijoz haftada har songa ko'pi
+  bilan 3 sessiya qo'shadi. `weeks[]`: `week_start`, `shown`, `reason` (`null` | `not_finished` | `below_minimum`),
+  `sessions`, `add_to_cart_sessions`, `checkout_sessions`, `order_sessions`, `confirmed_sessions`, `delivered_sessions`,
+  `orders_without_session` (hodisasi kelmagan **Mini App va mobil ilova** mijoz buyurtmalari — kanal `telegram` / `mobile`;
+  xodim hisoblarining buyurtmalari kirmaydi; savdo hisobotida bor, qadamlarda yo'q). `data_since` — do'konning birinchi
+  ko'rsatilgan haftasi, so'ralgan davrdan qat'i nazar; `collecting: false` — statistika o'chiq (`ANALYTICS_ENABLED`),
+  hammasi bo'sh. Mijoz ma'lumoti yo'q (faqat sonlar); xodim hisoblari sanalmaydi.
+- `GET /owner/reports/menu-conversion?from&to&limit=50` (`reports.view`; 1…100) — menyu konversiyasi
+  (`analytics_product_daily`), o'sha haftalar va o'sha qoidalar bilan: faqat ko'rsatilgan (tugagan, kamida 5 mijozli)
+  haftalarning kunlari qo'shiladi. `products[]`: `product_id`, `name` (menyudan o'chirilgan taom — "O'chirilgan taom"),
+  `view_sessions`, `add_to_cart_sessions`, `ordered_quantity` (shu kunlarda berilgan, yetkazilgan Mini App buyurtmalaridagi
+  miqdor; kombo — kombo sifatida), `cart_rate` (savat ÷ ko'rish, %; taom menyudan to'g'ridan-to'g'ri ham qo'shiladi,
+  shuning uchun 100 dan oshishi mumkin). Shu haftalarda **2 tadan kam** sessiya ko'rgan taom ro'yxatga kirmaydi (bitta
+  ko'rish — bitta mijozning qarashi). Kunlar qo'shiladi: boshqa kuni qaytgan mijoz yana sanaladi. Ko'p ko'rilgani
+  birinchi. Filialga biriktirilgan xodim — 403 `store_wide_report`.
+- `GET /owner/reports/export?report=funnel|menu_conversion&from&to&format=csv|xlsx` — shu ikki javobning o'zi fayl
+  ko'rinishida (ko'rsatilmagan hafta: sanasi va "kam tashrif: ko'rsatilmaydi" yoki "hafta tugamagan: ko'rsatilmaydi",
+  sonsiz); o'sha 403 `store_wide_report`.
 - `GET /owner/reports/quality?from&to&branch_id` (`reports.view`) — xizmat sifati, platformaning do'kon sifati tekshiruvi
   (`StoreQualityService`) qoidalari bilan, faqat Telegram va mobil buyurtmalar: `orders`, `accepted`, `acceptance_rate`,
   `canceled`, `cancel_rate` (%), `avg_accept_seconds` (to'lov onlayn bo'lmagan buyurtmalarda), `avg_prep_seconds` (qabul →
@@ -4362,7 +4456,7 @@ o'sha javobni qaytaradi, hech narsa ikki marta bajarilmaydi va jurnal ikki marta
 
 | Endpoint | Ruxsat | Step-up + `reason` |
 |---|---|---|
-| `GET /admin/finance/summary`, `/payouts`, `/payouts/{id}`, `/topups`, `/settlement-failures`, `/balances`, `/stores/{id}/ledger`, `/adjustments`, `/adjustments/{id}`, `/adjustments/{id}/document`, `/reports/monthly`, `/reports/keshbek` | `finance.view` | — |
+| `GET /admin/finance/summary`, `/payouts`, `/payouts/{id}`, `/topups`, `/settlement-failures`, `/balances`, `/stores/{id}/ledger`, `/adjustments`, `/adjustments/{id}`, `/adjustments/{id}/document`, `/reports/monthly`, `/reports/keshbek`, `/reports/keshbek/daily` | `finance.view` | — |
 | `GET /admin/finance/reports/monthly/export` | `finance.view` + `export` | — (jurnalga `admin.finance.report_exported`) |
 | `GET /admin/finance/reports/keshbek/export` | `finance.view` + `export` | — (jurnalga `admin.finance.keshbek_report_exported`) |
 | `POST /admin/finance/payouts/{id}/approve`, `/reject` | `payouts.approve` | ha |
@@ -4551,6 +4645,85 @@ tushuntiradi, qaytarilgani yozuv olib sanalmay qoladi; bu o'zgarishdan oldin qay
 farqi 0) sanalishda qoladi). `outstanding {positive, negative, net, holders,
 debtors}` — **hozirgi** holat (`as_of`), oy oxiri emas: musbat balanslar — RIZQIM majburiyati, manfiy — bonus qaytarib
 olingandan keyingi qarzlar. `.../export` — xuddi shu `.xlsx` ("Keshbek" varag'i, `rizqim-keshbek-YYYY-MM.xlsx`).
+
+#### T4, 18-qadam: `paid_to_stores`, `reversed` va kunlik qator (agent B6)
+
+`GET /admin/finance/reports/keshbek` javobiga `paid_to_stores {count, amount}` va `reversed {count, amount}`
+qo'shildi (ikkalasi ham ma'lumot uchun: mijoz balansini o'zgartirmaydi, `reconciliation` ga kirmaydi; oyning boshqa
+raqamlari o'zgarmagan).
+
+- `paid_to_stores` — **"Restoranlarga to'langan"**: keshbek bilan to'langan buyurtmalar uchun RIZQIM oyda restoranlarga
+  haqiqiy pul bilan yozgan summa. Manba — `LedgerService::hasSettlement` qaraydigan yozuvlar: keshbek buyurtmalarining
+  hamyon `settlement` qatorlari va buyurtmaga bog'langan qarz `topup` qatorlari (netting qarzni yopgani; ledgerda manfiy,
+  bu yerda musbat), ledger qatorining `created_at` i bo'yicha; `count` — buyurtmalar soni.
+  - **Keshbek buyurtmasi** — `orders.payment_method = 'keshbek'` (buyurtmaning o'z ustuni), keshbek to'lovi yozuvi
+    (`payments.provider = 'keshbek'`) borligi **emas**. Shuning uchun to'lov yozuvi yo'q eski keshbek buyurtmalari
+    (`unrecorded.keshbek_orders_without_payment`) ham **boshidan** sanaladi. (Avval to'lov yozuvi orqali o'qilardi:
+    eski buyurtma qaytarilganda yozuv paydo bo'lib, uning hisob-kitobi allaqachon yopilgan oyning raqamiga keyin qo'shilib
+    qolardi. Endi yopilgan oyning `paid_to_stores` i keyin o'zgarmaydi.)
+  - **Yalpi**: shu yetkazib berishda ushlangan **komissiya ayirilmagan**, keyingi **qaytarishlar ham ayirilmagan**
+    (ular — `reversed`). Tarkibi — **hamyon + qarzni yopish**: hamyonga yozilgan summa va restoran qarzini yopgan qism
+    birga; bu restoran kartasiga o'tkazilgan pul emas. Ekrandagi izoh shuni aytsin ("yalpi: komissiya va qaytarishlar
+    ayirilmagan; hamyon + qarzni yopish").
+- `reversed` — **"Shundan qaytarib olingan"**: keshbek buyurtmalari qaytarilganda restoranlardan oyda qaytarib olingan
+  summa — o'sha buyurtmalarning `refund` qatorlarining hisob-kitob tomoni (`LedgerService::reverseDelivery`): hamyondan
+  qaytarib olingan (hamyon `refund`, manfiy) va qarzga qaytarilgan (qarz `refund`, musbat: qarz yopilishi bekor
+  qilingani, hamyon yetmagan qism). Shu buyurtmalarning komissiyani qaytaruvchi `refund` qatorlari (hamyon musbat, qarz
+  manfiy) kirmaydi — `paid_to_stores` da komissiya ayirilmagani kabi. To'liq qaytarilgan buyurtmada `reversed` =
+  o'sha buyurtmaning `paid_to_stores` i. `refund` qatorining `created_at` i bo'yicha; `count` — buyurtmalar soni.
+  **Ayirib ko'rsatilmaydi**: oktyabrda to'langan, noyabrda qaytarilgan buyurtma oktyabrning `paid_to_stores` ida va
+  noyabrning `reversed` ida turadi — bir oyning ikki raqami ayirmasi "shu oy buyurtmalarining sofi" emas.
+
+Excel'da ikkala qator "Keshbek" varag'ida ("Restoranlarga to'langan (keshbek buyurtmalari, yalpi; harakatga
+kirmaydi)" va "Shundan qaytarib olingan (qaytarilgan buyurtmalar)"), oyning kunlari esa ikkinchi varaq — "Kunlik"
+(ko'pi 31 qator); jurnal yozuvida `days` (yozilgan kunlar soni).
+
+`GET /admin/finance/reports/keshbek/daily?from=YYYY-MM-DD&to=YYYY-MM-DD` (`finance.view`; Toshkent kunlari, ko'pi 366
+kun; berilmasa — oxirgi 30 yopilgan kun; ikkala sana ham aniq `YYYY-MM-DD`, `2020-01-01` dan `2100-12-31` gacha; 422 —
+noto'g'ri davr yoki shu chegaradan tashqaridagi sana) — `App\Services\Finance\Reports\KeshbekDailySeries`,
+`keshbek_daily_snapshots` jadvalidan (so'rov ledgerni o'qimaydi):
+
+```
+{ period: {from, to, days, timezone, basis: "created_at"}, backfilled_from: string|null, computed_at: string|null,
+  days: [{date, liability, holders: int|null, issued, clawed_back, legacy_store_paid, redeemed, returned,
+          unexplained: string|null, backfilled: bool}] }
+```
+
+- `days` — davrdagi **saqlangan** kunlar, eskisidan yangisiga (qatori yo'q kun ro'yxatda bo'lmaydi; eng yangi kun —
+  kecha: surat 00:07 da olinadi, 06:07 da ish yana bir marta ishlaydi).
+- `liability` — kun oxiridagi `SUM(users.balance)`: **hamma** balans, bonus qaytarib olingandan keyingi manfiy
+  balanslar ham (oylik hisobotning `reconciliation.live` / `closing` i bilan bir xil o'lcham; faqat musbat qism bilan
+  kunlik tekshiruv yopilmaydi). **Ekrandagi nomi — "Balanslar jami"** ("majburiyat" emas: sof majburiyat — faqat
+  musbat balanslar, u oylik hisobotning `outstanding.positive` i; bu ustunda qarzlar ayirilgan jami turadi).
+- `holders` — balansi musbat mijozlar soni, surat olingan paytda. `null` — son noma'lum: hisoblab chiqilgan kunda
+  (o'tgan kunda kimda qancha bo'lgani yozilmagan) va **kun tugaganidan 1 soatdan keyin o'lchangan** kunda (tungi ish
+  yiqilib, kunni 06:07 dagi ish yoki qo'lda backfill o'lchaganda: `liability` baribir aniq — jonli yig'indidan yarim
+  tundan keyingi harakatlar ayiriladi —, lekin ertalabki mijozlar soni o'sha kunniki emas). Ekranda `null` — "—".
+- Harakatlar — oylik hisobotning o'z qatorlari va SQL'i, Toshkent kuni bo'yicha guruhlangan; `redeemed` — oylik
+  hisobotdagi `spent`. Shuning uchun **oyning saqlangan kunlari yig'indisi = o'sha oyning hisoboti** (oxirgi tungi
+  ishga tushish holatiga, `computed_at`; test: `KeshbekDailySeriesTest`). Har tungi ishga tushish saqlangan **hamma**
+  kunlarning harakatlarini ledgerdan qayta o'qiydi: orqaga sanalgan harakat (B qarori: eski buyurtma qaytarilganda
+  yozilgan to'lov buyurtma berilgan kunga `spent` bo'lib tushadi) o'z kuniga ham tushadi. Hisoblar orasidagi
+  o'tkazma (`transferred`) harakat emas — ustuni yo'q.
+- `unexplained` = `liability` − (oldingi kun `liability` + `issued` − `clawed_back` + `legacy_store_paid` − `redeemed`
+  + `returned`): har bir balans o'zgarishi yozilgan bo'lsa `0.00` (ekranda 0 bo'lmasa qizil); oldingi kunning qatori
+  bo'lmasa `null`.
+- `backfilled: false` — **o'lchangan** kun: kecha uchun birinchi ishga tushishda jonli balanslar yig'indisidan kun
+  tugaganidan keyingi harakatlar ayirib olinadi (bitta `REPEATABLE READ READ ONLY` surat ichida); keyin hech qachon qayta
+  yozilmaydi. `backfilled: true` — **hisoblab chiqilgan** kun (backfill yoki ish o'tkazib yuborgan tun): keyingi
+  kundan orqaga, `liability(d) = liability(d+1) − (d+1) kun harakati`. Bunday kunda `unexplained` yozuvsiz o'zgarishni
+  ko'rsata olmaydi (hisoblab chiqilgan kundan keyingi kun doim 0).
+- `backfilled_from` — hisoblab chiqilgan kunlardan keyingi birinchi o'lchangan kun (tekshiruv shu kundan ma'noli);
+  `null` — hisoblab chiqilgan kun yo'q yoki ulardan keyin o'lchangan kun hali yo'q.
+- **Yozuvsiz o'zgarishning sanasi aniq emas.** `unexplained` o'zgarish **qilingan** kunni emas, **o'lchangan** kunni
+  ko'rsatadi: yarim tundan keyin, lekin tungi ish ishlashidan oldin (00:00–00:07; ish kech ishlasa — o'sha vaqtgacha)
+  qo'lda o'zgartirilgan balans endigina yopilgan kunga tushadi; o'lchangan kundan keyin hisoblab chiqilgan kunlar
+  kelsa — ularning birinchisiga; birinchi o'lchangan kundan oldingi o'zgarish hech qayerda ko'rinmaydi. Farq chiqqan
+  kunni "shu kun yoki uning atrofi" deb o'qing va oylik `reconciliation.difference` bilan solishtiring.
+- Qator boshlanishi: platformaning birinchi kunidan (birinchi foydalanuvchi yoki buyurtma yaratilgan kun) oldin qator
+  bo'lmaydi — to'lov `payload` idagi noto'g'ri (masalan 1900-yilgi) sana bilan yozilgan harakat hech bir kunga
+  tushmaydi (oylik hisobotda o'z oyida turaveradi).
+- Summalar — o'nlik satr. Shaxsiy ma'lumot yo'q (yig'indi va sonlar). Kalit yo'q (`ANALYTICS_*` ga bog'liq emas).
 
 ### "Diqqat talab qiladi" manbalari
 
@@ -4840,6 +5013,36 @@ so'mga yaxlitlaydi va chegarani e'tiborsiz qoldiradi, shuning uchun `fixed`da ch
   | `gmv` | shu buyurtmalarning jami summasi (`orders.total_price`, chegirmadan keyin) |
 
   Statistika bir so'rovda, sahifadagi kodlar uchun, `(promo_code_id, user_id)` indeksi ustida hisoblanadi.
+
+  T4, 18-qadam (agent B6; egasining 9-javobi) — kod **nima olib keldi** (`stats` ichida, eski maydonlar o'zgarmagan):
+
+  | Maydon | Ma'nosi |
+  |---|---|
+  | `new_customers` | RIZQIM'dagi **birinchi yetkazilgan buyurtmasi** shu kod bilan berilgan mijozlar soni |
+  | `returned_30d` | ulardan o'sha birinchi buyurtmadan keyin 30 kun ichida (30 kun to'lmasdan) **kodsiz** yana yetkazilgan buyurtma berganlar |
+
+  Mijoz buyurtmasi — mijozlar hisobotidagidek (`StoreCustomerRollup::CHANNELS`): `telegram` va `mobile` kanali (kassa
+  buyurtmasida `user_id` — kassir; kassa va agregator buyurtmalari sanalmaydi), hozir `delivered`, o'chirilmagan;
+  birinchisi — istalgan restoranda `created_at` (keyin `id`) bo'yicha eng ertasi.
+
+  **"Buyurtmalarning hozirgi holati bo'yicha"** — bu sonlar o'tmishning yozuvi emas, har safar buyurtmalardan qayta
+  o'qiladi, shuning uchun **kamayishi ham mumkin**:
+  - birinchi buyurtma qaytarilsa, bekor qilinsa yoki o'chirilsa — mijoz kodning `new_customers` idan chiqadi va uning
+    **keyingi** yetkazilgan buyurtmasi "birinchi" bo'ladi: mijoz endi boshqa kod uchun "yangi" sanalishi (yoki hech
+    qaysi kod uchun sanalmasligi) mumkin. Har lahzada bir mijoz ko'pi bitta kod uchun "yangi";
+  - hali yo'ldagi birinchi buyurtma yetkazilmaguncha hech kimga sanalmaydi; oldin berilgan, lekin keyin yetkazilgan
+    buyurtma "birinchi" o'rnini egallaydi;
+  - `returned_30d` o'sha birinchi buyurtmadan o'lchanadi — u almashsa, bu son ham o'zgaradi;
+  - `uses` / `unique_customers` bilan qo'shilmaydi: ular hamma kanaldagi turgan buyurtmalarni sanaydi (yetkazilmaganini
+    ham), bu ikkisi — faqat mijoz o'zi bergan va yetkazilgan buyurtmalarni.
+
+  Buyurtmalardan jonli hisoblanadi (`ANALYTICS_*` kalitlariga bog'liq emas), kod bo'yicha 120 soniya keshlanadi
+  (`PromoCodes::EFFECT_TTL`; sahifadagi kodlar bitta kesh o'qishida). Hisoblash **mijoz bo'yicha**: kodning mijozlari
+  `(promo_code_id, user_id)` indeksidan, har birining birinchi yetkazilgan buyurtmasi `(user_id, created_at, id)`
+  indeksidan bitta qidiruv bilan (`LATERAL ... LIMIT 1`) — `orders` jadvali to'liq o'qilmaydi, narxi kodning mijozlari
+  soniga bog'liq (600 000 buyurtmali bazada: 60 000 buyurtmali kod ≈ 0,2 s, 180 000 buyurtmali kod ≈ 0,4 s; kichik kod
+  — millisekundlar). Bir vaqtda kelgan so'rovlar bitta hisobni kutadi (kesh qulfi, 5 s gacha), har biri o'zi
+  hisoblamaydi. Faqat sonlar. Chegirmani restoran ko'taradi (RIZQIM xarajati emas).
 - `GET /admin/marketing/promo-codes/{id}` — qator va `recent_orders` (oxirgi 10 buyurtma: `uuid`, `status`, `discount`, `total`).
 - `POST /admin/marketing/promo-codes` — maydonlar yuqoridagidek (`code`, `type`, `value` majburiy), `reason`. 201.
   Qiymat turiga mos kelmasa 422 `invalid_value`.
@@ -4906,6 +5109,79 @@ status_label, cost, notes, links {miniapp, bot, landing}, signups, created_at, u
 `.activated`, `.deactivated` (kod jurnalda `campaign` kaliti ostida). `campaigns.id` — 4 baytli butun son:
 `{id}` 2147483647 dan katta bo'lsa har bir yo'l oddiy 404 `not_found` qaytaradi (bazaga so'rov ketmaydi).
 
+<!-- T4, 17-qadam (agent B5) -->
+#### T4, 17-qadam: kampaniya, do'st taklifi va sayt hisobotlari (agent B5)
+
+Hammasi `marketing.view`, faqat o'qish. Davr — `from`, `to` (`YYYY-MM-DD`, Toshkent kuni, ikkalasi ham kiradi, ko'pi
+bilan 366 kun; ikkalasi majburiy, aks holda 422). Pul — o'nlik satr. `period`: `{from, to, days, timezone, basis}`.
+
+| Yo'l | Nima |
+| --- | --- |
+| `GET /admin/marketing/campaigns/report?from&to&store_id=&channel=` | hamma kampaniyalar bir qatordan: ko'pi bilan 500 ta, davrda eng ko'p ro'yxatdan o'tkazgani birinchi. `{period, collecting, computed_at, money_computed_at, rows[]}`; qator: `{id, code, name, channel, channel_label, store {id, name}\|null}` + JAMI |
+| `GET /admin/marketing/campaigns/{id}/report?from&to` | bitta kampaniya: `{campaign {id, code, name, channel, channel_label, cost}, period, collecting, computed_at, money_computed_at, window_days (30), totals: JAMI, series[]}`; kun: `{date, visits, landing_visits, signups, first_orders, orders, gmv, commission}`. 404 `not_found` |
+| `GET /admin/marketing/referrals?from&to` | "Do'st taklifi": `{period, referrers, referred_signups, referred_first_orders, first_orders_computed_at, referred_gmv, rewards {count, amount, platform_paid {count, amount}, legacy_store_paid {…}, clawed_back {…}}, top[]}`; `top`: `{user_id, name, phone, invited, rewarded, reward_amount}` (20 ta) |
+| `GET /admin/marketing/landing?from&to` | "Sayt": `{period, collecting, total, series[{date, visits}], by_path[], by_source[{utm_source, utm_medium, visits}], by_campaign[{utm_campaign, campaign {id, name}\|null, visits}], by_referrer[{host, visits}], by_lang[]}` (har bo'lim — eng katta 50 ta guruh) |
+| `GET /admin/exports/campaigns?from&to&store_id=&channel=` | o'sha hisobot `.xlsx` da (`export` + `marketing.view`; "Excel eksport" bo'limi) |
+
+JAMI: `{visits, landing_visits, signups, phone_verified, first_orders, orders, gmv_30d, gmv_all, commission_30d,
+commission_all, cost_per_first_order}`. Ikki xil raqam bor:
+
+- **davrda ro'yxatdan o'tgan mijozlar** (birinchi tegishi shu kampaniya; `user_attributions` dan jonli o'qiladi):
+  `signups`, `phone_verified` (hozir telefoni tasdiqlanganlari), ularning puli — `gmv_30d` / `commission_30d`
+  (ro'yxatdan o'tgandan keyingi 30 kun ichida berilgan yetkazilgan buyurtmalari) va `gmv_all` / `commission_all`
+  (muddatsiz). Pul tungi mijoz jamlanmasidan (`platform_customer_stats`, 13-qadam), shuning uchun bugungi buyurtmalar
+  puli ertaga ko'rinadi; `money_computed_at` — jamlanma oxirgi marta qachon ishlagani (`null` — hech qachon).
+  **Jamlanma o'chiq (`ANALYTICS_CUSTOMERS_ENABLED`) yoki hali bir marta ham ishlamagan bo'lsa, `gmv_30d`, `gmv_all`,
+  `commission_30d`, `commission_all` — `null`** (`"0.00"` emas: "hisoblanmagan" degani, ekranda chiziqcha; eksportda
+  bo'sh katak va "Ma'lumot" varag'ida izoh). Kunlik `gmv` / `commission` va hamma sonlar bunga bog'liq emas.
+  **Komissiya — ledgerdan**
+  (`OrderCommission`: `CommissionStats` qoidasi buyurtma bo'yicha — hamyon va qarz komissiyasi, eski "referral" izohli
+  qatorlar komissiya emas, qisman va to'liq qaytarish ayirilgan, qayta urinilgan hisob-kitob ikki marta yozilmaydi);
+- **davrda bo'lgan hodisalar** (`campaign_daily_stats`; bugungi kun har soatda qayta sanaladi, `computed_at`): `visits`
+  (kampaniya havolasi bilan ochilgan Mini App sessiyalari), `first_orders` (kampaniya mijozlarining platformadagi
+  birinchi yetkazilgan buyurtmasi), `orders` (ularning hamma yetkazilgan buyurtmalari), kunlik `gmv` va `commission`
+  (shu kunning buyurtmalari). `landing_visits` — saytdagi `utm_campaign` = kod bo'lgan sahifa ochilishlari.
+
+"Buyurtma" — mijozning o'zi bergan (kanal `telegram` yoki `mobile`), hozir `delivered`, o'chirilmagan buyurtma.
+`cost_per_first_order` = kampaniya xarajati / `first_orders` (xarajat yoki birinchi buyurtma bo'lmasa `null`); xarajat —
+jamoa yozgan eslatma, ledger puli emas. `collecting: false` (`ANALYTICS_ATTRIBUTION_ENABLED` / `ANALYTICS_ENABLED`
+o'chiq): shakl o'sha, ro'yxat bo'sh, raqamlar 0, statistikaga so'rov ketmaydi. Hech bir javobda mijoz yo'q (`user_id`,
+ism, telefon) — faqat sonlar va summalar.
+
+**Kunlik qatorlar qanday yangilanadi.** Bugungi kun — har soatda; oxirgi 35 kun — har kecha; **hamma kunlar** (kampaniya
+orqali birinchi ro'yxatdan o'tishdan boshlab) — har yakshanba 03:23 da. Sabab: 35 kundan kech qaytarilgan buyurtma
+mijozning "birinchi buyurtmasi"ni boshqa kunga ko'chiradi, buni faqat ikkala kunni qayta sanash to'g'rilaydi —
+yakshanbagacha `first_orders` bittaga ko'p ko'rinishi mumkin. `visits`: Mini App hodisalari taxminan 3 oy saqlanadi,
+undan eski kunlarning `visits` soni qayta sanalmaydi — saqlangan son turadi (hech qachon 0 ga tushmaydi).
+
+**Kampaniya va "Do'st taklifi" hisobotlari qo'shilmaydi.** Do'sti taklif qilgan mijoz kampaniya havolasini ham ochgan
+bo'lishi mumkin: u ikkala hisobotda ham bor. Ikki hisobot raqamlarini bir-biriga qo'shmang.
+
+**Do'st taklifi.** Kalitga bog'liq emas (hisoblar va ledgerdan). Sonlar davr bo'yicha **2 daqiqa** eslab qolinadi
+(ism va telefon keshga tushmaydi: `top` odamlari har so'rovda id bo'yicha o'qiladi, niqob va jurnal yozuvi —
+so'rovchiniki). `referred_signups` — davrda taklif bilan yaratilgan hisoblar, `referrers` — ularni taklif qilgan
+odamlar soni; **o'chirilgan hisob ikkala tomonda ham sanalmaydi** (o'chirilgan taklif qilingan hisob ham, o'chirilgan
+hisob taklif qilganlar ham — `top` bilan bir xil qoida, shuning uchun `top` yig'indisi jamidan oshmaydi).
+`referred_first_orders` — platformadagi **birinchi** yetkazilgan buyurtmasini davrda bergan taklif qilinganlar soni:
+mijoz jamlanmasi yoqiq va ishlagan bo'lsa `platform_customer_stats` dan (`first_order_at`), `first_orders_computed_at` —
+jamlanma qachon ishlagani (tunda ishlaydi: bugungi birinchi buyurtma ertaga sanaladi); `first_orders_computed_at: null`
+— jonli, buyurtmalardan sanalgan. `referred_gmv` — taklif qilinganlarning **davrda berilgan** yetkazilgan
+buyurtmalari summasi (jonli). `rewards` — davrda yozilgan bonus qatorlari, Moliya → Keshbek bilan **bir xil qatorlar** (bir oy uchun raqamlar
+teng): `platform_paid` (`referral_bonus`, RIZQIM to'lagan), `legacy_store_paid` (eski, restoran to'lagan),
+`clawed_back` (qaytarib olingan; alohida, ayirilmagan); `count` / `amount` = `platform_paid` + `legacy_store_paid`.
+`top` — davrda eng ko'p hisob taklif qilgan 20 kishi: `invited`, `rewarded` (davrdagi bonus qatorlaridan ularniki),
+`reward_amount` (yig'indisi, qaytarib olingani ayirilgan); o'chirilgan hisoblar chiqmaydi. Bonus qatori mijozning
+**hozirgi** taklif qiluvchisiga yoziladi (ikki hisob birlashtirilganda do'stlar hisob bilan ko'chadi — qatorlari ham).
+`phone` — `AdminPii` orqali: `pii.view` bo'lmasa niqoblangan, bo'lsa to'liq va ko'rsatilgani jurnalga yoziladi
+(`admin.pii.revealed`, `revealed[].type = "user"`, `id` — o'sha foydalanuvchi).
+
+**Sayt.** `landing_daily_visits` hisoblagichidan (cookie, identifikator, manzil saqlanmaydi: bu sahifa ochilishi, odam
+emas; `period.basis` = `received_at`). `other` — hisoblagichning kunlik chegaradan oshgan qiymatlar uchun o'z guruhi;
+u hech qachon kampaniya emas (`by_campaign[].campaign` doim `null`), va `other` kodli kampaniya yaratib bo'lmaydi
+(`POST /admin/marketing/campaigns`: 422 `code_reserved`).
+`collecting` — hisoblagich hozir yoqiqmi (`ANALYTICS_LANDING_ENABLED`); avval sanalgani baribir ko'rinadi.
+<!-- /T4, 17-qadam -->
+
 **Havolalar** (`links`): `miniapp` — `https://t.me/<bot>[/<qisqa nom>]?startapp=c_<kod>` (qisqa nom —
 `TELEGRAM_MINIAPP_SHORT_NAME`; bo'sh bo'lsa botning Main Mini App'i BotFather'da o'rnatilgan bo'lishi kerak:
 OPERATIONS.md 38-bo'lim); `bot` — `https://t.me/<bot>?start=c_<kod>` (har doim ishlaydi); `landing` —
@@ -4958,6 +5234,7 @@ Kod: `Management/OwnerMarketingController`, `app/Services/Store/StoreCampaigns.p
 | `POST /owner/marketing/campaigns` | `settings.manage` | `name`, `channel` (`store_qr`, `instagram`, `flyer`, `influencer`, `other`), `ends_at?`. Kodni server yaratadi. 422 `campaign_limit` — 20 ta yoqiq kampaniya bor; 422 `campaign_total_limit` — restoranda jami 200 ta kampaniya bor (kampaniya o'chirilmaydi: mavjudidan foydalaniladi) |
 | `PATCH /owner/marketing/campaigns/{id}` | `settings.manage` | `name`, `ends_at`. Tugagan kampaniyani qayta jonlantiradigan `ends_at` (kelajak yoki `null`) yangi kampaniya kabi sanaladi: 20 ta boshqa yoqiq kampaniya bo'lsa 422 `campaign_limit` |
 | `POST /owner/marketing/campaigns/{id}/deactivate` | `settings.manage` | o'chirib qo'yadi (o'chirilmaydi) |
+| `GET /owner/marketing/campaigns/{id}/report?from&to` (T4, 17-qadam, agent B5) | `reports.view` | bitta kampaniya kunma-kun: `{campaign {id, code, name}, period, collecting, totals {visits, signups, customers_ordered, orders, revenue}, series[{date, visits, signups, orders, revenue}]}`. Davr restoran kalendarida (`period.timezone`), ko'pi bilan 366 kun. `visits` — havola bilan ochilgan Mini App sessiyalari, **restoran vaqt mintaqasidan qat'i nazar Toshkent (Asia/Tashkent) kuni bo'yicha** sanaladi va har soatda yangilanadi: boshqa mintaqadagi restoran uchun kunning `visits` soni — o'sha sanali Toshkent kuniniki (`signups`, `orders`, `revenue` esa restoran kalendari bo'yicha); `signups` — shu kuni yaratilgan hisoblar; `orders`, `revenue`, `customers_ordered` — **faqat shu restoranning** davrda berilgan yetkazilgan buyurtmalari (mijoz o'zi bergan: `telegram`, `mobile`). Komissiya, kampaniya xarajati va boshqa restoranlar hech qachon yo'q (egasining 7-javobi). Filialga biriktirilgan xodim: 403 `store_wide_report`; **terminaldagi xodim PIN sessiyasi: 403 `staff_session_not_allowed`** (pul ko'rinishi, `/owner/reports/day` kabi; ro'yxat yo'llari o'zgarmagan); boshqa restoran kampaniyasi: 404; `collecting: false` — hammasi 0 |
 
 `counts` / `totals`: `{signups, customers_ordered, orders, revenue}`. `signups` — birinchi tegishi shu restoran havolasi
 yoki kampaniyasi bo'lgan yangi hisoblar; `customers_ordered`, `orders`, `revenue` — **faqat shu restoranning yetkazilgan
@@ -4966,6 +5243,15 @@ buyurtmalari** (o'sha mijozlarning boshqa restoranlardagi buyurtmalari hech qach
 o'z holicha ko'rsatiladi (egasi qarori Q9: restoran bu buyurtmalarni baribir ko'radi). `s_<uuid>` havolasi mijozni
 Mini App'da shu restoran sahifasiga olib boradi (kirish javobidagi `data.start.store_uuid`); eski `store_<uuid>` —
 restoran guruhini bog'lash havolasi, o'zgarmagan.
+
+<!-- T4, 17-qadam (agent B5) -->
+**T4, 17-qadamdan boshlab (xulq o'zgardi):** `GET /owner/marketing/link` va `GET /owner/marketing/campaigns` dagi
+`customers_ordered`, `orders`, `revenue` faqat **mijozning o'zi bergan** buyurtmalarni sanaydi (kanal `telegram` yoki
+`mobile`). Kassada ochilgan buyurtmalar (`pos_hall`, `pos_takeaway`) va agregator buyurtmalari endi kirmaydi: ularda
+`orders.user_id` — buyurtmani ochgan kassir yoki ofitsiant, mijoz emas; avval xodimning o'z hisobi havola orqali
+yaratilgan bo'lsa, u ochgan hamma kassa cheklari havola "olib kelgan" savdo bo'lib ko'rinardi. Shu sababli T3 dagi
+raqamlar kamayishi mumkin; kampaniya hisoboti (`/report`) ham shu qoidada.
+<!-- /T4, 17-qadam -->
 
 ### Migratsiya va testlar (P4-31)
 
@@ -5114,6 +5400,8 @@ kasrli satr (`"4.2"`).
 | Endpoint | Ruxsat |
 |---|---|
 | `GET /admin/metrics`, `GET /admin/metrics/funnel` | `finance.view` **yoki** `stores.view` (faqat o'qish) |
+| `GET /admin/metrics/mini-app-funnel` (T4, 16-qadam) | `finance.view` **yoki** `stores.view` (faqat o'qish) |
+| `GET /admin/metrics/customers`, `GET /admin/metrics/cohorts` (T4, 15-qadam) | `finance.view` **yoki** `stores.view` (faqat o'qish) |
 | `GET /admin/exports/*` | `export` **va** ro'yxatning o'z ko'rish ruxsati (pastdagi jadval) |
 
 ### Ta'riflar (oddiy so'zlar bilan)
@@ -5162,6 +5450,59 @@ bir xodim uchun daqiqasiga ko'pi bilan bir marta, undan tez-tez so'ralsa keshdag
 `applications`, `active`, `rejected`, `open`, `conversion`, `median_days_to_active` va `stages[]` (`stage`, `label`, `reached`, `share`,
 `median_days`, `samples`).
 
+### `GET /admin/metrics/mini-app-funnel?from&to&platform=&campaign_id=` (T4, 16-qadam)
+
+Mini App voronkasi (`/admin/metrics/funnel` — arizalar voronkasi, u o'zgarmagan). `from`..`to` — Toshkent kunlari, ko'pi bilan
+93 kun; sessiya hodisasi **qabul qilingan** kunda sanaladi (`period.basis: "received_at"`; yarim tundan o'tgan sessiya ikkala
+kunda bor). `platform`: 1 iOS, 2 Android, 3 Telegram Desktop, 4 macOS, 5 Web, 6 Web A; `campaign_id`: kampaniya (0 —
+kampaniyasiz kelganlar). Javob: `period`, `collecting`, `data_since` (jamlanmaning birinchi kuni), `computed_at` (bugungi
+qator soatiga 4 marta yangilanadi; ikki kundan eski kun yakuniy, qayta hisoblanmaydi), `users_daily_sum` (kunlarning
+alohida mijozlari yig'indisi — davrning alohida mijozlari emas), `orders_without_session` (hodisasi kelmagan Mini App va
+mobil ilova mijoz buyurtmalari — kanal `telegram` / `mobile`, xodim hisoblarisiz; filtr toraytirmaydi), `steps[]` (`app_open` →
+`store_view` → `add_to_cart` → `checkout_start` → `order_placed` → `confirmed` → `delivered`; `sessions`, `of_previous`,
+`of_first`; qadamlar jamlanuvchi — keyingi qadam oldingilarini bildiradi, hech biri oldingisidan katta emas; `confirmed`:
+onlayn to'lovda — to'langan, boshqa usulda — restoran qabul qilgan), `series[]` (`date`, `sessions`, `order_sessions`, `delivered_sessions`; kun yo'q bo'lsa nol),
+`by_platform[]` (`platform`, `label`, `sessions`, `order_sessions`; `campaign_id` ga ergashadi; Telegram nomini bermagan
+klient faqat jamida). "Hamma platforma" va "hamma kampaniya" — ishning o'zi yozgan alohida qator (`platform` 0,
+`campaign_id` −1): o'quvchi qatorlarni platforma yoki kampaniya bo'yicha qo'shmaydi. Restoranlardagi `min_group` cheklovi
+bu yerda yo'q (faqat sonlar, shaxs yo'q). `collecting: false` — hammasi nol.
+
+<!-- T4, 15-qadam (agent B3) -->
+### `GET /admin/metrics/customers?months=12` (T4, 15-qadam)
+
+"Mijozlar" tabi: RIZQIM mijozlari oylar bo'yicha, tungi mijoz jamlanmasidan (`platform_cohort_stats`, `platform_customer_stats`;
+`computed_at`). **Faqat sonlar va yig'indilar**: hech bir endpoint mijoz qatorini yoki `user_id` ni qaytarmaydi, so'rov
+buyurtmalarni skanerlamaydi. `months` 3…24 (standart 12; oxirgisi — davom etayotgan oy). Oy — Toshkent oyi.
+
+- `months[]`: `month` (`YYYY-MM`), `new` (birinchi yetkazilgan buyurtmasi shu oyda), `returning` (shu oyda buyurtma berdi, birinchisi
+  oldin), `active` = ikkalasi, `repeat_rate` (`returning ÷ active`, foiz), `returned_30d` (oyning yangi mijozlaridan birinchi
+  buyurtmadan keyin **30 kundan kamda** yana buyurtma berganlar ulushi; oy oxiri + 30 kun o'tmaguncha `null`), `orders`, `frequency`
+  (`orders ÷ active`), `gmv`.
+- `totals`: `customers` (hisobdagi barcha mijoz), `repeat_customers` (ikki va undan ko'p buyurtma), `gmv`, `commission` (RIZQIM
+  komissiyasi), `ltv_gmv` / `ltv_commission` (o'rtacha mijozniki; mijoz yo'q bo'lsa `null`).
+- `histogram[]` (`bucket`: `1`, `2`, `3-4`, `5-9`, `10+` — yetkazilgan buyurtmalar soni), `stores_per_customer[]` (`1`, `2`, `3+`),
+  `first_channel[]` (`channel`, `label`, `customers`; ko'p mijozdan kamga), `acquisition[]` (`kind`: `organic`, `referral`,
+  `campaign`, `store_link`; `customers`, `gmv`; to'rttasi ham doim bor).
+- `collecting: false` (`analytics.customers.enabled` o'chiq) — o'sha shakl, hammasi nol, so'rov jamlanmani o'qimaydi.
+
+### `GET /admin/metrics/cohorts?months=12&segment=all&campaign_id=` (T4, 15-qadam)
+
+Kogorta jadvali: mijozlar birinchi yetkazilgan buyurtmasining Toshkent oyi bo'yicha guruhlanadi, so'nggi `months` kogorta
+(3…24). `segment`: `all` (standart), `organic`, `referral`, `store_link`, `campaign` (bunda `campaign_id` majburiy, javobdagi
+`campaign` = `{id, name}`; boshqa segmentda `null`). Dizaynning `CohortSegmentKind` ro'yxatiga `store_link` ham kiritilgan
+(jamlanma shu segmentni yozadi). `cohorts[]` (eskisi birinchi; segmentda mijozi yo'q oylar tushirib qoldiriladi): `cohort`
+(`YYYY-MM`), `customers` (kogorta hajmi), va uzunligi `months` bo'lgan ro'yxatlar — indeks k = k oydan keyin: `retention[k]`
+(kogortaning k-oyda buyurtma berganlar ulushi, foiz; 0-oy `"100.0"`), `ltv_gmv[k]`, `ltv_commission[k]` (kogortaning k-oygacha
+yig'ilgan GMV / komissiyasi ÷ hajmi). Hali boshlanmagan oy — `null`. `collecting: false` — `cohorts: []`.
+
+`GET /admin/exports/cohorts?months&segment&campaign_id` — o'sha jadval `.xlsx` da (varaq "Kogorta": kogorta oyi, oy raqami,
+mijozlar, buyurtmalar, GMV, qaytish %, komissiya; har bir kogorta × oy bitta qator). Shaxsiy ma'lumot yo'q; `export` va
+`finance.view` yoki `stores.view` kerak; jurnalga `admin.exports.cohorts` yoziladi. Qaytish % = oy raqami 0 dagi mijozlar
+soniga nisbatan (0-oy katagi yo'q kogorta tushirib qoldiriladi); `segment=campaign` bo'lsa ma'lumot varag'ida kampaniya nomi
+ham bor; `campaign_id` 2147483647 dan oshsa — 422. `GET /admin/metrics/customers` javobi 120 soniya keshlanadi;
+`computed_at` — kogorta jamlanmasining (`platform_cohort_stats`) oxirgi hisoblangan vaqti.
+<!-- /T4, 15-qadam -->
+
 ### Excel eksport (`GET /admin/exports/...`)
 
 Har bir endpoint ro'yxatning **o'sha filtrlarini** oladi (sahifalashsiz) va `.xlsx` fayl qaytaradi (`Content-Disposition`:
@@ -5178,6 +5519,8 @@ Har bir endpoint ro'yxatning **o'sha filtrlarini** oladi (sahifalashsiz) va `.xl
 | `/exports/pos/invoices` | `status`, `store_id`, `period`, `dunning`, `q` | `subscriptions.manage` yoki `finance.view` |
 | `/exports/pos/devices` | `state`, `type`, `terminal`, `store_id`, `outdated`, `q` | `devices.view` |
 | `/exports/audit-logs` | `actor_id`, `action`, `store_id`, `subject_type`, `subject_id`, `from`, `to`, `q` | `audit.view` |
+| `/exports/cohorts` (T4, 15-qadam) | `months`, `segment`, `campaign_id` (kogorta ekranining filtrlari) | `finance.view` yoki `stores.view` |
+| `/exports/campaigns` (T4, 17-qadam) | `from`, `to` (majburiy, ko'pi bilan 366 kun), `store_id`, `channel` — kampaniyalar hisobotining filtrlari; varaq "Kampaniyalar": har kampaniya bir qator (yangisi birinchi), hisobotning JAMI ustunlari. Mijoz jamlanmasi o'chiq yoki ishlamagan bo'lsa GMV / komissiya (30 kun, hammasi) kataklari bo'sh va "Ma'lumot" varag'ida `pul` izohi bor. Jurnal yozuvidagi `filters`: `from`, `to` (`YYYY-MM-DD`, o'z holicha — sana telefon kabi niqoblanmaydi; bu hamma eksportlarga tegishli), `timezone`. Shaxsiy ma'lumot yo'q | `marketing.view` |
 
 (Oylik daromad hisoboti eksporti avvalgidek: `GET /admin/finance/reports/monthly/export`.)
 

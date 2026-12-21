@@ -10,16 +10,18 @@ use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\XLSX\Writer;
 
 /**
- * The keshbek report (KeshbekLiabilityReport) as an Excel workbook, one sheet "Keshbek": the month's movements, the
- * reconciliation and the balances now. Amounts are numbers (so'm, two decimals); texts are string cells, as in
+ * The keshbek report (KeshbekLiabilityReport) as an Excel workbook: sheet "Keshbek" — the month's movements, the
+ * reconciliation and the balances now —, and sheet "Kunlik" — the month's days of the daily series
+ * (KeshbekDailySeries), one row per stored day (at most 31). Amounts are numbers (so'm, two decimals); texts are string cells, as in
  * MonthlyRevenueExport (no text is ever written as a formula).
  */
 class KeshbekLiabilityExport
 {
     /**
      * @param  array<string, mixed>  $report  KeshbekLiabilityReport::build()
+     * @param  array<string, mixed>|null  $daily  KeshbekDailySeries::read() of the month: sheet "Kunlik" (T4 step 18)
      */
-    public function write(array $report, string $path): void
+    public function write(array $report, string $path, ?array $daily = null): void
     {
         $bold = (new Style())->setFontBold();
         $number = fn (Money $amount) => $amount->toFloat();
@@ -41,6 +43,10 @@ class KeshbekLiabilityExport
         $writer->addRow($line('Qaytarishlarda balansga qaytgan', $report['returned']));
         // Owner decision A: off one account, onto another (net 0): not part of the month's movement
         $writer->addRow($line("Taklif hisobidan ko'chirilgan (jamiga ta'sir qilmaydi)", $report['transferred']));
+        // T4 step 18: real money credited to stores for keshbek orders; information, not a balance movement
+        // Gross: commission and refunds not taken off; wallet credit + debt payoff. Review K3: what refunds took back, beside it
+        $writer->addRow($line("Restoranlarga to'langan (keshbek buyurtmalari, yalpi; harakatga kirmaydi)", $report['paid_to_stores']));
+        $writer->addRow($line('Shundan qaytarib olingan (qaytarilgan buyurtmalar)', $report['reversed']));
         $writer->addRow(self::row([]));
 
         $writer->addRow(self::row(['Solishtirish', "So'm"], $bold));
@@ -59,6 +65,18 @@ class KeshbekLiabilityExport
         $writer->addRow(self::row(["Mijozlar qo'lidagi keshbek (majburiyat)", $number($outstanding['positive']), (int) $outstanding['holders']]));
         $writer->addRow(self::row(['Manfiy balanslar (qarz)', $number($outstanding['negative']), (int) $outstanding['debtors']]));
         $writer->addRow(self::row(['Jami', $number($outstanding['net'])]));
+
+        if ($daily !== null) {
+            $sheet = $writer->addNewSheetAndMakeItCurrent();
+            $sheet->setName('Kunlik');
+            $writer->addRow(self::row(['Kun', 'Balanslar jami (kun oxiri)', 'Balansi bor mijozlar', 'Berilgan', 'Qaytarib olingan', "Eski bonuslar (ovqatxona to'lagan)", 'Ishlatilgan', 'Balansga qaytgan', 'Tushuntirilmagan farq', 'Hisoblab chiqilgan'], $bold));
+            foreach ($daily['days'] as $day) {
+                $writer->addRow(self::row([
+                    $day['date'], $number($day['liability']), $day['holders'], $number($day['issued']), $number($day['clawed_back']), $number($day['legacy_store_paid']),
+                    $number($day['redeemed']), $number($day['returned']), $day['unexplained'] === null ? null : $number($day['unexplained']), $day['backfilled'] ? 'ha' : "yo'q",
+                ]));
+            }
+        }
 
         $writer->close();
     }

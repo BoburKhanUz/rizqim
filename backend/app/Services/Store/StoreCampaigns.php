@@ -3,16 +3,20 @@
 namespace App\Services\Store;
 
 use App\Domain\Analytics\Attribution\AttributionRecorder;
+use App\Domain\Analytics\Customers\StoreCustomerRollup;
 use App\Enums\CampaignChannel;
 use App\Enums\OrderStatus;
 use App\Models\Campaign;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\Admin\Marketing\CampaignLinks;
+use App\Services\Admin\Marketing\CampaignReports;
 use App\Services\Admin\Marketing\Campaigns;
 use App\Services\Admin\Marketing\MarketingException;
 use App\Services\Admin\Marketing\MarketingTime;
 use App\Support\Money;
+use App\Support\StoreTimezone;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -24,8 +28,9 @@ use Illuminate\Support\Facades\DB;
  *
  * What a store sees is counts only, and only of its own business:
  * - `signups`: customer accounts whose first touch was this store's link or campaign;
- * - `customers_ordered`, `orders`, `revenue`: THIS store's delivered orders placed by those customers (their orders
- *   at other stores are never counted or shown). `revenue` is the orders' totals, a decimal string.
+ * - `customers_ordered`, `orders`, `revenue`: THIS store's delivered orders placed by those customers themselves
+ *   (the Mini App and the mobile app: StoreCustomerRollup::CHANNELS; an order a till user opened is not a customer's)
+ *   — their orders at other stores are never counted or shown. `revenue` is the orders' totals, a decimal string.
  * No user id, name, phone or Telegram id leaves this class. A small count is shown as it is: it comes from the
  * store's own orders, which it already sees one by one (owner decision Q9).
  *
@@ -33,7 +38,10 @@ use Illuminate\Support\Facades\DB;
  * the store's advisory lock both when one is created and when a change brings an ended one back (a new or removed
  * `ends_at`), so the limit cannot be passed by reviving. Campaigns are never deleted, so a store also has at most
  * MAX_TOTAL of them in all (422 `campaign_total_limit`). Codes are made by the server (Campaigns::generateCode:
- * `r<store id base 36>_<5 random>`). The report by day, commission and cost (campaign_daily_stats) is step 17.
+ * `r<store id base 36>_<5 random>`).
+ *
+ * T4 step 17: report() is one campaign by day — the same counts for a period, plus the link's visits. RIZQIM's
+ * commission, the campaign's cost and anything of another store are not in it (owner decision Q7).
  */
 final class StoreCampaigns
 {
@@ -44,6 +52,12 @@ final class StoreCampaigns
     public const COUNTS = 'array{signups: int, customers_ordered: int, orders: int, revenue: string}';
 
     public const ROW = 'array{id: int, code: string, name: string, channel: CampaignChannel, channel_label: string, starts_at: string|null, ends_at: string|null, is_active: bool, status: string, status_label: string, links: array{miniapp: string|null, bot: string|null}, counts: ' . self::COUNTS . ', created_at: string|null}';
+
+    public const REPORT_MAX_DAYS = 366;
+
+    public const REPORT = 'array{campaign: array{id: int, code: string, name: string}, period: ' . CampaignReports::PERIOD . ', collecting: bool, '
+        . 'totals: array{visits: int, signups: int, customers_ordered: int, orders: int, revenue: string}, '
+        . 'series: list<array{date: string, visits: int, signups: int, orders: int, revenue: string}>}';
 
     public function __construct(
         private readonly Campaigns $campaigns,
@@ -271,13 +285,99 @@ final class StoreCampaigns
         return $out;
     }
 
-    /** This store's delivered, not deleted orders joined to their customer's first touch */
+    /**
+     * T4 step 17: one campaign of the store by day, for the days `from`..`to` of the store's own calendar.
+     *
+     * - `signups`: accounts whose first touch was this campaign, by the day they were created;
+     * - `orders`, `revenue`, `customers_ordered`: THIS store's delivered orders placed in the period by the campaign's
+     *   customers (whenever they signed up), by the day the order was placed; `customers_ordered` is how many
+     *   different customers placed them;
+     * - `visits`: Mini App sessions opened by the campaign's link (campaign_daily_stats, counted by Asia/Tashkent
+     *   days and refreshed hourly), read only for a campaign whose `store_id` is this store.
+     * Totals are the sums of the days. Counts only: no customer is named, nothing of another store is read.
+     *
+     * $campaign must be this store's (find()); every read names the store again all the same. Off (attribution
+     * switched off): zeros and `collecting: false`, no query.
+     *
+     * @return array<string, mixed> self::REPORT
+     */
+    public function report(Store $store, Campaign $campaign, string $from, string $to): array
+    {
+        $storeId = (int) $store->id;
+        $campaignId = (int) $campaign->id;
+        $timezone = StoreTimezone::of($store);
+        $period = CampaignReports::period($from, $to, $timezone);
+        $collecting = AttributionRecorder::enabled() && (int) $campaign->store_id === $storeId;
+
+        $signups = [];
+        $orders = [];
+        $visits = [];
+        $customers = 0;
+        if ($collecting) {
+            [$start, $end] = CampaignReports::bounds($from, $to, $timezone);
+            // Timestamps are stored in UTC; the day is the store's own (a validated zone name, bound all the same)
+            $day = fn (string $column): string => "(({$column} AT TIME ZONE 'UTC') AT TIME ZONE ?)::date";
+            $mine = fn ($query) => $query->where('user_attributions.store_id', $storeId)->where('user_attributions.campaign_id', $campaignId);
+
+            $signups = DB::table('user_attributions')->where($mine)
+                ->where('user_attributions.created_at', '>=', $start)->where('user_attributions.created_at', '<', $end)
+                ->groupByRaw('1')->selectRaw($day('user_attributions.created_at') . ' AS day, count(*) AS signups', [$timezone])
+                ->pluck('signups', 'day')->all();
+
+            $placed = fn () => $this->orders($storeId)->where($mine)->where('orders.created_at', '>=', $start)->where('orders.created_at', '<', $end);
+            $orders = $placed()->groupByRaw('1')
+                ->selectRaw($day('orders.created_at') . ' AS day, count(*) AS orders, coalesce(sum(orders.total_price), 0) AS revenue', [$timezone])
+                ->get()->keyBy('day')->all();
+            $customers = (int) $placed()->distinct()->count('orders.user_id');
+
+            $visits = DB::table('campaign_daily_stats')
+                ->join('campaigns', 'campaigns.id', '=', 'campaign_daily_stats.campaign_id')
+                ->where('campaigns.store_id', $storeId)->where('campaigns.id', $campaignId)
+                ->whereBetween('campaign_daily_stats.date', [$from, $to])
+                ->pluck('campaign_daily_stats.visits', 'campaign_daily_stats.date')->all();
+        }
+
+        $series = [];
+        $totals = ['visits' => 0, 'signups' => 0, 'customers_ordered' => $customers, 'orders' => 0];
+        $revenue = Money::zero();
+        $first = CarbonImmutable::createFromFormat('!Y-m-d', $from, 'UTC');
+        for ($i = 0; $i < $period['days']; $i++) {
+            $date = $first->addDays($i)->toDateString();
+            $row = [
+                'date' => $date,
+                'visits' => (int) ($visits[$date] ?? 0),
+                'signups' => (int) ($signups[$date] ?? 0),
+                'orders' => (int) ($orders[$date]->orders ?? 0),
+                'revenue' => Money::of((string) ($orders[$date]->revenue ?? '0'))->toString(),
+            ];
+            $series[] = $row;
+            $totals['visits'] += $row['visits'];
+            $totals['signups'] += $row['signups'];
+            $totals['orders'] += $row['orders'];
+            $revenue = $revenue->plus($row['revenue']);
+        }
+
+        return [
+            'campaign' => ['id' => $campaignId, 'code' => (string) $campaign->code, 'name' => (string) $campaign->name],
+            'period' => $period,
+            'collecting' => AttributionRecorder::enabled(),
+            'totals' => $totals + ['revenue' => $revenue->toString()],
+            'series' => $series,
+        ];
+    }
+
+    /**
+     * This store's delivered, not deleted customer orders joined to their customer's first touch. Only the orders a
+     * customer placed themselves (StoreCustomerRollup::CHANNELS): on a till order `user_id` is the cashier or waiter
+     * who opened it, never the customer.
+     */
     private function orders(int $storeId): \Illuminate\Database\Query\Builder
     {
         return DB::table('orders')
             ->join('user_attributions', 'user_attributions.user_id', '=', 'orders.user_id')
             ->where('orders.store_id', $storeId)
             ->where('orders.status', OrderStatus::DELIVERED->value)
+            ->whereIn('orders.channel', StoreCustomerRollup::CHANNELS)
             ->whereNull('orders.deleted_at');
     }
 

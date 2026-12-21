@@ -10,10 +10,14 @@ import 'package:retrofit/retrofit.dart';
 
 import '../models/get_v1_owner_reports_branches_response.dart';
 import '../models/get_v1_owner_reports_cancellations_response.dart';
+import '../models/get_v1_owner_reports_cohorts_response.dart';
+import '../models/get_v1_owner_reports_customers_response.dart';
 import '../models/get_v1_owner_reports_daily_settings_response.dart';
 import '../models/get_v1_owner_reports_day_response.dart';
+import '../models/get_v1_owner_reports_funnel_response.dart';
 import '../models/get_v1_owner_reports_hourly_response.dart';
 import '../models/get_v1_owner_reports_kitchen_times_response.dart';
+import '../models/get_v1_owner_reports_menu_conversion_response.dart';
 import '../models/get_v1_owner_reports_quality_response.dart';
 import '../models/get_v1_owner_reports_sales_response.dart';
 import '../models/get_v1_owner_reports_top_products_response.dart';
@@ -92,6 +96,66 @@ abstract class OwnerReportsApi {
     @Query('branch_id') int? branchId,
   });
 
+  /// Cohorts.
+  ///
+  /// Customers by the month of their first delivered order at the store (the store's time zone): one row per month,.
+  /// the last `months` (6–24, default 12) ending with the current one, oldest first. Every list is `months` long.
+  /// and its index is the number of months since the cohort's own (0): `retention` (the cohort's customers who.
+  /// ordered that month, in percent with one decimal), `orders`, `revenue`, and `ltv` (revenue so far per customer.
+  /// of the cohort). A month that has not started is null; a month with no new customer has `customers` 0 and no.
+  /// share. Counts and sums only. From the nightly count (`computed_at`). Store-wide. An empty `months` is the.
+  /// default. Not for a staff PIN session on a terminal (403 `staff_session_not_allowed`).
+  ///
+  /// [months] - 6–24, standart 12.
+  @GET('/v1/owner/reports/cohorts')
+  Future<GetV1OwnerReportsCohortsResponse> customerReportCohorts({
+    @Query('months') int? months,
+  });
+
+  /// Customers of a period.
+  ///
+  /// New and returning customers among the period's delivered orders (`from`..`to`, YYYY-MM-DD, both included, at.
+  /// most 366 days of the store's time zone; an order counts on the day it was placed, `period.basis` is.
+  /// `created_at`). A customer is counted for the orders they placed themselves, in Telegram or the mobile app; the.
+  /// till's and the aggregators' delivered orders have no customer and are the `anonymous` block, so.
+  /// `summary.revenue` + `anonymous.revenue` is the revenue of GET /owner/reports/sales for the same query.
+  ///
+  /// `summary`: `new` (the first delivered order at the store is in the period), `returning` (it was before it),.
+  /// `active` = both, `repeat_rate` = returning ÷ active in percent with one decimal, `frequency` = delivered orders.
+  /// per active customer (two decimals); both null without a customer. `new_revenue` + `returning_revenue` =.
+  /// `revenue`. `partially_refunded`: approved partial refunds of customer orders (not of the till's or the.
+  /// aggregators') decided in the period (never taken off the revenue).
+  /// `months`: the period's days of each calendar month; `returned_30d` is the share of the month's new customers who.
+  /// ordered again less than 30 days after their first order, null (`complete` false) until 30 days after the.
+  /// month's end. `histogram`: customers by the number of orders they placed in the period.
+  ///
+  /// `top`: the store's 20 regulars of ALL TIME (at least 2 delivered orders, most orders first): a short name.
+  /// ("Aziz R."), a masked phone, their orders and revenue, the day of the last order and `key`, an opaque code of.
+  /// the customer ("c" and 11 hex digits) that is the same in every answer of this store and means nothing.
+  /// elsewhere. The store's own staff, the RIZQIM team and deleted accounts are left out. Null when one branch is.
+  /// asked for (the list is the whole store's).
+  ///
+  /// `branch_id` narrows the period's figures to a branch; new and returning stay about the store (the first order.
+  /// at any branch). A caller bound to one branch always gets their branch, and `new`, `returning`, `repeat_rate`,.
+  /// `new_revenue`, `returning_revenue` and the months' `new`, `returning`, `returned_30d` are null for them: those.
+  /// are figures about the whole store. First orders come from the nightly count (`computed_at`); a customer who.
+  /// ordered since counts by their orders of the period. While `computed_at` is null (the first count has not run).
+  /// the same fields are null with `collecting` true: not counted yet. `collecting` false: the customer statistics.
+  /// are switched off platform-wide and everything is zero. Kept for two minutes (so a figure may be up to two.
+  /// minutes old). Not for a staff PIN session on a terminal (403 `staff_session_not_allowed`).
+  ///
+  /// [from] - Birinchi kun (YYYY-MM-DD).
+  ///
+  /// [to] - Oxirgi kun (YYYY-MM-DD), ko'pi bilan 366 kun.
+  ///
+  /// [branchId] - Filial (filialga bog'langan menejer uchun doim o'ziniki).
+  @GET('/v1/owner/reports/customers')
+  Future<GetV1OwnerReportsCustomersResponse> customerReportCustomers({
+    @Query('from') String? from,
+    @Query('to') String? to,
+    @Query('branch_id') int? branchId,
+  });
+
   /// Nightly Telegram report settings.
   ///
   /// The store's settings (the defaults while nothing was saved: on, 23:30, `owners`). `recipients`: `owners` — each.
@@ -151,12 +215,21 @@ abstract class OwnerReportsApi {
   /// `report`: `orders` (one row per order, at most 93 days and 50 000 orders), `sales` (the `group_by` series and a.
   /// total row, at most 366 days) or `products` (the top 50, `sort` as in top-products), and the analytics tables.
   /// `weekdays`, `heatmap`, `hours` (orders by the hour placed, `created_at` basis), `branches` (`compare` as in the branches report), `cancellations` and `quality` (at most.
-  /// 366 days). `format` is `csv` (default) or `xlsx`: the analytics tables are also available as an Excel workbook.
+  /// 366 days). `funnel` and `menu_conversion` (the Mini App funnel and menu conversion: whole finished weeks, only weeks with enough.
+  /// visitors, store-wide; 403 `store_wide_report` for a caller bound to one branch; csv or xlsx). `customers` (the.
+  /// customer report: summary, months, orders per customer and the regulars as a code, a short name, orders, revenue.
+  /// and the last order, never a phone; a branch-bound caller gets their branch, no regulars and no new/returning.
+  /// figures) and `cohorts` (the cohort table: `months` 6–24 instead of `from`/`to`; store-wide, 403.
+  /// `store_wide_report`); csv or xlsx, not for a staff PIN session on a terminal (403 `staff_session_not_allowed`),.
+  /// each download recorded in the audit log once the file is built (`reports.customers_exported`, with the branch).
+  /// The `customers` file is the only one with customer data: the regulars' short names ("Aziz R."), no phone. `format` is `csv` (default) or `xlsx`: the analytics tables are also available as an Excel workbook.
   /// (a sheet per table, a title row with the period, time zone and basis first); `orders`, `sales` and `products` are CSV only. Streamed as `text/csv; charset=UTF-8` with a.
-  /// BOM; money in UZS with two decimals; times in the store's timezone. No customer data in any file.
+  /// BOM; money in UZS with two decimals; times in the store's timezone. No customer data in any other file.
   /// Too many orders for one file: 422, pick a shorter period. Rate limited (`report-csv`).
   ///
-  /// [report] - orders | sales | products | weekdays | heatmap | hours | branches | cancellations | quality.
+  /// [report] - orders | sales | products | weekdays | heatmap | hours | branches | cancellations | quality | funnel | menu_conversion | customers | cohorts.
+  ///
+  /// [months] - cohorts uchun: 6–24 (standart 12); from/to o'rniga.
   ///
   /// [format] - csv | xlsx (standart csv); xlsx faqat tahlil jadvallari uchun.
   ///
@@ -175,6 +248,7 @@ abstract class OwnerReportsApi {
   @DioResponseType(ResponseType.stream)
   Stream<String> reportExport({
     @Query('report') String? report,
+    @Query('months') int? months,
     @Query('format') String? format,
     @Query('compare') String? compare,
     @Query('from') String? from,
@@ -182,6 +256,37 @@ abstract class OwnerReportsApi {
     @Query('branch_id') int? branchId,
     @Query('group_by') String? groupBy,
     @Query('sort') String? sort,
+  });
+
+  /// Mini App funnel of the store.
+  ///
+  /// How many Mini App sessions reached each step at this store: opened the store's page (`store_view`: any activity.
+  /// at the store), added to the cart, pressed "order", placed the order, the order was confirmed and delivered (as.
+  /// the orders are now). `confirmed` depends on the payment method: an online payment is confirmed when it is paid,.
+  /// whatever the restaurant did; any other order (cash, card at the door) when the restaurant accepted it. A later.
+  /// step implies the earlier ones (a session that ordered from a cart kept from yesterday still counts in "added to.
+  ///      * the cart"), so no step is larger than the one before. One customer adds at most 3 sessions a week to each.
+  /// count. `of_previous` and `of_first` are percents with one decimal, null when the base is 0. Staff accounts are.
+  /// never counted.
+  ///
+  /// `from`..`to` (at most 366 days) is widened to whole weeks, Monday to Sunday of the store's time zone (`period`;.
+  /// at most 53 widened weeks). A week is `shown` only when it has ended (a running week is never shown, not even.
+  /// in part: `reason` `not_finished`) and at least `min_group` different customers visited the store in it;.
+  /// otherwise its counts are null and it is left out of `steps` (`reason` `below_minimum`: too few visitors, none,.
+  /// or the week ended a few hours ago and is counted in the night). `suppressed_weeks`: the weeks not shown, for.
+  /// either reason. A week is counted in the night after its Sunday and again the next night; after that its.
+  /// numbers never change. `orders_without_session`: customer orders of the week from the Mini App or the mobile.
+  /// app whose session is unknown (they are in the sales reports, not in the steps). `data_since`: the store's first.
+  /// shown week, whatever period is asked. `collecting` false: the statistics are switched off platform-wide and.
+  /// everything is empty.
+  ///
+  /// [from] - Birinchi kun (YYYY-MM-DD); haftaning dushanbasigacha kengaytiriladi.
+  ///
+  /// [to] - Oxirgi kun (YYYY-MM-DD); haftaning yakshanbasigacha kengaytiriladi. Ko'pi bilan 53 hafta.
+  @GET('/v1/owner/reports/funnel')
+  Future<GetV1OwnerReportsFunnelResponse> funnelReportFunnel({
+    @Query('from') String? from,
+    @Query('to') String? to,
   });
 
   /// Sales by the hour of the day.
@@ -251,6 +356,28 @@ abstract class OwnerReportsApi {
     @Query('from') String? from,
     @Query('to') String? to,
     @Query('station_id') int? stationId,
+  });
+
+  /// Menu conversion.
+  ///
+  /// Per dish, in the weeks shown by the funnel (same widening, same rules: a running week or a week with too few.
+  /// visitors adds nothing): sessions that opened the dish (`view_sessions`), sessions that added it to the cart,.
+  /// and the quantity sold in delivered Mini App orders placed on those days. A dish with fewer than 2 viewing.
+  /// sessions in those weeks is left out. `cart_rate` = cart ÷ views in percent (it can pass 100: a dish is also.
+  /// added straight from the menu, without opening it). The days are added up, so a customer coming back on another.
+  /// day is counted again. Most viewed first, `limit` 1–100 (default 50). A dish removed from the menu is named.
+  /// "O'chirilgan taom".
+  ///
+  /// [from] - Birinchi kun (YYYY-MM-DD); haftaning dushanbasigacha kengaytiriladi.
+  ///
+  /// [to] - Oxirgi kun (YYYY-MM-DD); haftaning yakshanbasigacha kengaytiriladi. Ko'pi bilan 53 hafta.
+  ///
+  /// [limit] - 1–100, standart 50.
+  @GET('/v1/owner/reports/menu-conversion')
+  Future<GetV1OwnerReportsMenuConversionResponse> funnelReportMenuConversion({
+    @Query('from') String? from,
+    @Query('to') String? to,
+    @Query('limit') int? limit,
   });
 
   /// Service quality.

@@ -96,6 +96,7 @@ export class FakeFinance {
       }
       if (path === '/finance/reports/monthly') return ok(this.report(req.query.period ?? '2026-10'))
       if (path === '/finance/reports/keshbek') return ok(this.keshbek(req.query.period ?? '2026-10'))
+      if (path === '/finance/reports/keshbek/daily') return ok(this.keshbekDaily(req.query.from ?? '2026-10-01', req.query.to ?? '2026-10-31'))
       if (path === '/finance/reports/keshbek/export') {
         if (!can('admin.export')) return fail(403, "Ruxsat yo'q.", { reason: 'forbidden' })
         this.keshbekExports.push(req.query.period ?? '')
@@ -383,7 +384,20 @@ export class FakeFinance {
       outstanding: { positive: '35000.00', negative: '-5000.00', net: '30000.00', holders: 2, debtors: 1 },
       reconciliation: { opening: '40000.00', movement: '-10000.00', closing: '30000.00', after_period: '0.00', expected_now: '30000.00', live: '30000.00', difference: '0.00' },
       unrecorded: { keshbek_orders_without_payment: 0, invalid_payload_values: 0 },
+      paid_to_stores: { count: 1, amount: '50000.00' },
+      reversed: { count: 1, amount: '20000.00' },
     }
+  }
+
+  // T4: the stored days of the month: the first two are calculated backwards (backfilled, holders unknown), the others measured
+  private keshbekDaily(from: string, to: string) {
+    const month = from.slice(0, 7)
+    const days = [
+      { date: `${month}-01`, liability: '50000.00', holders: null, issued: '0.00', clawed_back: '0.00', legacy_store_paid: '0.00', redeemed: '0.00', returned: '0.00', unexplained: null, backfilled: true },
+      { date: `${month}-02`, liability: '65000.00', holders: null, issued: '15000.00', clawed_back: '0.00', legacy_store_paid: '0.00', redeemed: '0.00', returned: '0.00', unexplained: '0.00', backfilled: true },
+      { date: `${month}-03`, liability: '35000.00', holders: 2, issued: '0.00', clawed_back: '5000.00', legacy_store_paid: '0.00', redeemed: '25000.00', returned: '0.00', unexplained: '0.00', backfilled: false },
+    ].filter((day) => day.date >= from && day.date <= to)
+    return { period: { from, to, days: days.length, timezone: 'Asia/Tashkent', basis: 'created_at' }, backfilled_from: `${month}-03`, computed_at: `${month}-28T00:07:00+05:00`, days }
   }
 
   private report(period: string) {

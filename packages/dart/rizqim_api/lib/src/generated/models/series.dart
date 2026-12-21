@@ -10,15 +10,19 @@ part 'series.g.dart';
 class Series {
   const Series({
     required this.date,
-    required this.count,
-    required this.average,
+    required this.visits,
+    required this.signups,
+    required this.orders,
+    required this.revenue,
   });
 
   factory Series.fromJson(Map<String, Object?> json) => _$SeriesFromJson(json);
 
   final String date;
-  final int count;
-  final String average;
+  final int visits;
+  final int signups;
+  final int orders;
+  final String revenue;
 
   Map<String, Object?> toJson() => _$SeriesToJson(this);
 }

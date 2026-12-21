@@ -9,6 +9,8 @@ import { BannersTab } from './BannersTab';
 import { CampaignsTab } from './CampaignsTab';
 import { CategoriesTab } from './CategoriesTab';
 import { CodesTab } from './CodesTab';
+import { LandingTab } from './LandingTab';
+import { ReferralsTab } from './ReferralsTab';
 import { isTab, TAB_LABEL, TABS, type MarketingTab } from './marketingModel';
 
 // Marketing (P4-31, docs/PHASE4_PLAN.md 4.7): the banners and promotions of the Mini App's home screen, the promo codes with
@@ -54,6 +56,8 @@ export function MarketingView({ initialTab }: { initialTab?: string }) {
         {tab === 'codes' && <CodesTab />}
         {tab === 'categories' && <CategoriesTab />}
         {tab === 'campaigns' && <CampaignsTab />}
+        {tab === 'referrals' && <ReferralsTab />}
+        {tab === 'landing' && <LandingTab />}
       </div>
     </>
   );

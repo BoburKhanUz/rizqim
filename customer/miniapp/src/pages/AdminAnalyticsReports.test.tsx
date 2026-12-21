@@ -17,7 +17,19 @@ vi.mock('../lib/telegram', () => ({ hapticFeedback: vi.fn(), tg: { initDataUnsaf
 
 let fakeCalls: FakeCall[];
 let answer: (call: FakeCall) => unknown;
-const calls = () => fakeCalls.map((call) => ({ url: call.path, params: call.query }));
+const CUSTOMERS = '/owner/reports/customers';
+const calls = () => fakeCalls.filter((call) => call.path !== CUSTOMERS).map((call) => ({ url: call.path, params: call.query }));
+const customerCalls = () => fakeCalls.filter((call) => call.path === CUSTOMERS).map((call) => call.query);
+// The customers block of the reports page: the server's answer (a `top` is always ignored by the screen)
+let customersAnswer: unknown;
+const customersData = (over: Record<string, unknown> = {}, summary: Record<string, unknown> = {}) =>
+  success({
+    collecting: true,
+    computed_at: '2026-10-18T02:00:00+05:00',
+    summary: { active: 8, new: 5, returning: 3, repeat_rate: '37.5', delivered_orders: 12, frequency: '1.50', revenue: '130000.00', new_revenue: '80000.00', returning_revenue: '50000.00', partially_refunded: '0.00', ...summary },
+    top: [{ key: 'c0123456789a', name: 'Aziz R.', phone: '+998 ** *** 12 34', orders: 4, revenue: '1.00', last_order_on: '2026-10-01' }],
+    ...over,
+  });
 
 let client: QueryClient;
 
@@ -25,7 +37,7 @@ const settle = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
 const uzs = (value: number) => formatMoney(value, 'uz').replace(/\s+/g, ' ');
 
 function serve(analytics: OwnerAnalytics | ((params?: Record<string, string>) => OwnerAnalytics)) {
-  answer = (call) => success(typeof analytics === 'function' ? analytics(call.query) : analytics);
+  answer = (call) => (call.path === CUSTOMERS ? customersAnswer : success(typeof analytics === 'function' ? analytics(call.query) : analytics));
 }
 
 async function renderScreen(Screen: () => React.JSX.Element) {
@@ -46,6 +58,7 @@ beforeEach(() => {
   client = new QueryClient();
   ({ calls: fakeCalls } = stubStaffApi((call) => answer(call)));
   answer = () => reply(500);
+  customersAnswer = customersData();
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
@@ -215,5 +228,136 @@ describe('AdminReports', () => {
 
     expect(screen.getByLabelText('Boshlanish sanasi')).toHaveValue('2026-10-18');
     expect(screen.getByLabelText('Tugash sanasi')).toHaveValue('2026-10-18');
+  });
+});
+
+describe('AdminReports: Mijozlar block', () => {
+  it('asks for the period the page shows and renders new, returning and the repeat rate, never the list', async () => {
+    serve(makeAnalytics());
+    await renderScreen(AdminReports);
+    await settle(50); // the customers request follows the page's own figures
+
+    expect(customerCalls()).toEqual([{ from: '2026-10-18', to: '2026-10-18' }]);
+    const block = screen.getByRole('region', { name: 'Mijozlar' });
+    expect(within(block).getByTestId('customers-new')).toHaveTextContent('5');
+    expect(within(block).getByTestId('customers-returning')).toHaveTextContent('3');
+    expect(within(block).getByTestId('customers-repeat')).toHaveTextContent('37,5%');
+    expect(screen.queryByText('Aziz R.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/\*\*\*/)).toBeNull();
+    // `top` (names, phones) never reaches the query cache
+    const cached = client.getQueryCache().findAll({ queryKey: ['owner', 'customers'] }).filter((q) => q.state.data !== undefined);
+    expect(cached).toHaveLength(1);
+    expect(cached[0].state.data).not.toHaveProperty('top');
+    expect(JSON.stringify(cached[0].state.data)).not.toMatch(/Aziz|998/);
+  });
+
+  it('follows a custom period and does not ask while the range is invalid or reversed', async () => {
+    serve((p) => makeAnalytics({ period: { ...makeAnalytics().period, from: p?.from ?? '2026-10-18', to: p?.to ?? '2026-10-18' } }));
+    await renderScreen(AdminReports);
+    await settle(50);
+    fireEvent.click(screen.getByRole('button', { name: 'Davr' }));
+    await settle(50);
+    fireEvent.change(screen.getByLabelText('Boshlanish sanasi'), { target: { value: '2026-10-10' } });
+    await settle(50);
+    expect(customerCalls().at(-1)).toEqual({ from: '2026-10-10', to: '2026-10-18' });
+
+    const before = customerCalls().length;
+    fireEvent.change(screen.getByLabelText('Boshlanish sanasi'), { target: { value: '2026-01-01' } }); // too long
+    await settle(50);
+    fireEvent.change(screen.getByLabelText('Tugash sanasi'), { target: { value: '' } });
+    await settle(50);
+    expect(customerCalls()).toHaveLength(before);
+  });
+
+  it('shows a calm line, not dashes, when there were no customers in the period', async () => {
+    customersAnswer = customersData({}, { new: 0, returning: 0, repeat_rate: null, active: 0 });
+    serve(makeAnalytics());
+    await renderScreen(AdminReports);
+    await settle(50);
+    const block = screen.getByRole('region', { name: 'Mijozlar' });
+    expect(within(block).getByText("Bu davrda mijoz yo'q")).toBeInTheDocument();
+    expect(within(block).queryByText(/ma'lumot yo'q/)).not.toBeInTheDocument();
+  });
+
+  it('shows a skeleton while the figures load', async () => {
+    customersAnswer = new Promise(() => {});
+    serve(makeAnalytics());
+    await renderScreen(AdminReports);
+    await settle(50);
+    const block = screen.getByRole('region', { name: 'Mijozlar' });
+    expect(within(block).getByTestId('customers-new').querySelector('[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it('renders in Russian with the same figures', async () => {
+    useLanguageStore.setState({ language: 'ru' });
+    serve(makeAnalytics());
+    await renderScreen(AdminReports);
+    await settle(50);
+    const block = screen.getByRole('region', { name: 'Клиенты' });
+    expect(within(block).getByTestId('customers-repeat')).toHaveTextContent('37,5%');
+    expect(within(block).getByText('Новые')).toBeInTheDocument();
+  });
+
+  it('a failed request shows the retry inside the block; revenue and the export stay', async () => {
+    customersAnswer = reply(500);
+    serve(makeAnalytics());
+    await renderScreen(AdminReports);
+    await settle(10000);
+    const block = screen.getByRole('region', { name: 'Mijozlar' });
+    expect(within(block).getByRole('button')).toBeInTheDocument();
+    expect(screen.getByText(uzs(130000))).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Excelni Telegramga yuborish' })).toBeInTheDocument();
+  });
+
+  it('hides the block with the note for a PIN session (staff_session_not_allowed)', async () => {
+    customersAnswer = reply(403, { success: false, message: 'Forbidden', data: { reason: 'staff_session_not_allowed' } });
+    serve(makeAnalytics());
+    await renderScreen(AdminReports);
+    await settle(5000);
+    const block = screen.getByRole('region', { name: 'Mijozlar' });
+    expect(within(block).getByText(/butun restoran bo'yicha/)).toBeInTheDocument();
+    expect(within(block).queryByTestId('customers-new')).not.toBeInTheDocument();
+  });
+
+  it('shows a dash with a hint for a figure that is not counted, never a zero', async () => {
+    customersAnswer = customersData({ computed_at: null }, { new: null, returning: null, repeat_rate: null });
+    serve(makeAnalytics());
+    await renderScreen(AdminReports);
+    await settle(50); // the customers request follows the page's own figures
+
+    const block = screen.getByRole('region', { name: 'Mijozlar' });
+    for (const id of ['customers-new', 'customers-returning', 'customers-repeat']) {
+      expect(within(block).getByTestId(id)).toHaveTextContent('—');
+      expect(within(block).getByTestId(id)).not.toHaveTextContent('0');
+    }
+    expect(within(block).getAllByRole('img', { name: 'Hali hisoblanmagan' })).toHaveLength(3);
+    expect(within(block).getByText("«—» — ma'lumot yo'q yoki hali hisoblanmagan")).toBeInTheDocument();
+  });
+
+  it('says calmly that statistics are not being collected, with no figures', async () => {
+    customersAnswer = customersData({ collecting: false });
+    serve(makeAnalytics());
+    await renderScreen(AdminReports);
+    await settle(50); // the customers request follows the page's own figures
+
+    const block = screen.getByRole('region', { name: 'Mijozlar' });
+    expect(within(block).getByText("Statistika hali yig'ilmayapti")).toBeInTheDocument();
+    expect(within(block).queryByTestId('customers-new')).not.toBeInTheDocument();
+    expect(within(block).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('hides the figures with a short note for a branch-bound or PIN session (403)', async () => {
+    customersAnswer = reply(403, { success: false, message: 'Forbidden', data: { reason: 'store_wide_report' } });
+    serve(makeAnalytics());
+    await renderScreen(AdminReports);
+    await settle(50); // the customers request follows the page's own figures
+    await settle(5000);
+
+    const block = screen.getByRole('region', { name: 'Mijozlar' });
+    expect(within(block).getByText(/butun restoran bo'yicha/)).toBeInTheDocument();
+    expect(within(block).queryByTestId('customers-new')).not.toBeInTheDocument();
+    expect(customerCalls()).toHaveLength(1); // a 403 is not retried
+    // The rest of the page is unaffected
+    expect(screen.getByText(uzs(130000))).toBeInTheDocument();
   });
 });

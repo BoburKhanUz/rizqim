@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Enums\ReportBasis;
 use App\Services\Audit\AuditLogger;
+use App\Services\Finance\Reports\KeshbekDailySeries;
 use App\Services\Finance\Reports\KeshbekLiabilityExport;
 use App\Services\Finance\Reports\KeshbekLiabilityReport;
 use App\Services\Finance\Reports\MonthlyRevenueExport;
@@ -10,10 +12,12 @@ use App\Services\Finance\Reports\MonthlyRevenueReport;
 use App\Support\Money;
 use App\Support\UzValidation;
 use Dedoc\Scramble\Attributes\Group;
+use Dedoc\Scramble\Attributes\QueryParameter;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
@@ -28,7 +32,7 @@ class AdminFinanceReportController extends AdminController
 {
     private const REPORT = 'array{period: string, timezone: string, totals: array{orders: int, gmv: string, commission: string, commission_refunded: string, subscription: string, total: string, referral_count: int, referral_bonuses: string, net: string}, channels: list<array{channel: string, label: string, orders: int, gmv: string, commission: string, commission_refunded: string}>, subscriptions: array{invoices: int, invoiced: string, paid: string, outstanding: string}, stores: list<array{store: array{id: int, name: string}, orders: int, gmv: string, commission: string, commission_by_channel: array<string, string>, subscription: string, total: string}>}';
 
-    private const KESHBEK = 'array{period: string, timezone: string, as_of: string, issued: array{count: int, amount: string}, clawed_back: array{count: int, amount: string}, legacy_store_paid: array{count: int, amount: string}, spent: array{count: int, amount: string}, returned: array{count: int, amount: string}, transferred: array{count: int, amount: string}, outstanding: array{positive: string, negative: string, net: string, holders: int, debtors: int}, reconciliation: array{opening: string, movement: string, closing: string, after_period: string, expected_now: string, live: string, difference: string}, unrecorded: array{keshbek_orders_without_payment: int, invalid_payload_values: int}}';
+    private const KESHBEK = 'array{period: string, timezone: string, as_of: string, issued: array{count: int, amount: string}, clawed_back: array{count: int, amount: string}, legacy_store_paid: array{count: int, amount: string}, spent: array{count: int, amount: string}, returned: array{count: int, amount: string}, transferred: array{count: int, amount: string}, outstanding: array{positive: string, negative: string, net: string, holders: int, debtors: int}, reconciliation: array{opening: string, movement: string, closing: string, after_period: string, expected_now: string, live: string, difference: string}, unrecorded: array{keshbek_orders_without_payment: int, invalid_payload_values: int}, paid_to_stores: array{count: int, amount: string}, reversed: array{count: int, amount: string}}';
 
     public function __construct(
         private readonly MonthlyRevenueReport $report,
@@ -108,7 +112,15 @@ class AdminFinanceReportController extends AdminController
      * `unrecorded.invalid_payload_values` — payload values of keshbek payments the report could not read (an amount
      * that is not a plain decimal, a time that is not ISO 8601 with an offset or Z): an unreadable amount is not
      * counted, an unreadable time falls back to the payment's created_at. One database snapshot for the whole report.
-     * Amounts are decimal strings.
+     * `paid_to_stores` (T4 step 18) — the real money RIZQIM credited to stores in the month for orders paid with
+     * keshbek (orders.payment_method `keshbek`; a legacy one without a keshbek payment row too): the wallet
+     * `settlement` rows and the order-linked debt `topup` rows, by the ledger row's created_at; `count` — the orders.
+     * Gross: the commission and later refunds are not taken off, and it is the wallet credit plus the debt paid off,
+     * not what reached a card. `reversed` — what refunds took back from the stores for keshbek orders in the month
+     * (the settlement side of their `refund` rows, by the row's created_at; `count` — the orders): beside
+     * `paid_to_stores`, not netted against it — an order paid in one month and refunded in the next is in the first
+     * month's `paid_to_stores` and the second month's `reversed`. Neither is part of the reconciliation. Day by day:
+     * GET /admin/finance/reports/keshbek/daily. Amounts are decimal strings.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::KESHBEK . '}')]
     public function keshbek(Request $request): JsonResponse
@@ -119,8 +131,8 @@ class AdminFinanceReportController extends AdminController
     /**
      * Keshbek report (Excel)
      *
-     * The same report as an .xlsx workbook (sheet "Keshbek"). Needs admin.export as well; each export is recorded in
-     * the audit log.
+     * The same report as an .xlsx workbook: sheet "Keshbek", and sheet "Kunlik" with the month's stored days of the
+     * daily series (at most 31 rows). Needs admin.export as well; each export is recorded in the audit log.
      */
     public function keshbekExport(Request $request, AuditLogger $audit): BinaryFileResponse
     {
@@ -131,12 +143,14 @@ class AdminFinanceReportController extends AdminController
         if ($path === false) {
             abort(500, "Faylni tayyorlab bo'lmadi.");
         }
-        $this->keshbekExport->write($report, $path);
+        $days = app(KeshbekDailySeries::class)->read("{$period}-01", Carbon::createFromFormat('!Y-m', $period)->endOfMonth()->format('Y-m-d'));
+        $this->keshbekExport->write($report, $path, $days);
 
         $audit->record('admin.finance.keshbek_report_exported', null, [], [], [
             'period' => $period,
             'outstanding' => $report['outstanding']['positive']->toString(),
             'difference' => $report['reconciliation']['difference']->toString(),
+            'days' => count($days['days']),
         ], [
             'actor' => $this->member($request),
             'ip' => $request->ip(),
@@ -147,6 +161,85 @@ class AdminFinanceReportController extends AdminController
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Cache-Control' => 'private, no-store',
         ])->deleteFileAfterSend();
+    }
+
+    /**
+     * Keshbek by day
+     *
+     * The keshbek liability day by day (Asia/Tashkent days), from the nightly snapshot (keshbek_daily_snapshots; the
+     * job runs at 00:07 and again at 06:07, so the newest day is yesterday). `from`/`to` — YYYY-MM-DD between
+     * 2020-01-01 and 2100-12-31, at most 366 days; default: the last 30 closed days. `days` holds the stored days of the range, oldest first (a day without a row is absent):
+     * `liability` — SUM(users.balance) at the day's end (every balance, debts included: the month report's
+     * `reconciliation.live` of that moment); `holders` — customers with a positive balance (null on a backfilled day
+     * and on a day measured more than an hour after its end: not recorded); the day's movements `issued`, `clawed_back`, `legacy_store_paid`, `redeemed` (the month report's
+     * `spent`), `returned` — the month report's rows by day, so the days of a month add up to its figures (as of the
+     * last nightly run, `computed_at`); `unexplained` = liability − (the previous day's liability + issued −
+     * clawed_back + legacy_store_paid − redeemed + returned): 0.00 while every balance change is recorded, null when
+     * the previous day has no row. `backfilled` — the day was computed afterwards from the ledgers (the backfill, or a
+     * night the job missed), not measured at its end: its `unexplained` cannot show a missing record.
+     * `backfilled_from` — the first measured day after the backfilled ones (null: nothing backfilled, or nothing
+     * measured after them yet). Amounts are decimal strings. 422: the range is not valid.
+     */
+    #[QueryParameter('from', description: 'Davr boshi, YYYY-MM-DD (Toshkent vaqti). Berilmasa: oxirgi 30 kun.', type: 'string')]
+    #[QueryParameter('to', description: 'Davr oxiri, YYYY-MM-DD, shu kun ham kiradi. Berilmasa: kecha.', type: 'string')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . KeshbekDailySeries::SHAPE . '}')]
+    #[ApiDocResponse(422, type: 'array{success: false, message: string, errors: array<string, list<string>>}')]
+    public function keshbekDaily(Request $request): JsonResponse
+    {
+        [$from, $to] = $this->days($request);
+        $series = app(KeshbekDailySeries::class)->read($from, $to);
+        $money = fn (?Money $amount) => $amount?->toString();
+
+        return $this->success([
+            'period' => [
+                'from' => $from,
+                'to' => $to,
+                'days' => (int) Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1,
+                'timezone' => KeshbekDailySeries::timezone(),
+                'basis' => ReportBasis::CreatedAt->value,
+            ],
+            'backfilled_from' => $series['backfilled_from'],
+            'computed_at' => $series['computed_at'],
+            'days' => array_map(fn (array $day) => [
+                'date' => $day['date'],
+                'liability' => $money($day['liability']),
+                'holders' => $day['holders'],
+                'issued' => $money($day['issued']),
+                'clawed_back' => $money($day['clawed_back']),
+                'legacy_store_paid' => $money($day['legacy_store_paid']),
+                'redeemed' => $money($day['redeemed']),
+                'returned' => $money($day['returned']),
+                'unexplained' => $money($day['unexplained']),
+                'backfilled' => $day['backfilled'],
+            ], $series['days']),
+        ]);
+    }
+
+    /**
+     * The daily series' range: `from`..`to` (Y-m-d, at most KeshbekDailySeries::MAX_DAYS days), by default the last 30
+     * closed days. Review K1: both ends are plain YYYY-MM-DD (the regex with /D: date_format alone lets a trailing
+     * line feed through) between KeshbekDailySeries::FIRST_DAY and LAST_DAY — a year like 0001 is a date to PHP, but
+     * the day before it is none to PostgreSQL (read() looks one day back). A default `from` stays inside the same
+     * bounds.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function days(Request $request): array
+    {
+        $day = ['nullable', 'string', 'regex:/^\d{4}-\d{2}-\d{2}$/D', 'date_format:Y-m-d', 'after_or_equal:' . KeshbekDailySeries::FIRST_DAY, 'before_or_equal:' . KeshbekDailySeries::LAST_DAY];
+        $late = 'Sana ' . KeshbekDailySeries::LAST_DAY . " dan keyin bo'lishi mumkin emas.";
+        $data = $request->validate(['from' => $day, 'to' => $day], UzValidation::messages(['from.before_or_equal' => $late, 'to.before_or_equal' => $late]));
+
+        $to = $data['to'] ?? KeshbekDailySeries::lastClosedDay();
+        $from = $data['from'] ?? max(KeshbekDailySeries::FIRST_DAY, Carbon::createFromFormat('!Y-m-d', $to, 'UTC')->subDays(29)->format('Y-m-d'));
+        if ($from > $to) {
+            throw ValidationException::withMessages(['to' => ["Davr oxiri boshidan oldin bo'lmasligi kerak."]]);
+        }
+        if (Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1 > KeshbekDailySeries::MAX_DAYS) {
+            throw ValidationException::withMessages(['to' => ['Davr ' . KeshbekDailySeries::MAX_DAYS . ' kundan oshmasligi kerak.']]);
+        }
+
+        return [$from, $to];
     }
 
     private function period(Request $request): string
@@ -186,6 +279,8 @@ class AdminFinanceReportController extends AdminController
             ],
             'reconciliation' => array_map($money, $report['reconciliation']),
             'unrecorded' => $report['unrecorded'],
+            'paid_to_stores' => $source($report['paid_to_stores']),
+            'reversed' => $source($report['reversed']),
         ];
     }
 

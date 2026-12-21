@@ -42,8 +42,8 @@ export function Th({ children, numeric }: { children?: ReactNode; numeric?: bool
   );
 }
 
-export function Td({ children, numeric, muted, className }: { children?: ReactNode; numeric?: boolean; muted?: boolean; className?: string }) {
-  return <td className={cx('border-t border-line px-3 py-2.5 align-top', numeric && 'text-right tabular-nums', muted ? 'text-fg-muted' : 'text-fg', className)}>{children}</td>;
+export function Td({ children, numeric, muted, className, colSpan }: { children?: ReactNode; numeric?: boolean; muted?: boolean; className?: string; colSpan?: number }) {
+  return <td colSpan={colSpan} className={cx('border-t border-line px-3 py-2.5 align-top', numeric && 'text-right tabular-nums', muted ? 'text-fg-muted' : 'text-fg', className)}>{children}</td>;
 }
 
 // Laravel page controls: "Sahifa 2 / 5 · Jami: 120" with the previous and next page

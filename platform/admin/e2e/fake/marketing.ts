@@ -193,7 +193,7 @@ export class FakeMarketing {
       expires_at: code.expires_at,
       status,
       status_label: CODE_STATUS[status],
-      stats: { uses: code.stats.uses, unique_customers: code.stats.unique_customers, discount_total: money(code.stats.discount_total), gmv: money(code.stats.gmv) },
+      stats: { uses: code.stats.uses, unique_customers: code.stats.unique_customers, discount_total: money(code.stats.discount_total), gmv: money(code.stats.gmv), new_customers: code.stats.uses > 0 ? 4 : 0, returned_30d: code.stats.uses > 0 ? 2 : 0 },
       locked: code.has_orders,
       created_at: iso(-30),
       updated_at: iso(-2),
@@ -228,8 +228,123 @@ export class FakeMarketing {
 
   // --- Rules ---------------------------------------------------------------------------------------------------------------
 
+  // --- Reports (T4 step 17) --------------------------------------------------------------------------------------------------
+
+  /** T4: set to answer the reports as "not collecting" (analytics off) */
+  analyticsOff = false
+  /** T4: set to answer the campaign money as null (customer rollup off) */
+  moneyOff = false
+  /** What the page asked for: the Excel exports of the campaign report */
+  campaignExports: Array<Record<string, string>> = []
+
+  private period(req: FakeRequest) {
+    const from = req.query.from ?? '2026-12-01'
+    const to = req.query.to ?? '2026-12-02'
+    const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1
+    return { from, to, days, timezone: 'Asia/Tashkent', basis: 'created_at' }
+  }
+
+  private totals() {
+    const off = this.analyticsOff
+    const money30 = this.moneyOff || off ? null : '640000.00'
+    return {
+      visits: off ? 0 : 120,
+      landing_visits: off ? 0 : 40,
+      signups: off ? 0 : 14,
+      phone_verified: off ? 0 : 9,
+      first_orders: off ? 0 : 5,
+      orders: off ? 0 : 8,
+      gmv_30d: money30,
+      gmv_all: money30 && '700000.00',
+      commission_30d: money30 && '64000.00',
+      commission_all: money30 && '70000.00',
+      cost_per_first_order: off ? null : '100000.00',
+    }
+  }
+
+  private campaignRows() {
+    return [
+      { id: 5, code: 'k_ab12cd34', name: 'Instagram dekabr', channel: 'instagram', channel_label: 'Instagram', is_active: true, signups: 14, cost: '500000.00', store: null },
+      { id: 6, code: 'flayer1', name: 'Flayer Chilonzor', channel: 'flyer', channel_label: 'Flayer', is_active: false, signups: 0, cost: null, store: { id: 12, name: 'Lazzat Oshxona' } },
+    ]
+  }
+
+  private reports(req: FakeRequest, path: string): Reply | null {
+    if (path === '/marketing/campaigns') {
+      const rows = this.campaignRows().map((row) => ({
+        ...row,
+        uuid: `a0000000-0000-4000-8000-00000000000${row.id}`,
+        starts_at: iso(-10),
+        ends_at: null,
+        status: row.is_active ? 'active' : 'inactive',
+        status_label: row.is_active ? 'Faol' : "O'chirilgan",
+        notes: null,
+        links: { miniapp: null, bot: null, landing: `https://rizqim.uz/?utm_campaign=${row.code}` },
+        created_at: iso(-10),
+        updated_at: iso(-10),
+      }))
+      return ok({ data: rows, current_page: 1, last_page: 1, per_page: 30, total: rows.length, collecting: !this.analyticsOff, statuses: {}, channels: {} })
+    }
+    if (path === '/marketing/campaigns/report') {
+      const rows = this.analyticsOff ? [] : this.campaignRows().map((row) => ({ id: row.id, code: row.code, name: row.name, channel: row.channel, channel_label: row.channel_label, store: row.store, ...this.totals() }))
+      return ok({ period: this.period(req), collecting: !this.analyticsOff, computed_at: '2026-12-07T12:00:00+05:00', money_computed_at: this.moneyOff ? null : '2026-12-07T00:30:00+05:00', rows })
+    }
+    const one = /^\/marketing\/campaigns\/(\d+)\/report$/.exec(path)
+    if (one) {
+      const row = this.campaignRows().find((campaign) => campaign.id === Number(one[1]))
+      if (!row) return fail(404, 'Kampaniya topilmadi.', { reason: 'not_found' })
+      const day = (date: string, factor: number) => ({ date, visits: this.analyticsOff ? 0 : 50 * factor, landing_visits: 0, signups: this.analyticsOff ? 0 : 6 * factor, first_orders: this.analyticsOff ? 0 : 2 * factor, orders: this.analyticsOff ? 0 : 3 * factor, gmv: '240000.00', commission: '24000.00' })
+      return ok({
+        campaign: { id: row.id, code: row.code, name: row.name, channel: row.channel, channel_label: row.channel_label, cost: row.cost },
+        period: this.period(req),
+        collecting: !this.analyticsOff,
+        computed_at: '2026-12-07T12:00:00+05:00',
+        money_computed_at: this.moneyOff ? null : '2026-12-07T00:30:00+05:00',
+        window_days: 30,
+        totals: this.totals(),
+        series: this.analyticsOff ? [] : [day('2026-12-01', 1), day('2026-12-02', 2)],
+      })
+    }
+    if (path === '/marketing/referrals') {
+      return ok({
+        period: this.period(req),
+        referrers: 3,
+        referred_signups: 7,
+        referred_first_orders: 4,
+        first_orders_computed_at: null,
+        referred_gmv: '320000.00',
+        rewards: { count: 6, amount: '30000.00', platform_paid: { count: 5, amount: '25000.00' }, legacy_store_paid: { count: 1, amount: '5000.00' }, clawed_back: { count: 1, amount: '5000.00' } },
+        top: [{ user_id: 7, name: 'Ali Valiyev', phone: '+998 90 *** ** 67', invited: 4, rewarded: 3, reward_amount: '15000.00' }],
+      })
+    }
+    if (path === '/marketing/landing') {
+      const off = this.analyticsOff
+      return ok({
+        period: this.period(req),
+        collecting: !off,
+        total: off ? 0 : 90,
+        series: off ? [] : [{ date: '2026-12-01', visits: 40 }, { date: '2026-12-02', visits: 50 }],
+        by_path: off ? [] : [{ path: '/', visits: 70 }, { path: '/partners', visits: 20 }],
+        by_source: off ? [] : [{ utm_source: 'instagram', utm_medium: 'social', visits: 30 }],
+        by_campaign: off ? [] : [{ utm_campaign: 'k_ab12cd34', campaign: { id: 5, name: 'Instagram dekabr' }, visits: 25 }],
+        by_referrer: off ? [] : [{ host: 'instagram.com', visits: 28 }],
+        by_lang: off ? [] : [{ lang: 'uz', visits: 80 }],
+      })
+    }
+    return null
+  }
+
   /** The reply for a path below /v1/admin, or null when it is not a marketing path */
   route(req: FakeRequest, path: string, body: Record<string, unknown>, can: (permission: string) => boolean, needsRecent: () => Reply | null): Reply | null {
+    if (req.method === 'GET' && path === '/exports/campaigns') {
+      if (!can('admin.export') || !can('admin.marketing.view')) return fail(403, "Bu amal uchun ruxsatingiz yo'q.", { reason: 'forbidden' })
+      this.campaignExports.push({ ...req.query })
+      return {
+        status: 200,
+        raw: Buffer.from([80, 75, 3, 4, 20, 0]),
+        headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': 'attachment; filename=rizqim-campaigns-20261207-1200.xlsx', 'X-Export-Rows': '2', 'X-Export-Truncated': '0' },
+      }
+    }
     if (!path.startsWith('/marketing/')) return null
     const forbidden = fail(403, "Bu amal uchun ruxsatingiz yo'q.", { reason: 'forbidden' })
     const write = req.method !== 'GET'
@@ -239,6 +354,11 @@ export class FakeMarketing {
     const flag = (value: unknown) => value === true || value === '1' || value === 1
     const num = (value: unknown): number | null => (value === null || value === undefined || value === '' ? null : Number(value))
     const idOf = (match: RegExpExecArray | null) => (match ? Number(match[1]) : 0)
+
+    if (req.method === 'GET' && !write) {
+      const report = this.reports(req, path)
+      if (report) return report
+    }
 
     if (req.method === 'GET' && path === '/marketing/lookup') {
       const q = (req.query.q ?? '').toLowerCase()

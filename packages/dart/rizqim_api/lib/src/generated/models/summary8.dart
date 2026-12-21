@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'next_due2.dart';
+import 'next_due.dart';
 
 part 'summary8.g.dart';
 
@@ -32,7 +32,7 @@ class Summary8 {
   @JsonKey(name: 'overdue_count')
   final int overdueCount;
   @JsonKey(name: 'next_due')
-  final NextDue2? nextDue;
+  final NextDue? nextDue;
 
   Map<String, Object?> toJson() => _$Summary8ToJson(this);
 }
