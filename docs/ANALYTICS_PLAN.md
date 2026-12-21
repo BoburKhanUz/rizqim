@@ -1,6 +1,6 @@
 # Statistika va analitika rejasi (P to'lqini)
 
-Holat: **reja**, kod yozilmagan. Tuzildi: 24.11.2026, `p-analytics-plan` tarmog'ida. Egasining so'zi: "Mana kamchilik...
+Holat: **bajarilmoqda** (21.12.2026; 2–3-qadamlar avvalroq qilingan). Avval: reja, kod yozilmagan. Tuzildi: 24.11.2026, `p-analytics-plan` tarmog'ida. Egasining so'zi: "Mana kamchilik...
 yaxshilab rejalashtirib qurish zarur". Hujjatning birinchi qismi ega uchun oddiy tilda, oxiridagi **A ilova** (inglizcha)
 quruvchilar uchun: jadvallar, endpointlar, ishlar, testlar va har qadamning fayllari.
 
@@ -437,6 +437,13 @@ ma'nosiz, ularni orqaga to'ldirish istalgan payt ishlaydi.
 | 11 | Do'st taklifi bonusini (5 000) hozirgidek restoran to'laydimi? | A) aktda alohida qator qilib ko'rsatamiz, qoida o'zgarmaydi / B) RIZQIM o'z hisobidan to'laydigan qilib o'zgartirish (alohida pul ishi) | ~~**A** hozir~~ — egasi **B** ni tanladi (3-qarorga qo'shimcha, OPERATIONS.md 31-bo'lim): yangi bonuslar `referral_bonus` yozuvi, restoran qarziga tushmaydi |
 | 12 | Qidiruv matni saqlansinmi ("nima qidirishdi, topilmadi")? | ha / yo'q | **Yo'q** — faqat "natija bor/yo'q" va so'z uzunligi; matnda shaxsiy ma'lumot bo'lishi mumkin |
 | 13 | Yangi platforma ekranlarini (Kampaniyalar) Sotuv roli ham ko'rsinmi? | ha / yo'q | **Ha**: superadmin "Rollar" matritsasida Sotuv'ga `marketing.view` beradi (kod o'zgarmaydi) |
+
+**Egasining qarori (21.12.2026):** "barchasini to'xtamasdan tugat". 7-bo'limdagi hamma savollarga **tavsiya** qabul qilindi:
+1-A (3 oy), 2-A (niqoblangan), 3 yo'q, 4-A, 5-A (30 kun), 6 ha, 7-A (ledger sanasi), 8-A, 9 ha, 10 ha, 12 yo'q, 13 ha (11-B avvalroq).
+Ega istalgan javobni keyin o'zgartirishi mumkin. Ilova statistikasi kodi yoziladi, lekin maxfiylik siyosati 1.1 chiqquncha o'chiq
+(`ANALYTICS_ENABLED=0`). 20-qadam (ertalabki Telegram hisoboti) H to'lqinining kunlik hisoboti bilan qoplangan, alohida qilinmaydi.
+Bajarish tartibi: T1 (6–10, 19 va kichik qoldiqlar), T2 (11–12), T3 (4, 5, 21), T4 (13–18), T5 (M4 qoldiqlari); har biri bitta PR,
+CI yashil va tekshiruvda jiddiy xato qolmasa supervisor o'zi birlashtiradi (egasi ruxsati, 21.12.2026).
 
 ---
 
