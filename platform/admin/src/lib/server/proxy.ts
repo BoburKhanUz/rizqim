@@ -29,8 +29,12 @@ const SMS_TEST_PATH = 'v1/admin/system/settings/sms-test';
 const SMS_TEST_TIMEOUT_MS = 60_000;
 // P4-23: the only answers passed on as a file (the monthly report's Excel, an adjustment's document), and their types
 // P4-31: the Excel exports of the lists (/exports/<list>); their X-Export-Rows / X-Export-Truncated headers are passed on too
-const DOWNLOAD_PATHS = /^v1\/admin\/(?:finance\/(?:reports\/(?:monthly|keshbek)\/export|stores\/\d{1,18}\/statement\/export|adjustments\/\d{1,18}\/document)|exports\/[a-z-]{1,30}(?:\/[a-z-]{1,30})?|marketing\/(?:promos|categories)\/\d{1,18}\/image)$/;
+const DOWNLOAD_PATHS = /^v1\/admin\/(?:finance\/(?:reports\/(?:monthly|keshbek)\/export|stores\/\d{1,18}\/statement\/export|adjustments\/\d{1,18}\/document)|exports\/[a-z-]{1,30}(?:\/[a-z-]{1,30})?|marketing\/(?:promos|categories)\/\d{1,18}\/image|marketing\/campaigns\/\d{1,18}\/qr)$/;
 const DOWNLOAD_TYPES = /^(?:text\/csv|application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet|application\/pdf|image\/(?:jpeg|png|webp))(?:;|$)/i;
+// T3: a campaign's QR code may also be an SVG, on that one path only (an SVG is active content: it is always saved as a file,
+// never shown inline, and carries a CSP that forbids everything)
+const QR_PATH = /^v1\/admin\/marketing\/campaigns\/\d{1,18}\/qr$/;
+const QR_SVG_TYPE = /^image\/svg\+xml(?:;|$)/i;
 // Cookie lifetime when the backend sends no expiry: the absolute session limit
 const FALLBACK_MAX_AGE_S = 12 * 60 * 60;
 
@@ -179,11 +183,14 @@ async function forwardCall(request: NextRequest, segments: string[]): Promise<Ne
 
   // P4-23: a file answer of an allowed download path is passed on as bytes, with its name; anything else stays JSON-only
   const upstreamType = upstream.headers.get('content-type') ?? '';
-  if (request.method === 'GET' && upstream.ok && DOWNLOAD_PATHS.test(path) && DOWNLOAD_TYPES.test(upstreamType)) {
+  if (request.method === 'GET' && upstream.ok && DOWNLOAD_PATHS.test(path) && (DOWNLOAD_TYPES.test(upstreamType) || (QR_PATH.test(path) && QR_SVG_TYPE.test(upstreamType)))) {
     const file = new NextResponse(await upstream.arrayBuffer(), { status: 200 });
     file.headers.set('Content-Type', upstreamType);
     // A file is always a download: without the backend's own header the browser must still save it, never render it
-    file.headers.set('Content-Disposition', upstream.headers.get('content-disposition') || 'attachment');
+    const disposition = upstream.headers.get('content-disposition');
+    // The QR answer says `inline`: here it is always an attachment, with the backend's file name
+    file.headers.set('Content-Disposition', QR_PATH.test(path) ? (disposition ?? 'attachment').replace(/^\s*inline/i, 'attachment') : disposition || 'attachment');
+    if (QR_PATH.test(path)) file.headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
     const exportRows = upstream.headers.get('x-export-rows');
     if (exportRows && /^\d{1,9}$/.test(exportRows)) file.headers.set('X-Export-Rows', exportRows);
     const exportTruncated = upstream.headers.get('x-export-truncated');

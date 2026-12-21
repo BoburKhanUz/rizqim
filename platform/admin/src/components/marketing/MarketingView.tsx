@@ -6,6 +6,7 @@ import { CardSkeletons, EmptyState, PageHeader, Tabs } from '@rizqim/ui';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
 import { BannersTab } from './BannersTab';
+import { CampaignsTab } from './CampaignsTab';
 import { CategoriesTab } from './CategoriesTab';
 import { CodesTab } from './CodesTab';
 import { isTab, TAB_LABEL, TABS, type MarketingTab } from './marketingModel';
@@ -52,6 +53,7 @@ export function MarketingView({ initialTab }: { initialTab?: string }) {
         {tab === 'banners' && <BannersTab />}
         {tab === 'codes' && <CodesTab />}
         {tab === 'categories' && <CategoriesTab />}
+        {tab === 'campaigns' && <CampaignsTab />}
       </div>
     </>
   );

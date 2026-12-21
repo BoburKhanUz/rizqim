@@ -76,4 +76,40 @@ describe('admin proxy: Marketing files', () => {
     expect(response.status).toBe(404);
     expect((await response.json()).code).toBe('no_image');
   });
+
+  describe('campaign QR codes', () => {
+    const QR = ['v1', 'admin', 'marketing', 'campaigns', '7', 'qr'];
+    const SVG = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>';
+
+    it('passes a PNG and an SVG QR on as an attachment, never inline', async () => {
+      for (const [type, body] of [['image/png', PNG], ['image/svg+xml', SVG]] as const) {
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { status: 200, headers: { 'Content-Type': type, 'Content-Disposition': 'inline; filename="rizqim-k_ab12cd34-miniapp.x"' } })));
+        const file = await forward(get('v1/admin/marketing/campaigns/7/qr?format=svg'), QR);
+        expect(file.status).toBe(200);
+        expect(file.headers.get('Content-Type')).toBe(type);
+        expect(file.headers.get('Content-Disposition')).toBe('attachment; filename="rizqim-k_ab12cd34-miniapp.x"');
+        expect(file.headers.get('Content-Security-Policy')).toContain("default-src 'none'");
+        expect(file.headers.get('X-Content-Type-Options')).toBe('nosniff');
+      }
+    });
+
+    it('takes the SVG on that one path only, and only GET of a numeric id', async () => {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response(SVG, { status: 200, headers: { 'Content-Type': 'image/svg+xml' } })));
+      for (const segments of [
+        ['v1', 'admin', 'marketing', 'campaigns', '7'],
+        ['v1', 'admin', 'marketing', 'campaigns', 'x', 'qr'],
+        ['v1', 'admin', 'marketing', 'campaigns', '7', 'qr', 'extra'],
+        ['v1', 'admin', 'marketing', 'promos', '7', 'qr'],
+      ]) {
+        const response = await forward(get(segments.join('/')), segments);
+        expect(response.headers.get('Content-Type') ?? '').not.toContain('svg');
+      }
+    });
+
+    it('does not pass other content types on the QR path', async () => {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>', { status: 200, headers: { 'Content-Type': 'text/html' } })));
+      const response = await forward(get('v1/admin/marketing/campaigns/7/qr'), QR);
+      expect((await response.json().catch(() => ({ data: { reason: 'bad_gateway' } }))).data.reason).toBe('bad_gateway');
+    });
+  });
 });

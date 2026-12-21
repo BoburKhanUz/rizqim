@@ -1,13 +1,13 @@
 import { formatMoney } from '@rizqim/ui';
 import type { PillTone } from '@rizqim/ui';
 import type { MessageKey, Translate } from '@/i18n';
-import type { BannerStatus, CodeStatus, CodeType, PromoCode } from '@/lib/api/marketing';
+import type { BannerStatus, CampaignChannel, CampaignStatus, CodeStatus, CodeType, PromoCode } from '@/lib/api/marketing';
 
 // Words, tones and date helpers of the Marketing screens: a state is always said in words, the colour only repeats it.
 
 export const money = (value: string | number | null | undefined) => formatMoney(value ?? 0, 'uz');
 
-export const TABS = ['banners', 'codes', 'categories'] as const;
+export const TABS = ['banners', 'codes', 'categories', 'campaigns'] as const;
 export type MarketingTab = (typeof TABS)[number];
 export const isTab = (value: string | undefined): value is MarketingTab => TABS.includes(value as MarketingTab);
 
@@ -15,6 +15,24 @@ export const TAB_LABEL: Record<MarketingTab, MessageKey> = {
   banners: 'marketing_tab_banners',
   codes: 'marketing_tab_codes',
   categories: 'marketing_tab_categories',
+  campaigns: 'marketing_tab_campaigns',
+};
+
+export const CAMPAIGN_TONE: Record<CampaignStatus, PillTone> = { active: 'success', scheduled: 'info', ended: 'neutral', inactive: 'neutral' };
+export const CAMPAIGN_LABEL: Record<CampaignStatus, MessageKey> = {
+  active: 'marketing_campaign_active',
+  scheduled: 'marketing_campaign_scheduled',
+  ended: 'marketing_campaign_ended',
+  inactive: 'marketing_campaign_inactive',
+};
+export const CHANNEL_LABEL: Record<CampaignChannel, MessageKey> = {
+  telegram_ads: 'marketing_channel_telegram_ads',
+  instagram: 'marketing_channel_instagram',
+  flyer: 'marketing_channel_flyer',
+  influencer: 'marketing_channel_influencer',
+  store_qr: 'marketing_channel_store_qr',
+  landing: 'marketing_channel_landing',
+  other: 'marketing_channel_other',
 };
 
 export const BANNER_TONE: Record<BannerStatus, PillTone> = { live: 'success', scheduled: 'info', ended: 'neutral', inactive: 'neutral' };

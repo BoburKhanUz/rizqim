@@ -1,7 +1,7 @@
 'use client';
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BACKEND_PREFIX, call } from './client';
+import { BACKEND_PREFIX, call, download, type DownloadedFile } from './client';
 
 // Marketing (P4-31, docs/API.md "Marketing"): banners and promotions, promo codes with their usage numbers, categories. Typed by
 // hand until the generated client is regenerated (the shapes follow AdminMarketing*Controller). Money is a decimal string
@@ -155,6 +155,78 @@ export interface CategoryInput {
   reason: string;
 }
 
+// --- Campaigns (T3 step 4, docs/API.md "marketing/campaigns") ---------------------------------------------------------------
+
+export const CAMPAIGN_STATUS_FILTERS = ['active', 'inactive'] as const;
+export type CampaignStatusFilter = (typeof CAMPAIGN_STATUS_FILTERS)[number] | 'all';
+export const CAMPAIGN_CHANNELS = ['telegram_ads', 'instagram', 'flyer', 'influencer', 'store_qr', 'landing', 'other'] as const;
+export type CampaignChannel = (typeof CAMPAIGN_CHANNELS)[number];
+export const QR_TARGETS = ['bot', 'miniapp', 'landing'] as const;
+export type QrTarget = (typeof QR_TARGETS)[number];
+export type QrFormat = 'png' | 'svg';
+export type CampaignStatus = 'active' | 'scheduled' | 'ended' | 'inactive';
+
+export interface Campaign {
+  id: number;
+  uuid: string;
+  code: string;
+  name: string;
+  channel: CampaignChannel;
+  channel_label: string;
+  store: Named | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  is_active: boolean;
+  status: CampaignStatus;
+  status_label: string;
+  cost: string | null;
+  notes: string | null;
+  // The Telegram links are null while the bot's username is not configured
+  links: { miniapp: string | null; bot: string | null; landing: string };
+  signups: number;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface CampaignCard extends Campaign {
+  counts: { signups: number; with_phone: number; pending: number };
+  // Whether attribution is switched on: while false links and QR work, nothing is counted
+  collecting: boolean;
+}
+
+export interface CampaignPage {
+  data: Campaign[];
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+  collecting: boolean;
+  statuses: Record<string, string>;
+  channels: Record<string, string>;
+}
+
+export interface CampaignFilters {
+  q: string;
+  status: CampaignStatusFilter;
+  channel: CampaignChannel | '';
+  page: number;
+}
+
+export const DEFAULT_CAMPAIGN_FILTERS: CampaignFilters = { q: '', status: 'all', channel: '', page: 1 };
+
+export interface CampaignInput {
+  name?: string;
+  channel?: CampaignChannel;
+  // Create only; empty = the server makes one
+  code?: string;
+  store_id?: number | null;
+  starts_at?: string | null;
+  ends_at?: string | null;
+  cost?: string | null;
+  notes?: string | null;
+  reason: string;
+}
+
 // --- Pickers -----------------------------------------------------------------------------------------------------------------
 
 export interface Lookup {
@@ -206,6 +278,16 @@ export const updateCode = (id: number, input: CodeInput) => data<PromoCodeCard>(
 export const setCodeActive = (id: number, active: boolean, reason: string) => data<PromoCodeCard>(call('POST', `/marketing/promo-codes/${id}/${active ? 'activate' : 'deactivate'}`, { body: { reason } }));
 export const deleteCode = (id: number, reason: string) => data<{ id: number }>(call('DELETE', `/marketing/promo-codes/${id}`, { body: { reason } }));
 
+export const listCampaigns = (filters: CampaignFilters, signal?: AbortSignal) =>
+  data<CampaignPage>(call('GET', '/marketing/campaigns', { query: { ...compact({ status: filters.status === 'all' ? '' : filters.status, channel: filters.channel, search: filters.q, page: filters.page }), per_page: 30 }, signal }));
+export const getCampaign = (id: number, signal?: AbortSignal) => data<CampaignCard>(call('GET', `/marketing/campaigns/${id}`, { signal }));
+export const createCampaign = (input: CampaignInput & { name: string; channel: CampaignChannel }) => data<CampaignCard>(call('POST', '/marketing/campaigns', { body: input }));
+export const updateCampaign = (id: number, input: CampaignInput) => data<CampaignCard>(call('PATCH', `/marketing/campaigns/${id}`, { body: input }));
+export const setCampaignActive = (id: number, active: boolean, reason: string) => data<CampaignCard>(call('POST', `/marketing/campaigns/${id}/${active ? 'activate' : 'deactivate'}`, { body: { reason } }));
+// The QR image of one of a campaign's links, as a file (the proxy hands it on as an attachment)
+export const downloadCampaignQr = (id: number, code: string, target: QrTarget, format: QrFormat): Promise<DownloadedFile> =>
+  download(`/marketing/campaigns/${id}/qr`, { target, format }, `rizqim-${code}-${target}.${format}`);
+
 export const listCategories = (signal?: AbortSignal) => data<{ data: Category[] }>(call('GET', '/marketing/categories', { signal }));
 export const createCategory = (input: CategoryInput & { name: string }) => {
   const { image, ...rest } = input;
@@ -228,6 +310,8 @@ export const MARKETING_KEYS = {
   preview: ['admin-marketing', 'preview'] as const,
   codes: (filters: CodeFilters) => ['admin-marketing', 'codes', filters] as const,
   code: (id: number) => ['admin-marketing', 'code', id] as const,
+  campaigns: (filters: CampaignFilters) => ['admin-marketing', 'campaigns', filters] as const,
+  campaign: (id: number) => ['admin-marketing', 'campaign', id] as const,
   categories: ['admin-marketing', 'categories'] as const,
   lookup: (query: object) => ['admin-marketing', 'lookup', query] as const,
 };
@@ -257,6 +341,14 @@ export const useCreateCode = () => useMarketingWrite(createCode);
 export const useUpdateCode = () => useMarketingWrite(({ id, ...input }: CodeInput & { id: number }) => updateCode(id, input));
 export const useSetCodeActive = () => useMarketingWrite(({ id, active, reason }: { id: number; active: boolean; reason: string }) => setCodeActive(id, active, reason));
 export const useDeleteCode = () => useMarketingWrite(({ id, reason }: { id: number; reason: string }) => deleteCode(id, reason));
+
+export const useCampaigns = (filters: CampaignFilters, enabled = true) =>
+  useQuery({ queryKey: MARKETING_KEYS.campaigns(filters), queryFn: ({ signal }) => listCampaigns(filters, signal), enabled, placeholderData: keepPreviousData });
+export const useCampaign = (id: number | null, enabled = true) =>
+  useQuery({ queryKey: MARKETING_KEYS.campaign(id ?? 0), queryFn: ({ signal }) => getCampaign(id as number, signal), enabled: enabled && id !== null });
+export const useCreateCampaign = () => useMarketingWrite(createCampaign);
+export const useUpdateCampaign = () => useMarketingWrite(({ id, ...input }: CampaignInput & { id: number }) => updateCampaign(id, input));
+export const useSetCampaignActive = () => useMarketingWrite(({ id, active, reason }: { id: number; active: boolean; reason: string }) => setCampaignActive(id, active, reason));
 
 export const useCategories = (enabled = true) => useQuery({ queryKey: MARKETING_KEYS.categories, queryFn: ({ signal }) => listCategories(signal), enabled });
 export const useCreateCategory = () => useMarketingWrite(createCategory);
