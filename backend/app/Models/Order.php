@@ -119,16 +119,49 @@ class Order extends Model
         
         static::creating(function ($order) {
             if (empty($order->short_code)) {
-                // A random 4-digit hex code like A1024. uniqid()'s last digits cycle every ~65 ms, so two orders made
-                // that far apart collided on the unique index; draw at random and skip codes already taken (any store)
-                do {
-                    $code = 'A' . strtoupper(bin2hex(random_bytes(2)));
-                } while (static::shortCodeTaken($code));
-                $order->short_code = $code;
+                $order->short_code = static::generateShortCode();
             }
         });
     }
-    
+
+    /** Draws with 6 hex digits first; after this many taken draws it widens to 8 digits. */
+    public const SHORT_CODE_NARROW_DRAWS = 10;
+
+    /** Total draws before giving up: a full code space must fail loudly, never loop forever. */
+    public const SHORT_CODE_MAX_DRAWS = 30;
+
+    /** @var (\Closure(int): string)|null Test seam: returns the hex of $bytes random bytes; null = random_bytes. */
+    protected static ?\Closure $shortCodeEntropy = null;
+
+    /**
+     * Test seam: replace the random source (a closure taking the byte count and returning that many bytes as hex),
+     * or pass null to restore the real one. Behaviour is unchanged when unset.
+     *
+     * @param (\Closure(int): string)|null $entropy
+     */
+    public static function useShortCodeEntropy(?\Closure $entropy): void
+    {
+        static::$shortCodeEntropy = $entropy;
+    }
+
+    /**
+     * An unused order code: 'A' + 6 uppercase hex digits (16.7 M codes, unique across all stores). After 10 taken
+     * draws it switches to 8 digits; after 30 draws in total it throws. Older 5-character codes stay valid.
+     */
+    public static function generateShortCode(): string
+    {
+        for ($draw = 1; $draw <= static::SHORT_CODE_MAX_DRAWS; $draw++) {
+            $bytes = $draw <= static::SHORT_CODE_NARROW_DRAWS ? 3 : 4;
+            $hex = static::$shortCodeEntropy !== null ? (static::$shortCodeEntropy)($bytes) : bin2hex(random_bytes($bytes));
+            $code = 'A' . strtoupper($hex);
+            if (! static::shortCodeTaken($code)) {
+                return $code;
+            }
+        }
+
+        throw new \RuntimeException('Could not draw a free order short_code in ' . static::SHORT_CODE_MAX_DRAWS . ' attempts; the code space is exhausted.');
+    }
+
     /**
      * Whether any order of any store, soft-deleted ones too, has this short code: the unique index spans every store.
      *
