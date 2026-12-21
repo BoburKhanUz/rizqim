@@ -4,30 +4,59 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'subscription.dart';
-import 'terminals.dart';
-import 'next_invoice.dart';
+import 'branch16.dart';
+import 'login_phone_proof.dart';
 
 part 'data238.g.dart';
 
 @JsonSerializable()
 class Data238 {
   const Data238({
-    required this.subscription,
-    required this.commissionRate,
-    required this.terminals,
-    required this.nextInvoice,
+    required this.id,
+    required this.name,
+    required this.role,
+    required this.roleLabel,
+    required this.branch,
+    required this.courierType,
+    required this.phone,
+    required this.loginPhoneEnabled,
+    required this.loginPhoneProof,
+    required this.hasPin,
+    required this.staffCode,
+    required this.telegramLinked,
+    required this.invitePending,
+    required this.canEdit,
+    required this.createdAt,
   });
 
   factory Data238.fromJson(Map<String, Object?> json) =>
       _$Data238FromJson(json);
 
-  final Subscription? subscription;
-  @JsonKey(name: 'commission_rate')
-  final num commissionRate;
-  final Terminals terminals;
-  @JsonKey(name: 'next_invoice')
-  final NextInvoice? nextInvoice;
+  final int id;
+  final String name;
+  final String role;
+  @JsonKey(name: 'role_label')
+  final String roleLabel;
+  final Branch16? branch;
+  @JsonKey(name: 'courier_type')
+  final String? courierType;
+  final String? phone;
+  @JsonKey(name: 'login_phone_enabled')
+  final bool loginPhoneEnabled;
+  @JsonKey(name: 'login_phone_proof')
+  final LoginPhoneProof? loginPhoneProof;
+  @JsonKey(name: 'has_pin')
+  final bool hasPin;
+  @JsonKey(name: 'staff_code')
+  final String? staffCode;
+  @JsonKey(name: 'telegram_linked')
+  final bool telegramLinked;
+  @JsonKey(name: 'invite_pending')
+  final bool invitePending;
+  @JsonKey(name: 'can_edit')
+  final bool canEdit;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Data238ToJson(this);
 }

@@ -11,7 +11,7 @@ Period6 _$Period6FromJson(Map<String, dynamic> json) => Period6(
   to: json['to'] as String,
   days: (json['days'] as num).toInt(),
   timezone: json['timezone'] as String,
-  basis: json['basis'] as String,
+  basis: ReportBasis.fromJson(json['basis'] as String),
 );
 
 Map<String, dynamic> _$Period6ToJson(Period6 instance) => <String, dynamic>{

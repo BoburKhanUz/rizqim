@@ -5,16 +5,8 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'period7.dart';
-import 'summary5.dart';
-import 'series2.dart';
-import 'by_channel2.dart';
-import 'by_branch.dart';
-import 'by_payment_method2.dart';
-import 'by_order_type2.dart';
-import 'weekdays.dart';
-import 'heatmap.dart';
-import 'hours3.dart';
-import 'delta3.dart';
+import 'steps.dart';
+import 'weeks.dart';
 
 part 'data204.g.dart';
 
@@ -22,46 +14,27 @@ part 'data204.g.dart';
 class Data204 {
   const Data204({
     required this.period,
-    required this.branchId,
-    required this.summary,
-    required this.byStatus,
-    required this.series,
-    required this.byChannel,
-    required this.byBranch,
-    required this.byPaymentMethod,
-    required this.byOrderType,
-    this.weekdays,
-    this.heatmap,
-    this.hours,
-    this.compare,
-    this.previous,
-    this.delta,
+    required this.collecting,
+    required this.dataSince,
+    required this.minGroup,
+    required this.suppressedWeeks,
+    required this.steps,
+    required this.weeks,
   });
 
   factory Data204.fromJson(Map<String, Object?> json) =>
       _$Data204FromJson(json);
 
   final Period7 period;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final Summary5 summary;
-  @JsonKey(name: 'by_status')
-  final Map<String, int> byStatus;
-  final List<Series2> series;
-  @JsonKey(name: 'by_channel')
-  final List<ByChannel2> byChannel;
-  @JsonKey(name: 'by_branch')
-  final List<ByBranch> byBranch;
-  @JsonKey(name: 'by_payment_method')
-  final List<ByPaymentMethod2> byPaymentMethod;
-  @JsonKey(name: 'by_order_type')
-  final List<ByOrderType2> byOrderType;
-  final List<Weekdays>? weekdays;
-  final Heatmap? heatmap;
-  final Hours3? hours;
-  final String? compare;
-  final Map<String, dynamic>? previous;
-  final Delta3? delta;
+  final bool collecting;
+  @JsonKey(name: 'data_since')
+  final String? dataSince;
+  @JsonKey(name: 'min_group')
+  final int minGroup;
+  @JsonKey(name: 'suppressed_weeks')
+  final int suppressedWeeks;
+  final List<Steps> steps;
+  final List<Weeks> weeks;
 
   Map<String, Object?> toJson() => _$Data204ToJson(this);
 }

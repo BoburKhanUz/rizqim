@@ -7,21 +7,19 @@ part of 'data243.dart';
 // **************************************************************************
 
 Data243 _$Data243FromJson(Map<String, dynamic> json) => Data243(
-  branchId: (json['branch_id'] as num).toInt(),
-  from: json['from'] as String,
-  to: json['to'] as String,
-  timezone: json['timezone'] as String,
-  slots: Slots7.fromJson(json['slots'] as Map<String, dynamic>),
-  halls: (json['halls'] as List<dynamic>)
-      .map((e) => Halls5.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  subscription: json['subscription'] == null
+      ? null
+      : Subscription.fromJson(json['subscription'] as Map<String, dynamic>),
+  commissionRate: json['commission_rate'] as num,
+  terminals: Terminals.fromJson(json['terminals'] as Map<String, dynamic>),
+  nextInvoice: json['next_invoice'] == null
+      ? null
+      : NextInvoice.fromJson(json['next_invoice'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data243ToJson(Data243 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'from': instance.from,
-  'to': instance.to,
-  'timezone': instance.timezone,
-  'slots': instance.slots,
-  'halls': instance.halls,
+  'subscription': instance.subscription,
+  'commission_rate': instance.commissionRate,
+  'terminals': instance.terminals,
+  'next_invoice': instance.nextInvoice,
 };

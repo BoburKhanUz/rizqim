@@ -640,6 +640,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/exports/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the campaigns report
+         * @description The filters of GET /admin/marketing/campaigns/report: `from`, `to` (YYYY-MM-DD, Asia/Tashkent days, at most 366),
+         *     `store_id`, `channel`. One row per campaign, newest first, with the report's figures for the period: counts and
+         *     sums only, no personal data. Needs admin.export and admin.marketing.view.
+         */
+        get: operations["admin.exports.campaigns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/exports/cohorts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export cohorts
+         * @description The filters of GET /admin/metrics/cohorts: `months`, `segment`, `campaign_id`. One row per cohort and month:
+         *     counts and sums only, no personal data. Needs admin.export and admin.finance.view or admin.stores.view.
+         */
+        get: operations["admin.exports.cohorts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/exports/finance/balances": {
         parameters: {
             query?: never;
@@ -1058,9 +1101,49 @@ export interface paths {
          *     `unrecorded.invalid_payload_values` — payload values of keshbek payments the report could not read (an amount
          *     that is not a plain decimal, a time that is not ISO 8601 with an offset or Z): an unreadable amount is not
          *     counted, an unreadable time falls back to the payment's created_at. One database snapshot for the whole report.
-         *     Amounts are decimal strings.
+         *     `paid_to_stores` (T4 step 18) — the real money RIZQIM credited to stores in the month for orders paid with
+         *     keshbek (orders.payment_method `keshbek`; a legacy one without a keshbek payment row too): the wallet
+         *     `settlement` rows and the order-linked debt `topup` rows, by the ledger row's created_at; `count` — the orders.
+         *     Gross: the commission and later refunds are not taken off, and it is the wallet credit plus the debt paid off,
+         *     not what reached a card. `reversed` — what refunds took back from the stores for keshbek orders in the month
+         *     (the settlement side of their `refund` rows, by the row's created_at; `count` — the orders): beside
+         *     `paid_to_stores`, not netted against it — an order paid in one month and refunded in the next is in the first
+         *     month's `paid_to_stores` and the second month's `reversed`. Neither is part of the reconciliation. Day by day:
+         *     GET /admin/finance/reports/keshbek/daily. Amounts are decimal strings.
          */
         get: operations["admin.finance.reports.keshbek"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/finance/reports/keshbek/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Keshbek by day
+         * @description The keshbek liability day by day (Asia/Tashkent days), from the nightly snapshot (keshbek_daily_snapshots; the
+         *     job runs at 00:07 and again at 06:07, so the newest day is yesterday). `from`/`to` — YYYY-MM-DD between
+         *     2020-01-01 and 2100-12-31, at most 366 days; default: the last 30 closed days. `days` holds the stored days of the range, oldest first (a day without a row is absent):
+         *     `liability` — SUM(users.balance) at the day's end (every balance, debts included: the month report's
+         *     `reconciliation.live` of that moment); `holders` — customers with a positive balance (null on a backfilled day
+         *     and on a day measured more than an hour after its end: not recorded); the day's movements `issued`, `clawed_back`, `legacy_store_paid`, `redeemed` (the month report's
+         *     `spent`), `returned` — the month report's rows by day, so the days of a month add up to its figures (as of the
+         *     last nightly run, `computed_at`); `unexplained` = liability − (the previous day's liability + issued −
+         *     clawed_back + legacy_store_paid − redeemed + returned): 0.00 while every balance change is recorded, null when
+         *     the previous day has no row. `backfilled` — the day was computed afterwards from the ledgers (the backfill, or a
+         *     night the job missed), not measured at its end: its `unexplained` cannot show a missing record.
+         *     `backfilled_from` — the first measured day after the backfilled ones (null: nothing backfilled, or nothing
+         *     measured after them yet). Amounts are decimal strings. 422: the range is not valid.
+         */
+        get: operations["admin.finance.reports.keshbek_daily"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1078,8 +1161,8 @@ export interface paths {
         };
         /**
          * Keshbek report (Excel)
-         * @description The same report as an .xlsx workbook (sheet "Keshbek"). Needs admin.export as well; each export is recorded in
-         *     the audit log.
+         * @description The same report as an .xlsx workbook: sheet "Keshbek", and sheet "Kunlik" with the month's stored days of the
+         *     daily series (at most 31 rows). Needs admin.export as well; each export is recorded in the audit log.
          */
         get: operations["admin.finance.reports.keshbek_exported"];
         put?: never;
@@ -1477,10 +1560,45 @@ export interface paths {
          *     (ISO 8601, default now), `ends_at` (after the start, empty = no end), `cost` (so'm spent, decimal string),
          *     `notes` (up to 2000), `reason`. Answers the card (201). 422 `code_taken`: the code exists (codes are never
          *     reused, also not a switched-off campaign's); 422 `code_reserved`: a typed code of the shape `r<letters and
-         *     digits>_...` (the stores' own codes) for RIZQIM's campaign, or under another store's prefix; 422
+         *     digits>_...` (the stores' own codes) for RIZQIM's campaign, or under another store's prefix, or the code
+         *     `other` (the landing counter's overflow bucket); 422
          *     `invalid_schedule`.
          */
         post: operations["admin.marketing.campaigns.created"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/marketing/campaigns/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Campaigns report
+         * @description Every campaign's figures for the period: at most 500 campaigns, those with the most sign-ups in the period
+         *     first. Filters: `store_id` (a store's own campaigns), `channel`. Per row — the customers who signed up in the
+         *     period with the campaign as their first touch: `signups`, `phone_verified` (with a verified phone now),
+         *     `gmv_30d` / `commission_30d` (their delivered orders placed within 30 days of the sign-up, and RIZQIM's
+         *     commission of those orders from the ledgers, refunds taken off) and `gmv_all` / `commission_all` (without the
+         *     window; from the nightly customer rollup); what happened in the period: `visits` (Mini App sessions opened by
+         *     the link), `landing_visits` (rizqim.uz page views with the code as utm_campaign), `first_orders` (first
+         *     delivered orders on the platform by the campaign's customers), `orders` (all their delivered orders);
+         *     `cost_per_first_order` = the campaign's cost / first_orders (null without a cost or a first order).
+         *     `computed_at`: when the daily figures were last counted (today's are refreshed hourly).
+         *     `money_computed_at`: when the customer rollup last ran (it runs at night, so today's orders are in the four
+         *     money fields tomorrow). While that rollup is switched off or has never run, `gmv_30d`, `gmv_all`,
+         *     `commission_30d` and `commission_all` are null — not counted, which is not `0.00`; show a dash.
+         *     `collecting` false: attribution is switched off, `rows` is empty. The campaign and the referral reports
+         *     overlap (an invited customer may also have come through a campaign): do not add their figures.
+         */
+        get: operations["admin.marketing.campaigns.report"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1568,6 +1686,32 @@ export interface paths {
          *     configured (the Telegram links do not exist then).
          */
         get: operations["admin.marketing.campaigns.qr"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/marketing/campaigns/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Campaign report
+         * @description One campaign: `totals` as a row of the campaigns report, and `series` with every day of the period — `visits`,
+         *     `landing_visits`, `signups` (accounts created that day), `first_orders`, `orders`, and `gmv` / `commission` of
+         *     that day's delivered orders by the campaign's customers (commission from the ledgers, as it stands now).
+         *     `window_days`: the window of `gmv_30d` / `commission_30d` (30). `campaign.cost`: so'm spent, as typed on the
+         *     campaign (a note, not ledger money). `money_computed_at` and the four nullable money totals are as in the
+         *     campaigns report; the days' `gmv` / `commission` are always counted. `collecting` false: attribution is
+         *     switched off and everything is 0.
+         */
+        get: operations["admin.marketing.campaign.report"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1672,6 +1816,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/marketing/landing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Landing report
+         * @description "Sayt": rizqim.uz page views in the period, from the daily counter (no cookie, identifier or address is stored,
+         *     so a view is a page load, not a person; `period.basis` is `received_at`). `total`, `series` (every day), and the
+         *     50 biggest groups of each breakdown: `by_path`, `by_source` (`utm_source` + `utm_medium`; both empty: no utm
+         *     marks), `by_campaign` (`utm_campaign`, with RIZQIM's campaign when the code is one), `by_referrer` (the host the
+         *     visitor came from), `by_lang`. The value `other` is the counter's bucket for values past its daily limit.
+         *     `collecting`: whether the counter is switched on now; what was counted before is shown either way.
+         */
+        get: operations["admin.marketing.landing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/marketing/lookup": {
         parameters: {
             query?: never;
@@ -1710,6 +1879,15 @@ export interface paths {
          *     `stats` counts the orders that use the code and are still standing (not cancelled, rejected or refunded, the
          *     same orders the limits count): `uses`, `unique_customers`, `discount_total` (so'm given away) and `gmv` (the
          *     orders' totals after the discount). `locked`: some order carries the code, so its value can no longer change.
+         *     `stats.new_customers` (T4 step 18): customers whose first ever delivered order on RIZQIM used the code;
+         *     `stats.returned_30d`: those of them who then placed a delivered order without any promo code less than 30 days
+         *     after it. Both count the orders customers placed themselves (channels `telegram` and `mobile`; not POS or
+         *     aggregator orders), and are refreshed at most every 2 minutes. They are read from the orders as they stand
+         *     now, not kept as a record: when a customer's first order is refunded, cancelled or deleted, the customer leaves
+         *     the code's `new_customers` and their next delivered order becomes the first (so they may then count for
+         *     another code, or for none); an order still on its way counts for nobody until it is delivered. So the two
+         *     numbers of a code can go down as well as up, and they are not parts of `uses` (which counts standing orders of
+         *     every channel). The discount itself is the store's cost, not RIZQIM's.
          */
         get: operations["admin.marketing.promo_codes"];
         put?: never;
@@ -1922,6 +2100,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/marketing/referrals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Referral report
+         * @description "Do'st taklifi" for the period. `referred_signups`: accounts created with a referrer; `referrers`: how many
+         *     different people invited them (a removed account is counted on neither side). `referred_first_orders`: invited
+         *     customers whose first delivered order on the platform was placed in the period; with
+         *     `first_orders_computed_at` set it comes from the nightly customer rollup as of that moment (a first order of
+         *     today is counted tomorrow), with null it is counted from the orders now. `referred_gmv`: the total of the
+         *     delivered orders invited customers placed in the period.
+         *     `rewards`: the ledger's bonus rows written in the period, the same rows as Moliya -> Keshbek: `platform_paid`
+         *     (RIZQIM paid), `legacy_store_paid` (the old ones a store paid), `clawed_back` (taken back; shown apart, not
+         *     subtracted); `count` / `amount` = platform_paid + legacy_store_paid. `top`: the 20 people who invited the most
+         *     accounts in the period — `invited`, `rewarded` (the period's bonus rows that were theirs) and `reward_amount`
+         *     (their sum less what was taken back; a bonus row belongs to the customer's referrer as it is now); `phone` is
+         *     masked without admin.pii.view (a reveal is audited). Not gated by the statistics switch: it reads the accounts
+         *     and the ledger. The counts are remembered for two minutes per period. The referral and the campaign reports
+         *     overlap: do not add their figures.
+         */
+        get: operations["admin.marketing.referrals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/me": {
         parameters: {
             query?: never;
@@ -1969,6 +2180,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/metrics/cohorts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cohorts
+         * @description RIZQIM's cohort table: customers grouped by the month of their first delivered order, for the last `months`
+         *     months (3-24, default 12). `customers` is the cohort's size; list index k is k months later: `retention[k]`
+         *     (percent of the cohort who ordered in that month; offset 0 is 100.0), `ltv_gmv[k]` and `ltv_commission[k]`
+         *     (the cohort's GMV / commission so far ÷ its size). A month that has not started is null. `segment`: `all`
+         *     (default), `organic`, `referral`, `store_link` or `campaign` (then `campaign_id` is required and `campaign`
+         *     names it). Counts and sums only. `collecting` false: switched off, no cohorts.
+         */
+        get: operations["admin.metrics.cohorts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/metrics/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Customers
+         * @description RIZQIM's customers by month for the last `months` months (3-24, default 12; the last one is the month in
+         *     progress), from the nightly customer rollup (`computed_at`): counts and sums only, never a person. `months`:
+         *     `new` (first delivered order that month), `returning` (ordered that month, first order earlier), `active`,
+         *     `repeat_rate` (returning ÷ active, percent), `returned_30d` (share of the month's new customers who ordered again
+         *     within 30 days; null until the month's end + 30 days has passed), `orders`, `frequency` (orders ÷ active) and
+         *     `gmv`. `totals`: every customer on record, `repeat_customers` (two orders or more), GMV and RIZQIM's commission,
+         *     and `ltv_*` (the average customer's GMV / commission). `histogram` (delivered orders per customer),
+         *     `stores_per_customer`, `first_channel` and `acquisition` (organic, referral, campaign, store link) count
+         *     customers. `collecting` false: the customer statistics are switched off and everything is zero.
+         */
+        get: operations["admin.metrics.customers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/metrics/funnel": {
         parameters: {
             query?: never;
@@ -1984,6 +2248,38 @@ export interface paths {
          *     all, percent) and `median_days_to_active`. Stage moves are read from the audit log.
          */
         get: operations["admin.metrics.funnel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/metrics/mini-app-funnel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mini App funnel
+         * @description Mini App sessions of the days `from`..`to` (Asia/Tashkent days, at most 93; a session is counted on the day its
+         *     events were received, `period.basis` is `received_at`) and how many reached each step: opened the app, opened a
+         *     store, added to the cart, pressed "order", placed an order, the order was confirmed and delivered (as the orders
+         *     are now). `confirmed` depends on the payment method: an online payment when it is paid, whatever the restaurant
+         *     did; any other order when the restaurant accepted it. A later step implies the earlier ones (an order from a
+         *     cart kept from yesterday still counts in "added to the cart"), so no step is larger than the one before.
+         *     `of_previous` / `of_first`: percent with one decimal, null when the base is 0. `platform` (1 iOS, 2 Android, 3 Telegram Desktop, 4 macOS, 5 Web, 6 Web A) and
+         *     `campaign_id` (0: no campaign) narrow the steps and the `series`; `by_platform` follows `campaign_id` only.
+         *     `users_daily_sum`: the days' distinct customers added up. `orders_without_session`: customer orders of the
+         *     period from the Mini App or the mobile app whose event never came (never narrowed by the filters; orders of
+         *     staff accounts left out). Staff accounts are never counted. Read from the
+         *     rollup the reports queue keeps (today's row is refreshed four times an hour, `computed_at`); `data_since` is
+         *     its first day; a day older than two days is final and is not counted again. `collecting` false: the statistics are switched off and everything is zero.
+         */
+        get: operations["admin.metrics.mini_app_funnel"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7445,6 +7741,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/owner/marketing/campaigns/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report of a campaign of the store
+         * @description One campaign by day, for the days `from`..`to` (YYYY-MM-DD, the store's calendar, at most 366 days). `series`
+         *     has every day: `signups` (accounts whose first touch was the campaign, created that day), `orders` and
+         *     `revenue` (this store's delivered orders placed that day by the campaign's customers — orders the customer
+         *     placed in the Mini App or the mobile app, never an order opened at the till; revenue is their total, a decimal
+         *     string) by the store's own calendar (`period.timezone`), and `visits` (Mini App sessions opened by the
+         *     campaign's link), which are counted once an hour by Asia/Tashkent days whatever the store's timezone: for a
+         *     store in another timezone a day's `visits` are those of the Tashkent day with the same date. `totals` are the
+         *     sums of the days, and `customers_ordered` is how many different customers placed those orders. Counts only: no
+         *     customer is named; RIZQIM's commission, the campaign's cost and other stores' orders are never in it.
+         *     `collecting` false: counting is switched off platform-wide and everything is 0. 404 for a campaign that is not
+         *     this store's. 403 `staff_session_not_allowed` from a staff PIN session on a terminal (a money view, as the
+         *     day report); 403 `store_wide_report` for a caller bound to one branch.
+         */
+        get: operations["ownerMarketing.report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/owner/marketing/link": {
         parameters: {
             query?: never;
@@ -8849,6 +9176,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/owner/reports/cohorts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cohorts
+         * @description Customers by the month of their first delivered order at the store (the store's time zone): one row per month,
+         *     the last `months` (6–24, default 12) ending with the current one, oldest first. Every list is `months` long
+         *     and its index is the number of months since the cohort's own (0): `retention` (the cohort's customers who
+         *     ordered that month, in percent with one decimal), `orders`, `revenue`, and `ltv` (revenue so far per customer
+         *     of the cohort). A month that has not started is null; a month with no new customer has `customers` 0 and no
+         *     share. Counts and sums only. From the nightly count (`computed_at`). Store-wide. An empty `months` is the
+         *     default. Not for a staff PIN session on a terminal (403 `staff_session_not_allowed`).
+         */
+        get: operations["customerReport.cohorts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/reports/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Customers of a period
+         * @description New and returning customers among the period's delivered orders (`from`..`to`, YYYY-MM-DD, both included, at
+         *     most 366 days of the store's time zone; an order counts on the day it was placed, `period.basis` is
+         *     `created_at`). A customer is counted for the orders they placed themselves, in Telegram or the mobile app; the
+         *     till's and the aggregators' delivered orders have no customer and are the `anonymous` block, so
+         *     `summary.revenue` + `anonymous.revenue` is the revenue of GET /owner/reports/sales for the same query.
+         *
+         *     `summary`: `new` (the first delivered order at the store is in the period), `returning` (it was before it),
+         *     `active` = both, `repeat_rate` = returning ÷ active in percent with one decimal, `frequency` = delivered orders
+         *     per active customer (two decimals); both null without a customer. `new_revenue` + `returning_revenue` =
+         *     `revenue`. `partially_refunded`: approved partial refunds of customer orders (not of the till's or the
+         *     aggregators') decided in the period (never taken off the revenue).
+         *     `months`: the period's days of each calendar month; `returned_30d` is the share of the month's new customers who
+         *     ordered again less than 30 days after their first order, null (`complete` false) until 30 days after the
+         *     month's end. `histogram`: customers by the number of orders they placed in the period.
+         *
+         *     `top`: the store's 20 regulars of ALL TIME (at least 2 delivered orders, most orders first): a short name
+         *     ("Aziz R."), a masked phone, their orders and revenue, the day of the last order and `key`, an opaque code of
+         *     the customer ("c" and 11 hex digits) that is the same in every answer of this store and means nothing
+         *     elsewhere. The store's own staff, the RIZQIM team and deleted accounts are left out. Null when one branch is
+         *     asked for (the list is the whole store's).
+         *
+         *     `branch_id` narrows the period's figures to a branch; new and returning stay about the store (the first order
+         *     at any branch). A caller bound to one branch always gets their branch, and `new`, `returning`, `repeat_rate`,
+         *     `new_revenue`, `returning_revenue` and the months' `new`, `returning`, `returned_30d` are null for them: those
+         *     are figures about the whole store. First orders come from the nightly count (`computed_at`); a customer who
+         *     ordered since counts by their orders of the period. While `computed_at` is null (the first count has not run)
+         *     the same fields are null with `collecting` true: not counted yet. `collecting` false: the customer statistics
+         *     are switched off platform-wide and everything is zero. Kept for two minutes (so a figure may be up to two
+         *     minutes old). Not for a staff PIN session on a terminal (403 `staff_session_not_allowed`).
+         */
+        get: operations["customerReport.customers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/owner/reports/daily-settings": {
         parameters: {
             query?: never;
@@ -8944,12 +9345,57 @@ export interface paths {
          * @description `report`: `orders` (one row per order, at most 93 days and 50 000 orders), `sales` (the `group_by` series and a
          *     total row, at most 366 days) or `products` (the top 50, `sort` as in top-products), and the analytics tables
          *     `weekdays`, `heatmap`, `hours` (orders by the hour placed, `created_at` basis), `branches` (`compare` as in the branches report), `cancellations` and `quality` (at most
-         *     366 days). `format` is `csv` (default) or `xlsx`: the analytics tables are also available as an Excel workbook
+         *     366 days). `funnel` and `menu_conversion` (the Mini App funnel and menu conversion: whole finished weeks, only weeks with enough
+         *     visitors, store-wide; 403 `store_wide_report` for a caller bound to one branch; csv or xlsx). `customers` (the
+         *     customer report: summary, months, orders per customer and the regulars as a code, a short name, orders, revenue
+         *     and the last order, never a phone; a branch-bound caller gets their branch, no regulars and no new/returning
+         *     figures) and `cohorts` (the cohort table: `months` 6–24 instead of `from`/`to`; store-wide, 403
+         *     `store_wide_report`); csv or xlsx, not for a staff PIN session on a terminal (403 `staff_session_not_allowed`),
+         *     each download recorded in the audit log once the file is built (`reports.customers_exported`, with the branch).
+         *     The `customers` file is the only one with customer data: the regulars' short names ("Aziz R."), no phone. `format` is `csv` (default) or `xlsx`: the analytics tables are also available as an Excel workbook
          *     (a sheet per table, a title row with the period, time zone and basis first); `orders`, `sales` and `products` are CSV only. Streamed as `text/csv; charset=UTF-8` with a
-         *     BOM; money in UZS with two decimals; times in the store's timezone. No customer data in any file.
+         *     BOM; money in UZS with two decimals; times in the store's timezone. No customer data in any other file.
          *     Too many orders for one file: 422, pick a shorter period. Rate limited (`report-csv`).
          */
         get: operations["report.export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/reports/funnel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mini App funnel of the store
+         * @description How many Mini App sessions reached each step at this store: opened the store's page (`store_view`: any activity
+         *     at the store), added to the cart, pressed "order", placed the order, the order was confirmed and delivered (as
+         *     the orders are now). `confirmed` depends on the payment method: an online payment is confirmed when it is paid,
+         *     whatever the restaurant did; any other order (cash, card at the door) when the restaurant accepted it. A later
+         *     step implies the earlier ones (a session that ordered from a cart kept from yesterday still counts in "added to
+         *          * the cart"), so no step is larger than the one before. One customer adds at most 3 sessions a week to each
+         *     count. `of_previous` and `of_first` are percents with one decimal, null when the base is 0. Staff accounts are
+         *     never counted.
+         *
+         *     `from`..`to` (at most 366 days) is widened to whole weeks, Monday to Sunday of the store's time zone (`period`;
+         *     at most 53 widened weeks). A week is `shown` only when it has ended (a running week is never shown, not even
+         *     in part: `reason` `not_finished`) and at least `min_group` different customers visited the store in it;
+         *     otherwise its counts are null and it is left out of `steps` (`reason` `below_minimum`: too few visitors, none,
+         *     or the week ended a few hours ago and is counted in the night). `suppressed_weeks`: the weeks not shown, for
+         *     either reason. A week is counted in the night after its Sunday and again the next night; after that its
+         *     numbers never change. `orders_without_session`: customer orders of the week from the Mini App or the mobile
+         *     app whose session is unknown (they are in the sales reports, not in the steps). `data_since`: the store's first
+         *     shown week, whatever period is asked. `collecting` false: the statistics are switched off platform-wide and
+         *     everything is empty.
+         */
+        get: operations["funnelReport.funnel"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9024,6 +9470,32 @@ export interface paths {
          *     without an expo station. `station_id` narrows the lines (not `orders`). Needs reports.view and the module `kds`.
          */
         get: operations["prepTimeReport.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/reports/menu-conversion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Menu conversion
+         * @description Per dish, in the weeks shown by the funnel (same widening, same rules: a running week or a week with too few
+         *     visitors adds nothing): sessions that opened the dish (`view_sessions`), sessions that added it to the cart,
+         *     and the quantity sold in delivered Mini App orders placed on those days. A dish with fewer than 2 viewing
+         *     sessions in those weeks is left out. `cart_rate` = cart ÷ views in percent (it can pass 100: a dish is also
+         *     added straight from the menu, without opening it). The days are added up, so a customer coming back on another
+         *     day is counted again. Most viewed first, `limit` 1–100 (default 50). A dish removed from the menu is named
+         *     "O'chirilgan taom".
+         */
+        get: operations["funnelReport.menuConversion"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13692,6 +14164,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AcquisitionKind
+         * @description T4 step 15 (T4 design 5): what brought a customer, as the admin API names it (the stored integer is App\Domain\Analytics\Acquisition; this is its wire form, so the OpenAPI spec has a real enum).
+         * @enum {string}
+         */
+        AcquisitionKind: "organic" | "referral" | "campaign" | "store_link";
         /** Address */
         Address: {
             id: number;
@@ -13722,6 +14200,12 @@ export interface components {
          * @enum {string}
          */
         AdminPermission: "admin.today.view" | "admin.orders.view" | "admin.orders.intervene" | "admin.orders.refund_request" | "admin.orders.refund_approve" | "admin.stores.view" | "admin.stores.manage" | "admin.stores.impersonate" | "admin.reviews.moderate" | "admin.finance.view" | "admin.finance.manage" | "admin.payouts.approve" | "admin.subscriptions.manage" | "admin.devices.view" | "admin.monitoring.view" | "admin.monitoring.manage" | "admin.support.view" | "admin.support.manage" | "admin.users.view" | "admin.marketing.view" | "admin.marketing.manage" | "admin.integrations.view" | "admin.integrations.manage" | "admin.system.manage" | "admin.team.manage" | "admin.audit.view" | "admin.pii.view" | "admin.export";
+        /**
+         * AnalyticsPlatform
+         * @description Wave P, step 2 (docs/ANALYTICS_PLAN.md A.3): analytics_events.platform, from Telegram.WebApp.platform. Stored data: never renumber. A name off the list (a new Telegram client, a typo) is UNKNOWN, never a reason to lose the batch.
+         * @enum {integer}
+         */
+        AnalyticsPlatform: 0 | 1 | 2 | 3 | 4 | 5 | 6;
         /**
          * BanquetEventStatus
          * @description A banquet event's life (P6-51): hold (the hall is held without a deposit until `hold_expires_at`; the minute command `pos:banquet-release-holds` cancels an expired hold and releases the hall) → confirmed (the deposit row of the payment schedule is paid, P6-53) → in_progress (the event-day tab is open, P6-54) → settled (the final sale receipt, P6-54). hold or confirmed → cancelled (P6-53 computes the refund/retained parts).
@@ -14099,6 +14583,12 @@ export interface components {
             store?: components["schemas"]["Store"];
         };
         /**
+         * CohortSegmentKind
+         * @description T4 step 15 (T4 design 5): the segment of the admin's cohort table (platform_cohort_stats.segment). `campaign` needs a campaign id (stored as `campaign:<id>`). `store_link` is included although the design's list stops at campaign: the rollup writes that segment and the acquisition table has the same kind.
+         * @enum {string}
+         */
+        CohortSegmentKind: "all" | "organic" | "referral" | "campaign" | "store_link";
+        /**
          * ComboFiscalMode
          * @description P6-31 (owner decision 30.10.2026): how a combo goes on the fiscal receipt (stores.fiscal_settings.combo_fiscal_mode). - `single` (default): ONE line, the combo product's own name, MXIK and package code, quantity and price; the parts    are printed under it without prices on the guest's receipt only;  - `split`: one line per part, each with its dish's own MXIK, whose amounts are shares of the combo line by the parts'    list prices (ComboFiscalSplit: largest remainder in tiyin, ties to the earlier part), so they add up exactly to    the combo line (after its discount share; the service charge stays its own line). For when the accountant asks.
          * @enum {string}
@@ -14153,6 +14643,12 @@ export interface components {
          * @enum {string}
          */
         CustomerAccountKind: "customer" | "corporate";
+        /**
+         * CustomerOrdersBucket
+         * @description T4 steps 14-15 (T4 design 5): how many delivered orders a customer has — the buckets of the customer histogram, the same for the store's and the platform's report. The case values are the labels the screens show.
+         * @enum {string}
+         */
+        CustomerOrdersBucket: "1" | "2" | "3-4" | "5-9" | "10+";
         /** DeliveryZone */
         DeliveryZone: {
             id: number;
@@ -14309,6 +14805,12 @@ export interface components {
          * @enum {string}
          */
         FireMode: "now" | "hold";
+        /**
+         * FunnelStep
+         * @description T4 step 16 (docs/ANALYTICS_PLAN.md 4.1): the steps of the Mini App funnel, in order. A session "did" a step when it has at least one event of it; the last three are read from the order the session's `order_placed` event names.
+         * @enum {string}
+         */
+        FunnelStep: "app_open" | "store_view" | "add_to_cart" | "checkout_start" | "order_placed" | "confirmed" | "delivered";
         /** Hall */
         Hall: {
             id: number;
@@ -15174,6 +15676,12 @@ export interface components {
             districts?: components["schemas"]["District"][];
         };
         /**
+         * ReportBasis
+         * @description What a report figure is counted on (the `basis` of a response): the moment the order was placed, the moment a refund was decided, the moment money was taken at the till, or (T4 step 16, the Mini App funnel) the moment the server received the app's event. Reports never mix two bases in one figure.
+         * @enum {string}
+         */
+        ReportBasis: "created_at" | "decided_at" | "paid_at" | "received_at";
+        /**
          * ShiftStatus
          * @enum {string}
          */
@@ -15378,6 +15886,12 @@ export interface components {
             store?: components["schemas"]["Store"];
             order?: components["schemas"]["Order"] | null;
         };
+        /**
+         * StoresCountBucket
+         * @description T4 step 15 (T4 design 5): in how many different stores a customer has ordered — the buckets of the admin's "stores per customer" table.
+         * @enum {string}
+         */
+        StoresCountBucket: "1" | "2" | "3+";
         /** SubscriptionInvoice */
         SubscriptionInvoice: {
             id: number;
@@ -17346,6 +17860,68 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
         };
     };
+    "admin.exports.campaigns": {
+        parameters: {
+            query: {
+                /** @description The length of the period is checked by the controller (AdminMarketingReportController::periodRules) */
+                from: string;
+                to: string;
+                store_id?: number | null;
+                channel?: components["schemas"]["CampaignChannel"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An .xlsx file: sheet "Kampaniyalar" and the info sheet */
+            200: {
+                headers: {
+                    /** @example attachment; filename=.xlsx */
+                    "Content-Disposition": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                    "application/json": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.exports.cohorts": {
+        parameters: {
+            query?: {
+                /** @description Necha oy (3-24, standart 12). */
+                months?: number;
+                /** @description Segment: all, organic, referral, store_link, campaign. */
+                segment?: components["schemas"]["CohortSegmentKind"];
+                /** @description Kampaniya (segment=campaign bo'lsa majburiy). */
+                campaign_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An .xlsx file: sheet "Kogorta" and the info sheet */
+            200: {
+                headers: {
+                    /** @example attachment; filename=.xlsx */
+                    "Content-Disposition": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                    "application/json": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
     "admin.exports.finance_balances": {
         parameters: {
             query?: {
@@ -18607,11 +19183,78 @@ export interface operations {
                                 keshbek_orders_without_payment: number;
                                 invalid_payload_values: number;
                             };
+                            paid_to_stores: {
+                                count: number;
+                                amount: string;
+                            };
+                            reversed: {
+                                count: number;
+                                amount: string;
+                            };
                         };
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "admin.finance.reports.keshbek_daily": {
+        parameters: {
+            query?: {
+                /** @description Davr boshi, YYYY-MM-DD (Toshkent vaqti). Berilmasa: oxirgi 30 kun. */
+                from?: string;
+                /** @description Davr oxiri, YYYY-MM-DD, shu kun ham kiradi. Berilmasa: kecha. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            period: {
+                                from: string;
+                                to: string;
+                                days: number;
+                                timezone: string;
+                                basis: components["schemas"]["ReportBasis"];
+                            };
+                            backfilled_from: string | null;
+                            computed_at: string | null;
+                            days: {
+                                date: string;
+                                liability: string;
+                                holders: number | null;
+                                issued: string;
+                                clawed_back: string;
+                                legacy_store_paid: string;
+                                redeemed: string;
+                                returned: string;
+                                unexplained: string | null;
+                                backfilled: boolean;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     "admin.finance.reports.keshbek_exported": {
@@ -20018,6 +20661,79 @@ export interface operations {
             };
         };
     };
+    "admin.marketing.campaigns.report": {
+        parameters: {
+            query: {
+                store_id?: number | null;
+                channel?: components["schemas"]["CampaignChannel"] | null;
+                /** @description Birinchi kun (YYYY-MM-DD, Toshkent vaqti). */
+                from: string;
+                /** @description Oxirgi kun (YYYY-MM-DD), ko'pi bilan 366 kun. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            period: {
+                                from: string;
+                                to: string;
+                                days: number;
+                                timezone: string;
+                                basis: components["schemas"]["ReportBasis"];
+                            };
+                            collecting: boolean;
+                            computed_at: string | null;
+                            money_computed_at: string | null;
+                            rows: {
+                                id: number;
+                                code: string;
+                                name: string;
+                                channel: components["schemas"]["CampaignChannel"];
+                                channel_label: string;
+                                store: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                visits: number;
+                                landing_visits: number;
+                                signups: number;
+                                phone_verified: number;
+                                first_orders: number;
+                                orders: number;
+                                gmv_30d: string | null;
+                                gmv_all: string | null;
+                                commission_30d: string | null;
+                                commission_all: string | null;
+                                cost_per_first_order: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description The period or a filter is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "admin.marketing.campaign": {
         parameters: {
             query?: never;
@@ -20370,6 +21086,98 @@ export interface operations {
             };
         };
     };
+    "admin.marketing.campaign.report": {
+        parameters: {
+            query: {
+                /** @description Birinchi kun (YYYY-MM-DD, Toshkent vaqti). */
+                from: string;
+                /** @description Oxirgi kun (YYYY-MM-DD), ko'pi bilan 366 kun. */
+                to: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            campaign: {
+                                id: number;
+                                code: string;
+                                name: string;
+                                channel: components["schemas"]["CampaignChannel"];
+                                channel_label: string;
+                                cost: string | null;
+                            };
+                            period: {
+                                from: string;
+                                to: string;
+                                days: number;
+                                timezone: string;
+                                basis: components["schemas"]["ReportBasis"];
+                            };
+                            collecting: boolean;
+                            computed_at: string | null;
+                            money_computed_at: string | null;
+                            window_days: number;
+                            totals: {
+                                visits: number;
+                                landing_visits: number;
+                                signups: number;
+                                phone_verified: number;
+                                first_orders: number;
+                                orders: number;
+                                gmv_30d: string | null;
+                                gmv_all: string | null;
+                                commission_30d: string | null;
+                                commission_all: string | null;
+                                cost_per_first_order: string | null;
+                            };
+                            series: {
+                                date: string;
+                                visits: number;
+                                landing_visits: number;
+                                signups: number;
+                                first_orders: number;
+                                orders: number;
+                                gmv: string;
+                                commission: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such campaign (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The period is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "admin.marketing.categories": {
         parameters: {
             query?: never;
@@ -20699,6 +21507,83 @@ export interface operations {
             };
         };
     };
+    "admin.marketing.landing": {
+        parameters: {
+            query: {
+                /** @description Birinchi kun (YYYY-MM-DD, Toshkent vaqti). */
+                from: string;
+                /** @description Oxirgi kun (YYYY-MM-DD), ko'pi bilan 366 kun. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            period: {
+                                from: string;
+                                to: string;
+                                days: number;
+                                timezone: string;
+                                basis: components["schemas"]["ReportBasis"];
+                            };
+                            collecting: boolean;
+                            total: number;
+                            series: {
+                                date: string;
+                                visits: number;
+                            }[];
+                            by_path: {
+                                path: string;
+                                visits: number;
+                            }[];
+                            by_source: {
+                                utm_source: string;
+                                utm_medium: string;
+                                visits: number;
+                            }[];
+                            by_campaign: {
+                                utm_campaign: string;
+                                campaign: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                visits: number;
+                            }[];
+                            by_referrer: {
+                                host: string;
+                                visits: number;
+                            }[];
+                            by_lang: {
+                                lang: string;
+                                visits: number;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description The period is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "admin.marketing.lookup": {
         parameters: {
             query: {
@@ -20787,6 +21672,8 @@ export interface operations {
                                     unique_customers: number;
                                     discount_total: string;
                                     gmv: string;
+                                    new_customers: number;
+                                    returned_30d: number;
                                 };
                                 locked: boolean;
                                 created_at: string | null;
@@ -20876,6 +21763,8 @@ export interface operations {
                                 unique_customers: number;
                                 discount_total: string;
                                 gmv: string;
+                                new_customers: number;
+                                returned_30d: number;
                             };
                             locked: boolean;
                             created_at: string | null;
@@ -21505,6 +22394,81 @@ export interface operations {
             };
         };
     };
+    "admin.marketing.referrals": {
+        parameters: {
+            query: {
+                /** @description Birinchi kun (YYYY-MM-DD, Toshkent vaqti). */
+                from: string;
+                /** @description Oxirgi kun (YYYY-MM-DD), ko'pi bilan 366 kun. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            period: {
+                                from: string;
+                                to: string;
+                                days: number;
+                                timezone: string;
+                                basis: components["schemas"]["ReportBasis"];
+                            };
+                            referrers: number;
+                            referred_signups: number;
+                            referred_first_orders: number;
+                            first_orders_computed_at: string | null;
+                            referred_gmv: string;
+                            rewards: {
+                                count: number;
+                                amount: string;
+                                platform_paid: {
+                                    count: number;
+                                    amount: string;
+                                };
+                                legacy_store_paid: {
+                                    count: number;
+                                    amount: string;
+                                };
+                                clawed_back: {
+                                    count: number;
+                                    amount: string;
+                                };
+                            };
+                            top: {
+                                user_id: number;
+                                name: string | null;
+                                phone: string | null;
+                                invited: number;
+                                rewarded: number;
+                                reward_amount: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description The period is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "admin.me": {
         parameters: {
             query?: never;
@@ -21663,6 +22627,123 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "admin.metrics.cohorts": {
+        parameters: {
+            query?: {
+                /** @description Necha oy (3-24, standart 12). */
+                months?: number;
+                /** @description Segment: all, organic, referral, store_link, campaign. */
+                segment?: components["schemas"]["CohortSegmentKind"];
+                /** @description Kampaniya (segment=campaign bo'lsa majburiy). */
+                campaign_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            timezone: string;
+                            segment: components["schemas"]["CohortSegmentKind"];
+                            campaign: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            collecting: boolean;
+                            computed_at: string | null;
+                            cohorts: {
+                                cohort: string;
+                                customers: number;
+                                retention: (string | null)[];
+                                ltv_gmv: (string | null)[];
+                                ltv_commission: (string | null)[];
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.metrics.customers": {
+        parameters: {
+            query?: {
+                /** @description Necha oy (3-24, standart 12). */
+                months?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            timezone: string;
+                            collecting: boolean;
+                            computed_at: string | null;
+                            months: {
+                                month: string;
+                                new: number;
+                                returning: number;
+                                active: number;
+                                repeat_rate: string | null;
+                                returned_30d: string | null;
+                                orders: number;
+                                frequency: string | null;
+                                gmv: string;
+                            }[];
+                            totals: {
+                                customers: number;
+                                repeat_customers: number;
+                                gmv: string;
+                                commission: string;
+                                ltv_gmv: string | null;
+                                ltv_commission: string | null;
+                            };
+                            histogram: {
+                                bucket: components["schemas"]["CustomerOrdersBucket"];
+                                customers: number;
+                            }[];
+                            stores_per_customer: {
+                                bucket: components["schemas"]["StoresCountBucket"];
+                                customers: number;
+                            }[];
+                            first_channel: {
+                                channel: string;
+                                label: string;
+                                customers: number;
+                            }[];
+                            acquisition: {
+                                kind: components["schemas"]["AcquisitionKind"];
+                                customers: number;
+                                gmv: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "admin.metrics.funnel": {
         parameters: {
             query?: {
@@ -21698,6 +22779,71 @@ export interface operations {
                                 share: string | null;
                                 median_days: number | null;
                                 samples: number;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.metrics.mini_app_funnel": {
+        parameters: {
+            query: {
+                /** @description Birinchi kun (YYYY-MM-DD). */
+                from: string;
+                /** @description Oxirgi kun (YYYY-MM-DD), ko'pi bilan 93 kun. */
+                to: string;
+                /** @description Platforma: 1 iOS, 2 Android, 3 Telegram Desktop, 4 macOS, 5 Web, 6 Web A. */
+                platform?: number;
+                /** @description Kampaniya; 0 = kampaniyasiz. */
+                campaign_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            period: {
+                                from: string;
+                                to: string;
+                                days: number;
+                                timezone: string;
+                                basis: components["schemas"]["ReportBasis"];
+                            };
+                            collecting: boolean;
+                            data_since: string | null;
+                            computed_at: string | null;
+                            users_daily_sum: number;
+                            orders_without_session: number;
+                            steps: {
+                                step: components["schemas"]["FunnelStep"];
+                                sessions: number;
+                                of_previous: string | null;
+                                of_first: string | null;
+                            }[];
+                            series: {
+                                date: string;
+                                sessions: number;
+                                order_sessions: number;
+                                delivered_sessions: number;
+                            }[];
+                            by_platform: {
+                                platform: components["schemas"]["AnalyticsPlatform"];
+                                label: string;
+                                sessions: number;
+                                order_sessions: number;
                             }[];
                         };
                     };
@@ -38000,6 +39146,92 @@ export interface operations {
             };
         };
     };
+    "ownerMarketing.report": {
+        parameters: {
+            query: {
+                /** @description Birinchi kun (YYYY-MM-DD). */
+                from: string;
+                /** @description Oxirgi kun (YYYY-MM-DD), ko'pi bilan 366 kun. */
+                to: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            campaign: {
+                                id: number;
+                                code: string;
+                                name: string;
+                            };
+                            period: {
+                                from: string;
+                                to: string;
+                                days: number;
+                                timezone: string;
+                                basis: components["schemas"]["ReportBasis"];
+                            };
+                            collecting: boolean;
+                            totals: {
+                                visits: number;
+                                signups: number;
+                                customers_ordered: number;
+                                orders: number;
+                                revenue: string;
+                            };
+                            series: {
+                                date: string;
+                                visits: number;
+                                signups: number;
+                                orders: number;
+                                revenue: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description A caller bound to one branch (store_wide_report) or a staff PIN session on a terminal (staff_session_not_allowed) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such campaign of this store */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The period is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "ownerMarketing.link": {
         parameters: {
             query?: never;
@@ -42599,6 +43831,170 @@ export interface operations {
             };
         };
     };
+    "customerReport.cohorts": {
+        parameters: {
+            query?: {
+                /** @description 6–24, standart 12. */
+                months?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            timezone: string;
+                            months: number;
+                            collecting: boolean;
+                            computed_at: string | null;
+                            basis: components["schemas"]["ReportBasis"];
+                            cohorts: {
+                                cohort: string;
+                                customers: number;
+                                retention: (string | null)[];
+                                orders: (number | null)[];
+                                revenue: (string | null)[];
+                                ltv: (string | null)[];
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description A caller bound to one branch (store_wide_report) or a staff PIN session (staff_session_not_allowed) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `months` is not 6–24 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "customerReport.customers": {
+        parameters: {
+            query?: {
+                /** @description Birinchi kun (YYYY-MM-DD). */
+                from?: string;
+                /** @description Oxirgi kun (YYYY-MM-DD), ko'pi bilan 366 kun. */
+                to?: string;
+                /** @description Filial (filialga bog'langan menejer uchun doim o'ziniki). */
+                branch_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            period: {
+                                from: string;
+                                to: string;
+                                days: number;
+                                timezone: string;
+                                basis: components["schemas"]["ReportBasis"];
+                            };
+                            branch_id: number | null;
+                            collecting: boolean;
+                            computed_at: string | null;
+                            summary: {
+                                active: number;
+                                new: number | null;
+                                returning: number | null;
+                                repeat_rate: string | null;
+                                delivered_orders: number;
+                                frequency: string | null;
+                                revenue: string;
+                                new_revenue: string | null;
+                                returning_revenue: string | null;
+                                partially_refunded: string;
+                            };
+                            anonymous: {
+                                orders: number;
+                                revenue: string;
+                            };
+                            months: {
+                                month: string;
+                                new: number | null;
+                                returning: number | null;
+                                active: number;
+                                returned_30d: string | null;
+                                complete: boolean;
+                            }[];
+                            histogram: {
+                                bucket: components["schemas"]["CustomerOrdersBucket"];
+                                customers: number;
+                            }[];
+                            top: {
+                                key: string;
+                                name: string;
+                                phone: string | null;
+                                orders: number;
+                                revenue: string;
+                                last_order_on: string;
+                            }[] | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description A staff PIN session (staff_session_not_allowed), or a branch the caller may not see */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The branch is not the store's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The period or the branch is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "dailyReportSettings.show": {
         parameters: {
             query?: never;
@@ -42911,8 +44307,10 @@ export interface operations {
     "report.export": {
         parameters: {
             query?: {
-                /** @description orders | sales | products | weekdays | heatmap | hours | branches | cancellations | quality. */
+                /** @description orders | sales | products | weekdays | heatmap | hours | branches | cancellations | quality | funnel | menu_conversion | customers | cohorts. */
                 report?: string;
+                /** @description cohorts uchun: 6–24 (standart 12); from/to o'rniga. */
+                months?: number;
                 /** @description csv | xlsx (standart csv); xlsx faqat tahlil jadvallari uchun. */
                 format?: string;
                 /** @description branches uchun: previous_period | previous_year. */
@@ -42951,6 +44349,73 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             /** @description Davrda juda ko'p buyurtma (`too_many_rows`) */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "funnelReport.funnel": {
+        parameters: {
+            query?: {
+                /** @description Birinchi kun (YYYY-MM-DD); haftaning dushanbasigacha kengaytiriladi. */
+                from?: string;
+                /** @description Oxirgi kun (YYYY-MM-DD); haftaning yakshanbasigacha kengaytiriladi. Ko'pi bilan 53 hafta. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            period: {
+                                from: string;
+                                to: string;
+                                weeks: number;
+                                timezone: string;
+                            };
+                            collecting: boolean;
+                            data_since: string | null;
+                            min_group: number;
+                            suppressed_weeks: number;
+                            steps: {
+                                step: components["schemas"]["FunnelStep"];
+                                sessions: number;
+                                of_previous: string | null;
+                                of_first: string | null;
+                            }[];
+                            weeks: {
+                                week_start: string;
+                                shown: boolean;
+                                reason: string | null;
+                                sessions: number | null;
+                                add_to_cart_sessions: number | null;
+                                checkout_sessions: number | null;
+                                order_sessions: number | null;
+                                confirmed_sessions: number | null;
+                                delivered_sessions: number | null;
+                                orders_without_session: number | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description A caller bound to one branch (store_wide_report) */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -43151,6 +44616,65 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "funnelReport.menuConversion": {
+        parameters: {
+            query?: {
+                /** @description Birinchi kun (YYYY-MM-DD); haftaning dushanbasigacha kengaytiriladi. */
+                from?: string;
+                /** @description Oxirgi kun (YYYY-MM-DD); haftaning yakshanbasigacha kengaytiriladi. Ko'pi bilan 53 hafta. */
+                to?: string;
+                /** @description 1–100, standart 50. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            period: {
+                                from: string;
+                                to: string;
+                                weeks: number;
+                                timezone: string;
+                            };
+                            collecting: boolean;
+                            data_since: string | null;
+                            min_group: number;
+                            suppressed_weeks: number;
+                            products: {
+                                product_id: number;
+                                name: string;
+                                view_sessions: number;
+                                add_to_cart_sessions: number;
+                                ordered_quantity: number;
+                                cart_rate: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description A caller bound to one branch (store_wide_report) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     "report.quality": {

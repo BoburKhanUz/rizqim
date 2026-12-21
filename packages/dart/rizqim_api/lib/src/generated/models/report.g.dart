@@ -9,7 +9,7 @@ part of 'report.dart';
 Report _$ReportFromJson(Map<String, dynamic> json) => Report(
   shiftUuid: json['shift_uuid'] as String,
   generatedAt: json['generated_at'] as String,
-  period: Period9.fromJson(json['period'] as Map<String, dynamic>),
+  period: Period13.fromJson(json['period'] as Map<String, dynamic>),
   sales: Sales2.fromJson(json['sales'] as Map<String, dynamic>),
   byTender: (json['by_tender'] as List<dynamic>)
       .map((e) => ByTender3.fromJson(e as Map<String, dynamic>))

@@ -4,19 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'settings5.dart';
+import 'calendar.dart';
+import 'tariffs.dart';
 
 part 'data211.g.dart';
 
 @JsonSerializable()
 class Data211 {
-  const Data211({required this.channels, required this.settings});
+  const Data211({required this.calendar, required this.tariffs});
 
   factory Data211.fromJson(Map<String, Object?> json) =>
       _$Data211FromJson(json);
 
-  final List<dynamic> channels;
-  final List<Settings5> settings;
+  final Calendar calendar;
+  final List<Tariffs> tariffs;
 
   Map<String, Object?> toJson() => _$Data211ToJson(this);
 }

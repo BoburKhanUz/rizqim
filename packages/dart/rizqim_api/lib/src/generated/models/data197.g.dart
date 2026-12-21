@@ -7,39 +7,27 @@ part of 'data197.dart';
 // **************************************************************************
 
 Data197 _$Data197FromJson(Map<String, dynamic> json) => Data197(
-  enabled: json['enabled'] as bool,
-  sendTime: json['send_time'] as String,
-  recipients: json['recipients'] as String,
-  branchIds: (json['branch_ids'] as List<dynamic>?)
-      ?.map((e) => (e as num).toInt())
+  period: Period5.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  summary: Summary3.fromJson(json['summary'] as Map<String, dynamic>),
+  byReason: (json['by_reason'] as List<dynamic>)
+      .map((e) => ByReason.fromJson(e as Map<String, dynamic>))
       .toList(),
-  perBranch: json['per_branch'] as bool,
-  timezone: json['timezone'] as String,
-  nextDueAt: json['next_due_at'] as String?,
-  sendTimes: (json['send_times'] as List<dynamic>)
-      .map((e) => e as String)
+  byActor: (json['by_actor'] as List<dynamic>)
+      .map((e) => ByActor.fromJson(e as Map<String, dynamic>))
       .toList(),
-  storeChatLinked: json['store_chat_linked'] as bool,
-  ownersWithTelegram: (json['owners_with_telegram'] as num).toInt(),
-  paused: json['paused'] as String?,
-  lastError: json['last_error'] as String?,
-  lastRun: json['last_run'] == null
-      ? null
-      : LastRun.fromJson(json['last_run'] as Map<String, dynamic>),
+  unpaidExpired: UnpaidExpired.fromJson(
+    json['unpaid_expired'] as Map<String, dynamic>,
+  ),
+  refunds: Refunds.fromJson(json['refunds'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data197ToJson(Data197 instance) => <String, dynamic>{
-  'enabled': instance.enabled,
-  'send_time': instance.sendTime,
-  'recipients': instance.recipients,
-  'branch_ids': instance.branchIds,
-  'per_branch': instance.perBranch,
-  'timezone': instance.timezone,
-  'next_due_at': instance.nextDueAt,
-  'send_times': instance.sendTimes,
-  'store_chat_linked': instance.storeChatLinked,
-  'owners_with_telegram': instance.ownersWithTelegram,
-  'paused': instance.paused,
-  'last_error': instance.lastError,
-  'last_run': instance.lastRun,
+  'period': instance.period,
+  'branch_id': instance.branchId,
+  'summary': instance.summary,
+  'by_reason': instance.byReason,
+  'by_actor': instance.byActor,
+  'unpaid_expired': instance.unpaidExpired,
+  'refunds': instance.refunds,
 };

@@ -4,6 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'report_basis.dart';
+
 part 'period3.g.dart';
 
 @JsonSerializable()
@@ -23,7 +25,7 @@ class Period3 {
   final String to;
   final int days;
   final String timezone;
-  final String basis;
+  final ReportBasis basis;
 
   Map<String, Object?> toJson() => _$Period3ToJson(this);
 }

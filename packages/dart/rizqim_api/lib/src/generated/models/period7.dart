@@ -11,10 +11,8 @@ class Period7 {
   const Period7({
     required this.from,
     required this.to,
-    required this.days,
+    required this.weeks,
     required this.timezone,
-    required this.basis,
-    required this.groupBy,
   });
 
   factory Period7.fromJson(Map<String, Object?> json) =>
@@ -22,11 +20,8 @@ class Period7 {
 
   final String from;
   final String to;
-  final int days;
+  final int weeks;
   final String timezone;
-  final String basis;
-  @JsonKey(name: 'group_by')
-  final String groupBy;
 
   Map<String, Object?> toJson() => _$Period7ToJson(this);
 }

@@ -4,38 +4,92 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'by_method14.dart';
-import 'by_staff8.dart';
-import 'corrections17.dart';
+import 'period16.dart';
+import 'sales8.dart';
+import 'by_tender6.dart';
+import 'cards4.dart';
+import 'qr_providers4.dart';
+import 'by_channel6.dart';
+import 'by_waiter5.dart';
+import 'discounts5.dart';
+import 'continued4.dart';
+import 'voids5.dart';
+import 'batch_writeoffs5.dart';
+import 'refunds10.dart';
+import 'deposits4.dart';
+import 'credit7.dart';
+import 'tips14.dart';
+import 'vouchers5.dart';
+import 'banquets4.dart';
+import 'cash6.dart';
+import 'movements4.dart';
+import 'pending_receipts2.dart';
 
 part 'summary15.g.dart';
 
 @JsonSerializable()
 class Summary15 {
   const Summary15({
-    required this.count,
-    required this.amount,
-    required this.byMethod,
-    required this.personal,
-    required this.pool,
-    required this.unassigned,
-    required this.byStaff,
-    required this.corrections,
+    required this.shiftUuid,
+    required this.generatedAt,
+    required this.period,
+    required this.sales,
+    required this.byTender,
+    required this.cards,
+    required this.qrProviders,
+    required this.byChannel,
+    required this.byWaiter,
+    required this.discounts,
+    required this.voids,
+    required this.batchWriteoffs,
+    required this.refunds,
+    required this.deposits,
+    required this.credit,
+    required this.tips,
+    required this.vouchers,
+    required this.banquets,
+    required this.cash,
+    required this.movements,
+    this.continued,
+    this.openOrders,
+    this.pendingReceipts,
   });
 
   factory Summary15.fromJson(Map<String, Object?> json) =>
       _$Summary15FromJson(json);
 
-  final int count;
-  final String amount;
-  @JsonKey(name: 'by_method')
-  final List<ByMethod14> byMethod;
-  final String personal;
-  final String pool;
-  final String unassigned;
-  @JsonKey(name: 'by_staff')
-  final List<ByStaff8> byStaff;
-  final Corrections17 corrections;
+  @JsonKey(name: 'shift_uuid')
+  final String shiftUuid;
+  @JsonKey(name: 'generated_at')
+  final String generatedAt;
+  final Period16 period;
+  final Sales8 sales;
+  @JsonKey(name: 'by_tender')
+  final List<ByTender6> byTender;
+  final List<Cards4> cards;
+  @JsonKey(name: 'qr_providers')
+  final List<QrProviders4> qrProviders;
+  @JsonKey(name: 'by_channel')
+  final List<ByChannel6> byChannel;
+  @JsonKey(name: 'by_waiter')
+  final List<ByWaiter5> byWaiter;
+  final Discounts5 discounts;
+  final Continued4? continued;
+  final Voids5 voids;
+  @JsonKey(name: 'batch_writeoffs')
+  final BatchWriteoffs5 batchWriteoffs;
+  final Refunds10 refunds;
+  final Deposits4 deposits;
+  final Credit7 credit;
+  final Tips14 tips;
+  final Vouchers5 vouchers;
+  final Banquets4 banquets;
+  final Cash6 cash;
+  final List<Movements4> movements;
+  @JsonKey(name: 'open_orders')
+  final List<String>? openOrders;
+  @JsonKey(name: 'pending_receipts')
+  final PendingReceipts2? pendingReceipts;
 
   Map<String, Object?> toJson() => _$Summary15ToJson(this);
 }

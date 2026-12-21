@@ -4,64 +4,80 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch20.dart';
-import 'sale5.dart';
-import 'buyer5.dart';
-import 'fiscal40.dart';
-import 'blocked6.dart';
-import 'print5.dart';
+import 'staff28.dart';
+import 'device23.dart';
+import 'origin_device2.dart';
+import 'order14.dart';
+import 'resolved_by2.dart';
 
 part 'data376.g.dart';
 
 @JsonSerializable()
 class Data376 {
   const Data376({
-    required this.uuid,
-    required this.code,
-    required this.kind,
-    required this.faceValue,
-    required this.balance,
-    required this.currency,
-    required this.validFrom,
-    required this.validUntil,
+    required this.opId,
+    required this.seq,
+    required this.type,
+    required this.typeLabel,
     required this.status,
-    required this.statusLabel,
-    required this.branch,
-    required this.sale,
-    required this.buyer,
-    required this.note,
-    required this.fiscal,
-    required this.blocked,
-    required this.print,
-    required this.createdAt,
+    required this.reason,
+    required this.message,
+    required this.sigStatus,
+    required this.staffContinued,
+    required this.staff,
+    required this.device,
+    required this.originDevice,
+    required this.occurredAt,
+    required this.receivedAt,
+    required this.appliedAt,
+    required this.clockSkewSeconds,
+    required this.order,
+    required this.payload,
+    required this.refs,
+    required this.resolvedAt,
+    required this.resolvedBy,
+    required this.resolution,
+    required this.resolutionNote,
   });
 
   factory Data376.fromJson(Map<String, Object?> json) =>
       _$Data376FromJson(json);
 
-  final String uuid;
-  final String code;
-  final String kind;
-  @JsonKey(name: 'face_value')
-  final String faceValue;
-  final String balance;
-  final String currency;
-  @JsonKey(name: 'valid_from')
-  final String validFrom;
-  @JsonKey(name: 'valid_until')
-  final String? validUntil;
+  @JsonKey(name: 'op_id')
+  final String opId;
+  final int seq;
+  final String type;
+  @JsonKey(name: 'type_label')
+  final String typeLabel;
   final String status;
-  @JsonKey(name: 'status_label')
-  final String statusLabel;
-  final Branch20? branch;
-  final Sale5 sale;
-  final Buyer5 buyer;
-  final String? note;
-  final Fiscal40 fiscal;
-  final Blocked6? blocked;
-  final Print5? print;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final String? reason;
+  final String? message;
+  @JsonKey(name: 'sig_status')
+  final String? sigStatus;
+  @JsonKey(name: 'staff_continued')
+  final bool staffContinued;
+  final Staff28? staff;
+  final Device23? device;
+  @JsonKey(name: 'origin_device')
+  final OriginDevice2? originDevice;
+  @JsonKey(name: 'occurred_at')
+  final String? occurredAt;
+  @JsonKey(name: 'received_at')
+  final String? receivedAt;
+  @JsonKey(name: 'applied_at')
+  final String? appliedAt;
+  @JsonKey(name: 'clock_skew_seconds')
+  final int? clockSkewSeconds;
+  final Order14? order;
+  final Map<String, dynamic> payload;
+  final Map<String, dynamic> refs;
+  @JsonKey(name: 'resolved_at')
+  final String? resolvedAt;
+  @JsonKey(name: 'resolved_by')
+  final ResolvedBy2? resolvedBy;
+  final String? resolution;
+  @JsonKey(name: 'resolution_note')
+  final String? resolutionNote;
 
   Map<String, Object?> toJson() => _$Data376ToJson(this);
 }

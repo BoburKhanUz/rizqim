@@ -7,31 +7,29 @@ part of 'totals4.dart';
 // **************************************************************************
 
 Totals4 _$Totals4FromJson(Map<String, dynamic> json) => Totals4(
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  name: json['name'] as String?,
-  ordersCount: (json['orders_count'] as num).toInt(),
-  deliveredCount: (json['delivered_count'] as num).toInt(),
-  canceledCount: (json['canceled_count'] as num).toInt(),
-  cancelRate: json['cancel_rate'] as String?,
-  revenue: json['revenue'] as String,
-  averageCheck: json['average_check'] as String,
-  averagePrepSeconds: (json['average_prep_seconds'] as num?)?.toInt(),
-  averageDeliverySeconds: (json['average_delivery_seconds'] as num?)?.toInt(),
-  delta: json['delta'] == null
-      ? null
-      : Delta2.fromJson(json['delta'] as Map<String, dynamic>),
+  count: (json['count'] as num).toInt(),
+  amount: json['amount'] as String,
+  byMethod: (json['by_method'] as List<dynamic>)
+      .map((e) => ByMethod2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  personal: json['personal'] as String,
+  pool: json['pool'] as String,
+  unassigned: json['unassigned'] as String,
+  byStaff: (json['by_staff'] as List<dynamic>)
+      .map((e) => ByStaff.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  corrections: Corrections.fromJson(
+    json['corrections'] as Map<String, dynamic>,
+  ),
 );
 
 Map<String, dynamic> _$Totals4ToJson(Totals4 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'name': instance.name,
-  'orders_count': instance.ordersCount,
-  'delivered_count': instance.deliveredCount,
-  'canceled_count': instance.canceledCount,
-  'cancel_rate': instance.cancelRate,
-  'revenue': instance.revenue,
-  'average_check': instance.averageCheck,
-  'average_prep_seconds': instance.averagePrepSeconds,
-  'average_delivery_seconds': instance.averageDeliverySeconds,
-  'delta': instance.delta,
+  'count': instance.count,
+  'amount': instance.amount,
+  'by_method': instance.byMethod,
+  'personal': instance.personal,
+  'pool': instance.pool,
+  'unassigned': instance.unassigned,
+  'by_staff': instance.byStaff,
+  'corrections': instance.corrections,
 };

@@ -4,56 +4,85 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period6.dart';
-import 'ratings.dart';
-import 'closed_minutes_by.dart';
+import 'store3.dart';
+import 'sales.dart';
+import 'by_tender2.dart';
+import 'by_waiter.dart';
+import 'discounts.dart';
+import 'voids.dart';
+import 'refunds2.dart';
+import 'cash.dart';
+import 'batch_writeoffs.dart';
+import 'shifts4.dart';
+import 'branches5.dart';
+import 'online.dart';
+import 'unassigned_payments.dart';
+import 'top_products2.dart';
+import 'compare.dart';
 
 part 'data203.g.dart';
 
 @JsonSerializable()
 class Data203 {
   const Data203({
-    required this.period,
-    required this.branchId,
-    required this.channels,
-    required this.orders,
-    required this.accepted,
-    required this.acceptanceRate,
-    required this.canceled,
-    required this.cancelRate,
-    required this.avgAcceptSeconds,
-    required this.avgPrepSeconds,
-    required this.ratings,
-    required this.closedMinutes,
-    required this.closedMinutesFrom,
-    required this.closedMinutesBy,
+    required this.businessDate,
+    required this.timezone,
+    required this.generatedAt,
+    required this.basis,
+    required this.finalValue,
+    required this.store,
+    required this.sales,
+    required this.byTender,
+    required this.byWaiter,
+    required this.discounts,
+    required this.voids,
+    required this.refunds,
+    required this.cash,
+    required this.batchWriteoffs,
+    required this.shifts,
+    required this.branches,
+    required this.online,
+    required this.grandTotal,
+    required this.unassignedPayments,
+    required this.topProducts,
+    required this.compare,
   });
 
   factory Data203.fromJson(Map<String, Object?> json) =>
       _$Data203FromJson(json);
 
-  final Period6 period;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final List<String> channels;
-  final int orders;
-  final int accepted;
-  @JsonKey(name: 'acceptance_rate')
-  final String? acceptanceRate;
-  final int canceled;
-  @JsonKey(name: 'cancel_rate')
-  final String? cancelRate;
-  @JsonKey(name: 'avg_accept_seconds')
-  final int? avgAcceptSeconds;
-  @JsonKey(name: 'avg_prep_seconds')
-  final int? avgPrepSeconds;
-  final Ratings ratings;
-  @JsonKey(name: 'closed_minutes')
-  final int? closedMinutes;
-  @JsonKey(name: 'closed_minutes_from')
-  final String? closedMinutesFrom;
-  @JsonKey(name: 'closed_minutes_by')
-  final ClosedMinutesBy? closedMinutesBy;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  final String timezone;
+  @JsonKey(name: 'generated_at')
+  final String generatedAt;
+  final String basis;
+
+  /// The name has been replaced because it contains a keyword. Original name: `final`.
+  @JsonKey(name: 'final')
+  final bool finalValue;
+  final Store3 store;
+  final Sales sales;
+  @JsonKey(name: 'by_tender')
+  final List<ByTender2> byTender;
+  @JsonKey(name: 'by_waiter')
+  final List<ByWaiter> byWaiter;
+  final Discounts discounts;
+  final Voids voids;
+  final Refunds2 refunds;
+  final Cash cash;
+  @JsonKey(name: 'batch_writeoffs')
+  final BatchWriteoffs batchWriteoffs;
+  final List<Shifts4> shifts;
+  final List<Branches5> branches;
+  final Online online;
+  @JsonKey(name: 'grand_total')
+  final String grandTotal;
+  @JsonKey(name: 'unassigned_payments')
+  final UnassignedPayments unassignedPayments;
+  @JsonKey(name: 'top_products')
+  final List<TopProducts2> topProducts;
+  final Compare compare;
 
   Map<String, Object?> toJson() => _$Data203ToJson(this);
 }

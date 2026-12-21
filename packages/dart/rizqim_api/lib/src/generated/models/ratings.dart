@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'series.dart';
+import 'series2.dart';
 
 part 'ratings.g.dart';
 
@@ -25,7 +25,7 @@ class Ratings {
   final int count;
   final String? average;
   final List<int> distribution;
-  final List<Series> series;
+  final List<Series2> series;
 
   Map<String, Object?> toJson() => _$RatingsToJson(this);
 }

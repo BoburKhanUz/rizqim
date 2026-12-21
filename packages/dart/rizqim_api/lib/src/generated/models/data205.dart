@@ -5,8 +5,9 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'period8.dart';
-import 'products8.dart';
-import 'combo_parts.dart';
+import 'hours.dart';
+import 'peak.dart';
+import 'totals6.dart';
 
 part 'data205.g.dart';
 
@@ -15,9 +16,9 @@ class Data205 {
   const Data205({
     required this.period,
     required this.branchId,
-    required this.sort,
-    required this.products,
-    required this.comboParts,
+    required this.hours,
+    required this.peak,
+    required this.totals,
   });
 
   factory Data205.fromJson(Map<String, Object?> json) =>
@@ -26,10 +27,9 @@ class Data205 {
   final Period8 period;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  final String sort;
-  final List<Products8> products;
-  @JsonKey(name: 'combo_parts')
-  final List<ComboParts> comboParts;
+  final List<Hours> hours;
+  final Peak? peak;
+  final Totals6 totals;
 
   Map<String, Object?> toJson() => _$Data205ToJson(this);
 }

@@ -4,18 +4,53 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'warnings22.dart';
+import 'event12.dart';
+import 'guests5.dart';
+import 'lines27.dart';
+import 'orders5.dart';
+import 'advances4.dart';
+import 'settlement6.dart';
+import 'warnings20.dart';
 
 part 'data268.g.dart';
 
 @JsonSerializable()
 class Data268 {
-  const Data268({required this.warnings});
+  const Data268({
+    required this.event,
+    required this.guests,
+    required this.lines,
+    required this.packageTotal,
+    required this.hallTotal,
+    required this.extrasTotal,
+    required this.orders,
+    required this.total,
+    required this.advances,
+    required this.due,
+    required this.excess,
+    required this.settlement,
+    required this.warnings,
+  });
 
   factory Data268.fromJson(Map<String, Object?> json) =>
       _$Data268FromJson(json);
 
-  final List<Warnings22> warnings;
+  final Event12 event;
+  final Guests5 guests;
+  final List<Lines27> lines;
+  @JsonKey(name: 'package_total')
+  final String packageTotal;
+  @JsonKey(name: 'hall_total')
+  final String hallTotal;
+  @JsonKey(name: 'extras_total')
+  final String extrasTotal;
+  final Orders5 orders;
+  final String total;
+  final Advances4 advances;
+  final String due;
+  final String excess;
+  final Settlement6? settlement;
+  final List<Warnings20> warnings;
 
   Map<String, Object?> toJson() => _$Data268ToJson(this);
 }

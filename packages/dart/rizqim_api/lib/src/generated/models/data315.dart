@@ -4,26 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'preparing.dart';
-import 'ready.dart';
+import 'members2.dart';
 
 part 'data315.g.dart';
 
 @JsonSerializable()
 class Data315 {
-  const Data315({
-    required this.businessDate,
-    required this.preparing,
-    required this.ready,
-  });
+  const Data315({required this.created, required this.members});
 
   factory Data315.fromJson(Map<String, Object?> json) =>
       _$Data315FromJson(json);
 
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  final List<Preparing> preparing;
-  final List<Ready> ready;
+  final int created;
+  final List<Members2> members;
 
   Map<String, Object?> toJson() => _$Data315ToJson(this);
 }

@@ -131,6 +131,72 @@ class _OwnerReportsApi implements OwnerReportsApi {
   }
 
   @override
+  Future<GetV1OwnerReportsCohortsResponse> customerReportCohorts({
+    int? months,
+  }) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{r'months': months};
+    queryParameters.removeWhere((k, v) => v == null);
+    final _headers = <String, dynamic>{};
+    const Map<String, dynamic>? _data = null;
+    final _options = _setStreamType<GetV1OwnerReportsCohortsResponse>(
+      Options(method: 'GET', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/v1/owner/reports/cohorts',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch<Map<String, Object?>>(_options);
+    late GetV1OwnerReportsCohortsResponse _value;
+    try {
+      _value = GetV1OwnerReportsCohortsResponse.fromJson(_result.data!);
+    } on Object catch (e, s) {
+      errorLogger?.logError(e, s, _options, response: _result);
+      rethrow;
+    }
+    return _value;
+  }
+
+  @override
+  Future<GetV1OwnerReportsCustomersResponse> customerReportCustomers({
+    String? from,
+    String? to,
+    int? branchId,
+  }) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{
+      r'from': from,
+      r'to': to,
+      r'branch_id': branchId,
+    };
+    queryParameters.removeWhere((k, v) => v == null);
+    final _headers = <String, dynamic>{};
+    const Map<String, dynamic>? _data = null;
+    final _options = _setStreamType<GetV1OwnerReportsCustomersResponse>(
+      Options(method: 'GET', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/v1/owner/reports/customers',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch<Map<String, Object?>>(_options);
+    late GetV1OwnerReportsCustomersResponse _value;
+    try {
+      _value = GetV1OwnerReportsCustomersResponse.fromJson(_result.data!);
+    } on Object catch (e, s) {
+      errorLogger?.logError(e, s, _options, response: _result);
+      rethrow;
+    }
+    return _value;
+  }
+
+  @override
   Future<GetV1OwnerReportsDailySettingsResponse>
   dailyReportSettingsShow() async {
     final _extra = <String, dynamic>{};
@@ -261,6 +327,7 @@ class _OwnerReportsApi implements OwnerReportsApi {
   @override
   Stream<String> reportExport({
     String? report,
+    int? months,
     String? format,
     String? compare,
     String? from,
@@ -272,6 +339,7 @@ class _OwnerReportsApi implements OwnerReportsApi {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{
       r'report': report,
+      r'months': months,
       r'format': format,
       r'compare': compare,
       r'from': from,
@@ -303,6 +371,37 @@ class _OwnerReportsApi implements OwnerReportsApi {
       (response) => utf8.decoder.bind(response.data!.stream),
     );
     yield* _value;
+  }
+
+  @override
+  Future<GetV1OwnerReportsFunnelResponse> funnelReportFunnel({
+    String? from,
+    String? to,
+  }) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{r'from': from, r'to': to};
+    queryParameters.removeWhere((k, v) => v == null);
+    final _headers = <String, dynamic>{};
+    const Map<String, dynamic>? _data = null;
+    final _options = _setStreamType<GetV1OwnerReportsFunnelResponse>(
+      Options(method: 'GET', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/v1/owner/reports/funnel',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch<Map<String, Object?>>(_options);
+    late GetV1OwnerReportsFunnelResponse _value;
+    try {
+      _value = GetV1OwnerReportsFunnelResponse.fromJson(_result.data!);
+    } on Object catch (e, s) {
+      errorLogger?.logError(e, s, _options, response: _result);
+      rethrow;
+    }
+    return _value;
   }
 
   @override
@@ -411,6 +510,42 @@ class _OwnerReportsApi implements OwnerReportsApi {
     late GetV1OwnerReportsKitchenTimesResponse _value;
     try {
       _value = GetV1OwnerReportsKitchenTimesResponse.fromJson(_result.data!);
+    } on Object catch (e, s) {
+      errorLogger?.logError(e, s, _options, response: _result);
+      rethrow;
+    }
+    return _value;
+  }
+
+  @override
+  Future<GetV1OwnerReportsMenuConversionResponse> funnelReportMenuConversion({
+    String? from,
+    String? to,
+    int? limit,
+  }) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{
+      r'from': from,
+      r'to': to,
+      r'limit': limit,
+    };
+    queryParameters.removeWhere((k, v) => v == null);
+    final _headers = <String, dynamic>{};
+    const Map<String, dynamic>? _data = null;
+    final _options = _setStreamType<GetV1OwnerReportsMenuConversionResponse>(
+      Options(method: 'GET', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/v1/owner/reports/menu-conversion',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch<Map<String, Object?>>(_options);
+    late GetV1OwnerReportsMenuConversionResponse _value;
+    try {
+      _value = GetV1OwnerReportsMenuConversionResponse.fromJson(_result.data!);
     } on Object catch (e, s) {
       errorLogger?.logError(e, s, _options, response: _result);
       rethrow;

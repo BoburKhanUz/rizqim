@@ -12,7 +12,7 @@ _$PostV1OwnerStaffPayStatementsUuidCloseResponseFromJson(
 ) => PostV1OwnerStaffPayStatementsUuidCloseResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data225.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data230.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1OwnerStaffPayStatementsUuidCloseResponseToJson(

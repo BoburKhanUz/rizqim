@@ -7,63 +7,39 @@ part of 'data200.dart';
 // **************************************************************************
 
 Data200 _$Data200FromJson(Map<String, dynamic> json) => Data200(
-  businessDate: json['business_date'] as String,
+  enabled: json['enabled'] as bool,
+  sendTime: json['send_time'] as String,
+  recipients: json['recipients'] as String,
+  branchIds: (json['branch_ids'] as List<dynamic>?)
+      ?.map((e) => (e as num).toInt())
+      .toList(),
+  perBranch: json['per_branch'] as bool,
   timezone: json['timezone'] as String,
-  generatedAt: json['generated_at'] as String,
-  basis: json['basis'] as String,
-  finalValue: json['final'] as bool,
-  store: Store3.fromJson(json['store'] as Map<String, dynamic>),
-  sales: Sales.fromJson(json['sales'] as Map<String, dynamic>),
-  byTender: (json['by_tender'] as List<dynamic>)
-      .map((e) => ByTender2.fromJson(e as Map<String, dynamic>))
+  nextDueAt: json['next_due_at'] as String?,
+  sendTimes: (json['send_times'] as List<dynamic>)
+      .map((e) => e as String)
       .toList(),
-  byWaiter: (json['by_waiter'] as List<dynamic>)
-      .map((e) => ByWaiter.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  discounts: Discounts.fromJson(json['discounts'] as Map<String, dynamic>),
-  voids: Voids.fromJson(json['voids'] as Map<String, dynamic>),
-  refunds: Refunds2.fromJson(json['refunds'] as Map<String, dynamic>),
-  cash: Cash.fromJson(json['cash'] as Map<String, dynamic>),
-  batchWriteoffs: BatchWriteoffs.fromJson(
-    json['batch_writeoffs'] as Map<String, dynamic>,
-  ),
-  shifts: (json['shifts'] as List<dynamic>)
-      .map((e) => Shifts4.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  branches: (json['branches'] as List<dynamic>)
-      .map((e) => Branches5.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  online: Online.fromJson(json['online'] as Map<String, dynamic>),
-  grandTotal: json['grand_total'] as String,
-  unassignedPayments: UnassignedPayments.fromJson(
-    json['unassigned_payments'] as Map<String, dynamic>,
-  ),
-  topProducts: (json['top_products'] as List<dynamic>)
-      .map((e) => TopProducts2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  compare: Compare.fromJson(json['compare'] as Map<String, dynamic>),
+  storeChatLinked: json['store_chat_linked'] as bool,
+  ownersWithTelegram: (json['owners_with_telegram'] as num).toInt(),
+  paused: json['paused'] as String?,
+  lastError: json['last_error'] as String?,
+  lastRun: json['last_run'] == null
+      ? null
+      : LastRun.fromJson(json['last_run'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data200ToJson(Data200 instance) => <String, dynamic>{
-  'business_date': instance.businessDate,
+  'enabled': instance.enabled,
+  'send_time': instance.sendTime,
+  'recipients': instance.recipients,
+  'branch_ids': instance.branchIds,
+  'per_branch': instance.perBranch,
   'timezone': instance.timezone,
-  'generated_at': instance.generatedAt,
-  'basis': instance.basis,
-  'final': instance.finalValue,
-  'store': instance.store,
-  'sales': instance.sales,
-  'by_tender': instance.byTender,
-  'by_waiter': instance.byWaiter,
-  'discounts': instance.discounts,
-  'voids': instance.voids,
-  'refunds': instance.refunds,
-  'cash': instance.cash,
-  'batch_writeoffs': instance.batchWriteoffs,
-  'shifts': instance.shifts,
-  'branches': instance.branches,
-  'online': instance.online,
-  'grand_total': instance.grandTotal,
-  'unassigned_payments': instance.unassignedPayments,
-  'top_products': instance.topProducts,
-  'compare': instance.compare,
+  'next_due_at': instance.nextDueAt,
+  'send_times': instance.sendTimes,
+  'store_chat_linked': instance.storeChatLinked,
+  'owners_with_telegram': instance.ownersWithTelegram,
+  'paused': instance.paused,
+  'last_error': instance.lastError,
+  'last_run': instance.lastRun,
 };

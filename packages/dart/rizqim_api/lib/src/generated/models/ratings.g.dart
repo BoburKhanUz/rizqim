@@ -14,7 +14,7 @@ Ratings _$RatingsFromJson(Map<String, dynamic> json) => Ratings(
       .map((e) => (e as num).toInt())
       .toList(),
   series: (json['series'] as List<dynamic>)
-      .map((e) => Series.fromJson(e as Map<String, dynamic>))
+      .map((e) => Series2.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

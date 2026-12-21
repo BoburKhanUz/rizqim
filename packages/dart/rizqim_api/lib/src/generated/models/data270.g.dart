@@ -7,11 +7,11 @@ part of 'data270.dart';
 // **************************************************************************
 
 Data270 _$Data270FromJson(Map<String, dynamic> json) => Data270(
-  requestId: json['request_id'] as String,
-  claimed: json['claimed'] as bool,
+  staff: (json['staff'] as List<dynamic>)
+      .map((e) => Staff11.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data270ToJson(Data270 instance) => <String, dynamic>{
-  'request_id': instance.requestId,
-  'claimed': instance.claimed,
+  'staff': instance.staff,
 };
