@@ -17,7 +17,7 @@ Data242 _$Data242FromJson(Map<String, dynamic> json) => Data242(
   cashRefund: json['cash_refund'] as String,
   transferRefund: json['transfer_refund'] as String,
   rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows5.fromJson(e as Map<String, dynamic>))
+      .map((e) => Rows6.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

@@ -10,7 +10,7 @@ Data248 _$Data248FromJson(Map<String, dynamic> json) => Data248(
   event: Event4.fromJson(json['event'] as Map<String, dynamic>),
   summary: Summary7.fromJson(json['summary'] as Map<String, dynamic>),
   rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows8.fromJson(e as Map<String, dynamic>))
+      .map((e) => Rows9.fromJson(e as Map<String, dynamic>))
       .toList(),
   entries: (json['entries'] as List<dynamic>)
       .map((e) => Entries5.fromJson(e as Map<String, dynamic>))

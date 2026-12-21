@@ -21,7 +21,7 @@ class Items {
 
   factory Items.fromJson(Map<String, Object?> json) => _$ItemsFromJson(json);
 
-  final String id;
+  final int id;
   final String title;
   final String message;
   final String type;

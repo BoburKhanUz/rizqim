@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'rows10.dart';
+import 'rows11.dart';
 
 part 'v1_pos_banquets_uuid_payments_request_body.g.dart';
 
@@ -19,7 +19,7 @@ class V1PosBanquetsUuidPaymentsRequestBody {
     Map<String, Object?> json,
   ) => _$V1PosBanquetsUuidPaymentsRequestBodyFromJson(json);
 
-  final List<Rows10> rows;
+  final List<Rows11> rows;
   final int? version;
 
   Map<String, Object?> toJson() =>

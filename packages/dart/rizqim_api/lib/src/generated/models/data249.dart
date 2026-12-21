@@ -6,7 +6,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 import 'event5.dart';
 import 'summary8.dart';
-import 'rows9.dart';
+import 'rows10.dart';
 import 'entries6.dart';
 import 'cancellation3.dart';
 
@@ -27,7 +27,7 @@ class Data249 {
 
   final Event5 event;
   final Summary8 summary;
-  final List<Rows9> rows;
+  final List<Rows10> rows;
   final List<Entries6> entries;
   final Cancellation3? cancellation;
 

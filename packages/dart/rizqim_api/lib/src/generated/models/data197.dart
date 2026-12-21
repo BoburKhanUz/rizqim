@@ -13,6 +13,7 @@ import 'by_payment_method2.dart';
 import 'by_order_type2.dart';
 import 'weekdays.dart';
 import 'heatmap.dart';
+import 'hours3.dart';
 import 'delta3.dart';
 
 part 'data197.g.dart';
@@ -31,6 +32,7 @@ class Data197 {
     required this.byOrderType,
     this.weekdays,
     this.heatmap,
+    this.hours,
     this.compare,
     this.previous,
     this.delta,
@@ -56,6 +58,7 @@ class Data197 {
   final List<ByOrderType2> byOrderType;
   final List<Weekdays>? weekdays;
   final Heatmap? heatmap;
+  final Hours3? hours;
   final String? compare;
   final Map<String, dynamic>? previous;
   final Delta3? delta;

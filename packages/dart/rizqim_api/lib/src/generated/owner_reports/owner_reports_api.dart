@@ -150,13 +150,13 @@ abstract class OwnerReportsApi {
   ///
   /// `report`: `orders` (one row per order, at most 93 days and 50 000 orders), `sales` (the `group_by` series and a.
   /// total row, at most 366 days) or `products` (the top 50, `sort` as in top-products), and the analytics tables.
-  /// `weekdays`, `heatmap`, `branches` (`compare` as in the branches report), `cancellations` and `quality` (at most.
+  /// `weekdays`, `heatmap`, `hours` (orders by the hour placed, `created_at` basis), `branches` (`compare` as in the branches report), `cancellations` and `quality` (at most.
   /// 366 days). `format` is `csv` (default) or `xlsx`: the analytics tables are also available as an Excel workbook.
-  /// (a sheet per table); `orders`, `sales` and `products` are CSV only. Streamed as `text/csv; charset=UTF-8` with a.
+  /// (a sheet per table, a title row with the period, time zone and basis first); `orders`, `sales` and `products` are CSV only. Streamed as `text/csv; charset=UTF-8` with a.
   /// BOM; money in UZS with two decimals; times in the store's timezone. No customer data in any file.
   /// Too many orders for one file: 422, pick a shorter period. Rate limited (`report-csv`).
   ///
-  /// [report] - orders | sales | products | weekdays | heatmap | branches | cancellations | quality.
+  /// [report] - orders | sales | products | weekdays | heatmap | hours | branches | cancellations | quality.
   ///
   /// [format] - csv | xlsx (standart csv); xlsx faqat tahlil jadvallari uchun.
   ///
@@ -282,8 +282,9 @@ abstract class OwnerReportsApi {
   ///
   /// `include` (comma list) adds `weekdays` (seven rows, Monday first: orders, delivered, revenue, and how many such.
   /// days the period has) and `heatmap` (7 weekdays x 24 hours of order counts, the hour the order was placed in the.
-  /// store's timezone); both add up to `summary`. `compare` (`previous_period` | `previous_year`) adds `previous` (the.
-  /// same report for the earlier period; a 7-day period goes back 52 weeks for the year so weekdays line up) and.
+  /// store's timezone) and `hours` (24 rows, hour 0-23 of the store's timezone: orders placed, delivered, revenue; `basis` is.
+  /// `created_at`, unlike the till's hours of /owner/reports/hourly); all add up to `summary`. `compare` (`previous_period` | `previous_year`) adds `previous` (the.
+  /// same report for the earlier period; a period of whole weeks (7, 14, 28 ... days) goes back 52 weeks for the year so weekdays line up) and.
   /// `delta` (per summary figure: the difference and the whole-percent change, null when the earlier period had.
   /// none). The till's hours (money taken by the hour) are a different basis: GET /owner/reports/hourly.
   ///
@@ -295,7 +296,7 @@ abstract class OwnerReportsApi {
   ///
   /// [groupBy] - day | week | month (standart day).
   ///
-  /// [include] - Vergul bilan: weekdays, heatmap.
+  /// [include] - Vergul bilan: weekdays, heatmap, hours.
   ///
   /// [compare] - previous_period | previous_year.
   @GET('/v1/owner/reports/sales')

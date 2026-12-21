@@ -1907,9 +1907,13 @@ export interface paths {
         /**
          * App errors
          * @description The error groups, newest report first, paged (`cursor` from `next_cursor`, `per_page` 1-100, default 25).
-         *     `status`: `open` (default), `resolved`, `muted` or `all`. Filters: `app`, `q` (part of the type or message).
+         *     `status`: `open` (default), `resolved`, `muted` or `all`. Filters: `app`, `q` (part of the type or message;
+         *     within one status only: 422 with `status=all`).
          *     `last_24h` counts every report of the group in the last 24 hours (a cache counter: it starts again if the cache
-         *     is flushed); `total` every report ever. `counts`: groups per status.
+         *     is flushed); `total` every report ever. `counts`: groups per status (cached for 30 seconds).
+         *     `anonymous_only`: no signed-in user or terminal has reported this error yet, only callers without a token:
+         *     anybody can send such a report, so read its text with that in mind. `type`, `message` and a sample's `stack`,
+         *     `path` and `context` are text an app sent: show them as plain text, never as HTML or a link.
          */
         get: operations["admin.monitoring.client_errors"];
         put?: never;
@@ -1929,8 +1933,8 @@ export interface paths {
         };
         /**
          * One app error
-         * @description The group and its newest stored samples (up to 20; at most 20 are stored per hour and they are kept two
-         *     months). A sample: the release, the platform, the route, the scrubbed stack and context, and who sent it:
+         * @description The group and its newest stored samples (up to 20; at most 20 are stored per hour, 3 of reports without a
+         *     token, and they are kept two months). A sample: the release, the platform, the route, the scrubbed stack and context, and who sent it:
          *     `user_id`, `device_id` and the store (ids and the store's name only).
          */
         get: operations["admin.monitoring.client_error"];
@@ -4358,7 +4362,8 @@ export interface paths {
         /**
          * Delete the user's statistics
          * @description A privacy request: deletes every stored Mini App statistics row (analytics_events) of the account, in every month
-         *     (nothing else: orders, payments and the anonymous daily totals stay). `reason` is required (e.g. how the person
+         *     (nothing else: orders, payments and the anonymous daily totals stay), and unties the account's stored app error
+         *     samples from the person (`client_error_reports_unlinked` in the audit entry). `reason` is required (e.g. how the person
          *     asked); send an `Idempotency-Key`: a repeat with it answers the first result and is not recorded again. Answers
          *     the card; the message and the audit entry (`analytics_events_deleted`) give the count. Backups keep the rows
          *     until they age out (docs/OPERATIONS.md). 403 `platform_account`.
@@ -4624,14 +4629,27 @@ export interface paths {
         /**
          * Report errors of a web app
          * @description The partner web panel, the control centre and the Mini App send 1-10 reports. No sign-in is needed (an error on
-         *     the sign-in page is reported too, under a stricter limit); with a `Bearer` token the report is tied to that
+         *     the sign-in page is reported too, under stricter limits); with a `Bearer` token the report is tied to that
          *     user and their store. Each report: `app` (`partner_web`, `platform_admin` or `miniapp`), `type` (the error's
          *     class) and/or `message`, and optionally `stack`, `release`, `platform`, `path` and a flat `context` map.
+         *     `platform_admin` is taken only with a live control centre session token.
          *
-         *     The server scrubs every text before anything is stored (phone numbers, tokens, `Bearer` values, Telegram
-         *     initData, e-mail addresses, card numbers, query strings, long numbers), turns `path` into a route (`/orders/:id`),
-         *     groups reports by app, type and the first stack frames, and keeps at most 20 samples per group and hour.
-         *     It never stores an IP address or a User-Agent. Do not put a person's name, phone or address in an error.
+         *     A report without a token only adds to its error's count: it raises no alert, cannot reopen a resolved error or
+         *     set its release, at most 3 of its samples are stored per error and hour, and one address opens at most 10 new
+         *     errors an hour.
+         *
+         *     The server scrubs every text before anything is stored (phone numbers in any spelling, tokens, `Bearer`
+         *     values, Telegram initData, handles and names in `"name":"..."` pairs, e-mail addresses, card numbers, query
+         *     strings, any seven digits), turns `path` into a route (`/orders/:id`), groups reports by app, type and the
+         *     first stack frames, and keeps at most 20 samples per group and hour. `release` is kept only as a version
+         *     (`1.4.2`, `1.4.2+57`, `web-1.4.2`) or a git commit (7-12 or 40 hex characters); `platform` only from a list
+         *     (`web`, `android`, `ios`, `windows`, `linux`, `macos`, `sunmi`, `unknown`, optionally with a version:
+         *     `android 14`). `context` keeps only these keys, with a boolean, a number below seven digits or a text of at most
+         *     120 bytes each: `screen`, `route`, `component`, `action`, `online`, `locale`, `app_version`, `build`, `status`,
+         *     `status_code`, `method`, `endpoint`, `connection`, `retry`, `count`, `device_model`, `os`, `os_version`,
+         *     `orientation`, `memory_mb`, `offline_queue`, `paired`, and the numeric ids `branch_id`, `order_id`; any other
+         *     key and any nested value is dropped. It never stores an IP address or a User-Agent. Do not put a person's name,
+         *     phone or address in an error.
          *
          *     Answers 202 with how many reports were accepted and dropped (never which): a report that is not an object, with
          *     an unknown `app` (or a POS app) or without `type` and `message` is dropped. 422 only for a malformed envelope
@@ -8531,9 +8549,9 @@ export interface paths {
          * Download a report as CSV
          * @description `report`: `orders` (one row per order, at most 93 days and 50 000 orders), `sales` (the `group_by` series and a
          *     total row, at most 366 days) or `products` (the top 50, `sort` as in top-products), and the analytics tables
-         *     `weekdays`, `heatmap`, `branches` (`compare` as in the branches report), `cancellations` and `quality` (at most
+         *     `weekdays`, `heatmap`, `hours` (orders by the hour placed, `created_at` basis), `branches` (`compare` as in the branches report), `cancellations` and `quality` (at most
          *     366 days). `format` is `csv` (default) or `xlsx`: the analytics tables are also available as an Excel workbook
-         *     (a sheet per table); `orders`, `sales` and `products` are CSV only. Streamed as `text/csv; charset=UTF-8` with a
+         *     (a sheet per table, a title row with the period, time zone and basis first); `orders`, `sales` and `products` are CSV only. Streamed as `text/csv; charset=UTF-8` with a
          *     BOM; money in UZS with two decimals; times in the store's timezone. No customer data in any file.
          *     Too many orders for one file: 422, pick a shorter period. Rate limited (`report-csv`).
          */
@@ -8660,8 +8678,9 @@ export interface paths {
          *
          *     `include` (comma list) adds `weekdays` (seven rows, Monday first: orders, delivered, revenue, and how many such
          *     days the period has) and `heatmap` (7 weekdays x 24 hours of order counts, the hour the order was placed in the
-         *     store's timezone); both add up to `summary`. `compare` (`previous_period` | `previous_year`) adds `previous` (the
-         *     same report for the earlier period; a 7-day period goes back 52 weeks for the year so weekdays line up) and
+         *     store's timezone) and `hours` (24 rows, hour 0-23 of the store's timezone: orders placed, delivered, revenue; `basis` is
+         *     `created_at`, unlike the till's hours of /owner/reports/hourly); all add up to `summary`. `compare` (`previous_period` | `previous_year`) adds `previous` (the
+         *     same report for the earlier period; a period of whole weeks (7, 14, 28 ... days) goes back 52 weeks for the year so weekdays line up) and
          *     `delta` (per summary figure: the difference and the whole-percent change, null when the earlier period had
          *     none). The till's hours (money taken by the hour) are a different basis: GET /owner/reports/hourly.
          */
@@ -10701,7 +10720,8 @@ export interface paths {
          * @description The same as `POST /client-errors`, for the POS apps, with the terminal's own token (`auth:device`): `app` is
          *     `pos_cashier`, `pos_waiter`, `pos_kds` or `pos_display`. The report is tied to the terminal and its store. The
          *     apps keep up to 50 reports in a file while offline and send them later; with an `Idempotency-Key` (optional) a
-         *     batch sent again after a lost answer is counted once.
+         *     batch sent again after a lost answer is counted once. A terminal is counted for at most 2000 reports a day and
+         *     opens at most 30 new errors an hour; what is over is dropped (still 202).
          */
         post: operations["clientError.storePos"];
         delete?: never;
@@ -13682,13 +13702,23 @@ export interface components {
             order?: components["schemas"]["Order"];
             user?: components["schemas"]["User"];
             resolver?: components["schemas"]["User"] | null;
-            assignee?: components["schemas"]["User"];
+            assignee?: components["schemas"]["User"] | null;
             replies?: components["schemas"]["ComplaintReply"][];
         };
         /** ComplaintReply */
         ComplaintReply: {
+            id: number;
+            complaint_id: number;
+            author_id: number | null;
+            body: string;
+            canned_reply_id: number | null;
+            channel: string;
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
             complaint?: components["schemas"]["Complaint"];
-            author?: components["schemas"]["User"];
+            author?: components["schemas"]["User"] | null;
         };
         /**
          * CourierType
@@ -20802,6 +20832,7 @@ export interface operations {
                                 total: number;
                                 last_24h: number;
                                 status: string;
+                                anonymous_only: boolean;
                                 resolved: {
                                     by: {
                                         id: number;
@@ -20857,6 +20888,7 @@ export interface operations {
                             total: number;
                             last_24h: number;
                             status: string;
+                            anonymous_only: boolean;
                             resolved: {
                                 by: {
                                     id: number;
@@ -29796,7 +29828,7 @@ export interface operations {
                         message: string;
                         data: {
                             items: {
-                                id: string;
+                                id: number;
                                 /** @constant */
                                 title: "To'lov Talab Qilinadi ⚠️";
                                 /** @constant */
@@ -40730,6 +40762,7 @@ export interface operations {
                             };
                             refunds: {
                                 basis: string;
+                                refunded_orders_basis: string;
                                 refunded_orders: number;
                                 partial_count: number;
                                 partial_amount: string;
@@ -41130,7 +41163,7 @@ export interface operations {
     "report.export": {
         parameters: {
             query?: {
-                /** @description orders | sales | products | weekdays | heatmap | branches | cancellations | quality. */
+                /** @description orders | sales | products | weekdays | heatmap | hours | branches | cancellations | quality. */
                 report?: string;
                 /** @description csv | xlsx (standart csv); xlsx faqat tahlil jadvallari uchun. */
                 format?: string;
@@ -41443,7 +41476,7 @@ export interface operations {
                 branch_id?: number;
                 /** @description day | week | month (standart day). */
                 group_by?: string;
-                /** @description Vergul bilan: weekdays, heatmap. */
+                /** @description Vergul bilan: weekdays, heatmap, hours. */
                 include?: string;
                 /** @description previous_period | previous_year. */
                 compare?: string;
@@ -41529,6 +41562,16 @@ export interface operations {
                                 rows: {
                                     weekday: number;
                                     hours: number[];
+                                }[];
+                            };
+                            hours?: {
+                                timezone: string;
+                                basis: string;
+                                rows: {
+                                    hour: number;
+                                    orders: number;
+                                    delivered: number;
+                                    revenue: string;
                                 }[];
                             };
                             compare?: string;

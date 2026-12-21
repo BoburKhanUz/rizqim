@@ -10,7 +10,7 @@ V1PosBanquetsUuidPaymentsRequestBody
 _$V1PosBanquetsUuidPaymentsRequestBodyFromJson(Map<String, dynamic> json) =>
     V1PosBanquetsUuidPaymentsRequestBody(
       rows: (json['rows'] as List<dynamic>)
-          .map((e) => Rows10.fromJson(e as Map<String, dynamic>))
+          .map((e) => Rows11.fromJson(e as Map<String, dynamic>))
           .toList(),
       version: (json['version'] as num?)?.toInt(),
     );

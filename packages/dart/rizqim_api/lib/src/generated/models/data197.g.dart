@@ -32,6 +32,9 @@ Data197 _$Data197FromJson(Map<String, dynamic> json) => Data197(
   heatmap: json['heatmap'] == null
       ? null
       : Heatmap.fromJson(json['heatmap'] as Map<String, dynamic>),
+  hours: json['hours'] == null
+      ? null
+      : Hours3.fromJson(json['hours'] as Map<String, dynamic>),
   compare: json['compare'] as String?,
   previous: json['previous'] as Map<String, dynamic>?,
   delta: json['delta'] == null
@@ -51,6 +54,7 @@ Map<String, dynamic> _$Data197ToJson(Data197 instance) => <String, dynamic>{
   'by_order_type': instance.byOrderType,
   'weekdays': instance.weekdays,
   'heatmap': instance.heatmap,
+  'hours': instance.hours,
   'compare': instance.compare,
   'previous': instance.previous,
   'delta': instance.delta,

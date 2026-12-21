@@ -10,6 +10,7 @@ part 'refunds.g.dart';
 class Refunds {
   const Refunds({
     required this.basis,
+    required this.refundedOrdersBasis,
     required this.refundedOrders,
     required this.partialCount,
     required this.partialAmount,
@@ -19,6 +20,8 @@ class Refunds {
       _$RefundsFromJson(json);
 
   final String basis;
+  @JsonKey(name: 'refunded_orders_basis')
+  final String refundedOrdersBasis;
   @JsonKey(name: 'refunded_orders')
   final int refundedOrders;
   @JsonKey(name: 'partial_count')

@@ -5,7 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'account4.dart';
-import 'rows17.dart';
+import 'rows18.dart';
 import 'day_totals.dart';
 
 part 'data300.g.dart';
@@ -37,7 +37,7 @@ class Data300 {
   final String from;
   final String to;
   final List<String> days;
-  final List<Rows17> rows;
+  final List<Rows18> rows;
   @JsonKey(name: 'day_totals')
   final List<DayTotals> dayTotals;
   final String total;

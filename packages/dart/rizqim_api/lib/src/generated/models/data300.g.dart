@@ -13,7 +13,7 @@ Data300 _$Data300FromJson(Map<String, dynamic> json) => Data300(
   to: json['to'] as String,
   days: (json['days'] as List<dynamic>).map((e) => e as String).toList(),
   rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows17.fromJson(e as Map<String, dynamic>))
+      .map((e) => Rows18.fromJson(e as Map<String, dynamic>))
       .toList(),
   dayTotals: (json['day_totals'] as List<dynamic>)
       .map((e) => DayTotals.fromJson(e as Map<String, dynamic>))
