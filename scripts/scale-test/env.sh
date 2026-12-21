@@ -41,6 +41,10 @@ export PSQL="sudo -n -u postgres psql -p $DB_PORT -X -q -v ON_ERROR_STOP=1"
 # DB_OWNER_PASSWORD = the schema owner (base.sh then runs scripts/db-roles.sh and `migrate` runs as the owner),
 # DB_TENANT_ROLE = the tenant role's name, TENANT_RLS=1|0 = row-level security for tenant requests on or off (it
 # reaches php-fpm through the config cache server.sh builds). docs/scale/RESULTS_M4.md has the exact commands.
+# T5: TENANT_RLS_READS=1|0 (only with TENANT_RLS=1; unset = 0) = reads mode: a select of a tenant request outside a
+# transaction that names a table under the policy runs in a short transaction as the tenant role too. It reaches
+# php-fpm the same way (exported before server.sh / m2.sh; remove $SCALE_WORK/cache/*.php when changing it by hand).
+# The comparison run is writes mode against reads mode: TENANT_RLS=1 with TENANT_RLS_READS=0, then =1.
 # Connection mode of the app (config/database.php): direct (default, as the first run) or pgbouncer = through
 # ./pgbouncer.sh on DB_POOL_PORT, transaction pooling, as php-fpm in docker-compose.yml
 export DB_POOLER=${DB_POOLER:-direct} DB_POOL_HOST=${DB_POOL_HOST:-127.0.0.1} DB_POOL_PORT=${DB_POOL_PORT:-16432}

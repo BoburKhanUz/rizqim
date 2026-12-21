@@ -220,6 +220,13 @@ class CheckProductionConfigCommand extends Command
         if (TenantRls::enabled() && $problems === []) {
             $this->info("Qator himoyasi (RLS): yoqilgan, do'kon so'rovlarining tranzaksiyalari " . TenantRls::role() . ' roli bilan ishlaydi.');
         }
+        // Wave T5, reads mode: said at every start while it is on (it is off by default and costs a transaction per
+        // read), and a flag that does nothing because TENANT_RLS is off is said too
+        if (TenantRls::readsEnabled()) {
+            $this->warn("DIQQAT: TENANT_RLS_READS=1: o'qishlar rejimi yoqilgan, tranzaksiyadan tashqaridagi o'qishlar ham " . TenantRls::role() . " roli bilan (har biri alohida qisqa tranzaksiya). Yuk o'lchovidan o'tgan bo'lishi shart (docs/OPERATIONS.md, 24-bo'lim).");
+        } elseif ((bool) config('database.tenant_rls.reads', false)) {
+            $this->warn("OGOHLANTIRISH: TENANT_RLS_READS=1, lekin TENANT_RLS o'chiq: o'qishlar rejimi ishlamaydi (u faqat TENANT_RLS=1 bilan birga ma'noga ega).");
+        }
 
         return array_values($problems);
     }

@@ -390,6 +390,114 @@ jobs:
           [ "$count" -ge 3000 ] || { echo "::error::the suite ran only $count transactions as rizqim_tenant: row-level security was not exercised"; exit 1; }
           php artisan test --fail-on-skipped tests/Feature/Tenancy/TenantRoleSwitchTest.php tests/Feature/Tenancy/TenantRlsPolicyTest.php tests/Feature/Tenancy/TenantRlsInventoryTest.php tests/Feature/Tenancy/TenantRlsMigrationTest.php tests/Feature/Tenancy/TenantRlsProductionShapeTest.php tests/Feature/CheckProductionTenantRlsTest.php
 
+  # Wave T5, reads mode (TENANT_RLS_READS on top of TENANT_RLS; off by default in production): the second pass of the
+  # suite as the app role, now with every select of a tenant request that names a table under the policy and runs
+  # outside a transaction as rizqim_tenant too (docs/scale/M4_DESIGN.md 4.3 "As built"). What reads mode breaks is
+  # silent (an empty result, not an error): a read outside a transaction that legitimately crosses stores fails a
+  # test here and gets an explicit TenantRls::asApp() section. A job of its own next to tests-app-role, not a second
+  # step in it: the suite has no parallel runner and takes about half an hour, so the two passes run side by side.
+  # The split of the roles itself is proven by tests-app-role; here they are only set up the same way.
+  tests-app-role-reads:
+    name: Backend tests as the app role (reads mode)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    # The suite takes about half an hour here; a hung run must not hold a runner for the default six hours
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: testing
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d testing"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_USERNAME: rizqim_app
+      DB_PASSWORD: rizqim_app_ci
+      DB_OWNER_USERNAME: rizqim_owner
+      DB_OWNER_PASSWORD: rizqim_owner_ci
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_pgsql, pgsql, redis, intl, gd, bcmath, zip
+          coverage: none
+
+      - name: Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-php8.3-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-php8.3-
+
+      - name: Prepare .env
+        run: |
+          cp .env.example .env
+          sed -i \
+            -e 's/^APP_ENV=.*/APP_ENV=testing/' \
+            -e 's/^DB_CONNECTION=.*/DB_CONNECTION=pgsql/' \
+            -e 's/^DB_HOST=.*/DB_HOST=127.0.0.1/' \
+            -e 's/^DB_PORT=.*/DB_PORT=5432/' \
+            -e 's/^DB_DATABASE=.*/DB_DATABASE=testing/' \
+            -e 's/^DB_USERNAME=.*/DB_USERNAME=rizqim_app/' \
+            -e 's/^DB_PASSWORD=.*/DB_PASSWORD=rizqim_app_ci/' \
+            .env
+
+      - name: Roles (scripts/db-roles.sh as the bootstrap superuser)
+        working-directory: .
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          DB_DATABASE: testing
+        run: sh scripts/db-roles.sh
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Generate APP_KEY
+        run: php artisan key:generate --ansi
+
+      # The suite migrates on the owner connection itself (tests/TestCase.php)
+      - name: Run tests as rizqim_app with row-level security on, reads mode
+        env:
+          TENANT_RLS: '1'
+          TENANT_RLS_READS: '1'
+          TENANT_RLS_READS_COUNT_FILE: ${{ runner.temp }}/tenant-rls-reads-count
+        run: php artisan test
+
+      - name: Reads mode was really exercised
+        # The suite reports how many selects and cursors reads mode put into a transaction of their own
+        # (RevisionPostgresConnection::$tenantReads, tests/TestCase.php): about 37 000 in a full run. A flag that did
+        # not reach the tests would be green and prove nothing; the tests of the wrapper itself must have run, not been
+        # skipped
+        env:
+          TENANT_RLS: '1'
+          TENANT_RLS_READS: '1'
+        run: |
+          count=$(cat "$RUNNER_TEMP/tenant-rls-reads-count" 2>/dev/null || echo 0)
+          echo "selects wrapped by reads mode: $count"
+          [ "$count" -ge 20000 ] || { echo "::error::reads mode wrapped only $count selects: TENANT_RLS_READS was not exercised"; exit 1; }
+          php artisan test --fail-on-skipped tests/Feature/Tenancy/TenantRoleSwitchTest.php tests/Feature/Tenancy/TenantRlsProductionShapeTest.php
+
   backend-static-analysis:
     name: Backend static analysis (PHPStan)
     needs: changes

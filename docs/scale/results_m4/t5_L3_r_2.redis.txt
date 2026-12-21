@@ -1,0 +1,41 @@
+total_commands_processed:278015
+instantaneous_ops_per_sec:19
+total_net_input_bytes:58263238
+total_net_output_bytes:67441376
+total_net_repl_input_bytes:0
+total_net_repl_output_bytes:0
+instantaneous_input_kbps:6.27
+instantaneous_output_kbps:4.85
+instantaneous_input_repl_kbps:0.00
+instantaneous_output_repl_kbps:0.00
+keyspace_hits:352095
+keyspace_misses:36356
+used_memory_human:4.25M
+used_memory_peak_human:6.01M
+cmdstat_get:calls=94274,usec=207145,usec_per_call=2.20,rejected_calls=0,failed_calls=0
+cmdstat_eval:calls=53109,usec=761655,usec_per_call=14.34,rejected_calls=0,failed_calls=0
+cmdstat_exists:calls=27123,usec=35889,usec_per_call=1.32,rejected_calls=0,failed_calls=0
+cmdstat_select:calls=16576,usec=20407,usec_per_call=1.23,rejected_calls=0,failed_calls=0
+cmdstat_mget:calls=16249,usec=196292,usec_per_call=12.08,rejected_calls=0,failed_calls=0
+cmdstat_incrby:calls=13295,usec=23562,usec_per_call=1.77,rejected_calls=0,failed_calls=0
+cmdstat_zrangebyscore:calls=12336,usec=13567,usec_per_call=1.10,rejected_calls=0,failed_calls=0
+cmdstat_setex:calls=11203,usec=36953,usec_per_call=3.30,rejected_calls=0,failed_calls=0
+cmdstat_lpop:calls=8823,usec=17378,usec_per_call=1.97,rejected_calls=0,failed_calls=0
+cmdstat_rpush:calls=5310,usec=18074,usec_per_call=3.40,rejected_calls=0,failed_calls=0
+cmdstat_incr:calls=4349,usec=10227,usec_per_call=2.35,rejected_calls=0,failed_calls=0
+cmdstat_set:calls=3091,usec=14209,usec_per_call=4.60,rejected_calls=0,failed_calls=0
+cmdstat_zrem:calls=2655,usec=15187,usec_per_call=5.72,rejected_calls=0,failed_calls=0
+cmdstat_zadd:calls=2655,usec=11876,usec_per_call=4.47,rejected_calls=0,failed_calls=0
+cmdstat_del:calls=2558,usec=4671,usec_per_call=1.83,rejected_calls=0,failed_calls=0
+cmdstat_multi:calls=2203,usec=1130,usec_per_call=0.51,rejected_calls=0,failed_calls=0
+cmdstat_exec:calls=2203,usec=16983,usec_per_call=7.71,rejected_calls=0,failed_calls=0
+cmdstat_info:calls=4,usec=426,usec_per_call=106.50,rejected_calls=0,failed_calls=0
+cmdstat_config|resetstat:calls=1,usec=98,usec_per_call=98.00,rejected_calls=0,failed_calls=0
+# Commandstats
+0
+== reverb log (tail)
+
+   INFO  Starting server on 127.0.0.1:18580.  
+
+== queue log: jobs
+2656

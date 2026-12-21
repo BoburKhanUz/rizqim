@@ -1,0 +1,31 @@
+# L3_w_2  2026-12-21T19:32:42Z  mode=fpm-pgb RT=1 SERVER=fpm DB_POOLER=pgbouncer  load before: 0.30 0.76 0.80
+# cfg {"lunch":{"gap_s":[40,80],"think_s":[8,20]},"poll":{"till_s":60,"kds_s":15,"display_s":30,"web_s":60},"client":{"cond":true,"unconditional_s":110,"rules":"paced","till":"alt","refresh":"ws"},"market":{"customers":250,"think_s":[3,8],"order_pct":2,"start_s":90,"end_s":210,"ramp_s":30,"mode":"m2","orders_s":60}}
+
+L3_w_2 wall=433.9s req=12872 rps=29.66 cpu php=228.13s pg=60.37s pgbouncer=14.04s nginx=3.36s redis=7.3s reverb=2.5s queue=4.53s scheduler=0.01s pg_rt=0s xacts=171263 conn_max=7 lockwaits=0 stmts/req=18.8
+by_group: {"pos":1644,"poll":5380,"mkt":5848} pgss_by_role: {"t5_app":{"calls":172229,"ms":5829},"t5_tenant":{"calls":69867,"ms":2407}}
+redis: {"commands":269153,"cmd_per_s":620.3,"net_in":56109955,"net_out":64077921,"top":{"get":91871,"eval":51181,"exists":26298,"select":16058,"mget":15857,"incrby":12882,"zrangebyscore":11764,"setex":10430,"lpop":8398,"rpush":5032,"incr":4182,"set":3084}}
+realtime: {"rules":"paced","till":"alt","event_names":{"shift.changed":8,"order.created":1694,"order.items_changed":3388,"order.status_changed":3388,"order.bill_changed":5082,"fiscal.receipt_updated":1694},"setup":{"sockets":198,"subscribed":198,"auth_fail":0,"ws_errors":0,"ws_closed":0,"events":8,"heartbeats":0,"skipped_same":0,"event_reads":0,"heartbeat_reads":0,"poll_reads":0,"full_reads":0,"asked":0,"skipped_asked":0,"ignored":8,"dropped":0,"retries":0,"heartbeat_asks":0,"board_gap":0,"board_applied":0,"return_reads":0},"run":{"sockets":0,"subscribed":0,"auth_fail":0,"ws_errors":0,"ws_closed":198,"events":15246,"heartbeats":2772,"skipped_same":93,"event_reads":4197,"heartbeat_reads":105,"poll_reads":1078,"full_reads":263,"asked":5478,"skipped_asked":950,"ignored":12715,"dropped":6,"retries":0,"heartbeat_asks":633,"board_gap":0,"board_applied":0,"return_reads":0},"reads_by_kind":{"kds":{"poll":253,"event":908,"hb_missed":26,"due_nothing":12,"heartbeat":3,"hb_doubt":114,"due_dropped":2},"floor":{"poll":260,"event":1295,"hb_missed":21,"due_nothing":26,"hb_doubt":330,"heartbeat":4,"due_dropped":2},"owner":{"list_poll":165,"order":991},"order":{"event":1003,"hb_missed":49,"heartbeat":74,"hb_doubt":68,"due_dropped":2,"poll":70},"display":{"poll":330,"hb_missed":25,"heartbeat":24}},"screens":198}
+GET /catalog/availability            n= 1107 rps=  2.55 p50=25.1 p95=278.3 p99=305.8 err%=0.45 304%=0 inm=214 full=893 p50_200=25.2 p50_304=null kB=329 st={"200":1102,"503":5}
+GET /catalog?geo&view=cards          n=  683 rps=  1.57 p50=18.5 p95=112.5 p99=338.9 err%=0 304%=0 inm=433 full=250 p50_200=18.5 p50_304=null kB=28862 st={"200":683}
+GET /catalog?store_id                n= 1054 rps=  2.43 p50=61.8 p95=296.8 p99=320.1 err%=0.19 304%=5 inm=161 full=893 p50_200=77.1 p50_304=12.3 kB=56607 st={"200":999,"304":53,"503":2}
+GET /notifications                   n= 1741 rps=  4.01 p50=12.8 p95=59.6 p99=109.7 err%=0 304%=84.7 inm=1491 full=250 p50_200=18.3 p50_304=12 kB=938 st={"200":267,"304":1474}
+GET /orders?scope=active             n=  434 rps=     1 p50=13.3 p95=65.2 p99=110.7 err%=0 304%=39.9 inm=184 full=250 p50_200=13.4 p50_304=13.2 kB=92 st={"200":261,"304":173}
+GET /pos/display/state               n=  354 rps=  0.82 p50=15 p95=22.2 p99=45.3 err%=0 304%=4 inm=255 full=99 p50_200=15.1 p50_304=12.1 kB=126 st={"200":340,"304":14}
+GET /pos/floor                       n= 1559 rps=  3.59 p50=22 p95=32.5 p99=51.7 err%=0 304%=2.4 inm=1279 full=280 p50_200=22.1 p50_304=12.2 kB=6731 st={"200":1522,"304":37}
+GET /pos/orders/:id                  n= 1147 rps=  2.64 p50=25.9 p95=46.7 p99=78 err%=0 304%=2.4 inm=874 full=273 p50_200=26 p50_304=12.9 kB=4487 st={"200":1120,"304":27}
+GET /staff/kitchen/tickets           n= 1164 rps=  2.68 p50=25.9 p95=45.5 p99=66.5 err%=0 304%=10.1 inm=1115 full=49 p50_200=27 p50_304=13.1 kB=4986 st={"200":1047,"304":117}
+GET /staff/orders/:id                n=  991 rps=  2.28 p50=21.3 p95=31.5 p99=48.1 err%=0 304%=0.8 inm=718 full=273 p50_200=21.4 p50_304=11.3 kB=2963 st={"200":983,"304":8}
+GET /staff/orders?scope=active       n=  165 rps=  0.38 p50=20.4 p95=29.4 p99=40.4 err%=0 304%=0 inm=132 full=33 p50_200=20.4 p50_304=null kB=641 st={"200":165}
+GET /stores?geo&page                 n=  811 rps=  1.87 p50=17.8 p95=83.1 p99=277.4 err%=0.12 304%=0 inm=290 full=521 p50_200=17.8 p50_304=null kB=6701 st={"200":810,"503":1}
+POST /orders                         n=   18 rps=  0.04 p50=60.2 p95=82 p99=82 err%=0 kB=3 st={"201":18}
+POST /pos/bills/:id/payments         n=  274 rps=  0.63 p50=122.7 p95=185.7 p99=208.9 err%=0 kB=1105 st={"200":274}
+POST /pos/orders                     n=  274 rps=  0.63 p50=75.2 p95=112.3 p99=144.9 err%=0 kB=905 st={"201":274}
+POST /pos/orders/:id/bills           n=  274 rps=  0.63 p50=44.5 p95=72.1 p99=110.4 err%=0 kB=537 st={"201":274}
+POST /pos/orders/:id/close           n=  274 rps=  0.63 p50=28.8 p95=44.4 p99=74.7 err%=0 kB=1112 st={"200":274}
+POST /pos/orders/:id/rounds          n=  274 rps=  0.63 p50=64.5 p95=99.8 p99=123.4 err%=0 kB=1153 st={"200":274}
+POST /pos/orders/:id/send            n=  274 rps=  0.63 p50=55.4 p95=87.6 p99=103.3 err%=0 kB=1180 st={"200":274}
+errors: {"GET /catalog/availability 503 Hozir so'rovlar juda ko'p. Bir necha soniyadan keyin qayta urinib ko'ring.":5,"GET /catalog?store_id 503 Hozir so'rovlar juda ko'p. Bir necha soniyadan keyin qayta urinib ko'ring.":2,"GET /stores?geo&page 503 Hozir so'rovlar juda ko'p. Bir necha soniyadan keyin qayta urinib ko'ring.":1}
+retry_after: {"mkt 503 Retry-After=2":8}
+sync: {}
+phases: {"before":{"secs":90,"rps":22.2,"till_n":2000,"till_p50":22.6,"till_p95":75,"till_p99":109.9,"mkt_status":{},"mkt_ok_p50":null,"mkt_ok_p95":null},"during":{"secs":120,"rps":72.2,"till_n":2815,"till_p50":26.7,"till_p95":104.6,"till_p99":168.6,"mkt_status":{"200":4121,"201":18,"304":1700,"503":8},"mkt_ok_p50":23.1,"mkt_ok_p95":282},"after":{"secs":224,"rps":9.9,"till_n":2209,"till_p50":25.5,"till_p95":98.3,"till_p99":137.3,"mkt_status":{"200":1},"mkt_ok_p50":264.9,"mkt_ok_p95":264.9}}
+load after: 0.19 0.80 0.87

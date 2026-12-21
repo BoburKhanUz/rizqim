@@ -1,0 +1,49 @@
+== php-fpm access: requests by pool and status
+   6284 critical 200
+   4200 market 200
+   1710 market 304
+    659 critical 201
+    210 critical 304
+    198 default 200
+     16 default 201
+== nginx access: status counts
+  10682 200
+   1920 304
+    675 201
+      1 503
+
+== per endpoint (php-fpm wall/CPU ms means; nginx wire bytes incl. gzip)
+| endpoint | pool | n | 200 | 304 | other | 304 % | wall ms 200 / 304 | PHP CPU ms 200 / 304 | bytes/resp 200 / 304 | kB total |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GET /notifications | market | 1757 | 266 | 1491 | 0 | 84.9 | 18.1 / 11.3 | 11.5 / 8.6 | 3610 / 0 | 938 |
+| GET /pos/floor | critical | 1526 | 1490 | 36 | 0 | 2.4 | 22.9 / 11.9 | 14.9 / 10.6 | 4523 / 0 | 6581 |
+| GET /staff/kitchen/tickets | critical | 1163 | 1036 | 127 | 0 | 10.9 | 28.4 / 12.1 | 18.7 / 10.2 | 5200 / 0 | 5260 |
+| GET /pos/orders/:id | critical | 1155 | 1140 | 15 | 0 | 1.3 | 29.0 / 12.0 | 18.5 / 8.7 | 4155 / 0 | 4625 |
+| GET /catalog/availability?store_id | market | 1115 | 1115 | 0 | 0 | 0.0 | 51.9 / - | 12.7 / - | 317 / - | 345 |
+| GET /catalog?store_id | market | 1057 | 1012 | 45 | 0 | 4.3 | 132.5 / 12.7 | 17.2 / 9.1 | 59687 / 0 | 58987 |
+| GET /staff/orders/:id | critical | 1007 | 995 | 12 | 0 | 1.2 | 23.1 / 11.9 | 15.9 / 6.7 | 3121 / 0 | 3033 |
+| GET /catalog?lat&limit&lng&view=cards | market | 704 | 704 | 0 | 0 | 0.0 | 29.6 / - | 18.8 / - | 43497 / - | 29904 |
+| GET /stores?lat&lng&page=1&per_page | market | 500 | 500 | 0 | 0 | 0.0 | 26.9 / - | 12.5 / - | 8502 / - | 4151 |
+| GET /orders?scope=active | market | 434 | 260 | 174 | 0 | 40.1 | 14.9 / 12.0 | 9.9 / 8.6 | 327 / 0 | 83 |
+| GET /pos/display/state | critical | 358 | 338 | 20 | 0 | 5.6 | 14.7 / 11.8 | 11.1 / 9.0 | 392 / 0 | 129 |
+| GET /stores?lat&lng&page=n&per_page | market | 343 | 343 | 0 | 0 | 0.0 | 15.5 / - | 11.1 / - | 8500 / - | 2847 |
+| POST /pos/orders | critical | 280 | 0 | 0 | 280 | 0.0 | - / - | - / - | - / - | 948 |
+| POST /pos/orders/:id/rounds | critical | 280 | 280 | 0 | 0 | 0.0 | 70.1 / - | 38.7 / - | 4351 / - | 1190 |
+| POST /pos/orders/:id/send | critical | 280 | 280 | 0 | 0 | 0.0 | 61.6 / - | 35.0 / - | 4456 / - | 1218 |
+| POST /pos/orders/:id/bills | critical | 280 | 0 | 0 | 280 | 0.0 | - / - | - / - | - / - | 554 |
+| POST /pos/bills/:id/payments | critical | 280 | 280 | 0 | 0 | 0.0 | 152.5 / - | 66.1 / - | 4166 / - | 1139 |
+| POST /pos/orders/:id/close | critical | 280 | 280 | 0 | 0 | 0.0 | 37.5 / - | 20.6 / - | 4190 / - | 1146 |
+| POST /api/broadcasting/auth | default | 198 | 198 | 0 | 0 | 0.0 | 13.6 / - | 8.0 / - | 95 / - | 18 |
+| GET /staff/orders?scope=active | critical | 165 | 165 | 0 | 0 | 0.0 | 20.7 / - | 15.2 / - | 4178 / - | 673 |
+| POST /pos/shifts | critical | 99 | 0 | 0 | 99 | 0.0 | - / - | - / - | - / - | 51 |
+| POST /orders | default | 16 | 0 | 0 | 16 | 0.0 | - / - | - / - | - / - | 3 |
+pool critical: 7153 req, 210 x 304 (2.9 %), PHP CPU from %C 152.9 s (21.4 ms/req; 304s 2.1 s)
+pool default: 214 req, 0 x 304 (0.0 %), PHP CPU from %C 2.1 s (9.7 ms/req; 304s 0.0 s)
+pool market: 5910 req, 1710 x 304 (28.9 %), PHP CPU from %C 75.1 s (12.7 ms/req; 304s 14.7 s)
+bytes: non-market 25.94 MB in 7351 req = 112.0 kB per POS store per minute (33 stores, 431.4 s); market 94.98 MB in 5927 req
+
+== nginx error log: limit hits by zone
+      1 zone "rizqim_market_all"
+== php-fpm log warnings (this run)
+      1 WARNING: [pool default] server reached max_children setting (4), consider raising it
+      1 WARNING: [pool market] server reached max_children setting (4), consider raising it

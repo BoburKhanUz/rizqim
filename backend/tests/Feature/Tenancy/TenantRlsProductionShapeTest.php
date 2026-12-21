@@ -54,7 +54,8 @@ class TenantRlsProductionShapeTest extends TestCase
         $this->tenant = $role;
         $this->login = (string) DB::scalar('SELECT session_user');
         $this->assertSame(0, DB::transactionLevel(), 'no wrapping transaction');
-        config(['database.tenant_rls.enabled' => true, 'app.debug' => false]);
+        // Writes mode unless a test says otherwise, whatever TENANT_RLS_READS the suite runs with
+        config(['database.tenant_rls.enabled' => true, 'database.tenant_rls.reads' => false, 'app.debug' => false]);
         self::$seen = [];
         $this->auditFrom = (int) DB::scalar('SELECT coalesce(max(id), 0) FROM audit_logs');
         $this->setUpLifecycleStore();
@@ -182,6 +183,145 @@ class TenantRlsProductionShapeTest extends TestCase
         ], self::$seen);
         $order->refresh();
         $this->assertSame(["top {$this->tenant}", "nested {$this->tenant}"], [$order->notes, $order->cancel_note]);
+    }
+
+    /**
+     * Wave T5, reads mode on real transactions: a select outside a transaction that names a table under the policy is
+     * BEGIN, role and store, the select, COMMIT; the next statement is the login role at level 0 again. A cursor's
+     * statement is run the same way and its rows are handed out after the COMMIT.
+     */
+    public function test_reads_mode_wraps_a_select_in_a_real_transaction_and_commit_ends_the_role(): void
+    {
+        $order = $this->makeOrder(OrderStatus::NEW);
+        $second = $this->makeOrder(OrderStatus::NEW);
+        $who = "SELECT current_user AS role, coalesce(current_setting('app.store_id', true), '') AS store, (SELECT count(*) FROM orders WHERE id IN (?, ?)) AS n";
+        $read = function () use ($who, $order, $second): string {
+            $row = DB::selectOne($who, [$order->id, $second->id]);
+
+            return "{$row->role}|{$row->store}:{$row->n}@" . DB::transactionLevel();
+        };
+
+        $this->request('reads-off', fn () => self::$seen[] = 'off ' . $read());
+        config(['database.tenant_rls.reads' => true]);
+        $this->request('reads-on', function () use ($read, $order) {
+            self::note('before');
+            self::$seen[] = 'on ' . $read();
+            self::note('after-read');
+            foreach (Order::whereKey($order->id)->cursor() as $row) {
+                self::note('in-cursor');
+            }
+            self::note('after-cursor');
+            foreach (DB::table('orders')->orderBy('id')->cursor() as $row) {
+                self::note('in-dropped-cursor');
+                break;
+            }
+            self::note('after-dropped-cursor');
+            // A write of the request after its reads: wrapped on its own, as in writes mode
+            Order::whereKey($order->id)->update(['notes' => DB::raw('current_user')]);
+            self::note('end');
+        });
+
+        $t = "{$this->tenant}|{$this->store->id}";
+        $this->assertSame([
+            // the level is read after the select: its transaction is over by then
+            "off {$this->login}|:2@0",
+            "before={$this->login}|@0", "on {$t}:2@0", "after-read={$this->login}|@0",
+            // a cursor's statement runs in its own transaction too; its rows are handed out after the COMMIT
+            "in-cursor={$this->login}|@0", "after-cursor={$this->login}|@0",
+            "in-dropped-cursor={$this->login}|@0", "after-dropped-cursor={$this->login}|@0",
+            "end={$this->login}|@0",
+        ], self::$seen);
+        $this->assertSame($this->tenant, $order->refresh()->notes);
+        $this->assertSame("{$this->login}|@0", self::probe());
+    }
+
+    /**
+     * Review S1: what a caller does between two rows of a cursor is not inside the cursor's transaction, with reads
+     * mode on as with it off. (While the cursor held a transaction across the loop: a write that failed and was caught
+     * for one row aborted it, the later rows failed with 25P02 and every row's write was rolled back.)
+     */
+    public function test_reads_mode_leaves_a_cursors_loop_body_outside_any_transaction(): void
+    {
+        $orders = [$this->makeOrder(OrderStatus::NEW), $this->makeOrder(OrderStatus::NEW), $this->makeOrder(OrderStatus::NEW)];
+        $ids = array_map(fn (Order $order) => $order->id, $orders);
+        $seen = [];
+
+        foreach ([false, true] as $reads) {
+            config(['database.tenant_rls.reads' => $reads]);
+            Order::whereKey($ids)->update(['notes' => null]);
+            self::$seen = [];
+            $this->request('cursor-rows-' . (int) $reads, function () use ($ids) {
+                $i = 0;
+                foreach (Order::whereKey($ids)->orderBy('id')->cursor() as $order) {
+                    $i++;
+                    try {
+                        if ($i === 2) {
+                            DB::statement('SELECT 1 / 0');
+                        }
+                        DB::table('orders')->where('id', $order->id)->update(['notes' => 'done']);
+                        self::$seen[] = "row {$i} written";
+                    } catch (QueryException $e) {
+                        self::$seen[] = "row {$i} failed " . $e->getCode();
+                    }
+                }
+                self::note('after');
+            });
+            self::$seen[] = 'persisted ' . Order::whereKey($ids)->where('notes', 'done')->count();
+            $seen[(int) $reads] = self::$seen;
+        }
+
+        $expected = ['row 1 written', 'row 2 failed 22012', 'row 3 written', "after={$this->login}|@0", 'persisted 2'];
+        $this->assertSame([$expected, $expected], $seen);
+    }
+
+    /**
+     * Review S1: a transaction the caller opens inside a cursor's loop is a real one of its own (after-commit callbacks
+     * run when it commits, not when the cursor ends), and one begun in the loop and committed after a `break` leaves
+     * nothing open. (While the cursor held a transaction: the caller's were savepoints inside it, and the commit after
+     * the break left the request at level 1 as the tenant role, where a later after-commit callback never ran.)
+     */
+    public function test_reads_mode_leaves_the_callers_own_transactions_around_a_cursor_as_they_were(): void
+    {
+        $ids = [$this->makeOrder(OrderStatus::NEW)->id, $this->makeOrder(OrderStatus::NEW)->id];
+        $seen = [];
+
+        foreach ([false, true] as $reads) {
+            config(['database.tenant_rls.reads' => $reads]);
+            self::$seen = [];
+            $this->request('cursor-transactions-' . (int) $reads, function () use ($ids) {
+                $n = 0;
+                foreach (Order::whereKey($ids)->orderBy('id')->cursor() as $order) {
+                    $n++;
+                    DB::transaction(function () use ($order, $n) {
+                        self::note("in-{$n}");
+                        DB::table('orders')->where('id', $order->id)->update(['notes' => 'x']);
+                        DB::afterCommit(fn () => self::$seen[] = "after-commit-{$n}@" . DB::transactionLevel());
+                    });
+                    self::$seen[] = "returned-{$n}";
+                }
+                self::note('after-loop');
+
+                foreach (Order::whereKey($ids)->orderBy('id')->cursor() as $order) {
+                    DB::beginTransaction();
+                    break;
+                }
+                self::note('after-break');
+                DB::commit();
+                self::note('after-commit');
+                DB::afterCommit(fn () => self::$seen[] = 'late after-commit ran');
+                self::$seen[] = 'end@' . DB::transactionLevel();
+            });
+            self::$seen[] = 'after request@' . DB::transactionLevel();
+            DB::rollBack(0);
+            $seen[(int) $reads] = self::$seen;
+        }
+
+        $t = "{$this->tenant}|{$this->store->id}";
+        $expected = [
+            "in-1={$t}@1", 'after-commit-1@0', 'returned-1', "in-2={$t}@1", 'after-commit-2@0', 'returned-2', "after-loop={$this->login}|@0",
+            "after-break={$t}@1", "after-commit={$this->login}|@0", 'late after-commit ran', 'end@0', 'after request@0',
+        ];
+        $this->assertSame([$expected, $expected], $seen);
     }
 
     private static function probe(): string

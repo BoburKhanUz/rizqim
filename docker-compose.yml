@@ -38,6 +38,9 @@ x-backend-environment: &backend-environment
   # yoki 0 = rolga o'tilmaydi, hammasi avvalgidek (qaytarish: ildiz .env da TENANT_RLS=0, so'ng docker compose up -d).
   # Rollar ajratilgan bo'lishi shart (DB_OWNER_USERNAME). docs/OPERATIONS.md, 24-bo'lim
   TENANT_RLS: ${TENANT_RLS:-0}
+  # T5, "o'qishlar rejimi" (faqat TENANT_RLS=1 bilan): tranzaksiyadan tashqaridagi o'qishlar ham shu rol bilan. Sukut
+  # bo'yicha o'chiq; yuk o'lchovidan o'tmaguncha yoqilmaydi (docs/OPERATIONS.md, 24-bo'lim)
+  TENANT_RLS_READS: ${TENANT_RLS_READS:-0}
   DB_TENANT_ROLE: ${DB_TENANT_ROLE:-rizqim_tenant}
   REDIS_CLIENT: phpredis
   REDIS_HOST: redis

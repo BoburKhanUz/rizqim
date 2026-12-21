@@ -1,0 +1,28 @@
+== roles (pg_stat_statements, calls / total ms)
+t5_tenant|188047|5180
+t5_app|173850|3594
+== transaction control and role switch (calls)
+BEGIN|32217
+COMMIT|32217
+SET LOCAL ROLE|32033
+== selects run as the tenant role (calls) / all tenant-role statements
+75348|188047
+== tenant_rls log lines (php-fpm.log whole file / nginx error log)
+0
+0
+== top 15 statements of the tenant role by calls
+32033|217|0.007|SET LOCAL ROLE "t5_tenant"
+32033|26|0.001|COMMIT
+6833|162|0.024|select * from "orders" where "orders"."id" = $1 and "orders"."store_id" = $2 and "orders"."deleted_at" is null limit $3
+3255|92|0.028|select * from "orders" where "uuid" = $1 and "orders"."store_id" = $2 and "orders"."deleted_at" is null limit $3
+3080|76|0.025|select * from "orders" where "id" = $1 limit $2
+2502|29|0.011|select "products"."id" as "product_id", "products"."category_id" from "product_variants" inner join "products" on "products"."id" = "product_variants"."product_
+2240|72|0.032|select * from "orders" where "orders"."id" = $1 and "orders"."store_id" = $2 and "orders"."deleted_at" is null limit $3 for update
+2135|44|0.020|select "id", "store_id", "branch_id" from "orders" where "uuid" = $1 and "orders"."store_id" = $2 and "orders"."deleted_at" is null limit $3
+2059|301|0.146|insert into "audit_logs" ("user_id", "device_id", "store_id", "branch_id", "action", "model_type", "model_id", "before", "after", "payload_json", "ip", "user_ag
+1811|12|0.007|select exists(select * from "combos" where "store_id" = $1 and "is_active" = $2 and "combos"."store_id" = $3) as "exists"
+1499|36|0.024|update "idempotency_keys" set "locked_until" = $1, "updated_at" = $2 where "idempotency_keys"."id" = $3 and "response_status" is null and "locked_until" = $4
+1499|28|0.019|select * from "stores" where "stores"."id" = $1 and "stores"."deleted_at" is null limit $2
+1490|1698|1.139|select * from "orders" where "branch_id" = $1 and "channel" in ($2, $3) and "status" not in ($4, $5, $6, $7) and "orders"."store_id" = $8 and "orders"."deleted_
+1400|12|0.008|select exists(select * from "pos_qr_payments" where "status" = $1 and exists (select * from "orders" where "pos_qr_payments"."order_id" = "orders"."id" and "uui
+1400|14|0.010|select "id", "branch_id", "store_id", "user_id", "courier_id" from "orders" where "id" in ($1)

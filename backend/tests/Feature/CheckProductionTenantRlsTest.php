@@ -48,6 +48,25 @@ class CheckProductionTenantRlsTest extends TestCase
             ->doesntExpectOutputToContain('RLS) ta\'sir qiladi');
     }
 
+    /** Wave T5: reads mode is said at every start while it is on, and so is a flag that does nothing without TENANT_RLS */
+    public function test_reads_mode_is_announced_and_a_flag_without_tenant_rls_is_warned_about(): void
+    {
+        $role = $this->tenantRole();
+        config(['database.tenant_rls' => ['enabled' => false, 'reads' => true, 'role' => 'rls_test_no_such_role']]);
+        $this->artisan('app:check-production')
+            ->expectsOutputToContain("TENANT_RLS_READS=1, lekin TENANT_RLS o'chiq")
+            ->doesntExpectOutputToContain("o'qishlar rejimi yoqilgan");
+
+        config(['database.tenant_rls' => ['enabled' => true, 'reads' => false, 'role' => $role]]);
+        $this->artisan('app:check-production')->doesntExpectOutputToContain('TENANT_RLS_READS')->assertSuccessful();
+
+        config(['database.tenant_rls.reads' => true]);
+        $this->artisan('app:check-production')
+            ->expectsOutputToContain("TENANT_RLS_READS=1: o'qishlar rejimi yoqilgan")
+            ->doesntExpectOutputToContain("TENANT_RLS o'chiq")
+            ->assertSuccessful();
+    }
+
     public function test_tenant_rls_on_without_the_role_is_refused(): void
     {
         config(['database.tenant_rls' => ['enabled' => true, 'role' => 'rls_test_no_such_role']]);

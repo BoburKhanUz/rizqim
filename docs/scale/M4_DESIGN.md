@@ -417,6 +417,30 @@ query; COMMIT` as a non-owner role; latency ms; run-to-run noise ≈ ±5 %)
   not resolvable to ±5 % on the 4-vCPU test box and shows no shift beyond that spread; 0 errors on POS and staff
   routes, 0 refusals, 0 `tenant_rls` log lines, 2 900 tenant transactions per run. Reads mode (owner decision 4) was
   not measured: it needs its own run.
+- Reads mode (wave T5): **built, off by default, not to be switched on before its own load run.** Flag
+  `TENANT_RLS_READS` (`config('database.tenant_rls.reads')`, `TenantRls::readsEnabled()`; means nothing without
+  `TENANT_RLS=1`). `RevisionPostgresConnection::select()` and `cursor()` go through `asTenantRead()`, the twin of
+  `asTenantWrite()`: a select of a tenant request outside a transaction runs in a short transaction of its own, which
+  takes role and store exactly like any other (BEGIN, the two `SET LOCAL` in one message, the select, COMMIT), **for
+  the statements the classifier recognises** (`readsTenantTable()`, a text match, not a parser): one of
+  `TenantRls::TABLES`, bare, quoted or `public.`-qualified, anywhere in the text after `from`, `join`, `update`,
+  `into` or `table` (whitespace, `(`, `only`, `lateral` and comments may stand between) or after a comma (comma
+  joins). Known negatives, which stay with the application guard as in writes mode: a partition named directly (it
+  carries no policy of its own either: the policy is the parent's), a table qualified with another schema, a table
+  behind a view or function. A cursor's statement is run the same way and its rows are handed out after the COMMIT
+  (pdo_pgsql holds the result on the client), so the caller's loop body is in no transaction of the connection's. Passed through unchanged: inside a tenant transaction, inside
+  `TenantRls::asApp()`, unbound, pretending, the flag off, and every select that names no such table. Not a
+  session-level role (impossible under transaction pooling: the next statement may get another server connection) and
+  not one transaction per request (rejected below). The risk is a silent empty result, not an error: a read outside
+  a transaction that legitimately crosses stores in a tenant request must sit in `TenantRls::asApp()`; the CI job
+  `tests-app-role-reads` runs the whole suite as the app role with the flag on to find them (found so far: the
+  uniqueness check of an order's short code, `Order::shortCodeTaken`, which was blind to other stores inside a
+  tenant transaction in writes mode already), and the POS e2e passes with it (120 scenarios, about 27 900
+  switches to the tenant role; the writes-mode run of stage 3, 114 scenarios, had 10 982). To turn on:
+  `TENANT_RLS_READS=1` next to `TENANT_RLS=1` (root `.env`, `docker compose up -d`; `docs/OPERATIONS.md` section
+  24). Pass rule and the commands of the run: wave T5 design, B.3 (writes mode against reads mode, three runs each: Postgres CPU and POS
+  write p50 within +10 %, p95 inside the spread of equal runs, no errors, no refusals); the result goes to
+  `RESULTS_M4.md`. Until then the flag stays off everywhere.
 
 Rejected: wrap every request in one transaction (holds a pooled server connection and row locks through slow PHP and
 outbound HTTP, turns `DB::transaction(..., 3)` deadlock retries into savepoints that never retry, delays every
