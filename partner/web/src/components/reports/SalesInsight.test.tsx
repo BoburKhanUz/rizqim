@@ -82,7 +82,7 @@ const cancellations = {
   unpaid_expired: { count: 0, lost_revenue: '0.00' },
   refunds: { basis: 'decided_at', refunded_orders_basis: 'created_at', refunded_orders: 1, partial_count: 2, partial_amount: '30000.00' },
 };
-const quality = (closed: number | null) => ({
+const quality = (closed: number | null, extra: Record<string, unknown> = {}) => ({
   period,
   branch_id: null,
   channels: ['telegram'],
@@ -95,6 +95,7 @@ const quality = (closed: number | null) => ({
   avg_prep_seconds: 1200,
   ratings: { basis: 'created_at', count: 4, average: '4.5', distribution: [0, 0, 0, 2, 2], series: [] },
   closed_minutes: closed,
+  ...extra,
 });
 
 function routes(over: Record<string, (request: Request) => Response | Promise<Response>> = {}) {
@@ -264,13 +265,14 @@ describe('Tahlil: cancellations and quality', () => {
     expect(await screen.findByTestId('branches-block')).toBeInTheDocument();
   });
 
-  it('hides closed_minutes when null and shows it when the server has it', async () => {
+  it('says "no data" for closed_minutes when null and shows it when the server has it', async () => {
     const { calls } = mockFetch(routes());
     const first = renderPage(<ReportsView />);
     await openInsight();
     const block = await screen.findByTestId('quality-block');
     expect(block).toHaveTextContent('93.3%');
-    expect(within(block).queryByText('Restoran yopiq turgan vaqt')).not.toBeInTheDocument();
+    expect(within(block).getByText('Restoran yopiq turgan vaqt').parentElement).toHaveTextContent("Ma'lumot yo'q");
+    expect(within(block).queryByTestId('closed-from-note')).not.toBeInTheDocument();
     expect(callsTo(calls, 'owner/reports/quality').length).toBeGreaterThan(0);
     first.unmount();
 
@@ -280,6 +282,16 @@ describe('Tahlil: cancellations and quality', () => {
     const again = await screen.findByTestId('quality-block');
     await waitFor(() => expect(within(again).getByText('Restoran yopiq turgan vaqt')).toBeInTheDocument());
     expect(again).toHaveTextContent('95 daq');
+  });
+
+  it('splits the closed minutes into the owner and the platform and notes the day counting began', async () => {
+    mockFetch(routes({ 'GET /api/v1/owner/reports/quality': () => json(ok(quality(95, { closed_minutes_by: { owner: 60, platform: 35 }, closed_minutes_from: '2026-10-03' }))) }));
+    renderPage(<ReportsView />);
+    await openInsight();
+    const block = await screen.findByTestId('quality-block');
+    await waitFor(() => expect(within(block).getByText(/shundan egasi tomonidan/).parentElement).toHaveTextContent('60 daq'));
+    expect(within(block).getByText(/shundan platforma tomonidan/).parentElement).toHaveTextContent('35 daq');
+    expect(within(block).getByTestId('closed-from-note')).toHaveTextContent('Hisob shu kundan boshlab: 2026-10-03');
   });
 });
 
