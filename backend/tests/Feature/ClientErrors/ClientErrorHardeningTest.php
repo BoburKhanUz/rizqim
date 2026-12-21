@@ -82,7 +82,7 @@ class ClientErrorHardeningTest extends TestCase
 
     public function test_a_context_of_twenty_long_values_is_stored_not_refused_by_the_database(): void
     {
-        $keys = ['screen', 'route', 'component', 'action', 'locale', 'app_version', 'build', 'status', 'method', 'endpoint', 'connection', 'device_model', 'os', 'os_version', 'orientation', 'offline_queue', 'paired', 'retry', 'count', 'online'];
+        $keys = ['screen', 'route', 'component', 'action', 'locale', 'build', 'status', 'method', 'endpoint', 'connection', 'device_model', 'os', 'os_version', 'orientation', 'offline_queue', 'paired', 'retry', 'count', 'online'];
         $context = array_fill_keys($keys, str_repeat('ab cd ', 7));
         $this->assertSame(42, strlen($context['screen']));
 
@@ -375,7 +375,7 @@ class ClientErrorHardeningTest extends TestCase
 
     // ---- N1, N2 ----
 
-    public function test_a_status_change_reads_the_old_status_in_the_statement_that_changes_it(): void
+    public function test_a_status_change_reads_the_old_status_under_a_row_lock_in_one_transaction(): void
     {
         $this->send([$this->report()], $this->ownerToken());
         $group = ClientErrorGroup::query()->sole();
@@ -389,7 +389,8 @@ class ClientErrorHardeningTest extends TestCase
 
         $writes = array_values(array_filter($queries, fn (string $sql) => preg_match('/update\s+"?client_error_groups/i', $sql) === 1));
         $this->assertCount(1, $writes);
-        $this->assertMatchesRegularExpression('/FOR UPDATE.*RETURNING/is', $writes[0]);
+        $locks = array_values(array_filter($queries, fn (string $sql) => preg_match('/select .*from "client_error_groups".* for update/is', $sql) === 1));
+        $this->assertCount(1, $locks);
         $entry = AuditLog::where('action', 'admin.monitoring.client_error_muted')->sole();
         $this->assertSame([['status' => 'open'], ['status' => 'muted']], [$entry->before, $entry->after]);
         $this->adminJson('POST', "/monitoring/client-errors/{$group->id}/mute", $token)->assertStatus(409);

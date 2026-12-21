@@ -46,7 +46,7 @@ final class ClientErrorScrubber
      * a person. Any other key is dropped whatever it holds.
      */
     public const CONTEXT_KEYS = [
-        'screen', 'route', 'component', 'action', 'online', 'locale', 'app_version', 'build', 'status', 'status_code', 'method',
+        'screen', 'route', 'component', 'action', 'online', 'locale', 'build', 'status', 'status_code', 'method',
         'endpoint', 'connection', 'retry', 'count', 'device_model', 'os', 'os_version', 'orientation', 'memory_mb', 'offline_queue', 'paired',
     ];
 

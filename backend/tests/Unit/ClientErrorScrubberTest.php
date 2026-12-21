@@ -486,7 +486,7 @@ class ClientErrorScrubberTest extends TestCase
     /** Fix B, B1: the size is the one PostgreSQL will measure (jsonb text), and a number is never written out long */
     public function test_context_is_measured_as_the_database_will_store_it_and_floats_stay_short(): void
     {
-        $keys = ['screen', 'route', 'component', 'action', 'locale', 'app_version', 'build', 'status', 'method', 'endpoint', 'connection', 'device_model', 'os', 'os_version', 'orientation', 'offline_queue', 'paired', 'retry', 'count', 'online'];
+        $keys = ['screen', 'route', 'component', 'action', 'locale', 'build', 'status', 'method', 'endpoint', 'connection', 'device_model', 'os', 'os_version', 'orientation', 'offline_queue', 'paired', 'retry', 'count', 'online'];
         $context = ClientErrorScrubber::context(array_fill_keys($keys, str_repeat('so\'z ', 8) . 'ab'));
 
         $this->assertNotNull($context);

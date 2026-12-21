@@ -5950,7 +5950,7 @@ faktlar, odam haqida emas:
 
 | Kalitlar | Qiymat |
 |---|---|
-| `screen`, `route`, `component`, `action`, `online`, `locale`, `app_version`, `build`, `status`, `status_code`, `method`, `endpoint`, `connection`, `retry`, `count`, `device_model`, `os`, `os_version`, `orientation`, `memory_mb`, `offline_queue`, `paired` | mantiqiy; butun son (7 raqamdan kam, ya'ni ±999 999 gacha); kasr son (chekli, ±999 999 gacha, 3 xonagacha yaxlitlanadi); yoki 120 baytgacha matn (erkin matn kabi tozalanadi). Kattaroq son (telefon yoki Telegram ID bo'lishi mumkin), `1e300` kabi sonlar, massiv va obyekt **tashlanadi** |
+| `screen`, `route`, `component`, `action`, `online`, `locale`, `build`, `status`, `status_code`, `method`, `endpoint`, `connection`, `retry`, `count`, `device_model`, `os`, `os_version`, `orientation`, `memory_mb`, `offline_queue`, `paired` | mantiqiy; butun son (7 raqamdan kam, ya'ni ±999 999 gacha); kasr son (chekli, ±999 999 gacha, 3 xonagacha yaxlitlanadi); yoki 120 baytgacha matn (erkin matn kabi tozalanadi). Kattaroq son (telefon yoki Telegram ID bo'lishi mumkin), `1e300` kabi sonlar, massiv va obyekt **tashlanadi** |
 | `branch_id`, `order_id` | faqat butun son, 1 … 99 999 999 (raqamli satr `"12"` songa aylantiriladi); boshqasi tashlanadi |
 
 Kalit nomi aynan shunday (kichik harf, `_`) yozilishi shart. Ro'yxatda yo'q narsa (`note`, `customer_name`, `phone`,

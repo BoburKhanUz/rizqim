@@ -106,7 +106,6 @@ const Set<String> allowedContextKeys = <String>{
   'action',
   'online',
   'locale',
-  'app_version',
   'build',
   'status',
   'status_code',

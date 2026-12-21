@@ -180,19 +180,25 @@ class AdminMonitoringClientErrorController extends AdminController
             return $this->notFound();
         }
         $resolved = $to === ClientErrorStatus::RESOLVED;
-        // The database decides, in one statement: the row is locked, its status read and changed. A report may have
-        // reopened the group, or a colleague moved it, since it was read above; the audit's "before" is the status
-        // this statement replaced, never the one read earlier
-        $changed = DB::select(<<<'SQL'
-            WITH old AS (SELECT id, status FROM client_error_groups WHERE id = ? FOR UPDATE)
-            UPDATE client_error_groups AS g SET status = ?, resolved_by = ?, resolved_at = ?
-            FROM old WHERE g.id = old.id AND old.status <> ?
-            RETURNING old.status AS before
-            SQL, [$group->id, $to->value, $resolved ? $this->member($request)->id : null, $resolved ? now()->format('Y-m-d H:i:s') : null, $to->value], false);
-        if ($changed === []) {
+        // The row is locked and its status read inside one transaction. A report may have reopened the group, or a
+        // colleague moved it, since it was read above; the audit's "before" is the status this transaction replaced,
+        // never the one read earlier
+        $before = DB::transaction(function () use ($group, $to, $resolved, $request): ?string {
+            $locked = DB::table('client_error_groups')->where('id', $group->id)->lockForUpdate()->first(['id', 'status']);
+            if ($locked === null || (string) $locked->status === $to->value) {
+                return null;
+            }
+            DB::table('client_error_groups')->where('id', $group->id)->update([
+                'status' => $to->value,
+                'resolved_by' => $resolved ? $this->member($request)->id : null,
+                'resolved_at' => $resolved ? now()->format('Y-m-d H:i:s') : null,
+            ]);
+
+            return (string) $locked->status;
+        });
+        if ($before === null) {
             return $this->refuse($already, $code, 409);
         }
-        $before = (string) $changed[0]->before;
         Cache::forget(self::COUNTS_KEY);
 
         // Ids and statuses only: never the error's text

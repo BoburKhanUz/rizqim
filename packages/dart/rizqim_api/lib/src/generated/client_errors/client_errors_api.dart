@@ -35,7 +35,7 @@ abstract class ClientErrorsApi {
   /// (`1.4.2`, `1.4.2+57`, `web-1.4.2`) or a git commit (7-12 or 40 hex characters); `platform` only from a list.
   /// (`web`, `android`, `ios`, `windows`, `linux`, `macos`, `sunmi`, `unknown`, optionally with a version:.
   /// `android 14`). `context` keeps only these keys, with a boolean, a number below seven digits or a text of at most.
-  /// 120 bytes each: `screen`, `route`, `component`, `action`, `online`, `locale`, `app_version`, `build`, `status`,.
+  /// 120 bytes each: `screen`, `route`, `component`, `action`, `online`, `locale`, `build`, `status`,.
   /// `status_code`, `method`, `endpoint`, `connection`, `retry`, `count`, `device_model`, `os`, `os_version`,.
   /// `orientation`, `memory_mb`, `offline_queue`, `paired`, and the numeric ids `branch_id`, `order_id`; any other.
   /// key and any nested value is dropped. It never stores an IP address or a User-Agent. Do not put a person's name,.

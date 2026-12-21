@@ -277,7 +277,7 @@ final class ClientErrorIngestor
      */
     private function upsert(array $first, int $count, ?string $release, string $now, bool $confirmed): array
     {
-        $row = DB::selectOne(<<<'SQL'
+        DB::affectingStatement(<<<'SQL'
             INSERT INTO client_error_groups AS g (fingerprint, app, type, message, first_seen_at, last_seen_at, last_release, total, status, confirmed_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)
             ON CONFLICT (app, fingerprint) DO UPDATE SET
@@ -290,8 +290,9 @@ final class ClientErrorIngestor
                 status = CASE WHEN EXCLUDED.confirmed_at IS NOT NULL AND g.status = 'resolved' THEN 'open' ELSE g.status END,
                 resolved_at = CASE WHEN EXCLUDED.confirmed_at IS NOT NULL AND g.status = 'resolved' THEN NULL ELSE g.resolved_at END,
                 resolved_by = CASE WHEN EXCLUDED.confirmed_at IS NOT NULL AND g.status = 'resolved' THEN NULL ELSE g.resolved_by END
-            RETURNING id, status
-            SQL, [$first['fingerprint'], $first['app']->value, $first['type'], $first['message'], $now, $now, $confirmed ? $release : null, $count, $confirmed ? $now : null], false);
+            SQL, [$first['fingerprint'], $first['app']->value, $first['type'], $first['message'], $now, $now, $confirmed ? $release : null, $count, $confirmed ? $now : null]);
+        // Read back inside the same transaction (the batch's), after the group's row is written and locked
+        $row = DB::table('client_error_groups')->where('app', $first['app']->value)->where('fingerprint', $first['fingerprint'])->first(['id', 'status']);
 
         return ['id' => (int) $row->id, 'status' => (string) $row->status];
     }
