@@ -581,10 +581,23 @@ Moliya bo'limi egaga ochiq (menejerga ega ruxsat bersa). Balans, pul yechish va 
 Pastdagi bo'limlar: **Qarz hisobi**, **Hamyon tarixi**, **Onlayn to'lovlar**, **Pul yechish so'rovlari**, **Tarif va hisob-fakturalar**.
 Hammasida **Turi**, **Holati** bo'yicha filtr va sahifalash bor.
 
-**Davr akti** (tez orada). Moliya bo'limiga yangi sahifa qo'shiladi: tanlangan davr uchun hamyon va qarz davr boshida
-qancha edi, nima sababdan o'zgardi va davr oxirida qancha bo'ldi — bitta jadvalda, chop etish va Excel/CSV yuklab olish
-bilan. Akt ma'lumot uchun, rasmiy solishtirma dalolatnoma emas. Uni ega va ega Moliya ruxsatini bergan, filialga
-biriktirilmagan menejer ko'radi.
+**Davr akti.** Moliya → **Davr akti** tabi (shuningdek `/finance/statement` sahifasi). Davrni tanlang: **O'tgan oy** (boshida shu),
+**Shu oy**, **Oxirgi 3 oy**, **Shu yil** yoki **Boshqa davr** (ko'pi bilan 366 kun, boshlanish sanasi kelajakda
+bo'lmasin; kunlar ovqatxona vaqtida, ikkalasi ham kiradi). Ekranda: ovqatxona nomi, yuridik nomi, STIR, davr va vaqt
+mintaqasi; ikki hisob — **Hamyon** (RIZQIM ovqatxonaga beradigan pul) va **Qarz** (ovqatxona RIZQIM'ga beradigan pul) —
+har birida davr boshidagi qoldiq, qatorlar (nomi, soni, summasi) va davr oxiridagi qoldiq; **Xulosa**; **Sof holat**
+(hamyon − qarz: boshida, o'zgarish, oxirida). Summasi nol qatorlar yashirin — **nollarni ko'rsatish** ularni ochadi.
+**Ma'lumot uchun** bloki (yetkazilgan buyurtmalar, tushum, kim yig'gani, to'lov usullari, chegirmalar, yetkazish haqi,
+qisman qaytarilgan) pul qatori emas va qoldiqlarga kirmaydi. Davr hali tugamagan bo'lsa yoki tugaganiga 10 daqiqa
+bo'lmagan bo'lsa **yopilmagan** belgisi chiqadi. Raqamlarni panel o'zi hisoblamaydi — serverdan kelganicha, tiyingacha
+ko'rsatadi.
+
+**CSV** va **XLSX** tugmalari aktni fayl qilib yuklaydi (XLSX da hamyon va qarz yozuvlari alohida varaqlarda; fayl ko'pi
+bilan CSV — 200 000, XLSX — 100 000 yozuvni sig'diradi, ko'p bo'lsa davrni qisqartiring). **Chop etish sahifasi** — aktning
+toza ko'rinishi, **Chop etish** tugmasi bilan. Agar yozuvlar o'zini isbotlamasa, akt raqamsiz "Bu davr uchun akt
+tayyorlanmadi" xabarini beradi — RIZQIM jamoasi o'zi xabardor bo'ladi. Akt ma'lumot uchun, rasmiy solishtirma dalolatnoma
+emas. Uni ega va ega Moliya ruxsatini bergan, filialga biriktirilmagan menejer ko'radi; filialga biriktirilgan xodimga
+"Davr akti faqat butun ovqatxona uchun" deb yoziladi (panelda tab ko'rinmaydi).
 
 ### Tarif va hisob-fakturalar
 
