@@ -716,6 +716,16 @@ Index (`store_id`, `first_order_at`), (`store_id`, `revenue` DESC) for top custo
 **`keshbek_daily_snapshots`**: PK `date`; `liability decimal`, `holders int`, `issued`, `redeemed`, `returned`,
 `computed_at`.
 
+**As built in T4 (21.12.2026; the migrations `2026_12_24_1000*` are the source of truth):**
+`analytics_funnel_daily` has a primary key (`grain`, `date`, `store_id`, `platform`, `campaign_id`) and no surrogate id;
+platform rows carry an all-campaigns row `campaign_id = -1`; store rows are written at week grain only (no store day
+rows) and only for finished weeks. `analytics_product_daily` has PK (`date`, `store_id`, `product_id`).
+`platform_customer_stats` adds `acquisition smallint` (organic / referral / campaign / store link) and
+`attributed_store_id`; `platform_cohort_stats` also has a `store_link` segment, so the segments partition `all`.
+`keshbek_daily_snapshots` adds `backfilled bool` (rows chained back from the first measured day); `holders = -1`
+means "not measured" (the API returns null). Customer orders are `orders.channel` telegram/mobile only; till and
+aggregator orders count as anonymous. Details: OPERATIONS §39–42.
+
 **`client_error_groups`**: `id`, `fingerprint char(40)`, `app varchar(24)` (partner_web, platform_admin, miniapp,
 pos_cashier, pos_waiter, pos_kds, pos_display), UNIQUE (app, fingerprint); `type varchar(120)`, `message varchar(500)`,
 `first_seen_at`, `last_seen_at`, `last_release varchar(32)`, `total int`, `status varchar(12)` (open, resolved, muted),
