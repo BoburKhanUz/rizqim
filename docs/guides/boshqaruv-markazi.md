@@ -674,7 +674,7 @@ boshqasining ichiga qo'yib bo'lmaydi).
 ## Monitoring
 
 **Monitoring** — tizim sog'lig'ini kuzatish joyi (Operator, Superadmin va "Faqat ko'rish" uchun; o'zgartirish faqat Operator va
-Superadmin uchun). To'rtta bo'lim bor: **Holat**, **Ogohlantirishlar**, **Yiqilgan vazifalar**, **Qoidalar**; o'zgartirish huquqi bo'lganlarga beshinchisi — **Ilova xatolari**. Hammasi har
+Superadmin uchun). To'rtta bo'lim bor: **Holat**, **Ogohlantirishlar**, **Yiqilgan vazifalar**, **Qoidalar**; beshinchisi — **Ilova xatolari** (ko'rish huquqi borlarga ko'rinadi; holatni o'zgartirish tugmalari faqat o'zgartirish huquqi borlarga). Hammasi har
 **30 soniyada** o'zi yangilanadi; yangi ogohlantirish bo'lsa darhol ko'rinadi. Telefonda ham ishlaydi.
 
 ### Holat
@@ -742,7 +742,7 @@ Tepada "Telegram guruhi sozlanmagan" deb yozilgan bo'lsa — texnik jamoa `TELEG
 ### Ilova xatolari
 
 Hamkor paneli, boshqaruv markazi, Mini App va kassa ilovalari o'z xatolarini shu yerga yuboradi (shaxsiy ma'lumotsiz: ism, telefon,
-token, so'rov matni yuborilmaydi). Bu bo'lim faqat **"Monitoring: o'zgartirish"** huquqi borlarga ko'rinadi. Bir xil xatolar
+token, so'rov matni yuborilmaydi). Bu bo'lim **"Monitoring: ko'rish"** huquqi borlarga ko'rinadi; **Hal qilindi**, **Jim qilish** va **Qayta ochish** tugmalari faqat **"Monitoring: o'zgartirish"** huquqi borlarga chiqadi ("Faqat ko'rish" rolidagilar ro'yxat va namunalarni ko'radi, o'zgartira olmaydi). Bir xil xatolar
 **guruh** bo'lib turadi: har guruhda xato turi, matni, jami soni, oxirgi 24 soatdagi soni, birinchi va oxirgi marta, oxirgi versiya.
 
 - Tepada holat tugmalari (**Ochiq**, **Hal qilingan**, **Jim**, **Hammasi**) sonlari bilan, **Ilova** tanlovi va **Qidirish** (xato turi yoki matni bo'yicha). **"Yana yuklash"** keyingi sahifani ochadi.

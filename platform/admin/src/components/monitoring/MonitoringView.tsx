@@ -22,8 +22,8 @@ export function MonitoringView({ initialTab = 'status', focusAlert = null }: { i
   const t = useT();
   const { ready, can } = useCan();
   const allowed = ready && can('monitoring.view');
-  // "Ilova xatolari" is for those who can act on it (monitoring.manage)
-  const tabs = MONITORING_TABS.filter((id) => id !== 'errors' || can('monitoring.manage'));
+  // "Ilova xatolari" is read with monitoring.view; its resolve / mute / reopen buttons need monitoring.manage (see the tab)
+  const tabs = MONITORING_TABS;
   const [tab, setTab] = useState<MonitoringTab>(initialTab);
   const prefix = useId();
   // The tab strip shows how many alerts are open (the health answer has it; the status tab shares the same query)
@@ -102,7 +102,7 @@ export function MonitoringView({ initialTab = 'status', focusAlert = null }: { i
         {tab === 'alerts' && <AlertsTab focusAlert={focusAlert} />}
         {tab === 'jobs' && <FailedJobsTab />}
         {tab === 'rules' && <RulesTab />}
-        {tab === 'errors' && can('monitoring.manage') && <ClientErrorsTab />}
+        {tab === 'errors' && <ClientErrorsTab />}
       </div>
     </>
   );

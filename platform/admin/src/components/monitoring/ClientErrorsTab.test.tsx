@@ -83,10 +83,13 @@ describe('Monitoring: Ilova xatolari', () => {
     expect(first?.query.get('status')).toBe('open');
   });
 
-  it('is a tab only for those who can manage, and a viewer is not shown it', async () => {
-    setup({}, VIEW, 'rules');
-    await screen.findByRole('tab', { name: 'Qoidalar' });
-    expect(screen.queryByRole('tab', { name: 'Ilova xatolari' })).toBeNull();
+  it('shows the tab to a viewer too, who sees the groups but no resolve, mute or reopen buttons', async () => {
+    const { user } = setup({}, VIEW, 'rules');
+    await user.click(await screen.findByRole('tab', { name: 'Ilova xatolari' }));
+    const list = await screen.findByRole('list', { name: 'Ilova xatolari' });
+    expect(within(list).getAllByRole('heading', { level: 3 }).length).toBeGreaterThan(0);
+    expect(within(list).getAllByRole('button', { name: 'Namunalar' }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /Hal qilindi|Jim qilish|Qayta ochish|hal qilindi|jim qilish/i })).toBeNull();
   });
 
   it('shows the tab to a manager and opens it', async () => {

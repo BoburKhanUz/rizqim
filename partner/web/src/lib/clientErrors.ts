@@ -3,8 +3,9 @@
 // it does can throw, and it never reports an error of its own.
 //
 // What it sends: type, a trimmed message and stack (URLs without query or hash), the release when the build has one, the
-// platform "web", `location.pathname` only and a few non-personal facts (route segment, online status, where the error
-// was caught). Never cookies, request bodies, form values, names, phones or tokens (the optional Authorization header
+// platform "web", `location.pathname` with id/token-like segments replaced (`/invite/:token`) and a few non-personal
+// facts (route segment, online status, where the error was caught). API errors (an error with an HTTP status) carry only
+// their type, the status and the normalised endpoint path, never the server's message. Never cookies, request bodies, form values, names, phones or tokens (the optional Authorization header
 // carries the access token, as every other call of the app does).
 // Context keys are flat and from the server's allowlist (action = where it was caught, route, online).
 // Kill switch: NEXT_PUBLIC_CLIENT_ERRORS=0 (build time) turns it off.
@@ -27,6 +28,11 @@ export interface ClientErrorInput {
   stack?: string;
   // Where it was caught: error-boundary, global-error, window.onerror, unhandledrejection
   source: string;
+}
+
+interface ApiErrorInfo {
+  status: number;
+  endpoint?: string;
 }
 
 interface Report {
@@ -58,6 +64,10 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 let blockedUntil = 0;
 const seen = new Map<string, number>();
 let installed = false;
+// Set while the reporter itself works (building, queueing, sending): an error raised meanwhile is never reported
+let reporting = false;
+// A batch is on its way: the next one waits for it (the keepalive quota of 64 KB is shared by all requests in flight)
+let inFlight = false;
 
 export const clientErrorsEnabled = (): boolean => process.env.NEXT_PUBLIC_CLIENT_ERRORS !== '0';
 
@@ -77,22 +87,80 @@ export function resetClientErrors(): void {
   seen.clear();
   blockedUntil = 0;
   config = null;
+  reporting = false;
+  inFlight = false;
 }
 
-// Cuts URL query strings and hashes, e-mail addresses and long digit runs (phones, ids) out of a text
+function guarded(work: () => void): void {
+  const was = reporting;
+  reporting = true;
+  try {
+    work();
+  } finally {
+    reporting = was;
+  }
+}
+
+// Cuts everything personal or secret out of a text: URL query strings and hashes, Bearer/Authorization values, Sanctum
+// and JWT tokens, token=/key=/password= values, Telegram initData, e-mails, long token runs and phone-like digit groups.
+// Slashes and dots are not part of the long-run rule, so stack paths and file names survive.
 export function scrub(text: string, max: number): string {
   return text
     .replace(/(https?:\/\/[^\s)'"?#]+|\/[\w\-./]+)[?#][^\s)'"]*/g, '$1')
+    .replace(/\b(Bearer|Basic)\s+[^\s,;'")]+/gi, '$1 [token]')
+    .replace(/\bAuthorization(["']?\s*[:=]\s*)(?!\[)[^\s,;'")]+/gi, 'Authorization$1[token]')
+    .replace(/\b\d+\|[A-Za-z0-9]{20,}/g, '[token]')
+    .replace(/\beyJ[\w-]{8,}(?:\.[\w-]+){0,2}/g, '[token]')
+    .replace(/\b((?:access_|refresh_|api_|auth_)?(?:token|key|password|passwd|secret|hash|signature|query_id|auth_date|chat_instance|start_param|user|initData))=("[^"]*"|'[^']*'|[^\s&,;'")]+)/gi, '$1=[redacted]')
+    .replace(/"(first_name|last_name|username|phone_number|photo_url|language_code|password|token|access_token)"\s*:\s*"[^"]*"/gi, '"$1":"[redacted]"')
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email]')
-    .replace(/\d{7,}/g, '[num]')
+    .replace(/(?<![\w/.-])[A-Za-z0-9_-]{24,}(?![\w/-]|\.[A-Za-z]{1,4}\b)/g, '[token]')
+    .replace(/\+?\d(?:[\s.\-()/]{0,3}\d){6,}/g, '[num]')
     .slice(0, max);
+}
+
+// One path segment as a safe label: non-ASCII -> :x, long or mixed-case-with-digits -> :token, any digit -> :id
+function normalizeSegment(segment: string): string {
+  let text = segment;
+  try {
+    text = decodeURIComponent(segment);
+  } catch {
+    // keep the raw segment
+  }
+  if (/[^\x00-\x7f]/.test(text)) return ':x';
+  if (/^v\d{1,2}$/.test(text)) return text;
+  const hasDigit = /\d/.test(text);
+  if (text.length >= 16 || (hasDigit && /[a-z]/.test(text) && /[A-Z]/.test(text))) return ':token';
+  if (hasDigit) return ':id';
+  return text;
+}
+
+// "/invite/Ab12..." -> "/invite/:token", "/orders/15234" -> "/orders/:id"; no query, no hash
+export function normalizePath(pathname: string): string {
+  const clean = (pathname.split(/[?#]/)[0] ?? '').trim();
+  const segments = clean.split('/').filter(Boolean).slice(0, 8).map(normalizeSegment);
+  return `/${segments.join('/')}`;
+}
+
+function apiErrorInfo(error: unknown): ApiErrorInfo | null {
+  if (!error || typeof error !== 'object') return null;
+  const e = error as { status?: unknown; response?: { status?: unknown; url?: unknown }; config?: { url?: unknown }; url?: unknown; endpoint?: unknown; path?: unknown };
+  const status = typeof e.status === 'number' ? e.status : typeof e.response?.status === 'number' ? e.response.status : null;
+  if (status === null || status < 100 || status > 599) return null;
+  const raw = [e.config?.url, e.response?.url, e.url, e.endpoint, e.path].find((value): value is string => typeof value === 'string' && value !== '');
+  if (!raw) return { status };
+  try {
+    return { status, endpoint: normalizePath(new URL(raw, 'http://placeholder.invalid').pathname) };
+  } catch {
+    return { status, endpoint: normalizePath(raw) };
+  }
 }
 
 const firstLine = (stack: string | undefined): string => (stack ?? '').split('\n').find((line) => /\S/.test(line) && !/^\s*(\w*Error|Error)\b.*:/.test(line)) ?? '';
 
 function pathOnly(): string | undefined {
   try {
-    return typeof location !== 'undefined' ? location.pathname : undefined;
+    return typeof location !== 'undefined' ? normalizePath(location.pathname) : undefined;
   } catch {
     return undefined;
   }
@@ -106,7 +174,7 @@ function build(input: ClientErrorInput): Report | null {
   const path = pathOnly();
   const segment = path?.split('/').filter(Boolean)[0];
   const context: Report['context'] = { action: input.source };
-  if (segment) context.route = segment.slice(0, 40);
+  if (segment && !segment.startsWith(':')) context.route = segment.slice(0, 40);
   if (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') context.online = navigator.onLine;
   return {
     app: config.app,
@@ -137,15 +205,17 @@ function duplicate(report: Report, input: ClientErrorInput, now: number): boolea
 export function reportClientError(input: ClientErrorInput): void {
   try {
     if (!clientErrorsEnabled() || typeof window === 'undefined') return;
-    // An error raised by the reporter itself is never reported
-    if (input.stack && /clientErrors\.(?:ts|js):/.test(input.stack)) return;
-    const report = build(input);
-    if (!report) return;
-    if (duplicate(report, input, Date.now())) return;
-    if (queue.length >= MAX_QUEUE) queue.shift();
-    queue.push(report);
-    if (queue.length >= MAX_BATCH) flushClientErrors();
-    else if (!timer) timer = setTimeout(() => flushClientErrors(), FLUSH_MS);
+    // An error raised while the reporter itself is working is never reported (works for hashed production chunks too)
+    if (reporting) return;
+    guarded(() => {
+      const report = build(input);
+      if (!report) return;
+      if (duplicate(report, input, Date.now())) return;
+      if (queue.length >= MAX_QUEUE) queue.shift();
+      queue.push(report);
+      if (queue.length >= MAX_BATCH) flushClientErrors();
+      else if (!timer) timer = setTimeout(() => flushClientErrors(), FLUSH_MS);
+    });
   } catch {
     // swallowed
   }
@@ -153,7 +223,19 @@ export function reportClientError(input: ClientErrorInput): void {
 
 export function reportError(error: unknown, source: string): void {
   try {
-    if (error instanceof Error) reportClientError({ type: error.name, message: error.message, stack: error.stack, source });
+    if (reporting) return;
+    const api = apiErrorInfo(error);
+    if (api) {
+      // An API error: type, status and endpoint only; the server's message can hold anything
+      const name = error instanceof Error && error.name && error.name !== 'Error' ? error.name : 'ApiError';
+      reportClientError({
+        type: name,
+        message: `HTTP ${api.status}${api.endpoint ? ` ${api.endpoint}` : ''}`,
+        // Only the frames: the stack's first line repeats the server's message
+        ...(error instanceof Error && error.stack ? { stack: error.stack.split('\n').filter((line) => /^\s+at\s/.test(line)).join('\n') } : {}),
+        source,
+      });
+    } else if (error instanceof Error) reportClientError({ type: error.name, message: error.message, stack: error.stack, source });
     else if (typeof error === 'string') reportClientError({ type: 'Error', message: error, source });
     else reportClientError({ type: 'Error', message: 'Non-error value thrown', source });
   } catch {
@@ -161,27 +243,40 @@ export function reportError(error: unknown, source: string): void {
   }
 }
 
-// Sends what is queued, in batches of up to 10. Called by the timer, when the page is hidden or closed and when a batch is full.
+// Sends one batch of up to 10 from the queue; the next one is chained after it resolves. Called by the timer, when the
+// page is hidden or closed and when a batch is full. On pagehide that is at most one keepalive batch.
 export function flushClientErrors(): void {
   try {
     if (timer) clearTimeout(timer);
     timer = null;
-    if (!config || queue.length === 0) return;
+    if (!config || queue.length === 0 || inFlight) return;
     if (Date.now() < blockedUntil) {
       // Still backing off: try again after the pause
       timer = setTimeout(() => flushClientErrors(), Math.max(FLUSH_MS, blockedUntil - Date.now()));
       return;
     }
-    while (queue.length > 0) send(queue.splice(0, MAX_BATCH));
+    guarded(() => {
+      inFlight = true;
+      send(queue.splice(0, MAX_BATCH)).then(() => {
+        inFlight = false;
+        if (queue.length > 0) flushClientErrors();
+      });
+    });
   } catch {
-    // swallowed
+    inFlight = false;
   }
 }
 
-function send(reports: Report[]): void {
+// Never rejects. A network failure or a 5xx pauses sending, a 429 pauses by Retry-After, other 4xx drop the batch.
+function send(reports: Report[]): Promise<void> {
   try {
-    if (!config || typeof fetch !== 'function') return;
-    const token = config.getToken?.() ?? null;
+    if (!config || typeof fetch !== 'function') return Promise.resolve();
+    let token: string | null = null;
+    try {
+      token = config.getToken?.() ?? null;
+    } catch {
+      // sent without a token
+    }
     const request = fetch(config.endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -189,7 +284,7 @@ function send(reports: Report[]): void {
       keepalive: true,
       credentials: config.credentials ?? 'omit',
     });
-    Promise.resolve(request)
+    return Promise.resolve(request)
       .then((response) => {
         if (response.status === 429) {
           const wait = Number(response.headers?.get?.('Retry-After'));
@@ -205,7 +300,8 @@ function send(reports: Report[]): void {
         blockedUntil = Date.now() + BACKOFF_MS;
       });
   } catch {
-    // swallowed
+    blockedUntil = Date.now() + BACKOFF_MS;
+    return Promise.resolve();
   }
 }
 

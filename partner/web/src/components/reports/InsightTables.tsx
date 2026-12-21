@@ -4,6 +4,7 @@ import { useId } from 'react';
 import { Card, cx, formatMoney, formatNumber } from '@rizqim/ui';
 import { useI18n } from '../I18nProvider';
 import { BasisNote, deltaText } from './InsightCharts';
+import { labelFor } from './format';
 import { formatRate, formatSeconds } from './insightFormat';
 import type { BranchesReport, CancellationsReport, DeltaValue, QualityReport } from './salesInsightApi';
 import { DataTable, Td, Th } from './ui';
@@ -69,6 +70,8 @@ export function CancellationsBlock({ report }: { report: CancellationsReport }) 
   const { summary } = report;
   const reasons = report.by_reason.filter((row) => row.count > 0);
   const actors = report.by_actor.filter((row) => row.count > 0);
+  // The refunded-orders count is by order date, the partial refunds by decision date: each names its own basis
+  const refundedOrdersBasis = (report.refunds as { refunded_orders_basis?: string }).refunded_orders_basis ?? 'created_at';
   return (
     <Card className="flex flex-col gap-3" aria-labelledby={titleId} data-testid="cancellations-block">
       <h2 id={titleId} className="text-headline font-bold text-fg">
@@ -108,10 +111,13 @@ export function CancellationsBlock({ report }: { report: CancellationsReport }) 
         <p className="text-footnote text-fg-muted">{t('si_unpaidExpired', { n: formatNumber(report.unpaid_expired.count, language), lost: formatMoney(report.unpaid_expired.lost_revenue, language) })}</p>
       )}
       <p className="text-footnote text-fg-muted">
-        {t('si_refunds', { n: formatNumber(report.refunds.partial_count, language), amount: formatMoney(report.refunds.partial_amount, language), orders: formatNumber(report.refunds.refunded_orders, language) })}
+        {t('si_refunds', { n: formatNumber(report.refunds.partial_count, language), amount: formatMoney(report.refunds.partial_amount, language), basis: labelFor(t, 'si_basis_', report.refunds.basis) })}
       </p>
+      <p className="text-footnote text-fg-muted">
+        {t('si_refundedOrders', { orders: formatNumber(report.refunds.refunded_orders, language), basis: labelFor(t, 'si_basis_', refundedOrdersBasis) })}
+      </p>
+      <p className="text-caption text-fg-muted">{t('si_refundsNote')}</p>
       <BasisNote basis={report.period.basis} />
-      <p className="text-caption text-fg-muted">{t('si_refundsBasis', { basis: t('si_basis_decided_at') })}</p>
     </Card>
   );
 }

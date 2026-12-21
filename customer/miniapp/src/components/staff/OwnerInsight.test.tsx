@@ -69,6 +69,28 @@ describe('OwnerInsight', () => {
     expect(screen.getByText(/Asos: buyurtma joylashtirilgan sana/)).toBeInTheDocument();
   });
 
+  it('says so, with a retry, when the cancellations fail to load', async () => {
+    let calls = 0;
+    stubStaffApi((call) => (call.path === '/owner/reports/sales' ? success(sales) : call.path === '/owner/reports/cancellations' ? (calls++ === 0 ? reply(500) : success(cancellations)) : reply(500)));
+    renderInsight();
+    fireEvent.click(screen.getByRole('button', { name: 'Batafsil tahlil' }));
+    await waitFor(() => expect(screen.getAllByTestId('insight-weekday')).toHaveLength(7));
+    const retry = await screen.findByRole('button', { name: /Qayta urinish/i });
+    expect(screen.queryByText('Bekor qilish sabablari')).not.toBeInTheDocument();
+    fireEvent.click(retry);
+    expect(await screen.findByText('Tugagan')).toBeInTheDocument();
+  });
+
+  it('shows a zero difference unsigned and money with tiyin from the decimal string', () => {
+    const plain = (text: string) => text.replace(/\s/g, ' ');
+    expect(plain(deltaText({ absolute: '-0.004', percent: 0 }, true, 'uz'))).toBe("0 so'm · 0%");
+    expect(plain(deltaText({ absolute: '-0.00', percent: 0 }, true, 'uz'))).toBe("0 so'm · 0%");
+    expect(plain(deltaText({ absolute: '150000.50', percent: 3 }, true, 'uz'))).toBe("+150 000,50 so'm · +3%");
+    expect(plain(deltaText({ absolute: '-20000.00', percent: -4 }, true, 'en'))).toBe('−20,000 UZS · −4%');
+    expect(plain(deltaText({ absolute: '-0.40', percent: -1 }, true, 'uz'))).toBe("−0,40 so'm · −1%");
+    expect(plain(deltaText({ absolute: '12345678901234567.25', percent: 1 }, true, 'uz'))).toBe("+12 345 678 901 234 567,25 so'm · +1%");
+  });
+
   it('formats a percent without inventing one', () => {
     expect(formatDeltaPercent(null)).toBe('—');
     expect(formatDeltaPercent(12)).toBe('+12%');

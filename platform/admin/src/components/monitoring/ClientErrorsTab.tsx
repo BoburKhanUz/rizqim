@@ -19,6 +19,7 @@ import {
 import { isMessageKey, type Translate } from '@/i18n';
 import { errorText } from '@/lib/errors';
 import { when } from '@/lib/format';
+import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
 import { elapsed, monitoringError } from './words';
 
@@ -30,10 +31,12 @@ function appName(app: string, label: string, t: Translate): string {
   return isMessageKey(key) ? t(key) : label;
 }
 
-// Ilova xatolari (monitoring.manage): the apps' own error reports, grouped. Filters (holat, ilova, matn), cursor paging, the
+// Ilova xatolari (monitoring.view to read; resolve / mute / reopen need monitoring.manage): the apps' own error reports, grouped. Filters (holat, ilova, matn), cursor paging, the
 // latest samples of a group on demand, and resolve / mute / reopen. Samples name a person or a till by id only.
 export function ClientErrorsTab() {
   const t = useT();
+  const { can } = useCan();
+  const manage = can('monitoring.manage');
   const [filters, setFilters] = useState<ClientErrorFilters>(EMPTY_CLIENT_ERROR_FILTERS);
   const [draft, setDraft] = useState('');
   const errors = useClientErrors(filters);
@@ -125,7 +128,7 @@ export function ClientErrorsTab() {
         <div className="flex max-w-4xl flex-col gap-3">
           <ul aria-label={t('monitoring_errors_listLabel')} className="flex flex-col gap-3">
             {rows.map((group) => (
-              <ErrorCard key={group.id} group={group} busy={action.isPending && action.variables?.id === group.id} onAction={(type) => change(group, type)} />
+              <ErrorCard key={group.id} group={group} busy={action.isPending && action.variables?.id === group.id} manage={manage} onAction={(type) => change(group, type)} />
             ))}
           </ul>
           {errors.hasNextPage && (
@@ -139,7 +142,7 @@ export function ClientErrorsTab() {
   );
 }
 
-function ErrorCard({ group, busy, onAction }: { group: ClientErrorGroup; busy: boolean; onAction: (type: ClientErrorAction) => void }) {
+function ErrorCard({ group, busy, manage, onAction }: { group: ClientErrorGroup; busy: boolean; manage: boolean; onAction: (type: ClientErrorAction) => void }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const title = group.type || group.message;
@@ -166,7 +169,7 @@ function ErrorCard({ group, busy, onAction }: { group: ClientErrorGroup; busy: b
         </Button>
         {open && <Samples id={group.id} />}
         <div className="flex flex-wrap gap-2 pt-1">
-          {group.status === 'open' && (
+          {manage && group.status === 'open' && (
             <>
               <Button variant="primary" loading={busy} aria-label={t('monitoring_errors_resolveLabel', { title })} onClick={() => onAction('resolve')}>
                 {t('monitoring_errors_resolve')}
@@ -176,12 +179,12 @@ function ErrorCard({ group, busy, onAction }: { group: ClientErrorGroup; busy: b
               </Button>
             </>
           )}
-          {group.status === 'resolved' && (
+          {manage && group.status === 'resolved' && (
             <Button variant="secondary" loading={busy} aria-label={t('monitoring_errors_reopenLabel', { title })} onClick={() => onAction('reopen')}>
               {t('monitoring_errors_reopen')}
             </Button>
           )}
-          {group.status === 'muted' && (
+          {manage && group.status === 'muted' && (
             <>
               <Button variant="primary" loading={busy} aria-label={t('monitoring_errors_resolveLabel', { title })} onClick={() => onAction('resolve')}>
                 {t('monitoring_errors_resolve')}

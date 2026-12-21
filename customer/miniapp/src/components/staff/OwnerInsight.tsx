@@ -39,7 +39,11 @@ export default function OwnerInsight({ period }: { period: { from: string; to: s
           ) : (
             <Skeleton className="h-40 w-full" />
           )}
-          {cancellations.data && <ReasonsPart report={cancellations.data} language={language} />}
+          {cancellations.isError && !cancellations.data ? (
+            <InlineError onRetry={() => void cancellations.refetch()} retrying={cancellations.isFetching} />
+          ) : (
+            cancellations.data && <ReasonsPart report={cancellations.data} language={language} />
+          )}
         </div>
       )}
     </section>

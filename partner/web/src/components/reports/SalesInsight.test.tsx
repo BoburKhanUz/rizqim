@@ -80,7 +80,7 @@ const cancellations = {
   ],
   by_actor: [{ actor: 'store', label: "Do'kon", count: 3, lost_revenue: '210000.00' }],
   unpaid_expired: { count: 0, lost_revenue: '0.00' },
-  refunds: { basis: 'decided_at', refunded_orders: 1, partial_count: 2, partial_amount: '30000.00' },
+  refunds: { basis: 'decided_at', refunded_orders_basis: 'created_at', refunded_orders: 1, partial_count: 2, partial_amount: '30000.00' },
 };
 const quality = (closed: number | null) => ({
   period,
@@ -123,14 +123,19 @@ describe('Tahlil: weekdays and heatmap', () => {
     renderPage(<ReportsView />);
     await openInsight();
 
-    const grid = await screen.findByRole('grid', { name: 'Hafta kuni va soat bo‘yicha band vaqt'.replace('‘', "'") });
+    const grid = await screen.findByRole('table', { name: "Hafta kuni va soat bo'yicha band vaqt" });
     expect(params(callsTo(calls, 'owner/reports/sales').at(-1)!)).toMatchObject({ include: 'weekdays,heatmap', group_by: 'day' });
     expect(params(callsTo(calls, 'owner/reports/sales').at(-1)!)).not.toHaveProperty('compare');
-    const cell = within(grid).getByRole('gridcell', { name: 'Juma, 19:00: 9 ta buyurtma' });
+    const cell = within(grid).getByRole('cell', { name: 'Juma, 19:00: 9 ta buyurtma' });
     expect(cell).toHaveTextContent('9');
     expect(cell).toHaveAttribute('title', 'Juma, 19:00: 9 ta buyurtma');
     expect(cell).toHaveAttribute('data-level', '1.00');
-    expect(within(grid).getByRole('gridcell', { name: 'Dushanba, 00:00: 0 ta buyurtma' })).toHaveAttribute('data-level', '0.00');
+    expect(within(grid).getByRole('cell', { name: 'Dushanba, 00:00: 0 ta buyurtma' })).toHaveAttribute('data-level', '0.00');
+    // A plain table: no cell is a tab stop, and nothing announces itself live
+    expect(grid.querySelectorAll('[tabindex]')).toHaveLength(0);
+    expect(within(grid).queryByRole('grid')).not.toBeInTheDocument();
+    expect(document.querySelector('[aria-live]')).toBeNull();
+    expect(within(grid).getAllByRole('row')).toHaveLength(8);
     expect(screen.getAllByTestId('weekday-bar')).toHaveLength(7);
     expect(screen.getAllByText(/Asos: buyurtma joylashtirilgan sana va soat/).length).toBeGreaterThan(0);
   });
@@ -141,7 +146,7 @@ describe('Tahlil: compare', () => {
     const { calls } = mockFetch(routes({ 'GET /api/v1/owner/reports/sales': (request) => json(ok(new URL(request.url).searchParams.get('compare') ? compared : insightSales)) }));
     renderPage(<ReportsView />);
     await openInsight();
-    await screen.findByRole('grid');
+    await screen.findByRole('table', { name: "Hafta kuni va soat bo'yicha band vaqt" });
     await userEvent.click(screen.getByRole('button', { name: 'Oldingi davr' }));
 
     const block = await screen.findByTestId('compare-block');
@@ -152,6 +157,15 @@ describe('Tahlil: compare', () => {
     expect(block).not.toHaveTextContent('∞');
   });
 
+  it('names the previous period in the heading', async () => {
+    mockFetch(routes({ 'GET /api/v1/owner/reports/sales': (request) => json(ok(new URL(request.url).searchParams.get('compare') ? compared : insightSales)) }));
+    renderPage(<ReportsView />);
+    await openInsight();
+    await userEvent.click(await screen.findByRole('button', { name: 'Oldingi davr' }));
+    const block = await screen.findByTestId('compare-block');
+    expect(within(block).getByRole('heading')).toHaveTextContent('2026-10-08 – 2026-10-14');
+  });
+
   it('formats percents and money deltas from the server strings', () => {
     expect(formatDeltaPercent(null)).toBe('—');
     expect(formatDeltaPercent(12)).toBe('+12%');
@@ -160,6 +174,11 @@ describe('Tahlil: compare', () => {
     const plain = (text: string) => text.replace(/\s/g, ' ');
     expect(plain(formatMoneyDelta('-20000.00', 'uz'))).toBe("−20 000 so'm");
     expect(plain(formatMoneyDelta('0.00', 'uz'))).toBe("0 so'm");
+    expect(plain(formatMoneyDelta('-0.004', 'uz'))).toBe("0 so'm");
+    expect(plain(formatMoneyDelta('-0.00', 'ru'))).toBe('0 сум');
+    expect(plain(formatMoneyDelta('150000.50', 'uz'))).toBe("+150 000,50 so'm");
+    expect(plain(formatMoneyDelta('-0.40', 'uz'))).toBe("−0,40 so'm");
+    expect(plain(formatMoneyDelta('+1250000.00', 'en'))).toBe('+1,250,000 UZS');
     expect(heatLevel(0, 9)).toBe(0);
     expect(heatLevel(1, 100)).toBe(0.15);
   });
@@ -208,6 +227,43 @@ describe('Tahlil: cancellations and quality', () => {
     expect(block).toHaveTextContent("210 000 so'm");
   });
 
+  it('labels the partial refunds and the refunded orders each with its own basis from the response', async () => {
+    mockFetch(routes({ 'GET /api/v1/owner/reports/cancellations': () => json(ok({ ...cancellations, refunds: { ...cancellations.refunds, basis: 'decided_at', refunded_orders_basis: 'created_at' } })) }));
+    renderPage(<ReportsView />);
+    await openInsight();
+    const block = await screen.findByTestId('cancellations-block');
+    const partial = within(block).getByText(/Qisman qaytarishlar: 2 ta/);
+    const orders = within(block).getByText(/To'liq qaytarilgan buyurtmalar: 1 ta/);
+    expect(partial).toHaveTextContent('qaror qilingan sana');
+    expect(partial).not.toHaveTextContent('joylashtirilgan');
+    expect(orders).toHaveTextContent('buyurtma joylashtirilgan sana');
+    expect(orders).not.toHaveTextContent('qaror qilingan');
+  });
+
+  it('falls back to created_at for the refunded orders when the response has no basis for them yet', async () => {
+    const refunds = { basis: 'decided_at', refunded_orders: 1, partial_count: 2, partial_amount: '30000.00' };
+    mockFetch(routes({ 'GET /api/v1/owner/reports/cancellations': () => json(ok({ ...cancellations, refunds })) }));
+    renderPage(<ReportsView />);
+    await openInsight();
+    const block = await screen.findByTestId('cancellations-block');
+    expect(within(block).getByText(/To'liq qaytarilgan buyurtmalar: 1 ta/)).toHaveTextContent('buyurtma joylashtirilgan sana');
+  });
+
+  it('shows the error with a retry when the branches report fails', async () => {
+    scope.branches = [
+      { id: 1, name: 'Chorsu' },
+      { id: 2, name: 'Yunusobod' },
+    ];
+    let calls = 0;
+    mockFetch(routes({ 'GET /api/v1/owner/reports/branches': () => (calls++ === 0 ? new Response('{}', { status: 500 }) : json(ok(branchesOf([branchRow(1, 'Chorsu'), branchRow(2, 'Yunusobod')])))) }));
+    renderPage(<ReportsView />);
+    await openInsight();
+    const retry = await screen.findByRole('button', { name: 'Qayta urinish' });
+    expect(screen.queryByTestId('branches-block')).not.toBeInTheDocument();
+    await userEvent.click(retry);
+    expect(await screen.findByTestId('branches-block')).toBeInTheDocument();
+  });
+
   it('hides closed_minutes when null and shows it when the server has it', async () => {
     const { calls } = mockFetch(routes());
     const first = renderPage(<ReportsView />);
@@ -234,7 +290,7 @@ describe('Tahlil: export', () => {
     );
     renderPage(<ReportsView />);
     await openInsight();
-    await screen.findByRole('grid');
+    await screen.findByRole('table', { name: "Hafta kuni va soat bo'yicha band vaqt" });
     const weekdaysBlock = screen.getByRole('region', { name: 'Hafta kunlari bo\'yicha' });
     await userEvent.click(within(weekdaysBlock).getByRole('button', { name: 'XLSX' }));
 

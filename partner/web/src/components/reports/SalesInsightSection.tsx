@@ -95,10 +95,15 @@ export function SalesInsightSection({ storeToday, branchId }: { storeToday: stri
         <Skeleton className="h-64 w-full" />
       ) : null}
 
-      {showBranches && branches.data && (
-        <Block title={t('si_branches')} exportButtons={<InsightExport report="branches" query={query} compare={compareMode} />}>
-          <BranchesTable report={branches.data} />
-        </Block>
+      {branches.isError && !branches.data ? (
+        <Failed error={branches.error} fetching={branches.isFetching} onRetry={() => void branches.refetch()} />
+      ) : (
+        showBranches &&
+        branches.data && (
+          <Block title={t('si_branches')} exportButtons={<InsightExport report="branches" query={query} compare={compareMode} />}>
+            <BranchesTable report={branches.data} />
+          </Block>
+        )
       )}
 
       {cancellations.isError && !cancellations.data ? (
