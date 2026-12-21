@@ -1,0 +1,28 @@
+== roles (pg_stat_statements, calls / total ms)
+t5_app|172229|5829
+t5_tenant|69867|2407
+== transaction control and role switch (calls)
+BEGIN|3024
+COMMIT|3024
+SET LOCAL ROLE|2839
+== selects run as the tenant role (calls) / all tenant-role statements
+45154|69867
+== tenant_rls log lines (php-fpm.log whole file / nginx error log)
+0
+0
+== top 15 statements of the tenant role by calls
+2839|25|0.009|SET LOCAL ROLE "t5_tenant"
+2839|3|0.001|COMMIT
+2420|27|0.011|select "products"."id" as "product_id", "products"."category_id" from "product_variants" inner join "products" on "products"."id" = "product_variants"."product_
+2192|68|0.031|select * from "orders" where "orders"."id" = $1 and "orders"."store_id" = $2 and "orders"."deleted_at" is null limit $3 for update
+2017|299|0.148|insert into "audit_logs" ("user_id", "device_id", "store_id", "branch_id", "action", "model_type", "model_id", "before", "after", "payload_json", "ip", "user_ag
+1758|11|0.006|select exists(select * from "combos" where "store_id" = $1 and "is_active" = $2 and "combos"."store_id" = $3) as "exists"
+1484|34|0.023|select * from "orders" where "orders"."id" = $1 and "orders"."store_id" = $2 and "orders"."deleted_at" is null limit $3
+1469|29|0.019|select * from "stores" where "stores"."id" = $1 and "stores"."deleted_at" is null limit $2
+1469|37|0.025|update "idempotency_keys" set "locked_until" = $1, "updated_at" = $2 where "idempotency_keys"."id" = $3 and "response_status" is null and "locked_until" = $4
+1370|14|0.010|select "id", "branch_id", "store_id", "user_id", "courier_id" from "orders" where "id" in ($1)
+1370|18|0.013|select * from "devices" where "devices"."id" = $1 limit $2
+1210|12|0.010|select "brands"."id", "brands"."name", "brands"."short_code", "brands"."color" from "product_variants" inner join "products" on "products"."id" = "product_varia
+1210|13|0.011|select "product_variants"."id" as "id", "product_variants"."product_id" as "product_id", "product_variants"."stock" as "stock" from "product_variants" where "pr
+1210|51|0.042|update "product_variants" set "stock" = "stock" - $4, "updated_at" = $1 where "product_variants"."id" = $2 and "stock" >= $3 and "product_variants"."deleted_at"
+1210|10|0.008|select "id", "product_id", "stock" from "product_variants" where "id" in ($1)

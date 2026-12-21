@@ -1,0 +1,31 @@
+# L3_r_3  2026-12-21T19:55:09Z  mode=fpm-pgb RT=1 SERVER=fpm DB_POOLER=pgbouncer  load before: 0.12 0.69 0.85
+# cfg {"lunch":{"gap_s":[40,80],"think_s":[8,20]},"poll":{"till_s":60,"kds_s":15,"display_s":30,"web_s":60},"client":{"cond":true,"unconditional_s":110,"rules":"paced","till":"alt","refresh":"ws"},"market":{"customers":250,"think_s":[3,8],"order_pct":2,"start_s":90,"end_s":210,"ramp_s":30,"mode":"m2","orders_s":60}}
+
+L3_r_3 wall=429.4s req=12877 rps=29.99 cpu php=230.28s pg=64.52s pgbouncer=17.21s nginx=3.33s redis=7.28s reverb=2.54s queue=4.55s scheduler=0.01s pg_rt=0s xacts=171424 conn_max=7 lockwaits=0 stmts/req=27.8
+by_group: {"pos":1656,"poll":5368,"mkt":5853} pgss_by_role: {"t5_app":{"calls":172335,"ms":3460},"t5_tenant":{"calls":185697,"ms":5051}}
+redis: {"commands":269067,"cmd_per_s":626.6,"net_in":56682548,"net_out":67148108,"top":{"get":91832,"eval":51247,"exists":26311,"select":16041,"mget":15926,"incrby":12892,"zrangebyscore":11808,"setex":10285,"lpop":8436,"rpush":5064,"incr":4208,"set":3021}}
+realtime: {"rules":"paced","till":"alt","event_names":{"shift.changed":1,"order.created":1721,"order.items_changed":3432,"order.status_changed":3432,"order.bill_changed":5148,"fiscal.receipt_updated":1716},"setup":{"sockets":198,"subscribed":198,"auth_fail":0,"ws_errors":0,"ws_closed":0,"events":1,"heartbeats":0,"skipped_same":0,"event_reads":0,"heartbeat_reads":0,"poll_reads":0,"full_reads":0,"asked":0,"skipped_asked":0,"ignored":1,"dropped":0,"retries":0,"heartbeat_asks":0,"board_gap":0,"board_applied":0,"return_reads":0},"run":{"sockets":0,"subscribed":0,"auth_fail":0,"ws_errors":0,"ws_closed":198,"events":15449,"heartbeats":2772,"skipped_same":105,"event_reads":4173,"heartbeat_reads":118,"poll_reads":1077,"full_reads":271,"asked":5434,"skipped_asked":916,"ignored":13268,"dropped":4,"retries":0,"heartbeat_asks":594,"board_gap":0,"board_applied":0,"return_reads":0},"reads_by_kind":{"display":{"poll":330,"hb_missed":25,"heartbeat":24},"owner":{"list_poll":165,"order":1004},"floor":{"poll":276,"event":1253,"due_nothing":25,"hb_missed":27,"due_dropped":2,"hb_doubt":300,"heartbeat":4},"kds":{"poll":256,"event":904,"due_nothing":7,"hb_missed":25,"heartbeat":7,"hb_doubt":100,"due_dropped":1},"order":{"event":1012,"hb_missed":51,"heartbeat":83,"poll":50,"hb_doubt":66,"due_dropped":1}},"screens":198}
+GET /catalog/availability            n= 1085 rps=  2.53 p50=24.3 p95=277.7 p99=324.1 err%=0.09 304%=0 inm=170 full=915 p50_200=24.3 p50_304=null kB=322 st={"200":1084,"503":1}
+GET /catalog?geo&view=cards          n=  703 rps=  1.64 p50=18.9 p95=103.8 p99=258.2 err%=0 304%=0 inm=453 full=250 p50_200=18.9 p50_304=null kB=29832 st={"200":703}
+GET /catalog?store_id                n= 1038 rps=  2.42 p50=66.2 p95=294.9 p99=315.1 err%=0 304%=4.2 inm=123 full=915 p50_200=77.3 p50_304=12.3 kB=56858 st={"200":994,"304":44}
+GET /notifications                   n= 1744 rps=  4.06 p50=12 p95=50 p99=120.9 err%=0.06 304%=84.7 inm=1494 full=250 p50_200=18.8 p50_304=11.2 kB=935 st={"200":266,"304":1477,"503":1}
+GET /orders?scope=active             n=  423 rps=  0.99 p50=13 p95=56.3 p99=88.7 err%=0 304%=39.7 inm=173 full=250 p50_200=13.5 p50_304=12 kB=84 st={"200":255,"304":168}
+GET /pos/display/state               n=  354 rps=  0.82 p50=14.7 p95=25.4 p99=65.5 err%=0 304%=7.3 inm=255 full=99 p50_200=14.8 p50_304=11.8 kB=122 st={"200":328,"304":26}
+GET /pos/floor                       n= 1533 rps=  3.57 p50=22.2 p95=34.6 p99=60.5 err%=0 304%=2.5 inm=1247 full=286 p50_200=22.3 p50_304=11.8 kB=6594 st={"200":1494,"304":39}
+GET /pos/orders/:id                  n= 1145 rps=  2.67 p50=26.8 p95=59.3 p99=91.7 err%=0 304%=1.6 inm=869 full=276 p50_200=27.1 p50_304=13.6 kB=4531 st={"200":1127,"304":18}
+GET /staff/kitchen/tickets           n= 1167 rps=  2.72 p50=27 p95=50.4 p99=89.4 err%=0 304%=11.6 inm=1116 full=51 p50_200=28.4 p50_304=12.1 kB=5446 st={"200":1032,"304":135}
+GET /staff/orders/:id                n= 1004 rps=  2.34 p50=22 p95=37.8 p99=68.2 err%=0 304%=0.5 inm=728 full=276 p50_200=22 p50_304=13.2 kB=3022 st={"200":999,"304":5}
+GET /staff/orders?scope=active       n=  165 rps=  0.38 p50=20.4 p95=32.3 p99=44.4 err%=0 304%=0 inm=132 full=33 p50_200=20.4 p50_304=null kB=608 st={"200":165}
+GET /stores?geo&page                 n=  843 rps=  1.96 p50=17.7 p95=96.2 p99=281.2 err%=0 304%=0 inm=300 full=543 p50_200=17.7 p50_304=null kB=6985 st={"200":843}
+POST /orders                         n=   17 rps=  0.04 p50=65.5 p95=122.4 p99=122.4 err%=0 kB=3 st={"201":17}
+POST /pos/bills/:id/payments         n=  276 rps=  0.64 p50=144.3 p95=230.3 p99=304.5 err%=0 kB=1117 st={"200":276}
+POST /pos/orders                     n=  276 rps=  0.64 p50=74.4 p95=112.8 p99=133.5 err%=0 kB=927 st={"201":276}
+POST /pos/orders/:id/bills           n=  276 rps=  0.64 p50=50.7 p95=78.6 p99=129.8 err%=0 kB=542 st={"201":276}
+POST /pos/orders/:id/close           n=  276 rps=  0.64 p50=34.8 p95=58.7 p99=94.3 err%=0 kB=1123 st={"200":276}
+POST /pos/orders/:id/rounds          n=  276 rps=  0.64 p50=64.5 p95=108.5 p99=137.2 err%=0 kB=1165 st={"200":276}
+POST /pos/orders/:id/send            n=  276 rps=  0.64 p50=56.6 p95=95.1 p99=154.1 err%=0 kB=1193 st={"200":276}
+errors: {"GET /notifications 503 Hozir so'rovlar juda ko'p. Bir necha soniyadan keyin qayta urinib ko'ring.":1,"GET /catalog/availability 503 Hozir so'rovlar juda ko'p. Bir necha soniyadan keyin qayta urinib ko'ring.":1}
+retry_after: {"mkt 503 Retry-After=2":2}
+sync: {}
+phases: {"before":{"secs":90,"rps":22.3,"till_n":2004,"till_p50":23.7,"till_p95":83,"till_p99":151.3,"mkt_status":{},"mkt_ok_p50":null,"mkt_ok_p95":null},"during":{"secs":120,"rps":71.9,"till_n":2785,"till_p50":28.7,"till_p95":111.6,"till_p99":192.5,"mkt_status":{"200":4141,"201":17,"304":1688,"503":2},"mkt_ok_p50":22.9,"mkt_ok_p95":279.6},"after":{"secs":219,"rps":10.2,"till_n":2235,"till_p50":25.8,"till_p95":115.8,"till_p99":150.3,"mkt_status":{"200":4,"304":1},"mkt_ok_p50":267.8,"mkt_ok_p95":269.4}}
+load after: 0.12 0.70 0.86
