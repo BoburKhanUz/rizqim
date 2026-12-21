@@ -389,3 +389,74 @@ export const useDecideAdjustment = () =>
     (input: { id: number; decision: 'approve' | 'reject'; reason: string; key: string }) => decideAdjustment(input.id, input.decision, input.reason, input.key),
     (client, adjustment) => client.setQueryData(FINANCE_KEYS.adjustment(adjustment.id), adjustment),
   );
+
+// --- Davr akti (T2): a store's period statement (docs/BILLING.md "Davr akti") --------------------------------------------
+// GET /finance/stores/{id}/statement?from&to (finance.view) and its export (finance.view + export). The same numbers the store
+// sees, plus `store.status` and `platform.referral_bonus`. Every amount is a two-decimal string, shown as it came.
+
+export interface StatementLineRow {
+  key: string;
+  label: string;
+  amount: string;
+  count: number;
+}
+
+export interface StatementAccountBlock {
+  opening: string;
+  closing: string;
+  movement: string;
+  rows_count: number;
+  lines: StatementLineRow[];
+}
+
+export interface StatementSummaryEntry {
+  key: string;
+  label: string;
+  amount: string;
+  net_effect: string;
+}
+
+export interface StatementMethodRow {
+  method: string;
+  collected_by: string;
+  count: number;
+  amount: string;
+}
+
+export interface StoreStatement {
+  store: { id: number; name: string; legal_name: string | null; tax_number: string | null; status: string };
+  period: { from: string; to: string; timezone: string; is_open: boolean; generated_at: string };
+  accounts: { wallet: StatementAccountBlock; debt: StatementAccountBlock };
+  summary: StatementSummaryEntry[];
+  net: { opening: string; closing: string; change: string };
+  info: {
+    delivered_count: number;
+    revenue: string;
+    platform_collected: string;
+    store_collected: string;
+    by_method: StatementMethodRow[];
+    discounts: string;
+    delivery_fees: string;
+    partially_refunded: string;
+  };
+  checks: { balanced: boolean };
+  platform: { referral_bonus: { amount: string; count: number } };
+}
+
+// One failed check of a refused statement (409 `statement_unbalanced`, `data.diagnostics[]`): ids and names, never a figure
+export interface StatementDiagnostic {
+  invariant: string;
+  account: string | null;
+  row_id: number | null;
+  detail: string;
+}
+
+export type StatementFormat = 'csv' | 'xlsx';
+
+export const getStoreStatement = (id: number, from: string, to: string, signal?: AbortSignal) =>
+  data<StoreStatement>(call('GET', `/finance/stores/${id}/statement`, { query: { from, to }, signal }));
+export const downloadStoreStatement = (id: number, from: string, to: string, format: StatementFormat): Promise<DownloadedFile> =>
+  download(`/finance/stores/${id}/statement/export`, { from, to, format }, `rizqim_akt_${id}_${from}_${to}.${format}`);
+
+export const useStoreStatement = (id: number, from: string, to: string, enabled = true) =>
+  useQuery({ queryKey: ['admin-finance', 'store-statement', id, from, to] as const, queryFn: ({ signal }) => getStoreStatement(id, from, to, signal), enabled, retry: false });

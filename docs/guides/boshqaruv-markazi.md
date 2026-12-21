@@ -166,6 +166,7 @@ ko'rasiz (masalan Operator pul yechish so'rovlarini ko'rmaydi). Bu yerda nimalar
 | Qator | Nima qilish kerak |
 |---|---|
 | Yiqilgan fiskal cheklar | Sotuv bo'lgan, lekin soliq cheki chiqmagan. Ovqatxona bilan bog'laning, xatoni (MXIK, soliq sozlamalari) tuzating |
+| Davr akti chiqmadi (`statement_unbalanced`, Kritik) | Ovqatxonaning hamyon yoki qarz yozuvlari o'zini isbotlamadi — akt (egasiga ham) ko'rsatilmaydi. Har ovqatxonaga bitta ogohlantirish; ovqatxona kartasi → **Davr akti**da buzilgan tekshiruvlar jadvali. Texnik jamoaga `finance:statement-check --store=<ID>` (`docs/OPERATIONS.md`, 35-bo'lim); yozuvlar o'zini isbotlamaguncha ogohlantirish ochiq turadi |
 | Hisob-kitob xatolari | Yetkazilgan buyurtmaning puli yoki komissiyasi hisobga yozilmadi. Tizim o'zi qayta urinadi; "Avtomatik urinishlar tugadi" bo'lsa — texnik jamoaga xabar bering |
 | Ish vaqtida oflayn kassalar | Filial ochiq, lekin kassa yoki oshxona ekrani 10 daqiqadan beri aloqada emas. Ovqatxonaga qo'ng'iroq qiling: internet, quvvat |
 | Muddati o'tgan hisob-fakturalar | POS obunasi to'lanmagan. Moliya eslatma yuboradi |
@@ -304,6 +305,26 @@ Kartada yorliqlar:
 - **Moliya** — hamyon, qarz (obuna va komissiya qarzi alohida), kredit limiti, hisob-fakturalar, payoutlar, oxirgi yozuvlar.
 - **Buyurtmalar** — oxirgi 30 kunlik sifat (qabul qilish ulushi, o'rtacha vaqtlar, bekor qilish) va oxirgi buyurtmalar.
 - **Shikoyatlar**, **Tarix** (holat o'zgarishlari va jurnal), **CRM** (izohlar, vazifalar, keyingi aloqa sanasi).
+- **Davr akti** (faqat "Moliyani ko'rish" ruxsati borga) — ovqatxonaning ikki qoldig'i: hamyon (RIZQIM ovqatxonaga beradigan pul) va qarz
+  (ovqatxona RIZQIM'ga beradigan pul) davr boshida qancha edi, qaysi sabab bilan qancha o'zgardi, oxirida qancha.
+
+#### Davr akti
+
+Yorliqni ochgach davrni tanlang: oylik tugmalar (joriy oy bugungacha, oldingi besh oy to'liq) yoki ikki sana (ko'pi bilan 366 kun;
+boshlanish sanasi bugundan keyin bo'lmasin). Ekranda ovqatxona egasi ko'radigan bloklar: ovqatxona holati va davr (oxirgi kun tugamagan
+bo'lsa **"Yopilmagan"** belgisi), hamyon va qarz jadvallari (boshlang'ich qoldiq, har qator, yakuniy qoldiq), xulosa, sof qoldiq (hamyon −
+qarz) va **"Ma'lumot uchun"** bloki (yetkazilgan buyurtmalar; qoldiqqa kirmaydi). Faqat sizga ko'rinadigan blok — **RIZQIM xarajati**: davrda
+platforma shu ovqatxona buyurtmalari uchun to'lagan do'st taklifi bonusi (summa va soni); u ovqatxona puli emas va qoldiqlarga qo'shilmaydi.
+Summalar serverdan qanday kelsa, shunday ko'rsatiladi (ekranda hech narsa qayta hisoblanmaydi).
+
+- **CSV / Excel yuklab olish** tugmalari faqat "Eksport" ruxsati borga ko'rinadi; fayl tanlangan davr uchun (yozuvlar varaqlarida
+  "Kim bajardi" ustuni ham bor) va audit jurnaliga yoziladi. Davrda yozuv juda ko'p bo'lsa (CSV — 200 000, Excel — 100 000 dan ortiq) davrni qisqartiring.
+- Akt ma'lumot uchun; rasmiy solishtirma dalolatnoma emas.
+- **"Akt vaqtincha tayyor emas"** — ovqatxonaning yozuvlari o'zini isbotlamadi, shuning uchun summalar ko'rsatilmaydi (egasi ham akt
+  ko'rmaydi). Ekranda **Buzilgan tekshiruvlar** jadvali: qaysi tekshiruv (masalan, "Zanjir uzilgan", "Yakuniy qoldiq jonli qoldiqqa teng
+  emas", "Hisobning birinchi yozuvi noldan boshlanmagan"), qaysi hisob (Hamyon yoki Qarz) va qaysi yozuv ID'sida. Bu texnik jamoa uchun:
+  ID'ni va davrni ularga bering; chora — [OPERATIONS.md](../OPERATIONS.md), 35-bo'lim. Buzilgan yozuvni o'z ichiga olgan davr
+  rad etilaveradi, undan keyingi davrlar ko'rsatiladi.
 
 **Amallar** (kartaning tepasida; hammasi **sabab** va **6 xonali kod** so'raydi, "Ovqatxonalarni boshqarish" ruxsati bilan, "Kirish raqami"dan tashqari):
 
