@@ -469,6 +469,11 @@ kampaniya/referal/landing hisobotlari, keshbek kunlik qatori va majburiyat hisob
 Mini App'da va boshqaruv markazida ekranlar. Voronka faqat tugagan haftalar va K = 5 qoidasi bilan. Hammasi
 `ANALYTICS_ENABLED=0` ostida o'chiq; yoqilganda OPERATIONS §39–42 dagi backfill buyruqlari bir marta ishga tushiriladi.
 
+**T5 bajarildi (21.12.2026, PR #77, #78):** M4 qoldiqlari — siyosat ostidagi 26 jadvalga kiruvchi 133 tashqi kalit
+`NO ACTION` (xodim/filial o'chirish shunga moslangan), `orders`/`order_bills` uchun `(store_id, branch_id)` statistikasi;
+RLS o'qish rejimi `TENANT_RLS_READS` ortida qurildi, yuk ostida o'lchandi (FAIL: to'lov, hisob, yopish +11…+18 %) va
+sukut bo'yicha o'chiq; buyurtma `short_code` 6 belgiga kengaytirildi. T1–T5 to'liq bajarildi.
+
 ---
 
 ## 8. Ataylab qilinmaydiganlar
