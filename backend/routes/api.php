@@ -156,6 +156,11 @@ Route::prefix('v1')->group(function () {
     // of an order or payment call (and an analytics 429 never reaches them)
     Route::post('/analytics/events', [\App\Http\Controllers\Api\V1\Analytics\EventController::class, 'store'])->middleware(['auth:sanctum', 'throttle:analytics-events']);
 
+    // Wave P step 5 (docs/ANALYTICS_PLAN.md 4.2, A.4): the rizqim.uz page-visit beacon. No token, not a tenant route, outside the
+    // `api` group's shared limit (its own limiter, 30 a minute per address); always 204, stores nothing while
+    // analytics.landing.enabled is off
+    Route::post('/landing/visits', [\App\Http\Controllers\Api\V1\Landing\LandingVisitController::class, 'store'])->middleware('throttle:landing-visits');
+
     // Wave P step 6 (docs/ANALYTICS_PLAN.md 4.7, A.4): the apps' own error reports. No auth middleware on the web one (a
     // sign-in page reports too; a token, when sent, is resolved by ClientErrorCaller); the POS apps use the terminal's
     // token. Not tenant routes, and outside the `api` group's shared limit: their own limiters. As every POS change, the

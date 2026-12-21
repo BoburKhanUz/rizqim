@@ -748,6 +748,13 @@ $owner = [
     'GET api/v1/owner/reports/channel-revenue' => ['body' => $period, 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/reports/channel-revenue/export' => ['body' => $period, 'filter' => true, 'ok' => $o(200, 200, 403)],
     // Wave H: the nightly Telegram report (store-wide settings: settings.manage, so the owner alone) and the day report
+    // T3 step 21 (agent B4): the store's link, QR code and own campaigns (store-wide; the world's manager is branch-bound)
+    'GET api/v1/owner/marketing/link' => ['ok' => $o(200, 403, 403)],
+    'GET api/v1/owner/marketing/link/qr' => ['body' => fn (array $s) => ['campaign_id' => $s['campaign']->id], 'ok' => $o(200, 403, 403)],
+    'GET api/v1/owner/marketing/campaigns' => ['ok' => $o(200, 403, 403)],
+    'POST api/v1/owner/marketing/campaigns' => ['body' => fn (array $s) => ['name' => 'Yangi kampaniya', 'channel' => 'flyer'], 'ok' => $o(201, 403, 403)],
+    'PATCH api/v1/owner/marketing/campaigns/{id}' => ['params' => $id('campaign'), 'body' => fn (array $s) => ['name' => 'Peshtaxta QR'], 'ok' => $o(200, 403, 403)],
+    'POST api/v1/owner/marketing/campaigns/{id}/deactivate' => ['params' => $id('campaign'), 'ok' => $o(200, 403, 403)],
     'GET api/v1/owner/reports/daily-settings' => ['ok' => $o(200, 403, 403)],
     'PUT api/v1/owner/reports/daily-settings' => [
         'body' => fn (array $s) => ['enabled' => true, 'send_time' => '23:30', 'recipients' => 'owners', 'branch_ids' => [$s['branch']->id]],
@@ -916,6 +923,7 @@ $notTenant = [
     'POST api/v1/complaints' => 'customer: H2, agent F (ComplaintController)',
     'POST api/v1/complaints/{id}/escalate' => 'customer: H2, agent F (ComplaintController)',
     'POST api/v1/stores/{id}/rate' => 'customer: H1, agent F (StoreRatingController)',
+    'POST api/v1/landing/visits' => 'rizqim.uz page-visit beacon, no token: only raises a daily counter of landing_daily_visits (no store_id, no personal data); answers 204 always',
     'POST api/v1/client-errors' => 'any app, signed in or not: writes only the platform journals client_error_groups / client_error_reports, which no store reads (ClientErrorIngestor); the store is the token user\'s own, never from the body',
     'POST api/v1/pos/client-errors' => 'a terminal\'s own error reports (auth:device): writes only client_error_groups / client_error_reports with the terminal\'s own store and id; no tenant table is read or written',
     'POST api/v1/analytics/events' => "customer: the caller's own Mini App events about any store; writes only analytics_events (no store reads it) and order_placed resolves the caller's own orders only (EventIngestor)",

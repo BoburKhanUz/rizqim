@@ -7,39 +7,27 @@ part of 'data196.dart';
 // **************************************************************************
 
 Data196 _$Data196FromJson(Map<String, dynamic> json) => Data196(
-  branchId: (json['branch_id'] as num).toInt(),
-  from: json['from'] as String,
-  to: json['to'] as String,
-  timezone: json['timezone'] as String,
-  dayStartsAt: json['day_starts_at'] as String,
-  stationId: (json['station_id'] as num?)?.toInt(),
-  summary: Summary4.fromJson(json['summary'] as Map<String, dynamic>),
-  orders: Orders.fromJson(json['orders'] as Map<String, dynamic>),
-  stations: (json['stations'] as List<dynamic>)
-      .map((e) => Stations8.fromJson(e as Map<String, dynamic>))
+  period: Period4.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  summary: Summary3.fromJson(json['summary'] as Map<String, dynamic>),
+  byReason: (json['by_reason'] as List<dynamic>)
+      .map((e) => ByReason.fromJson(e as Map<String, dynamic>))
       .toList(),
-  products: (json['products'] as List<dynamic>)
-      .map((e) => Products7.fromJson(e as Map<String, dynamic>))
+  byActor: (json['by_actor'] as List<dynamic>)
+      .map((e) => ByActor.fromJson(e as Map<String, dynamic>))
       .toList(),
-  hours: (json['hours'] as List<dynamic>)
-      .map((e) => Hours2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  expo: json['expo'] == null
-      ? null
-      : Expo.fromJson(json['expo'] as Map<String, dynamic>),
+  unpaidExpired: UnpaidExpired.fromJson(
+    json['unpaid_expired'] as Map<String, dynamic>,
+  ),
+  refunds: Refunds.fromJson(json['refunds'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data196ToJson(Data196 instance) => <String, dynamic>{
+  'period': instance.period,
   'branch_id': instance.branchId,
-  'from': instance.from,
-  'to': instance.to,
-  'timezone': instance.timezone,
-  'day_starts_at': instance.dayStartsAt,
-  'station_id': instance.stationId,
   'summary': instance.summary,
-  'orders': instance.orders,
-  'stations': instance.stations,
-  'products': instance.products,
-  'hours': instance.hours,
-  'expo': instance.expo,
+  'by_reason': instance.byReason,
+  'by_actor': instance.byActor,
+  'unpaid_expired': instance.unpaidExpired,
+  'refunds': instance.refunds,
 };

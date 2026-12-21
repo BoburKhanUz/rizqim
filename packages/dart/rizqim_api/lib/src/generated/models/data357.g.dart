@@ -7,19 +7,17 @@ part of 'data357.dart';
 // **************************************************************************
 
 Data357 _$Data357FromJson(Map<String, dynamic> json) => Data357(
-  shift: json['shift'] == null
-      ? null
-      : Shift2.fromJson(json['shift'] as Map<String, dynamic>),
-  report: json['report'] == null
-      ? null
-      : Report.fromJson(json['report'] as Map<String, dynamic>),
-  shifts: (json['shifts'] as List<dynamic>)
-      .map((e) => Shifts5.fromJson(e as Map<String, dynamic>))
+  businessDate: json['business_date'] as String,
+  preparing: (json['preparing'] as List<dynamic>)
+      .map((e) => Preparing2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  ready: (json['ready'] as List<dynamic>)
+      .map((e) => Ready2.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data357ToJson(Data357 instance) => <String, dynamic>{
-  'shift': instance.shift,
-  'report': instance.report,
-  'shifts': instance.shifts,
+  'business_date': instance.businessDate,
+  'preparing': instance.preparing,
+  'ready': instance.ready,
 };

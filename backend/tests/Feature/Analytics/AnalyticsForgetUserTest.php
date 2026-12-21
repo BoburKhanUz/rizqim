@@ -68,8 +68,11 @@ class AnalyticsForgetUserTest extends TestCase
         $this->assertSame(3, app(AnalyticsErasure::class)->forget($this->customer->id));
 
         $writes = array_values(array_filter($queries, fn (QueryExecuted $q) => preg_match('/^\s*(insert|update|delete)\b/i', $q->sql) === 1));
-        $this->assertCount(1, $writes);
+        // The events, then (T3 step 4) the first-touch row and the links parked for the person's Telegram id
+        $this->assertCount(3, $writes);
         $this->assertMatchesRegularExpression('/^delete from "analytics_events" where "user_id" = \?$/i', $writes[0]->sql);
+        $this->assertMatchesRegularExpression('/^delete from "user_attributions" where "user_id" = \?$/i', $writes[1]->sql);
+        $this->assertMatchesRegularExpression('/^delete from "pending_attributions" where "telegram_id" in \(select "telegram_id" from "users"/i', $writes[2]->sql);
         $this->assertSame(0, $this->rowsOf($this->customer->id), 'every month, DEFAULT included');
         $this->assertSame(3, $this->rowsOf($other->id), 'nobody else\'s rows');
         $this->assertSame(0, app(AnalyticsErasure::class)->forget($this->customer->id), 'again: nothing left');

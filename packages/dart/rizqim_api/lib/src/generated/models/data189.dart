@@ -4,35 +4,48 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period3.dart';
-import 'previous_period.dart';
-import 'branches4.dart';
-import 'totals3.dart';
-
 part 'data189.g.dart';
 
 @JsonSerializable()
 class Data189 {
   const Data189({
-    required this.period,
+    required this.id,
     required this.branchId,
-    required this.compare,
-    required this.previousPeriod,
-    required this.branches,
-    required this.totals,
+    required this.name,
+    required this.purpose,
+    required this.connection,
+    required this.address,
+    required this.port,
+    required this.paperWidth,
+    required this.stationId,
+    required this.deviceId,
+    required this.isActive,
+    required this.encoding,
+    required this.printAsImage,
   });
 
   factory Data189.fromJson(Map<String, Object?> json) =>
       _$Data189FromJson(json);
 
-  final Period3 period;
+  final int id;
   @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final String? compare;
-  @JsonKey(name: 'previous_period')
-  final PreviousPeriod? previousPeriod;
-  final List<Branches4> branches;
-  final Totals3 totals;
+  final int branchId;
+  final String name;
+  final String purpose;
+  final String connection;
+  final String? address;
+  final int? port;
+  @JsonKey(name: 'paper_width')
+  final int paperWidth;
+  @JsonKey(name: 'station_id')
+  final int? stationId;
+  @JsonKey(name: 'device_id')
+  final String? deviceId;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  final String? encoding;
+  @JsonKey(name: 'print_as_image')
+  final bool printAsImage;
 
   Map<String, Object?> toJson() => _$Data189ToJson(this);
 }

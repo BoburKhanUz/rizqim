@@ -137,4 +137,26 @@ class EmployeeDeleteCascadeTest extends TestCase
         $this->assertNull(User::find($cook->id));
         $this->assertSame(1, Order::where('store_id', $this->store->id)->count());
     }
+
+    /**
+     * T3-B1 review A4: user_attributions.user_id is ON DELETE RESTRICT. A customer whom a campaign brought and who was
+     * later invited as staff has such a row: removing them from the store must not fail on it (and must not take the
+     * first touch away): the person is taken out of the store and stays the customer they are.
+     */
+    public function test_removing_an_employee_whom_a_campaign_brought_keeps_the_person_and_the_first_touch(): void
+    {
+        $this->setUpLifecycleStore();
+        $staff = $this->makeStaff(UserRole::CASHIER, $this->branch);
+        $campaign = \App\Models\Campaign::create(['code' => 'tg_ads_1', 'name' => 'Bahor', 'channel' => 'telegram_ads', 'starts_at' => now()->subDay(), 'is_active' => true]);
+        DB::table('user_attributions')->insert(['user_id' => $staff->id, 'campaign_id' => $campaign->id, 'start_kind' => 1, 'source' => 1, 'first_seen_at' => now(), 'created_at' => now()]);
+        $this->assertTrue($staff->hasHistory());
+
+        $this->bearerJson('DELETE', "/api/v1/owner/employees/{$staff->id}", $this->owner->createToken('t')->plainTextToken)
+            ->assertOk()
+            ->assertExactJson(['success' => true, 'message' => "Xodim tizimdan o'chirildi.", 'data' => null]);
+
+        $person = User::findOrFail($staff->id);
+        $this->assertSame([UserRole::CUSTOMER, null], [$person->role, $person->store_id]);
+        $this->assertSame(1, DB::table('user_attributions')->where('user_id', $staff->id)->count());
+    }
 }

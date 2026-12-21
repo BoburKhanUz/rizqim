@@ -4,35 +4,49 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'status4.dart';
+
 part 'data140.g.dart';
 
 @JsonSerializable()
 class Data140 {
   const Data140({
     required this.id,
-    required this.uuid,
-    required this.name,
-    required this.price,
-    required this.pricing,
-    required this.pricingLabel,
-    required this.isActive,
-    required this.sortOrder,
+    required this.amount,
+    required this.card,
+    required this.status,
+    required this.notes,
+    required this.resolutionNotes,
+    required this.processedAt,
+    required this.createdAt,
+    required this.storeId,
+    required this.cardNumber,
+    required this.processedBy,
+    required this.updatedAt,
   });
 
   factory Data140.fromJson(Map<String, Object?> json) =>
       _$Data140FromJson(json);
 
   final int id;
-  final String uuid;
-  final String name;
-  final String price;
-  final String pricing;
-  @JsonKey(name: 'pricing_label')
-  final String pricingLabel;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  @JsonKey(name: 'sort_order')
-  final int sortOrder;
+  final String amount;
+  final String card;
+  final Status4 status;
+  final String? notes;
+  @JsonKey(name: 'resolution_notes')
+  final String? resolutionNotes;
+  @JsonKey(name: 'processed_at')
+  final String? processedAt;
+  @JsonKey(name: 'created_at')
+  final String createdAt;
+  @JsonKey(name: 'store_id')
+  final int storeId;
+  @JsonKey(name: 'card_number')
+  final String cardNumber;
+  @JsonKey(name: 'processed_by')
+  final int? processedBy;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data140ToJson(this);
 }

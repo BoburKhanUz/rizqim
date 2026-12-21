@@ -4,32 +4,40 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'schedule_template.dart';
-import 'cancellation_rules.dart';
+import 'osh.dart';
+import 'portion_weights.dart';
+import 'mxik.dart';
 
 part 'data149.g.dart';
 
 @JsonSerializable()
 class Data149 {
   const Data149({
-    required this.scheduleTemplate,
-    required this.cancellationRules,
-    required this.reminderDays,
-    required this.overdueReminders,
+    required this.reservePercent,
+    required this.osh,
+    required this.portionWeights,
+    required this.mxik,
+    required this.contractTemplate,
+    required this.contractTemplateIsDefault,
+    required this.contractPlaceholders,
     required this.version,
   });
 
   factory Data149.fromJson(Map<String, Object?> json) =>
       _$Data149FromJson(json);
 
-  @JsonKey(name: 'schedule_template')
-  final List<ScheduleTemplate> scheduleTemplate;
-  @JsonKey(name: 'cancellation_rules')
-  final List<CancellationRules> cancellationRules;
-  @JsonKey(name: 'reminder_days')
-  final List<int> reminderDays;
-  @JsonKey(name: 'overdue_reminders')
-  final bool overdueReminders;
+  @JsonKey(name: 'reserve_percent')
+  final String reservePercent;
+  final Osh osh;
+  @JsonKey(name: 'portion_weights')
+  final List<PortionWeights> portionWeights;
+  final Mxik mxik;
+  @JsonKey(name: 'contract_template')
+  final String contractTemplate;
+  @JsonKey(name: 'contract_template_is_default')
+  final bool contractTemplateIsDefault;
+  @JsonKey(name: 'contract_placeholders')
+  final List<String> contractPlaceholders;
   final int version;
 
   Map<String, Object?> toJson() => _$Data149ToJson(this);

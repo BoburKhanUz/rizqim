@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\Management\BranchController;
 use App\Http\Controllers\Api\V1\Management\DailyReportSettingsController;
 use App\Http\Controllers\Api\V1\Management\DeliveryZoneManageController;
 use App\Http\Controllers\Api\V1\Management\FinanceHistoryController;
+use App\Http\Controllers\Api\V1\Management\OwnerMarketingController;
 use App\Http\Controllers\Api\V1\Management\ReportController;
 use App\Http\Controllers\Api\V1\Management\StaffController;
 use App\Http\Controllers\Api\V1\Management\StatementController;
@@ -34,6 +35,19 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
         Route::get('/owner/reports/hourly', [ReportController::class, 'hourly']);
         Route::get('/owner/reports/hourly/export', [ReportController::class, 'hourlyExport'])->middleware('throttle:report-csv');
         Route::get('/owner/reports/accounting-export', [ReportController::class, 'accountingExport'])->middleware('throttle:report-csv');
+    });
+
+    // T3 step 21: the store's customer link (s_<uuid>), its QR code and its own campaigns. Store-wide (a branch-bound
+    // caller: 403 store_wide_only); counts from the store's own orders only; changes need settings.manage and are audited
+    Route::middleware('permission:reports.view')->group(function () {
+        Route::get('/owner/marketing/link', [OwnerMarketingController::class, 'link']);
+        Route::get('/owner/marketing/link/qr', [OwnerMarketingController::class, 'qr']);
+        Route::get('/owner/marketing/campaigns', [OwnerMarketingController::class, 'campaigns']);
+    });
+    Route::middleware(['not-staff-session', 'permission:settings.manage'])->group(function () {
+        Route::post('/owner/marketing/campaigns', [OwnerMarketingController::class, 'store']);
+        Route::patch('/owner/marketing/campaigns/{id}', [OwnerMarketingController::class, 'update'])->where('id', RowId::ROUTE_PATTERN);
+        Route::post('/owner/marketing/campaigns/{id}/deactivate', [OwnerMarketingController::class, 'deactivate'])->where('id', RowId::ROUTE_PATTERN);
     });
 
     // Branch list for anyone who works with orders, the menu, staff or reports; a branch-bound caller sees their own

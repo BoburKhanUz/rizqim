@@ -11,7 +11,7 @@ DeleteV1PosQrUuidResponse _$DeleteV1PosQrUuidResponseFromJson(
 ) => DeleteV1PosQrUuidResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data349.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data355.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$DeleteV1PosQrUuidResponseToJson(

@@ -71,6 +71,11 @@ abstract class AuthApi {
     @Body() required V1AuthRefreshRequestBody body,
   });
 
+  /// Telegram sign-in (Mini App).
+  ///
+  /// `start_param` in the body is the legacy carrier of a staff invite, a friend's referral link and the.
+  /// `store_<uuid>` store context, used only when the signed initData has none. Campaign and store-link attribution.
+  /// (`c_<code>`, `s_<uuid>`) never reads it: only the `start_param` Telegram signed inside `initData` counts.
   @POST('/v1/auth/telegram')
   Future<PostV1AuthTelegramResponse> telegramAuthAuthenticate({
     @Body() required V1AuthTelegramRequestBody body,

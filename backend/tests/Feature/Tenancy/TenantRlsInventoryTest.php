@@ -116,6 +116,11 @@ class TenantRlsInventoryTest extends TestCase
         // Wave P step 2 (docs/ANALYTICS_PLAN.md A.2): raw Mini App events of customers, written by the unbound ingestion
         // endpoint and read only by the aggregation jobs; a store sees its funnel through the RLS daily tables
         'analytics_events' => self::MIXED,
+        // T3 step 4 (agent B1): store_id NULL = RIZQIM's own campaign; the owner API filters by store_id itself
+        'campaigns' => self::MIXED,
+        // Written by the sign-in and the bot webhook (no tenant role); store_id = the store whose link brought the customer
+        'user_attributions' => self::PLATFORM,
+        'pending_attributions' => self::PLATFORM,
         // Wave P step 6 (docs/ANALYTICS_PLAN.md A.2): scrubbed samples of the apps' error reports, store_id only says which
         // store's app sent one (null on a sign-in page or for the control centre); written by the unbound report
         // endpoints and read only by the RIZQIM team's Monitoring, never by a store
@@ -215,6 +220,9 @@ class TenantRlsInventoryTest extends TestCase
         $expected = [
             // TenantRls::asApp(): a statement that must reach another store's or a platform row
             'asApp' => [
+                // T3 Q5: a row of the availability journal, for the store whose own row was just saved; it must never
+                // fail the save it records (a debt lock inside a sale's ledger booking, an admin action)
+                'app/Domain/Stores/AvailabilityJournal.php' => 1,
                 // "has this employee a customer's orders at any store": they must survive the employee's removal
                 'app/Http/Controllers/Api/V1/Store/OwnerEmployeeController.php' => 1,
                 'app/Models/AuditLog.php' => 1, // an audit line for no store (store_id NULL), never one for another store

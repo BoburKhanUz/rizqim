@@ -7,31 +7,17 @@ part of 'data148.dart';
 // **************************************************************************
 
 Data148 _$Data148FromJson(Map<String, dynamic> json) => Data148(
-  id: (json['id'] as num).toInt(),
-  uuid: json['uuid'] as String,
-  name: json['name'] as String,
-  perPersonPrice: json['per_person_price'] as String,
-  minimumGuests: (json['minimum_guests'] as num).toInt(),
-  included: (json['included'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  description: json['description'] as String?,
+  hallId: (json['hall_id'] as num).toInt(),
+  hallName: json['hall_name'] as String,
+  branchId: (json['branch_id'] as num).toInt(),
   isActive: json['is_active'] as bool,
-  sortOrder: (json['sort_order'] as num).toInt(),
-  items: (json['items'] as List<dynamic>)
-      .map((e) => Items7.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  rates: Rates5.fromJson(json['rates'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data148ToJson(Data148 instance) => <String, dynamic>{
-  'id': instance.id,
-  'uuid': instance.uuid,
-  'name': instance.name,
-  'per_person_price': instance.perPersonPrice,
-  'minimum_guests': instance.minimumGuests,
-  'included': instance.included,
-  'description': instance.description,
+  'hall_id': instance.hallId,
+  'hall_name': instance.hallName,
+  'branch_id': instance.branchId,
   'is_active': instance.isActive,
-  'sort_order': instance.sortOrder,
-  'items': instance.items,
+  'rates': instance.rates,
 };

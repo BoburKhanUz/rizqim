@@ -4,9 +4,9 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period5.dart';
-import 'hours.dart';
-import 'peak.dart';
+import 'period3.dart';
+import 'previous_period.dart';
+import 'branches4.dart';
 import 'totals4.dart';
 
 part 'data195.g.dart';
@@ -16,19 +16,22 @@ class Data195 {
   const Data195({
     required this.period,
     required this.branchId,
-    required this.hours,
-    required this.peak,
+    required this.compare,
+    required this.previousPeriod,
+    required this.branches,
     required this.totals,
   });
 
   factory Data195.fromJson(Map<String, Object?> json) =>
       _$Data195FromJson(json);
 
-  final Period5 period;
+  final Period3 period;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  final List<Hours> hours;
-  final Peak? peak;
+  final String? compare;
+  @JsonKey(name: 'previous_period')
+  final PreviousPeriod? previousPeriod;
+  final List<Branches4> branches;
   final Totals4 totals;
 
   Map<String, Object?> toJson() => _$Data195ToJson(this);

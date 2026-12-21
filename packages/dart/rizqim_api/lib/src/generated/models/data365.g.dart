@@ -7,63 +7,73 @@ part of 'data365.dart';
 // **************************************************************************
 
 Data365 _$Data365FromJson(Map<String, dynamic> json) => Data365(
-  opId: json['op_id'] as String,
-  seq: (json['seq'] as num).toInt(),
-  type: json['type'] as String,
-  typeLabel: json['type_label'] as String,
-  status: json['status'] as String,
-  reason: json['reason'] as String?,
-  message: json['message'] as String?,
-  sigStatus: json['sig_status'] as String?,
-  staffContinued: json['staff_continued'] as bool,
-  staff: json['staff'] == null
+  uuid: json['uuid'] as String,
+  shiftUuid: json['shift_uuid'] as String?,
+  zNumber: (json['z_number'] as num?)?.toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  businessDate: json['business_date'] as String,
+  source: Source.fromJson(json['source'] as String),
+  terminalRef: json['terminal_ref'] as String?,
+  shared: json['shared'] as bool,
+  finalValue: json['final'] as bool,
+  shifts: (json['shifts'] as List<dynamic>)
+      .map((e) => Shifts7.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  bankTotal: json['bank_total'] as String,
+  bankCount: (json['bank_count'] as num?)?.toInt(),
+  rizqimTotal: json['rizqim_total'] as String?,
+  rizqimCount: (json['rizqim_count'] as num?)?.toInt(),
+  rizqimBreakdown: json['rizqim_breakdown'] == null
       ? null
-      : Staff28.fromJson(json['staff'] as Map<String, dynamic>),
-  device: json['device'] == null
+      : RizqimBreakdown4.fromJson(
+          json['rizqim_breakdown'] as Map<String, dynamic>,
+        ),
+  difference: json['difference'] as String?,
+  threshold: json['threshold'] as String?,
+  overThreshold: json['over_threshold'] as bool?,
+  transactions: (json['transactions'] as List<dynamic>?)
+      ?.map((e) => Transactions5.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  unmatched: json['unmatched'] == null
       ? null
-      : Device23.fromJson(json['device'] as Map<String, dynamic>),
-  originDevice: json['origin_device'] == null
+      : Unmatched4.fromJson(json['unmatched'] as Map<String, dynamic>),
+  history: (json['history'] as List<dynamic>)
+      .map((e) => History4.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  note: json['note'] as String?,
+  enteredBy: json['entered_by'] == null
       ? null
-      : OriginDevice2.fromJson(json['origin_device'] as Map<String, dynamic>),
-  occurredAt: json['occurred_at'] as String?,
-  receivedAt: json['received_at'] as String?,
-  appliedAt: json['applied_at'] as String?,
-  clockSkewSeconds: (json['clock_skew_seconds'] as num?)?.toInt(),
-  order: json['order'] == null
-      ? null
-      : Order14.fromJson(json['order'] as Map<String, dynamic>),
-  payload: json['payload'] as Map<String, dynamic>,
-  refs: json['refs'] as Map<String, dynamic>,
-  resolvedAt: json['resolved_at'] as String?,
-  resolvedBy: json['resolved_by'] == null
-      ? null
-      : ResolvedBy2.fromJson(json['resolved_by'] as Map<String, dynamic>),
-  resolution: json['resolution'] as String?,
-  resolutionNote: json['resolution_note'] as String?,
+      : EnteredBy4.fromJson(json['entered_by'] as Map<String, dynamic>),
+  alertedAt: json['alerted_at'] as String?,
+  createdAt: json['created_at'] as String?,
+  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data365ToJson(Data365 instance) => <String, dynamic>{
-  'op_id': instance.opId,
-  'seq': instance.seq,
-  'type': instance.type,
-  'type_label': instance.typeLabel,
-  'status': instance.status,
-  'reason': instance.reason,
-  'message': instance.message,
-  'sig_status': instance.sigStatus,
-  'staff_continued': instance.staffContinued,
-  'staff': instance.staff,
-  'device': instance.device,
-  'origin_device': instance.originDevice,
-  'occurred_at': instance.occurredAt,
-  'received_at': instance.receivedAt,
-  'applied_at': instance.appliedAt,
-  'clock_skew_seconds': instance.clockSkewSeconds,
-  'order': instance.order,
-  'payload': instance.payload,
-  'refs': instance.refs,
-  'resolved_at': instance.resolvedAt,
-  'resolved_by': instance.resolvedBy,
-  'resolution': instance.resolution,
-  'resolution_note': instance.resolutionNote,
+  'uuid': instance.uuid,
+  'shift_uuid': instance.shiftUuid,
+  'z_number': instance.zNumber,
+  'branch_id': instance.branchId,
+  'business_date': instance.businessDate,
+  'source': instance.source,
+  'terminal_ref': instance.terminalRef,
+  'shared': instance.shared,
+  'final': instance.finalValue,
+  'shifts': instance.shifts,
+  'bank_total': instance.bankTotal,
+  'bank_count': instance.bankCount,
+  'rizqim_total': instance.rizqimTotal,
+  'rizqim_count': instance.rizqimCount,
+  'rizqim_breakdown': instance.rizqimBreakdown,
+  'difference': instance.difference,
+  'threshold': instance.threshold,
+  'over_threshold': instance.overThreshold,
+  'transactions': instance.transactions,
+  'unmatched': instance.unmatched,
+  'history': instance.history,
+  'note': instance.note,
+  'entered_by': instance.enteredBy,
+  'alerted_at': instance.alertedAt,
+  'created_at': instance.createdAt,
+  'updated_at': instance.updatedAt,
 };

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { json, meBody, ok, renderPage } from '@/test/helpers';
-import { bannerList, categoryList, codePage, mockMarketingFetch } from './fixtures';
+import { bannerList, categoryList, campaignPage, codePage, mockMarketingFetch } from './fixtures';
 import { MarketingView } from './MarketingView';
 
 const ME = (permissions: string[]) => ({ 'GET /auth/me': () => json(meBody({ permissions: permissions.map((name) => `admin.${name}`) })) });
@@ -10,17 +10,18 @@ const DATA = {
   'GET /marketing/promos': () => ok(bannerList()),
   'GET /marketing/promo-codes': () => ok(codePage()),
   'GET /marketing/categories': () => ok({ data: categoryList() }),
+  'GET /marketing/campaigns': () => ok(campaignPage()),
 };
 
 describe('MarketingView', () => {
-  it('opens on the banners and switches between the three tabs', async () => {
+  it('opens on the banners and switches between the tabs', async () => {
     mockMarketingFetch({ ...ME(['marketing.view', 'marketing.manage']), ...DATA });
     const user = userEvent.setup();
     renderPage(<MarketingView />);
 
     expect(await screen.findByRole('heading', { name: 'Marketing' })).toBeInTheDocument();
     const tabs = screen.getByRole('tablist', { name: "Marketing bo'limi" });
-    expect(within(tabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Bannerlar va aksiyalar', 'Promo-kodlar', 'Kategoriyalar']);
+    expect(within(tabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Bannerlar va aksiyalar', 'Promo-kodlar', 'Kategoriyalar', 'Kampaniyalar']);
     expect(await screen.findByRole('list', { name: "Bannerlar ro'yxati" })).toBeInTheDocument();
 
     await user.click(within(tabs).getByRole('tab', { name: 'Promo-kodlar' }));
@@ -28,6 +29,8 @@ describe('MarketingView', () => {
     await user.click(within(tabs).getByRole('tab', { name: 'Kategoriyalar' }));
     expect(await screen.findByRole('list', { name: "Kategoriyalar ro'yxati" })).toBeInTheDocument();
     expect(window.location.search).toBe('?tab=categories');
+    await user.click(within(tabs).getByRole('tab', { name: 'Kampaniyalar' }));
+    expect(await screen.findByRole('list', { name: "Kampaniyalar ro'yxati" })).toBeInTheDocument();
   });
 
   it('opens the tab a link points at', async () => {

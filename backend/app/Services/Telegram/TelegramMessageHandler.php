@@ -2,6 +2,9 @@
 
 namespace App\Services\Telegram;
 
+use App\Domain\Analytics\Attribution\AttributionRecorder;
+use App\Domain\Analytics\Attribution\AttributionSource;
+use App\Domain\Analytics\StartParam;
 use App\Enums\UserRole;
 use App\Models\Store;
 use App\Models\User;
@@ -71,6 +74,10 @@ class TelegramMessageHandler
 
             // Registered here, before the Mini App login could consume a referral parked by /start
             $this->referrals->applyPendingReferral($newUser, (string) $senderId);
+
+            // T3 step 4: the account is created here on the bot path, so its first touch is written here too (the
+            // campaign or store link parked by /start). Nothing while attribution is off; never fails the reply
+            $touch = app(AttributionRecorder::class)->forNewUser($newUser, (string) $senderId, null, AttributionSource::BOT);
         }
 
         // First remove reply keyboard with a message, then the welcome with the WebApp button (only when the Mini App
@@ -80,7 +87,8 @@ class TelegramMessageHandler
                 'reply_markup' => ['remove_keyboard' => true],
             ]],
         ];
-        $orderButton = $this->telegram->webAppButton('🍔 Buyurtma berish');
+        // A store link brought them: the button opens that store's page
+        $orderButton = $this->telegram->webAppButton('🍔 Buyurtma berish', $this->storePath(($touch ?? null)?->storeUuid));
         if ($orderButton) {
             $messages[] = ["Buyurtma berishni boshlash uchun quyidagi tugmani bosing 👇", [
                 'parse_mode' => 'Markdown',
@@ -99,10 +107,36 @@ class TelegramMessageHandler
         $payload = $parts[1] ?? '';
         $senderId = (string) ($message['from']['id'] ?? $chatId);
 
+        // Asked at most once a message, and only by a branch that needs it
+        $known = null;
+        $hasAccount = function () use ($senderId, &$known): bool {
+            return $known ??= User::where('telegram_id', $senderId)->exists();
+        };
+
         // Referral link opened by someone without an account yet: parked until they register
         $referrerId = $this->referrals->referrerIdFromParam($payload, $senderId);
-        if ($referrerId !== null && !User::where('telegram_id', $senderId)->exists()) {
+        if ($referrerId !== null && !$hasAccount()) {
             $this->referrals->storePendingReferral($senderId, $referrerId);
+        }
+
+        // T3 step 4: a campaign (`c_<code>`) or a store's customer link (`s_<uuid>`). Neither is an invite or the
+        // group-binding `store_<uuid>` link below, so those lookups are skipped. Someone without an account yet gets
+        // the link parked until they register (only while attribution is on); the welcome is the usual one, with the
+        // button opening the store's page for a customer. In a group or channel such a link is nobody's launch (the
+        // chat is not a person, and the welcome with its contact button belongs to a private chat): ignored
+        $link = StartParam::parse($payload);
+        if ($link->attributable()) {
+            $chatType = $message['chat']['type'] ?? null;
+            if ($chatType !== null ? $chatType !== 'private' : (string) $chatId !== $senderId) {
+                return null;
+            }
+            $recorder = app(AttributionRecorder::class);
+            $touch = $recorder->resolve($link);
+            if ($touch !== null && AttributionRecorder::enabled() && !$hasAccount()) {
+                $recorder->park($senderId, $touch);
+            }
+
+            return $this->welcome($chatId, $touch?->storeUuid);
         }
 
         if (str_starts_with($payload, 'store_')) {
@@ -228,7 +262,7 @@ class TelegramMessageHandler
     /**
      * A customer without a verified phone is asked for it first; everyone else gets the Mini App button for their role.
      */
-    protected function welcome(int|string $chatId): ?string
+    protected function welcome(int|string $chatId, ?string $storeUuid = null): ?string
     {
         if (!$this->telegram->isConfigured()) {
             return null;
@@ -275,10 +309,11 @@ class TelegramMessageHandler
             $welcomeText = "👋 *Assalomu alaykum!*\n\n";
             $welcomeText .= "Bizning o'ta mazali va issiqqina fast-foodlarimizdan buyurtma berish uchun quyidagi tugmani bosing va ilovani ishga tushiring! 👇";
             $buttonText = '🍔 Buyurtma berish';
+            $path = $this->storePath($storeUuid);
         }
 
         // Every welcome below points at the Mini App button: without a configured Mini App URL none is sent
-        $button = $this->telegram->webAppButton($buttonText);
+        $button = $this->telegram->webAppButton($buttonText, $path ?? '');
         if (!$button) {
             Log::warning('Telegram welcome not sent: TELEGRAM_WEBAPP_URL is not set, so there is no Mini App to open.');
             return 'webapp_url_missing';
@@ -286,6 +321,12 @@ class TelegramMessageHandler
 
         $this->telegram->sendMessage($chatId, $welcomeText, ['parse_mode' => 'Markdown', 'reply_markup' => ['inline_keyboard' => [[$button]]]]);
         return 'welcome_sent';
+    }
+
+    /** The Mini App page of a store (customer/miniapp route /store/:uuid), or the home page */
+    protected function storePath(?string $storeUuid): string
+    {
+        return $storeUuid !== null ? '/store/' . $storeUuid : '';
     }
 
     /**

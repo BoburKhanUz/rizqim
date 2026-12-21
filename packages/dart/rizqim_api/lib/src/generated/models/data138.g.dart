@@ -8,22 +8,22 @@ part of 'data138.dart';
 
 Data138 _$Data138FromJson(Map<String, dynamic> json) => Data138(
   id: (json['id'] as num).toInt(),
-  uuid: json['uuid'] as String,
-  name: json['name'] as String,
-  price: json['price'] as String,
-  pricing: json['pricing'] as String,
-  pricingLabel: json['pricing_label'] as String,
-  isActive: json['is_active'] as bool,
-  sortOrder: (json['sort_order'] as num).toInt(),
+  amount: json['amount'] as String,
+  card: json['card'] as String,
+  status: Status4.fromJson(json['status'] as String),
+  notes: json['notes'] as String?,
+  resolutionNotes: json['resolution_notes'] as String?,
+  processedAt: json['processed_at'] as String?,
+  createdAt: json['created_at'] as String,
 );
 
 Map<String, dynamic> _$Data138ToJson(Data138 instance) => <String, dynamic>{
   'id': instance.id,
-  'uuid': instance.uuid,
-  'name': instance.name,
-  'price': instance.price,
-  'pricing': instance.pricing,
-  'pricing_label': instance.pricingLabel,
-  'is_active': instance.isActive,
-  'sort_order': instance.sortOrder,
+  'amount': instance.amount,
+  'card': instance.card,
+  'status': instance.status,
+  'notes': instance.notes,
+  'resolution_notes': instance.resolutionNotes,
+  'processed_at': instance.processedAt,
+  'created_at': instance.createdAt,
 };

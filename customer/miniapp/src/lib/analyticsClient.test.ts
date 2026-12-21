@@ -617,8 +617,10 @@ describe('startKindOf', () => {
     ['rizqim_12', { start_kind: 'referral' }],
     ['referrer_9', { start_kind: 'referral' }],
     ['invite_abc', { start_kind: 'invite' }],
-    ['store_0b6f1c9e', { start_kind: 'store' }],
-    ['s_12', { start_kind: 'store' }],
+    ['s_0b6f1c9e-1a2b-4c3d-8e4f-0123456789ab', { start_kind: 'store' }],
+    ['S_0B6F1C9E-1A2B-4C3D-8E4F-0123456789AB', { start_kind: 'store' }],
+    ['store_0b6f1c9e-1a2b-4c3d-8e4f-0123456789ab', { start_kind: 'unknown' }],
+    ['s_12', { start_kind: 'unknown' }],
     ['hello', { start_kind: 'unknown' }],
   ] as const)('%s', (param, expected) => {
     expect(startKindOf(param)).toEqual(expected);

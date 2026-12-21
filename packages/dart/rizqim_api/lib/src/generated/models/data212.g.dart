@@ -7,57 +7,31 @@ part of 'data212.dart';
 // **************************************************************************
 
 Data212 _$Data212FromJson(Map<String, dynamic> json) => Data212(
-  branch: Branch15.fromJson(json['branch'] as Map<String, dynamic>),
-  period: json['period'] as String,
-  periodLabel: json['period_label'] as String,
-  periods: (json['periods'] as List<dynamic>)
-      .map((e) => Periods.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  hallId: (json['hall_id'] as num?)?.toInt(),
+  serviceChargePercent: json['service_charge_percent'] as String,
+  serviceChargeChannels: (json['service_charge_channels'] as List<dynamic>?)
+      ?.map((e) => e as String)
       .toList(),
-  salesAttribution: json['sales_attribution'] as String,
-  salesAttributionLabel: json['sales_attribution_label'] as String,
-  salesAttributions: (json['sales_attributions'] as List<dynamic>)
-      .map((e) => SalesAttributions.fromJson(e as Map<String, dynamic>))
+  placeFeeAmount: json['place_fee_amount'] as String,
+  placeFeeMode: json['place_fee_mode'] as String,
+  placeFeeChannels: (json['place_fee_channels'] as List<dynamic>?)
+      ?.map((e) => e as String)
       .toList(),
-  componentTypes: (json['component_types'] as List<dynamic>)
-      .map((e) => ComponentTypes.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  guaranteeModes: (json['guarantee_modes'] as List<dynamic>)
-      .map((e) => GuaranteeModes.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  guaranteePer: (json['guarantee_per'] as List<dynamic>)
-      .map((e) => GuaranteePer.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  percentBases: (json['percent_bases'] as List<dynamic>)
-      .map((e) => PercentBases.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  eventTypes: (json['event_types'] as List<dynamic>)
-      .map((e) => EventTypes.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  roles: (json['roles'] as List<dynamic>)
-      .map((e) => Roles4.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  staff: (json['staff'] as List<dynamic>)
-      .map((e) => Staff7.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  rules: (json['rules'] as List<dynamic>)
-      .map((e) => Rules3.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  serviceChargeRules: ServiceChargeRules2.fromJson(
+    json['service_charge_rules'] as Map<String, dynamic>,
+  ),
+  serviceChargeNotice: json['service_charge_notice'] as String?,
 );
 
 Map<String, dynamic> _$Data212ToJson(Data212 instance) => <String, dynamic>{
-  'branch': instance.branch,
-  'period': instance.period,
-  'period_label': instance.periodLabel,
-  'periods': instance.periods,
-  'sales_attribution': instance.salesAttribution,
-  'sales_attribution_label': instance.salesAttributionLabel,
-  'sales_attributions': instance.salesAttributions,
-  'component_types': instance.componentTypes,
-  'guarantee_modes': instance.guaranteeModes,
-  'guarantee_per': instance.guaranteePer,
-  'percent_bases': instance.percentBases,
-  'event_types': instance.eventTypes,
-  'roles': instance.roles,
-  'staff': instance.staff,
-  'rules': instance.rules,
+  'branch_id': instance.branchId,
+  'hall_id': instance.hallId,
+  'service_charge_percent': instance.serviceChargePercent,
+  'service_charge_channels': instance.serviceChargeChannels,
+  'place_fee_amount': instance.placeFeeAmount,
+  'place_fee_mode': instance.placeFeeMode,
+  'place_fee_channels': instance.placeFeeChannels,
+  'service_charge_rules': instance.serviceChargeRules,
+  'service_charge_notice': instance.serviceChargeNotice,
 };

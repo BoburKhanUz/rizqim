@@ -7,23 +7,25 @@ part of 'data244.dart';
 // **************************************************************************
 
 Data244 _$Data244FromJson(Map<String, dynamic> json) => Data244(
-  event: Event.fromJson(json['event'] as Map<String, dynamic>),
-  summary: Summary7.fromJson(json['summary'] as Map<String, dynamic>),
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows7.fromJson(e as Map<String, dynamic>))
+  packages: (json['packages'] as List<dynamic>)
+      .map((e) => Packages2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries4.fromJson(e as Map<String, dynamic>))
+  extras: (json['extras'] as List<dynamic>)
+      .map((e) => Extras3.fromJson(e as Map<String, dynamic>))
       .toList(),
-  cancellation: json['cancellation'] == null
-      ? null
-      : Cancellation.fromJson(json['cancellation'] as Map<String, dynamic>),
+  halls: (json['halls'] as List<dynamic>)
+      .map((e) => Halls6.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  settings: Settings6.fromJson(json['settings'] as Map<String, dynamic>),
+  eventTypes: (json['event_types'] as List<dynamic>)
+      .map((e) => EventTypes2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data244ToJson(Data244 instance) => <String, dynamic>{
-  'event': instance.event,
-  'summary': instance.summary,
-  'rows': instance.rows,
-  'entries': instance.entries,
-  'cancellation': instance.cancellation,
+  'packages': instance.packages,
+  'extras': instance.extras,
+  'halls': instance.halls,
+  'settings': instance.settings,
+  'event_types': instance.eventTypes,
 };

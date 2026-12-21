@@ -7,17 +7,17 @@ part of 'data372.dart';
 // **************************************************************************
 
 Data372 _$Data372FromJson(Map<String, dynamic> json) => Data372(
-  branchId: (json['branch_id'] as num).toInt(),
-  date: json['date'] as String,
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries13.fromJson(e as Map<String, dynamic>))
+  serverTime: json['server_time'] as String,
+  device: Device24.fromJson(json['device'] as Map<String, dynamic>),
+  errors: (json['errors'] as List<dynamic>)
+      .map((e) => Errors2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  summary: Summary16.fromJson(json['summary'] as Map<String, dynamic>),
+  errorsCount: (json['errors_count'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data372ToJson(Data372 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'date': instance.date,
-  'entries': instance.entries,
-  'summary': instance.summary,
+  'server_time': instance.serverTime,
+  'device': instance.device,
+  'errors': instance.errors,
+  'errors_count': instance.errorsCount,
 };

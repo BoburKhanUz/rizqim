@@ -4,43 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'fiscal39.dart';
+import 'slots10.dart';
 
 part 'data353.g.dart';
 
 @JsonSerializable()
 class Data353 {
-  const Data353({
-    required this.uuid,
-    required this.orderUuid,
-    required this.billUuid,
-    required this.paymentUuid,
-    required this.amount,
-    required this.method,
-    required this.reason,
-    required this.approvedBy,
-    required this.fiscal,
-    required this.createdAt,
-  });
+  const Data353({required this.slots});
 
   factory Data353.fromJson(Map<String, Object?> json) =>
       _$Data353FromJson(json);
 
-  final String uuid;
-  @JsonKey(name: 'order_uuid')
-  final String? orderUuid;
-  @JsonKey(name: 'bill_uuid')
-  final String? billUuid;
-  @JsonKey(name: 'payment_uuid')
-  final String? paymentUuid;
-  final String amount;
-  final String method;
-  final String reason;
-  @JsonKey(name: 'approved_by')
-  final int? approvedBy;
-  final Fiscal39 fiscal;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final List<Slots10> slots;
 
   Map<String, Object?> toJson() => _$Data353ToJson(this);
 }

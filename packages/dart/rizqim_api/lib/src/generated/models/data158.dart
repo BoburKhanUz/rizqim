@@ -4,34 +4,49 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'hub2.dart';
-import 'candidates2.dart';
+import 'slots4.dart';
 
 part 'data158.g.dart';
 
 @JsonSerializable()
 class Data158 {
   const Data158({
-    required this.branchId,
-    required this.keyId,
-    required this.rotatedAt,
-    required this.port,
-    required this.hub,
-    required this.candidates,
+    required this.slots,
+    required this.holdHours,
+    required this.guestWarningThresholds,
+    required this.windowStart,
+    required this.windowEnd,
+    required this.advanceMxik,
+    required this.advancePackageCode,
+    required this.cancellationMxik,
+    required this.cancellationPackageCode,
+    required this.quoteCurrency,
+    required this.version,
   });
 
   factory Data158.fromJson(Map<String, Object?> json) =>
       _$Data158FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'key_id')
-  final int keyId;
-  @JsonKey(name: 'rotated_at')
-  final String? rotatedAt;
-  final int port;
-  final Hub2? hub;
-  final List<Candidates2> candidates;
+  final Slots4 slots;
+  @JsonKey(name: 'hold_hours')
+  final int holdHours;
+  @JsonKey(name: 'guest_warning_thresholds')
+  final List<int> guestWarningThresholds;
+  @JsonKey(name: 'window_start')
+  final String windowStart;
+  @JsonKey(name: 'window_end')
+  final String windowEnd;
+  @JsonKey(name: 'advance_mxik')
+  final String? advanceMxik;
+  @JsonKey(name: 'advance_package_code')
+  final String? advancePackageCode;
+  @JsonKey(name: 'cancellation_mxik')
+  final String? cancellationMxik;
+  @JsonKey(name: 'cancellation_package_code')
+  final String? cancellationPackageCode;
+  @JsonKey(name: 'quote_currency')
+  final String? quoteCurrency;
+  final int version;
 
   Map<String, Object?> toJson() => _$Data158ToJson(this);
 }

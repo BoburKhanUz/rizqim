@@ -7,13 +7,11 @@ part of 'data193.dart';
 // **************************************************************************
 
 Data193 _$Data193FromJson(Map<String, dynamic> json) => Data193(
-  queued: json['queued'] as bool,
-  businessDate: json['business_date'] as String,
-  chats: (json['chats'] as num).toInt(),
+  productId: (json['product_id'] as num).toInt(),
+  modifierGroups: json['modifier_groups'] as String,
 );
 
 Map<String, dynamic> _$Data193ToJson(Data193 instance) => <String, dynamic>{
-  'queued': instance.queued,
-  'business_date': instance.businessDate,
-  'chats': instance.chats,
+  'product_id': instance.productId,
+  'modifier_groups': instance.modifierGroups,
 };

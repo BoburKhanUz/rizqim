@@ -157,6 +157,9 @@ class FpmPoolRoutingTest extends TestCase
             'error reports of a web app, no token' => ['POST', '/api/v1/client-errors', '', '', '', 'fpm_analytics'],
             'error reports of a web app, trailing slash' => ['POST', '/api/v1/client-errors/', '', '', '', 'fpm_analytics'],
             'error reports of a till' => ['POST', '/api/v1/pos/client-errors', '', 'cashier', $till, 'fpm_analytics'],
+            // T3 step 5: the rizqim.uz visit beacon (no token), in the analytics pool too
+            'landing visit beacon' => ['POST', '/api/v1/landing/visits', '', '', '', 'fpm_analytics'],
+            'landing visit beacon, trailing slash' => ['POST', '/api/v1/landing/visits/', '', '', '', 'fpm_analytics'],
             'a till path that only starts like it' => ['POST', '/api/v1/pos/client-errors-x', '', 'cashier', $till, 'fpm_critical'],
             'owner panel' => ['GET', '/api/v1/owner/reports/sales', '', '', $customer, 'fpm_default'],
             'admin' => ['GET', '/api/v1/admin/stores', '', '', '', 'fpm_default'],
@@ -306,7 +309,7 @@ class FpmPoolRoutingTest extends TestCase
         }
         $this->assertStringNotContainsString('fastcgi_request_buffering off', $conf, 'nginx reads the whole body before a worker is taken');
         $this->assertStringNotContainsString('rizqim-pools-limits.conf', $location);
-        // Twice in all: here and in the location of the apps' error reports (the same pool and limit zones)
+        // Twice in all: here and in the location of the apps' error reports (the same pool and limit zones); the landing beacon has its own rate zone
         $this->assertSame(2, substr_count($conf, 'include /etc/nginx/rizqim-pools-analytics.conf;'));
         // Before the php location: nginx tries regex locations in order
         $this->assertLessThan(strpos($conf, 'location ~ \.php$ {'), strpos($conf, 'location ~ '.$regex.' {'));
@@ -413,6 +416,74 @@ class FpmPoolRoutingTest extends TestCase
         $this->assertLessThan(strpos($conf, 'location ~ \.php$ {'), strpos($conf, 'location ~ '.$regex.' {'));
         // The path class comes before the tills' prefix in the map (the first match wins)
         $this->assertLessThan(strpos($conf, '~^/api/v1/(pos|staff)(/|$)'), strpos($conf, '~'.$regex));
+    }
+
+    /**
+     * T3 step 5: POST /api/v1/landing/visits (the rizqim.uz beacon) has a location of its own in the analytics pool, as
+     * the analytics batches and error reports: a 2 KB body cap (LandingVisits::MAX_BODY_BYTES) refused before a worker
+     * is taken, the analytics pool's limits, short timeouts. A flood of page visits never takes a default-pool worker.
+     */
+    public function test_landing_visits_have_their_own_location_in_the_analytics_pool(): void
+    {
+        $conf = $this->nginxConf();
+        $this->assertSame(1, preg_match('/^    location ~ (\S*landing\/visits\S*) \{\n(.*?)^    \}/ms', $conf, $m), 'location ~ ... of the landing beacon');
+        [, $regex, $location] = $m;
+        $this->assertContains([$regex, 'analytics'], array_map(fn (array $e) => [ltrim($e[0], '~'), $e[1]], $this->maps()['rizqim_path_class']));
+        foreach (['/api/v1/landing/visits', '/api/v1/landing/visits/', '/api/v1/landing/visits//'] as $uri) {
+            $this->assertSame(1, preg_match('#'.$regex.'#', $uri), $uri);
+            $this->assertSame('analytics', $this->pathClass($uri), $uri);
+        }
+        foreach (['/api/v1/landing/visitsx', '/api/v1/landing', '/api/v1/landing/visits/1', '/x/api/v1/landing/visits'] as $uri) {
+            $this->assertSame(0, preg_match('#'.$regex.'#', $uri), $uri);
+        }
+
+        $this->assertSame(2048, \App\Domain\Landing\LandingVisits::MAX_BODY_BYTES);
+        foreach ([
+            'set $rizqim_analytics 1;',
+            'client_max_body_size 2k;',
+            'client_body_buffer_size 2k;',
+            'client_body_timeout 5s;',
+            'send_timeout 10s;',
+            'set $rizqim_landing 1;',
+            'include /etc/nginx/rizqim-pools-landing.conf;',
+            'error_page 413 @rizqim_too_large;',
+            'error_page 503 @rizqim_busy;',
+            'error_page 429 @rizqim_rate_limited;',
+            'fastcgi_pass fpm_analytics;',
+            'fastcgi_param SCRIPT_FILENAME $document_root/index.php;',
+            'fastcgi_param SCRIPT_NAME /index.php;',
+            'fastcgi_param REMOTE_ADDR $realip_remote_addr;',
+            'fastcgi_connect_timeout 2s;',
+            'fastcgi_send_timeout 5s;',
+            'fastcgi_read_timeout 10s;',
+        ] as $directive) {
+            $this->assertStringContainsString($directive, $location);
+        }
+        $this->assertStringNotContainsString('rizqim-pools-limits.conf', $location);
+        $this->assertStringNotContainsString('rizqim-pools-analytics.conf', $location, 'its own rate zone, not the error reports\' buckets');
+        $this->assertLessThan(strpos($conf, 'location ~ \.php$ {'), strpos($conf, 'location ~ '.$regex.' {'));
+
+        // 120 a minute per address in a zone of its own, keyed by the address only and empty outside this location
+        $this->assertMatchesRegularExpression('/map \$rizqim_landing \$rizqim_landing_ip \{\s*default\s+"";\s*1\s+\$binary_remote_addr;\s*\}/', $conf);
+        $rendered = $this->rendered([]);
+        $this->assertStringContainsString('rizqim_landing_ip zone=rizqim_landing_rate:10m rate=120r/m;', $rendered['rizqim-pools-http.conf']);
+        $landing = $rendered['rizqim-pools-landing.conf'];
+        $this->assertStringContainsString('limit_req zone=rizqim_landing_rate burst=20 nodelay;', $landing);
+        $this->assertStringNotContainsString('rizqim_analytics_rate', $landing);
+        $this->assertStringNotContainsString('rizqim_analytics_ip_rate', $landing);
+        $this->assertStringContainsString('limit_conn rizqim_analytics_all 8;', $landing);
+        $this->assertStringContainsString('limit_req_status 429;', $landing);
+        // client-errors keep the analytics pool's limits
+        $this->assertStringContainsString('limit_req zone=rizqim_analytics_rate burst=10 nodelay;', $rendered['rizqim-pools-analytics.conf']);
+        $this->assertStringContainsString('rate=30r/m;', $rendered['rizqim-pools-http.conf']);
+        $this->assertSame(config('analytics.landing.requests_per_minute_ip'), 120);
+
+        // The landing site's own nginx passes only POST of this path to the backend
+        $edge = (string) file_get_contents(base_path('../infra/landing/nginx.conf'));
+        $this->assertSame(1, preg_match('/location = \/api\/v1\/landing\/visits \{(.*?)\n    \}/s', $edge, $e));
+        $this->assertStringContainsString('limit_except POST { deny all; }', $e[1]);
+        $this->assertStringContainsString('client_max_body_size 2k;', $e[1]);
+        $this->assertStringContainsString('proxy_pass $backend_upstream;', $e[1]);
     }
 
     /** R2-1, R2-5, R2-6: pools.sh refuses a configuration where one client can fill the market pool */
@@ -545,7 +616,7 @@ class FpmPoolRoutingTest extends TestCase
 
         // Each location's include names only its own zones; the zones are keyed by the (empty elsewhere) keys
         $rendered = $this->rendered([]);
-        $this->assertSame(['rizqim-pools-analytics.conf', 'rizqim-pools-http.conf', 'rizqim-pools-limits.conf'], array_keys($rendered));
+        $this->assertSame(['rizqim-pools-analytics.conf', 'rizqim-pools-http.conf', 'rizqim-pools-landing.conf', 'rizqim-pools-limits.conf'], array_keys($rendered));
         foreach (['rizqim-pools-limits.conf' => 'rizqim_market_', 'rizqim-pools-analytics.conf' => 'rizqim_analytics_'] as $file => $prefix) {
             preg_match_all('/^(limit_req|limit_conn)\s+(zone=)?(\S+)/m', $rendered[$file], $m);
             $this->assertNotEmpty($m[3]);
@@ -553,10 +624,14 @@ class FpmPoolRoutingTest extends TestCase
                 $this->assertStringStartsWith($prefix, $zone, $file);
             }
         }
+        // The landing beacon's include: the analytics pool's connection zones and its own rate zone, nothing of the market's
+        preg_match_all('/^(limit_req|limit_conn)\s+(zone=)?(\S+)/m', $rendered['rizqim-pools-landing.conf'], $l);
+        $this->assertSame(['rizqim_analytics_all', 'rizqim_analytics_ip', 'rizqim_analytics_client', 'rizqim_landing_rate'], array_values(array_filter($l[3], fn (string $z) => str_starts_with($z, 'rizqim_'))));
         preg_match_all('/^limit_(req|conn)_zone\s+(\S+)/m', $rendered['rizqim-pools-http.conf'], $m);
         $this->assertSame([
             '$rizqim_market_client', '$rizqim_market_ip', '$rizqim_market_client', '$rizqim_market_ip', '$rizqim_market_all',
             '$rizqim_analytics_client', '$rizqim_analytics_ip', '$rizqim_analytics_client', '$rizqim_analytics_ip', '$rizqim_analytics_all',
+            '$rizqim_landing_ip',
         ], $m[2]);
     }
 

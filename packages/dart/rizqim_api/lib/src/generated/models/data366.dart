@@ -4,29 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'device24.dart';
-import 'errors2.dart';
+import 'movement.dart';
+import 'shift4.dart';
 
 part 'data366.g.dart';
 
 @JsonSerializable()
 class Data366 {
-  const Data366({
-    required this.serverTime,
-    required this.device,
-    required this.errors,
-    required this.errorsCount,
-  });
+  const Data366({required this.movement, required this.shift});
 
   factory Data366.fromJson(Map<String, Object?> json) =>
       _$Data366FromJson(json);
 
-  @JsonKey(name: 'server_time')
-  final String serverTime;
-  final Device24 device;
-  final List<Errors2> errors;
-  @JsonKey(name: 'errors_count')
-  final int errorsCount;
+  final Movement movement;
+  final Shift4 shift;
 
   Map<String, Object?> toJson() => _$Data366ToJson(this);
 }

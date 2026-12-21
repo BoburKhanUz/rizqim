@@ -7,31 +7,31 @@ part of 'data152.dart';
 // **************************************************************************
 
 Data152 _$Data152FromJson(Map<String, dynamic> json) => Data152(
-  slots: Slots4.fromJson(json['slots'] as Map<String, dynamic>),
-  holdHours: (json['hold_hours'] as num).toInt(),
-  guestWarningThresholds: (json['guest_warning_thresholds'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
+  id: (json['id'] as num).toInt(),
+  uuid: json['uuid'] as String,
+  name: json['name'] as String,
+  perPersonPrice: json['per_person_price'] as String,
+  minimumGuests: (json['minimum_guests'] as num).toInt(),
+  included: (json['included'] as List<dynamic>)
+      .map((e) => e as String)
       .toList(),
-  windowStart: json['window_start'] as String,
-  windowEnd: json['window_end'] as String,
-  advanceMxik: json['advance_mxik'] as String?,
-  advancePackageCode: json['advance_package_code'] as String?,
-  cancellationMxik: json['cancellation_mxik'] as String?,
-  cancellationPackageCode: json['cancellation_package_code'] as String?,
-  quoteCurrency: json['quote_currency'] as String?,
-  version: (json['version'] as num).toInt(),
+  description: json['description'] as String?,
+  isActive: json['is_active'] as bool,
+  sortOrder: (json['sort_order'] as num).toInt(),
+  items: (json['items'] as List<dynamic>)
+      .map((e) => Items5.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data152ToJson(Data152 instance) => <String, dynamic>{
-  'slots': instance.slots,
-  'hold_hours': instance.holdHours,
-  'guest_warning_thresholds': instance.guestWarningThresholds,
-  'window_start': instance.windowStart,
-  'window_end': instance.windowEnd,
-  'advance_mxik': instance.advanceMxik,
-  'advance_package_code': instance.advancePackageCode,
-  'cancellation_mxik': instance.cancellationMxik,
-  'cancellation_package_code': instance.cancellationPackageCode,
-  'quote_currency': instance.quoteCurrency,
-  'version': instance.version,
+  'id': instance.id,
+  'uuid': instance.uuid,
+  'name': instance.name,
+  'per_person_price': instance.perPersonPrice,
+  'minimum_guests': instance.minimumGuests,
+  'included': instance.included,
+  'description': instance.description,
+  'is_active': instance.isActive,
+  'sort_order': instance.sortOrder,
+  'items': instance.items,
 };

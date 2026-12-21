@@ -4,22 +4,48 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'delta2.dart';
+
 part 'totals4.g.dart';
 
 @JsonSerializable()
 class Totals4 {
   const Totals4({
-    required this.received,
-    required this.refunded,
-    required this.bills,
+    required this.branchId,
+    required this.name,
+    required this.ordersCount,
+    required this.deliveredCount,
+    required this.canceledCount,
+    required this.cancelRate,
+    required this.revenue,
+    required this.averageCheck,
+    required this.averagePrepSeconds,
+    required this.averageDeliverySeconds,
+    required this.delta,
   });
 
   factory Totals4.fromJson(Map<String, Object?> json) =>
       _$Totals4FromJson(json);
 
-  final String received;
-  final String refunded;
-  final int bills;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  final String? name;
+  @JsonKey(name: 'orders_count')
+  final int ordersCount;
+  @JsonKey(name: 'delivered_count')
+  final int deliveredCount;
+  @JsonKey(name: 'canceled_count')
+  final int canceledCount;
+  @JsonKey(name: 'cancel_rate')
+  final String? cancelRate;
+  final String revenue;
+  @JsonKey(name: 'average_check')
+  final String averageCheck;
+  @JsonKey(name: 'average_prep_seconds')
+  final int? averagePrepSeconds;
+  @JsonKey(name: 'average_delivery_seconds')
+  final int? averageDeliverySeconds;
+  final Delta2? delta;
 
   Map<String, Object?> toJson() => _$Totals4ToJson(this);
 }

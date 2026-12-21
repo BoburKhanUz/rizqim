@@ -32,7 +32,7 @@ class V1AnalyticsEventsRequestBody {
   @JsonKey(name: 'app_version')
   final String? appVersion;
 
-  /// Telegram's start_param of this launch: only its kind is kept (campaign, referral, store, invite, none, unknown).
+  /// Accepted and ignored (T3): the launch is read from Telegram's signed initData at sign-in. An app_open's `props.start_kind` of campaign or store is kept only when that sign-in was such a launch; otherwise it is stored as unknown.
   @JsonKey(name: 'start_param')
   final String? startParam;
 

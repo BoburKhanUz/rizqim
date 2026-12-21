@@ -27,6 +27,14 @@ class Branch extends Model
 
     protected $guarded = ['id'];
 
+    protected static function booted(): void
+    {
+        // Plan step 5: a branch paused or resumed (status, is_active) goes to the availability journal, whoever saves
+        // it (BranchService, OwnerSettingsController...). Never throws and never fails the save
+        static::updated(fn (Branch $branch) => \App\Domain\Stores\AvailabilityJournal::branchUpdated($branch));
+        static::created(fn (Branch $branch) => \App\Domain\Stores\AvailabilityJournal::branchCreated($branch));
+    }
+
     protected function casts(): array
     {
         return [

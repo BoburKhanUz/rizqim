@@ -90,6 +90,9 @@ class AdminCustomerActionController extends AdminController
     /**
      * Delete the user's statistics
      *
+     * T3 step 4: the account's attribution goes with it (the user_attributions row, links parked for its Telegram id,
+     * the launch marker); the count includes those rows.
+     *
      * A privacy request: deletes every stored Mini App statistics row (analytics_events) of the account, in every month
      * (nothing else: orders, payments and the anonymous daily totals stay), and unties the account's stored app error
      * samples from the person (`client_error_reports_unlinked` in the audit entry). `reason` is required (e.g. how the person

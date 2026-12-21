@@ -258,12 +258,20 @@ final class RevisionMap
         'keshbek_transfers' => [[self::NONE, 'append-only record of a keshbek balance moved between users rows (invite merge); the users rows it moves are touched themselves, the admin report and card read it live']],
         // Wave P step 2 (docs/ANALYTICS_PLAN.md A.2, 5): an ingestion moves no ETag; only the aggregation jobs read it
         'analytics_events' => [[self::NONE, 'raw analytics events; no screen polls them']],
+        // T3 step 4 (agent B1): campaigns and attribution
+        'campaigns' => [[self::NONE, 'admin and owner marketing screens, read when opened, not polled']],
+        'user_attributions' => [[self::NONE, 'first touch of a customer account, written once at registration; read by marketing counts only']],
+        'pending_attributions' => [[self::NONE, 'bot /start links parked until the person registers; no screen shows them']],
         // Wave P step 6 (docs/ANALYTICS_PLAN.md A.2): the apps' own error reports; only the RIZQIM team's Monitoring reads them
         'client_error_groups' => [[self::NONE, 'RIZQIM team monitoring: app error groups (admin screens are not revision-scoped)']],
         'client_error_reports' => [[self::NONE, 'RIZQIM team monitoring: stored samples of app error reports']],
+        // Wave P step 5 (docs/ANALYTICS_PLAN.md 4.2): the rizqim.uz visit counter; read only by the RIZQIM team's reports
+        'landing_daily_visits' => [[self::NONE, 'RIZQIM team: daily rizqim.uz visit counters, nothing polls them']],
         // Wave H: the nightly Telegram report; the panel reads its settings card on open, nothing polls or listens
         'owner_report_settings' => [[self::NONE, 'nightly report settings: read when the settings card opens']],
         'owner_report_runs' => [[self::NONE, 'one row per sent nightly report, written by the reports queue; read with the settings card']],
+        // Plan step 5 (T3): the availability journal; read only by the quality report (closed_minutes), which is not polled
+        'store_availability_events' => [[self::NONE, 'availability journal: read by the owner quality report on request; the stores / branches row it records is touched itself']],
         'cache' => [[self::NONE, 'framework cache table']],
         'cache_locks' => [[self::NONE, 'framework cache locks']],
         'pos_app_releases' => [[self::NONE, 'RIZQIM team app release registry (control centre, not revision-scoped); tills read it from GET /terminal every 6 h']],

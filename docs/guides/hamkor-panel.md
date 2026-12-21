@@ -23,7 +23,8 @@ To'yxona va banket (**Tadbirlar**, paket va narxlar, to'lov qoidalari, hisobot) 
 10. [Yetkazish zonalari](#10-yetkazish-zonalari)
 11. [Hisobotlar va CSV](#11-hisobotlar-va-csv)
 12. [Moliya](#12-moliya)
-13. [Xatolar va yechimlar](#13-xatolar-va-yechimlar)
+13. [Marketing](#13-marketing)
+14. [Xatolar va yechimlar](#14-xatolar-va-yechimlar)
 
 ## 1. Kim nimani ko'radi
 
@@ -540,7 +541,7 @@ sex ortda qolayotganini shu yerdan ko'rasiz: [fast-food.md](fast-food.md#11-tayy
 - **Hafta kuni va soat bo'yicha band vaqt**: kunlar × 24 soat jadvali; katakda shu soatda joylashtirilgan buyurtmalar soni, rang to'qroq bo'lsa band. Katak ustiga olib borsangiz ("Juma, 19:00: 9 ta buyurtma") yoziladi.
 - **Filiallar**: faqat bir nechta filial bo'lsa chiqadi. Har filial uchun buyurtmalar, tushum, o'rtacha chek, bekor qilish ulushi, **Tayyorlashni boshlash** (qabul qilingandan tayyorlash boshlangunga qadar) va yetkazish vaqti; solishtirish yoqilgan bo'lsa tushum farqi ham.
 - **Bekor qilishlar**: bekor qilingan buyurtmalar soni, yo'qotilgan tushum, sabablar (sodir bo'lganlari), kim bekor qilgani, to'lanmay o'zi bekor bo'lgan onlayn buyurtmalar va qisman qaytarishlar.
-- **Xizmat sifati** (faqat Telegram va mobil buyurtmalar): qabul qilish ulushi va vaqti, **Tayyor bo'lguncha** (qabul qilingandan tayyor bo'lgunga qadar), baho. "Restoran yopiq turgan vaqt" qatori ma'lumot yig'ila boshlagunga qadar ko'rinmaydi.
+- **Xizmat sifati** (faqat Telegram va mobil buyurtmalar): qabul qilish ulushi va vaqti, **Tayyor bo'lguncha** (qabul qilingandan tayyor bo'lgunga qadar), baho. "Restoran yopiq turgan vaqt" qatori daqiqalarni ikkiga bo'lib ko'rsatadi: shundan **egasi tomonidan** (ochiq/yopiq tugmasi, filial pauzasi) va **platforma tomonidan** (to'xtatish, qarz bloki). Hisob jurnal boshlanishidan keyin boshlangan bo'lsa, tagida "Hisob shu kundan boshlab: ..." yoziladi. Davr jurnaldan oldin tugagan bo'lsa, qatorda **Ma'lumot yo'q** turadi.
 
 Har blok tagida **Asos** yozilgan: raqamlar qaysi sanaga qarab hisoblangani. Buyurtma bloklari buyurtma joylashtirilgan sana va soat (do'kon vaqti) bo'yicha; qisman qaytarishlar — qaror qilingan sana bo'yicha va tushumdan ayirilmaydi; **Soatlik** va **Kunlik** bo'limlari — to'lov/kassa smenasi bo'yicha. Shu sababli bu bo'limlardagi tushum raqami bir-biriga aynan teng bo'lmasligi mumkin: ularni bir narsa deb solishtirmang.
 
@@ -658,7 +659,25 @@ bajaradi; menyu, stop-list, xodimlar, printerlar va filialning kassa sozlamalari
 va joy narxi, zal va stollar, xona narxlari, choy-non sozlamalari, sexlar, tarifdagidan ortiq yangi qurilma (buzilgan qurilmani
 o'chirib, o'rniga yangisini ulash mumkin). To'lov tushishi bilan hammasi darhol ochiladi.
 
-## 13. Xatolar va yechimlar
+## 13. Marketing
+
+**Marketing** bo'limi (chap menyuda **Hisobotlar** dan keyin) restoraningizning mijozlar uchun havolasini, uning QR kodini va o'z
+kampaniyalaringizni ko'rsatadi. Ko'rish uchun hisobotlarni ko'rish ruxsati kerak, o'zgartirish uchun **Sozlamalar** ruxsati
+(PIN bilan kirgan xodim o'zgartira olmaydi). Bo'lim butun restoran uchun: bitta filialga biriktirilgan menejer o'rniga
+"butun do'kon uchun" degan izoh ko'radi.
+
+- **Restoran havolasi.** Mini App va bot havolalari, yonida **Nusxa olish**. Telegram bot hali sozlanmagan bo'lsa, havola o'rniga izoh turadi.
+- **Sonlar.** Jami (havola va hamma kampaniyalar) va faqat restoran havolasi bo'yicha: ro'yxatdan o'tganlar, buyurtma berganlar, buyurtmalar
+  va tushum. Faqat sonlar, mijozning ismi yoki raqami ko'rsatilmaydi; buyurtma va tushum — faqat shu restoranning yetkazilgan buyurtmalari.
+  Tepada **"Statistika hali yoqilmagan"** degan izoh tursa, havola ishlaydi, lekin sonlar hozircha 0 bo'lib turadi.
+- **QR kod.** Rasm shu yerning o'zida ko'rinadi; **PNG yuklab olish**, **SVG yuklab olish** va **Chop etish** (SVG bosmaxona uchun qulay).
+- **Kampaniyalar.** Instagram, varaqa, bloger kabi har kanal uchun alohida havola. Har birining soni, holati (faol, kutilmoqda, tugagan, o'chiq),
+  tugash sanasi va o'z QR kodi (PNG/SVG) bor. **Yangi kampaniya** — nomi, kanal va ixtiyoriy tugash vaqti; kod va havolani server beradi va u
+  o'zgarmaydi. **O'zgartirish** nom va tugash vaqtini o'zgartiradi, **O'chirib qo'yish** havolani sanashdan to'xtatadi (sonlar saqlanadi).
+  Kampaniya o'chirilmaydi. Bir vaqtda ko'pi bilan 20 ta kampaniya yoqiq bo'lishi mumkin, restoranda jami 200 tagacha; chegaraga yetsa, panel buni aytadi
+  (keraksizini o'chirib qo'ying yoki mavjudidan foydalaning).
+
+## 14. Xatolar va yechimlar
 
 | Xabar yoki holat | Nima qilish kerak |
 |---|---|

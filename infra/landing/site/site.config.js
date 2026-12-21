@@ -6,6 +6,7 @@
  *   siteUrl, botUrl, businessUrl, phone, phoneHref, telegramHandle, telegramUrl, address (uz/ru),
  *   legal.name, legal.stir, legal.address (uz/ru), legal.email (maxfiylik va shartlar sahifalaridagi rekvizitlar),
  *   social.telegram, social.instagram (bo'sh = ko'rinmaydi), faq.<id> (javob; null = "Tez orada"),
+ *   visits (true = sahifa ko'rishlari sanog'i va arizaga utm_*; hozircha false),
  *   tariffs.* (null = "Tariflar" bloki umuman ko'rinmaydi), photos.<nom> (true = img/photos/<nom>.webp va <nom>-1x.webp ishlatiladi).
  * Hech qachon o'ylab topilgan narx yozmang: faqat egasi bergan haqiqiy qiymat.
  */
@@ -70,6 +71,11 @@ window.RZ_SITE = {
     'partner-panel': true,
     'scooter': true,
   },
+
+  // EGASI BERADI: sahifa ko'rishlari sanog'i. true = har sahifa ochilganda bitta POST /api/v1/landing/visits (sahifa, utm_*,
+  // kelgan sayt domeni, til; cookie va saqlash yo'q) va ariza formasi utm_* ni ham yuboradi. Maxfiylik siyosati yangilanib,
+  // serverda ANALYTICS_ENABLED (yoki ANALYTICS_LANDING_ENABLED) yoqilgandan keyingina true qiling; server o'chiq bo'lsa ham 204 qaytaradi.
+  visits: false,
 
   // Forma uchun API (bir xil origin; nginx faqat POST /api/v1/store-applications va GET /api/v1/locations ni o'tkazadi)
   apiBase: '/api/v1',

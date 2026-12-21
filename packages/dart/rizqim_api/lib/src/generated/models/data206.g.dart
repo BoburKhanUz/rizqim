@@ -7,31 +7,13 @@ part of 'data206.dart';
 // **************************************************************************
 
 Data206 _$Data206FromJson(Map<String, dynamic> json) => Data206(
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  hallId: (json['hall_id'] as num?)?.toInt(),
-  serviceChargePercent: json['service_charge_percent'] as String,
-  serviceChargeChannels: (json['service_charge_channels'] as List<dynamic>?)
-      ?.map((e) => e as String)
+  calendar: Calendar.fromJson(json['calendar'] as Map<String, dynamic>),
+  tariffs: (json['tariffs'] as List<dynamic>)
+      .map((e) => Tariffs.fromJson(e as Map<String, dynamic>))
       .toList(),
-  placeFeeAmount: json['place_fee_amount'] as String,
-  placeFeeMode: json['place_fee_mode'] as String,
-  placeFeeChannels: (json['place_fee_channels'] as List<dynamic>?)
-      ?.map((e) => e as String)
-      .toList(),
-  serviceChargeRules: ServiceChargeRules2.fromJson(
-    json['service_charge_rules'] as Map<String, dynamic>,
-  ),
-  serviceChargeNotice: json['service_charge_notice'] as String?,
 );
 
 Map<String, dynamic> _$Data206ToJson(Data206 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'hall_id': instance.hallId,
-  'service_charge_percent': instance.serviceChargePercent,
-  'service_charge_channels': instance.serviceChargeChannels,
-  'place_fee_amount': instance.placeFeeAmount,
-  'place_fee_mode': instance.placeFeeMode,
-  'place_fee_channels': instance.placeFeeChannels,
-  'service_charge_rules': instance.serviceChargeRules,
-  'service_charge_notice': instance.serviceChargeNotice,
+  'calendar': instance.calendar,
+  'tariffs': instance.tariffs,
 };

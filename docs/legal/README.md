@@ -124,3 +124,17 @@ yozilmaydi: birinchi ochilish belgisi faqat qurilmada saqlanadi.
   bo'yicha voz kechish imkoni yo'q va bo'lmaydi (egasi qarori). Yurist bilan aniqlang: statistika umumiy rozilikka
   (yuqoridagi qator) kiradimi yoki alohida rozilik so'ralishi kerakmi; voz kechish imkonisiz bu O'RQ-547 30-moddasidagi
   rozilikni qaytarib olish huquqiga zid emasmi.
+- **Siyosat 1.1 ga bir gap qo'shilsin: "qaysi havola orqali kelgani" hisob mavjud ekan saqlanadi (T3, egasi qarori
+  Q3).** 1.1-bo'lim (`s2.b`) "qaysi havola orqali kelganingiz"ni foydalanish statistikasi qatorida sanaydi, `s6.b` esa
+  statistikani 3 oy saqlanadi deydi. Kampaniya va restoran havolasi atributsiyasi (`user_attributions`: kampaniya,
+  restoran havolasi yoki do'st taklifi — hisob yaratilganda bir marta yoziladi) 3 oyda **o'chmaydi**: hisob mavjud
+  ekan saqlanadi (30 kunlik tushum oynasi, kogortalar, kampaniya samarasi uchun). Yurist 1.1 (yoki 6-bo'lim) ga shu
+  istisnoni bir gap bilan qo'shsin; matn tasdiqlanmaguncha `ANALYTICS_ATTRIBUTION_ENABLED` yoqilmaydi. So'rov bo'yicha
+  o'chirish ishlaydi (OPERATIONS.md 32-bo'lim).
+- **Yurist uchun eslatma: hali foydalanuvchi bo'lmagan odamning Telegram id'si 30 kun saqlanadi
+  (`pending_attributions`, T3).** Odam botda kampaniya yoki restoran havolasini ochsa (`/start c_<kod>`, `/start
+  s_<uuid>`), lekin hali ro'yxatdan o'tmagan bo'lsa, uning Telegram id'si va qaysi havola ekani saqlanadi — hisob
+  yaratilganda o'chadi, yaratilmasa 30 kundan keyin avtomatik o'chiriladi (kunlik `model:prune`). Bu odam hali
+  Foydalanish shartlari va Siyosatni qabul qilmagan (rozilik telefon yuborilganda beriladi). Yurist baholasin: bunga
+  Siyosatda (1.1 yoki bot bo'limi) bir gap kerakmi va 30 kun muddat ma'qulmi. Atributsiya o'chiq paytda
+  (`ANALYTICS_ATTRIBUTION_ENABLED`) bu jadvalga hech narsa yozilmaydi.

@@ -7,9 +7,8 @@ part of 'data393.dart';
 // **************************************************************************
 
 Data393 _$Data393FromJson(Map<String, dynamic> json) =>
-    Data393(key: json['key'] as String, kid: (json['kid'] as num).toInt());
+    Data393(received: json['received'] as bool);
 
 Map<String, dynamic> _$Data393ToJson(Data393 instance) => <String, dynamic>{
-  'key': instance.key,
-  'kid': instance.kid,
+  'received': instance.received,
 };

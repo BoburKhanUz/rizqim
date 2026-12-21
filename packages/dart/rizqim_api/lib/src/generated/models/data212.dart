@@ -4,67 +4,49 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch15.dart';
-import 'periods.dart';
-import 'sales_attributions.dart';
-import 'component_types.dart';
-import 'guarantee_modes.dart';
-import 'guarantee_per.dart';
-import 'percent_bases.dart';
-import 'event_types.dart';
-import 'roles4.dart';
-import 'staff7.dart';
-import 'rules3.dart';
+import 'service_charge_rules2.dart';
 
 part 'data212.g.dart';
 
 @JsonSerializable()
 class Data212 {
   const Data212({
-    required this.branch,
-    required this.period,
-    required this.periodLabel,
-    required this.periods,
-    required this.salesAttribution,
-    required this.salesAttributionLabel,
-    required this.salesAttributions,
-    required this.componentTypes,
-    required this.guaranteeModes,
-    required this.guaranteePer,
-    required this.percentBases,
-    required this.eventTypes,
-    required this.roles,
-    required this.staff,
-    required this.rules,
+    required this.branchId,
+    required this.hallId,
+    required this.serviceChargePercent,
+    required this.serviceChargeChannels,
+    required this.placeFeeAmount,
+    required this.placeFeeMode,
+    required this.placeFeeChannels,
+    required this.serviceChargeRules,
+    required this.serviceChargeNotice,
   });
 
   factory Data212.fromJson(Map<String, Object?> json) =>
       _$Data212FromJson(json);
 
-  final Branch15 branch;
-  final String period;
-  @JsonKey(name: 'period_label')
-  final String periodLabel;
-  final List<Periods> periods;
-  @JsonKey(name: 'sales_attribution')
-  final String salesAttribution;
-  @JsonKey(name: 'sales_attribution_label')
-  final String salesAttributionLabel;
-  @JsonKey(name: 'sales_attributions')
-  final List<SalesAttributions> salesAttributions;
-  @JsonKey(name: 'component_types')
-  final List<ComponentTypes> componentTypes;
-  @JsonKey(name: 'guarantee_modes')
-  final List<GuaranteeModes> guaranteeModes;
-  @JsonKey(name: 'guarantee_per')
-  final List<GuaranteePer> guaranteePer;
-  @JsonKey(name: 'percent_bases')
-  final List<PercentBases> percentBases;
-  @JsonKey(name: 'event_types')
-  final List<EventTypes> eventTypes;
-  final List<Roles4> roles;
-  final List<Staff7> staff;
-  final List<Rules3> rules;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+
+  /// P3-12: a hall's own row (null: the branch's or the store's)
+  @JsonKey(name: 'hall_id')
+  final int? hallId;
+  @JsonKey(name: 'service_charge_percent')
+  final String serviceChargePercent;
+  @JsonKey(name: 'service_charge_channels')
+  final List<String>? serviceChargeChannels;
+  @JsonKey(name: 'place_fee_amount')
+  final String placeFeeAmount;
+  @JsonKey(name: 'place_fee_mode')
+  final String placeFeeMode;
+  @JsonKey(name: 'place_fee_channels')
+  final List<String>? placeFeeChannels;
+
+  /// P6-22: the row's service charge variants and notice (PUT /owner/pos/service-charge-rules)
+  @JsonKey(name: 'service_charge_rules')
+  final ServiceChargeRules2 serviceChargeRules;
+  @JsonKey(name: 'service_charge_notice')
+  final String? serviceChargeNotice;
 
   Map<String, Object?> toJson() => _$Data212ToJson(this);
 }

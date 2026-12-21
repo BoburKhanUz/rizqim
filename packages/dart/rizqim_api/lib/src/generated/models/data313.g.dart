@@ -7,33 +7,27 @@ part of 'data313.dart';
 // **************************************************************************
 
 Data313 _$Data313FromJson(Map<String, dynamic> json) => Data313(
-  v: (json['v'] as num).toInt(),
-  branchId: (json['branch_id'] as num).toInt(),
-  keyId: (json['key_id'] as num).toInt(),
-  role: LanRole.fromJson(json['role'] as String),
-  device: json['device'] as String,
-  deviceKey: json['device_key'] as String,
-  beaconKey: json['beacon_key'] as String,
-  hub: Hub5.fromJson(json['hub'] as Map<String, dynamic>),
-  hubSecret: json['hub_secret'] as String?,
-  devices: (json['devices'] as List<dynamic>?)
-      ?.map((e) => Devices4.fromJson(e as Map<String, dynamic>))
+  account: Account6.fromJson(json['account'] as Map<String, dynamic>),
+  from: json['from'] as String,
+  to: json['to'] as String,
+  openingBalance: json['opening_balance'] as String,
+  closingBalance: json['closing_balance'] as String,
+  chargesTotal: json['charges_total'] as String,
+  repaymentsTotal: json['repayments_total'] as String,
+  adjustmentsTotal: json['adjustments_total'] as String,
+  entries: (json['entries'] as List<dynamic>)
+      .map((e) => Entries11.fromJson(e as Map<String, dynamic>))
       .toList(),
-  grant: json['grant'] as String?,
-  clockWindowSeconds: (json['clock_window_seconds'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data313ToJson(Data313 instance) => <String, dynamic>{
-  'v': instance.v,
-  'branch_id': instance.branchId,
-  'key_id': instance.keyId,
-  'role': instance.role,
-  'device': instance.device,
-  'device_key': instance.deviceKey,
-  'beacon_key': instance.beaconKey,
-  'hub': instance.hub,
-  'hub_secret': instance.hubSecret,
-  'devices': instance.devices,
-  'grant': instance.grant,
-  'clock_window_seconds': instance.clockWindowSeconds,
+  'account': instance.account,
+  'from': instance.from,
+  'to': instance.to,
+  'opening_balance': instance.openingBalance,
+  'closing_balance': instance.closingBalance,
+  'charges_total': instance.chargesTotal,
+  'repayments_total': instance.repaymentsTotal,
+  'adjustments_total': instance.adjustmentsTotal,
+  'entries': instance.entries,
 };

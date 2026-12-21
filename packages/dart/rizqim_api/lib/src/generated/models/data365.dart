@@ -4,80 +4,94 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'staff28.dart';
-import 'device23.dart';
-import 'origin_device2.dart';
-import 'order14.dart';
-import 'resolved_by2.dart';
+import 'source.dart';
+import 'shifts7.dart';
+import 'rizqim_breakdown4.dart';
+import 'transactions5.dart';
+import 'unmatched4.dart';
+import 'history4.dart';
+import 'entered_by4.dart';
 
 part 'data365.g.dart';
 
 @JsonSerializable()
 class Data365 {
   const Data365({
-    required this.opId,
-    required this.seq,
-    required this.type,
-    required this.typeLabel,
-    required this.status,
-    required this.reason,
-    required this.message,
-    required this.sigStatus,
-    required this.staffContinued,
-    required this.staff,
-    required this.device,
-    required this.originDevice,
-    required this.occurredAt,
-    required this.receivedAt,
-    required this.appliedAt,
-    required this.clockSkewSeconds,
-    required this.order,
-    required this.payload,
-    required this.refs,
-    required this.resolvedAt,
-    required this.resolvedBy,
-    required this.resolution,
-    required this.resolutionNote,
+    required this.uuid,
+    required this.shiftUuid,
+    required this.zNumber,
+    required this.branchId,
+    required this.businessDate,
+    required this.source,
+    required this.terminalRef,
+    required this.shared,
+    required this.finalValue,
+    required this.shifts,
+    required this.bankTotal,
+    required this.bankCount,
+    required this.rizqimTotal,
+    required this.rizqimCount,
+    required this.rizqimBreakdown,
+    required this.difference,
+    required this.threshold,
+    required this.overThreshold,
+    required this.transactions,
+    required this.unmatched,
+    required this.history,
+    required this.note,
+    required this.enteredBy,
+    required this.alertedAt,
+    required this.createdAt,
+    required this.updatedAt,
   });
 
   factory Data365.fromJson(Map<String, Object?> json) =>
       _$Data365FromJson(json);
 
-  @JsonKey(name: 'op_id')
-  final String opId;
-  final int seq;
-  final String type;
-  @JsonKey(name: 'type_label')
-  final String typeLabel;
-  final String status;
-  final String? reason;
-  final String? message;
-  @JsonKey(name: 'sig_status')
-  final String? sigStatus;
-  @JsonKey(name: 'staff_continued')
-  final bool staffContinued;
-  final Staff28? staff;
-  final Device23? device;
-  @JsonKey(name: 'origin_device')
-  final OriginDevice2? originDevice;
-  @JsonKey(name: 'occurred_at')
-  final String? occurredAt;
-  @JsonKey(name: 'received_at')
-  final String? receivedAt;
-  @JsonKey(name: 'applied_at')
-  final String? appliedAt;
-  @JsonKey(name: 'clock_skew_seconds')
-  final int? clockSkewSeconds;
-  final Order14? order;
-  final Map<String, dynamic> payload;
-  final Map<String, dynamic> refs;
-  @JsonKey(name: 'resolved_at')
-  final String? resolvedAt;
-  @JsonKey(name: 'resolved_by')
-  final ResolvedBy2? resolvedBy;
-  final String? resolution;
-  @JsonKey(name: 'resolution_note')
-  final String? resolutionNote;
+  final String uuid;
+  @JsonKey(name: 'shift_uuid')
+  final String? shiftUuid;
+  @JsonKey(name: 'z_number')
+  final int? zNumber;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  final Source source;
+  @JsonKey(name: 'terminal_ref')
+  final String? terminalRef;
+  final bool shared;
+
+  /// The name has been replaced because it contains a keyword. Original name: `final`.
+  @JsonKey(name: 'final')
+  final bool finalValue;
+  final List<Shifts7> shifts;
+  @JsonKey(name: 'bank_total')
+  final String bankTotal;
+  @JsonKey(name: 'bank_count')
+  final int? bankCount;
+  @JsonKey(name: 'rizqim_total')
+  final String? rizqimTotal;
+  @JsonKey(name: 'rizqim_count')
+  final int? rizqimCount;
+  @JsonKey(name: 'rizqim_breakdown')
+  final RizqimBreakdown4? rizqimBreakdown;
+  final String? difference;
+  final String? threshold;
+  @JsonKey(name: 'over_threshold')
+  final bool? overThreshold;
+  final List<Transactions5>? transactions;
+  final Unmatched4? unmatched;
+  final List<History4> history;
+  final String? note;
+  @JsonKey(name: 'entered_by')
+  final EnteredBy4? enteredBy;
+  @JsonKey(name: 'alerted_at')
+  final String? alertedAt;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data365ToJson(this);
 }

@@ -4,20 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'movement.dart';
-import 'shift4.dart';
+import 'releases.dart';
 
 part 'data360.g.dart';
 
 @JsonSerializable()
 class Data360 {
-  const Data360({required this.movement, required this.shift});
+  const Data360({required this.releases});
 
   factory Data360.fromJson(Map<String, Object?> json) =>
       _$Data360FromJson(json);
 
-  final Movement movement;
-  final Shift4 shift;
+  final List<Releases> releases;
 
   Map<String, Object?> toJson() => _$Data360ToJson(this);
 }

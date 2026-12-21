@@ -2,6 +2,8 @@
 
 namespace App\Domain\Analytics;
 
+use App\Domain\Analytics\Attribution\AttributionRecorder;
+use App\Domain\Analytics\Attribution\LaunchMarker;
 use App\Enums\OrderChannel;
 use App\Enums\UserRole;
 use App\Models\User;
@@ -21,6 +23,12 @@ use Illuminate\Support\Str;
  * - Stored per row: the token's user id (never one from the body), the session and event ids of the app, the event,
  *   the platform code, the app version (a strict version shape only), the ids the event is about and allowlisted
  *   props. Never an IP address, a User-Agent, a Telegram id, the raw start_param or any free text.
+ * - T3 step 4 (design 4.3): the envelope's `start_param` is accepted and ignored, and an app_open that claims it was
+ *   launched by a campaign or a store link (props.start_kind) is believed only when the user's latest sign-in was
+ *   such a launch as the server read it from Telegram's signed initData (LaunchMarker, one cache read per batch that
+ *   has such a claim): then the row gets the marker's campaign_id (never anything from the body); otherwise its kind
+ *   is stored as `unknown`. The marker is one-shot: the first matching app_open takes it (forgotten at once, before
+ *   the INSERT), so a second claim of the same launch, in the same batch or a later one, is `unknown`. `referral`, `invite` and `none` claims are stored as sent (no report is built on them).
  * - Staff (any role but customer, an account tied to a store, a RIZQIM team account) and blocked accounts are never
  *   counted (owner decision 9); with config analytics.enabled off nothing is stored and no daily counter moves (the
  *   route's per-request limiter has counted the request before this runs).
@@ -72,7 +80,26 @@ final class EventIngestor
         $userId = (int) $user->getKey();
         $receivedAt = CarbonImmutable::now('UTC')->startOfSecond();
         $session = strtolower($batch['session_id']);
-        $start = array_key_exists('start_param', $batch) && $batch['start_param'] !== null ? StartParam::parse($batch['start_param']) : null;
+        // The sign-in's verified launch, read at most once and only when an app_open claims a campaign or a store
+        // (never while attribution is off: nothing verified is kept then)
+        $read = false;
+        $marker = null;
+        // $take: the claim matched, so the marker is used up (one launch, one app_open: a replayed claim is not
+        // believed). Null when another request took it first
+        $launch = function (bool $take = false) use ($userId, &$read, &$marker): ?array {
+            if (!$read) {
+                $read = true;
+                $marker = AttributionRecorder::enabled() ? rescue(fn () => LaunchMarker::get($userId), null, true) : null;
+            }
+            if ($take && $marker !== null) {
+                $taken = $marker;
+                $marker = null;
+
+                return rescue(fn () => LaunchMarker::forget($userId), false, true) ? $taken : null;
+            }
+
+            return $marker;
+        };
         $common = [
             'received_at' => $receivedAt->format('Y-m-d H:i:s'),
             'session_id' => $session,
@@ -80,15 +107,13 @@ final class EventIngestor
             'source' => AnalyticsEvent::SOURCE_MINIAPP,
             'platform' => AnalyticsPlatform::fromTelegram($batch['platform'])->value,
             'app_version' => self::appVersion($batch['app_version'] ?? null),
-            // Campaign links arrive in step 4 (campaigns table): until then there is no id to resolve a code to
-            'campaign_id' => null,
         ];
 
         $rows = [];
         $copies = [];
         $orders = false;
         foreach ($batch['events'] as $event) {
-            $row = $this->row($event, $receivedAt, $start);
+            $row = $this->row($event, $receivedAt, $launch);
             if ($row === null) {
                 continue;
             }
@@ -207,9 +232,10 @@ final class EventIngestor
     /**
      * One event as a row (without the batch's common columns), or null when it is off the allowlist.
      *
+     * @param  \Closure(bool=): (array{kind: string, campaign_id: int|null, store_id: int|null}|null)  $launch
      * @return array<string, mixed>|null
      */
-    private function row(mixed $event, CarbonImmutable $receivedAt, ?StartParam $start): ?array
+    private function row(mixed $event, CarbonImmutable $receivedAt, \Closure $launch): ?array
     {
         if (!is_array($event) || ($event !== [] && array_is_list($event)) || array_diff(array_keys($event), self::EVENT_KEYS) !== []) {
             return null;
@@ -251,11 +277,21 @@ final class EventIngestor
         if ($ids['category_id'] !== null) {
             $props = ['category_id' => $ids['category_id']] + $props;
         }
+        $campaignId = null;
         if ($type === AnalyticsEvent::APP_OPEN) {
-            // The kind of the envelope's start_param as the server reads it; without one, the app's own (validated)
-            // kind. The campaign code is never kept: step 4 resolves it to campaign_id
+            // The app's own (validated) kind; the client's campaign code is never kept. A campaign or store claim
+            // must match the launch the sign-in verified, which is also where campaign_id comes from
             unset($props['campaign_code']);
-            $props['start_kind'] = $start?->kind->value ?? ($props['start_kind'] ?? StartKind::NONE->value);
+            $kind = $props['start_kind'] ?? StartKind::NONE->value;
+            if (in_array($kind, [StartKind::CAMPAIGN->value, StartKind::STORE->value], true)) {
+                $verified = $launch();
+                if ($verified !== null && $verified['kind'] === $kind && $launch(true) !== null) {
+                    $campaignId = $verified['campaign_id'];
+                } else {
+                    $kind = StartKind::UNKNOWN->value;
+                }
+            }
+            $props['start_kind'] = $kind;
         }
         $orderUuid = null;
         if ($type === AnalyticsEvent::ORDER_PLACED) {
@@ -274,6 +310,7 @@ final class EventIngestor
             'store_id' => $ids['store_id'],
             'product_id' => $ids['product_id'],
             'order_id' => null,
+            'campaign_id' => $campaignId,
             'props' => $encoded,
         ];
         if ($orderUuid !== null) {

@@ -1,0 +1,23 @@
+// coverage:ignore-file
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, unused_import, invalid_annotation_target, unnecessary_import
+
+import 'package:json_annotation/json_annotation.dart';
+
+part 'v1_owner_marketing_campaigns_id_request_body.g.dart';
+
+@JsonSerializable()
+class V1OwnerMarketingCampaignsIdRequestBody {
+  const V1OwnerMarketingCampaignsIdRequestBody({this.name, this.endsAt});
+
+  factory V1OwnerMarketingCampaignsIdRequestBody.fromJson(
+    Map<String, Object?> json,
+  ) => _$V1OwnerMarketingCampaignsIdRequestBodyFromJson(json);
+
+  final String? name;
+  @JsonKey(name: 'ends_at')
+  final DateTime? endsAt;
+
+  Map<String, Object?> toJson() =>
+      _$V1OwnerMarketingCampaignsIdRequestBodyToJson(this);
+}

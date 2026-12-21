@@ -11,7 +11,7 @@ GetV1OwnerReportsQualityResponse _$GetV1OwnerReportsQualityResponseFromJson(
 ) => GetV1OwnerReportsQualityResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data197.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data203.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerReportsQualityResponseToJson(

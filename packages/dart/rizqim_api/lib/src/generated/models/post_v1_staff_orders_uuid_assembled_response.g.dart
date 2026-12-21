@@ -11,7 +11,7 @@ _$PostV1StaffOrdersUuidAssembledResponseFromJson(Map<String, dynamic> json) =>
     PostV1StaffOrdersUuidAssembledResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data383.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data389.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PostV1StaffOrdersUuidAssembledResponseToJson(

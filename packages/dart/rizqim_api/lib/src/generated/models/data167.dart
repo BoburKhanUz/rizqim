@@ -2,47 +2,28 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, unused_import, invalid_annotation_target, unnecessary_import
 
-import 'dart:io';
-
 import 'package:json_annotation/json_annotation.dart';
 
-import 'file.dart';
-import 'device10.dart';
-import 'totals.dart';
-import 'results.dart';
-import 'skipped.dart';
-import 'warnings.dart';
+import 'settings2.dart';
+import 'merchants2.dart';
+import 'options5.dart';
 
 part 'data167.g.dart';
 
 @JsonSerializable()
 class Data167 {
   const Data167({
-    required this.serverTime,
-    required this.complete,
-    required this.stoppedReason,
-    required this.file,
-    required this.device,
-    required this.totals,
-    required this.results,
-    required this.skipped,
-    required this.warnings,
+    required this.settings,
+    required this.merchants,
+    required this.options,
   });
 
   factory Data167.fromJson(Map<String, Object?> json) =>
       _$Data167FromJson(json);
 
-  @JsonKey(name: 'server_time')
-  final String serverTime;
-  final bool complete;
-  @JsonKey(name: 'stopped_reason')
-  final String? stoppedReason;
-  final File file;
-  final Device10 device;
-  final Totals totals;
-  final List<Results> results;
-  final List<Skipped> skipped;
-  final List<Warnings> warnings;
+  final Settings2 settings;
+  final List<Merchants2> merchants;
+  final Options5 options;
 
   Map<String, Object?> toJson() => _$Data167ToJson(this);
 }

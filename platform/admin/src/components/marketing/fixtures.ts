@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import { ADMIN, type Call } from '@/test/helpers';
-import type { Banner, Category, PromoCode, PromoCodeCard, PromoCodePage } from '@/lib/api/marketing';
+import type { Banner, Campaign, CampaignCard, CampaignPage, Category, PromoCode, PromoCodeCard, PromoCodePage } from '@/lib/api/marketing';
 
 // Builders for the Marketing tests: one realistic row each, overridden per test.
 
@@ -63,6 +63,45 @@ export const codePage = (rows: PromoCode[] = [code(), code({ id: 2, code: 'BEPUL
   total: rows.length,
   statuses: { active: 'Faol', inactive: "O'chirilgan", expired: 'Muddati tugagan', exhausted: 'Limit tugagan' },
   types: { percentage: 'Foiz', fixed: 'Belgilangan summa' },
+  ...overrides,
+});
+
+export const campaign = (overrides: Partial<Campaign> = {}): Campaign => ({
+  id: 5,
+  uuid: 'a0000000-0000-4000-8000-000000000005',
+  code: 'k_ab12cd34',
+  name: 'Instagram dekabr',
+  channel: 'instagram',
+  channel_label: 'Instagram',
+  store: null,
+  starts_at: '2026-12-01T09:00:00+05:00',
+  ends_at: null,
+  is_active: true,
+  status: 'active',
+  status_label: 'Faol',
+  cost: '500000.00',
+  notes: null,
+  links: { miniapp: 'https://t.me/rizqim_bot/app?startapp=c_k_ab12cd34', bot: 'https://t.me/rizqim_bot?start=c_k_ab12cd34', landing: 'https://rizqim.uz/?utm_campaign=k_ab12cd34' },
+  signups: 14,
+  created_at: '2026-12-01T09:00:00+05:00',
+  updated_at: '2026-12-01T09:00:00+05:00',
+  ...overrides,
+});
+
+export const campaignCard = (overrides: Partial<CampaignCard> = {}): CampaignCard => ({ ...campaign(), counts: { signups: 14, with_phone: 9, pending: 3 }, collecting: true, ...overrides });
+
+export const campaignPage = (
+  rows: Campaign[] = [campaign(), campaign({ id: 6, code: 'flayer1', name: 'Flayer Chilonzor', channel: 'flyer', channel_label: 'Flayer', is_active: false, status: 'inactive', status_label: "O'chirilgan", signups: 0, cost: null })],
+  overrides: Partial<CampaignPage> = {},
+): CampaignPage => ({
+  data: rows,
+  current_page: 1,
+  last_page: 1,
+  per_page: 30,
+  total: rows.length,
+  collecting: true,
+  statuses: { active: 'Faol', scheduled: 'Rejalashtirilgan', ended: 'Tugagan', inactive: "O'chirilgan" },
+  channels: { instagram: 'Instagram', flyer: 'Flayer' },
   ...overrides,
 });
 

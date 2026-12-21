@@ -7,27 +7,13 @@ part of 'data303.dart';
 // **************************************************************************
 
 Data303 _$Data303FromJson(Map<String, dynamic> json) => Data303(
-  uuid: json['uuid'] as String,
-  name: json['name'] as String,
-  phone: json['phone'] as String?,
-  code: json['code'] as String,
-  dailyLimit: json['daily_limit'] as String?,
-  mealsPerDay: (json['meals_per_day'] as num?)?.toInt(),
-  isActive: json['is_active'] as bool,
-  note: json['note'] as String?,
-  createdAt: json['created_at'] as String?,
-  updatedAt: json['updated_at'] as String?,
+  account: Account.fromJson(json['account'] as String),
+  member: Member.fromJson(json['member'] as Map<String, dynamic>),
+  usage: Usage.fromJson(json['usage'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data303ToJson(Data303 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'name': instance.name,
-  'phone': instance.phone,
-  'code': instance.code,
-  'daily_limit': instance.dailyLimit,
-  'meals_per_day': instance.mealsPerDay,
-  'is_active': instance.isActive,
-  'note': instance.note,
-  'created_at': instance.createdAt,
-  'updated_at': instance.updatedAt,
+  'account': instance.account,
+  'member': instance.member,
+  'usage': instance.usage,
 };

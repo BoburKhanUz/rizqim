@@ -119,10 +119,11 @@ class AnalyticsEventIngestionTest extends TestCase
             $this->assertSame(1, (int) $row->source);
             $this->assertSame(AnalyticsPlatform::IOS->value, (int) $row->platform);
             $this->assertSame('1.4.2', $row->app_version);
-            $this->assertNull($row->campaign_id, 'campaigns arrive in step 4: no id to resolve yet');
+            $this->assertNull($row->campaign_id, 'no verified campaign launch: never an id from the body');
         }
-        // The server's start kind, never the raw param nor the client's campaign code
-        $this->assertSame(['start_kind' => 'campaign'], json_decode((string) $rows[0]->props, true));
+        // T3 step 4: the envelope's start_param is ignored and a campaign claim without a sign-in that verified it
+        // (AnalyticsLaunchMarkerTest) is stored as unknown; never the raw param nor the client's campaign code
+        $this->assertSame(['start_kind' => 'unknown'], json_decode((string) $rows[0]->props, true));
         $this->assertSame(['category_id' => 31], json_decode((string) $rows[2]->props, true));
         $this->assertSame((int) $this->product->id, (int) $rows[3]->product_id);
         $this->assertSame(['qty' => 2], json_decode((string) $rows[4]->props, true));

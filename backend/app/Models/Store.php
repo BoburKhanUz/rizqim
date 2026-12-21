@@ -399,9 +399,22 @@ class Store extends Model
         // Review W3 C#3: every status change is logged here, in one place, whoever makes it (StoreActions, LedgerService,
         // AdjustmentService, NettingService, PlanMigration...); the Ko'rsatkichlar history (StoreActivity) is rebuilt from
         // these rows. The member and reason come from logStatusChangeAs(), else the change is "system".
+        // T3 step 4: a store switched off, on, deleted or restored takes effect on its campaign links at once (their
+        // 60-second cache entries are forgotten once the change is committed)
+        static::updated(function (Store $store) {
+            if ($store->wasChanged('is_active') || $store->wasChanged('deleted_at')) {
+                \App\Services\Admin\Marketing\Campaigns::forgetStore((int) $store->id);
+            }
+        });
+        static::deleted(fn (Store $store) => \App\Services\Admin\Marketing\Campaigns::forgetStore((int) $store->id));
+
         static::updated(function (Store $store) {
             $context = $store->statusLogContext;
             $store->statusLogContext = null;
+
+            // Plan step 5: the availability journal (the owner's switch, and the status / is_active flips whoever
+            // makes them). Never throws and never fails this save (AvailabilityJournal::record)
+            \App\Domain\Stores\AvailabilityJournal::storeUpdated($store, $context);
 
             if (!$store->wasChanged('status')) {
                 return;
@@ -417,6 +430,9 @@ class Store extends Model
                 'comment' => $context['comment'] ?? 'system',
             ]);
         });
+
+        // Plan step 5: where the store's availability journal starts
+        static::created(fn (Store $store) => \App\Domain\Stores\AvailabilityJournal::storeCreated($store));
 
         static::creating(function ($store) {
             if (empty($store->slug)) {

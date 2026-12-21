@@ -7,21 +7,13 @@ part of 'data199.dart';
 // **************************************************************************
 
 Data199 _$Data199FromJson(Map<String, dynamic> json) => Data199(
-  period: Period8.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  sort: json['sort'] as String,
-  products: (json['products'] as List<dynamic>)
-      .map((e) => Products8.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  comboParts: (json['combo_parts'] as List<dynamic>)
-      .map((e) => ComboParts.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  queued: json['queued'] as bool,
+  businessDate: json['business_date'] as String,
+  chats: (json['chats'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data199ToJson(Data199 instance) => <String, dynamic>{
-  'period': instance.period,
-  'branch_id': instance.branchId,
-  'sort': instance.sort,
-  'products': instance.products,
-  'combo_parts': instance.comboParts,
+  'queued': instance.queued,
+  'business_date': instance.businessDate,
+  'chats': instance.chats,
 };

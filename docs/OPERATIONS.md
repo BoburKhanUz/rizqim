@@ -465,7 +465,7 @@ p95 ini 0,16 s dan 9 s ga chiqardi (`docs/scale/RESULTS.md`, 3-topilma). Endi `b
 | `critical` | `pos/*`, `staff/*` (buyurtmalar doskasi, oshxona chiptalari), `terminal*`, `devices/pair`, `devices/{uuid}/staff-session` (PIN), `auth/refresh`, `payments/click/webhook`, `payments/payme/webhook`, `health`; `/health`, `/up`; POS ilovasining (`X-Rizqim-App` + Sanctum token) aynan kassa shaklidagi so'rovlari: `catalog?channel=pos_hall` / `pos_takeaway` (+ `branch_id`, `store_id`) va `catalog/availability?store_id=...&branch_id=...` | `FPM_CRITICAL_CHILDREN` (4), `static`: doim tayyor | hech qanday nginx cheklovi yo'q |
 | `market` | Mini App mijoz ekranlarining **o'qish** (GET) so'rovlari: `stores` (ro'yxat), `stores/{id}/zones`, `catalog` (mijoz), `catalog/availability` (`branch_id` siz), `orders` (o'z buyurtmalari), `notifications`, `addresses`, `locations`, `geocode/*`, `complaints` | `FPM_MARKET_CHILDREN` (4), `ondemand`, `nice` 10 | ha (pastda) |
 | `default` | qolgan hammasi: `owner/*` (hamkor panel), `admin/*`, `auth/*` (Mini App kirishi `auth/telegram` ham), `user`, `me/*`, `features`, `devices`, `couriers`, `reports/*`, `promo/validate`, `store-applications`, `telegram/webhook`, `/api/broadcasting/auth`, yuqoridagi mijoz yo'llarining **yozuvlari** (POST/PUT/DELETE: buyurtma berish `POST /orders`, bekor qilish, baho, manzil, shikoyat); buyurtma berish kutadigan o'qishlar: `delivery/quote`, `stores/{id}/branches/{id}/pickup-slots`, savatning do'koni `stores?for=checkout`; `pos_*` kanal yoki `branch_id` aytilgan, lekin kassa shaklida bo'lmagan `catalog*` so'rovlari | `FPM_DEFAULT_CHILDREN` (4), `ondemand`, `nice` 5 | yo'q |
-| `analytics` | Mini App statistikasi `POST analytics/events` (oxiridagi `/` bilan ham; P to'lqini, 2-qadam) va ilova xatolari `POST client-errors`, `POST pos/client-errors` (34-bo'lim; kassaniki ham shu yerda, `critical` da emas): nginx'da har birining o'z `location`i | `FPM_ANALYTICS_CHILDREN` (2), `ondemand`, `nice` 15, navbat `FPM_ANALYTICS_BACKLOG` (8) | ha (pastda): tana ≤ 32 KB (statistika) / ≤ 128 KB (xatolar), umumiy limit zonalari, qisqa kutish |
+| `analytics` | Mini App statistikasi `POST analytics/events` (oxiridagi `/` bilan ham; P to'lqini, 2-qadam) va ilova xatolari `POST client-errors`, `POST pos/client-errors` (34-bo'lim; kassaniki ham shu yerda, `critical` da emas) va sayt ko'rishlari `POST landing/visits` (37-bo'lim): nginx'da har birining o'z `location`i | `FPM_ANALYTICS_CHILDREN` (2), `ondemand`, `nice` 15, navbat `FPM_ANALYTICS_BACKLOG` (8) | ha (pastda): tana ≤ 32 KB (statistika) / ≤ 128 KB (xatolar) / ≤ 2 KB (sayt ko'rishlari), umumiy limit zonalari, qisqa kutish |
 
 Fiskal callback yo'q (cheklar tashqariga yuboriladi), shuning uchun alohida qator yo'q. Ro'yxatdagi hech bir yo'lga mos kelmagan
 so'rov `default` ga tushadi; `tests/Feature/FpmPoolRoutingTest.php` esa har bir ro'yxatga olingan marshrutni nginx'dagi
@@ -1231,7 +1231,7 @@ bo'lishi kerak. Hech qanday xabar savdoni to'xtatmaydi.
 Landing va "Hamkor bo'lish" sahifasi: statik sayt `infra/landing/` (nginx, build qadamisiz), compose xizmati `landing`. Sahifalar: `/`, `/hamkor`, `/maxfiylik`, `/shartlar`, 404.
 
 1. Serverda `.env` ga `LANDING_PORT` (standart 8091), `docker compose up -d --build landing`. Tashqi TLS proksi `rizqim.uz` (va `www`) ni shu portga yo'naltiradi. Tekshiring: `https://rizqim.uz/`, `https://rizqim.uz/hamkor`.
-2. Forma `POST /api/v1/store-applications` va `GET /api/v1/locations` ni bir xil origin orqali yuboradi: `landing` ichidagi nginx faqat shu ikki yo'lni `backend` ga uzatadi (boshqa `/api/` yopiq). IP bo'yicha limit (429) ishlashi uchun tashqi proksi `X-Forwarded-For` ni uzatsin.
+2. Forma `POST /api/v1/store-applications` va `GET /api/v1/locations` ni bir xil origin orqali yuboradi: `landing` ichidagi nginx faqat shu ikki yo'lni va (sahifa ko'rishlari yoqilganda) `POST /api/v1/landing/visits` ni `backend` ga uzatadi (boshqa `/api/` yopiq). IP bo'yicha limit (429) ishlashi uchun tashqi proksi `X-Forwarded-For` ni uzatsin.
 3. **Egasi beradigan qiymatlar** (telefon, Telegram, manzil, bot havolasi, ijtimoiy tarmoqlar, FAQ javoblari, tariflar) hammasi bitta faylda: `infra/landing/site/site.config.js`. Matnlar: `site/i18n/uz.js` va `ru.js`. FAQ javobi `null` bo'lsa "Tez orada" ko'rinadi; tariflar `null` bo'lsa blok yashirin. Fayl o'zgargach `docker compose up -d --build landing`. Maxfiylik siyosati va foydalanish shartlari yakuniy matn (versiya 1.0, 23.11.2026; huquqiy asoslar: [legal/README.md](legal/README.md)); kompaniya rekvizitlari `site.config.js` dagi `legal.*` dan olinadi, bo'sh bo'lsa "[egasi kiritadi]" ko'rinadi.
 4. Tekshiruv: `node infra/landing/tests/check.mjs` (bog'liqliksiz; `--sync` o'zbekcha matnni `uz.js` dan HTML ga yozadi), brauzer testi `node infra/landing/tests/smoke.mjs` (partner/web dagi Playwright'dan foydalanadi), mahalliy ko'rish `node infra/landing/tests/serve.mjs`.
 5. Logo: `site/img/logo.svg`, `logo-light.svg`, `logo-mark.svg`, `favicon.svg` vaqtincha (konsept asosida); dizayner SVG'si bilan shu fayllar almashtiriladi.
@@ -1840,6 +1840,10 @@ Mijoz (yoki uning nomidan kimdir) Mini App'dagi foydalanish statistikasini o'chi
 **Nima o'chadi.** Shu hisobning `analytics_events` yozuvlari, hamma oylarda (`App\Domain\Analytics\AnalyticsErasure`); bundan
 tashqari shu hisobning ilova xatolari namunalari odamdan uziladi (`client_error_reports.user_id`/`store_id` → `NULL`,
 34-bo'lim; jurnalda `client_error_reports_unlinked`).
+T3 (4-qadam): shu bilan birga hisobning **atributsiyasi** ham o'chadi — `user_attributions` qatori (qaysi kampaniya,
+restoran havolasi yoki do'st orqali kelgani), shu Telegram id uchun botda saqlangan `pending_attributions` qatori va
+keshdagi kirish belgisi (`analytics:launch:<id>`). Javobdagi va kartadagi son shu qatorlarni ham o'z ichiga oladi.
+`users.referred_by` (do'st taklifi bonusi qoidasi) statistika emas va o'zgarmaydi.
 Buyurtmalar, to'lovlar, cheklar, keshbek, harakatlar jurnali va shaxssiz kunlik raqamlar (keyingi qadamlardagi
 `analytics_funnel_daily` kabi) o'zgarmaydi — ular boshqa asos bilan saqlanadi (siyosat 6-bo'lim). O'chirish statistika
 yig'ishni to'xtatmaydi: mijoz Mini App'dan foydalanishda davom etsa, yangi yozuvlar yana paydo bo'ladi (to'liq to'xtatish
@@ -2011,3 +2015,138 @@ shunday yozuvlarni ID si bilan ko'rsatadi.
 `php artisan finance:statement-check` ni ishga tushiring: eski yozuvlari o'zini isbotlamaydigan do'konlar ro'yxati chiqadi —
 ularni oldindan tuzating, aks holda egalari 409 ko'radi. Migratsiya `2026_12_22_100000` ikki indeksni `CONCURRENTLY` yaratadi
 (jadval qulflanmaydi).
+
+## 36. Restoran mavjudligi jurnali (T3, 5-qadam)
+
+`store_availability_events` — do'kon yoki filial buyurtma qabul qilishdan to'xtagan / qayta boshlagan har bir paytning
+jurnali. Uch mustaqil iz (`track`): 1 — egasining «ochiq/yopiq» tugmasi (`stores.is_open`: `closed` / `opened`), 2 — do'kon
+holati (`status = active` va `is_active`: to'xtatish, qarz bloki, moderatsiya; `paused` / `resumed`), 3 — filial
+(`branches.status = active` va `is_active`; `branch_id` bilan). `source`: `owner`, `admin`, `credit_lock` (qarz bloki:
+`payment_required` ga kirish/chiqish), `system` (hech kim imzolamagan o'zgarish va kunlik solishtirish tuzatmasi), `baseline`
+(jurnal boshlangan yoki do'kon / filial yaratilgan paytdagi holat), `onboarding` (do'kon hali bir marta ham ishlamagan:
+moderatsiyada yaratilgan yoki jurnal boshlanganda `pending` / `under_review` / `rejected` bo'lgan — bu hech kimning
+to'xtab turishi emas; hisobot bunday do'konni birinchi `resumed` qatoridan sanaydi, ungacha `closed_minutes` `null`). Ish vaqti jurnalga yozilmaydi (jadval bo'yicha hech narsa almashmaydi). Mijoz ma'lumoti
+yo'q. `ANALYTICS_ENABLED` ga bog'liq emas — har doim yoziladi (o'tgan vaqtni keyin tiklab bo'lmaydi).
+
+**Qayerda yoziladi.** Faqat `Store` va `Branch` modellarining `updated` / `created` hook'larida
+(`App\Domain\Stores\AvailabilityJournal`), shuning uchun holatni kim o'zgartirmasin (admin, `LedgerService` qarz bloki,
+tuzatishlar, netting, tarif ko'chirish, egasining sozlamalari, filial tahriri) qator yoziladi. Faqat mavjudlik haqiqatan
+almashganda (`suspended` → `finance_hold` — yozilmaydi). **Jurnal hech qachon sotuvni, daftar yozuvini yoki sozlamani
+to'xtatmaydi:** hook'ning butun ishi (kim qildi, holat almashdimi) `rescue()` ichida, yozuvning o'zi bitta INSERT, savepoint
+ichida; xato bo'lsa `report()` qilinadi (Sentry / log) va asosiy amal davom etadi — bunday xato ko'rinsa, o'sha payt
+jurnalga tushmagan; uni keyingi kunlik solishtirish tuzatadi (pastda).
+
+**Kunlik solishtirish: `php artisan stores:availability-reconcile`** (har kuni 04:23 UTC, `withoutOverlapping`). Yo'qolgan
+qator (muvaffaqiyatsiz INSERT yoki model hook'laridan chetlab yozilgan o'zgarish — query builder, qo'lda SQL) o'zi
+tuzalmaydi, shuning uchun buyruq har do'kon va filialning hozirgi holatini har izning eng oxirgi qatori bilan solishtiradi
+va farq qilsa `system` manbali tuzatish qatorini yozadi (vaqti — buyruq ishlagan payt; yo'qolgan qator bilan shu payt
+orasida nima bo'lgani noma'lum va taxmin qilinmaydi). Izda qator yo'q = «mavjud» deb o'qiladi. Holat izida umuman qatori
+yo'q va `pending` / `under_review` / `rejected` do'konga `onboarding` qatori yoziladi — solishtirish moderatsiyadagi
+do'konning hisobini hech qachon boshlab yubormaydi. O'qish qulfsiz, 500 tadan; faqat farq topilgan do'kon / filial qatori
+`FOR SHARE` bilan qayta o'qiladi (shu orada commit bo'lgan o'zgarishni «tuzatib» qo'ymaslik uchun; 500 ms dan ortiq kutmaydi,
+band bo'lsa keyingi ishga qoldiradi — chiqishdagi «left to the next run»). Chiqish: nechta tuzatish yozilgani. Har kuni
+noldan katta son chiqsa — jurnalni chetlab yozayotgan kod bor, yoki INSERT xato beryapti (Sentry'da `store_availability_events`).
+**Joriy etgandan so'ng darhol bir marta qo'lda ishga tushiring** (migratsiya bilan yangi kod ishga tushishi orasidagi
+o'zgarishlar jurnalga tushmagan bo'lishi mumkin).
+
+**RLS.** Jadval `tenant` siyosati ostida (`TenantRls::TABLES`, jami 22 jadval — CI `tests-app-role` shu sonni tekshiradi).
+Yozuv login roli bilan ketadi (`TenantRls::asApp`, `TenantRlsInventoryTest` dagi ro'yxatda): qarz bloki boshqa so'rovning
+tranzaksiyasi ichida ham yozilishi kerak. O'qish — faqat `GET /owner/reports/quality` (`closed_minutes`, docs/API.md).
+
+**Saqlash.** 13 oy (`StoreAvailabilityEvent::KEEP_MONTHS`). Kunlik `model:prune` eskilarini o'chiradi, lekin har
+(do'kon, filial, iz) uchun 13 oydan eski qatorlarning **eng oxirgisi qoladi** — hisobot eng eski kunidagi holatni
+tiklay olishi uchun. Shu sabab uzoq vaqt o'zgarmagan do'konda bir necha juda eski qator turishi normal. Bo'laklanmagan
+(do'konga oyiga bir necha qator). Arxivlanmaydi.
+
+**Joriy etish.** Migratsiya `2026_12_23_100110_create_store_availability_events_table` jadvalni yaratadi va boshlang'ich
+qatorlarni yozadi: har do'konga holat izi — `resumed` yoki `paused`, manbasi `baseline` (jurnal do'konni shu paytdan biladi;
+shu payt to'xtatilgan yoki qarz blokidagi do'kon shu paytdan platformaning to'xtab turishi sifatida sanaladi), `pending` /
+`under_review` / `rejected` do'konga esa `paused` + `onboarding` (hisob birinchi faollashuvdan boshlanadi); tugmasi o'chiq
+do'konlar va faol bo'lmagan filiallarga o'z izining qatori. Bundan oldingi tarix yo'q va taxmin qilinmaydi: hisobot shu
+kundan sanaydi va `closed_minutes_from` da aytadi. Migratsiyadan keyin `php artisan stores:availability-reconcile` ni bir marta
+ishga tushiring (yuqorida).
+
+Qulflar: boshlang'ich qatorlar do'kon `id` si bo'yicha 1000 tadan, har bo'lak o'zining qisqa tranzaksiyasida yoziladi. Har
+qator tashqi kalit orqali o'z `stores` qatoriga `FOR KEY SHARE` qulf oladi va uni **shu bo'lak commit bo'lguncha** ushlaydi.
+Bu qulf faqat `FOR UPDATE` bilan to'qnashadi: daftarning `FOR NO KEY UPDATE` qulflari (sotuv, qaytarish, to'lov —
+`Store::ledgerLock`) va do'kon qatorining oddiy UPDATE'lari kutmaydi ham, kuttirmaydi ham. Do'kon qatorini `FOR UPDATE` bilan
+oladigan amallar (admin harakatlari `StoreActions`, tarif ko'chirish, obuna, qurilma ulash) o'sha do'kon tushgan bo'lak commit
+bo'lguncha kutadi (bir bo'lak — millisekundlar), bo'lak esa o'zidan oldin kelgan shunday tranzaksiyani kutadi
+(`lock_timeout` ≤ 500 ms, bir daqiqagacha qayta urinadi, so'ng migratsiya xato bilan to'xtaydi). Qayta ishga tushirish
+xavfsiz: jadval bor bo'lsa yaratilmaydi, boshlang'ich qatorlar **har do'kon uchun alohida** hal qilinadi — holat izida qatori
+bor do'kon (oldingi urinishda yozilgan bo'lak yoki yangi kod yaratgan do'kon) o'tkazib yuboriladi.
+Orqaga qaytarish: `down()` jadvalni o'chiradi; kod qaytarilsa-yu jadval qolsa, hech narsa unga yozmaydi va o'qimaydi.
+Rollar ajratilgan o'rnatmada yangi jadval huquqlarni standart huquqlardan oladi (db-roles, `ALTER DEFAULT PRIVILEGES`);
+yetishmasa `app:check-production` aytadi.
+
+**Qo'lda tekshirish.** `SELECT track, kind, source, at FROM store_availability_events WHERE store_id = <id> ORDER BY at, id;`
+
+## 37. Sayt sahifa ko'rishlari (P to'lqini, 5-qadam)
+
+`rizqim.uz` har sahifa ochilganda bitta `POST /api/v1/landing/visits` yuboradi; server faqat kunlik sonni oshiradi
+(`landing_daily_visits`; cookie, identifikator, IP, User-Agent saqlanmaydi). docs/API.md "Sayt sahifa ko'rishlari".
+
+- **Yoqish (ikki joyda, ikkalasi ham kerak).** Serverda `ANALYTICS_LANDING_ENABLED=1` (yoki umumiy `ANALYTICS_ENABLED=1` —
+  standart shunga teng; `backend/.env`, keyin `php artisan config:cache`) va saytda `infra/landing/site/site.config.js` da
+  `visits: true` (deploy bilan). **Maxfiylik siyosati yangilanib tasdiqlanmaguncha yoqmang** (docs/ANALYTICS_PLAN.md 9-bo'lim).
+  Bayroq o'chiq: endpoint baribir `204` qaytaradi va hech narsa yozmaydi; ariza formasi `utm_*` ni tashlab yuboradi.
+  `visits: false` bo'lsa sahifa umuman so'rov yubormaydi. Kampaniya kodi bor havolada ("Telegram'da ochish" → `?start=c_<kod>`)
+  bayroqlarga bog'liq emas.
+- **nginx (ikki qatlam).** `infra/landing/nginx.conf`: `location = /api/v1/landing/visits` — faqat `POST`, tana ≤ 2 KB,
+  `backend` ga uzatadi. `backend/docker/nginx.conf`: `analytics` yo'l sinfi va o'z `location`i (tana ≤ 2 KB, `analytics`
+  php-fpm puli va uning umumiy limit zonalari): sayt oqimi `default` puldagi buyurtma ishchilarini olmaydi; pul band bo'lsa
+  ko'rish yo'qoladi (`503`/`429`), sahifaga ta'sir qilmaydi. `FpmPoolRoutingTest` ikkala konfig va regex'ni tekshiradi.
+- **Limit.** `landing-visits`: IP bo'yicha 120/daq (kalit — IP'ning HMAC'i; Redis'dan IP'ni tiklab bo'lmaydi; operator NAT ortidagi ko'p tashrif sanalmay qolmasin). nginx'da ham o'z zonasi: IP bo'yicha `NGINX_LANDING_RATE` (120/daq) + `NGINX_LANDING_BURST` (20), client-errors bilan umumiy emas. Kuniga ko'pi bilan
+  2 000 ta yangi utm/referrer qatori (`analytics.landing.max_new_dimension_rows_per_day`), shundan bitta IP ko'pi bilan 20 ta (`..._per_day_per_ip`, kalit `landing-new:<sana>:<HMAC>`); undan keyin `other`. Hisoblagich
+  keshda (Redis): kesh tozalansa chegara kun ichida qayta boshlanishi mumkin (jadval baribir cheksiz o'smaydi).
+- **Saqlash.** `landing_daily_visits` qatorlari 25 oydan keyin oyning 1-kuni 04:40 da `php artisan landing:prune-visits`
+  bilan o'chadi (`analytics.landing.retention_months`). Shaxsiy ma'lumot yo'q, maxfiylik so'rovida o'chiriladigan narsa yo'q.
+- **Arizadagi `utm_*`.** `store_applications.utm_source|utm_medium|utm_campaign` (varchar 32, ixtiyoriy); bayroq o'chiq bo'lsa
+  yozilmaydi. Migratsiyalar: `2026_12_23_100200_create_landing_daily_visits_table`, `2026_12_23_100210_add_utm_to_store_applications_table`.
+
+
+## 38. Kampaniyalar va atributsiya (T3, 4- va 21-qadam; agent B1)
+
+**Nima bu.** Kampaniya havolasi (`c_<kod>`) yoki restoranning o'z havolasi (`s_<uuid>`) bilan kelgan **yangi** mijoz
+hisobiga bir marta "birinchi tegish" yoziladi (`user_attributions`). Boshqaruv markazi → Marketing → Kampaniyalar;
+hamkor paneli → Marketing (restoran havolasi, QR, o'z kampaniyalari). API: [API.md](API.md) "Kampaniyalar".
+
+**Yoqish.** Standart o'chiq. `ANALYTICS_ATTRIBUTION_ENABLED` yozilmasa `ANALYTICS_ENABLED` ga ergashadi (maxfiylik
+siyosatining yangi matni e'lon qilingandan keyin yoqiladi); alohida boshqarish uchun `ANALYTICS_ATTRIBUTION_ENABLED=1`
+yoki `0`, keyin `docker compose up -d backend` (config keshi). O'chiq paytda: kirish va bot `/start` hech narsa
+yozmaydi va o'qimaydi (`user_attributions`, `pending_attributions`, kesh), kampaniyalarni yaratish, havolalar va QR
+ishlaydi, `s_<uuid>` va restoran kampaniyasi mijozni restoran sahifasiga olib boradi, ekranlarda "statistika hali
+yoqilmagan" (`collecting: false`). **O'chiq paytda kelgan mijozlar keyin sanalmaydi** (orqaga to'ldirib bo'lmaydi);
+oldin chop etilgan havolalar yoqilgandan boshlab sanay boshlaydi.
+
+**Telegram havolalari — egasi bajaradigan ish (Q7).** Mini App'ni to'g'ridan-to'g'ri ochadigan havola
+(`https://t.me/<bot>?startapp=...`) ishlashi uchun ikkitadan biri kerak:
+1. (tavsiya) @BotFather → botni tanlang → **Bot Settings → Configure Mini App → Main Mini App** ni yoqing va Mini App
+   manzilini (`TELEGRAM_WEBAPP_URL`) kiriting. `.env` o'zgarmaydi;
+2. yoki @BotFather → `/newapp` bilan qisqa nom yarating (masalan `app`) va `backend/.env` ga
+   `TELEGRAM_MINIAPP_SHORT_NAME=app` yozing: havolalar `https://t.me/<bot>/app?startapp=...` bo'ladi. Qiymat 3–64 ta
+   lotin harfi, raqam yoki `_` bo'lishi kerak; boshqacha yozilsa (bo'sh joy, tire, to'liq havola) u **e'tiborga
+   olinmaydi** — havolalar qisqa nomsiz quriladi va logga bir marta `TELEGRAM_MINIAPP_SHORT_NAME is not a valid Mini
+   App short name` ogohlantirishi tushadi (har jarayonda bir marta). Havolada qisqa nom ko'rinmasa shu logni qidiring.
+**Bittasi ham qilinmaguncha** `miniapp` havolasi va uning QR kodi Mini App'ni ochmaydi; faqat **bot havolasi**
+(`https://t.me/<bot>?start=c_<kod>`) ishlaydi va sanaydi: odam botda `/start` bosadi, havola 30 kun saqlanadi
+(`pending_attributions`), telefonini yuborganda hisob bilan birga atributsiya yoziladi. Bot tugmasi (`web_app`) bilan
+ochilgan Mini App'ga Telegram `start_param` bermaydi — shu sababli bot yo'li alohida saqlanadi. Tekshirish: havolani
+telefonda oching; Mini App ochilib, restoran havolasida restoran sahifasi chiqsa, sozlama to'g'ri.
+
+**Ishonch.** Faqat Telegram imzolagan `initData` ichidagi `start_param` (kirishda server tekshiradi) va bot `/start`
+yuki hisobga olinadi; so'rov tanasidagi qiymat — yo'q. Mini App hodisasidagi (`app_open`) "kampaniyadan keldim"
+da'vosi faqat shu kirish tasdiqlagan bo'lsa saqlanadi (keshdagi belgi, 12 soat), aks holda `unknown`. Belgi bir
+martalik: birinchi mos `app_open` uni oladi, takroriy da'vo `unknown`.
+
+**Saqlash muddati.** `user_attributions` — hisob mavjud ekan saqlanadi (egasi qarori Q3: 30 kunlik tushum oynasi,
+kogortalar va kampaniya bo'yicha LTV uchun kerak). Siyosatning 1.1-bo'limiga yurist shu haqda bir gap qo'shishi kerak
+(`docs/legal/README.md`, "Noaniq joylar"). `pending_attributions` — 30 kun, kunlik `model:prune` o'chiradi (alohida
+cron kerak emas). Maxfiylik so'rovida ikkalasi ham o'chadi (32-bo'lim). Kampaniyalar o'chirilmaydi.
+
+**Nosozlik.** Atributsiya yozuvi xato bersa kirish va bot javobi to'xtamaydi: xato Sentry/logga tushadi
+(`AttributionRecorder`), mijoz kiraveradi, faqat o'sha hisob sanalmay qoladi. Kampaniya kodi 60 soniya keshlanadi
+(`analytics:campaign:<kod>`); admin yoki egasi kampaniyani o'zgartirganda, shuningdek restoran o'chirilganda,
+to'xtatilganda yoki qayta yoqilganda (uning hamma kampaniyalari uchun) shu kesh o'zgarish saqlangach darhol
+tozalanadi. Faol bo'lmagan restoranning havolasi va kampaniyalari hech narsa sanamaydi. Baza xatosi logga faqat
+SQLSTATE kodi bilan tushadi (`Attribution storage failed (SQLSTATE ...)`): so'rov matni va undagi Telegram id yozilmaydi.

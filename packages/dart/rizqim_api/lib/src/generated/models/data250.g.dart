@@ -7,17 +7,17 @@ part of 'data250.dart';
 // **************************************************************************
 
 Data250 _$Data250FromJson(Map<String, dynamic> json) => Data250(
-  event: Event5.fromJson(json['event'] as Map<String, dynamic>),
-  summary: Summary9.fromJson(json['summary'] as Map<String, dynamic>),
+  event: Event.fromJson(json['event'] as Map<String, dynamic>),
+  summary: Summary7.fromJson(json['summary'] as Map<String, dynamic>),
   rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows10.fromJson(e as Map<String, dynamic>))
+      .map((e) => Rows7.fromJson(e as Map<String, dynamic>))
       .toList(),
   entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries6.fromJson(e as Map<String, dynamic>))
+      .map((e) => Entries4.fromJson(e as Map<String, dynamic>))
       .toList(),
   cancellation: json['cancellation'] == null
       ? null
-      : Cancellation3.fromJson(json['cancellation'] as Map<String, dynamic>),
+      : Cancellation.fromJson(json['cancellation'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data250ToJson(Data250 instance) => <String, dynamic>{

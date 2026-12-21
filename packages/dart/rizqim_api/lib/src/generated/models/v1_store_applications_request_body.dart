@@ -22,6 +22,9 @@ class V1StoreApplicationsRequestBody {
     this.comment,
     this.source,
     this.website,
+    this.utmSource,
+    this.utmMedium,
+    this.utmCampaign,
   });
 
   factory V1StoreApplicationsRequestBody.fromJson(Map<String, Object?> json) =>
@@ -39,6 +42,12 @@ class V1StoreApplicationsRequestBody {
   final String? comment;
   final Source4? source;
   final String? website;
+  @JsonKey(name: 'utm_source')
+  final String? utmSource;
+  @JsonKey(name: 'utm_medium')
+  final String? utmMedium;
+  @JsonKey(name: 'utm_campaign')
+  final String? utmCampaign;
 
   Map<String, Object?> toJson() => _$V1StoreApplicationsRequestBodyToJson(this);
 }

@@ -1,5 +1,6 @@
 import { isAxiosError } from 'axios';
 import { logApiError } from './apiError';
+import { useLaunchStart, type LaunchStart } from './launchStart';
 import { isLaunchRefused, noteLaunchRefused } from './launch';
 import { isCurrentTelegramUser, LAUNCH_EXPIRED_ERROR, useSessionStatus } from './session';
 import { authClient } from '../services/authClient';
@@ -18,7 +19,7 @@ import type { ApiResponse, LoginPayload } from '../types';
 //  - success stores the session and clears whatever error an earlier attempt left on the sign-in status.
 
 export type SignInOutcome =
-  | { ok: true; token: string }
+  | { ok: true; token: string; start?: LaunchStart }
   | { ok: false; error: string; launchExpired: boolean };
 
 const SIGN_IN_TIMEOUT_MS = 10_000;
@@ -70,10 +71,13 @@ async function postSignIn(initData: string, startParam: string | null): Promise<
     if (!isCurrentTelegramUser(data.user)) {
       return { ok: false, error: 'Authentication failed: the account does not match this Telegram user.', launchExpired: false };
     }
+    // Before the session is stored, so the screen that reacts to the session already sees where the launch leads
+    const start = data.start && typeof data.start === 'object' ? data.start : undefined;
+    useLaunchStart.getState().setStart(start ?? null);
     useAuthStore.getState().setAuth(data.token, data.user, data.store, data.sms_verification_required);
     useSessionStatus.setState({ error: null, reopen: false });
     console.log('Successfully Authenticated via Telegram!');
-    return { ok: true, token: data.token };
+    return start ? { ok: true, token: data.token, start } : { ok: true, token: data.token };
   } catch (err) {
     // Status + message only: the raw axios error embeds the request body (initData) in err.config
     logApiError('Auth Error:', err);

@@ -16,6 +16,7 @@ import {
   Hourglass,
   LayoutDashboard,
   Map,
+  Megaphone,
   PackageX,
   PiggyBank,
   Printer,
@@ -62,6 +63,7 @@ import type { MessageKey } from '@/i18n';
 //   permissions what each role may do alone, the "Huquqlar" page (permissions.manage, the owner)
 //   audit      the store's harakatlar jurnali (audit.view, the owner by default; P4-32, the old store panel's log)
 //   billing    the plan, devices, invoices and how to pay, "Tarif va to'lov" (finance.view)
+//   marketing  the store's customer link, QR code and own campaigns (reports.view; changing needs settings.manage; T3 step 21)
 //   fiscal     MXIK readiness (menu.view / settings.manage), fiscal settings (settings.manage), receipts (finance.view / reports.view);
 //              the section opens for menu.manage (not every menu.view: cooks and waiters have it), settings.manage, finance.view, reports.view
 export type NavKey =
@@ -94,6 +96,7 @@ export type NavKey =
   | 'audit'
   | 'fiscal'
   | 'reports'
+  | 'marketing'
   | 'finance'
   | 'billing';
 
@@ -141,6 +144,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: 'audit', href: '/audit', label: 'nav_audit', anyOf: ['audit.view'], icon: History },
   { key: 'fiscal', href: '/fiscal', label: 'nav_fiscal', anyOf: ['settings.manage', 'menu.manage', 'finance.view', 'reports.view'], icon: ReceiptText },
   { key: 'reports', href: '/reports', label: 'nav_reports', anyOf: ['reports.view'], icon: ChartColumn },
+  // T3 step 21: the store's own customer link, its QR code and campaigns (read: reports.view, change: settings.manage)
+  { key: 'marketing', href: '/marketing', label: 'mk_nav', anyOf: ['reports.view'], icon: Megaphone },
   { key: 'finance', href: '/finance', label: 'nav_finance', anyOf: ['finance.view'], icon: Wallet },
   { key: 'billing', href: '/billing', label: 'nav_billing', anyOf: ['finance.view'], icon: BadgeCheck },
 ];

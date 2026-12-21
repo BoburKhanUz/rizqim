@@ -452,6 +452,11 @@ uchun ikkita) topilmalari tuzatilgan. T2 (Davr akti) savollariga dizayndagi tavs
 (ekvayring, platforma chegirmasi, yetkazish) faqat "ma'lumot uchun" blokida; akt rasmiy solishtirma dalolatnoma emas;
 to'lov qatori "Restoranga o'tkazilgan pul"; muvozanatsiz akt egaga ko'rsatilmaydi (409 + ogohlantirish).
 
+**T2 bajarildi (21.12.2026, PR #74):** 11–12-qadamlar — restoran Davr akti (backend `GET /owner/finance/statement` va admin
+varianti, CSV/XLSX, chop etish sahifasi, `statement_unbalanced` ogohlantirishi, `finance:statement-check`). Hamkor panelida
+Moliya → "Davr akti", boshqaruv markazida restoran kartasida. Backend va ekranlar uchun to'rtta mustaqil tekshiruv topilmalari
+tuzatilgan. Ekranni yoqishdan oldin production'da `php artisan finance:statement-check` ishga tushiriladi.
+
 ---
 
 ## 8. Ataylab qilinmaydiganlar
@@ -772,8 +777,9 @@ to add `?start=c_<code>`; `form.js` adds the utm fields to the application POST.
 
 Bot `/start c_<code>` (`TelegramMessageHandler::start`): when no user with that telegram_id exists, upsert
 `pending_attributions`; `AuthenticateTelegramUserAction` (new-user branch, next to the referral code at line ~147)
-writes `user_attributions` from `start_param` or the pending row, inside the same DB transaction as the user insert;
-never for staff (invite path) or platform accounts.
+writes `user_attributions` from `start_param` or the pending row, **after the user insert has committed** (not in the
+same DB transaction: by design, so a sign-in never waits on or rolls back with attribution; the write has its own
+savepoint and is rescued, T3-B1 review B-N2); never for staff (invite path) or platform accounts.
 
 `POST /api/v1/client-errors` (optional `auth:sanctum` resolution; `throttle:client-errors` 30/min per user or IP, 300/day
 per IP) and `POST /api/v1/pos/client-errors` (terminal device auth, 60/min per device): `{app, release, platform,

@@ -1,7 +1,7 @@
 'use client';
 
 import { useId } from 'react';
-import { Card, cx, formatMoney, formatNumber } from '@rizqim/ui';
+import { Card, cx, formatDate, formatMoney, formatNumber } from '@rizqim/ui';
 import { useI18n } from '../I18nProvider';
 import { BasisNote, deltaText } from './InsightCharts';
 import { labelFor } from './format';
@@ -131,12 +131,17 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-// "Sifat": acceptance, speed and ratings of the Telegram and mobile orders. `closed_minutes` is null until the
-// availability journal exists: its row is then hidden, not shown as 0.
+// "Sifat": acceptance, speed and ratings of the Telegram and mobile orders. `closed_minutes` is null when the availability
+// journal does not cover the period: "no data", not 0. `closed_minutes_by` splits it into the owner's and the platform's;
+// `closed_minutes_from` is the day counting began when the period starts before the journal.
 export function QualityBlock({ report }: { report: QualityReport }) {
   const { t, language } = useI18n();
   const titleId = useId();
   const { ratings } = report;
+  // null: the availability journal does not cover the period (or does not exist yet): "no data", never a 0
+  const closed = report.closed_minutes ?? null;
+  const closedBy = report.closed_minutes_by ?? null;
+  const closedFrom = report.closed_minutes_from ?? null;
   return (
     <Card className="flex flex-col gap-3" aria-labelledby={titleId} data-testid="quality-block">
       <h2 id={titleId} className="text-headline font-bold text-fg">
@@ -149,8 +154,19 @@ export function QualityBlock({ report }: { report: QualityReport }) {
         <Row label={t('si_q_acceptTime')} value={formatSeconds(report.avg_accept_seconds, t)} />
         <Row label={t('si_prepReady')} value={formatSeconds(report.avg_prep_seconds, t)} />
         <Row label={t('si_q_rating')} value={ratings.count > 0 && ratings.average !== null ? t('si_q_ratingValue', { avg: ratings.average, n: formatNumber(ratings.count, language) }) : '—'} />
-        {report.closed_minutes !== null && report.closed_minutes !== undefined && <Row label={t('si_q_closed')} value={t('si_min', { n: formatNumber(report.closed_minutes, language) })} />}
+        <Row label={t('si_q_closed')} value={closed === null ? t('si_q_closedNone') : t('si_min', { n: formatNumber(closed, language) })} />
+        {closed !== null && closedBy && (
+          <>
+            <Row label={t('si_q_closedOwner')} value={t('si_min', { n: formatNumber(closedBy.owner, language) })} />
+            <Row label={t('si_q_closedPlatform')} value={t('si_min', { n: formatNumber(closedBy.platform, language) })} />
+          </>
+        )}
       </dl>
+      {closed !== null && closedFrom && (
+        <p className="text-footnote text-fg-muted" data-testid="closed-from-note">
+          {t('si_q_closedFrom', { date: formatDate(new Date(`${closedFrom}T12:00:00`), language) })}
+        </p>
+      )}
       <p className="text-caption text-fg-muted">{t('si_qualityNote')}</p>
       <BasisNote basis={report.period.basis} />
     </Card>

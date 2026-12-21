@@ -7,31 +7,43 @@ part of 'data177.dart';
 // **************************************************************************
 
 Data177 _$Data177FromJson(Map<String, dynamic> json) => Data177(
-  from: json['from'] as String,
-  to: json['to'] as String,
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  sold: Sold.fromJson(json['sold'] as Map<String, dynamic>),
-  redeemed: Redeemed.fromJson(json['redeemed'] as Map<String, dynamic>),
-  refunded: Refunded.fromJson(json['refunded'] as Map<String, dynamic>),
-  netChange: json['net_change'] as String,
-  outstanding: Outstanding.fromJson(
-    json['outstanding'] as Map<String, dynamic>,
-  ),
-  blocked: Blocked2.fromJson(json['blocked'] as Map<String, dynamic>),
-  expired: Expired.fromJson(json['expired'] as Map<String, dynamic>),
-  asOf: json['as_of'] as String,
+  uuid: json['uuid'] as String,
+  branchId: (json['branch_id'] as num).toInt(),
+  businessDate: json['business_date'] as String,
+  shiftUuid: json['shift_uuid'] as String?,
+  rule: json['rule'] as String,
+  roles: (json['roles'] as List<dynamic>).map((e) => e as String).toList(),
+  roleWeights: Map<String, String>.from(json['role_weights'] as Map),
+  poolAmount: json['pool_amount'] as String,
+  tipsCount: (json['tips_count'] as num).toInt(),
+  distributed: json['distributed'] as String,
+  status: json['status'] as String,
+  computedAt: json['computed_at'] as String?,
+  closedAt: json['closed_at'] as String?,
+  closedBy: json['closed_by'] == null
+      ? null
+      : ClosedBy3.fromJson(json['closed_by'] as Map<String, dynamic>),
+  manualParticipants: json['manual_participants'] as bool,
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines9.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data177ToJson(Data177 instance) => <String, dynamic>{
-  'from': instance.from,
-  'to': instance.to,
+  'uuid': instance.uuid,
   'branch_id': instance.branchId,
-  'sold': instance.sold,
-  'redeemed': instance.redeemed,
-  'refunded': instance.refunded,
-  'net_change': instance.netChange,
-  'outstanding': instance.outstanding,
-  'blocked': instance.blocked,
-  'expired': instance.expired,
-  'as_of': instance.asOf,
+  'business_date': instance.businessDate,
+  'shift_uuid': instance.shiftUuid,
+  'rule': instance.rule,
+  'roles': instance.roles,
+  'role_weights': instance.roleWeights,
+  'pool_amount': instance.poolAmount,
+  'tips_count': instance.tipsCount,
+  'distributed': instance.distributed,
+  'status': instance.status,
+  'computed_at': instance.computedAt,
+  'closed_at': instance.closedAt,
+  'closed_by': instance.closedBy,
+  'manual_participants': instance.manualParticipants,
+  'lines': instance.lines,
 };

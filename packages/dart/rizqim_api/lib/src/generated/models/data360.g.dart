@@ -7,11 +7,11 @@ part of 'data360.dart';
 // **************************************************************************
 
 Data360 _$Data360FromJson(Map<String, dynamic> json) => Data360(
-  movement: Movement.fromJson(json['movement'] as Map<String, dynamic>),
-  shift: Shift4.fromJson(json['shift'] as Map<String, dynamic>),
+  releases: (json['releases'] as List<dynamic>)
+      .map((e) => Releases.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data360ToJson(Data360 instance) => <String, dynamic>{
-  'movement': instance.movement,
-  'shift': instance.shift,
+  'releases': instance.releases,
 };

@@ -6,16 +6,10 @@ part of 'data215.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data215 _$Data215FromJson(Map<String, dynamic> json) => Data215(
-  period: json['period'] as String,
-  periodLabel: json['period_label'] as String,
-  salesAttribution: json['sales_attribution'] as String,
-  salesAttributionLabel: json['sales_attribution_label'] as String,
-);
+Data215 _$Data215FromJson(Map<String, dynamic> json) =>
+    Data215(path: json['path'] as String, url: json['url'] as String);
 
 Map<String, dynamic> _$Data215ToJson(Data215 instance) => <String, dynamic>{
-  'period': instance.period,
-  'period_label': instance.periodLabel,
-  'sales_attribution': instance.salesAttribution,
-  'sales_attribution_label': instance.salesAttributionLabel,
+  'path': instance.path,
+  'url': instance.url,
 };

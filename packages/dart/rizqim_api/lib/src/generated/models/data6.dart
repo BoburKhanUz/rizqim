@@ -5,6 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'store.dart';
+import 'start.dart';
 import 'device6.dart';
 
 part 'data6.g.dart';
@@ -16,6 +17,7 @@ class Data6 {
     required this.user,
     required this.store,
     required this.smsVerificationRequired,
+    required this.start,
     this.tokenExpiresAt,
     this.refreshToken,
     this.refreshTokenExpiresAt,
@@ -29,6 +31,7 @@ class Data6 {
   final Store? store;
   @JsonKey(name: 'sms_verification_required')
   final bool smsVerificationRequired;
+  final Start start;
   @JsonKey(name: 'token_expires_at')
   final String? tokenExpiresAt;
   @JsonKey(name: 'refresh_token')

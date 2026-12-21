@@ -4,48 +4,38 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'delta2.dart';
+import 'by_method2.dart';
+import 'by_staff.dart';
+import 'corrections.dart';
 
 part 'totals3.g.dart';
 
 @JsonSerializable()
 class Totals3 {
   const Totals3({
-    required this.branchId,
-    required this.name,
-    required this.ordersCount,
-    required this.deliveredCount,
-    required this.canceledCount,
-    required this.cancelRate,
-    required this.revenue,
-    required this.averageCheck,
-    required this.averagePrepSeconds,
-    required this.averageDeliverySeconds,
-    required this.delta,
+    required this.count,
+    required this.amount,
+    required this.byMethod,
+    required this.personal,
+    required this.pool,
+    required this.unassigned,
+    required this.byStaff,
+    required this.corrections,
   });
 
   factory Totals3.fromJson(Map<String, Object?> json) =>
       _$Totals3FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final String? name;
-  @JsonKey(name: 'orders_count')
-  final int ordersCount;
-  @JsonKey(name: 'delivered_count')
-  final int deliveredCount;
-  @JsonKey(name: 'canceled_count')
-  final int canceledCount;
-  @JsonKey(name: 'cancel_rate')
-  final String? cancelRate;
-  final String revenue;
-  @JsonKey(name: 'average_check')
-  final String averageCheck;
-  @JsonKey(name: 'average_prep_seconds')
-  final int? averagePrepSeconds;
-  @JsonKey(name: 'average_delivery_seconds')
-  final int? averageDeliverySeconds;
-  final Delta2? delta;
+  final int count;
+  final String amount;
+  @JsonKey(name: 'by_method')
+  final List<ByMethod2> byMethod;
+  final String personal;
+  final String pool;
+  final String unassigned;
+  @JsonKey(name: 'by_staff')
+  final List<ByStaff> byStaff;
+  final Corrections corrections;
 
   Map<String, Object?> toJson() => _$Totals3ToJson(this);
 }

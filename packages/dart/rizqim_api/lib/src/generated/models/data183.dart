@@ -4,48 +4,48 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'sold.dart';
+import 'redeemed.dart';
+import 'refunded.dart';
+import 'outstanding.dart';
+import 'blocked2.dart';
+import 'expired.dart';
+
 part 'data183.g.dart';
 
 @JsonSerializable()
 class Data183 {
   const Data183({
-    required this.id,
+    required this.from,
+    required this.to,
     required this.branchId,
-    required this.name,
-    required this.purpose,
-    required this.connection,
-    required this.address,
-    required this.port,
-    required this.paperWidth,
-    required this.stationId,
-    required this.deviceId,
-    required this.isActive,
-    required this.encoding,
-    required this.printAsImage,
+    required this.sold,
+    required this.redeemed,
+    required this.refunded,
+    required this.netChange,
+    required this.outstanding,
+    required this.blocked,
+    required this.expired,
+    required this.asOf,
   });
 
   factory Data183.fromJson(Map<String, Object?> json) =>
       _$Data183FromJson(json);
 
-  final int id;
+  final String from;
+  final String to;
   @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String name;
-  final String purpose;
-  final String connection;
-  final String? address;
-  final int? port;
-  @JsonKey(name: 'paper_width')
-  final int paperWidth;
-  @JsonKey(name: 'station_id')
-  final int? stationId;
-  @JsonKey(name: 'device_id')
-  final String? deviceId;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  final String? encoding;
-  @JsonKey(name: 'print_as_image')
-  final bool printAsImage;
+  final int? branchId;
+  final Sold sold;
+  final Redeemed redeemed;
+  final Refunded refunded;
+  @JsonKey(name: 'net_change')
+  final String netChange;
+  final Outstanding outstanding;
+  final Blocked2 blocked;
+  final Expired expired;
+  @JsonKey(name: 'as_of')
+  final String asOf;
 
   Map<String, Object?> toJson() => _$Data183ToJson(this);
 }
