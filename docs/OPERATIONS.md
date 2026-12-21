@@ -1096,6 +1096,11 @@ ishga tushmaydi. Tekshirilmaydigan yagona narsa: yuqorida aytilgan tashqi kalit 
 `TENANT_RLS_READS=1` (faqat `TENANT_RLS=1` bilan birga ma'noga ega) bo'lsa, do'kon so'rovining siyosat ostidagi jadvalni
 nomlagan har bir tranzaksiyadan tashqari `SELECT`'i ham o'zining qisqa tranzaksiyasida `rizqim_tenant` roli bilan
 bajariladi: boshqa do'kon qatori o'qilmaydi (xato emas, bo'sh natija). Boshqa jadvallarning o'qishlari o'zgarmaydi.
+Bu so'rov matni bo'yicha aniqlanadi (tahlilchi emas), ya'ni faqat tasniflagich taniydigan so'rovlar uchun: jadval nomi
+`from`, `join`, `update`, `into`, `table` yoki verguldan keyin kelsa. Tanimaydiganlari (ular avvalgidek ilova filtri bilan
+qoladi): oylik bo'lim nomi bilan to'g'ridan-to'g'ri so'rov (`audit_logs_2026_01`; bo'limning o'z siyosati yo'q, siyosat
+ota jadvalda), `public` dan boshqa sxema, view yoki funksiya orqali o'qish. `app:check-production` rejim yoqilganini har
+ishga tushishda aytadi, `TENANT_RLS=0` bilan qo'yilgan bo'lsa ogohlantiradi.
 Narxi: har shunday o'qishga yana uchta xabar (BEGIN, rol va do'kon, COMMIT), tushlik yukida tranzaksiyalar soni 5-10
 barobar. **Yuk o'lchovi (`docs/scale/M4_DESIGN.md`, 4.3 «As built»; natija `docs/scale/RESULTS_M4.md` ga yoziladi)
 o'tmaguncha va egasi qaror qilmaguncha yoqilmaydi.** Yoqish: ildizdagi `.env` ga `TENANT_RLS_READS=1`, so'ng

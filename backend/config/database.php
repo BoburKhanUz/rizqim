@@ -186,8 +186,9 @@ return [
     */
 
     'tenant_rls' => [
-        'enabled' => (bool) env('TENANT_RLS', false),
-        'reads' => (bool) env('TENANT_RLS_READS', false),
+        // 1/true/on/yes = on; anything else (0, false, off, no, empty, a typo) = off: a (bool) cast read "off" as on
+        'enabled' => filter_var(env('TENANT_RLS', false), FILTER_VALIDATE_BOOLEAN),
+        'reads' => filter_var(env('TENANT_RLS_READS', false), FILTER_VALIDATE_BOOLEAN),
         'role' => env('DB_TENANT_ROLE', 'rizqim_tenant'),
     ],
 

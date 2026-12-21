@@ -420,10 +420,15 @@ query; COMMIT` as a non-owner role; latency ms; run-to-run noise ≈ ±5 %)
 - Reads mode (wave T5): **built, off by default, not to be switched on before its own load run.** Flag
   `TENANT_RLS_READS` (`config('database.tenant_rls.reads')`, `TenantRls::readsEnabled()`; means nothing without
   `TENANT_RLS=1`). `RevisionPostgresConnection::select()` and `cursor()` go through `asTenantRead()`, the twin of
-  `asTenantWrite()`: a select of a tenant request outside a transaction whose text names one of `TenantRls::TABLES`
-  after `from` / `join` (anywhere: subqueries, CTEs, unions) runs in a short transaction of its own, which takes role
-  and store exactly like any other (BEGIN, the two `SET LOCAL` in one message, the select, COMMIT); a cursor keeps
-  that transaction until it is read out or dropped. Passed through unchanged: inside a tenant transaction, inside
+  `asTenantWrite()`: a select of a tenant request outside a transaction runs in a short transaction of its own, which
+  takes role and store exactly like any other (BEGIN, the two `SET LOCAL` in one message, the select, COMMIT), **for
+  the statements the classifier recognises** (`readsTenantTable()`, a text match, not a parser): one of
+  `TenantRls::TABLES`, bare, quoted or `public.`-qualified, anywhere in the text after `from`, `join`, `update`,
+  `into` or `table` (whitespace, `(`, `only`, `lateral` and comments may stand between) or after a comma (comma
+  joins). Known negatives, which stay with the application guard as in writes mode: a partition named directly (it
+  carries no policy of its own either: the policy is the parent's), a table qualified with another schema, a table
+  behind a view or function. A cursor's statement is run the same way and its rows are handed out after the COMMIT
+  (pdo_pgsql holds the result on the client), so the caller's loop body is in no transaction of the connection's. Passed through unchanged: inside a tenant transaction, inside
   `TenantRls::asApp()`, unbound, pretending, the flag off, and every select that names no such table. Not a
   session-level role (impossible under transaction pooling: the next statement may get another server connection) and
   not one transaction per request (rejected below). The risk is a silent empty result, not an error: a read outside
