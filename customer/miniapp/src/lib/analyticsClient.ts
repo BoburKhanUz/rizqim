@@ -126,6 +126,8 @@ function propValue(rule: Rule, value: unknown): string | number | undefined {
   }
 }
 
+const STORE_LINK_RE = /^s_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 /** The kind of a Telegram start_param, as the server reads it (App\Domain\Analytics\StartParam). */
 export function startKindOf(param: string | null | undefined): { start_kind: StartKind; campaign_code?: string } {
   if (!param) return { start_kind: 'none' };
@@ -137,7 +139,10 @@ export function startKindOf(param: string | null | undefined): { start_kind: Sta
   }
   if (['ref_', 'referrer_', 'rizqim_'].some((prefix) => lower.startsWith(prefix))) return { start_kind: 'referral' };
   if (lower.startsWith('invite_')) return { start_kind: 'invite' };
-  if (lower.startsWith('store_') || lower.startsWith('s_')) return { start_kind: 'store' };
+  // Only a store link (`s_<uuid>`) is one the server can confirm: it writes the launch marker an app_open's `store` claim
+  // is checked against (EventIngestor). The legacy `store_<uuid>` (bot group binding / store context) and an `s_` without
+  // a uuid leave no marker, so the server would turn that claim into `unknown`: say so up front.
+  if (STORE_LINK_RE.test(lower)) return { start_kind: 'store' };
   return { start_kind: 'unknown' };
 }
 

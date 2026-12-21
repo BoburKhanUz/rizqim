@@ -17,6 +17,7 @@ import { ConsentNotice } from './components/ConsentNotice';
 import { FullScreenLoader, ErrorFallback, RouteErrorBoundary, RouteFallback } from './components/Feedback';
 import { lazyWithRetry } from './lib/lazyWithRetry';
 import { loadCategoryDetail, loadOrders, loadStoreDetail, loadStores } from './lib/customerPages';
+import { useLaunchNavigation } from './lib/launchStart';
 import { getRoleHomePath, isCustomerRole } from './lib/roles';
 import { useTelegramBackButton } from './hooks/useTelegramBackButton';
 import { BottomNav } from './components/navigation/BottomNav';
@@ -200,6 +201,7 @@ function AppContent() {
   useState(() => trackAppOpen(tg.initDataUnsafe?.start_param, tg.initData));
   useAnalyticsAuth(isAuthenticating, token, user);
   const isCustomer = isCustomerRole(user?.role);
+  useLaunchNavigation(); // a store link (s_<uuid>) opens that store once per launch
 
   const { t, language } = useLanguageStore();
 

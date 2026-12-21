@@ -40,6 +40,8 @@ export interface AuthPayload {
 // POST /auth/telegram
 export interface LoginPayload extends AuthPayload {
   token: string;
+  // What the launch was (Telegram-signed start_param) and the store to open; absent on servers older than T3 step 4
+  start?: { kind?: string | null; store_uuid?: string | null } | null;
 }
 
 // POST /phone/send-code. `code` is only filled on a local backend that is set up to expose it.
