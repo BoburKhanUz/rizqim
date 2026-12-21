@@ -93,6 +93,13 @@ Artisan::command('stores:availability-reconcile', function (\App\Domain\Stores\A
     $this->info("{$done['written']} availability journal correction(s) written, {$done['skipped']} left to the next run ({$done['stores']} store(s), {$done['branches']} branch(es) checked)");
 })->purpose('Write a correction row where a store or branch differs from the newest row of its availability journal');
 Schedule::command('stores:availability-reconcile')->dailyAt('04:23')->withoutOverlapping(30);
+
+// Wave P step 5: rizqim.uz visit counters (landing_daily_visits, no personal data) older than 25 months are deleted monthly
+Artisan::command('landing:prune-visits', function () {
+    $months = (int) config('analytics.landing.retention_months', 25);
+    $this->info(\Illuminate\Support\Facades\DB::table('landing_daily_visits')->where('date', '<', now('Asia/Tashkent')->subMonths($months)->toDateString())->delete() . ' landing_daily_visits row(s) deleted');
+})->purpose('Delete landing_daily_visits rows older than analytics.landing.retention_months (default 25)');
+Schedule::command('landing:prune-visits')->monthlyOn(1, '04:40')->withoutOverlapping(30);
 // M3: failed queue jobs are kept 30 days (Monitoring's failed_jobs_spike reads the recent ones), then pruned
 Schedule::command('queue:prune-failed', ['--hours' => 720])->daily()->withoutOverlapping(30);
 

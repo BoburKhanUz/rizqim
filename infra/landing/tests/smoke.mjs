@@ -253,6 +253,84 @@ async function step2(page) {
   ok('photo slots: owner files replace drawings, disabled slot keeps the SVG, missing file falls back');
 }
 
+// 7. visit beacon and campaign links (docs/ANALYTICS_PLAN.md 4.2): off by default (no beacon at all); on, one beacon per page
+//    load with the normalised utm_*, the referrer's host only and the language; utm_campaign = a code rewrites the bot
+//    links to ?start=c_<code>, utm_* follow same-site links and the application body; nothing in cookies or storage
+async function withVisits(page, on) {
+  await page.route('**/site.config.js', async (r) => { const res = await r.fetch(); r.fulfill({ response: res, body: (await res.text()) + `\nwindow.RZ_SITE.visits = ${on};\n` }); });
+}
+{
+  const { ctx, page } = await newPage(1440);
+  const beacons = [];
+  await page.route('**/api/v1/landing/visits', (r) => { beacons.push(r.request()); return r.fulfill({ status: 204 }); });
+  await page.goto(base + '/?utm_campaign=R7_abc12');
+  await page.waitForSelector('html[data-ready]');
+  await page.waitForTimeout(300);
+  assert.equal(beacons.length, 0, 'visits: false (the default) sends no beacon at all');
+  // the bot links still get the campaign code (no collection)
+  assert.equal(await page.locator('a[data-cfg-href="botUrl"]').first().getAttribute('href'), 'https://t.me/rizqimbot?start=c_r7_abc12');
+  await ctx.close();
+  ok('visits: false sends no beacon; bot links still carry ?start=c_<code>');
+}
+{
+  const { ctx, page, posts } = await newPage(1440);
+  await withVisits(page, true);
+  const beacons = [];
+  await page.route('**/api/v1/landing/visits', (r) => { beacons.push({ method: r.request().method(), body: JSON.parse(r.request().postData() || '{}') }); return r.fulfill({ status: 204 }); });
+  await page.goto(base + '/?utm_source=Instagram&utm_medium=campaign&utm_campaign=R7_abc12&junk=1', { referer: 'https://www.google.com/search?q=secret' });
+  await page.waitForSelector('html[data-ready]');
+  await page.waitForFunction(() => document.documentElement.getAttribute('data-ready') === '1');
+  await page.waitForTimeout(300);
+  assert.equal(beacons.length, 1, 'one beacon per page load');
+  assert.deepEqual(beacons[0], { method: 'POST', body: { path: '/', lang: 'uz', utm_source: 'instagram', utm_medium: 'campaign', utm_campaign: 'r7_abc12', ref: 'www.google.com' } });
+  await page.locator('.hdr-actions [data-lang="ru"]').click();
+  await page.waitForTimeout(200);
+  assert.equal(beacons.length, 1, 'switching language is not another visit');
+  // bot buttons: every one of them, also after a language switch re-applied the config
+  const bots = await page.locator('a[data-cfg-href="botUrl"]').evaluateAll((els) => els.map((e) => e.getAttribute('href')));
+  assert.ok(bots.length >= 3);
+  for (const h of bots) assert.equal(h, 'https://t.me/rizqimbot?start=c_r7_abc12');
+  // same-site links keep the campaign; in-page anchors of the same page are left alone
+  const hamkor = await page.locator('.hdr-actions a[href^="/hamkor"]').first().getAttribute('href');
+  assert.equal(hamkor, '/hamkor?utm_source=instagram&utm_medium=campaign&utm_campaign=r7_abc12');
+  assert.equal(await page.locator('.nav a').first().getAttribute('href'), '/#how');
+  assert.match(await page.locator('.legal-links a').first().getAttribute('href'), /^\/maxfiylik\?utm_campaign=r7_abc12|^\/maxfiylik\?utm_source/);
+  // the campaign survives to the application form, and nothing is stored in the browser
+  await page.goto(base + '/hamkor?utm_source=instagram&utm_medium=campaign&utm_campaign=r7_abc12');
+  await page.waitForSelector('html[data-ready]');
+  await page.fill('#f-owner_name', 'Akmal Karimov');
+  await page.fill('#f-phone', '901234567');
+  await page.click('#nextBtn');
+  await step2(page);
+  await page.click('#submitBtn');
+  await page.waitForSelector('#successArea:not([hidden])');
+  assert.deepEqual([posts[0].utm_source, posts[0].utm_medium, posts[0].utm_campaign], ['instagram', 'campaign', 'r7_abc12']);
+  assert.equal((await ctx.cookies()).length, 0, 'no cookie');
+  const stored = await page.evaluate(() => Object.keys(localStorage).concat(Object.keys(sessionStorage)));
+  assert.ok(stored.every((k) => k === 'rz_lang'), 'only the existing language choice is stored: ' + stored.join());
+  await ctx.close();
+  ok('visits: one beacon with normalised utm_*, referrer host only; bot links, same-site links and the application carry the campaign; no cookie or storage');
+}
+{
+  const { ctx, page, posts } = await newPage(1440);
+  await withVisits(page, true);
+  const beacons = [];
+  await page.route('**/api/v1/landing/visits', (r) => { beacons.push(JSON.parse(r.request().postData() || '{}')); return r.fulfill({ status: 500 }); });
+  await page.goto(base + '/hamkor?utm_campaign=ab');
+  await page.waitForSelector('html[data-ready]');
+  await page.waitForTimeout(300);
+  assert.equal(beacons.length, 1);
+  assert.equal(beacons[0].path, '/hamkor');
+  assert.equal(await page.locator('a[data-cfg-href="botUrl"]').first().getAttribute('href'), 'https://t.me/rizqimbot', 'a code under 3 characters is no campaign');
+  // a failing beacon does not break the form
+  await page.fill('#f-owner_name', 'Akmal Karimov'); await page.fill('#f-phone', '901234567'); await page.click('#nextBtn');
+  await step2(page); await page.click('#submitBtn');
+  await page.waitForSelector('#successArea:not([hidden])');
+  assert.equal(posts[0].utm_campaign, 'ab');
+  await ctx.close();
+  ok('visits: a failing beacon is harmless; a short code does not rewrite the bot links');
+}
+
 await browser.close();
 srv.close();
 console.log(`${passed} groups passed`);

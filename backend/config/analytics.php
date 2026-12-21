@@ -24,4 +24,21 @@ return [
         // One account making many one-event sessions would skew a store's session-counted funnel
         'sessions_per_day' => 50,
     ],
+
+    /*
+     * Wave P, step 5 (docs/ANALYTICS_PLAN.md 4.2; docs/T3 design section 1): the rizqim.uz visit counter
+     * (POST /api/v1/landing/visits -> landing_daily_visits) and the application form's utm_* columns. Its own key
+     * (so it can be switched on alone), defaulting to the main flag. Off: the endpoint still answers 204 and stores
+     * nothing, the application form drops utm_*. The route's limiter (`landing-visits`) counts every request.
+     */
+    'landing' => [
+        'enabled' => (bool) env('ANALYTICS_LANDING_ENABLED', env('ANALYTICS_ENABLED', false)),
+        'requests_per_minute_ip' => 120,
+        // New (day, path, utm, referrer host, lang) rows a day; past it utm_* and referrer_host collapse to "other"
+        'max_new_dimension_rows_per_day' => 2000,
+        // ...of which one address (an HMAC of it) may open this many a day, so one client cannot use up the whole budget
+        'max_new_dimension_rows_per_day_per_ip' => 20,
+        // landing_daily_visits rows older than this many months are deleted by landing:prune-visits (monthly)
+        'retention_months' => 25,
+    ],
 ];

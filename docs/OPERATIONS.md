@@ -465,7 +465,7 @@ p95 ini 0,16 s dan 9 s ga chiqardi (`docs/scale/RESULTS.md`, 3-topilma). Endi `b
 | `critical` | `pos/*`, `staff/*` (buyurtmalar doskasi, oshxona chiptalari), `terminal*`, `devices/pair`, `devices/{uuid}/staff-session` (PIN), `auth/refresh`, `payments/click/webhook`, `payments/payme/webhook`, `health`; `/health`, `/up`; POS ilovasining (`X-Rizqim-App` + Sanctum token) aynan kassa shaklidagi so'rovlari: `catalog?channel=pos_hall` / `pos_takeaway` (+ `branch_id`, `store_id`) va `catalog/availability?store_id=...&branch_id=...` | `FPM_CRITICAL_CHILDREN` (4), `static`: doim tayyor | hech qanday nginx cheklovi yo'q |
 | `market` | Mini App mijoz ekranlarining **o'qish** (GET) so'rovlari: `stores` (ro'yxat), `stores/{id}/zones`, `catalog` (mijoz), `catalog/availability` (`branch_id` siz), `orders` (o'z buyurtmalari), `notifications`, `addresses`, `locations`, `geocode/*`, `complaints` | `FPM_MARKET_CHILDREN` (4), `ondemand`, `nice` 10 | ha (pastda) |
 | `default` | qolgan hammasi: `owner/*` (hamkor panel), `admin/*`, `auth/*` (Mini App kirishi `auth/telegram` ham), `user`, `me/*`, `features`, `devices`, `couriers`, `reports/*`, `promo/validate`, `store-applications`, `telegram/webhook`, `/api/broadcasting/auth`, yuqoridagi mijoz yo'llarining **yozuvlari** (POST/PUT/DELETE: buyurtma berish `POST /orders`, bekor qilish, baho, manzil, shikoyat); buyurtma berish kutadigan o'qishlar: `delivery/quote`, `stores/{id}/branches/{id}/pickup-slots`, savatning do'koni `stores?for=checkout`; `pos_*` kanal yoki `branch_id` aytilgan, lekin kassa shaklida bo'lmagan `catalog*` so'rovlari | `FPM_DEFAULT_CHILDREN` (4), `ondemand`, `nice` 5 | yo'q |
-| `analytics` | Mini App statistikasi `POST analytics/events` (oxiridagi `/` bilan ham; P to'lqini, 2-qadam) va ilova xatolari `POST client-errors`, `POST pos/client-errors` (34-bo'lim; kassaniki ham shu yerda, `critical` da emas): nginx'da har birining o'z `location`i | `FPM_ANALYTICS_CHILDREN` (2), `ondemand`, `nice` 15, navbat `FPM_ANALYTICS_BACKLOG` (8) | ha (pastda): tana ≤ 32 KB (statistika) / ≤ 128 KB (xatolar), umumiy limit zonalari, qisqa kutish |
+| `analytics` | Mini App statistikasi `POST analytics/events` (oxiridagi `/` bilan ham; P to'lqini, 2-qadam) va ilova xatolari `POST client-errors`, `POST pos/client-errors` (34-bo'lim; kassaniki ham shu yerda, `critical` da emas) va sayt ko'rishlari `POST landing/visits` (37-bo'lim): nginx'da har birining o'z `location`i | `FPM_ANALYTICS_CHILDREN` (2), `ondemand`, `nice` 15, navbat `FPM_ANALYTICS_BACKLOG` (8) | ha (pastda): tana ≤ 32 KB (statistika) / ≤ 128 KB (xatolar) / ≤ 2 KB (sayt ko'rishlari), umumiy limit zonalari, qisqa kutish |
 
 Fiskal callback yo'q (cheklar tashqariga yuboriladi), shuning uchun alohida qator yo'q. Ro'yxatdagi hech bir yo'lga mos kelmagan
 so'rov `default` ga tushadi; `tests/Feature/FpmPoolRoutingTest.php` esa har bir ro'yxatga olingan marshrutni nginx'dagi
@@ -1231,7 +1231,7 @@ bo'lishi kerak. Hech qanday xabar savdoni to'xtatmaydi.
 Landing va "Hamkor bo'lish" sahifasi: statik sayt `infra/landing/` (nginx, build qadamisiz), compose xizmati `landing`. Sahifalar: `/`, `/hamkor`, `/maxfiylik`, `/shartlar`, 404.
 
 1. Serverda `.env` ga `LANDING_PORT` (standart 8091), `docker compose up -d --build landing`. Tashqi TLS proksi `rizqim.uz` (va `www`) ni shu portga yo'naltiradi. Tekshiring: `https://rizqim.uz/`, `https://rizqim.uz/hamkor`.
-2. Forma `POST /api/v1/store-applications` va `GET /api/v1/locations` ni bir xil origin orqali yuboradi: `landing` ichidagi nginx faqat shu ikki yo'lni `backend` ga uzatadi (boshqa `/api/` yopiq). IP bo'yicha limit (429) ishlashi uchun tashqi proksi `X-Forwarded-For` ni uzatsin.
+2. Forma `POST /api/v1/store-applications` va `GET /api/v1/locations` ni bir xil origin orqali yuboradi: `landing` ichidagi nginx faqat shu ikki yo'lni va (sahifa ko'rishlari yoqilganda) `POST /api/v1/landing/visits` ni `backend` ga uzatadi (boshqa `/api/` yopiq). IP bo'yicha limit (429) ishlashi uchun tashqi proksi `X-Forwarded-For` ni uzatsin.
 3. **Egasi beradigan qiymatlar** (telefon, Telegram, manzil, bot havolasi, ijtimoiy tarmoqlar, FAQ javoblari, tariflar) hammasi bitta faylda: `infra/landing/site/site.config.js`. Matnlar: `site/i18n/uz.js` va `ru.js`. FAQ javobi `null` bo'lsa "Tez orada" ko'rinadi; tariflar `null` bo'lsa blok yashirin. Fayl o'zgargach `docker compose up -d --build landing`. Maxfiylik siyosati va foydalanish shartlari yakuniy matn (versiya 1.0, 23.11.2026; huquqiy asoslar: [legal/README.md](legal/README.md)); kompaniya rekvizitlari `site.config.js` dagi `legal.*` dan olinadi, bo'sh bo'lsa "[egasi kiritadi]" ko'rinadi.
 4. Tekshiruv: `node infra/landing/tests/check.mjs` (bog'liqliksiz; `--sync` o'zbekcha matnni `uz.js` dan HTML ga yozadi), brauzer testi `node infra/landing/tests/smoke.mjs` (partner/web dagi Playwright'dan foydalanadi), mahalliy ko'rish `node infra/landing/tests/serve.mjs`.
 5. Logo: `site/img/logo.svg`, `logo-light.svg`, `logo-mark.svg`, `favicon.svg` vaqtincha (konsept asosida); dizayner SVG'si bilan shu fayllar almashtiriladi.
@@ -2077,3 +2077,25 @@ yetishmasa `app:check-production` aytadi.
 
 **Qo'lda tekshirish.** `SELECT track, kind, source, at FROM store_availability_events WHERE store_id = <id> ORDER BY at, id;`
 
+## 37. Sayt sahifa ko'rishlari (P to'lqini, 5-qadam)
+
+`rizqim.uz` har sahifa ochilganda bitta `POST /api/v1/landing/visits` yuboradi; server faqat kunlik sonni oshiradi
+(`landing_daily_visits`; cookie, identifikator, IP, User-Agent saqlanmaydi). docs/API.md "Sayt sahifa ko'rishlari".
+
+- **Yoqish (ikki joyda, ikkalasi ham kerak).** Serverda `ANALYTICS_LANDING_ENABLED=1` (yoki umumiy `ANALYTICS_ENABLED=1` —
+  standart shunga teng; `backend/.env`, keyin `php artisan config:cache`) va saytda `infra/landing/site/site.config.js` da
+  `visits: true` (deploy bilan). **Maxfiylik siyosati yangilanib tasdiqlanmaguncha yoqmang** (docs/ANALYTICS_PLAN.md 9-bo'lim).
+  Bayroq o'chiq: endpoint baribir `204` qaytaradi va hech narsa yozmaydi; ariza formasi `utm_*` ni tashlab yuboradi.
+  `visits: false` bo'lsa sahifa umuman so'rov yubormaydi. Kampaniya kodi bor havolada ("Telegram'da ochish" → `?start=c_<kod>`)
+  bayroqlarga bog'liq emas.
+- **nginx (ikki qatlam).** `infra/landing/nginx.conf`: `location = /api/v1/landing/visits` — faqat `POST`, tana ≤ 2 KB,
+  `backend` ga uzatadi. `backend/docker/nginx.conf`: `analytics` yo'l sinfi va o'z `location`i (tana ≤ 2 KB, `analytics`
+  php-fpm puli va uning umumiy limit zonalari): sayt oqimi `default` puldagi buyurtma ishchilarini olmaydi; pul band bo'lsa
+  ko'rish yo'qoladi (`503`/`429`), sahifaga ta'sir qilmaydi. `FpmPoolRoutingTest` ikkala konfig va regex'ni tekshiradi.
+- **Limit.** `landing-visits`: IP bo'yicha 120/daq (kalit — IP'ning HMAC'i; Redis'dan IP'ni tiklab bo'lmaydi; operator NAT ortidagi ko'p tashrif sanalmay qolmasin). nginx'da ham o'z zonasi: IP bo'yicha `NGINX_LANDING_RATE` (120/daq) + `NGINX_LANDING_BURST` (20), client-errors bilan umumiy emas. Kuniga ko'pi bilan
+  2 000 ta yangi utm/referrer qatori (`analytics.landing.max_new_dimension_rows_per_day`), shundan bitta IP ko'pi bilan 20 ta (`..._per_day_per_ip`, kalit `landing-new:<sana>:<HMAC>`); undan keyin `other`. Hisoblagich
+  keshda (Redis): kesh tozalansa chegara kun ichida qayta boshlanishi mumkin (jadval baribir cheksiz o'smaydi).
+- **Saqlash.** `landing_daily_visits` qatorlari 25 oydan keyin oyning 1-kuni 04:40 da `php artisan landing:prune-visits`
+  bilan o'chadi (`analytics.landing.retention_months`). Shaxsiy ma'lumot yo'q, maxfiylik so'rovida o'chiriladigan narsa yo'q.
+- **Arizadagi `utm_*`.** `store_applications.utm_source|utm_medium|utm_campaign` (varchar 32, ixtiyoriy); bayroq o'chiq bo'lsa
+  yozilmaydi. Migratsiyalar: `2026_12_23_100200_create_landing_daily_visits_table`, `2026_12_23_100210_add_utm_to_store_applications_table`.

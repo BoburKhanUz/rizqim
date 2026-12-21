@@ -916,6 +916,7 @@ $notTenant = [
     'POST api/v1/complaints' => 'customer: H2, agent F (ComplaintController)',
     'POST api/v1/complaints/{id}/escalate' => 'customer: H2, agent F (ComplaintController)',
     'POST api/v1/stores/{id}/rate' => 'customer: H1, agent F (StoreRatingController)',
+    'POST api/v1/landing/visits' => 'rizqim.uz page-visit beacon, no token: only raises a daily counter of landing_daily_visits (no store_id, no personal data); answers 204 always',
     'POST api/v1/client-errors' => 'any app, signed in or not: writes only the platform journals client_error_groups / client_error_reports, which no store reads (ClientErrorIngestor); the store is the token user\'s own, never from the body',
     'POST api/v1/pos/client-errors' => 'a terminal\'s own error reports (auth:device): writes only client_error_groups / client_error_reports with the terminal\'s own store and id; no tenant table is read or written',
     'POST api/v1/analytics/events' => "customer: the caller's own Mini App events about any store; writes only analytics_events (no store reads it) and order_placed resolves the caller's own orders only (EventIngestor)",

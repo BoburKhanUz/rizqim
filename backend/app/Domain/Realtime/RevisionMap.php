@@ -261,6 +261,8 @@ final class RevisionMap
         // Wave P step 6 (docs/ANALYTICS_PLAN.md A.2): the apps' own error reports; only the RIZQIM team's Monitoring reads them
         'client_error_groups' => [[self::NONE, 'RIZQIM team monitoring: app error groups (admin screens are not revision-scoped)']],
         'client_error_reports' => [[self::NONE, 'RIZQIM team monitoring: stored samples of app error reports']],
+        // Wave P step 5 (docs/ANALYTICS_PLAN.md 4.2): the rizqim.uz visit counter; read only by the RIZQIM team's reports
+        'landing_daily_visits' => [[self::NONE, 'RIZQIM team: daily rizqim.uz visit counters, nothing polls them']],
         // Wave H: the nightly Telegram report; the panel reads its settings card on open, nothing polls or listens
         'owner_report_settings' => [[self::NONE, 'nightly report settings: read when the settings card opens']],
         'owner_report_runs' => [[self::NONE, 'one row per sent nightly report, written by the reports queue; read with the settings card']],

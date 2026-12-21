@@ -30,6 +30,8 @@ set -eu
 : "${NGINX_ANALYTICS_BURST:=10}"      # ...plus this many at once; above: 429
 : "${NGINX_ANALYTICS_IP_RATE:=600}"   # analytics batches per MINUTE per address (carrier NAT; Laravel: 600/min)...
 : "${NGINX_ANALYTICS_IP_BURST:=100}"  # ...plus this many at once; above: 429
+: "${NGINX_LANDING_RATE:=120}"        # rizqim.uz visit beacons per MINUTE per address (its own zone; carrier NAT; Laravel: 120/min)...
+: "${NGINX_LANDING_BURST:=20}"        # ...plus this many at once; above: 429
 : "${NGINX_RETRY_AFTER:=2}"          # Retry-After (seconds) of those 503/429 answers
 : "${STARTUP_WAIT_SECONDS:=120}"     # how long the entrypoint waits for Postgres / PgBouncer before it gives up
 
@@ -129,7 +131,7 @@ VARS="FPM_CRITICAL_CHILDREN FPM_MARKET_CHILDREN FPM_DEFAULT_CHILDREN FPM_ANALYTI
     NGINX_MARKET_BURST NGINX_MARKET_IP_RATE NGINX_MARKET_IP_BURST NGINX_MARKET_CONN_PER_CLIENT NGINX_MARKET_CONN_PER_IP
     FPM_ANALYTICS_BACKLOG FPM_ANALYTICS_PRIORITY NGINX_ANALYTICS_MAX_INFLIGHT NGINX_ANALYTICS_RATE NGINX_ANALYTICS_BURST
     NGINX_ANALYTICS_IP_RATE NGINX_ANALYTICS_IP_BURST NGINX_ANALYTICS_CONN_PER_CLIENT NGINX_ANALYTICS_CONN_PER_IP
-    NGINX_RETRY_AFTER"
+    NGINX_LANDING_RATE NGINX_LANDING_BURST NGINX_RETRY_AFTER"
 for v in $VARS; do export "${v?}"; done
 
 render() { # dir
@@ -147,6 +149,7 @@ limit_req_zone \$rizqim_analytics_ip zone=rizqim_analytics_ip_rate:10m rate=${NG
 limit_conn_zone \$rizqim_analytics_client zone=rizqim_analytics_client:10m;
 limit_conn_zone \$rizqim_analytics_ip zone=rizqim_analytics_ip:10m;
 limit_conn_zone \$rizqim_analytics_all zone=rizqim_analytics_all:1m;
+limit_req_zone \$rizqim_landing_ip zone=rizqim_landing_rate:10m rate=${NGINX_LANDING_RATE}r/m;
 map \$host \$rizqim_retry_after { default ${NGINX_RETRY_AFTER}; }
 EOF
     # location context (location @rizqim_market of nginx.conf)
@@ -170,6 +173,19 @@ limit_conn rizqim_analytics_ip ${NGINX_ANALYTICS_CONN_PER_IP};
 limit_conn rizqim_analytics_client ${NGINX_ANALYTICS_CONN_PER_CLIENT};
 limit_req zone=rizqim_analytics_ip_rate burst=${NGINX_ANALYTICS_IP_BURST} nodelay;
 limit_req zone=rizqim_analytics_rate burst=${NGINX_ANALYTICS_BURST} nodelay;
+limit_conn_status 503;
+limit_req_status 429;
+limit_conn_log_level warn;
+limit_req_log_level warn;
+EOF
+    # location context (the landing visit beacon's location of nginx.conf): the analytics pool's connection limits, but
+    # its own rate zone per address (never shared with the error reports' buckets)
+    cat > "$1/rizqim-pools-landing.conf" <<EOF
+# Rendered by backend/docker/pools.sh from the environment; do not edit.
+limit_conn rizqim_analytics_all ${NGINX_ANALYTICS_MAX_INFLIGHT};
+limit_conn rizqim_analytics_ip ${NGINX_ANALYTICS_CONN_PER_IP};
+limit_conn rizqim_analytics_client ${NGINX_ANALYTICS_CONN_PER_CLIENT};
+limit_req zone=rizqim_landing_rate burst=${NGINX_LANDING_BURST} nodelay;
 limit_conn_status 503;
 limit_req_status 429;
 limit_conn_log_level warn;

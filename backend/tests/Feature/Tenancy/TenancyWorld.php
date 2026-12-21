@@ -791,6 +791,7 @@ trait TenancyWorld
         'categories' => 'platform category tree shared by every store (the world\'s one category is made before A)',
         'districts' => 'platform reference: districts',
         'regions' => 'platform reference: regions',
+        'landing_daily_visits' => 'platform counters of rizqim.uz page visits: no store_id, no personal data',
         'failed_jobs' => 'queue: failed jobs (a payload naming B is still a reference)',
         'jobs' => 'queue: pending jobs (a payload naming B is still a reference)',
         'job_batches' => 'queue: job batches',

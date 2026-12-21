@@ -229,6 +229,7 @@ Umumiy: kirgan foydalanuvchiga daqiqasiga 300 ta (`api`). Oshsa 429 va `Retry-Af
 | Hududlar / narx so'rovi (ochiq) | IP bo'yicha 120/daq / 60/daq |
 | Real-time obuna (`/broadcasting/auth`) | 60/daq |
 | Mini App statistikasi (`POST /analytics/events`, umumiy `api` limitidan tashqari) | foydalanuvchi va sessiya bo'yicha 20/daq, IP bo'yicha 600/daq, sutkasiga 3 000 hodisa va 50 ta yangi sessiya; oldida nginx limiti ("Analitika hodisalari" bo'limi) |
+| Sayt sahifa ko'rishlari (`POST /landing/visits`, umumiy `api` limitidan tashqari) | IP bo'yicha 120/daq (kalit — IP'ning HMAC'i, IP saqlanmaydi; operator NAT ortida ko'p tashrif); oldida nginx: `analytics` puli ulanish limitlari, o'z zonasi (IP bo'yicha 120/daq, `NGINX_LANDING_RATE`) va tana ≤ 2 KB |
 | Ilova xatolari (`POST /client-errors`, `POST /pos/client-errors`, umumiy `api` limitidan tashqari) | kirgan foydalanuvchi 30/daq va 300/kun; tokensiz IP bo'yicha (IPv6 — /64 bo'yicha) 10/daq va 300/kun; kassa qurilmasi 60/daq; ularning oldida nginx'ning `analytics` puli limitlari; saqlash chegaralari alohida ("Ilova xatolari" bo'limi) |
 | Qurilmalar, xodim PIN/rol, jurnal | 60/daq, 30/daq, 60/daq |
 
@@ -3900,7 +3901,7 @@ obunalar" havolasi.
 `POST /api/v1/store-applications` — **token kerak emas**, captcha yo'q, lekin cheklangan:
 
 ```
-{ name, format, region_id?, city?, owner_name, phone, tin?, comment?, source?: "website" | "telegram", website: "" }
+{ name, format, region_id?, city?, owner_name, phone, tin?, comment?, source?: "website" | "telegram", website: "", utm_source?, utm_medium?, utm_campaign? }
 → 201 {success: true, message: "Arizangiz qabul qilindi...", data: {received: true}}
 ```
 
@@ -3914,6 +3915,10 @@ obunalar" havolasi.
   so'rovda aytilgan raqam xolos, shuning uchun begona odam boshqaning telefonini "band" qila olmasligi kerak; telefon faqat
   qabul qilingan ariza bilan cheklanadi (24 soatda bitta).
 - Javobda ariza haqida ma'lumot yo'q (telefonni bilgan odam ariza borligini bilib olmasin).
+- `utm_source`, `utm_medium`, `utm_campaign` (ixtiyoriy; har biri ≤ 32 belgi, `a-z 0-9 _ . -`; server kichik harfga o'tkazadi va
+  boshqa belgilarni olib tashlaydi, shuning uchun manzildagi tasodifiy belgi arizani rad ettirmaydi): saytdagi tashrifning
+  kampaniyasi, `store_applications.utm_*` ga yoziladi. `ANALYTICS_LANDING_ENABLED` (standart: `ANALYTICS_ENABLED`) o'chiq bo'lsa
+  server ularni tashlab yuboradi (javob o'zgarmaydi). Massiv yuborilsa 422.
 - Telegram bot buyrug'i hozircha yo'q: bot suhbat holatini saqlamaydi, ko'p qadamli forma uchun alohida ish kerak.
   Bot uchun eng oddiy yo'l — Mini App yoki sayt formasi shu endpointga `source: "telegram"` bilan yuboradi.
 
@@ -6251,3 +6256,32 @@ bo'lmasa (standart o'chiq) hech narsa yuklanmaydi, yuborilmaydi va qurilmaga yoz
   tushirishdagi Telegram foydalanuvchisining o'zi (saqlangan hisobning `telegram_id` si mos kelmasa — kirish xato
   bergan, qurilmada boshqa odamning sessiyasi qolgan — hech narsa yuborilmaydi). Xodim uchun navbat tozalanadi va hech
   narsa yuborilmaydi. Kirish muvaffaqiyatsiz bo'lgan sessiya hech qachon yuborilmaydi (token yo'q).
+
+## Sayt sahifa ko'rishlari (P to'lqini, 5-qadam)
+
+`App\Http\Controllers\Api\V1\Landing\LandingVisitController`, `App\Domain\Landing\{LandingVisits, LandingLimits}`; jadval
+`landing_daily_visits` (kunlik sanoq, shaxsiy ma'lumotsiz). Sozlama: `config/analytics.php` → `landing`
+(`ANALYTICS_LANDING_ENABLED`, standart `ANALYTICS_ENABLED`).
+
+### `POST /landing/visits`
+
+Token yo'q, tenant route emas. `rizqim.uz` sahifasi ochilganda brauzer bitta `navigator.sendBeacon` yuboradi:
+
+```
+{ path, utm_source?, utm_medium?, utm_campaign?, ref?, lang? }  →  204 (tanasiz)
+```
+
+- **Har doim `204`**: bayroq o'chiq bo'lsa, bot User-Agent, ruxsat etilmagan `path`, noto'g'ri JSON yoki 2 KB dan katta
+  tana bo'lsa ham — sahifa hisoblangan-hisoblanmaganini bilmaydi. Faqat 120/daq/IP dan oshsa `429`. nginx tana > 2 KB ni
+  o'zi `413`, pul band bo'lsa `503` (yoki o'z zonasi limiti — `429`) bilan qaytaradi (tanasiz javob; sahifa e'tibor bermaydi).
+- `path`: `/`, `/hamkor`, `/maxfiylik`, `/shartlar` (so'rov qismi, oxirgi `/` va `.html` olib tashlanadi). `utm_*`: kichik
+  harf, ≤ 32 belgi, faqat `a-z 0-9 _ . -`. `ref`: faqat host (`www.` siz, ≤ 64); saytning o'z hosti — referrer emas.
+  `lang`: `uz` yoki `ru`, aks holda bo'sh.
+- Bot User-Agent (`bot|crawl|spider|headless|preview`) hech qayerda sanalmaydi. User-Agent, IP, cookie, identifikator
+  saqlanmaydi: faqat `landing_daily_visits(date, path, utm_source, utm_medium, utm_campaign, referrer_host, lang, visits)`,
+  `date` — Asia/Tashkent kuni, yo'q qiymat `''`; `visits = visits + 1` (upsert).
+- **Kardinallik chegarasi**: kuniga ko'pi bilan 2 000 ta yangi (utm yoki referrer'li) qator; undan keyin `utm_*` va
+  `referrer_host` `other` ga yig'iladi (tasodifiy qiymatlar yuborib jadvalni shishirib bo'lmaydi). Bitta IP kuniga ko'pi bilan 20 ta yangi qator ochadi (`max_new_dimension_rows_per_day_per_ip`; kalit `landing-new:<sana>:<IP'ning HMAC'i>`), undan keyin ham `other`: bitta mijoz kunlik chegarani yeb qo'ya olmaydi.
+- Sayt tomoni (`infra/landing/site/js/app.js`): `site.config.js` da `visits: true` bo'lsagina yuboradi; `utm_campaign`
+  `^[a-z0-9_]{3,32}$` bo'lsa botga olib boradigan tugmalar `?start=c_<kod>` bilan ochiladi (bayroqqa bog'liq emas); `utm_*`
+  saytning boshqa sahifalariga havolalarda saqlanadi; ariza formasi `utm_*` ni yuboradi. Cookie va brauzer xotirasi ishlatilmaydi.

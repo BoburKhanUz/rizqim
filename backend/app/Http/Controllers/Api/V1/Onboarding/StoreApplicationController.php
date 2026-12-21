@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Onboarding;
 
+use App\Domain\Landing\LandingVisits;
 use App\Http\Controllers\Api\V1\Admin\AdminStoreApplicationController;
 use App\Http\Controllers\Controller;
 use App\Services\Admin\Stores\ApplicationPipeline;
@@ -33,15 +34,29 @@ class StoreApplicationController extends Controller
      * other), `source` (website — default — or telegram), `region_id` (GET /locations: an active region) or `city`, `owner_name`, `phone` (+998 XX XXX XX XX, spaces
      * and dashes allowed), `tin` (STIR, 9 digits, optional), `comment` (optional, up to 1000). `website` must stay
      * empty (a hidden field for bots). The same phone within 24 hours is taken once. Limited to 5 an hour and 20 a day
-     * per IP address (429); a phone is taken once a day, however many requests name it. Answers 201 without any data about the application.
+     * per IP address (429); a phone is taken once a day, however many requests name it. The website also sends the visit's
+     * `utm_source`, `utm_medium` and `utm_campaign` (optional; each at most 32 characters of a-z, 0-9, _, ., -; lower-cased by
+     * the server); they are stored with the application while the landing counter is switched on and dropped otherwise.
+     * Answers 201 without any data about the application.
      */
     #[ApiDocResponse(201, type: 'array{success: true, message: string, data: array{received: true}}')]
     public function store(Request $request): JsonResponse
     {
+        // utm_* come from the visitor's address bar: lower-cased and reduced to the allowed characters first, so a stray
+        // capital or symbol never fails the whole application
+        // (anything that is not a string is dropped: it never fails the application)
+        $request->merge(collect(['utm_source', 'utm_medium', 'utm_campaign'])
+            ->filter(fn (string $key) => $request->has($key))
+            ->mapWithKeys(fn (string $key) => [$key => is_string($request->input($key)) ? LandingVisits::value($request->input($key)) : null])
+            ->all());
+
         $data = $request->validate([
             ...AdminStoreApplicationController::fieldRules(true),
             'source' => 'nullable|in:website,telegram',
             'website' => 'nullable|string|max:200',
+            'utm_source' => 'nullable|string|max:32|regex:' . LandingVisits::VALUE_REGEX,
+            'utm_medium' => 'nullable|string|max:32|regex:' . LandingVisits::VALUE_REGEX,
+            'utm_campaign' => 'nullable|string|max:32|regex:' . LandingVisits::VALUE_REGEX,
         ], UzValidation::messages());
 
         // A bot filled the hidden field: answered like everyone, nothing stored
@@ -51,6 +66,10 @@ class StoreApplicationController extends Controller
 
         $source = $data['source'] ?? 'website';
         unset($data['website'], $data['source']);
+        // Off: the visit's utm_* are not kept (same disclosure as the visit counter)
+        if (! LandingVisits::enabled()) {
+            unset($data['utm_source'], $data['utm_medium'], $data['utm_campaign']);
+        }
         $this->pipeline->submit($data, $source, $request->ip());
 
         return $this->received();

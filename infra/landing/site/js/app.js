@@ -25,6 +25,62 @@
   function get(path) { return path.split('.').reduce(function (o, k) { return o == null ? o : o[k]; }, CFG); }
   function localised(v) { return v && typeof v === 'object' ? (v[lang] || v[DEFAULT] || '') : (v || ''); }
 
+  // Campaign attribution (docs/ANALYTICS_PLAN.md 4.2): the page's own utm_* parameters, read from the address bar only.
+  // Nothing is stored: no cookie, no localStorage; the values live in this page's links and in one visit beacon.
+  function clean(v, max) { return String(v == null ? '' : v).toLowerCase().replace(/[^a-z0-9_.-]+/g, '').slice(0, max || 32); }
+  var UTM = (function () {
+    var out = {};
+    try {
+      var q = new URLSearchParams(location.search);
+      ['utm_source', 'utm_medium', 'utm_campaign'].forEach(function (k) { var v = clean(q.get(k)); if (v) out[k] = v; });
+    } catch (e) { /* old browser */ }
+    return out;
+  })();
+  var CODE = /^[a-z0-9_]{3,32}$/.test(UTM.utm_campaign || '') ? UTM.utm_campaign : '';
+
+  function withQuery(url, params) {
+    var hash = '', i = url.indexOf('#');
+    if (i >= 0) { hash = url.slice(i); url = url.slice(0, i); }
+    var parts = Object.keys(params).map(function (k) { return k + '=' + encodeURIComponent(params[k]); });
+    return url + (url.indexOf('?') >= 0 ? '&' : '?') + parts.join('&') + hash;
+  }
+
+  // The bot buttons open the bot with ?start=c_<code> when the visit came by a campaign link, and links to our own
+  // other pages keep the utm_* (so "/" -> "/hamkor" is still the same campaign). Run after every config pass (applyConfig
+  // resets the bot hrefs) and idempotent.
+  function decorateLinks() {
+    if (CODE) {
+      document.querySelectorAll('a[data-cfg-href="botUrl"]').forEach(function (el) {
+        var base = get('botUrl');
+        if (base) el.setAttribute('href', withQuery(String(base), { start: 'c_' + CODE }));
+      });
+    }
+    if (!Object.keys(UTM).length) return;
+    document.querySelectorAll('a[href^="/"]:not([href^="//"])').forEach(function (el) {
+      var base = el.getAttribute('data-href0');
+      if (base == null) { base = el.getAttribute('href'); el.setAttribute('data-href0', base); }
+      var path = base.split('#')[0].split('?')[0];
+      if (base.indexOf('#') >= 0 && path.replace(/\/$/, '') === location.pathname.replace(/\/$/, '')) { el.setAttribute('href', base); return; }
+      if (base.indexOf('?') >= 0) { el.setAttribute('href', base); return; }
+      el.setAttribute('href', withQuery(base, UTM));
+    });
+  }
+
+  // One visit beacon per page load (POST /api/v1/landing/visits): the page, the utm_*, the referrer's host and the
+  // language. The server only raises a daily counter. Off unless site.config.js says visits: true.
+  function sendVisit() {
+    if (CFG.visits !== true) return;
+    try {
+      var body = { path: location.pathname, lang: lang };
+      Object.keys(UTM).forEach(function (k) { body[k] = UTM[k]; });
+      try { if (document.referrer) body.ref = new URL(document.referrer).hostname; } catch (e) { /* no referrer */ }
+      var url = (CFG.apiBase || '/api/v1').replace(/\/$/, '') + '/landing/visits';
+      var json = JSON.stringify(body);
+      try { if (navigator.sendBeacon && navigator.sendBeacon(url, new Blob([json], { type: 'application/json' }))) return; } catch (e) { /* fall back to fetch */ }
+      if (typeof fetch === 'function') fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: json, keepalive: true }).catch(function () { /* lost: fine */ });
+    } catch (e) { /* the beacon never breaks the page */ }
+  }
+
   function applyI18n() {
     document.documentElement.lang = lang;
     document.querySelectorAll('[data-i18n]').forEach(function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
@@ -47,6 +103,7 @@
     document.querySelectorAll('[data-cfg]').forEach(function (el) { var v = get(el.getAttribute('data-cfg')); if (v) el.textContent = v; });
     document.querySelectorAll('[data-cfg-i18n]').forEach(function (el) { var v = localised(get(el.getAttribute('data-cfg-i18n'))); if (v) el.textContent = v; });
     document.querySelectorAll('[data-cfg-href]').forEach(function (el) { var v = get(el.getAttribute('data-cfg-href')); if (v) el.setAttribute('href', v); });
+    decorateLinks();
     document.querySelectorAll('[data-cfg-mailto]').forEach(function (el) { var v = get(el.getAttribute('data-cfg-mailto')); if (v) el.setAttribute('href', 'mailto:' + v); });
     document.querySelectorAll('[data-cfg-host]').forEach(function (el) { var v = get(el.getAttribute('data-cfg-host')); if (v) el.textContent = String(v).replace(/^https?:\/\//, '').replace(/\/$/, ''); });
     document.querySelectorAll('[data-cfg-show]').forEach(function (el) { el.hidden = !localised(get(el.getAttribute('data-cfg-show'))); });
@@ -115,6 +172,7 @@
   window.RZ = {
     t: t,
     cfg: CFG,
+    utm: UTM,
     get lang() { return lang; },
     setLang: setLang,
     onLang: function (fn) { listeners.push(fn); },
@@ -127,6 +185,7 @@
     initPhotos();
     applyI18n();
     document.documentElement.setAttribute('data-ready', '1');
+    sendVisit();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

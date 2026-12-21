@@ -107,7 +107,7 @@ qavsda; sozlamasangiz shular ishlaydi: `FPM_CRITICAL_CHILDREN` (4), `FPM_MARKET_
 `NGINX_MARKET_CONN_PER_IP` (in-flight / 2), `NGINX_RETRY_AFTER` (2 s); statistika puli: `FPM_ANALYTICS_CHILDREN` (2),
 `FPM_ANALYTICS_BACKLOG` (8), `FPM_ANALYTICS_PRIORITY` (15), `NGINX_ANALYTICS_MAX_INFLIGHT` (ishchilar × 4),
 `NGINX_ANALYTICS_RATE` (30 so'rov/daq bir mijozga), `NGINX_ANALYTICS_BURST` (10), `NGINX_ANALYTICS_IP_RATE` (600/daq bir IP ga),
-`NGINX_ANALYTICS_IP_BURST` (100), `NGINX_ANALYTICS_CONN_PER_CLIENT` (in-flight / 4), `NGINX_ANALYTICS_CONN_PER_IP` (in-flight / 2). Noto'g'ri qiymat (son emas, chegaradan tashqari) yoki
+`NGINX_ANALYTICS_IP_BURST` (100), `NGINX_ANALYTICS_CONN_PER_CLIENT` (in-flight / 4), `NGINX_ANALYTICS_CONN_PER_IP` (in-flight / 2); sayt ko'rishlari: `NGINX_LANDING_RATE` (120/daq bir IP ga, o'z zonasi), `NGINX_LANDING_BURST` (20). Noto'g'ri qiymat (son emas, chegaradan tashqari) yoki
 izolyatsiyani buzadigan juftlik (bitta mijoz bozor pulining yarmidan ko'pini, bitta IP hammasini egallay oladi; ishchilar
 `PGBOUNCER_POOL_SIZE` dan ko'p) bilan konteyner ishga tushmaydi (entrypoint supervisord'dan oldin `rizqim-pools check` qiladi)
 va logda sababi yoziladi. Avval bitta pul (5 ishchi) edi, endi standart 14 ishchi (4+4+4+2; `PGBOUNCER_POOL_SIZE` kamida 14

@@ -38,7 +38,7 @@ class ApplicationPipeline
     ) {}
 
     /**
-     * @param  array{name: string, format: string, region_id?: int|null, city?: string|null, owner_name: string, phone: string, tin?: string|null, comment?: string|null}  $data
+     * @param  array{name: string, format: string, region_id?: int|null, city?: string|null, owner_name: string, phone: string, tin?: string|null, comment?: string|null, utm_source?: string|null, utm_medium?: string|null, utm_campaign?: string|null}  $data
      */
     public function submit(array $data, string $source, ?string $ip): StoreApplication
     {
@@ -56,7 +56,7 @@ class ApplicationPipeline
     }
 
     /**
-     * @param  array{name: string, format: string, region_id?: int|null, city?: string|null, owner_name: string, phone: string, tin?: string|null, comment?: string|null, assignee_id?: int|null, due_on?: string|null}  $data
+     * @param  array{name: string, format: string, region_id?: int|null, city?: string|null, owner_name: string, phone: string, tin?: string|null, comment?: string|null, utm_source?: string|null, utm_medium?: string|null, utm_campaign?: string|null, assignee_id?: int|null, due_on?: string|null}  $data
      */
     public function create(array $data, string $source, ?User $member, ?string $ip = null): StoreApplication
     {
@@ -72,6 +72,9 @@ class ApplicationPipeline
             'tin' => $data['tin'] ?? null,
             'comment' => isset($data['comment']) ? trim((string) $data['comment']) : null,
             'source' => $source,
+            'utm_source' => ($data['utm_source'] ?? null) ?: null,
+            'utm_medium' => ($data['utm_medium'] ?? null) ?: null,
+            'utm_campaign' => ($data['utm_campaign'] ?? null) ?: null,
             'stage' => StoreApplicationStage::APPLICATION->value,
             'stage_changed_at' => $now,
             'assignee_id' => $data['assignee_id'] ?? null,

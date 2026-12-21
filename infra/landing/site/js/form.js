@@ -216,6 +216,8 @@
     if (regionsOk) p.region_id = parseInt(el.region.value, 10); else p.city = el.city.value.trim();
     if (el.tin.value) p.tin = el.tin.value;
     if (el.comment.value.trim()) p.comment = el.comment.value.trim();
+    // The visit's campaign (docs/ANALYTICS_PLAN.md 4.2), only while the visit counter is on (site.config.js visits)
+    if (RZ.cfg.visits === true && RZ.utm) Object.keys(RZ.utm).forEach(function (k) { p[k] = RZ.utm[k]; });
     return p;
   }
 
