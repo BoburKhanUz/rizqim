@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Wave P, step 6 (docs/ANALYTICS_PLAN.md 4.7, A.3): one distinct error of an app (Monitoring → Ilova xatolari). `type`
- * and `message` are scrubbed text of the first report (App\Domain\ClientErrors\ClientErrorScrubber); `total` counts
+ * and `message` are scrubbed text of the first report (of the first signed-in one, once there is one) (App\Domain\ClientErrors\ClientErrorScrubber); `total` counts
  * every report. Platform-level: no store, read only by the RIZQIM team. Written by ClientErrorIngestor (one upsert per
  * group and batch), its status by the Monitoring API.
  *
@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $status open | resolved | muted
  * @property int|null $resolved_by
  * @property \Illuminate\Support\Carbon|null $resolved_at
+ * @property \Illuminate\Support\Carbon|null $confirmed_at when a signed-in user or a terminal first reported it; null: only reports without a token have
  * @property-read User|null $resolvedBy
  */
 class ClientErrorGroup extends Model
@@ -60,6 +61,7 @@ class ClientErrorGroup extends Model
             'first_seen_at' => 'datetime',
             'last_seen_at' => 'datetime',
             'resolved_at' => 'datetime',
+            'confirmed_at' => 'datetime',
             'total' => 'integer',
         ];
     }

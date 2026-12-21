@@ -45,8 +45,9 @@ class ReportController extends ManagementController
      *
      * `include` (comma list) adds `weekdays` (seven rows, Monday first: orders, delivered, revenue, and how many such
      * days the period has) and `heatmap` (7 weekdays x 24 hours of order counts, the hour the order was placed in the
-     * store's timezone); both add up to `summary`. `compare` (`previous_period` | `previous_year`) adds `previous` (the
-     * same report for the earlier period; a 7-day period goes back 52 weeks for the year so weekdays line up) and
+     * store's timezone) and `hours` (24 rows, hour 0-23 of the store's timezone: orders placed, delivered, revenue; `basis` is
+     * `created_at`, unlike the till's hours of /owner/reports/hourly); all add up to `summary`. `compare` (`previous_period` | `previous_year`) adds `previous` (the
+     * same report for the earlier period; a period of whole weeks (7, 14, 28 ... days) goes back 52 weeks for the year so weekdays line up) and
      * `delta` (per summary figure: the difference and the whole-percent change, null when the earlier period had
      * none). The till's hours (money taken by the hour) are a different basis: GET /owner/reports/hourly.
      */
@@ -54,14 +55,14 @@ class ReportController extends ManagementController
     #[QueryParameter('to', description: 'Oxirgi kun (YYYY-MM-DD), ko\'pi bilan 366 kun.', type: 'string')]
     #[QueryParameter('branch_id', description: 'Filial.', type: 'int', required: false)]
     #[QueryParameter('group_by', description: 'day | week | month (standart day).', type: 'string', required: false)]
-    #[QueryParameter('include', description: 'Vergul bilan: weekdays, heatmap.', type: 'string', required: false)]
+    #[QueryParameter('include', description: 'Vergul bilan: weekdays, heatmap, hours.', type: 'string', required: false)]
     #[QueryParameter('compare', description: 'previous_period | previous_year.', type: 'string', required: false)]
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{period: array{from: string, to: string, days: int, timezone: string, basis: string, group_by: string}, branch_id: int|null, summary: array{orders_count: int, delivered_count: int, canceled_count: int, refunded_count: int, active_count: int, revenue: string, average_check: string}, by_status: array<string, int>, series: list<array{date: string, orders: int, delivered: int, revenue: string}>, by_channel: list<array{channel: string, label: string, orders: int, revenue: string}>, by_branch: list<array{branch_id: int|null, name: string|null, orders: int, delivered: int, revenue: string}>, by_payment_method: list<array{method: string, orders: int, revenue: string}>, by_order_type: list<array{type: string, orders: int, revenue: string}>, weekdays?: list<' . SalesInsightsService::WEEKDAY_ROW . '>, heatmap?: ' . SalesInsightsService::HEATMAP . ', compare?: string, previous?: array<string, mixed>, delta?: ' . SalesInsightsService::DELTA_SUMMARY . '}}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{period: array{from: string, to: string, days: int, timezone: string, basis: string, group_by: string}, branch_id: int|null, summary: array{orders_count: int, delivered_count: int, canceled_count: int, refunded_count: int, active_count: int, revenue: string, average_check: string}, by_status: array<string, int>, series: list<array{date: string, orders: int, delivered: int, revenue: string}>, by_channel: list<array{channel: string, label: string, orders: int, revenue: string}>, by_branch: list<array{branch_id: int|null, name: string|null, orders: int, delivered: int, revenue: string}>, by_payment_method: list<array{method: string, orders: int, revenue: string}>, by_order_type: list<array{type: string, orders: int, revenue: string}>, weekdays?: list<' . SalesInsightsService::WEEKDAY_ROW . '>, heatmap?: ' . SalesInsightsService::HEATMAP . ', hours?: ' . SalesInsightsService::HOURS . ', compare?: string, previous?: array<string, mixed>, delta?: ' . SalesInsightsService::DELTA_SUMMARY . '}}')]
     public function sales(Request $request, SalesReportService $reports): JsonResponse
     {
         [$store, $branchId, $first, $last] = $this->scope($request, $reports, SalesReportService::MAX_RANGE_DAYS, [
             'group_by' => 'nullable|string|in:day,week,month',
-            'include' => ['nullable', 'string', 'regex:/^(weekdays|heatmap)(,(weekdays|heatmap))*$/'],
+            'include' => ['nullable', 'string', 'regex:/^(weekdays|heatmap|hours)(,(weekdays|heatmap|hours))*$/'],
             'compare' => 'nullable|string|in:previous_period,previous_year',
         ]);
 
@@ -171,13 +172,13 @@ class ReportController extends ManagementController
      *
      * `report`: `orders` (one row per order, at most 93 days and 50 000 orders), `sales` (the `group_by` series and a
      * total row, at most 366 days) or `products` (the top 50, `sort` as in top-products), and the analytics tables
-     * `weekdays`, `heatmap`, `branches` (`compare` as in the branches report), `cancellations` and `quality` (at most
+     * `weekdays`, `heatmap`, `hours` (orders by the hour placed, `created_at` basis), `branches` (`compare` as in the branches report), `cancellations` and `quality` (at most
      * 366 days). `format` is `csv` (default) or `xlsx`: the analytics tables are also available as an Excel workbook
-     * (a sheet per table); `orders`, `sales` and `products` are CSV only. Streamed as `text/csv; charset=UTF-8` with a
+     * (a sheet per table, a title row with the period, time zone and basis first); `orders`, `sales` and `products` are CSV only. Streamed as `text/csv; charset=UTF-8` with a
      * BOM; money in UZS with two decimals; times in the store's timezone. No customer data in any file.
      * Too many orders for one file: 422, pick a shorter period. Rate limited (`report-csv`).
      */
-    #[QueryParameter('report', description: 'orders | sales | products | weekdays | heatmap | branches | cancellations | quality.', type: 'string')]
+    #[QueryParameter('report', description: 'orders | sales | products | weekdays | heatmap | hours | branches | cancellations | quality.', type: 'string')]
     #[QueryParameter('format', description: 'csv | xlsx (standart csv); xlsx faqat tahlil jadvallari uchun.', type: 'string', required: false)]
     #[QueryParameter('compare', description: 'branches uchun: previous_period | previous_year.', type: 'string', required: false)]
     #[QueryParameter('from', description: 'Birinchi kun (YYYY-MM-DD).', type: 'string')]
@@ -193,7 +194,7 @@ class ReportController extends ManagementController
         $maxDays = $report === 'orders' ? (int) config('orders.reports.max_custom_days', 93) : SalesReportService::MAX_RANGE_DAYS;
 
         [$store, $branchId, $first, $last] = $this->scope($request, $reports, $maxDays, [
-            'report' => 'required|string|in:orders,sales,products,weekdays,heatmap,branches,cancellations,quality',
+            'report' => 'required|string|in:orders,sales,products,weekdays,heatmap,hours,branches,cancellations,quality',
             'group_by' => 'nullable|string|in:day,week,month',
             'sort' => 'nullable|string|in:quantity,revenue',
             'format' => 'nullable|string|in:csv,xlsx',
@@ -359,22 +360,24 @@ class ReportController extends ManagementController
     private function insightsExport(Request $request, string $report, string $format, Store $store, ?int $branchId, CarbonImmutable $first, CarbonImmutable $last): StreamedResponse|BinaryFileResponse
     {
         $data = match ($report) {
-            'weekdays', 'heatmap' => app(SalesInsightsService::class)->sales($store, $branchId, $first, $last, 'day', [$report], null),
+            'weekdays', 'heatmap', 'hours' => app(SalesInsightsService::class)->sales($store, $branchId, $first, $last, 'day', [$report], null),
             'branches' => app(SalesInsightsService::class)->branches($store, $branchId, $first, $last, $request->filled('compare') ? (string) $request->input('compare') : null),
             'cancellations' => app(CancellationReportService::class)->report($store, $branchId, $first, $last),
             default => app(OwnerQualityService::class)->report($store, $branchId, $first, $last),
         };
 
-        return $this->tableDownload($report, $format, $data, $first->toDateString(), $last->toDateString());
+        // `hours` here is the orders' hours (created_at); the table of the same name from /hourly/export is the till's
+        return $this->tableDownload($report, $format, $data, $first->toDateString(), $last->toDateString(), $report === 'hours' ? 'sales_hours' : $report);
     }
 
     /**
      * @param  array<string, mixed>  $data
+     * @param  string|null  $tableSet  the table set when it differs from the report's name
      */
-    private function tableDownload(string $report, string $format, array $data, string $from, string $to): StreamedResponse|BinaryFileResponse
+    private function tableDownload(string $report, string $format, array $data, string $from, string $to, ?string $tableSet = null): StreamedResponse|BinaryFileResponse
     {
         $export = app(SalesInsightsExport::class);
-        $tables = $export->tables($report, $data);
+        $tables = $export->tables($tableSet ?? $report, $data);
         $filename = $export->filename($report, $from, $to, $format);
 
         if ($format === 'xlsx') {
@@ -382,7 +385,13 @@ class ReportController extends ManagementController
             if ($path === false) {
                 abort(500, "Faylni tayyorlab bo'lmadi.");
             }
-            $export->writeXlsx($tables, $path);
+            try {
+                $export->writeXlsx($tables, $path);
+            } catch (\Throwable $e) {
+                @unlink($path);
+
+                throw $e;
+            }
 
             return response()->download($path, $filename, [
                 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

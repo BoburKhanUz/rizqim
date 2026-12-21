@@ -88,7 +88,37 @@ class AccountingExportMxikSnapshotTest extends TestCase
     public function test_the_note_sheet_says_the_code_is_the_one_at_the_sale(): void
     {
         $note = implode(' ', AccountingExport::LIMITS);
-        $this->assertStringContainsString('sotilgan paytdagi', $note);
+        $this->assertStringContainsString('buyurtma vaqtidagi', $note);
+        $this->assertStringContainsString("chekdagi kod to'lov paytida olinadi", $note);
         $this->assertStringNotContainsString('nusxalanmagan', $note);
+    }
+
+    public function test_a_line_sold_without_a_code_stays_without_one_while_a_legacy_null_line_uses_the_dishs_code(): void
+    {
+        $shift = $this->shiftOn('2026-12-14', null, null, null, 7);
+        // Sold when the dish had no code: '' in the snapshot (the dish got its code later: the line must not borrow it)
+        $uncoded = $this->sale($shift, [['Cheeseburger', '1', '50000', $this->variant->id]], '2026-12-14 08:10:00');
+        $this->snapshot($uncoded, ['mxik_code' => '', 'package_code' => null, 'vat_rate' => null]);
+        // Sold before the snapshot existed: NULL, today's code
+        $this->sale($shift, [['Cheeseburger', '2', '100000', $this->variant->id]], '2026-12-14 09:10:00');
+
+        $rows = $this->burgerRows();
+        $this->assertCount(2, $rows);
+        $byMxik = array_column($rows, null, 'mxik_code');
+        $this->assertSame(['', '', '', '50000.00'], [$byMxik['']['mxik_code'], $byMxik['']['package_code'], $byMxik['']['vat_rate'], $byMxik['']['amount']]);
+        $this->assertSame(['1500123', '12.00', '100000.00'], [$byMxik['10202001001000000']['package_code'], $byMxik['10202001001000000']['vat_rate'], $byMxik['10202001001000000']['amount']]);
+    }
+
+    public function test_the_rows_of_one_code_are_in_a_stable_order_by_package_and_vat(): void
+    {
+        $shift = $this->shiftOn('2026-12-14', null, null, null, 7);
+        foreach ([['900', '12'], ['100', '0'], ['100', '12'], [null, null]] as $i => [$package, $vat]) {
+            $bill = $this->sale($shift, [['Cheeseburger', '1', '10000', $this->variant->id]], sprintf('2026-12-14 %02d:10:00', 8 + $i));
+            $this->snapshot($bill, ['mxik_code' => '10202001001000000', 'package_code' => $package, 'vat_rate' => $vat]);
+        }
+
+        $rows = $this->burgerRows();
+
+        $this->assertSame([['100', '0.00'], ['100', '12.00'], ['900', '12.00'], ['', '']], array_map(fn (array $row) => [$row['package_code'], $row['vat_rate']], $rows));
     }
 }

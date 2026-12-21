@@ -13,9 +13,10 @@ use App\Services\Admin\Monitoring\AlertFinding;
  * Wave P, step 6 (docs/ANALYTICS_PLAN.md 4.7): the apps' own error reports. One subject per app (warning), when in the
  * last `window_minutes` either
  *  - the app sent at least `threshold` error reports (ClientErrorCounters: every report, also those whose sample was
- *    not stored; reports of a muted group are not counted), or
- *  - at least `threshold_secondary` new errors appeared in it (groups first seen in the window, not muted): a release
- *    that broke something.
+ *    not stored; reports of a muted group and reports without a token are not counted), or
+ *  - at least `threshold_secondary` new errors appeared in it (groups a signed-in user or a terminal first reported
+ *    in the window, not muted): a release that broke something. A group only reports without a token have seen
+ *    (confirmed_at NULL) is nobody's new error: anybody can send those.
  * Resolves once the window holds neither. Counts and the app's name only: never an error's text, a route or a person.
  */
 class ClientErrorsCheck implements AlertCheck
@@ -31,7 +32,7 @@ class ClientErrorsCheck implements AlertCheck
         $newThreshold = max(1, (int) ($rule->threshold_secondary ?? 5));
 
         $new = ClientErrorGroup::query()
-            ->where('first_seen_at', '>=', now()->subMinutes($window))
+            ->where('confirmed_at', '>=', now()->subMinutes($window))
             ->where('status', '<>', ClientErrorStatus::MUTED->value)
             ->selectRaw('app, count(*) as groups')
             ->groupBy('app')

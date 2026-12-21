@@ -8,10 +8,12 @@ use Illuminate\Support\Facades\Cache;
  * Wave P, step 6: counters of the error reports, in the cache (Redis in production), numbers only:
  *
  * - per app and minute: the reports that count for the `client_errors` alert (ClientErrorsCheck reads its window);
- *   reports of a muted group are not counted;
- * - per group and hour: every report of the group. It caps the samples stored in an hour and gives the list its
- *   "last 24 hours" figure (client_error_reports holds only the stored samples, so it cannot);
- * - per app and hour: the new groups opened (the cap on made-up fingerprints).
+ *   reports of a muted group and reports without a token are not counted;
+ * - per group and hour: every report of the group: the list's "last 24 hours" figure (client_error_reports holds
+ *   only the stored samples, so it cannot);
+ * - budgets (takeHourly, takeDaily): the samples stored per group and per app in an hour, the new groups opened per
+ *   caller and per class of caller in an hour, the reports of a terminal and of a store in a day
+ *   (ClientErrorIngestor names them).
  *
  * A flushed cache loses these counts (the alert window and the 24 hour figures start again); the groups' totals are in
  * the database.
@@ -72,10 +74,29 @@ final class ClientErrorCounters
         return $counts;
     }
 
-    /** Counts one new group of the app in this hour and returns the hour's count after it */
-    public function recordNewGroup(ClientErrorApp $app): int
+    /**
+     * Takes up to $wanted from this hour's budget named $name ($cap an hour) and returns how many it got. What does
+     * not fit is still counted, so a caller over its budget stays over it for the hour.
+     */
+    public function takeHourly(string $name, int $wanted, int $cap): int
     {
-        return self::add('client-errors:new-groups:' . $app->value . ':' . self::hour(), 1, 2 * 3600);
+        return self::take("client-errors:{$name}:" . self::hour(), $wanted, $cap, 2 * 3600);
+    }
+
+    /** As takeHourly, for the UTC day */
+    public function takeDaily(string $name, int $wanted, int $cap): int
+    {
+        return self::take("client-errors:{$name}:" . (int) floor(now()->getTimestamp() / 86400), $wanted, $cap, 25 * 3600);
+    }
+
+    private static function take(string $key, int $wanted, int $cap, int $ttl): int
+    {
+        if ($wanted <= 0) {
+            return 0;
+        }
+        $after = self::add($key, $wanted, $ttl);
+
+        return max(0, min($wanted, $cap - ($after - $wanted)));
     }
 
     private static function add(string $key, int $by, int $ttl): int

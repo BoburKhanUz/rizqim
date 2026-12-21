@@ -92,7 +92,8 @@ class ClientErrorIngestionTest extends TestCase
             ->assertExactJson(['success' => true, 'message' => '', 'data' => ['accepted' => 1, 'dropped' => 0]]);
 
         $group = ClientErrorGroup::query()->sole();
-        $this->assertSame(['partner_web', 'TypeError', "Cannot read properties of undefined (reading 'total')", '1.4.2', 1, 'open'], [$group->app, $group->type, $group->message, $group->last_release, $group->total, $group->status]);
+        // (fix B, B2) a report without a token does not set the group's release, and the group is unconfirmed
+        $this->assertSame(['partner_web', 'TypeError', "Cannot read properties of undefined (reading 'total')", null, 1, 'open', null], [$group->app, $group->type, $group->message, $group->last_release, $group->total, $group->status, $group->confirmed_at]);
         $this->assertSame(40, strlen($group->fingerprint));
         $this->assertSame('2026-12-21 10:15:30', $group->first_seen_at->format('Y-m-d H:i:s'));
         $this->assertSame('2026-12-21 10:15:30', $group->last_seen_at->format('Y-m-d H:i:s'));
@@ -209,7 +210,9 @@ class ClientErrorIngestionTest extends TestCase
 
         // An expired session is nobody (and its row is not deleted by a report)
         $row->forceFill(['last_used_at' => now()->subMinutes(90)])->save();
-        $this->send([$this->report(['app' => 'platform_admin', 'type' => 'RangeError'])], $token)->assertStatus(202);
+        // (fix B, B2: and the control centre's app is taken from nobody)
+        $this->send([$this->report(['app' => 'platform_admin', 'type' => 'RangeError'])], $token)->assertStatus(202)->assertJsonPath('data.dropped', 1);
+        $this->send([$this->report(['type' => 'RangeError'])], $token)->assertStatus(202)->assertJsonPath('data.accepted', 1);
         $this->assertNull(DB::table('client_error_reports')->orderByDesc('id')->first()->user_id);
         $this->assertNotNull(PersonalAccessToken::find($row->id));
     }
@@ -270,8 +273,9 @@ class ClientErrorIngestionTest extends TestCase
 
     public function test_the_same_error_is_one_group_whatever_the_host_build_position_or_message_numbers(): void
     {
+        $token = $this->owner->createToken('partner-web')->plainTextToken;
         $this->travelTo('2026-12-21 10:00:00');
-        $this->send([$this->report()])->assertStatus(202);
+        $this->send([$this->report()], $token)->assertStatus(202);
 
         $this->travelTo('2026-12-21 11:30:00');
         $again = str_replace(['partner.rizqim.uz', '3f2a1b9c0d4e5f6a', '0a1b2c3d', ':1:1234', ':9:65432'], ['staging.rizqim.uz', 'aaaabbbbccccdddd', '99887766', ':1:77', ':3:1'], self::STACK);
@@ -279,8 +283,8 @@ class ClientErrorIngestionTest extends TestCase
             $this->report(['stack' => $again, 'release' => '1.4.3', 'message' => 'another wording']),
             $this->report(['stack' => $again, 'release' => null]),
             $this->report(['type' => 'RangeError']),
-            $this->report(['app' => 'platform_admin']),
-        ])->assertStatus(202)->assertJsonPath('data.accepted', 4);
+            $this->report(['app' => 'miniapp']),
+        ], $token)->assertStatus(202)->assertJsonPath('data.accepted', 4);
 
         $groups = ClientErrorGroup::query()->orderBy('id')->get();
         $this->assertCount(3, $groups);
@@ -288,7 +292,7 @@ class ClientErrorIngestionTest extends TestCase
         $this->assertSame([3, '1.4.3', "Cannot read properties of undefined (reading 'total')"], [$first->total, $first->last_release, $first->message], 'the first report names the group; the newest release is kept');
         $this->assertSame(['2026-12-21 10:00:00', '2026-12-21 11:30:00'], [$first->first_seen_at->format('Y-m-d H:i:s'), $first->last_seen_at->format('Y-m-d H:i:s')]);
         $this->assertSame(3, DB::table('client_error_reports')->where('group_id', $first->id)->count());
-        $this->assertSame([['partner_web', 'RangeError', 1], ['platform_admin', 'TypeError', 1]], [[$groups[1]->app, $groups[1]->type, $groups[1]->total], [$groups[2]->app, $groups[2]->type, $groups[2]->total]]);
+        $this->assertSame([['miniapp', 'TypeError', 1], ['partner_web', 'RangeError', 1]], [[$groups[1]->app, $groups[1]->type, $groups[1]->total], [$groups[2]->app, $groups[2]->type, $groups[2]->total]]);
 
         // Without a stack the message decides, its numbers blanked
         $this->send([
@@ -325,12 +329,13 @@ class ClientErrorIngestionTest extends TestCase
 
     public function test_a_resolved_group_reported_again_is_open_again_and_a_muted_one_stays_muted(): void
     {
-        $this->send([$this->report(), $this->report(['type' => 'RangeError'])])->assertStatus(202);
+        $token = $this->owner->createToken('partner-web')->plainTextToken;
+        $this->send([$this->report(), $this->report(['type' => 'RangeError'])], $token)->assertStatus(202);
         [$resolved, $muted] = ClientErrorGroup::query()->orderBy('id')->get()->all();
         $resolved->forceFill(['status' => 'resolved', 'resolved_by' => $this->owner->id, 'resolved_at' => now()])->save();
         $muted->forceFill(['status' => 'muted'])->save();
 
-        $this->send([$this->report(), $this->report(['type' => 'RangeError'])])->assertStatus(202)->assertJsonPath('data.accepted', 2);
+        $this->send([$this->report(), $this->report(['type' => 'RangeError'])], $token)->assertStatus(202)->assertJsonPath('data.accepted', 2);
 
         $this->assertSame(['open', null, null, 2], [$resolved->refresh()->status, $resolved->resolved_by, $resolved->resolved_at, $resolved->total]);
         $this->assertSame(['muted', 2], [$muted->refresh()->status, $muted->total]);
@@ -340,7 +345,7 @@ class ClientErrorIngestionTest extends TestCase
 
     public function test_new_fingerprints_past_the_apps_hourly_cap_are_dropped_known_groups_still_count(): void
     {
-        config(['client_errors.limits.new_groups_per_app_hour' => 3]);
+        config(['client_errors.limits.new_groups.anonymous_per_app_hour' => 3]);
 
         $this->send(array_map(fn (int $i) => $this->report(['stack' => null, 'type' => "Made{$this->letters($i)}Up"]), range(1, 5)))
             ->assertStatus(202)->assertExactJson(['success' => true, 'message' => '', 'data' => ['accepted' => 3, 'dropped' => 2]]);
@@ -350,6 +355,7 @@ class ClientErrorIngestionTest extends TestCase
         $known = ClientErrorGroup::query()->orderBy('id')->first();
         $this->send([$this->report(['stack' => null, 'type' => $known->type]), $this->report(['app' => 'miniapp', 'stack' => null, 'type' => 'Fresh'])])
             ->assertStatus(202)->assertJsonPath('data.accepted', 2);
+        // (the budgets per class of caller and per address: ClientErrorHardeningTest)
         $this->assertSame(2, $known->refresh()->total);
         $this->assertSame(4, ClientErrorGroup::query()->count());
     }

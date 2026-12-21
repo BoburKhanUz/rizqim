@@ -19,7 +19,9 @@ return new class extends Migration
      * Wave P, step 6 (docs/ANALYTICS_PLAN.md 4.7, A.3): one row per distinct error of an app (Monitoring → Ilova
      * xatolari). `fingerprint` is sha1(app | type | the first five normalised stack frames); `type` and `message` are
      * the first report's, scrubbed (App\Domain\ClientErrors\ClientErrorScrubber); `total` counts every report, also
-     * the ones whose sample was not stored. `status`: open, resolved, muted.
+     * the ones whose sample was not stored. `status`: open, resolved, muted. `confirmed_at`: when a signed-in user or a
+     * terminal first reported it; NULL while only reports without a token have (such a group never raises the alert,
+     * and its type and message are replaced by the first signed-in report's).
      *
      * Platform-level: no store_id (docs/ANALYTICS_PLAN.md A.2), read only by the RIZQIM team. A new, empty table: the
      * only lock on an existing table is the brief SHARE ROW EXCLUSIVE the foreign key takes on users; the table is
@@ -40,18 +42,19 @@ return new class extends Migration
             $table->string('message', 500);
             $table->timestamp('first_seen_at');
             $table->timestamp('last_seen_at');
-            $table->string('last_release', 32)->nullable();
+            $table->string('last_release', 40)->nullable();
             $table->integer('total')->default(0);
             $table->string('status', 12)->default('open');
             $table->foreignId('resolved_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('resolved_at')->nullable();
+            $table->timestamp('confirmed_at')->nullable();
 
             // The ingestion's upsert
             $table->unique(['app', 'fingerprint']);
             // The list: a status, newest report first
             $table->index(['status', 'last_seen_at', 'id']);
-            // The alert: groups an app opened in the rule's window
-            $table->index(['app', 'first_seen_at']);
+            // The alert: groups of an app first reported by a signed-in caller in the rule's window
+            $table->index(['app', 'confirmed_at']);
         }));
     }
 

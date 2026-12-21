@@ -91,7 +91,8 @@ class AdminCustomerActionController extends AdminController
      * Delete the user's statistics
      *
      * A privacy request: deletes every stored Mini App statistics row (analytics_events) of the account, in every month
-     * (nothing else: orders, payments and the anonymous daily totals stay). `reason` is required (e.g. how the person
+     * (nothing else: orders, payments and the anonymous daily totals stay), and unties the account's stored app error
+     * samples from the person (`client_error_reports_unlinked` in the audit entry). `reason` is required (e.g. how the person
      * asked); send an `Idempotency-Key`: a repeat with it answers the first result and is not recorded again. Answers
      * the card; the message and the audit entry (`analytics_events_deleted`) give the count. Backups keep the rows
      * until they age out (docs/OPERATIONS.md). 403 `platform_account`.
@@ -106,7 +107,9 @@ class AdminCustomerActionController extends AdminController
         return $this->act($request, $id, function (User $user) use ($request, $erasure, &$deleted) {
             $this->blocking->assertActionable($user);
             $deleted = $erasure->forget((int) $user->id);
-            AdminAudit::for($request)->meta(['analytics_events_deleted' => $deleted]);
+            // The person's error samples are untied as well (their text was scrubbed when it was stored)
+            $unlinked = app(\App\Domain\ClientErrors\ClientErrorErasure::class)->forget((int) $user->id);
+            AdminAudit::for($request)->meta(['analytics_events_deleted' => $deleted, 'client_error_reports_unlinked' => $unlinked]);
 
             return ['before' => [], 'after' => []];
         }, function () use (&$deleted) {

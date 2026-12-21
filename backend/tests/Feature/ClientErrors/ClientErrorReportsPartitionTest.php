@@ -54,15 +54,17 @@ class ClientErrorReportsPartitionTest extends TestCase
         $this->assertFalse((bool) DB::selectOne("SELECT relrowsecurity AS r FROM pg_class WHERE oid = 'client_error_groups'::regclass")->r);
         // A month ensure attaches gets the parent's indexes
         $month = PartitionManager::monthName('client_error_reports', $current);
-        $this->assertSame(2, (int) DB::selectOne('SELECT count(*) AS n FROM pg_indexes WHERE tablename = ? AND indexdef NOT LIKE ?', [$month, '%_pkey%'])->n);
+        // (the BRIN on received_at, the group's samples, and the partial index of a person's samples)
+        $this->assertSame(3, (int) DB::selectOne('SELECT count(*) AS n FROM pg_indexes WHERE tablename = ? AND indexdef NOT LIKE ?', [$month, '%_pkey%'])->n);
     }
 
     public function test_the_database_itself_refuses_an_oversized_stack_or_context(): void
     {
         $insert = fn (array $row) => DB::transaction(fn () => DB::table('client_error_reports')->insert(['group_id' => 1] + $row));
 
-        $insert(['stack' => str_repeat('x', 8192), 'context' => json_encode(['k' => str_repeat('x', 900)])]);
-        foreach ([['stack' => str_repeat('x', 8193)], ['context' => json_encode(['k' => str_repeat('x', 1100)])]] as $row) {
+        // The context's backstop is 2 KB of jsonb text: twice what the scrubber lets through (fix B, B1)
+        $insert(['stack' => str_repeat('x', 8192), 'context' => json_encode(['k' => str_repeat('x', 2000)])]);
+        foreach ([['stack' => str_repeat('x', 8193)], ['context' => json_encode(['k' => str_repeat('x', 2100)])]] as $row) {
             try {
                 $insert($row);
                 $this->fail('an oversized value was stored');
@@ -133,7 +135,7 @@ class ClientErrorReportsPartitionTest extends TestCase
         $this->assertTrue($manager->isPartitioned('client_error_reports'));
         $this->assertContains('client_error_reports_default', array_column($manager->partitions('client_error_reports'), 'name'));
         $this->assertSame(
-            ['app', 'fingerprint', 'first_seen_at', 'id', 'last_release', 'last_seen_at', 'message', 'resolved_at', 'resolved_by', 'status', 'total', 'type'],
+            ['app', 'confirmed_at', 'fingerprint', 'first_seen_at', 'id', 'last_release', 'last_seen_at', 'message', 'resolved_at', 'resolved_by', 'status', 'total', 'type'],
             collect(Schema::getColumnListing('client_error_groups'))->sort()->values()->all(),
         );
         $this->assertSame(1, (int) DB::selectOne("SELECT count(*) AS n FROM pg_indexes WHERE tablename = 'client_error_groups' AND indexdef LIKE 'CREATE UNIQUE INDEX%(app, fingerprint)'")->n);

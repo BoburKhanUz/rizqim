@@ -14,8 +14,10 @@ use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Wave P, step 6 (docs/ANALYTICS_PLAN.md 4.7, A.6): Monitoring → Ilova xatolari. The apps' own error reports, grouped
@@ -26,15 +28,24 @@ use Illuminate\Validation\Rule;
 #[Group('Admin')]
 class AdminMonitoringClientErrorController extends AdminController
 {
+    /** The list's groups-per-status figures, counted at most every COUNTS_SECONDS (and after a status change here) */
+    public const COUNTS_KEY = 'client-errors:status-counts';
+
+    private const COUNTS_SECONDS = 30;
+
     /**
      * App errors
      *
      * The error groups, newest report first, paged (`cursor` from `next_cursor`, `per_page` 1-100, default 25).
-     * `status`: `open` (default), `resolved`, `muted` or `all`. Filters: `app`, `q` (part of the type or message).
+     * `status`: `open` (default), `resolved`, `muted` or `all`. Filters: `app`, `q` (part of the type or message;
+     * within one status only: 422 with `status=all`).
      * `last_24h` counts every report of the group in the last 24 hours (a cache counter: it starts again if the cache
-     * is flushed); `total` every report ever. `counts`: groups per status.
+     * is flushed); `total` every report ever. `counts`: groups per status (cached for 30 seconds).
+     * `anonymous_only`: no signed-in user or terminal has reported this error yet, only callers without a token:
+     * anybody can send such a report, so read its text with that in mind. `type`, `message` and a sample's `stack`,
+     * `path` and `context` are text an app sent: show them as plain text, never as HTML or a link.
      */
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{data: list<array{id: int, app: string, app_label: string, type: string, message: string, first_seen_at: string, last_seen_at: string, last_release: string|null, total: int, last_24h: int, status: string, resolved: array{by: array{id: int, name: string}|null, at: string}|null}>, next_cursor: string|null, prev_cursor: string|null, per_page: int, counts: array{open: int, resolved: int, muted: int}}}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{data: list<array{id: int, app: string, app_label: string, type: string, message: string, first_seen_at: string, last_seen_at: string, last_release: string|null, total: int, last_24h: int, status: string, anonymous_only: bool, resolved: array{by: array{id: int, name: string}|null, at: string}|null}>, next_cursor: string|null, prev_cursor: string|null, per_page: int, counts: array{open: int, resolved: int, muted: int}}}')]
     public function index(Request $request): JsonResponse
     {
         $filters = $request->validate([
@@ -46,6 +57,10 @@ class AdminMonitoringClientErrorController extends AdminController
         ], UzValidation::messages());
 
         $status = $filters['status'] ?? ClientErrorStatus::OPEN->value;
+        // `%text%` has no index to use: within one status the scan is bounded by that status's groups
+        if ($request->filled('q') && $status === 'all') {
+            throw ValidationException::withMessages(['q' => ["Matn bo'yicha qidirish uchun bitta holatni tanlang."]]);
+        }
         $paginator = ClientErrorGroup::query()
             ->with('resolvedBy:id,name')
             ->when($status !== 'all', fn (Builder $q) => $q->where('status', $status))
@@ -62,7 +77,8 @@ class AdminMonitoringClientErrorController extends AdminController
         /** @var list<ClientErrorGroup> $groups */
         $groups = $paginator->items();
         $recent = app(ClientErrorCounters::class)->last24h(array_map(fn (ClientErrorGroup $group) => (int) $group->id, $groups));
-        $counts = ClientErrorGroup::query()->selectRaw('status, count(*) as groups')->groupBy('status')->pluck('groups', 'status');
+        $counts = Cache::remember(self::COUNTS_KEY, self::COUNTS_SECONDS, fn () => ClientErrorGroup::query()
+            ->selectRaw('status, count(*) as groups')->groupBy('status')->pluck('groups', 'status')->all());
 
         return $this->success([
             'data' => array_map(fn (ClientErrorGroup $group) => $this->present($group, $recent[(int) $group->id] ?? 0), $groups),
@@ -80,11 +96,11 @@ class AdminMonitoringClientErrorController extends AdminController
     /**
      * One app error
      *
-     * The group and its newest stored samples (up to 20; at most 20 are stored per hour and they are kept two
-     * months). A sample: the release, the platform, the route, the scrubbed stack and context, and who sent it:
+     * The group and its newest stored samples (up to 20; at most 20 are stored per hour, 3 of reports without a
+     * token, and they are kept two months). A sample: the release, the platform, the route, the scrubbed stack and context, and who sent it:
      * `user_id`, `device_id` and the store (ids and the store's name only).
      */
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{id: int, app: string, app_label: string, type: string, message: string, first_seen_at: string, last_seen_at: string, last_release: string|null, total: int, last_24h: int, status: string, resolved: array{by: array{id: int, name: string}|null, at: string}|null, samples: list<array{id: int, received_at: string, release: string|null, platform: string|null, path: string|null, stack: string|null, context: array<string, mixed>|null, user_id: int|null, device_id: int|null, store: array{id: int, name: string|null}|null}>}}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{id: int, app: string, app_label: string, type: string, message: string, first_seen_at: string, last_seen_at: string, last_release: string|null, total: int, last_24h: int, status: string, anonymous_only: bool, resolved: array{by: array{id: int, name: string}|null, at: string}|null, samples: list<array{id: int, received_at: string, release: string|null, platform: string|null, path: string|null, stack: string|null, context: array<string, mixed>|null, user_id: int|null, device_id: int|null, store: array{id: int, name: string|null}|null}>}}')]
     #[ApiDocResponse(404, 'No such group', type: 'array{success: false, message: string, code: string, data: array{reason: string}}')]
     public function show(int $id): JsonResponse
     {
@@ -163,17 +179,21 @@ class AdminMonitoringClientErrorController extends AdminController
         if ($group === null) {
             return $this->notFound();
         }
-        $before = $group->status;
         $resolved = $to === ClientErrorStatus::RESOLVED;
-        // The database decides: a report may have reopened the group, or a colleague moved it, since it was read
-        $changed = ClientErrorGroup::query()->whereKey($group->id)->where('status', '<>', $to->value)->update([
-            'status' => $to->value,
-            'resolved_by' => $resolved ? $this->member($request)->id : null,
-            'resolved_at' => $resolved ? now() : null,
-        ]);
-        if ($changed === 0) {
+        // The database decides, in one statement: the row is locked, its status read and changed. A report may have
+        // reopened the group, or a colleague moved it, since it was read above; the audit's "before" is the status
+        // this statement replaced, never the one read earlier
+        $changed = DB::select(<<<'SQL'
+            WITH old AS (SELECT id, status FROM client_error_groups WHERE id = ? FOR UPDATE)
+            UPDATE client_error_groups AS g SET status = ?, resolved_by = ?, resolved_at = ?
+            FROM old WHERE g.id = old.id AND old.status <> ?
+            RETURNING old.status AS before
+            SQL, [$group->id, $to->value, $resolved ? $this->member($request)->id : null, $resolved ? now()->format('Y-m-d H:i:s') : null, $to->value], false);
+        if ($changed === []) {
             return $this->refuse($already, $code, 409);
         }
+        $before = (string) $changed[0]->before;
+        Cache::forget(self::COUNTS_KEY);
 
         // Ids and statuses only: never the error's text
         AdminAudit::for($request)->subject($group)
@@ -194,7 +214,7 @@ class AdminMonitoringClientErrorController extends AdminController
     }
 
     /**
-     * @return array{id: int, app: string, app_label: string, type: string, message: string, first_seen_at: string, last_seen_at: string, last_release: string|null, total: int, last_24h: int, status: string, resolved: array{by: array{id: int, name: string}|null, at: string}|null}
+     * @return array{id: int, app: string, app_label: string, type: string, message: string, first_seen_at: string, last_seen_at: string, last_release: string|null, total: int, last_24h: int, status: string, anonymous_only: bool, resolved: array{by: array{id: int, name: string}|null, at: string}|null}
      */
     private function present(ClientErrorGroup $group, int $last24h): array
     {
@@ -210,6 +230,7 @@ class AdminMonitoringClientErrorController extends AdminController
             'total' => (int) $group->total,
             'last_24h' => $last24h,
             'status' => $group->status,
+            'anonymous_only' => $group->confirmed_at === null,
             'resolved' => $group->resolved_at ? [
                 'by' => $group->resolvedBy ? ['id' => (int) $group->resolvedBy->id, 'name' => (string) $group->resolvedBy->name] : null,
                 'at' => $group->resolved_at->toIso8601String(),

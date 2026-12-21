@@ -20,11 +20,27 @@ return [
         'anonymous_per_day' => 300,
         // POST /pos/client-errors, per terminal
         'device_per_minute' => 60,
-        // Samples stored per group and hour (the rest only add to the group's total)
+        // Reports counted per terminal and per store (its terminals and staff together) in a day: past it they are
+        // dropped (ClientErrorIngestor), so one broken till cannot fill the journal
+        'device_reports_per_day' => 2000,
+        'store_reports_per_day' => 10000,
+        // Samples stored per group and hour (the rest only add to the group's total), and per app and hour. Reports
+        // without a token have smaller caps of their own: they can never use up the signed-in callers' samples
         'samples_per_group_hour' => 20,
-        // New groups (fingerprints never seen) an app may open in an hour: past it a report of a new fingerprint is
-        // dropped, so made-up reports cannot fill client_error_groups
-        'new_groups_per_app_hour' => 300,
+        'samples_per_app_hour' => 500,
+        'anonymous_samples_per_group_hour' => 3,
+        'anonymous_samples_per_app_hour' => 100,
+        // New groups (fingerprints never seen) in an hour: past a cap a report of a new fingerprint is dropped, so
+        // made-up reports cannot fill client_error_groups. One budget per class of caller: junk sent without a token
+        // never spends the budget of the signed-in users or the terminals
+        'new_groups' => [
+            'anonymous_per_app_hour' => 50,
+            'per_address_hour' => 10,
+            'user_per_app_hour' => 300,
+            'per_user_hour' => 30,
+            'device_per_app_hour' => 300,
+            'per_device_hour' => 30,
+        ],
     ],
 
     'retention' => [

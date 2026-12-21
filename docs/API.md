@@ -229,7 +229,7 @@ Umumiy: kirgan foydalanuvchiga daqiqasiga 300 ta (`api`). Oshsa 429 va `Retry-Af
 | Hududlar / narx so'rovi (ochiq) | IP bo'yicha 120/daq / 60/daq |
 | Real-time obuna (`/broadcasting/auth`) | 60/daq |
 | Mini App statistikasi (`POST /analytics/events`, umumiy `api` limitidan tashqari) | foydalanuvchi va sessiya bo'yicha 20/daq, IP bo'yicha 600/daq, sutkasiga 3 000 hodisa va 50 ta yangi sessiya; oldida nginx limiti ("Analitika hodisalari" bo'limi) |
-| Ilova xatolari (`POST /client-errors`, `POST /pos/client-errors`, umumiy `api` limitidan tashqari) | kirgan foydalanuvchi 30/daq va 300/kun; tokensiz IP bo'yicha 10/daq va 300/kun; kassa qurilmasi 60/daq ("Ilova xatolari" bo'limi) |
+| Ilova xatolari (`POST /client-errors`, `POST /pos/client-errors`, umumiy `api` limitidan tashqari) | kirgan foydalanuvchi 30/daq va 300/kun; tokensiz IP bo'yicha (IPv6 — /64 bo'yicha) 10/daq va 300/kun; kassa qurilmasi 60/daq; ularning oldida nginx'ning `analytics` puli limitlari; saqlash chegaralari alohida ("Ilova xatolari" bo'limi) |
 | Qurilmalar, xodim PIN/rol, jurnal | 60/daq, 30/daq, 60/daq |
 
 `/health` va webhooklar cheklovsiz.
@@ -646,13 +646,16 @@ ko'pi bilan 366 kun. Buyurtma joylashtirilgan kuni hisoblanadi; tushum — yetka
 analitikasi bilan bir xil raqam). Filialga biriktirilgan menejer doim o'z filialini oladi.
 - `GET /owner/reports/sales?from&to&branch_id&group_by=day|week|month` → `summary`, `series`, `by_channel`,
   `by_branch`, `by_payment_method`, `by_order_type`, `by_status`. Qo'shimcha (reja 4.4, 9-qadam), asos o'sha `created_at`:
-  `include=weekdays,heatmap` — `weekdays` (7 qator, Dushanba birinchi: `weekday` 1–7, `label`, `days` — davrdagi shu kunlar soni,
+  `include=weekdays,heatmap,hours` — `hours` (reja 4.4/A.6: 24 qator, `hour` 0–23 do'kon vaqt mintaqasida (Asia/Tashkent), `orders`,
+  `delivered`, `revenue`; `basis: "created_at"` — buyurtma joylashtirilgan soat, issiqlik xaritasi bilan bir xil; **kassa** soatlari
+  emas, ular `/owner/reports/hourly`); `weekdays` (7 qator, Dushanba birinchi: `weekday` 1–7, `label`, `days` — davrdagi shu kunlar soni,
   `orders`, `delivered`, `revenue`) va `heatmap` (`rows[{weekday, hours[24]}]` — buyurtma joylashtirilgan soat bo'yicha
   buyurtmalar soni, do'kon vaqt mintaqasida; `max`, `total`); ikkalasining yig'indisi `summary` ga teng.
   `compare=previous_period|previous_year` — `previous` (oldingi davr, xuddi shu shakl va xuddi shu `include`) va `delta`
   (har `summary` kaliti uchun `{absolute, percent}`; pul — satr; `percent` — butun foiz, oldingi davrda 0 bo'lsa `null`, ekranda
-  "—"). `previous_period` — oldingi shuncha kun; `previous_year` — o'tgan yilning shu sanalari, aniq 7 kunlik davr uchun 364
-  kun orqaga (hafta kunlari mos kelishi uchun). Soatlik **kassa** puli — boshqa asos: `/owner/reports/hourly` (pastda); u bilan
+  "—"). `previous_period` — oldingi shuncha kun; `previous_year` — o'tgan yilning shu sanalari, butun haftalar soniga teng davr (7, 14,
+  28 … kun) uchun 364 kun orqaga (hafta kunlari mos kelishi uchun). 29 fevral o'tgan yilda yo'q: 28 fevralga o'tadi (martga
+  o'tib ketmaydi); 29 fevralni o'z ichiga olgan boshqa davrlar ham shu qoida bilan o'tgan yilning 28 fevralidan boshlanadi. Soatlik **kassa** puli — boshqa asos: `/owner/reports/hourly` (pastda); u bilan
   aralashtirilmaydi.
 - `GET /owner/reports/branches?from&to&branch_id&compare=previous_period|previous_year` (`reports.view`) — filiallar yonma-yon:
   har filial (buyurtmasi yo'q filial ham, nollar bilan) va filialsiz buyurtmalar uchun `orders_count`, `delivered_count`,
@@ -665,8 +668,11 @@ analitikasi bilan bir xil raqam). Filialga biriktirilgan menejer doim o'z filial
   `canceled_count` = `sales` dagi bilan bir xil): `summary` (`orders_count`, `canceled_count`, `cancel_rate`, `lost_revenue`),
   `by_reason` (`CancelReason` qiymati; eski bekorlar — `unspecified`), `by_actor` (har doim 5 qator: `customer`, `store`,
   `platform`, `system`, `unknown` — `orders.cancelled_by` dan), `unpaid_expired` (to'lanmay o'zi bekor bo'lgan onlayn
-  buyurtmalar — umumiy sonning bir qismi, qo'shimcha emas), `refunds` (alohida asos `decided_at`: tasdiqlangan qisman
-  qaytarishlar `partial_count`/`partial_amount` — tushumdan ayirilmaydi; `refunded_orders`). Mijoz ma'lumoti yo'q.
+  buyurtmalar — umumiy sonning bir qismi, qo'shimcha emas), `refunds` (`basis: "decided_at"` — tasdiqlangan qisman
+  qaytarishlar `partial_count`/`partial_amount`, tushumdan ayirilmaydi; `refunded_orders` — davrda joylashtirilgan qaytarilgan
+  buyurtmalar soni, asosi alohida maydonda: `refunded_orders_basis: "created_at"`). `by_actor`: avval xodim roli (do'kon xodimi —
+  `store`, platforma — `platform`), keyin `cancelled_by` = buyurtma egasi (`customer`): kassir o'z POS buyurtmasini bekor qilsa
+  — `store`. Mijoz ma'lumoti yo'q.
 - `GET /owner/reports/quality?from&to&branch_id` (`reports.view`) — xizmat sifati, platformaning do'kon sifati tekshiruvi
   (`StoreQualityService`) qoidalari bilan, faqat Telegram va mobil buyurtmalar: `orders`, `accepted`, `acceptance_rate`,
   `canceled`, `cancel_rate` (%), `avg_accept_seconds` (to'lov onlayn bo'lmagan buyurtmalarda), `avg_prep_seconds` (qabul →
@@ -674,10 +680,11 @@ analitikasi bilan bir xil raqam). Filialga biriktirilgan menejer doim o'z filial
   haftalik `series`; izoh matni va muallif yo'q), `closed_minutes` (restoran yopiq turgan daqiqalar — jurnal (5-qadam)
   yozilguncha `null`). Hali qaror qilinmagan yangi buyurtma hisobga kirmaydi (platforma tekshiruvidagidek).
 - `GET /owner/reports/top-products?from&to&branch_id&limit=1..50&sort=quantity|revenue`.
-- `GET /owner/reports/export?report=orders|sales|products|weekdays|heatmap|branches|cancellations|quality&from&to&...` —
+- `GET /owner/reports/export?report=orders|sales|products|weekdays|heatmap|hours|branches|cancellations|quality&from&to&...` —
   `text/csv; charset=UTF-8` (BOM bilan), oqim bilan yuboriladi. `orders` — ko'pi bilan 93 kun va 50 000 buyurtma (oshsa 422,
-  `too_many_rows`); qolganlari — 366 kun. `format=xlsx` (standart `csv`) tahlil jadvallari (`weekdays`, `heatmap`, `branches`
-  [`compare` bilan], `cancellations`, `quality`) uchun: har jadval alohida varaq (openspout; pul — son); `orders`, `sales`,
+  `too_many_rows`); qolganlari — 366 kun. `format=xlsx` (standart `csv`) tahlil jadvallari (`weekdays`, `heatmap`, `hours` [buyurtmalar soatlari, `created_at`], `branches`
+  [`compare` bilan], `cancellations`, `quality`) uchun: har jadval alohida qisqa, qat'iy nomli varaq (openspout; pul — son); har varaq va CSV
+  jadvalining birinchi qatori — sarlavha: davr (`from — to`), vaqt mintaqasi va asos (`created_at`); `orders`, `sales`,
   `products` faqat CSV (xlsx so'ralsa 422). JSON hisobotlar bilan bir xil raqamlar. Formula sifatida o'qilishi mumkin bo'lgan katak (`=`, `+`, `-`, `@` bilan boshlanadi) oldiga `'`
   qo'yiladi. Mijoz telefoni CSV'ga yozilmaydi.
 
@@ -695,11 +702,12 @@ PIN sessiyasidan emas (`not-staff-session`); filialga biriktirilgan menejer doim
   `average_per_day`; soatlar yig'indisi smenalarning `received` iga teng, qaytarishlar `totals` da. Internetsiz olingan to'lov —
   haqiqiy soatida. `peak` — tushum bo'yicha eng gavjum soat (kassa pul olmagan bo'lsa `null`). 60 soniya keshlanadi.
 - `GET /owner/reports/hourly/export?from&to&branch_id&format=csv|xlsx` (`reports.view`, `report-csv`; terminal PIN sessiyasidan
-  emas) — yuqoridagi soatlik jadval fayl ko'rinishida (soatlar + "Jami" qatori), ko'pi bilan 93 kun.
+  emas) — yuqoridagi soatlik jadval fayl ko'rinishida (soatlar + "Jami" va "Qaytarilgan" (`totals.refunded`) qatorlari), ko'pi bilan 93 kun.
 - `GET /owner/reports/accounting-export?from&to&branch_id` (`reports.view`, `report-csv` limiti: 6/daq, 100/kun) — buxgalter uchun
   `.xlsx` (openspout), ko'pi bilan 93 kun. Varaqlar: "Kunlar" (filial va kun bo'yicha; filialsiz to'lovlar "Filialsiz" qatorida),
-  "Sotuv" (taomlar sotilgan paytdagi MXIK, qadoq kodi va QQS stavkasi bilan — `order_items` dagi nusxa; nusxasi yo'q eski
-  qatorlarda taomning bugungi kodi — va chek jami bilan tugaydigan jami bloki), "Chiqimlar", "Qozon hosili", "Hisobdan chiqarish",
+  "Sotuv" (taomlar buyurtma vaqtidagi MXIK, qadoq kodi va QQS stavkasi bilan — `order_items` dagi nusxa; chekdagi kod
+  to'lov paytida olinadi, oraliqda o'zgargan bo'lsa farq qilishi mumkin; kodsiz sotilgan qator `mxik_code = ''` — kodsiz; nusxasi
+  yo'q (NULL) eski qatorlarda taomning bugungi kodi — va chek jami bilan tugaydigan jami bloki), "Chiqimlar", "Qozon hosili", "Hisobdan chiqarish",
   "Ma'lumot" (do'kon, davr, cheklovlar). Matn katakchalari formula sifatida o'qilmaydi. Audit: `reports.accounting_exported`.
 - `GET /owner/reports/daily-settings` (`settings.manage`) — kechki Telegram hisobot sozlamalari: `enabled`, `send_time` (standart
   `23:30`), `recipients` (`owners` — egalarning shaxsiy chati, `store_chat` — do'kon guruhi), `branch_ids` (`null` — hamma
@@ -5877,13 +5885,36 @@ Sozlamalar: `config/client_errors.php`; `CLIENT_ERRORS_ENABLED=0` bo'lsa endpoin
 
 | Endpoint | Kim | `app` qiymatlari | Limit |
 |---|---|---|---|
-| `POST /client-errors` | token **shart emas** (kirish sahifasidagi xato ham yuboriladi); `Bearer` token bo'lsa xabar shu foydalanuvchi va uning ovqatxonasiga bog'lanadi | `partner_web`, `platform_admin`, `miniapp` | kirgan foydalanuvchi: 30/daq va 300/kun (foydalanuvchi bo'yicha); tokensiz: 10/daq va 300/kun (IP bo'yicha) |
+| `POST /client-errors` | token **shart emas** (kirish sahifasidagi xato ham yuboriladi); `Bearer` token bo'lsa xabar shu foydalanuvchi va uning ovqatxonasiga bog'lanadi. `platform_admin` faqat amaldagi boshqaruv markazi sessiyasi tokeni bilan qabul qilinadi (admin guard tekshiruvlari: muddat, faol xodim, 2FA yoqilgan), aks holda tashlanadi | `partner_web`, `platform_admin`, `miniapp` | kirgan foydalanuvchi: 30/daq va 300/kun (foydalanuvchi bo'yicha); tokensiz: 10/daq va 300/kun (IP bo'yicha; IPv6 manzil /64 tarmog'i bo'yicha) |
 | `POST /pos/client-errors` | kassa qurilmasi tokeni (`auth:device`); xabar qurilma va uning ovqatxonasiga bog'lanadi | `pos_cashier`, `pos_waiter`, `pos_kds`, `pos_display` | qurilma bo'yicha 60/daq |
 
 Ikkalasi ham tenant yo'nalishi emas va umumiy `api` limitiga kirmaydi (o'z limitlari: `client-errors`,
 `pos-client-errors`), shuning uchun tinimsiz xato berayotgan ekran buyurtma yoki to'lov so'rovlarining limitini yemaydi.
 `POST /pos/client-errors` boshqa POS o'zgarishlari kabi ixtiyoriy `Idempotency-Key` oladi: ilova fayldagi navbatdan
 qayta yuborgan paket (birinchi javob yo'qolgan bo'lsa) bir marta sanaladi.
+
+Serverda ikkala yo'l nginx'da o'z `location`iga ega (tana ≤ 128 KB, `413` nginx'ning o'zidan) va statistika bilan bir
+xil kichik php-fpm pulida (`analytics`, [OPERATIONS.md](OPERATIONS.md) 14-bo'lim) ishlaydi: kassaning xato xabarlari ham
+endi `critical` pulga **tushmaydi**. Pul limitlari statistika bilan umumiy (bir mijozga `NGINX_ANALYTICS_RATE`, standart
+30/daq + burst); yuklama paytida xabar `503`/`429` bilan yo'qolishi mumkin — ilovalar navbatdan qayta yuboradi.
+
+**Saqlash chegaralari** (`config/client_errors.php` → `limits`; chegaradan oshgani tashlanadi, javob baribir `202`):
+
+| Nima | Kirgan foydalanuvchi | Kassa qurilmasi | Tokensiz |
+|---|---|---|---|
+| Yangi guruh (yangi xato), soatiga, bitta yuboruvchi | 30 (foydalanuvchi) | 30 (qurilma) | 10 (IP; IPv6 — /64) |
+| Yangi guruh, soatiga, butun toifa, har ilova | 300 | 300 | 50 |
+| Namuna, bir guruhdan soatiga | 20 (umumiy, tokenli) | 20 (umumiy, tokenli) | 3 (alohida hisob) |
+| Namuna, bir ilovadan soatiga | 500 (tokenli) | 500 (tokenli) | 100 (alohida hisob) |
+| Xabar, kuniga | ovqatxona bo'yicha 10 000 | qurilma bo'yicha 2000, ovqatxona bo'yicha 10 000 | — (so'rov limitlari) |
+
+Har toifaning hisoblagichi alohida: tokensiz yuborilgan uydirma xabarlar kirgan foydalanuvchilar va kassalarning
+byudjetini yemaydi.
+
+**Tokensiz xabar** (kirish sahifasi, yaroqsiz token) faqat guruhning `total`ini oshiradi: ogohlantirish hisoblagichlariga
+(`threshold`, `threshold_secondary`) **kirmaydi**, "hal qilindi" guruhni qayta **ochmaydi**, `last_release`ni
+**o'zgartirmaydi**. Faqat tokensiz xabarlar ko'rgan guruh `anonymous_only: true` bo'ladi; unga birinchi tokenli xabar
+kelganda guruhning `type` va `message`i o'sha xabarnikiga almashtiriladi (`confirmed_at`).
 
 So'rov tanasi (ko'pi bilan 128 KB, 1–10 ta xabar):
 
@@ -5909,39 +5940,69 @@ So'rov tanasi (ko'pi bilan 128 KB, 1–10 ta xabar):
 | `app` | majburiy, yuqoridagi ro'yxatdan (boshqa endpointning ilovasi tashlab yuboriladi) |
 | `type`, `message` | kamida bittasi bo'lishi shart; `type` — 120 bayt, bir qator, oddiy belgilar; `message` — 500 bayt |
 | `stack` | ixtiyoriy, 8 KB gacha saqlanadi (ortig'i kesiladi) |
-| `release`, `platform` | ixtiyoriy, 32 belgigacha; faqat versiya ko'rinishida (`1.4.2+57`, git hash, `android 14`); boshqasi saqlanmaydi |
-| `path` | ixtiyoriy; server yo'nalishga aylantiradi: host, `?...` va `#...` olib tashlanadi, raqam → `:id`, UUID → `:uuid`, uzun token → `:token`, kodlangan bo'lak → `:enc` (`/orders/15234?tab=pay` → `/orders/:id`); 200 bayt |
-| `context` | ixtiyoriy tekis lug'at: ko'pi bilan 20 ta kalit, qiymati son, mantiqiy yoki 200 baytgacha matn; ichma-ich qiymatlar saqlanmaydi; jami 1 KB |
+| `release` | ixtiyoriy; faqat versiya (`1.4.2`, `1.4.2+57`, `2.3.1-beta.2`, `web-1.4.2`, `v1.4`; jami ko'pi bilan 6 ta raqam; old qo'shimcha: `v`, `web`, `app`, `pos`, `miniapp`, `partner`, `admin`, `cashier`, `waiter`, `kds`, `display`, `android`, `ios`, `release`, `build`; `+`/`-` dan keyin: ixtiyoriy `alpha`/`beta`/`rc`/`dev`/`pre`/`build`/`hotfix`/`staging`/`prod`/`debug`/`release` va 5 tagacha raqam) yoki git commit (7–12 yoki to'liq 40 ta hex belgi, ichida harf bo'lishi shart). Boshqasi (sana ko'rinishidagi `2026.12.21`, 32 belgilik hex, ism, telefon) **saqlanmaydi** (`null`) |
+| `platform` | ixtiyoriy; faqat ro'yxatdan (kichik harfga o'tkaziladi): `web`, `android`, `ios`, `windows`, `linux`, `macos`, `sunmi`, `unknown`, Telegram nomlari `tdesktop`, `weba`, `webk`, `webz`, `unigram`; ixtiyoriy qisqa versiya bilan (`android 14`, `ios 17.2`). Boshqasi saqlanmaydi |
+| `path` | ixtiyoriy; server yo'nalishga aylantiradi: sxema va host (`//host` ham), `?...` va `#...` olib tashlanadi; bo'lak faqat qisqa lotin harflari (`_`, `-`, `~`) bo'lsa qoladi; raqam → `:id`, UUID → `:uuid`, `%`-kodlangan yoki lotin bo'lmagan bo'lak → `:enc`; ichida raqam, nuqta, `@` bor yoki 16 va undan uzun bo'lak (ism, login, taklif/tiklash tokeni) → `:token`. `v1`, `v2` va ekran klassi nomi (`OrderDetailsScreen`, oxiri `Screen`/`Page`/`View`/`Dialog`/`Sheet`/`Tab`) qoladi. `/orders/15234?tab=pay` → `/orders/:id`, `/users/ali.valiyev/orders` → `/users/:token/orders`; 200 bayt |
+| `context` | ixtiyoriy tekis lug'at, **faqat ruxsat etilgan kalitlar** (pastdagi ro'yxat); boshqa har qanday kalit, ichma-ich qiymat va `null` tashlanadi; jami 1 KB (PostgreSQL `jsonb` matni bo'yicha o'lchanadi, sig'magan kalitlar oxiridan tashlanadi) |
+
+**`context` kalitlari (ruxsat ro'yxati; frontend va POS ilovalari faqat shularni yuboradi).** Ilova va qurilma haqidagi
+faktlar, odam haqida emas:
+
+| Kalitlar | Qiymat |
+|---|---|
+| `screen`, `route`, `component`, `action`, `online`, `locale`, `app_version`, `build`, `status`, `status_code`, `method`, `endpoint`, `connection`, `retry`, `count`, `device_model`, `os`, `os_version`, `orientation`, `memory_mb`, `offline_queue`, `paired` | mantiqiy; butun son (7 raqamdan kam, ya'ni ±999 999 gacha); kasr son (chekli, ±999 999 gacha, 3 xonagacha yaxlitlanadi); yoki 120 baytgacha matn (erkin matn kabi tozalanadi). Kattaroq son (telefon yoki Telegram ID bo'lishi mumkin), `1e300` kabi sonlar, massiv va obyekt **tashlanadi** |
+| `branch_id`, `order_id` | faqat butun son, 1 … 99 999 999 (raqamli satr `"12"` songa aylantiriladi); boshqasi tashlanadi |
+
+Kalit nomi aynan shunday (kichik harf, `_`) yozilishi shart. Ro'yxatda yo'q narsa (`note`, `customer_name`, `phone`,
+`user_id`, `telegram_id` ...) qiymatidan qat'i nazar saqlanmaydi. Yangi kalit kerak bo'lsa —
+`ClientErrorScrubber::CONTEXT_KEYS` ga qo'shiladi (shaxsiy ma'lumot emasligi ko'rib chiqilgach).
 
 Javob har doim `202 {accepted, dropped}` (qaysi xabar tashlangani aytilmaydi). Tashlanadi: obyekt bo'lmagan xabar,
-noma'lum yoki boshqa endpointga tegishli `app`, `type` ham `message` ham yo'q xabar, va bir ilovada soatiga 300 tadan
-ortiq **yangi** guruh ochadigan xabarlar (uydirma xabarlar jadvalni to'ldira olmasin). `422` — faqat konvert buzuq
-bo'lsa (`reports` yo'q, 10 tadan ko'p, noma'lum yuqori darajali maydon); `413` — tana 128 KB dan katta; `429` — limit.
+noma'lum yoki boshqa endpointga tegishli `app`, sessiyasiz `platform_admin`, `type` ham `message` ham yo'q xabar,
+yuqoridagi saqlash chegaralaridan oshgan xabarlar, va baza qabul qilmagan namuna (qolgan xabarlar saqlanadi; butun paket
+saqlanmasa ham javob `202`, `500` emas). `422` — faqat konvert buzuq bo'lsa (`reports` yo'q, 10 tadan ko'p, noma'lum
+yuqori darajali maydon); `413` — tana 128 KB dan katta; `429`/`503` — limit.
 
 **Kim yuborgani faqat tokendan olinadi**, tanadagi `user_id`/`store_id` e'tiborga olinmaydi. Boshqaruv markazi sessiyasi
 tokeni tanib olinadi, lekin xabar sessiyaning "faolligi" hisoblanmaydi (ishlatilmayotgan admin sessiyasini uzaytirmaydi).
 
-**Tozalash (PII).** Hech narsa saqlanmasidan va guruhlanmasidan oldin har matn `ClientErrorScrubber` dan o'tadi:
-`SentryScrubber` qoidalari (Bearer/Basic qiymatlari, Sanctum tokenlari, Telegram bot tokeni va initData, bir martalik
-kodlar, `parol=...` kabi juftliklar, +998 va xalqaro telefonlar, karta raqamlari) va qo'shimcha: har URL va yo'lning `?...`
-va `#...` qismi (stack qatoridagi `:qator:ustun` qoladi), e-mail manzillar, JWT, uzun hex va tasodifiy tokenlar,
-"90 123 45 67" ko'rinishidagi mahalliy raqam va **7 va undan ko'p raqamli har qanday son** (kodsiz telefon, Telegram ID,
-hisob raqami). `context` da kalit nomi bo'yicha ham yashiriladi (`phone`, `token`, `email`, `name`, `address`,
-`telegram...`, `customer...` va h.k. → `[Filtered]`). IP manzil va User-Agent **hech qayerda saqlanmaydi** (limit kaliti —
-IP ning `APP_KEY` bilan HMAC'i). Server matn ichidagi odam ismi yoki ko'cha nomini taniy olmaydi: **ilovalar xato matniga
-mijoz ismi, telefoni yoki manzilini qo'shmasligi shart.**
+**Tozalash (PII).** Hech narsa saqlanmasidan va guruhlanmasidan oldin har matn `ClientErrorScrubber` dan o'tadi
+(avval tozalanadi, **keyin** kesiladi; 32 KB dan uzun kirish kesilsa, oxirgi so'zlari ham tashlanadi — yarim kesilgan
+sir qolmaydi). Tartib:
+
+1. **Bir xil yozuvga keltirish:** UTF-8, NFKC (to'liq enli `９９８` raqamlar oddiy raqamga), har qanday Unicode bo'shlig'i
+   (NBSP, U+202F, U+3000 ...) oddiy bo'shliqqa, ko'rinmas belgilar olib tashlanadi, `%20` va ustma-ust `%25` ochiladi.
+2. **So'rov parametrlari:** URL'ga o'xshagan har so'zdan keyingi `?...` va `#...` (sxema shart emas:
+   `api/v1/customers?...`, `rizqim.uz/orders?...`); ichida `kalit=qiymat` bo'lsa — **qator oxirigacha** (qiymatda
+   bo'shliq bo'lishi mumkin: `?name=Ali Valiyev&addr=...`). Stack qatoridagi `:qator:ustun` qoladi.
+3. **Telegram va shaxs:** initData'ning `user=...` qiymati (necha marta `%`-kodlangan bo'lsa ham), `"first_name":"..."`,
+   `name: ...`, `address=...`, `phone`, `email` kabi juftliklar, `@username` va `t.me/...` havolalar.
+4. **`SentryScrubber` qoidalari:** Bearer/Basic qiymatlari, Sanctum tokenlari, Telegram bot tokeni va initData, bir
+   martalik kodlar, `parol=...` kabi juftliklar, +998 va xalqaro telefonlar, karta raqamlari.
+5. E-mail manzillar, JWT, uzun hex va tasodifiy tokenlar.
+6. **Raqamlar:** bo'shliq, nuqta, chiziqcha, `/` yoki qavs bilan ulangan raqam guruhlari jami **7 va undan ko'p raqam**
+   bo'lsa yashiriladi: har qanday yozuvdagi telefon (`90.123.45.67`, `998/90/123/45/67`, `(90)123-45-67`, `123-45-67`),
+   karta raqami (Luhn tekshiruvisiz, yonidagi muddat/summa bilan), Telegram ID, hisob raqami, sana. Faqat stack
+   qatoridagi `:qator:ustun` qoladi.
+
+IP manzil va User-Agent **hech qayerda saqlanmaydi** (limit kaliti — IP ning, IPv6 da /64 ning, `APP_KEY` bilan HMAC'i).
+Server gap ichidagi odam ismi yoki ko'cha nomini taniy olmaydi: **ilovalar xato matniga mijoz ismi, telefoni yoki
+manzilini qo'shmasligi shart.** Har qoida kirish uzunligiga chiziqli ishlaydi (32 KB li har qanday matn bir necha
+millisekund).
 
 **Guruhlash.** `fingerprint = sha1(app | type | birinchi 5 ta stack qatori)`; qatorlardan host, `:qator:ustun`, build
 hashlari va raqamlar olib tashlanadi, shuning uchun yangi versiyadagi o'sha xato o'sha guruhga tushadi. Stack bo'lmasa —
 xabar matni (raqamlar va qo'shtirnoq ichidagi qiymatlar almashtirilgan holda). Guruhning `type` va `message` i birinchi
-xabarniki; `total` har xabarni sanaydi. Har guruhdan soatiga ko'pi bilan **20 ta namuna** saqlanadi, qolgani faqat sanaladi.
-"Hal qilindi" guruhga yangi xabar kelsa u yana `open` bo'ladi; "jim" (`muted`) guruh jim qoladi.
+xabarniki (guruh tokensiz ochilgan bo'lsa — birinchi tokenli xabarniki); `total` har xabarni sanaydi. Har guruhdan
+soatiga ko'pi bilan **20 ta namuna** (tokensiz xabarlardan alohida 3 ta) saqlanadi, qolgani faqat sanaladi. "Hal qilindi"
+guruhga yangi **tokenli** xabar kelsa u yana `open` bo'ladi; "jim" (`muted`) guruh jim qoladi. Guruhlar va namunalar
+bitta qisqa tranzaksiyada yoziladi.
 
 ### Monitoring → Ilova xatolari (admin API)
 
 | Endpoint | Ruxsat | Nima |
 |---|---|---|
-| `GET /admin/monitoring/client-errors?status=&app=&q=&per_page=&cursor=` | `monitoring.view` | Guruhlar, oxirgi xabar bo'yicha yangisi birinchi. `status`: `open` (standart), `resolved`, `muted`, `all`; `q` — `type` yoki `message` bo'lagi. Har qatorda: `id`, `app`, `app_label`, `type`, `message`, `first_seen_at`, `last_seen_at`, `last_release`, `total`, `last_24h`, `status`, `resolved {by, at}`; `counts {open, resolved, muted}` |
+| `GET /admin/monitoring/client-errors?status=&app=&q=&per_page=&cursor=` | `monitoring.view` | Guruhlar, oxirgi xabar bo'yicha yangisi birinchi. `status`: `open` (standart), `resolved`, `muted`, `all`; `q` — `type` yoki `message` bo'lagi, faqat bitta holat ichida (`status=all` bilan `422`). Har qatorda: `id`, `app`, `app_label`, `type`, `message`, `first_seen_at`, `last_seen_at`, `last_release`, `total`, `last_24h`, `status`, `anonymous_only` (hali faqat tokensiz xabarlar kelgan), `resolved {by, at}`; `counts {open, resolved, muted}` (30 soniya keshlanadi; holat o'zgarsa darhol yangilanadi) |
 | `GET /admin/monitoring/client-errors/{id}` | `monitoring.view` | Guruh va oxirgi 20 ta namuna: `release`, `platform`, `path`, `stack`, `context`, `user_id`, `device_id`, `store {id, name}` (odam faqat id bilan, ism va telefon yo'q) |
 | `POST /admin/monitoring/client-errors/{id}/resolve` | `monitoring.manage` | Hal qilindi (409 `client_error_resolved`) |
 | `POST /admin/monitoring/client-errors/{id}/mute` | `monitoring.manage` | Jim: sanaladi, lekin ogohlantirmaydi (409 `client_error_muted`) |
@@ -5949,7 +6010,12 @@ xabarniki; `total` har xabarni sanaydi. Har guruhdan soatiga ko'pi bilan **20 ta
 
 `last_24h` — guruhning oxirgi 24 soatdagi **hamma** xabarlari (keshdagi soatlik hisoblagich; kesh tozalansa noldan
 boshlanadi), `total` — bazadagi umumiy son. Har holat o'zgarishi jurnalga yoziladi: `admin.monitoring.client_error_resolved`,
-`client_error_muted`, `client_error_reopened` (faqat id, ilova va holat; xato matni emas). Ogohlantirish qoidasi
+`client_error_muted`, `client_error_reopened` (faqat id, ilova va holat; xato matni emas; "oldingi holat" o'zgartirgan
+so'rovning o'zida o'qiladi).
+
+**UI uchun qoida:** `type`, `message`, `stack`, `path`, `context` — ilova yuborgan matn (tozalangan, lekin ishonchsiz;
+`anonymous_only` guruhni istalgan kishi yuborgan bo'lishi mumkin). Ularni **faqat oddiy matn sifatida** ko'rsating:
+HTML sifatida emas (`dangerouslySetInnerHTML`/`innerHTML` yo'q), havolaga aylantirmang, Markdown'dan o'tkazmang. Ogohlantirish qoidasi
 `client_errors` — "Qoidalar va ogohlantirishlar" jadvalida; saqlash muddatlari — OPERATIONS.md 20- va 34-bo'limlar.
 
 ## Analitika hodisalari (P to'lqini, 2-qadam)

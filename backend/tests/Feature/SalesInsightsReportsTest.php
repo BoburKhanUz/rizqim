@@ -170,10 +170,10 @@ class SalesInsightsReportsTest extends TestCase
 
     public function test_include_and_compare_are_validated(): void
     {
-        foreach (['include=hours', 'include=weekdays,,heatmap', 'compare=last_week', 'include=weekdays;drop'] as $query) {
+        foreach (['include=hourly', 'include=weekdays,,heatmap', 'compare=last_week', 'include=weekdays;drop'] as $query) {
             $this->fetch($this->owner, '/owner/reports/sales' . self::WEEK . '&' . $query)->assertStatus(422);
         }
-        $this->fetch($this->owner, '/owner/reports/sales' . self::WEEK . '&include=heatmap,weekdays')->assertOk();
+        $this->fetch($this->owner, '/owner/reports/sales' . self::WEEK . '&include=heatmap,weekdays,hours')->assertOk();
     }
 
     // --- compare -----------------------------------------------------------------------------------------------
@@ -637,7 +637,7 @@ class SalesInsightsReportsTest extends TestCase
         $this->seedWeek();
 
         $weekdays = $this->csv('/owner/reports/export?report=weekdays&from=2026-10-12&to=2026-10-21');
-        $this->assertSame(['Hafta kunlari'], $weekdays[0]);
+        $this->assertStringStartsWith('Hafta kunlari: 2026-10-12 — 2026-10-21', $weekdays[0][0]);
         $this->assertSame(['Hafta kuni', 'Kunlar soni', 'Buyurtmalar', 'Yetkazilgan', 'Tushum (UZS)'], $weekdays[1]);
         $this->assertSame(['Dushanba', '2', '4', '3', '240000.00'], $weekdays[2]);
         $this->assertCount(2 + 7, $weekdays);
@@ -693,10 +693,11 @@ class SalesInsightsReportsTest extends TestCase
 
         $this->assertCount(3, $sheets);
         $this->assertContains("Sabab bo'yicha", array_keys($sheets));
-        $this->assertSame(['Sabab', 'Soni', "Yo'qotilgan tushum (UZS)"], $sheets["Sabab bo'yicha"][0]);
+        $this->assertSame(["Sabab bo'yicha"], $sheets["Sabab bo'yicha"][0]); // the title row
+        $this->assertSame(['Sabab', 'Soni', "Yo'qotilgan tushum (UZS)"], $sheets["Sabab bo'yicha"][1]);
 
         // Every analytics report is available as a workbook, the order lists are not
-        foreach (['weekdays', 'heatmap', 'branches', 'quality'] as $report) {
+        foreach (['weekdays', 'heatmap', 'hours', 'branches', 'quality'] as $report) {
             $this->fetch($this->owner, "/owner/reports/export?report={$report}&format=xlsx&from=2026-10-12&to=2026-10-21")->assertOk();
         }
         $this->fetch($this->owner, '/owner/reports/export?report=orders&format=xlsx&from=2026-10-12&to=2026-10-21')->assertStatus(422)->assertJsonValidationErrors('format');
@@ -720,5 +721,154 @@ class SalesInsightsReportsTest extends TestCase
     {
         $this->fetch($this->owner, '/owner/reports/export?report=weekdays&from=2025-01-01&to=2026-10-21')->assertStatus(422)->assertJsonValidationErrors('to');
         $this->fetch($this->owner, '/owner/reports/export?report=weekdays&from=2026-01-01&to=2026-10-21')->assertOk();
+    }
+
+    // --- review fixes (T1 fix A) -------------------------------------------------------------------------------
+
+    public function test_staff_cancelling_their_own_pos_order_is_the_store_not_the_customer(): void
+    {
+        // A POS order: user_id is the staff member who opened it, and they cancel it themselves
+        $this->cancelled('canceled', '2026-10-19 08:00:00', 'customer_request', $this->manager->id, ['user_id' => $this->manager->id, 'channel' => 'pos_hall']);
+        $this->cancelled('canceled', '2026-10-19 09:00:00', 'customer_request', $this->customer->id);
+
+        $actors = array_column($this->data('/owner/reports/cancellations' . self::WEEK)['by_actor'], 'count', 'actor');
+
+        $this->assertSame(1, $actors['store']);
+        $this->assertSame(1, $actors['customer']);
+    }
+
+    public function test_sales_include_hours_has_24_rows_on_the_created_at_basis(): void
+    {
+        $this->seedWeek();
+
+        $data = $this->data('/owner/reports/sales' . self::WEEK . '&include=hours,heatmap');
+
+        $this->assertSame('created_at', $data['hours']['basis']);
+        $this->assertSame('Asia/Tashkent', $data['hours']['timezone']);
+        $rows = $data['hours']['rows'];
+        $this->assertSame(range(0, 23), array_column($rows, 'hour'));
+        $byHour = array_column($rows, null, 'hour');
+        $this->assertSame(2, $byHour[0]['orders']); // 12th 00:30 and 19th 00:01 (18th 23:59 is hour 23)
+        $this->assertSame(2, $byHour[0]['delivered']);
+        $this->assertSame('120000.00', $byHour[0]['revenue']); // 50 000 + 70 000
+        $this->assertSame(1, $byHour[23]['orders']);
+        $this->assertSame(2, $byHour[12]['orders']);
+        $this->assertSame('120000.00', $byHour[12]['revenue']);
+        $this->assertSame($data['summary']['orders_count'], array_sum(array_column($rows, 'orders')));
+        $this->assertSame($data['summary']['delivered_count'], array_sum(array_column($rows, 'delivered')));
+        $this->assertSame($data['summary']['revenue'], number_format(array_sum(array_map('floatval', array_column($rows, 'revenue'))), 2, '.', ''));
+        // the heat map columns are the same hours
+        $heat = array_column($data['heatmap']['rows'], 'hours');
+        $this->assertSame(array_sum(array_column($heat, 12)), $byHour[12]['orders']);
+
+        $this->fetch($this->owner, '/owner/reports/sales' . self::WEEK . '&include=nonsense')->assertStatus(422);
+    }
+
+    public function test_hours_export_csv_and_xlsx(): void
+    {
+        $this->seedWeek();
+
+        $rows = $this->csv('/owner/reports/export?report=hours&from=2026-10-12&to=2026-10-21');
+        $this->assertStringContainsString('created_at', $rows[0][0]);
+        $this->assertStringContainsString('Asia/Tashkent', $rows[0][0]);
+        $this->assertCount(2 + 24, $rows);
+        $this->assertSame('00:00', $rows[2][0]);
+        $this->assertSame('2', $rows[2][1]);
+        $this->fetch($this->owner, '/owner/reports/export?report=hours&format=xlsx&from=2026-10-12&to=2026-10-21')->assertOk();
+    }
+
+    public function test_the_refunded_orders_figure_names_its_own_basis(): void
+    {
+        $this->order(OrderStatus::REFUNDED, '2026-10-20 12:00:00');
+
+        $refunds = $this->data('/owner/reports/cancellations' . self::WEEK)['refunds'];
+
+        $this->assertSame(1, $refunds['refunded_orders']);
+        $this->assertSame('created_at', $refunds['refunded_orders_basis']);
+        $this->assertSame('decided_at', $refunds['basis']);
+    }
+
+    public function test_branch_times_come_from_one_query_and_stay_the_same(): void
+    {
+        $timed = function (array $attributes, string $accepted, string $preparing, string $enRoute, string $delivered) {
+            $order = $this->order(OrderStatus::DELIVERED, '2026-10-20 09:00:00', $attributes);
+            $this->history($order, 'accepted', $accepted, $this->manager->id);
+            $this->history($order, 'preparing', $preparing, $this->manager->id);
+            $this->history($order, 'on_the_way', $enRoute, $this->courier->id);
+            $this->history($order, 'delivered', $delivered, $this->courier->id);
+        };
+        $timed([], '2026-10-20 09:01:00', '2026-10-20 09:11:00', '2026-10-20 09:20:00', '2026-10-20 09:50:00'); // 600 / 1800
+        $timed([], '2026-10-20 10:01:00', '2026-10-20 10:03:00', '2026-10-20 10:10:00', '2026-10-20 10:20:00'); // 120 / 600
+        $timed(['branch_id' => $this->otherBranch->id], '2026-10-20 11:00:00', '2026-10-20 11:04:00', '2026-10-20 11:10:00', '2026-10-20 11:40:00'); // 240 / 1800
+        $timed(['branch_id' => null], '2026-10-20 12:00:00', '2026-10-20 12:08:00', '2026-10-20 12:10:00', '2026-10-20 12:15:00'); // 480 / 300
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $data = $this->data('/owner/reports/branches' . self::WEEK);
+        $histories = array_filter(DB::getQueryLog(), fn (array $q) => str_contains($q['query'], 'order_status_histories'));
+        DB::disableQueryLog();
+
+        $byId = [];
+        foreach ($data['branches'] as $row) {
+            $byId[$row['branch_id'] ?? 'none'] = $row;
+        }
+        $this->assertSame([360, 1200], [$byId[$this->branch->id]['average_prep_seconds'], $byId[$this->branch->id]['average_delivery_seconds']]);
+        $this->assertSame([240, 1800], [$byId[$this->otherBranch->id]['average_prep_seconds'], $byId[$this->otherBranch->id]['average_delivery_seconds']]);
+        $this->assertSame([480, 300], [$byId['none']['average_prep_seconds'], $byId['none']['average_delivery_seconds']]);
+        // the total is over all the orders, not the average of the averages: prep (600+120+240+480)/4, delivery (1800+600+1800+300)/4
+        $this->assertSame([360, 1125], [$data['totals']['average_prep_seconds'], $data['totals']['average_delivery_seconds']]);
+        $this->assertCount(1, $histories);
+    }
+
+    public function test_xlsx_sheets_have_short_fixed_names_and_the_title_row(): void
+    {
+        $this->seedWeek();
+
+        $read = function (string $report): array {
+            $response = $this->fetch($this->owner, "/owner/reports/export?report={$report}&format=xlsx&from=2026-10-12&to=2026-10-21")->assertOk();
+            $path = tempnam(sys_get_temp_dir(), 'xlsx-test-');
+            file_put_contents($path, $response->baseResponse->getFile()->getContent());
+            $reader = new Reader();
+            $reader->open($path);
+            $sheets = [];
+            foreach ($reader->getSheetIterator() as $sheet) {
+                foreach ($sheet->getRowIterator() as $row) {
+                    $sheets[$sheet->getName()][] = array_map(fn ($cell) => $cell->getValue(), $row->getCells());
+                }
+            }
+            $reader->close();
+            unlink($path);
+
+            return $sheets;
+        };
+
+        foreach (['weekdays', 'heatmap', 'hours', 'branches', 'cancellations', 'quality'] as $report) {
+            $sheets = $read($report);
+            foreach (array_keys($sheets) as $name) {
+                $this->assertLessThanOrEqual(31, mb_strlen($name));
+            }
+            $title = array_values($sheets)[0][0][0];
+            $this->assertStringContainsString('2026-10-12 — 2026-10-21', $title, $report);
+            $this->assertStringContainsString('Asia/Tashkent', $title, $report);
+        }
+        $weekdays = $read('weekdays');
+        $this->assertSame(['Hafta kunlari'], array_keys($weekdays));
+        $this->assertStringContainsString('created_at', $weekdays['Hafta kunlari'][0][0]);
+        $this->assertSame('Hafta kuni', $weekdays['Hafta kunlari'][1][0]);
+
+        $csv = $this->csv('/owner/reports/export?report=heatmap&from=2026-10-12&to=2026-10-21');
+        $this->assertStringContainsString('2026-10-12 — 2026-10-21', $csv[0][0]);
+        $this->assertStringContainsString('Asia/Tashkent', $csv[0][0]);
+        $this->assertStringContainsString('created_at', $csv[0][0]);
+    }
+
+    public function test_previous_year_goes_back_364_days_for_any_whole_number_of_weeks(): void
+    {
+        $fortnight = $this->data('/owner/reports/sales?from=2026-10-12&to=2026-10-25&compare=previous_year');
+
+        $this->assertSame(['2025-10-13', '2025-10-26'], [$fortnight['previous']['period']['from'], $fortnight['previous']['period']['to']]);
+        // not a whole number of weeks: the same calendar dates
+        $ten = $this->data('/owner/reports/sales' . self::WEEK . '&compare=previous_year');
+        $this->assertSame(['2025-10-12', '2025-10-21'], [$ten['previous']['period']['from'], $ten['previous']['period']['to']]);
     }
 }

@@ -40,9 +40,9 @@ class OrderItemFiscalSnapshotCheckoutTest extends TestCase
         $this->assertSame('1500123', $line->package_code);
         $this->assertSame('12.00', $line->vat_rate);
 
-        // A dish without the fields: nulls, never an empty string
+        // A dish without an MXIK code: '' (sold without a code), which is not the NULL of a line from before the snapshot
         $bare = OrderItem::where('product_variant_id', $plain->id)->sole();
-        $this->assertSame([null, null, null], [$bare->mxik_code, $bare->package_code, $bare->vat_rate]);
+        $this->assertSame(['', null, null], [$bare->mxik_code, $bare->package_code, $bare->vat_rate]);
 
         // Later menu edits never reach the line
         $this->product->forceFill(['mxik_code' => '10202001009000000'])->save();

@@ -410,12 +410,25 @@ class OwnerAnalyticsService
      */
     public function times(Builder $orders): array
     {
+        return $this->timesByBranch($orders)['totals'];
+    }
+
+    /**
+     * The same averages per branch AND over all the orders, in ONE query (GROUPING SETS): `branches` is keyed by the
+     * branch id ("none" for orders without a branch), `totals` is the average over every order (not the average of the
+     * branch averages).
+     *
+     * @return array{branches: array<string, array{average_prep_seconds: int|null, average_delivery_seconds: int|null}>, totals: array{average_prep_seconds: int|null, average_delivery_seconds: int|null}}
+     */
+    public function timesByBranch(Builder $orders): array
+    {
         // on_the_way (what couriers set) and delivery (the legacy name) are two names for "out with the courier";
         // a delivery order that never had one counts from the moment it started preparing
         $perOrder = $orders
             ->join('order_status_histories AS h', 'h.order_id', '=', 'orders.id')
-            ->groupBy('orders.id', 'orders.status', 'orders.order_type')
+            ->groupBy('orders.id', 'orders.branch_id', 'orders.status', 'orders.order_type')
             ->selectRaw(<<<'SQL'
+                orders.branch_id AS branch_id,
                 orders.status AS status,
                 orders.order_type AS order_type,
                 MAX(h.created_at) FILTER (WHERE h.status = 'accepted') AS accepted_at,
@@ -424,20 +437,34 @@ class OwnerAnalyticsService
                 MAX(h.created_at) FILTER (WHERE h.status = 'delivered') AS delivered_at
                 SQL);
 
-        $row = DB::query()
+        $rows = DB::query()
             ->fromSub($perOrder, 't')
+            ->groupByRaw('GROUPING SETS ((branch_id), ())')
             ->selectRaw(<<<'SQL'
+                branch_id,
+                GROUPING(branch_id) AS is_total,
                 AVG(EXTRACT(EPOCH FROM (preparing_at - accepted_at)))
                     FILTER (WHERE accepted_at IS NOT NULL AND preparing_at > accepted_at) AS prep,
                 AVG(EXTRACT(EPOCH FROM (delivered_at - COALESCE(en_route_at, preparing_at))))
                     FILTER (WHERE status = 'delivered' AND order_type = 'delivery' AND delivered_at > COALESCE(en_route_at, preparing_at)) AS delivery
                 SQL)
-            ->first();
+            ->get();
 
-        return [
-            'average_prep_seconds' => isset($row->prep) ? (int) round((float) $row->prep) : null,
-            'average_delivery_seconds' => isset($row->delivery) ? (int) round((float) $row->delivery) : null,
-        ];
+        $empty = ['average_prep_seconds' => null, 'average_delivery_seconds' => null];
+        $result = ['branches' => [], 'totals' => $empty];
+        foreach ($rows as $row) {
+            $figures = [
+                'average_prep_seconds' => isset($row->prep) ? (int) round((float) $row->prep) : null,
+                'average_delivery_seconds' => isset($row->delivery) ? (int) round((float) $row->delivery) : null,
+            ];
+            if ((int) $row->is_total === 1) {
+                $result['totals'] = $figures;
+            } else {
+                $result['branches'][$row->branch_id === null ? 'none' : (string) $row->branch_id] = $figures;
+            }
+        }
+
+        return $result;
     }
 
     /**

@@ -12,7 +12,9 @@ use Illuminate\Support\Facades\Log;
  * A privacy request handled by an operator (docs/OPERATIONS.md "Maxfiylik so'rovlari: statistikani o'chirish"): deletes
  * every stored Mini App event of one user (AnalyticsErasure::forget, the same deletion as the user card's
  * "Statistikasini o'chirish") and prints how many rows went. Audited (cli_analytics_forgotten, with the count and the
- * optional reason). Idempotent: run again, it deletes 0.
+ * optional reason). The user's stored error samples are untied from the person as well (ClientErrorErasure:
+ * client_error_reports.user_id and store_id become NULL; `client_error_reports_unlinked` in the audit entry).
+ * Idempotent: run again, it deletes 0.
  */
 class ForgetUserAnalyticsCommand extends Command
 {
@@ -39,7 +41,8 @@ class ForgetUserAnalyticsCommand extends Command
 
         $deleted = $erasure->forget((int) $user->id);
         $reason = trim((string) $this->option('reason'));
-        $payload = ['analytics_events_deleted' => $deleted] + ($reason !== '' ? ['reason' => mb_substr($reason, 0, 500)] : []);
+        $unlinked = app(\App\Domain\ClientErrors\ClientErrorErasure::class)->forget((int) $user->id);
+        $payload = ['analytics_events_deleted' => $deleted, 'client_error_reports_unlinked' => $unlinked] + ($reason !== '' ? ['reason' => mb_substr($reason, 0, 500)] : []);
 
         AuditLog::create([
             'user_id' => null,
@@ -51,6 +54,7 @@ class ForgetUserAnalyticsCommand extends Command
         Log::notice('analytics:forget-user executed', $payload + ['user_id' => $user->id]);
 
         $this->info("User #{$user->id}: {$deleted} ta statistika yozuvi o'chirildi.");
+        $this->info("Ilova xatolari namunalari foydalanuvchidan uzildi: {$unlinked} ta.");
 
         return self::SUCCESS;
     }

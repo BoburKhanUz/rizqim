@@ -45,7 +45,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property array{id: int, name: string, code: string, color: string}|null $brand P6-55: the brand snapshot
  * @property numeric-string|null $stock_taken what the line took from its variant's stock (null: none)
  *
- * Wave T1: the dish's fiscal fields as sold (fiscalSnapshot); null on a line sold before them and on a combo's part lines
+ * Wave T1: the dish's fiscal fields as sold (fiscalSnapshot); NULL on a line sold before them and on a combo's part lines; '' mxik_code: sold while the dish had no code
  * @property string|null $mxik_code
  * @property string|null $package_code
  * @property numeric-string|null $vat_rate null: the store's tax regime decides
@@ -122,7 +122,8 @@ class OrderItem extends Model
     public static function fiscalSnapshot(?Product $product): array
     {
         return [
-            'mxik_code' => filled($product?->mxik_code) ? (string) $product->mxik_code : null,
+            // '' = the dish was sold without a code (a snapshot was taken); NULL stays for lines from before the snapshot
+            'mxik_code' => filled($product?->mxik_code) ? (string) $product->mxik_code : ($product !== null ? '' : null),
             'package_code' => filled($product?->package_code) ? (string) $product->package_code : null,
             'vat_rate' => $product?->vat_rate !== null ? (string) $product->vat_rate : null,
         ];

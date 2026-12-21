@@ -5,6 +5,7 @@ namespace App\Services\Order;
 use App\Enums\CancelActor;
 use App\Enums\CancelReason;
 use App\Enums\OrderStatus;
+use App\Enums\ReportBasis;
 use App\Enums\UserRole;
 use App\Models\Store;
 use App\Support\Money;
@@ -20,11 +21,13 @@ use Illuminate\Support\Facades\DB;
  * orders are not cancellations. The unpaid online orders that expired (reason payment_timeout) are a part of the same
  * count, shown on their own in `unpaid_expired` (they never reached the store), not in addition to it.
  *
- * Who cancelled (CancelActor) is derived: `cancelled_by` = the order's customer is the customer; a store role the
- * restaurant; a super admin or platform member RIZQIM; nobody with the payment_timeout reason the system; anything
+ * Who cancelled (CancelActor) is derived, the actor's ROLE first (a POS order's user_id is the staff member who opened
+ * it, so a cashier cancelling their own bill is the restaurant, never the customer): a store role the restaurant; a
+ * super admin or platform member RIZQIM; otherwise `cancelled_by` = the order's own user the customer; nobody with the payment_timeout reason the system; anything
  * else (cancellations from before the actor was recorded) unknown. Old rows without a reason are `unspecified`.
- * The approved partial refunds are a separate block on their own basis (`decided_at`, informational, never taken off
- * revenue). No customer data is read or returned.
+ * The approved partial refunds are a separate block on their own basis (`refunds.basis` = `decided_at`, informational,
+ * never taken off revenue); `refunds.refunded_orders` is the count of refunded ORDERS placed in the period, so it names
+ * its own basis in `refunds.refunded_orders_basis` (`created_at`). No customer data is read or returned.
  */
 final class CancellationReportService
 {
@@ -32,7 +35,7 @@ final class CancellationReportService
 
     public const UNSPECIFIED = 'unspecified';
 
-    public const SHAPE = 'array{period: array{from: string, to: string, days: int, timezone: string, basis: string}, branch_id: int|null, summary: array{orders_count: int, canceled_count: int, cancel_rate: string|null, lost_revenue: string}, by_reason: list<array{reason: string, label: string, count: int, lost_revenue: string}>, by_actor: list<array{actor: string, label: string, count: int, lost_revenue: string}>, unpaid_expired: array{count: int, lost_revenue: string}, refunds: array{basis: string, refunded_orders: int, partial_count: int, partial_amount: string}}';
+    public const SHAPE = 'array{period: array{from: string, to: string, days: int, timezone: string, basis: string}, branch_id: int|null, summary: array{orders_count: int, canceled_count: int, cancel_rate: string|null, lost_revenue: string}, by_reason: list<array{reason: string, label: string, count: int, lost_revenue: string}>, by_actor: list<array{actor: string, label: string, count: int, lost_revenue: string}>, unpaid_expired: array{count: int, lost_revenue: string}, refunds: array{basis: string, refunded_orders_basis: string, refunded_orders: int, partial_count: int, partial_amount: string}}';
 
     public function __construct(
         private readonly OwnerAnalyticsService $analytics,
@@ -72,15 +75,15 @@ final class CancellationReportService
             ->selectRaw(
                 "orders.cancel_reason AS reason, CASE
                     WHEN orders.cancelled_by IS NULL THEN CASE WHEN orders.cancel_reason = ? THEN ? ELSE ? END
-                    WHEN orders.cancelled_by = orders.user_id THEN ?
                     WHEN actors.role IN ({$in($platformRoles)}) THEN ?
                     WHEN actors.role IN ({$in($storeRoles)}) THEN ?
+                    WHEN orders.cancelled_by = orders.user_id THEN ?
                     ELSE ? END AS actor, COUNT(*) AS orders, COALESCE(SUM(orders.total_price), 0) AS lost",
                 [
                     CancelReason::PAYMENT_TIMEOUT->value, CancelActor::SYSTEM->value, CancelActor::UNKNOWN->value,
-                    CancelActor::CUSTOMER->value,
                     ...$platformRoles, CancelActor::PLATFORM->value,
                     ...$storeRoles, CancelActor::STORE->value,
+                    CancelActor::CUSTOMER->value,
                     CancelActor::UNKNOWN->value,
                 ],
             )
@@ -144,7 +147,7 @@ final class CancellationReportService
             'by_reason' => $reasons,
             'by_actor' => $actors,
             'unpaid_expired' => ['count' => $unpaid['count'], 'lost_revenue' => $unpaid['lost_revenue']->toString()],
-            'refunds' => ['basis' => 'decided_at'] + $this->refunds($storeId, $branchId, $first, $last) + ['refunded_orders' => $refundedOrders],
+            'refunds' => ['basis' => ReportBasis::DecidedAt->value] + $this->refunds($storeId, $branchId, $first, $last) + ['refunded_orders_basis' => ReportBasis::CreatedAt->value, 'refunded_orders' => $refundedOrders],
         ];
     }
 

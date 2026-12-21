@@ -4,6 +4,7 @@ namespace App\Services\Order;
 
 use App\Domain\Pos\Reports\DayReport;
 use App\Enums\OrderStatus;
+use App\Enums\ReportBasis;
 use App\Models\Store;
 use App\Support\Money;
 use Brick\Math\BigDecimal;
@@ -35,7 +36,7 @@ final class SalesInsightsService
 
     public const COMPARE_MODES = ['previous_period', 'previous_year'];
 
-    public const INCLUDES = ['weekdays', 'heatmap'];
+    public const INCLUDES = ['weekdays', 'heatmap', 'hours'];
 
     private const COUNT_KEYS = ['orders_count', 'delivered_count', 'canceled_count', 'refunded_count', 'active_count'];
 
@@ -48,6 +49,8 @@ final class SalesInsightsService
     public const WEEKDAY_ROW = 'array{weekday: int, label: string, days: int, orders: int, delivered: int, revenue: string}';
 
     public const HEATMAP = 'array{timezone: string, basis: string, max: int, total: int, rows: list<array{weekday: int, hours: list<int>}>}';
+
+    public const HOURS = 'array{timezone: string, basis: string, rows: list<array{hour: int, orders: int, delivered: int, revenue: string}>}';
 
     private const PERIOD = 'array{from: string, to: string, days: int, timezone: string, basis: string}';
 
@@ -88,7 +91,8 @@ final class SalesInsightsService
     /**
      * The earlier period to compare with: `previous_period` is the same number of days straight before the first day (a
      * 7-day week against the week before); `previous_year` the same calendar dates a year earlier, except that a
-     * period of exactly 7 days goes back 52 weeks (364 days) so that its weekdays line up.
+     * period of a whole number of weeks (7, 14, 28 ... days) goes back 52 weeks (364 days) so that its weekdays line up.
+     * Any other length keeps the calendar dates; 29 February goes to 28 February of the year before (no overflow into March).
      *
      * @return array{0: CarbonImmutable, 1: CarbonImmutable}
      */
@@ -97,7 +101,7 @@ final class SalesInsightsService
         $days = (int) $first->diffInDays($last) + 1;
 
         if ($mode === 'previous_year') {
-            return $days === 7 ? [$first->subDays(364), $last->subDays(364)] : [$first->subYearNoOverflow(), $last->subYearNoOverflow()];
+            return $days % 7 === 0 ? [$first->subDays(364), $last->subDays(364)] : [$first->subYearNoOverflow(), $last->subYearNoOverflow()];
         }
 
         $previousLast = $first->subDay();
@@ -155,6 +159,9 @@ final class SalesInsightsService
         }
         if (in_array('heatmap', $include, true)) {
             $report['heatmap'] = $this->heatmap($grid, $timezone);
+        }
+        if (in_array('hours', $include, true)) {
+            $report['hours'] = $this->hours($grid, $timezone);
         }
 
         return $report;
@@ -236,7 +243,35 @@ final class SalesInsightsService
             $rows[] = ['weekday' => $weekday, 'hours' => $hours];
         }
 
-        return ['timezone' => $timezone, 'basis' => 'created_at', 'max' => $max, 'total' => $total, 'rows' => $rows];
+        return ['timezone' => $timezone, 'basis' => ReportBasis::CreatedAt->value, 'max' => $max, 'total' => $total, 'rows' => $rows];
+    }
+
+    /**
+     * 24 rows (hour 0-23 of the store's time zone), the grid summed over the weekdays: orders placed in that hour (every
+     * status), the delivered ones and their revenue. Same `created_at` basis as the heat map; NOT the till's hours
+     * (HourlySales, /owner/reports/hourly).
+     *
+     * @param  array<int, array<int, array{orders: int, delivered: int, revenue: Money}>>  $grid
+     * @return array{timezone: string, basis: string, rows: list<array{hour: int, orders: int, delivered: int, revenue: string}>}
+     */
+    private function hours(array $grid, string $timezone): array
+    {
+        $rows = [];
+        for ($hour = 0; $hour < 24; $hour++) {
+            $orders = 0;
+            $delivered = 0;
+            $revenue = Money::zero();
+            foreach ($grid as $cells) {
+                if (isset($cells[$hour])) {
+                    $orders += $cells[$hour]['orders'];
+                    $delivered += $cells[$hour]['delivered'];
+                    $revenue = $revenue->plus($cells[$hour]['revenue']);
+                }
+            }
+            $rows[] = ['hour' => $hour, 'orders' => $orders, 'delivered' => $delivered, 'revenue' => $revenue->toString()];
+        }
+
+        return ['timezone' => $timezone, 'basis' => ReportBasis::CreatedAt->value, 'rows' => $rows];
     }
 
     // --- branches -----------------------------------------------------------------------------------------------
@@ -294,6 +329,7 @@ final class SalesInsightsService
         $storeId = (int) $store->id;
         $delivered = OrderStatus::DELIVERED->value;
 
+        $times = $this->analytics->timesByBranch($this->analytics->ordersBetween($storeId, $branchId, $first, $last));
         $groups = $this->analytics->ordersBetween($storeId, $branchId, $first, $last)
             ->groupBy('orders.branch_id')
             ->selectRaw(
@@ -325,12 +361,8 @@ final class SalesInsightsService
                 'delivered' => (int) ($group->delivered ?? 0),
                 'canceled' => (int) ($group->canceled ?? 0),
                 'revenue' => Money::of($group->revenue ?? null),
-                'times' => ['average_prep_seconds' => null, 'average_delivery_seconds' => null],
+                'times' => $times['branches'][$key] ?? ['average_prep_seconds' => null, 'average_delivery_seconds' => null],
             ];
-            if ($row['orders'] > 0) {
-                $scope = $this->analytics->ordersBetween($storeId, $key === 'none' ? null : (int) $key, $first, $last);
-                $row['times'] = $this->analytics->times($key === 'none' ? $scope->whereNull('orders.branch_id') : $scope);
-            }
             $rows[$key] = $row;
             $totals['orders'] += $row['orders'];
             $totals['delivered'] += $row['delivered'];
@@ -338,9 +370,7 @@ final class SalesInsightsService
             $totals['revenue'] = $totals['revenue']->plus($row['revenue']);
         }
 
-        $totals += ['key' => 'totals', 'branch_id' => null, 'name' => null, 'times' => $totals['orders'] > 0
-            ? $this->analytics->times($this->analytics->ordersBetween($storeId, $branchId, $first, $last))
-            : ['average_prep_seconds' => null, 'average_delivery_seconds' => null]];
+        $totals += ['key' => 'totals', 'branch_id' => null, 'name' => null, 'times' => $times['totals']];
 
         return ['rows' => $rows, 'totals' => $totals];
     }

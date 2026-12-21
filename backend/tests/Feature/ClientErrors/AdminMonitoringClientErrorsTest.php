@@ -46,6 +46,7 @@ class AdminMonitoringClientErrorsTest extends TestCase
             'last_release' => '1.4.2',
             'total' => 5,
             'status' => 'open',
+            'confirmed_at' => now()->subDays(2),
         ]);
     }
 
@@ -116,7 +117,7 @@ class AdminMonitoringClientErrorsTest extends TestCase
         $this->assertSame([null, null, 25], [$data['next_cursor'], $data['prev_cursor'], $data['per_page']]);
         $row = $data['data'][0];
         $this->assertSame(
-            ['id', 'app', 'app_label', 'type', 'message', 'first_seen_at', 'last_seen_at', 'last_release', 'total', 'last_24h', 'status', 'resolved'],
+            ['id', 'app', 'app_label', 'type', 'message', 'first_seen_at', 'last_seen_at', 'last_release', 'total', 'last_24h', 'status', 'anonymous_only', 'resolved'],
             array_keys($row),
         );
         $this->assertSame(['partner_web', 'Hamkor paneli', 'TypeError', '1.4.2', 40, 9, 'open', null], [$row['app'], $row['app_label'], $row['type'], $row['last_release'], $row['total'], $row['last_24h'], $row['status'], $row['resolved']]);
@@ -129,7 +130,7 @@ class AdminMonitoringClientErrorsTest extends TestCase
         $this->assertSame([(int) $second->id], $ids('app=pos_cashier'));
         $this->assertSame([(int) $second->id], $ids('q=connection'));
         $this->assertSame([(int) $second->id], $ids('q=dioexc'));
-        $this->assertSame([(int) $muted->id], $ids('status=all&q=' . urlencode('100%_')), 'the search text is not a LIKE pattern');
+        $this->assertSame([(int) $muted->id], $ids('status=muted&q=' . urlencode('100%_')), 'the search text is not a LIKE pattern');
         $this->assertSame([], $ids('q=nothing-like-this'));
 
         $resolvedRow = $this->adminJson('GET', '/monitoring/client-errors?status=resolved', $token)->json('data.data.0');
@@ -144,7 +145,8 @@ class AdminMonitoringClientErrorsTest extends TestCase
         $this->assertCount(1, $next['data']);
         $this->assertSame([], array_intersect(array_column($page['data'], 'id'), array_column($next['data'], 'id')));
 
-        foreach (['status=closed', 'app=sentry', 'per_page=500', 'q=x'] as $bad) {
+        // (fix B, N2) a text search runs within one status
+        foreach (['status=closed', 'app=sentry', 'per_page=500', 'q=x', 'status=all&q=connection'] as $bad) {
             $this->adminJson('GET', "/monitoring/client-errors?{$bad}", $token)->assertStatus(422);
         }
     }

@@ -13,17 +13,21 @@ use OpenSpout\Writer\XLSX\Writer;
 /**
  * Plan steps 9 and 19 (docs/ANALYTICS_PLAN.md A.7): the weekday, heat map, hourly, branch, cancellation and quality
  * reports as CSV or XLSX, from the very arrays the JSON endpoints return (nothing is computed again here). A report is a
- * list of tables; a CSV writes them one under another, an Excel workbook gives each its own sheet. Money is a Money cell
+ * list of tables; a CSV writes them one under another, an Excel workbook gives each its own sheet (a short fixed name).
+ * Every table starts with its title row (the period, time zone and basis are in it for the order reports). Money is a Money cell
  * (two decimals in a CSV, a number in Excel), a text is a string cell (never a formula), and no customer data is in any
  * of these reports.
  */
 final class SalesInsightsExport
 {
-    public const REPORTS = ['weekdays', 'heatmap', 'branches', 'cancellations', 'quality'];
+    public const REPORTS = ['weekdays', 'heatmap', 'hours', 'branches', 'cancellations', 'quality'];
+
+    /** The Excel sheet name limit */
+    private const SHEET_NAME_MAX = 31;
 
     /**
      * @param  array<string, mixed>  $data  the report as its endpoint returns it
-     * @return list<array{title: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}>
+     * @return list<array{title: string, sheet: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}>
      */
     public function tables(string $report, array $data): array
     {
@@ -31,6 +35,7 @@ final class SalesInsightsExport
             'weekdays' => [$this->weekdays($data)],
             'heatmap' => [$this->heatmap($data)],
             'hours' => [$this->hours($data)],
+            'sales_hours' => [$this->salesHours($data)],
             'branches' => [$this->branches($data)],
             'cancellations' => $this->cancellations($data),
             'quality' => $this->quality($data),
@@ -39,7 +44,7 @@ final class SalesInsightsExport
     }
 
     /**
-     * @param  list<array{title: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}>  $tables
+     * @param  list<array{title: string, sheet: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}>  $tables
      * @param  resource  $out
      */
     public function writeCsv($out, array $tables): void
@@ -58,7 +63,7 @@ final class SalesInsightsExport
     }
 
     /**
-     * @param  list<array{title: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}>  $tables
+     * @param  list<array{title: string, sheet: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}>  $tables
      */
     public function writeXlsx(array $tables, string $path): void
     {
@@ -70,7 +75,8 @@ final class SalesInsightsExport
             if ($index > 0) {
                 $writer->addNewSheetAndMakeItCurrent();
             }
-            $writer->getCurrentSheet()->setName(mb_substr(preg_replace('/[\\\\\/?*:\[\]]/u', ' ', $table['title']) ?? 'Sheet', 0, 31));
+            $writer->getCurrentSheet()->setName(mb_substr($table['sheet'], 0, self::SHEET_NAME_MAX));
+            $writer->addRow($this->xlsxRow([$table['title']], $bold));
             $writer->addRow($this->xlsxRow($table['headers'], $bold));
             foreach ($table['rows'] as $row) {
                 $writer->addRow($this->xlsxRow($row));
@@ -86,18 +92,18 @@ final class SalesInsightsExport
 
     /**
      * @param  array<string, mixed>  $data
-     * @return array{title: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}
+     * @return array{title: string, sheet: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}
      */
     private function weekdays(array $data): array
     {
         $rows = array_map(fn (array $row) => [$row['label'], $row['days'], $row['orders'], $row['delivered'], Money::of($row['revenue'])], $data['weekdays']);
 
-        return ['title' => 'Hafta kunlari', 'headers' => ['Hafta kuni', 'Kunlar soni', 'Buyurtmalar', 'Yetkazilgan', 'Tushum (UZS)'], 'rows' => $rows];
+        return ['title' => $this->title('Hafta kunlari', $data), 'sheet' => 'Hafta kunlari', 'headers' => ['Hafta kuni', 'Kunlar soni', 'Buyurtmalar', 'Yetkazilgan', 'Tushum (UZS)'], 'rows' => $rows];
     }
 
     /**
      * @param  array<string, mixed>  $data
-     * @return array{title: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}
+     * @return array{title: string, sheet: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}
      */
     private function heatmap(array $data): array
     {
@@ -107,12 +113,12 @@ final class SalesInsightsExport
         }
         $rows = array_map(fn (array $row) => [SalesInsightsService::WEEKDAYS[$row['weekday']], ...$row['hours']], $data['heatmap']['rows']);
 
-        return ['title' => 'Issiqlik xaritasi (buyurtmalar soni)', 'headers' => $headers, 'rows' => $rows];
+        return ['title' => $this->title('Issiqlik xaritasi (buyurtmalar soni)', $data), 'sheet' => 'Issiqlik xaritasi', 'headers' => $headers, 'rows' => $rows];
     }
 
     /**
      * @param  array<string, mixed>  $data  HourlySales::build()
-     * @return array{title: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}
+     * @return array{title: string, sheet: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}
      */
     private function hours(array $data): array
     {
@@ -120,17 +126,44 @@ final class SalesInsightsExport
             sprintf('%02d:00', $row['hour']), $row['payments'], $row['bills'], Money::of($row['revenue']), $row['online_orders'], Money::of($row['online_revenue']), Money::of($row['average_per_day']),
         ], $data['hours']);
         $rows[] = ['Jami', null, $data['totals']['bills'], Money::of($data['totals']['received']), null, null, null];
+        $rows[] = ['Qaytarilgan', null, null, Money::of($data['totals']['refunded']), null, null, null];
 
         return [
             'title' => "Soatlar bo'yicha savdo (kassa to'lovlari)",
+            'sheet' => 'Soatlar (kassa)',
             'headers' => ['Soat', "To'lovlar", 'Cheklar', 'Tushum (UZS)', 'Onlayn buyurtmalar', 'Onlayn tushum (UZS)', "Kuniga o'rtacha (UZS)"],
             'rows' => $rows,
         ];
     }
 
     /**
+     * The orders placed by the hour of the day (`include=hours` of the sales report), on the `created_at` basis.
+     *
+     * @param  array<string, mixed>  $data  the sales report with `hours`
+     * @return array{title: string, sheet: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}
+     */
+    private function salesHours(array $data): array
+    {
+        $rows = array_map(fn (array $row) => [sprintf('%02d:00', $row['hour']), $row['orders'], $row['delivered'], Money::of($row['revenue'])], $data['hours']['rows']);
+
+        return ['title' => $this->title('Soatlar bo\'yicha buyurtmalar', $data), 'sheet' => 'Soatlar (buyurtma)', 'headers' => ['Soat', 'Buyurtmalar', 'Yetkazilgan', 'Tushum (UZS)'], 'rows' => $rows];
+    }
+
+    /**
+     * "Name: from — to · time zone · basis": the first row of every order report file.
+     *
      * @param  array<string, mixed>  $data
-     * @return array{title: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}
+     */
+    private function title(string $name, array $data): string
+    {
+        $period = $data['period'];
+
+        return "{$name}: {$period['from']} — {$period['to']} · {$period['timezone']} · {$period['basis']}";
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{title: string, sheet: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}
      */
     private function branches(array $data): array
     {
@@ -158,12 +191,12 @@ final class SalesInsightsExport
         $rows = array_map(fn (array $row) => $line($row, $row['name'] ?? 'Filialsiz buyurtmalar'), $data['branches']);
         $rows[] = $line($data['totals'], 'Jami');
 
-        return ['title' => "Filiallar: {$data['period']['from']} — {$data['period']['to']}", 'headers' => $headers, 'rows' => $rows];
+        return ['title' => $this->title('Filiallar', $data), 'sheet' => 'Filiallar', 'headers' => $headers, 'rows' => $rows];
     }
 
     /**
      * @param  array<string, mixed>  $data
-     * @return list<array{title: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}>
+     * @return list<array{title: string, sheet: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}>
      */
     private function cancellations(array $data): array
     {
@@ -171,7 +204,8 @@ final class SalesInsightsExport
 
         return [
             [
-                'title' => "Bekor qilishlar: {$data['period']['from']} — {$data['period']['to']}",
+                'title' => $this->title('Bekor qilishlar', $data),
+                'sheet' => 'Bekor qilishlar',
                 'headers' => ["Ko'rsatkich", 'Qiymat'],
                 'rows' => [
                     ['Buyurtmalar', $summary['orders_count']],
@@ -187,11 +221,13 @@ final class SalesInsightsExport
             ],
             [
                 'title' => "Sabab bo'yicha",
+                'sheet' => "Sabab bo'yicha",
                 'headers' => ['Sabab', 'Soni', "Yo'qotilgan tushum (UZS)"],
                 'rows' => array_map(fn (array $row) => [$row['label'], $row['count'], Money::of($row['lost_revenue'])], $data['by_reason']),
             ],
             [
                 'title' => "Kim bekor qildi",
+                'sheet' => 'Kim bekor qildi',
                 'headers' => ['Kim', 'Soni', "Yo'qotilgan tushum (UZS)"],
                 'rows' => array_map(fn (array $row) => [CancelActor::from($row['actor'])->label(), $row['count'], Money::of($row['lost_revenue'])], $data['by_actor']),
             ],
@@ -200,7 +236,7 @@ final class SalesInsightsExport
 
     /**
      * @param  array<string, mixed>  $data
-     * @return list<array{title: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}>
+     * @return list<array{title: string, sheet: string, headers: list<string>, rows: list<list<int|float|string|Money|null>>}>
      */
     private function quality(array $data): array
     {
@@ -208,7 +244,8 @@ final class SalesInsightsExport
 
         return [
             [
-                'title' => "Xizmat sifati: {$data['period']['from']} — {$data['period']['to']}",
+                'title' => $this->title('Xizmat sifati', $data),
+                'sheet' => 'Xizmat sifati',
                 'headers' => ["Ko'rsatkich", 'Qiymat'],
                 'rows' => [
                     ['Restoranga yetib kelgan buyurtmalar', $data['orders']],
@@ -225,11 +262,13 @@ final class SalesInsightsExport
             ],
             [
                 'title' => 'Baholar taqsimoti',
+                'sheet' => 'Baholar taqsimoti',
                 'headers' => ['Baho', 'Soni'],
                 'rows' => array_map(fn (int $count, int $index) => [(string) ($index + 1), $count], $ratings['distribution'], array_keys($ratings['distribution'])),
             ],
             [
                 'title' => 'Baholar (haftalar)',
+                'sheet' => 'Baholar (haftalar)',
                 'headers' => ['Hafta boshi', 'Soni', "O'rtacha baho"],
                 'rows' => array_map(fn (array $row) => [$row['date'], $row['count'], (float) $row['average']], $ratings['series']),
             ],

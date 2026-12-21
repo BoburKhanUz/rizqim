@@ -38,10 +38,13 @@ class ClientErrorsAlertTest extends TestCase
         return Alert::query()->where('kind', AlertKind::CLIENT_ERRORS->value)->unresolved()->orderBy('subject_key')->get();
     }
 
+    /** Sent by signed-in users: a report without a token never counts for the alert (ClientErrorHardeningTest) */
     private function send(array $reports, string $url = '/api/v1/client-errors'): void
     {
         $this->app['auth']->forgetGuards();
-        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.' . random_int(1, 250)])->json('POST', $url, ['reports' => $reports])->assertStatus(202);
+        $token = \App\Models\User::factory()->create()->createToken('mini-app')->plainTextToken;
+        $this->withToken($token)->withServerVariables(['REMOTE_ADDR' => '203.0.113.' . random_int(1, 250)])->json('POST', $url, ['reports' => $reports])
+            ->assertStatus(202)->assertJsonPath('data.dropped', 0);
     }
 
     private function report(string $type, string $app = 'partner_web'): array
@@ -96,9 +99,9 @@ class ClientErrorsAlertTest extends TestCase
     {
         $this->onlyRule(AlertKind::CLIENT_ERRORS, ['threshold' => 1000, 'threshold_secondary' => 3, 'window_minutes' => 15]);
 
-        $this->send([$this->report('TypeError'), $this->report('RangeError'), $this->report('SyntaxError', 'platform_admin')]);
+        $this->send([$this->report('TypeError'), $this->report('RangeError'), $this->report('SyntaxError', 'miniapp')]);
         app(AlertEvaluator::class)->run();
-        $this->assertCount(0, $this->open(), 'two new errors in the panel, one in the control centre');
+        $this->assertCount(0, $this->open(), 'two new errors in the panel, one in the Mini App');
 
         $this->send([$this->report('ReferenceError')]);
         app(AlertEvaluator::class)->run();

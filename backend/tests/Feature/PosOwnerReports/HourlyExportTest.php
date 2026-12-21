@@ -42,8 +42,11 @@ class HourlyExportTest extends TestCase
         }
         $this->assertSame('100000.00', $byHour['13:00'][3]);
         $this->assertSame('45000.00', $byHour['19:00'][3]);
-        $this->assertSame('Jami', end($rows)[0]);
-        $this->assertSame('145000.00', end($rows)[3]);
+        $total = array_slice($rows, -2);
+        $this->assertSame('Jami', $total[0][0]);
+        $this->assertSame('145000.00', $total[0][3]);
+        $this->assertSame('Qaytarilgan', $total[1][0]); // totals.refunded
+        $this->assertSame('0.00', $total[1][3]);
     }
 
     public function test_xlsx_and_the_rules_of_the_report(): void

@@ -19,7 +19,8 @@ return new class extends Migration
      * (TenantRlsInventoryTest NOT_UNDER_RLS, MIXED). Touches no cache or Redis.
      *
      * Nothing here holds an IP address or a User-Agent; path, stack and context are scrubbed before the INSERT
-     * (App\Domain\ClientErrors\ClientErrorScrubber) and capped by the CHECKs below.
+     * (App\Domain\ClientErrors\ClientErrorScrubber) and capped by the CHECKs below. The scrubber keeps a context
+     * under 1 KB as jsonb writes it (ClientErrorScrubber::storedBytes); the CHECK is a backstop at twice that.
      */
     public function up(): void
     {
@@ -32,7 +33,7 @@ return new class extends Migration
                 id bigserial NOT NULL,
                 received_at timestamp(0) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 group_id bigint NOT NULL,
-                release varchar(32) NULL,
+                release varchar(40) NULL,
                 platform varchar(32) NULL,
                 path varchar(200) NULL,
                 stack text NULL,
@@ -42,10 +43,14 @@ return new class extends Migration
                 context jsonb NULL,
                 CONSTRAINT client_error_reports_pkey PRIMARY KEY (id, received_at),
                 CONSTRAINT client_error_reports_stack_size CHECK (stack IS NULL OR octet_length(stack) <= 8192),
-                CONSTRAINT client_error_reports_context_size CHECK (context IS NULL OR octet_length(context::text) <= 1024)
+                CONSTRAINT client_error_reports_context_size CHECK (context IS NULL OR octet_length(context::text) <= 2048)
             ) PARTITION BY RANGE (received_at)
             SQL);
         DB::statement('CREATE INDEX client_error_reports_received_at_brin ON client_error_reports USING brin (received_at)');
+        // A privacy request (ClientErrorErasure): one person's samples. Partial: most samples have no user (terminals,
+        // reports without a token). A plain CREATE INDEX: the table is new and empty, and a partitioned parent cannot
+        // take CONCURRENTLY
+        DB::statement('CREATE INDEX client_error_reports_user_id_index ON client_error_reports (user_id) WHERE user_id IS NOT NULL');
         // A group's newest samples (Monitoring → Ilova xatolari → one group)
         DB::statement('CREATE INDEX client_error_reports_group_id_received_at_index ON client_error_reports (group_id, received_at)');
 

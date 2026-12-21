@@ -16,7 +16,9 @@ use Illuminate\Http\Request;
  *   cannot use up the budget of the signed-in people behind it.
  * - `pos-client-errors` (POST /pos/client-errors): per terminal a minute.
  *
- * The address is never stored: its limiter key is an HMAC of it with the app key (as AnalyticsLimits).
+ * The address is never stored: its limiter key is an HMAC of it with the app key (as AnalyticsLimits); an IPv6
+ * address is keyed by its /64. The caps on what is STORED (reports a day per terminal and store, new groups and
+ * samples an hour) are ClientErrorIngestor's.
  */
 final class ClientErrorLimits
 {
@@ -48,8 +50,20 @@ final class ClientErrorLimits
             ->by($device instanceof Device ? 'device:' . $device->getKey() : self::ipKey((string) $request->ip()));
     }
 
+    /**
+     * The limiter key of an address: an HMAC with the app key, never the address. An IPv6 caller is its /64 network
+     * (a subscriber owns the whole /64, so one address each request would be a new bucket each time); an IPv4 address
+     * written as IPv6 (::ffff:a.b.c.d) is that IPv4 address.
+     */
     public static function ipKey(string $ip): string
     {
+        $packed = @inet_pton($ip);
+        if (is_string($packed) && strlen($packed) === 16) {
+            $ip = str_starts_with($packed, "\0\0\0\0\0\0\0\0\0\0\xff\xff")
+                ? (string) inet_ntop(substr($packed, 12))
+                : inet_ntop(substr($packed, 0, 8) . str_repeat("\0", 8)) . '/64';
+        }
+
         return 'ip:' . hash_hmac('sha256', 'client-errors-ip|' . $ip, (string) config('app.key'));
     }
 }
