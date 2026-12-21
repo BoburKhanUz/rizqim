@@ -1,0 +1,250 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:fake_async/fake_async.dart';
+import 'package:pos_data/pos_data.dart';
+import 'package:test/test.dart';
+
+ClientErrorReporter make({
+  ClientErrorQueue? queue,
+  ClientErrorTransport? transport,
+  DateTime Function()? clock,
+  bool Function()? canSend,
+  int capacity = 50,
+}) {
+  return ClientErrorReporter(
+    app: PosErrorApp.cashier,
+    release: '1.0.0+1',
+    platform: 'android',
+    queue: queue ?? ClientErrorQueue(capacity: capacity),
+    transport: transport,
+    canSend: canSend ?? () => true,
+    clock: clock,
+  );
+}
+
+void main() {
+  group('queue', () {
+    test('keeps at most capacity entries, oldest dropped', () {
+      final ClientErrorReporter r = make(capacity: 5);
+      for (var i = 0; i < 9; i++) {
+        r.report(StateError('boom ${String.fromCharCode(97 + i)}'), null);
+      }
+      expect(r.queue.length, 5);
+      expect(r.queue.entries.first.message, contains('boom e'));
+    });
+
+    test('one entry never exceeds 8 KB', () {
+      final ClientErrorReporter r = make();
+      r.report(StateError('x' * 5000), StackTrace.fromString('a b c\n' * 3000));
+      final String encoded = jsonEncode(r.queue.entries.single.toJson());
+      expect(utf8.encode(encoded).length, lessThanOrEqualTo(8 * 1024));
+    });
+
+    test('survives a restart and an unreadable file', () async {
+      final Directory dir = Directory.systemTemp.createTempSync('cerr');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final File f = File('${dir.path}/client_errors.json');
+      final ClientErrorQueue q = ClientErrorQueue(file: f);
+      await q.load();
+      make(queue: q).report(StateError('saved'), null);
+      await q.settled();
+      final ClientErrorQueue again = ClientErrorQueue(file: f);
+      await again.load();
+      expect(again.entries.single.message, contains('saved'));
+      f.writeAsStringSync('{broken');
+      final ClientErrorQueue bad = ClientErrorQueue(file: f);
+      await bad.load();
+      expect(bad.isEmpty, isTrue);
+    });
+  });
+
+  group('dedupe', () {
+    test('same error within 60 s is queued once, again after', () {
+      DateTime now = DateTime(2026, 1, 1, 12);
+      final ClientErrorReporter r = make(clock: () => now);
+      expect(r.report(StateError('same 123'), null), isTrue);
+      now = now.add(const Duration(seconds: 30));
+      expect(r.report(StateError('same 456'), null), isFalse);
+      expect(r.queue.length, 1);
+      now = now.add(const Duration(seconds: 40));
+      expect(r.report(StateError('same 789'), null), isTrue);
+      expect(r.queue.length, 2);
+    });
+  });
+
+  group('privacy', () {
+    test('phones, urls with query, tokens and e-mails are removed', () {
+      final ClientErrorReporter r = make();
+      r.report(
+        StateError(
+          'fail for +998 90 123 45 67 at https://api.rizqim.uz/v1/x?token=abc#h '
+          'mail a@b.uz Bearer abcdef0123456789abcdef0123456789',
+        ),
+        null,
+        path: '/orders/15?tab=pay#x',
+      );
+      final ClientErrorEntry e = r.queue.entries.single;
+      expect(e.message, isNot(contains('998')));
+      expect(e.message, isNot(contains('rizqim.uz')));
+      expect(e.message, isNot(contains('token=')));
+      expect(e.message, isNot(contains('a@b.uz')));
+      expect(e.message, isNot(contains('abcdef0123')));
+      expect(e.path, '/orders/15');
+    });
+
+    test('context keeps small facts only', () {
+      final ClientErrorReporter r = make();
+      r.context
+        ..['screen'] = '/tables/3?x=1'
+        ..['online'] = true
+        ..['customer_phone'] = '998901234567'
+        ..['nested'] = <String, Object?>{'a': 1};
+      r.report(StateError('e'), null);
+      expect(r.queue.entries.single.context, <String, Object?>{
+        'screen': '/tables/3',
+        'online': true,
+      });
+    });
+  });
+
+  test('platform and release are allowlisted', () {
+    expect(normalizePlatform('Android'), 'android');
+    expect(normalizePlatform('fuchsia'), 'unknown');
+    expect(validRelease('1.2.3+45'), '1.2.3+45');
+    expect(validRelease('abc1234'), 'abc1234');
+    expect(validRelease('v?'), isNull);
+  });
+
+  group('flush', () {
+    test('sends batches of 10 with one new key per batch, then empties', () async {
+      final List<String> keys = <String>[];
+      final List<int> sizes = <int>[];
+      final ClientErrorReporter r = make(
+        transport: (List<Map<String, Object?>> reports, String key) async {
+          keys.add(key);
+          sizes.add(reports.length);
+          expect(reports.first['app'], 'pos_cashier');
+          expect(reports.first['release'], '1.0.0+1');
+          return 202;
+        },
+      );
+      for (var i = 0; i < 25; i++) {
+        r.report(StateError('e${String.fromCharCode(97 + i)}'), null);
+      }
+      await r.flush();
+      await r.flush();
+      await r.flush();
+      expect(sizes, <int>[10, 10, 5]);
+      expect(keys.toSet().length, 3);
+      expect(r.queue.isEmpty, isTrue);
+    });
+
+    test('a failed batch is retried with the same key after the back-off', () {
+      fakeAsync((FakeAsync async) {
+        final List<String> keys = <String>[];
+        final List<int> statuses = <int>[429, 503, 202];
+        final ClientErrorReporter r = make(
+          clock: () => async.getClock(DateTime(2026)).now(),
+          transport: (List<Map<String, Object?>> reports, String key) async {
+            keys.add(key);
+            return statuses.removeAt(0);
+          },
+        );
+        r.report(StateError('one'), null);
+        r.flush();
+        async.flushMicrotasks();
+        expect(r.currentDelay, const Duration(seconds: 30));
+        // inside the delay: no request
+        r.flush();
+        async.flushMicrotasks();
+        expect(keys.length, 1);
+        async.elapse(const Duration(seconds: 31));
+        r.flush();
+        async.flushMicrotasks();
+        expect(r.currentDelay, const Duration(seconds: 60));
+        async.elapse(const Duration(seconds: 61));
+        r.report(StateError('two'), null);
+        r.flush();
+        async.flushMicrotasks();
+        expect(keys.length, 3);
+        expect(keys.toSet().length, 1, reason: 'the same batch reuses its key');
+        expect(r.currentDelay, Duration.zero);
+        // the late error was not part of the stamped batch
+        expect(r.queue.length, 1);
+      });
+    });
+
+    test('network failure backs off; other 4xx drops the batch', () async {
+      var mode = 'net';
+      final ClientErrorReporter r = make(
+        transport: (List<Map<String, Object?>> reports, String key) async {
+          if (mode == 'net') throw const SocketException('down');
+          return 422;
+        },
+      );
+      r.report(StateError('a'), null);
+      await r.flush();
+      expect(r.queue.length, 1);
+      expect(r.currentDelay, const Duration(seconds: 30));
+      mode = '422';
+      final ClientErrorReporter r2 = make(
+        transport: (List<Map<String, Object?>> reports, String key) async => 400,
+      );
+      r2.report(StateError('b'), null);
+      await r2.flush();
+      expect(r2.queue.isEmpty, isTrue);
+      expect(r2.currentDelay, Duration.zero);
+    });
+
+    test('does not send when not allowed (unpaired or offline) or disabled', () async {
+      var sent = 0;
+      var allowed = false;
+      final ClientErrorReporter r = make(
+        canSend: () => allowed,
+        transport: (List<Map<String, Object?>> reports, String key) async {
+          sent++;
+          return 202;
+        },
+      );
+      r.report(StateError('a'), null);
+      await r.flush();
+      expect(sent, 0);
+      allowed = true;
+      r.enabled = false;
+      await r.flush();
+      expect(sent, 0);
+      expect(r.report(StateError('b'), null), isFalse);
+    });
+  });
+
+  group('never throws', () {
+    test('report and flush swallow every failure', () async {
+      final ClientErrorReporter r = make(
+        transport: (List<Map<String, Object?>> reports, String key) =>
+            throw StateError('transport broke'),
+        canSend: () => throw StateError('gate broke'),
+      );
+      expect(() => r.report(_BadError(), StackTrace.current), returnsNormally);
+      await r.flush();
+      r.canSend = () => true;
+      await r.flush();
+      expect(r.queue.length, lessThanOrEqualTo(1));
+    });
+
+    test('an unwritable file does not throw', () async {
+      final ClientErrorQueue q = ClientErrorQueue(
+        file: File('/proc/nope/client_errors.json'),
+      );
+      await q.load();
+      make(queue: q).report(StateError('x'), null);
+      await q.settled();
+      expect(q.length, 1);
+    });
+  });
+}
+
+class _BadError {
+  @override
+  String toString() => throw StateError('toString broke');
+}
