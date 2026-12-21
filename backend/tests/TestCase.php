@@ -48,12 +48,14 @@ abstract class TestCase extends BaseTestCase
     private static function reportTenantTransactions(): void
     {
         $file = (string) getenv('TENANT_RLS_COUNT_FILE');
-        if ($file === '' || self::$reportsTenantTransactions) {
+        if (($file === '' && (string) getenv('TENANT_RLS_READS_COUNT_FILE') === '') || self::$reportsTenantTransactions) {
             return;
         }
         self::$reportsTenantTransactions = true;
         register_shutdown_function(static function () use ($file): void {
-            file_put_contents($file, RevisionPostgresConnection::$tenantTransactions . "\n");
+            if ($file !== '') {
+                file_put_contents($file, RevisionPostgresConnection::$tenantTransactions . "\n");
+            }
             // Wave T5 (CI job tests-app-role-reads): the selects and cursors reads mode wrapped, counted on their own
             $reads = (string) getenv('TENANT_RLS_READS_COUNT_FILE');
             if ($reads !== '') {
