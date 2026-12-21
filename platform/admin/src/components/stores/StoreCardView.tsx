@@ -13,6 +13,8 @@ import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
 import { CrmPanel } from './CrmPanel';
 import { ReviewsPanel } from './ReviewsPanel';
+import { StatementPanel } from './StatementPanel';
+import { storeTimezone } from './statementModel';
 import { StoreActionDialog, type CardDialog } from './StoreDialogs';
 import { day, HEALTH_TONE, percent, statusTone } from './storesModel';
 import { CARD_TABS, type CardTab } from './cardTabs';
@@ -185,7 +187,7 @@ export function StoreCardView({ id, initialTab = 'overview' }: { id: number; ini
           label={t('stores_cardTabs')}
           value={tab}
           onChange={setTab}
-          tabs={CARD_TABS.map((key) => ({ id: key, label: t(`stores_card_${key}`) }))}
+          tabs={CARD_TABS.filter((key) => key !== 'statement' || can('finance.view')).map((key) => ({ id: key, label: t(`stores_card_${key}`) }))}
         />
         <div role="tabpanel" id={`store-panel-${tab}`} aria-labelledby={`store-tab-${tab}`} className="flex flex-col gap-5">
           {tab === 'overview' && <Overview store={store} />}
@@ -196,6 +198,7 @@ export function StoreCardView({ id, initialTab = 'overview' }: { id: number; ini
           {tab === 'complaints' && <Complaints store={store} />}
           {tab === 'reviews' && <ReviewsPanel storeId={profile.id} canModerate={can('reviews.moderate')} onNotice={setNotice} />}
           {tab === 'history' && <History store={store} />}
+          {tab === 'statement' && <StatementPanel storeId={profile.id} statusLabel={profile.status_label} timezone={storeTimezone(profile)} canView={can('finance.view')} canExport={can('export')} />}
           {tab === 'crm' && <CrmPanel crm={store.crm} storeId={profile.id} canManage={actions.manage} onNotice={setNotice} />}
         </div>
       </div>

@@ -139,5 +139,8 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(6)->by('minute:' . $byUser($request)),
             Limit::perDay(100)->by('day:' . $byUser($request)),
         ]);
+
+        // T2: the store's period statement reads the store's whole ledger index on every call (never cached)
+        RateLimiter::for('statement-view', fn (Request $request) => Limit::perMinute(30)->by('statement:' . $byUser($request)));
     }
 }

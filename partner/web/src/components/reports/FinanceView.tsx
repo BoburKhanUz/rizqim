@@ -4,12 +4,14 @@ import { useState } from 'react';
 import { ArrowDownToLine, Banknote, Wallet } from 'lucide-react';
 import { Button, Card, InlineError, Skeleton, cx, formatMoney, formatNumber, PageHeader } from '@rizqim/ui';
 import { getApiErrorStatus, useOwnerFinance, type OwnerFinance } from '@rizqim/staff';
+import { useAccess } from '../AuthProvider';
 import { useI18n } from '../I18nProvider';
 import { PayoutDialog, TopupDialog } from './FinanceDialogs';
 import { PaymentsPanel, PayoutsPanel, TransactionsPanel } from './HistoryPanels';
 import { PlanPanel } from './PlanPanel';
+import { StatementView } from './StatementView';
 
-const TABS = ['ledger', 'wallet', 'payments', 'payouts', 'plan'] as const;
+const TABS = ['ledger', 'wallet', 'payments', 'payouts', 'statement', 'plan'] as const;
 type Tab = (typeof TABS)[number];
 
 // Moliya: the balances (owner), the money history, online payments, payout requests, the tariff plan and its invoices.
@@ -17,6 +19,9 @@ type Tab = (typeof TABS)[number];
 export function FinanceView() {
   const { t } = useI18n();
   const [tab, setTab] = useState<Tab>('ledger');
+  // The statement is of the whole restaurant: a branch-bound person never sees the tab (the server refuses them, 403)
+  const access = useAccess();
+  const tabs = TABS.filter((id) => id !== 'statement' || access?.branchScoped !== true);
 
   return (
     <>
@@ -25,7 +30,7 @@ export function FinanceView() {
         <BalanceSection />
         <div className="flex flex-col gap-4">
           <div role="tablist" aria-label={t('fin_tabs')} className="flex gap-1 overflow-x-auto rounded-card border border-line bg-surface p-1">
-            {TABS.map((id) => (
+            {tabs.map((id) => (
               <button
                 key={id}
                 type="button"
@@ -39,7 +44,7 @@ export function FinanceView() {
                   tab === id ? 'bg-brand-soft text-brand-soft-fg' : 'text-fg-muted hover:text-fg',
                 )}
               >
-                {t(`fin_tab_${id}` as const)}
+                {id === 'statement' ? t('st_tab') : t(`fin_tab_${id}` as const)}
               </button>
             ))}
           </div>
@@ -48,6 +53,7 @@ export function FinanceView() {
             {tab === 'wallet' && <TransactionsPanel kind="wallet" />}
             {tab === 'payments' && <PaymentsPanel />}
             {tab === 'payouts' && <PayoutsPanel />}
+            {tab === 'statement' && <StatementView />}
             {tab === 'plan' && <PlanPanel />}
           </div>
         </div>

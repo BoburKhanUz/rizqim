@@ -39,6 +39,13 @@ class PayoutService
 
     public const REJECTED = 'rejected';
 
+    /**
+     * How the note of a payout's netted wallet row ends ("Payout #12: netted against the store's debt"). The store's
+     * statement tells the netted part of a payout from the transferred part by it (StatementLine), like
+     * LedgerService::REFERRAL_NOTE: never reword it.
+     */
+    public const NETTED_NOTE = "netted against the store's debt";
+
     public function __construct(
         private readonly NettingService $netting,
         private readonly AdminPermissionService $permissions,
@@ -191,7 +198,7 @@ class PayoutService
             $transfer = $netting->remainder();
 
             if ($netting->netted->isPositive()) {
-                $wallet = $this->walletRow($store, $payout, $wallet, $netting->netted, "Payout #{$payout->id}: netted against the store's debt", $performedBy);
+                $wallet = $this->walletRow($store, $payout, $wallet, $netting->netted, "Payout #{$payout->id}: " . self::NETTED_NOTE, $performedBy);
             }
             if ($transfer->isPositive()) {
                 $wallet = $this->walletRow($store, $payout, $wallet, $transfer, "Payout completed to card: {$payout->card_number}", $performedBy);

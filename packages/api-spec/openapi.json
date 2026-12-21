@@ -10797,6 +10797,549 @@
                 ]
             }
         },
+        "/v1/admin/finance/stores/{id}/statement": {
+            "get": {
+                "operationId": "admin.finance.stores.statement",
+                "description": "The same statement the store gets at GET /owner/finance/statement (`from`/`to` in the store's timezone, at most\n366 days; amounts are decimal strings), with `store.status`, the ledger rows counted in full and `platform.\nreferral_bonus` (the referral bonuses the platform paid on this store's orders in the period: the platform's\ncost, never the store's money). A deleted store's statement can be read too. 409 `statement_unbalanced`: the\nledger does not prove itself; `data.diagnostics` names each failed check (`invariant`: balance, partition,\nchain, amount, netting_mirror, live_balance, pre_ledger_balance, chronology, net), the account and the ledger\nrow to look at. 404 `not_found`: no such store. 422: the period is not valid (as for the store's endpoint;\n`from` not after today in the store's timezone).",
+                "summary": "A store's period statement",
+                "tags": [
+                    "Admin"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "required": true,
+                        "description": "Davr boshi, YYYY-MM-DD (do'kon vaqti).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "required": true,
+                        "description": "Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "store": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        },
+                                                        "legal_name": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "tax_number": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "status": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name",
+                                                        "legal_name",
+                                                        "tax_number",
+                                                        "status"
+                                                    ]
+                                                },
+                                                "period": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "from": {
+                                                            "type": "string"
+                                                        },
+                                                        "to": {
+                                                            "type": "string"
+                                                        },
+                                                        "timezone": {
+                                                            "type": "string"
+                                                        },
+                                                        "is_open": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "generated_at": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "from",
+                                                        "to",
+                                                        "timezone",
+                                                        "is_open",
+                                                        "generated_at"
+                                                    ]
+                                                },
+                                                "accounts": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "wallet": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "opening": {
+                                                                    "type": "string"
+                                                                },
+                                                                "closing": {
+                                                                    "type": "string"
+                                                                },
+                                                                "movement": {
+                                                                    "type": "string"
+                                                                },
+                                                                "rows_count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "lines": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "key": {
+                                                                                "$ref": "#/components/schemas/StatementLine"
+                                                                            },
+                                                                            "label": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "amount": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "count": {
+                                                                                "type": "integer"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "key",
+                                                                            "label",
+                                                                            "amount",
+                                                                            "count"
+                                                                        ]
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "opening",
+                                                                "closing",
+                                                                "movement",
+                                                                "rows_count",
+                                                                "lines"
+                                                            ]
+                                                        },
+                                                        "debt": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "opening": {
+                                                                    "type": "string"
+                                                                },
+                                                                "closing": {
+                                                                    "type": "string"
+                                                                },
+                                                                "movement": {
+                                                                    "type": "string"
+                                                                },
+                                                                "rows_count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "lines": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "key": {
+                                                                                "$ref": "#/components/schemas/StatementLine"
+                                                                            },
+                                                                            "label": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "amount": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "count": {
+                                                                                "type": "integer"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "key",
+                                                                            "label",
+                                                                            "amount",
+                                                                            "count"
+                                                                        ]
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "opening",
+                                                                "closing",
+                                                                "movement",
+                                                                "rows_count",
+                                                                "lines"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "wallet",
+                                                        "debt"
+                                                    ]
+                                                },
+                                                "summary": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "key": {
+                                                                "$ref": "#/components/schemas/StatementSummaryRow"
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "amount": {
+                                                                "type": "string"
+                                                            },
+                                                            "net_effect": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "key",
+                                                            "label",
+                                                            "amount",
+                                                            "net_effect"
+                                                        ]
+                                                    }
+                                                },
+                                                "net": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "opening": {
+                                                            "type": "string"
+                                                        },
+                                                        "closing": {
+                                                            "type": "string"
+                                                        },
+                                                        "change": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "opening",
+                                                        "closing",
+                                                        "change"
+                                                    ]
+                                                },
+                                                "info": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "delivered_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revenue": {
+                                                            "type": "string"
+                                                        },
+                                                        "platform_collected": {
+                                                            "type": "string"
+                                                        },
+                                                        "store_collected": {
+                                                            "type": "string"
+                                                        },
+                                                        "by_method": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "method": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "collected_by": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "count": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "amount": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "method",
+                                                                    "collected_by",
+                                                                    "count",
+                                                                    "amount"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "discounts": {
+                                                            "type": "string"
+                                                        },
+                                                        "delivery_fees": {
+                                                            "type": "string"
+                                                        },
+                                                        "partially_refunded": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "delivered_count",
+                                                        "revenue",
+                                                        "platform_collected",
+                                                        "store_collected",
+                                                        "by_method",
+                                                        "discounts",
+                                                        "delivery_fees",
+                                                        "partially_refunded"
+                                                    ]
+                                                },
+                                                "checks": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "balanced": {
+                                                            "type": "boolean"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "balanced"
+                                                    ]
+                                                },
+                                                "platform": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "referral_bonus": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "amount": {
+                                                                    "type": "string"
+                                                                },
+                                                                "count": {
+                                                                    "type": "integer"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "amount",
+                                                                "count"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "referral_bonus"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "store",
+                                                "period",
+                                                "accounts",
+                                                "summary",
+                                                "net",
+                                                "info",
+                                                "checks",
+                                                "platform"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "409": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "admin": []
+                    }
+                ]
+            }
+        },
+        "/v1/admin/finance/stores/{id}/statement/export": {
+            "get": {
+                "operationId": "admin.finance.stores.statement_export",
+                "description": "`format` = `xlsx` or `csv`: the statement and every ledger row behind it (with who performed each row). Needs\nadmin.export as well; each export is recorded in the audit log under the store (`admin.finance.\nstatement_exported`). 422 `too_many_rows`: more ledger rows than a file may hold (csv: 200 000, xlsx: 100 000);\n422 also for a period or `format` that is not valid. 403: no finance.view or no export. 404 `not_found`. 409\n`statement_unbalanced` with `data.diagnostics`, as for the statement.",
+                "summary": "A store's period statement as a file",
+                "tags": [
+                    "Admin"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "required": true,
+                        "description": "Davr boshi, YYYY-MM-DD (do'kon vaqti).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "required": true,
+                        "description": "Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "format",
+                        "in": "query",
+                        "required": true,
+                        "description": "Fayl turi.",
+                        "schema": {
+                            "$ref": "#/components/schemas/StatementFormat"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/octet-stream": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "required": true,
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "example": "attachment"
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "too_many_rows (code), or a validation error (errors)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "admin": []
+                    }
+                ]
+            }
+        },
         "/v1/admin/finance/summary": {
             "get": {
                 "operationId": "admin.finance.summary",
@@ -17776,6 +18319,7 @@
                                 "sms_failures",
                                 "owner_reports",
                                 "client_errors",
+                                "statement_unbalanced",
                                 null
                             ]
                         }
@@ -57508,6 +58052,485 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/owner/finance/statement": {
+            "get": {
+                "operationId": "statement.show",
+                "description": "`from`/`to`: the first and the last day (YYYY-MM-DD) in the store's timezone, both included, at most 366 days.\n`accounts.wallet` (what RIZQIM holds for the store: a positive amount raises it) and `accounts.debt` (what the\nstore owes RIZQIM: a positive amount raises it): `opening` + every line's `amount` = `closing`, to the tiyin;\n`lines` always lists every line, zeros included; `rows_count` is the ledger rows behind them. `summary`: the\nsame movements by meaning (`amount` as the business reads it, `net_effect` on wallet − debt; a payout's\nnetting moves both balances and has `net_effect` 0); the `net_effect` values add up to `net.change`. `net` =\nwallet − debt. `info` is for reading only (delivered orders of the period by the day they were delivered; not\npart of the balances: an order and its ledger rows can fall in different periods). `period.is_open`: the last\nday has not ended yet, the closing balance is the balance now. Amounts are decimal strings, exactly as the\nledger holds them. Informational: not a signed reconciliation act.\n\n403 `store_wide_report`: the caller is bound to one branch (checked before the period is read). 409\n`statement_unbalanced`: the ledger does not prove itself for this period; no figures are returned and the\nRIZQIM team is alerted. 422: the period is not valid (two YYYY-MM-DD days, `to` not before `from`, at most 366\ndays, `from` not after today in the store's timezone). `period.is_open` stays true for ten minutes after the\nlast day ended. At most 30 requests a minute per user.",
+                "summary": "Period statement (Davr akti)",
+                "tags": [
+                    "Owner: finance history"
+                ],
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "required": true,
+                        "description": "Davr boshi, YYYY-MM-DD (do'kon vaqti).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "required": true,
+                        "description": "Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "store": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        },
+                                                        "legal_name": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "tax_number": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name",
+                                                        "legal_name",
+                                                        "tax_number"
+                                                    ]
+                                                },
+                                                "period": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "from": {
+                                                            "type": "string"
+                                                        },
+                                                        "to": {
+                                                            "type": "string"
+                                                        },
+                                                        "timezone": {
+                                                            "type": "string"
+                                                        },
+                                                        "is_open": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "generated_at": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "from",
+                                                        "to",
+                                                        "timezone",
+                                                        "is_open",
+                                                        "generated_at"
+                                                    ]
+                                                },
+                                                "accounts": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "wallet": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "opening": {
+                                                                    "type": "string"
+                                                                },
+                                                                "closing": {
+                                                                    "type": "string"
+                                                                },
+                                                                "movement": {
+                                                                    "type": "string"
+                                                                },
+                                                                "rows_count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "lines": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "key": {
+                                                                                "$ref": "#/components/schemas/StatementLine"
+                                                                            },
+                                                                            "label": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "amount": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "count": {
+                                                                                "type": "integer"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "key",
+                                                                            "label",
+                                                                            "amount",
+                                                                            "count"
+                                                                        ]
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "opening",
+                                                                "closing",
+                                                                "movement",
+                                                                "rows_count",
+                                                                "lines"
+                                                            ]
+                                                        },
+                                                        "debt": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "opening": {
+                                                                    "type": "string"
+                                                                },
+                                                                "closing": {
+                                                                    "type": "string"
+                                                                },
+                                                                "movement": {
+                                                                    "type": "string"
+                                                                },
+                                                                "rows_count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "lines": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "key": {
+                                                                                "$ref": "#/components/schemas/StatementLine"
+                                                                            },
+                                                                            "label": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "amount": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "count": {
+                                                                                "type": "integer"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "key",
+                                                                            "label",
+                                                                            "amount",
+                                                                            "count"
+                                                                        ]
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "opening",
+                                                                "closing",
+                                                                "movement",
+                                                                "rows_count",
+                                                                "lines"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "wallet",
+                                                        "debt"
+                                                    ]
+                                                },
+                                                "summary": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "key": {
+                                                                "$ref": "#/components/schemas/StatementSummaryRow"
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "amount": {
+                                                                "type": "string"
+                                                            },
+                                                            "net_effect": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "key",
+                                                            "label",
+                                                            "amount",
+                                                            "net_effect"
+                                                        ]
+                                                    }
+                                                },
+                                                "net": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "opening": {
+                                                            "type": "string"
+                                                        },
+                                                        "closing": {
+                                                            "type": "string"
+                                                        },
+                                                        "change": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "opening",
+                                                        "closing",
+                                                        "change"
+                                                    ]
+                                                },
+                                                "info": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "delivered_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revenue": {
+                                                            "type": "string"
+                                                        },
+                                                        "platform_collected": {
+                                                            "type": "string"
+                                                        },
+                                                        "store_collected": {
+                                                            "type": "string"
+                                                        },
+                                                        "by_method": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "method": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "collected_by": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "count": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "amount": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "method",
+                                                                    "collected_by",
+                                                                    "count",
+                                                                    "amount"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "discounts": {
+                                                            "type": "string"
+                                                        },
+                                                        "delivery_fees": {
+                                                            "type": "string"
+                                                        },
+                                                        "partially_refunded": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "delivered_count",
+                                                        "revenue",
+                                                        "platform_collected",
+                                                        "store_collected",
+                                                        "by_method",
+                                                        "discounts",
+                                                        "delivery_fees",
+                                                        "partially_refunded"
+                                                    ]
+                                                },
+                                                "checks": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "balanced": {
+                                                            "type": "boolean"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "balanced"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "store",
+                                                "period",
+                                                "accounts",
+                                                "summary",
+                                                "net",
+                                                "info",
+                                                "checks"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/owner/finance/statement/export": {
+            "get": {
+                "operationId": "statement.export",
+                "description": "The same statement as `format` = `xlsx` (sheets \"Akt\", \"Hamyon yozuvlari\", \"Qarz yozuvlari\") or `csv` (the same\ntables one after another, UTF-8 with a BOM). The row sheets list every ledger row behind the figures (local\ntime, line, type, amount, balances, order code, invoice number, payout request, note with card numbers masked).\nAmounts are text exactly as on the screen. Each export is recorded in the store's audit log\n(`finance.statement_exported`). 422 `too_many_rows`: more ledger rows in the period than a file may hold\n(csv: 200 000, xlsx: 100 000) — ask for a shorter one; 422 also for a period or `format` that is not valid.\n403 / 409 as for the statement.",
+                "summary": "Period statement as a file",
+                "tags": [
+                    "Owner: finance history"
+                ],
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "required": true,
+                        "description": "Davr boshi, YYYY-MM-DD (do'kon vaqti).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "required": true,
+                        "description": "Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "format",
+                        "in": "query",
+                        "required": true,
+                        "description": "Fayl turi.",
+                        "schema": {
+                            "$ref": "#/components/schemas/StatementFormat"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/octet-stream": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "required": true,
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "example": "attachment"
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "too_many_rows (data.reason), or a validation error (errors)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -185133,6 +186156,59 @@
                     "closed"
                 ],
                 "title": "ShiftStatus"
+            },
+            "StatementFormat": {
+                "type": "string",
+                "description": "T2: the file formats of the statement export.\n",
+                "enum": [
+                    "csv",
+                    "xlsx"
+                ],
+                "title": "StatementFormat"
+            },
+            "StatementLine": {
+                "type": "string",
+                "description": "T2 (docs/BILLING.md \"Davr akti\"): the lines of a store's money statement. Every ledger row falls in exactly one line; classify() is the only place that decides which (the SQL only groups rows by the features it reads). A line's amount is the signed sum of its rows in the ledger's own sign (wallet: + = wallet up; debt: + = debt up). OTHER is the net for whatever no writer produces (an unknown type, a type on the wrong account, a refund or a subscription row of amount 0): a statement with such a row refuses itself. PLATFORM_REFERRAL_BONUS never moves the store's money (the platform's own cost) and is shown to the RIZQIM team only.\n",
+                "enum": [
+                    "wallet_collected",
+                    "wallet_commission",
+                    "wallet_commission_returned",
+                    "wallet_refund_clawback",
+                    "wallet_payout_netting",
+                    "wallet_payouts",
+                    "wallet_adjustments",
+                    "debt_commission",
+                    "debt_referral_legacy",
+                    "debt_commission_returned",
+                    "debt_refund_clawback",
+                    "debt_collected_netting",
+                    "debt_payout_netting",
+                    "debt_store_topups",
+                    "debt_subscriptions",
+                    "debt_subscription_voids",
+                    "debt_adjustments",
+                    "platform_referral_bonus",
+                    "other"
+                ],
+                "title": "StatementLine"
+            },
+            "StatementSummaryRow": {
+                "type": "string",
+                "description": "T2: the summary rows of the statement (docs/ANALYTICS_PLAN.md 4.5), from the store's point of view: a positive amount is in the store's favour (its net position — wallet minus debt — goes up). Each row is the wallet lines it gathers minus the debt lines it gathers (signed ledger sums, no absolute values), so the rows add up to the change of the net position exactly. PAYOUT_NETTING is a transfer between the two accounts (the wallet goes down and the debt goes down by the same amount): it is shown as what the payout paid off the debt, and its effect on the net position is the difference of its two sides, 0 unless a payout's rows fall on both sides of the period's boundary.\n",
+                "enum": [
+                    "collected_by_platform",
+                    "commission",
+                    "commission_returned",
+                    "refund_clawback",
+                    "referral_legacy",
+                    "subscriptions",
+                    "subscription_voids",
+                    "store_topups",
+                    "payout_netting",
+                    "payouts",
+                    "adjustments"
+                ],
+                "title": "StatementSummaryRow"
             },
             "Store": {
                 "type": "object",

@@ -202,6 +202,69 @@ RIZQIM ovqatxona uchun yig'gan pul ovqatxonaga yetishidan oldin uning qarzini yo
 
 API va ekranlar: [API.md](API.md), "Moliya (P4-23)".
 
+### Davr akti (T2)
+
+Ovqatxona egasi (va RIZQIM moliyasi) bitta savolga javob oladi: **davr boshida qancha edi, nima uchun o'zgardi, davr
+oxirida qancha**. Akt faqat o'qiydi — ikki ledger'dan (`store_wallet_transactions` — hamyon, `store_transactions` — qarz)
+har so'rovda qayta hisoblanadi; yozuv, qoldiq yoki to'lov yo'liga tegmaydi, hech narsa saqlamaydi.
+
+- **Davr**: `from` kunining 00:00 idan `to` kunining oxirigacha, do'kon vaqtida. Yozuv davrga o'zining `created_at` i
+  bo'yicha kiradi (buyurtma kuni emas): shuning uchun ketma-ket davrlar bir-biriga ulanadi — birining yakuniy qoldig'i
+  keyingisining boshlang'ich qoldig'i, ikki davr qatorlari yig'indisi = birlashgan davr. `from` do'kon vaqtidagi
+  bugundan keyin bo'lolmaydi (422).
+- **Davr chegarasi — yozuv ID si** (review, L5): davr har yozuvni alohida sanasiga qarab emas, **ID bo'yicha kesiladi** —
+  davrga boshlanishidan oldin sanalgan oxirgi yozuvdan keyingi yozuvdan tortib, tugashidan oldin sanalgan oxirgi
+  yozuvgacha bo'lgan uzluksiz qism kiradi. Bir do'kon yozuvlari bitta qulf ostida ID tartibida yoziladi, shuning uchun
+  davr doim zanjirning uzilmagan bo'lagi; yarim tunda ikki server soati bir-ikki soniya farq qilsa, yozuv qo'shni kunga
+  o'tadi, lekin ikki kunning zanjiri hech qachon uzilmaydi. Yozuv o'z o'rnidan 5 daqiqa va undan ko'proq uzoq sanalgan
+  (yoki sanasi yo'q) bo'lsa akt uni indamay boshqa kunga qo'ymaydi — rad etadi (`chronology`).
+- **Ochiq davr**: `is_open` davrning oxirgi kuni tugaganidan keyin yana **10 daqiqa** rost turadi (23:59:59 da sanalgan
+  yozuv hali yozilayotgan bo'lishi mumkin).
+- **Qatorlar**: har ledger yozuvi aniq bitta qatorga tushadi (`StatementLine::classify` — yagona joy). Summa —
+  `balance_after − balance_before` (yozuvning `amount` i emas: platforma to'lagan do'st bonusi qoldiqni o'zgartirmaydi).
+  Komissiya buyurtmaning to'liq summasidan (`total_price`) olinadi — aktda shunday ko'rinadi.
+- **Aktda yo'q narsalar**: ledger'da yo'q pul uchun qator yo'q (naqd pulni ovqatxona o'zi olgan — u faqat "Ma'lumot
+  uchun" blokida). "Ma'lumot uchun" bloki yetkazilgan buyurtmalarni yetkazilgan kuni bo'yicha sanaydi va qoldiqlarga
+  qo'shilmaydi: buyurtma va uning ledger yozuvi turli davrga tushishi mumkin.
+- **Pul yechish**: "Restoranga o'tkazilgan pul" (`wallet_payouts`) va qarzga ushlangan qismi (`wallet_payout_netting` =
+  −`debt_payout_netting`; sof qoldiqqa ta'siri 0).
+- **Tekshiruvlar** (har so'rovda; bittasi buzilsa akt ko'rsatilmaydi): (1) boshlang'ich + qatorlar = yakuniy, har ikki
+  hisobda; (2) har yozuv bitta qatorda, noma'lum turdagi yozuv yo'q; (3) zanjir uzilmagan — har yozuvning
+  `balance_before` i oldingisining `balance_after` i, davr boshida ham; (4) `amount` = harakat (bonus yozuvidan tashqari);
+  (5) har pul yechishning hamyondagi ushlanmasi = qarzdagi kamayishi; (6) davrdan keyin yozuv bo'lmasa yakuniy qoldiq =
+  `stores` dagi jonli qoldiq; (7) xulosa qatorlari yig'indisi = sof qoldiq o'zgarishi; (8) `pre_ledger_balance` —
+  hisobning **eng birinchi** yozuvi noldan boshlanadi (ledger'dan eski qoldiqni hech narsa isbotlamaydi: birinchi
+  yozuvni o'z ichiga olgan yoki undan oldingi davr rad etiladi, keyingi davrlar ko'rsatiladi); (9) `chronology` — hech
+  bir yozuv o'z o'rnidan uzoq sanalmagan (yuqorida). Hammasi bitta SQL so'rovida — bitta lahzadagi holat.
+- **Tasniflash nimaga tayanadi**: "RIZQIM orqali kelgan puldan yopilgan qarz" (`debt_collected_netting`) — yozuvning
+  `order_id` si; buyurtma qatori o'chirilgan bo'lsa (tashqi kalit `ON DELETE SET NULL` — `order_id` bo'shaydi) yozuv
+  izohidagi `LedgerService::ORDER_PAYMENT_NOTE` ("… payment for order #…", yozuvchi doim yozadi) bo'yicha — o'chirilgan
+  buyurtma pulni "restoran o'zi to'lagan" ga ko'chirmaydi. Pul yechishning qarzga ushlangan qismi
+  (`wallet_payout_netting`) — `payout_requests.netted_amount` / `transferred_amount` bo'yicha; izoh
+  (`PayoutService::NETTED_NOTE`) faqat so'rov o'chirilgan, yakunlanmagan yoki ikki qismi teng bo'lganda hal qiladi. Ikki
+  izoh matni testda qotirilgan — ularni o'zgartirmang.
+- **Buzilgan akt**: egaga 409 `statement_unbalanced`, raqamsiz ("Akt vaqtincha tayyor emas"); RIZQIM jamoasiga Monitoring
+  ogohlantirishi `statement_unbalanced` (kritik), admin ekranida `diagnostics`. Buzilgan yozuvni o'z ichiga olgan davr
+  ega uchun **rad etilganicha qoladi**: Qo'lda tuzatish yangi yozuv qo'shadi, tarixdagi uzilgan zanjirni yoki noto'g'ri
+  summani tuzatmaydi (ledger yozuvlari o'zgartirilmaydi). Chora — tekshiruv (nima bo'lgan, pul joyidami), admin
+  `diagnostics` ni ko'radi; buzilgan yozuvdan keyingi davrlar ko'rsatilaveradi ([OPERATIONS.md](OPERATIONS.md),
+  35-bo'lim).
+- **Ochiq masalalar (T2 dan keyin)**:
+  - *"Tan olingan uzilish"* (acknowledged break): moliya tekshirib, izoh va ikki kishilik tasdiq bilan tarixdagi bitta
+    uzilishni tan olgach, o'sha davr yana ko'rsatiladigan (uzilish aktda alohida qator bilan) mexanizm. T2 da yo'q:
+    hozir bunday davr butunlay rad etiladi.
+  - `store_transactions.order_id` / `store_wallet_transactions.order_id` tashqi kaliti `ON DELETE SET NULL`; T5
+    to'lqinida `RESTRICT` ga o'tkaziladi (pul yozuvi bor buyurtma o'chirilmaydi). Ungacha tasniflash izohga tayanadi.
+- **Maqomi**: ma'lumot uchun; rasmiy solishtirma dalolatnoma emas (imzo va raqamlash yo'q). Ochiq davr (oxirgi kun hali
+  tugamagan yoki tugaganiga 10 daqiqa bo'lmagan) "yopilmagan" deb belgilanadi.
+- **Fayl chegaralari**: CSV — 200 000 yozuvgacha, XLSX — 100 000 yozuvgacha (undan ko'pi 422 `too_many_rows`); eksport
+  so'rovi 120 soniyagacha ishlaydi; yozuvlar 5 000 tadan ID bo'yicha o'qiladi.
+- **Kim ko'radi**: `finance.view` — ega va ega ruxsat bergan, filialga biriktirilmagan menejer (ledger'da filial yo'q);
+  admin — `finance.view`, fayl uchun yana `export`.
+- Indekslar: `store_transactions (store_id, created_at, id)` va `store_wallet_transactions (store_id, created_at, id)`.
+
+API: [API.md](API.md), "Davr akti (T2)".
+
 ### Eslatmalar va cheklov (dunning)
 
 `SendBillingRemindersJob` har kuni 10:05 (Toshkent), `App\Services\Finance\Billing\DunningService`:

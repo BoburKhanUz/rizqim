@@ -11,9 +11,9 @@ class Period2 {
   const Period2({
     required this.from,
     required this.to,
-    required this.days,
     required this.timezone,
-    required this.basis,
+    required this.isOpen,
+    required this.generatedAt,
   });
 
   factory Period2.fromJson(Map<String, Object?> json) =>
@@ -21,9 +21,11 @@ class Period2 {
 
   final String from;
   final String to;
-  final int days;
   final String timezone;
-  final String basis;
+  @JsonKey(name: 'is_open')
+  final bool isOpen;
+  @JsonKey(name: 'generated_at')
+  final String generatedAt;
 
   Map<String, Object?> toJson() => _$Period2ToJson(this);
 }

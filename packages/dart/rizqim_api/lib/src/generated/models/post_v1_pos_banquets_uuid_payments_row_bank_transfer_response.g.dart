@@ -12,7 +12,7 @@ _$PostV1PosBanquetsUuidPaymentsRowBankTransferResponseFromJson(
 ) => PostV1PosBanquetsUuidPaymentsRowBankTransferResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data251.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data252.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic>

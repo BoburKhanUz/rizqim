@@ -184,6 +184,7 @@ export const monitoring = defineSection({
     monitoring_kind_sms_failures: 'SMS yuborilmayapti',
     monitoring_kind_owner_reports: 'Kunlik hisobot yuborilmayapti',
     monitoring_kind_client_errors: "Ilova xatolari ko'paydi",
+    monitoring_kind_statement_unbalanced: 'Davr akti chiqmadi (ledger mos emas)',
     monitoring_alerts_listLabel: "Ogohlantirishlar ro'yxati",
     monitoring_sev_critical: 'Kritik',
     monitoring_sev_warning: 'Diqqat',

@@ -1960,3 +1960,54 @@ xatoni "Jim" qiling. Xabarlar soni keshda (Redis) daqiqalik hisoblagichlarda tur
 qaytaradi, hech narsa yozilmaydi. Kod orqaga qaytarilsa-yu migratsiya qaytarilmasa, `client_error_reports` ni hech narsa
 o'chirmaydi (`config/partitions.php` dagi yozuvi yo'qoladi): migratsiyalarni ham qaytaring
 (`2026_12_21_100120_create_client_error_reports_table.php`, so'ng `2026_12_21_100110_create_client_error_groups_table.php`).
+
+## 35. Davr akti va `statement_unbalanced` ogohlantirishi (T2)
+
+Davr akti ([BILLING.md](BILLING.md), "Davr akti") ovqatxonaning hamyon va qarz yozuvlarini har so'rovda tekshiradi. Yozuvlar
+o'zini isbotlamasa akt egaga **ko'rsatilmaydi** (409, raqamsiz), jamoaga esa:
+- serverda `Log::error` (do'kon, davr, buzilgan tekshiruvlar);
+- audit yozuvi `finance.statement_unbalanced` (bir do'konga soatiga ko'pi bilan bitta; ichida tekshiruv nomi va yozuv ID si,
+  summa yo'q);
+- Monitoring: Qoidalar → «Davr akti chiqmadi (ledger mos emas)» (`statement_unbalanced`, KRITIK): oxirgi 24 soatda (sozlanadi)
+  shunday yozuv bo'lsa, har do'konga bitta ogohlantirish. **O'zi yopilishi**: oynada yangi rad etish qolmaganda ogohlantirish
+  darrov yopilmaydi — avval do'kon ledger'i qayta tekshiriladi (butun tarix va rad etilgan davr; faqat o'qiydi, bir yurishda
+  ko'pi bilan 20 do'kon). Hali buzilgan bo'lsa ogohlantirish ochiq qoladi (`still_broken`, `refusals: 0`); ledger o'zini
+  isbotlagach yopiladi. Ya'ni aktni hech kim qayta ochmagani uchun kritik ogohlantirish yo'qolib qolmaydi.
+- Audit yozuvi yozilmay qolsa (xato), soatlik "jimlik" kaliti o'chiriladi — keyingi rad etish yana yoziladi.
+
+**Nima qilish kerak**
+1. `docker compose exec app php artisan finance:statement-check --store=<ID>` — do'konni aktning o'z tekshiruvlari bilan
+   o'tkazadi: (a) butun tarix bitta davr sifatida; (b) **har kalendar oy alohida**, do'kon vaqtida (`--months`, sukut bo'yicha
+   yoqilgan; `--months=0` — faqat butun tarix; oxirgi yozuvdan ko'pi bilan 120 oy orqaga) — butun tarix yashiradigan, lekin
+   ega oy so'raganda chiqadigan uzilishlar; (c) hech bir davr ko'rmaydigan narsalar: `balance_without_rows` (do'konda qoldiq
+   bor, ledger'da birorta yozuv yo'q — hamyon va qarz alohida), `pre_ledger_balance` (birinchi yozuv noldan boshlanmagan),
+   `null_created_at` (sanasiz yozuvlar), `created_at_backwards` (ID tartibida sanasi orqaga ketgan yozuvlar). Har topilma
+   do'kon ID si, hisob (`wallet`/`debt`), turi (`kind`), oy va yozuv ID si bilan chiqadi. **Faqat o'qiydi**: yozuv, qoldiq,
+   audit yoki ogohlantirish yozmaydi; ish vaqtida ham xavfsiz; do'konlar bittalab (200 tadan o'qib) tekshiriladi. `--store`
+   siz — hamma do'konlar (o'chirilganlari ham); `--json` — skriptlar uchun. Chiqish kodi: 0 — hammasi joyida, 1 — muammo bor.
+2. Boshqaruv markazi → Moliya → ovqatxona kartasi → akt: `diagnostics` da o'sha ma'lumot.
+3. Tekshiruv nomiga qarab: `chain` — yozuvning `balance_before` i oldingi yozuvning `balance_after` iga teng emas (yozuv qo'lda
+   o'zgartirilgan/o'chirilgan yoki ikki yozuv tartibi almashgan); `live_balance` — `stores` dagi qoldiq oxirgi yozuvnikiga teng
+   emas (qoldiq ledger'siz o'zgartirilgan); `partition` — akt tanimaydigan turdagi yozuv (yangi tur kodda qo'shilgan, aktga
+   qo'shilmagan — dasturchiga); `amount` — yozuv summasi qoldiq o'zgarishiga teng emas; `netting_mirror` — pul yechishda
+   hamyondan ushlangan summa qarzdan kamaygan summaga teng emas; `pre_ledger_balance` — hisobning birinchi yozuvi noldan
+   boshlanmagan (qoldiq ledger paydo bo'lishidan oldin qo'lda qo'yilgan); `chronology` — yozuv o'z o'rnidan 5 daqiqadan ko'p
+   uzoq sanalgan yoki sanasi yo'q; `balance`, `net` — arifmetika (dasturchiga).
+4. **Nima tuzaladi, nima tuzalmaydi.** `live_balance` (qoldiq oxirgi yozuvga teng emas) — Moliya → Qo'lda tuzatish bilan
+   (ikki kishilik tasdiq qoidalari bilan) yopiladi: tuzatish yozuvi qoldiqni emas, farqni kiritadi, shuning uchun avval
+   sababini toping. **Tarix ichidagi** uzilish (`chain`, `amount`, `pre_ledger_balance`, `chronology`, `partition`) Qo'lda
+   tuzatish bilan **tuzalmaydi**: tuzatish yangi yozuv qo'shadi, eski yozuvni o'zgartirmaydi — buzilgan yozuvni o'z ichiga
+   olgan davr ega uchun 409 bo'lib qolaveradi (undan keyingi davrlar ko'rsatiladi). Bu yerda ish — **tekshiruv**: yozuv qachon
+   va kim tomonidan o'zgartirilgan, pul haqiqatda joyidami; natijani egaga alohida tushuntiring. Davrni qayta ochadigan
+   "tan olingan uzilish" mexanizmi hali yo'q ([BILLING.md](BILLING.md), "Ochiq masalalar"). Ledger jadvallarini SQL bilan
+   tahrirlamang.
+
+**Soat farqi.** Davr yozuv ID si bo'yicha kesiladi ([BILLING.md](BILLING.md), "Davr chegarasi"), shuning uchun ikki server
+soati yarim tunda bir necha soniya farq qilsa ham hech bir kunning akti buzilmaydi (yozuv qo'shni kunga o'tadi xolos). Farq
+5 daqiqadan oshsa — `chronology`: serverlar soatini (NTP) tekshiring; `finance:statement-check` dagi `created_at_backwards`
+shunday yozuvlarni ID si bilan ko'rsatadi.
+
+**Ekranni yoqishdan oldin** (hamkor panelida akt sahifasi chiqishidan avval) production'da bir marta
+`php artisan finance:statement-check` ni ishga tushiring: eski yozuvlari o'zini isbotlamaydigan do'konlar ro'yxati chiqadi —
+ularni oldindan tuzating, aks holda egalari 409 ko'radi. Migratsiya `2026_12_22_100000` ikki indeksni `CONCURRENTLY` yaratadi
+(jadval qulflanmaydi).

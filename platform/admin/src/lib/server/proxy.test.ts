@@ -331,6 +331,29 @@ describe('admin proxy', () => {
       expect((await html.json()).data.reason).toBe('bad_gateway');
     });
 
+    it('a file the backend did not name is still a download: Content-Disposition defaults to attachment', async () => {
+      stubBackend(() => new Response('a,b\n', { status: 200, headers: { 'Content-Type': 'text/csv; charset=UTF-8' } }));
+      const csv = await forward(request('GET', 'v1/admin/finance/stores/12/statement/export?from=2026-11-01&to=2026-11-30&format=csv', { cookie: 'tok' }), ['v1', 'admin', 'finance', 'stores', '12', 'statement', 'export']);
+      expect(csv.status).toBe(200);
+      expect(csv.headers.get('Content-Disposition')).toBe('attachment');
+      // The backend's own header, when there is one, is passed on untouched
+      stubBackend(() => new Response('a,b\n', { status: 200, headers: { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename=rizqim_akt_12.csv' } }));
+      const named = await forward(request('GET', 'v1/admin/finance/stores/12/statement/export?from=2026-11-01&to=2026-11-30&format=csv', { cookie: 'tok' }), ['v1', 'admin', 'finance', 'stores', '12', 'statement', 'export']);
+      expect(named.headers.get('Content-Disposition')).toBe('attachment; filename=rizqim_akt_12.csv');
+    });
+
+    it("passes a store's statement export (CSV and Excel) on as a file", async () => {
+      stubBackend(() => new Response('a,b\n', { status: 200, headers: { 'Content-Type': 'text/csv; charset=UTF-8', 'Content-Disposition': 'attachment; filename=rizqim_akt_12.csv' } }));
+      const csv = await forward(request('GET', 'v1/admin/finance/stores/12/statement/export?from=2026-11-01&to=2026-11-30&format=csv', { cookie: 'tok' }), ['v1', 'admin', 'finance', 'stores', '12', 'statement', 'export']);
+      expect(csv.status).toBe(200);
+      expect(csv.headers.get('Content-Type')).toContain('text/csv');
+      expect(csv.headers.get('Content-Disposition')).toContain('rizqim_akt_12.csv');
+      // The statement itself stays JSON; a CSV from any other path never passes
+      stubBackend(() => new Response('a,b\n', { status: 200, headers: { 'Content-Type': 'text/csv' } }));
+      const other = await forward(request('GET', 'v1/admin/team', { cookie: 'tok' }), ['v1', 'admin', 'team']);
+      expect((await other.json()).data.reason).toBe('bad_gateway');
+    });
+
     it('passes the list exports (P4-31) on as files with their row count, and nothing else under /exports', async () => {
       const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
       stubBackend(() => new Response(new Uint8Array([80, 75, 3, 4]), { status: 200, headers: { 'Content-Type': xlsx, 'Content-Disposition': 'attachment; filename=rizqim-orders-20261028-1200.xlsx', 'X-Export-Rows': '1250', 'X-Export-Truncated': '1', 'X-Secret': 'no' } }));

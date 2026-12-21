@@ -26,7 +26,7 @@ Distributions2 _$Distributions2FromJson(Map<String, dynamic> json) =>
           : ClosedBy.fromJson(json['closed_by'] as Map<String, dynamic>),
       manualParticipants: json['manual_participants'] as bool,
       lines: (json['lines'] as List<dynamic>)
-          .map((e) => Lines5.fromJson(e as Map<String, dynamic>))
+          .map((e) => Lines7.fromJson(e as Map<String, dynamic>))
           .toList(),
     );
 

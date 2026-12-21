@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'metrics6.dart';
-import 'components9.dart';
+import 'metrics4.dart';
+import 'components7.dart';
 
 part 'lines13.g.dart';
 
@@ -43,8 +43,8 @@ class Lines13 {
   final String? role;
   @JsonKey(name: 'role_label')
   final String? roleLabel;
-  final Metrics6 metrics;
-  final List<Components9> components;
+  final Metrics4 metrics;
+  final List<Components7> components;
   final String gross;
   final String advances;
   @JsonKey(name: 'tips_paid')

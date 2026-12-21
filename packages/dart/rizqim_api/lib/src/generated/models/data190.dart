@@ -4,53 +4,41 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'last_run.dart';
+import 'period4.dart';
+import 'summary3.dart';
+import 'by_reason.dart';
+import 'by_actor.dart';
+import 'unpaid_expired.dart';
+import 'refunds.dart';
 
 part 'data190.g.dart';
 
 @JsonSerializable()
 class Data190 {
   const Data190({
-    required this.enabled,
-    required this.sendTime,
-    required this.recipients,
-    required this.branchIds,
-    required this.perBranch,
-    required this.timezone,
-    required this.nextDueAt,
-    required this.sendTimes,
-    required this.storeChatLinked,
-    required this.ownersWithTelegram,
-    required this.paused,
-    required this.lastError,
-    required this.lastRun,
+    required this.period,
+    required this.branchId,
+    required this.summary,
+    required this.byReason,
+    required this.byActor,
+    required this.unpaidExpired,
+    required this.refunds,
   });
 
   factory Data190.fromJson(Map<String, Object?> json) =>
       _$Data190FromJson(json);
 
-  final bool enabled;
-  @JsonKey(name: 'send_time')
-  final String sendTime;
-  final String recipients;
-  @JsonKey(name: 'branch_ids')
-  final List<int>? branchIds;
-  @JsonKey(name: 'per_branch')
-  final bool perBranch;
-  final String timezone;
-  @JsonKey(name: 'next_due_at')
-  final String? nextDueAt;
-  @JsonKey(name: 'send_times')
-  final List<String> sendTimes;
-  @JsonKey(name: 'store_chat_linked')
-  final bool storeChatLinked;
-  @JsonKey(name: 'owners_with_telegram')
-  final int ownersWithTelegram;
-  final String? paused;
-  @JsonKey(name: 'last_error')
-  final String? lastError;
-  @JsonKey(name: 'last_run')
-  final LastRun? lastRun;
+  final Period4 period;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  final Summary3 summary;
+  @JsonKey(name: 'by_reason')
+  final List<ByReason> byReason;
+  @JsonKey(name: 'by_actor')
+  final List<ByActor> byActor;
+  @JsonKey(name: 'unpaid_expired')
+  final UnpaidExpired unpaidExpired;
+  final Refunds refunds;
 
   Map<String, Object?> toJson() => _$Data190ToJson(this);
 }

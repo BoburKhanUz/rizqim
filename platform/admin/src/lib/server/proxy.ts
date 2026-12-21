@@ -29,8 +29,8 @@ const SMS_TEST_PATH = 'v1/admin/system/settings/sms-test';
 const SMS_TEST_TIMEOUT_MS = 60_000;
 // P4-23: the only answers passed on as a file (the monthly report's Excel, an adjustment's document), and their types
 // P4-31: the Excel exports of the lists (/exports/<list>); their X-Export-Rows / X-Export-Truncated headers are passed on too
-const DOWNLOAD_PATHS = /^v1\/admin\/(?:finance\/(?:reports\/(?:monthly|keshbek)\/export|adjustments\/\d{1,18}\/document)|exports\/[a-z-]{1,30}(?:\/[a-z-]{1,30})?|marketing\/(?:promos|categories)\/\d{1,18}\/image)$/;
-const DOWNLOAD_TYPES = /^(?:application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet|application\/pdf|image\/(?:jpeg|png|webp))(?:;|$)/i;
+const DOWNLOAD_PATHS = /^v1\/admin\/(?:finance\/(?:reports\/(?:monthly|keshbek)\/export|stores\/\d{1,18}\/statement\/export|adjustments\/\d{1,18}\/document)|exports\/[a-z-]{1,30}(?:\/[a-z-]{1,30})?|marketing\/(?:promos|categories)\/\d{1,18}\/image)$/;
+const DOWNLOAD_TYPES = /^(?:text\/csv|application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet|application\/pdf|image\/(?:jpeg|png|webp))(?:;|$)/i;
 // Cookie lifetime when the backend sends no expiry: the absolute session limit
 const FALLBACK_MAX_AGE_S = 12 * 60 * 60;
 
@@ -182,8 +182,8 @@ async function forwardCall(request: NextRequest, segments: string[]): Promise<Ne
   if (request.method === 'GET' && upstream.ok && DOWNLOAD_PATHS.test(path) && DOWNLOAD_TYPES.test(upstreamType)) {
     const file = new NextResponse(await upstream.arrayBuffer(), { status: 200 });
     file.headers.set('Content-Type', upstreamType);
-    const disposition = upstream.headers.get('content-disposition');
-    if (disposition) file.headers.set('Content-Disposition', disposition);
+    // A file is always a download: without the backend's own header the browser must still save it, never render it
+    file.headers.set('Content-Disposition', upstream.headers.get('content-disposition') || 'attachment');
     const exportRows = upstream.headers.get('x-export-rows');
     if (exportRows && /^\d{1,9}$/.test(exportRows)) file.headers.set('X-Export-Rows', exportRows);
     const exportTruncated = upstream.headers.get('x-export-truncated');

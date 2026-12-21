@@ -24,7 +24,7 @@ Receipt17 _$Receipt17FromJson(Map<String, dynamic> json) => Receipt17(
   branchId: (json['branch_id'] as num?)?.toInt(),
   originalReceiptUuid: json['original_receipt_uuid'] as String?,
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines45.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines47.fromJson(e as Map<String, dynamic>))
       .toList(),
   payments: (json['payments'] as List<dynamic>)
       .map((e) => Payments47.fromJson(e as Map<String, dynamic>))

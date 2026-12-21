@@ -4,50 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'summary3.dart';
-import 'orders.dart';
-import 'stations8.dart';
-import 'products7.dart';
-import 'hours2.dart';
-import 'expo.dart';
+import 'period5.dart';
+import 'hours.dart';
+import 'peak.dart';
+import 'totals4.dart';
 
 part 'data195.g.dart';
 
 @JsonSerializable()
 class Data195 {
   const Data195({
+    required this.period,
     required this.branchId,
-    required this.from,
-    required this.to,
-    required this.timezone,
-    required this.dayStartsAt,
-    required this.stationId,
-    required this.summary,
-    required this.orders,
-    required this.stations,
-    required this.products,
     required this.hours,
-    required this.expo,
+    required this.peak,
+    required this.totals,
   });
 
   factory Data195.fromJson(Map<String, Object?> json) =>
       _$Data195FromJson(json);
 
+  final Period5 period;
   @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String from;
-  final String to;
-  final String timezone;
-  @JsonKey(name: 'day_starts_at')
-  final String dayStartsAt;
-  @JsonKey(name: 'station_id')
-  final int? stationId;
-  final Summary3 summary;
-  final Orders orders;
-  final List<Stations8> stations;
-  final List<Products7> products;
-  final List<Hours2> hours;
-  final Expo? expo;
+  final int? branchId;
+  final List<Hours> hours;
+  final Peak? peak;
+  final Totals4 totals;
 
   Map<String, Object?> toJson() => _$Data195ToJson(this);
 }

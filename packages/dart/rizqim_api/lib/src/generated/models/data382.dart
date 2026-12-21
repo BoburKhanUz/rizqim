@@ -4,40 +4,56 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'items72.dart';
-import 'pickup_status.dart';
-import 'assembly2.dart';
-import 'pickup31.dart';
+import 'customer5.dart';
+import 'delivery8.dart';
+import 'courier5.dart';
+import 'items71.dart';
+import 'status_history.dart';
 
 part 'data382.g.dart';
 
 @JsonSerializable()
 class Data382 {
   const Data382({
-    required this.uuid,
+    required this.deliveryPrice,
     required this.shortCode,
     required this.status,
+    required this.statusLabel,
     required this.type,
     required this.channel,
+    required this.storeId,
     required this.branchId,
+    required this.branchName,
+    required this.paymentMethod,
+    required this.paymentStatus,
+    required this.subtotal,
+    required this.discount,
+    required this.uuid,
+    required this.serviceChargeAmount,
+    required this.placeFeeAmount,
+    required this.totalPrice,
+    required this.notes,
+    required this.guestsCount,
     required this.hallRef,
     required this.tableRef,
-    required this.tableLabel,
-    required this.guestsCount,
-    required this.notes,
+    required this.cancelReason,
+    required this.cancelNote,
+    required this.customer,
+    required this.delivery,
+    required this.refundReturned,
     required this.itemsTotal,
     required this.itemsReady,
     required this.items,
     required this.createdAt,
+    required this.updatedAt,
     required this.acceptedAt,
     required this.preparingAt,
     required this.readyAt,
-    required this.canceledAt,
+    required this.closedAt,
     required this.waitingSeconds,
-    required this.queueNumber,
-    required this.pickupStatus,
-    required this.assembly,
-    required this.pickup,
+    required this.statusHistory,
+    required this.refundBy,
+    required this.courier,
   });
 
   factory Data382.fromJson(Map<String, Object?> json) =>
@@ -47,42 +63,69 @@ class Data382 {
   @JsonKey(name: 'short_code')
   final String? shortCode;
   final String status;
+  @JsonKey(name: 'status_label')
+  final String statusLabel;
   final String type;
   final String channel;
+  @JsonKey(name: 'store_id')
+  final int storeId;
   @JsonKey(name: 'branch_id')
   final int? branchId;
+  @JsonKey(name: 'branch_name')
+  final String? branchName;
+  @JsonKey(name: 'payment_method')
+  final String paymentMethod;
+  @JsonKey(name: 'payment_status')
+  final String paymentStatus;
+  final String subtotal;
+  final String discount;
+  @JsonKey(name: 'delivery_price')
+  final String deliveryPrice;
+  @JsonKey(name: 'service_charge_amount')
+  final String serviceChargeAmount;
+  @JsonKey(name: 'place_fee_amount')
+  final String placeFeeAmount;
+  @JsonKey(name: 'total_price')
+  final String totalPrice;
+  final String? notes;
+  @JsonKey(name: 'guests_count')
+  final int? guestsCount;
   @JsonKey(name: 'hall_ref')
   final String? hallRef;
   @JsonKey(name: 'table_ref')
   final String? tableRef;
-  @JsonKey(name: 'table_label')
-  final String? tableLabel;
-  @JsonKey(name: 'guests_count')
-  final int? guestsCount;
-  final String? notes;
+  @JsonKey(name: 'cancel_reason')
+  final String? cancelReason;
+  @JsonKey(name: 'cancel_note')
+  final String? cancelNote;
+  final Customer5? customer;
+  final Delivery8? delivery;
+  final Courier5? courier;
   @JsonKey(name: 'items_total')
   final int itemsTotal;
   @JsonKey(name: 'items_ready')
   final int itemsReady;
-  final List<Items72> items;
+  final List<Items71> items;
   @JsonKey(name: 'created_at')
   final String? createdAt;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
   @JsonKey(name: 'accepted_at')
   final String? acceptedAt;
   @JsonKey(name: 'preparing_at')
   final String? preparingAt;
   @JsonKey(name: 'ready_at')
   final String? readyAt;
-  @JsonKey(name: 'canceled_at')
-  final String? canceledAt;
+  @JsonKey(name: 'closed_at')
+  final String? closedAt;
   @JsonKey(name: 'waiting_seconds')
   final int waitingSeconds;
-  @JsonKey(name: 'queue_number')
-  final int? queueNumber;
-  @JsonKey(name: 'pickup_status')
-  final PickupStatus? pickupStatus;
-  final Assembly2? assembly;
-  final Pickup31? pickup;
+  @JsonKey(name: 'status_history')
+  final List<StatusHistory> statusHistory;
+  @JsonKey(name: 'refund_by')
+  final String? refundBy;
+  @JsonKey(name: 'refund_returned')
+  final bool? refundReturned;
 
   Map<String, Object?> toJson() => _$Data382ToJson(this);
 }

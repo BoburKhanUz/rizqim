@@ -5,7 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'event8.dart';
-import 'summary11.dart';
+import 'summary12.dart';
 import 'rows14.dart';
 import 'entries9.dart';
 import 'cancellation6.dart';
@@ -26,7 +26,7 @@ class Schedule2 {
       _$Schedule2FromJson(json);
 
   final Event8 event;
-  final Summary11 summary;
+  final Summary12 summary;
   final List<Rows14> rows;
   final List<Entries9> entries;
   final Cancellation6? cancellation;

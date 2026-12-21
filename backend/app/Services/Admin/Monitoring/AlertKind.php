@@ -13,6 +13,7 @@ use App\Services\Admin\Monitoring\Checks\QueueBacklogCheck;
 use App\Services\Admin\Monitoring\Checks\SchedulerStaleCheck;
 use App\Services\Admin\Monitoring\Checks\SettlementFailuresCheck;
 use App\Services\Admin\Monitoring\Checks\SmsFailuresCheck;
+use App\Services\Admin\Monitoring\Checks\StatementUnbalancedCheck;
 use App\Services\Admin\Monitoring\Checks\DbConnectionsCheck;
 use App\Services\Admin\Monitoring\Checks\DbLongTransactionCheck;
 use App\Services\Admin\Monitoring\Checks\DbLockWaitsCheck;
@@ -66,6 +67,8 @@ enum AlertKind: string
     case OWNER_REPORTS = 'owner_reports';
     // Wave P step 6: the apps' own error reports (Monitoring → Ilova xatolari)
     case CLIENT_ERRORS = 'client_errors';
+    // T2: a store's money statement (Davr akti) refused itself: its ledger does not prove itself
+    case STATEMENT_UNBALANCED = 'statement_unbalanced';
 
     public function label(): string
     {
@@ -94,6 +97,7 @@ enum AlertKind: string
             self::SMS_FAILURES => 'SMS yuborilmayapti',
             self::OWNER_REPORTS => 'Kunlik hisobot yuborilmayapti',
             self::CLIENT_ERRORS => 'Ilova xatolari ko\'paydi',
+            self::STATEMENT_UNBALANCED => 'Davr akti chiqmadi (ledger mos emas)',
         };
     }
 
@@ -124,6 +128,7 @@ enum AlertKind: string
             self::SMS_FAILURES => 'SMS (kirish kodlari) yuborilmadi: SMS xizmati sozlanmagan, kalit rad etilgan, SMS o\'chiq (log) yoki gateway javob bermayapti.',
             self::OWNER_REPORTS => 'Egalarning kechki Telegram hisobotlari ketmayapti: yuborilmagan (failed/unknown) hisobotlar ko\'paydi yoki vaqti kelgan hisobot kechikmoqda.',
             self::CLIENT_ERRORS => 'Bitta ilovadan (hamkor paneli, boshqaruv markazi, Mini App yoki kassa ilovalari) qisqa vaqt ichida ko\'p xato xabari keldi yoki bir nechta yangi xato paydo bo\'ldi.',
+            self::STATEMENT_UNBALANCED => 'Ovqatxonaning davr akti (pul hisoboti) o\'zini isbotlamadi va ko\'rsatilmadi: hamyon yoki qarz yozuvlari zanjiri uzilgan, noma\'lum turdagi yozuv bor yoki qoldiq yozuvlarga mos emas.',
         };
     }
 
@@ -157,6 +162,7 @@ enum AlertKind: string
             self::OWNER_REPORTS => 'reports navbati ishchisi va scheduler ishlayotganini tekshiring (docker compose ps queue-reports scheduler); yiqilgan hisobotni egaga bot ulanganini tekshirib, panelda "Sinov" (sana bilan) orqali qayta yuboring.',
             self::CLIENT_ERRORS => 'Monitoring → Ilova xatolari bo\'limida shu ilovaning oxirgi xatolarini oching: qaysi versiyada va qaysi sahifada chiqayotganini ko\'ring. Yangi versiyadan keyin boshlangan bo\'lsa, versiyani qaytaring yoki tuzatish chiqaring; ma\'lum va zararsiz xatoni "Jim" qiling.',
             self::POS_SYNC_SIGNATURE => 'Qurilmalar bo\'limida kassani oching, ovqatxona egasi bilan bog\'lanib o\'sha kungi sotuv va smena pulini solishtiring; kassa qayta o\'rnatilgan bo\'lsa bu kutilgan holat.',
+            self::STATEMENT_UNBALANCED => 'Serverda php artisan finance:statement-check --store=<id> ni ishga tushiring: u qaysi yozuv (id) va qaysi tekshiruv buzilganini aytadi; Moliya → ovqatxona kartasidagi aktda ham tafsilot bor. Pulni faqat Qo\'lda tuzatish orqali to\'g\'rilang.',
         };
     }
 
@@ -167,7 +173,7 @@ enum AlertKind: string
     {
         return match ($this) {
             self::FAILED_JOBS_SPIKE, self::QUEUE_BACKLOG, self::POS_DEVICE_OFFLINE => 'warning',
-            self::FISCAL_FAILURES, self::SETTLEMENT_FAILURES, self::BACKUP_STALE, self::SCHEDULER_STALE => 'critical',
+            self::FISCAL_FAILURES, self::SETTLEMENT_FAILURES, self::BACKUP_STALE, self::SCHEDULER_STALE, self::STATEMENT_UNBALANCED => 'critical',
             self::DB_LONG_TRANSACTION, self::DB_LOCK_WAITS, self::REALTIME_DOWN, self::TABLE_BLOAT, self::POS_SYNC_SIGNATURE, self::OWNER_REPORTS, self::CLIENT_ERRORS => 'warning',
             // Its `delivery` findings warn, `config` and `disabled` (no code reaches anyone) are critical
             self::SMS_FAILURES => 'critical',
@@ -207,6 +213,7 @@ enum AlertKind: string
             self::SMS_FAILURES => ['threshold' => 3, 'threshold_secondary' => null, 'window_minutes' => 15],
             self::OWNER_REPORTS => ['threshold' => 3, 'threshold_secondary' => 15, 'window_minutes' => 60],
             self::CLIENT_ERRORS => ['threshold' => 20, 'threshold_secondary' => 5, 'window_minutes' => 15],
+            self::STATEMENT_UNBALANCED => ['threshold' => 1, 'threshold_secondary' => null, 'window_minutes' => 1440],
         };
     }
 
@@ -339,6 +346,11 @@ enum AlertKind: string
                 'threshold_secondary' => ['label' => 'Bitta ilovadagi yangi xatolar soni', 'unit' => 'ta', 'min' => 1, 'max' => 1000],
                 'window' => ['label' => 'Oxirgi qancha vaqt ichida', 'unit' => 'daqiqa', 'min' => 1, 'max' => 1440],
             ],
+            self::STATEMENT_UNBALANCED => [
+                'threshold' => ['label' => 'Bitta ovqatxonada chiqmagan aktlar soni (soatiga ko\'pi bilan bitta yoziladi)', 'unit' => 'ta', 'min' => 1, 'max' => 1000],
+                'threshold_secondary' => null,
+                'window' => ['label' => 'Oxirgi qancha vaqt ichida', 'unit' => 'daqiqa', 'min' => 60, 'max' => 10080],
+            ],
         };
     }
 
@@ -372,6 +384,7 @@ enum AlertKind: string
             self::SMS_FAILURES => SmsFailuresCheck::class,
             self::OWNER_REPORTS => OwnerReportsCheck::class,
             self::CLIENT_ERRORS => ClientErrorsCheck::class,
+            self::STATEMENT_UNBALANCED => StatementUnbalancedCheck::class,
         };
     }
 

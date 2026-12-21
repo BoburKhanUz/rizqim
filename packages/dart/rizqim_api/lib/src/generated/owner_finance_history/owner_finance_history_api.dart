@@ -2,13 +2,18 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, unused_import, invalid_annotation_target, unnecessary_import
 
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
 import '../models/get_v1_owner_finance_ledger_response.dart';
+import '../models/get_v1_owner_finance_statement_response.dart';
 import '../models/get_v1_owner_finance_wallet_response.dart';
 import '../models/get_v1_owner_payments_response.dart';
 import '../models/get_v1_owner_payouts_response.dart';
+import '../models/statement_format.dart';
 import '../models/status4.dart';
 
 part 'owner_finance_history_api.g.dart';
@@ -41,6 +46,57 @@ abstract class OwnerFinanceHistoryApi {
     @Query('to') String? to,
     @Query('per_page') int? perPage,
     @Query('page') int? page,
+  });
+
+  /// Period statement (Davr akti).
+  ///
+  /// `from`/`to`: the first and the last day (YYYY-MM-DD) in the store's timezone, both included, at most 366 days.
+  /// `accounts.wallet` (what RIZQIM holds for the store: a positive amount raises it) and `accounts.debt` (what the.
+  /// store owes RIZQIM: a positive amount raises it): `opening` + every line's `amount` = `closing`, to the tiyin;.
+  /// `lines` always lists every line, zeros included; `rows_count` is the ledger rows behind them. `summary`: the.
+  /// same movements by meaning (`amount` as the business reads it, `net_effect` on wallet − debt; a payout's.
+  /// netting moves both balances and has `net_effect` 0); the `net_effect` values add up to `net.change`. `net` =.
+  /// wallet − debt. `info` is for reading only (delivered orders of the period by the day they were delivered; not.
+  /// part of the balances: an order and its ledger rows can fall in different periods). `period.is_open`: the last.
+  /// day has not ended yet, the closing balance is the balance now. Amounts are decimal strings, exactly as the.
+  /// ledger holds them. Informational: not a signed reconciliation act.
+  ///
+  /// 403 `store_wide_report`: the caller is bound to one branch (checked before the period is read). 409.
+  /// `statement_unbalanced`: the ledger does not prove itself for this period; no figures are returned and the.
+  /// RIZQIM team is alerted. 422: the period is not valid (two YYYY-MM-DD days, `to` not before `from`, at most 366.
+  /// days, `from` not after today in the store's timezone). `period.is_open` stays true for ten minutes after the.
+  /// last day ended. At most 30 requests a minute per user.
+  ///
+  /// [from] - Davr boshi, YYYY-MM-DD (do'kon vaqti).
+  ///
+  /// [to] - Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi.
+  @GET('/v1/owner/finance/statement')
+  Future<GetV1OwnerFinanceStatementResponse> statementShow({
+    @Query('from') required String from,
+    @Query('to') required String to,
+  });
+
+  /// Period statement as a file.
+  ///
+  /// The same statement as `format` = `xlsx` (sheets "Akt", "Hamyon yozuvlari", "Qarz yozuvlari") or `csv` (the same.
+  /// tables one after another, UTF-8 with a BOM). The row sheets list every ledger row behind the figures (local.
+  /// time, line, type, amount, balances, order code, invoice number, payout request, note with card numbers masked).
+  /// Amounts are text exactly as on the screen. Each export is recorded in the store's audit log.
+  /// (`finance.statement_exported`). 422 `too_many_rows`: more ledger rows in the period than a file may hold.
+  /// (csv: 200 000, xlsx: 100 000) — ask for a shorter one; 422 also for a period or `format` that is not valid.
+  /// 403 / 409 as for the statement.
+  ///
+  /// [from] - Davr boshi, YYYY-MM-DD (do'kon vaqti).
+  ///
+  /// [to] - Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi.
+  ///
+  /// [format] - Fayl turi.
+  @GET('/v1/owner/finance/statement/export')
+  @DioResponseType(ResponseType.stream)
+  Stream<String> statementExport({
+    @Query('from') required String from,
+    @Query('to') required String to,
+    @Query('format') required StatementFormat format,
   });
 
   /// Wallet.

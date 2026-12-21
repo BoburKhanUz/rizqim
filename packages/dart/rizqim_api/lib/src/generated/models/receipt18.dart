@@ -7,7 +7,7 @@ import 'package:json_annotation/json_annotation.dart';
 import 'type6.dart';
 import 'status5.dart';
 import 'payment_form.dart';
-import 'lines46.dart';
+import 'lines48.dart';
 import 'payments48.dart';
 
 part 'receipt18.g.dart';
@@ -65,7 +65,7 @@ class Receipt18 {
   final int? branchId;
   @JsonKey(name: 'original_receipt_uuid')
   final String? originalReceiptUuid;
-  final List<Lines46> lines;
+  final List<Lines48> lines;
   final List<Payments48> payments;
 
   Map<String, Object?> toJson() => _$Receipt18ToJson(this);

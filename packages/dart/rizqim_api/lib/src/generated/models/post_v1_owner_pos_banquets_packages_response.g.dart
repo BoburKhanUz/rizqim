@@ -11,7 +11,7 @@ _$PostV1OwnerPosBanquetsPackagesResponseFromJson(Map<String, dynamic> json) =>
     PostV1OwnerPosBanquetsPackagesResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data145.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data146.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PostV1OwnerPosBanquetsPackagesResponseToJson(

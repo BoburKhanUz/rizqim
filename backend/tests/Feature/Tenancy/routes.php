@@ -624,6 +624,9 @@ $owner = [
     'POST api/v1/owner/employees/{id}/transfer' => ['params' => $id('cook'), 'body' => fn (array $s) => ['branch_id' => $s['branch']->id], 'ok' => $o(200, 403, 403)],
     'GET api/v1/owner/finance' => ['ok' => $o(200, 403, 403)],
     'GET api/v1/owner/finance/ledger' => ['ok' => $o(200, 403, 403)],
+    // T2: the period statement; no id in the request, the store is the caller's own
+    'GET api/v1/owner/finance/statement' => ['body' => fn (array $s) => ['from' => '2026-06-01', 'to' => '2026-06-30'], 'ok' => $o(200, 403, 403)],
+    'GET api/v1/owner/finance/statement/export' => ['body' => fn (array $s) => ['from' => '2026-06-01', 'to' => '2026-06-30', 'format' => 'csv'], 'ok' => $o(200, 403, 403)],
     'POST api/v1/owner/finance/top-up' => ['body' => fn (array $s) => ['amount' => 100000, 'provider' => 'click'], 'ok' => $o(200, 403, 403)],
     'GET api/v1/owner/finance/wallet' => ['ok' => $o(200, 403, 403)],
     'GET api/v1/owner/fiscal/bank-reports' => ['body' => $period, 'filter' => true, 'ok' => $o(200, 200, 403)],

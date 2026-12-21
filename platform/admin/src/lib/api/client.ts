@@ -17,6 +17,8 @@ export class ApiError extends Error {
     readonly retryAfter: number | null = null,
     // `data.pending_ops` of a 409 `pending_ops` (a till with unsent offline operations)
     readonly pendingOps: number | null = null,
+    // The refusal's whole `data` object (a 409 `statement_unbalanced` carries `diagnostics[]` here)
+    readonly data: Record<string, unknown> = {},
   ) {
     super(message);
     this.name = 'ApiError';
@@ -50,7 +52,7 @@ export function errorFrom(status: number, body: unknown, retryAfter: string | nu
   // The lockout says how long in the header and in data.retry_after
   const seconds = retryAfter ? Number(retryAfter) : typeof data.retry_after === 'number' ? data.retry_after : NaN;
   const pendingOps = typeof data.pending_ops === 'number' ? data.pending_ops : null;
-  return new ApiError(message, status, code, toFields(record.errors ?? data.errors), Number.isFinite(seconds) ? seconds : null, pendingOps);
+  return new ApiError(message, status, code, toFields(record.errors ?? data.errors), Number.isFinite(seconds) ? seconds : null, pendingOps, data);
 }
 
 // --- Last call and "session over" signals --------------------------------------------------------------------------------

@@ -10,7 +10,7 @@ Tips13 _$Tips13FromJson(Map<String, dynamic> json) => Tips13(
   count: (json['count'] as num).toInt(),
   amount: json['amount'] as String,
   byMethod: (json['by_method'] as List<dynamic>)
-      .map((e) => ByMethod8.fromJson(e as Map<String, dynamic>))
+      .map((e) => ByMethod9.fromJson(e as Map<String, dynamic>))
       .toList(),
   personal: json['personal'] as String,
   pool: json['pool'] as String,

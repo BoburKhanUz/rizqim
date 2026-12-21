@@ -739,6 +739,44 @@ PIN sessiyasidan emas (`not-staff-session`); filialga biriktirilgan menejer doim
   payload'siz). Filialga biriktirilgan xodim — faqat o'z filiali. P3-14: har qatorda `fiscal` (fiskal chek holati) va
   `?fiscal_status=` filtri — "Onlayn to'lov fiskal cheki (P3-14)" bo'limiga qarang.
 
+**Davr akti (T2)** — ovqatxonaning ikki qoldig'i (hamyon — RIZQIM ovqatxonaga beradigan pul; qarz — ovqatxona RIZQIM'ga
+beradigan pul) davr boshida qancha edi, davrda nima sababdan qancha o'zgardi, davr oxirida qancha. Faqat o'qiydi: har
+so'rovda ikki ledger'dan hisoblanadi, hech narsa saqlanmaydi va keshlanmaydi. To'liq tavsif: [BILLING.md](BILLING.md),
+"Davr akti".
+- `GET /owner/finance/statement?from=YYYY-MM-DD&to=YYYY-MM-DD` — `finance.view` (ega; ega ruxsat bergan menejer), terminal
+  PIN sessiyasidan emas. `from`/`to` do'kon vaqtida, ikkalasi ham kiradi, ko'pi bilan 366 kun (aks holda 422). Javob:
+  `store {id, name, legal_name, tax_number}`, `period {from, to, timezone, is_open, generated_at}`,
+  `accounts.wallet` / `accounts.debt` = `{opening, closing, movement, rows_count, lines[{key, label, amount, count}]}`
+  (`lines` da hamma qator doim bor, nol bo'lsa ham; `opening` + qatorlar yig'indisi = `closing`, tiyinigacha),
+  `summary[{key, label, amount, net_effect}]` (o'sha harakatlar ma'nosi bo'yicha; `net_effect` larning yig'indisi =
+  `net.change`; `payout_netting` ikkala qoldiqni teng kamaytiradi — `net_effect` 0), `net {opening, closing, change}`
+  (hamyon − qarz), `info` (ma'lumot uchun: davrda yetkazilgan buyurtmalar — `delivered_count, revenue,
+  platform_collected, store_collected, by_method[{method, collected_by, count, amount}], discounts, delivery_fees,
+  partially_refunded`; qoldiq hisobiga kirmaydi), `checks {balanced: true}`. Summalar — ikki xonali o'nlik satr.
+  `period.is_open` — oxirgi kun hali tugamagan yoki tugaganiga 10 daqiqa bo'lmagan ("yopilmagan"), yakuniy qoldiq —
+  hozirgi qoldiq. 422 — `from`/`to` satr emas yoki noto'g'ri, `to` < `from`, 366 kundan ko'p, yoki `from` do'kon
+  vaqtidagi bugundan keyin. `format` bu yerda o'qilmaydi. Cheklov: foydalanuvchiga daqiqasiga 30 so'rov
+  (`throttle:statement-view`).
+- Hamyon qatorlari (`key`): `wallet_collected, wallet_commission, wallet_commission_returned, wallet_refund_clawback,
+  wallet_payout_netting, wallet_payouts, wallet_adjustments`. Qarz qatorlari: `debt_commission, debt_referral_legacy,
+  debt_commission_returned, debt_refund_clawback, debt_collected_netting, debt_payout_netting, debt_store_topups,
+  debt_subscriptions, debt_subscription_voids, debt_adjustments`. Musbat summa o'z qoldig'ini oshiradi. Platforma
+  to'lagan do'st taklifi bonusi (`referral_bonus`) ovqatxona puli emas — aktda yo'q.
+- 403 `store_wide_report` — filialga biriktirilgan xodim (ledger'da filial yo'q, akt butun ovqatxona bo'yicha);
+  parametrlar tekshirilishidan **oldin** qaytadi (bunday xodim doim 403 oladi, 422 emas).
+  409 `statement_unbalanced` — yozuvlar o'zini isbotlamadi: **hech qanday summa qaytmaydi**, RIZQIM jamoasiga
+  ogohlantirish ketadi (Monitoring `statement_unbalanced`). Ekranda: "Akt vaqtincha tayyor emas".
+- `GET /owner/finance/statement/export?from&to&format=csv|xlsx` (`throttle:report-csv`) — o'sha akt fayl ko'rinishida:
+  XLSX — "Akt", "Hamyon yozuvlari", "Qarz yozuvlari" varaqlari; CSV — o'sha jadvallar ketma-ket (UTF-8, BOM). Yozuvlar
+  varaqlarida: ID, mahalliy vaqt, qator, tur, summa, oldingi/keyingi qoldiq, buyurtma kodi, hisob-faktura raqami, pul
+  yechish so'rovi, izoh (karta raqamlari niqoblangan). Summalar — matn, ekrandagi bilan belgima-belgi bir xil (fayl
+  ularni son sifatida yig'maydi). 422 `too_many_rows` — davrda fayl sig'diradiganidan ko'p yozuv: **CSV — 200 000,
+  XLSX — 100 000**. 403 / 409 / 422 — akt bilan bir xil; `format` (`StatementFormat`: `csv` | `xlsx`) faqat shu yerda
+  tekshiriladi. So'rov 120 soniyagacha ishlashi mumkin; xato bo'lsa vaqtinchalik fayl o'chiriladi va audit yozuvisiz fayl
+  chiqmaydi. Har eksport do'kon audit jurnaliga
+  yoziladi: `finance.statement_exported` (`from, to, format, rows`). Fayl oxirida: "Ma'lumot uchun; rasmiy solishtirma
+  dalolatnoma emas."
+
 **Xodimlar** (`staff.view`, terminal PIN sessiyasidan emas). Kim kimni boshqaradi — panelning xodimlar ekrani bilan bir
 xil (`StaffAccountService`): ega — hamma xodimni, menejer — o'z filialidagi o'zidan past rollarni.
 - `GET /owner/staff` — `login_phone_enabled`, `login_phone_proof` (P2-30: `sms` — xodimning o'zi kod bilan tasdiqlagan,
@@ -4383,6 +4421,18 @@ hisob-faktura yozuvida `subscription_invoice_id` va izohda raqami, komissiya qis
 - `GET /admin/finance/stores/{id}/ledger?ledger=debt|wallet&cursor=` — do'kon ledger'i (eng yangisi birinchi), har yozuvda
   `order`, `subscription_invoice` (nima yopilgan yoki qayta ochilgan), `payout_request_id`; izohdagi karta raqamlari niqoblangan.
   Platforma to'lagan `referral_bonus` yozuvlari bu yerda yo'q (ular oylik hisobotda — platforma xarajati).
+- `GET /admin/finance/stores/{id}/statement?from&to` (T2, `finance.view`) — ovqatxonaning **davr akti**: ovqatxona
+  `GET /owner/finance/statement` da ko'radigan o'sha raqamlar (bitta servis), qo'shimcha `store.status`,
+  `platform.referral_bonus {amount, count}` (davrda shu ovqatxona buyurtmalari uchun platforma to'lagan bonuslar —
+  platforma xarajati) va `rows_count` da shu yozuvlar ham. O'chirilgan ovqatxona ham o'qiladi; 404 `not_found`.
+  409 `statement_unbalanced` — `data.diagnostics[{invariant, account, row_id, detail}]`: qaysi tekshiruv
+  (`balance, partition, chain, amount, netting_mirror, live_balance, pre_ledger_balance, chronology, net`) qaysi
+  yozuvda buzilgan (summasiz). 422 — davr noto'g'ri (ega endpoint'i bilan bir xil qoidalar).
+- `GET /admin/finance/stores/{id}/statement/export?from&to&format=csv|xlsx` — `finance.view` + `export` (yo'q bo'lsa
+  403); yozuvlar varaqlarida "Kim bajardi" ustuni ham. 404 `not_found`, 409 `statement_unbalanced` (`diagnostics`
+  bilan), 422 `too_many_rows` (CSV — 200 000, XLSX — 100 000) yoki noto'g'ri davr/`format`. Audit:
+  `admin.finance.statement_exported` (`store_id, from, to, format, rows`) — yozuvning subyekti va `store_id` si shu
+  ovqatxona, ya'ni audit jurnalining `store_id` filtri uni topadi. Marshrut nomi: `admin.finance.stores.statement_export`.
 - `GET /admin/finance/summary` — tablar va "Bugun" uchun sonlar.
 
 ### Qo'lda tuzatish

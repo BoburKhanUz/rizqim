@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period12.dart';
+import 'period13.dart';
 import 'sales10.dart';
 import 'by_tender7.dart';
 import 'cards5.dart';
@@ -59,7 +59,7 @@ class Report3 {
   final String shiftUuid;
   @JsonKey(name: 'generated_at')
   final String generatedAt;
-  final Period12 period;
+  final Period13 period;
   final Sales10 sales;
   @JsonKey(name: 'by_tender')
   final List<ByTender7> byTender;
