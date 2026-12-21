@@ -304,7 +304,8 @@ class OrderLifecycleTelegramTest extends TestCase
         $this->press($this->button($order, 'prepare'), '5006')->assertJsonPath('status', 'forbidden');
 
         // A branch without an eligible manager falls back to the owner, not to other branches' managers
-        $storeWideManager->delete();
+        // (gone as staff leave now: the users row stays while the audit journal names it)
+        $storeWideManager->retireFromStore();
         $this->manager->update(['telegram_id' => null]);
         Http::fake();
         $service->sendOrderCreated($this->makeOrder(OrderStatus::NEW));

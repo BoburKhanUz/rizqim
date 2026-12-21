@@ -22,6 +22,7 @@ use Tests\TestCase;
  */
 class PaymentMerchantScopeMigrationTest extends TestCase
 {
+    use \Tests\Support\PurgesStores;
     private const SCOPE = 'migrations/2026_12_09_100100_scope_payment_transaction_ids_by_merchant_account.php';
     private const DIGEST = 'migrations/2026_12_09_100000_add_payme_key_digest_to_stores_table.php';
 
@@ -48,10 +49,8 @@ class PaymentMerchantScopeMigrationTest extends TestCase
         DB::table('payments')->where('store_id', $this->store->id)->delete();
         (require database_path(self::SCOPE))->up();
         StoreTopupRequest::where('store_id', $this->store->id)->delete();
-        Order::withTrashed()->where('store_id', $this->store->id)->forceDelete();
-        $this->own?->forceDelete();
-        $this->store->forceDelete();
-        $this->customer->forceDelete();
+        // Wave T5: orders and the store's other journals do not go with the store, they are removed first
+        $this->purgeStores([$this->store->id, $this->own?->id], [$this->customer->id]);
 
         parent::tearDown();
     }

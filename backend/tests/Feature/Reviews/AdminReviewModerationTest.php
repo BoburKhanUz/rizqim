@@ -200,6 +200,8 @@ class AdminReviewModerationTest extends TestCase
         $this->assertSame([$good->id], array_column($this->adminJson('GET', "/stores/{$this->store->id}/reviews?hidden=0", $token)->json('data.data'), 'id'));
 
         // A review whose author is gone
+        // (their orders first: an order does not go with its customer, wave T5)
+        \Illuminate\Support\Facades\DB::table('orders')->where('user_id', $this->author->id)->delete();
         \Illuminate\Support\Facades\DB::table('users')->where('id', $this->author->id)->delete();
         $this->assertNull($this->adminJson('GET', "/stores/{$this->store->id}/reviews", $token)->assertOk()->json('data.data.0.author'));
 

@@ -2,13 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Models\AuditLog;
 use App\Models\Category;
 use App\Models\IdempotencyKey;
 use App\Models\MenuBatch;
 use App\Models\NotificationLog;
 use App\Models\Order;
-use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +20,7 @@ use Tests\TestCase;
  */
 class MenuConcurrencyTest extends TestCase
 {
+    use \Tests\Support\PurgesStores;
     use OrderLifecycleFixtures;
     use MenuFixtures;
     use AuditLogCleanup;
@@ -53,12 +52,9 @@ class MenuConcurrencyTest extends TestCase
             $orderIds = Order::withTrashed()->where('store_id', $this->store->id)->pluck('id')->all();
 
             NotificationLog::whereIn('order_id', $orderIds)->orWhereIn('user_id', $userIds)->delete();
-            $this->withoutAuditLogGuard(fn () => AuditLog::where('store_id', $this->store->id)->orWhereIn('user_id', $userIds)->delete());
             IdempotencyKey::where('actor_type', 'user')->whereIn('actor_id', $userIds)->delete();
-            Order::withTrashed()->whereIn('id', $orderIds)->forceDelete();
             $categoryId = $this->product->category_id;
-            $this->store->forceDelete();
-            User::whereIn('id', $userIds)->forceDelete();
+            $this->purgeStores([$this->store->id], $userIds);
             Category::whereKey($categoryId)->forceDelete();
         }
 

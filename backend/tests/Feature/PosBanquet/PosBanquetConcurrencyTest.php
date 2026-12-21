@@ -2,13 +2,10 @@
 
 namespace Tests\Feature\PosBanquet;
 
-use App\Models\AuditLog;
 use App\Models\BanquetEvent;
 use App\Models\Booking;
 use App\Models\Category;
 use App\Models\IdempotencyKey;
-use App\Models\Order;
-use App\Models\Store;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -20,6 +17,7 @@ use Tests\TestCase;
  */
 class PosBanquetConcurrencyTest extends TestCase
 {
+    use \Tests\Support\PurgesStores;
     use PosBanquetFixtures;
     use \Tests\Feature\AuditLogCleanup;
 
@@ -45,18 +43,18 @@ class PosBanquetConcurrencyTest extends TestCase
             $storeIds = [$this->store->id, $this->foreignStore->id];
             $userIds = User::whereIn('store_id', $storeIds)->pluck('id')->push($this->customer->id)->all();
 
-            $this->withoutAuditLogGuard(fn () => AuditLog::whereIn('store_id', $storeIds)->orWhereIn('user_id', $userIds)->delete());
             IdempotencyKey::where('actor_type', 'user')->whereIn('actor_id', $userIds)->delete();
+            // The journals first (banquet payments and their entries, orders, audit lines): none of them goes with
+            // its event, booking or store
+            $this->purgeStoreJournals($storeIds, $userIds);
             BanquetEvent::whereIn('store_id', $storeIds)->delete();
             DB::table('banquet_settings')->whereIn('store_id', $storeIds)->delete();
             DB::table('banquet_extras')->whereIn('store_id', $storeIds)->delete();
             DB::table('banquet_packages')->whereIn('store_id', $storeIds)->delete();
             DB::table('banquet_hall_rates')->whereIn('store_id', $storeIds)->delete();
             Booking::whereIn('store_id', $storeIds)->delete();
-            Order::withTrashed()->whereIn('store_id', $storeIds)->forceDelete();
             $categoryId = $this->product->category_id;
-            Store::withTrashed()->whereIn('id', $storeIds)->forceDelete();
-            User::whereIn('id', $userIds)->forceDelete();
+            $this->purgeStores($storeIds, $userIds);
             Category::whereKey($categoryId)->forceDelete();
         }
 

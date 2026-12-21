@@ -93,7 +93,7 @@ class PartitionsEnsureTest extends TestCase
         $this->assertCount(count($before) - 1, app(PartitionManager::class)->partitions('notification_logs'));
     }
 
-    public function test_audit_partitions_stay_append_only_and_a_user_delete_still_sets_null(): void
+    public function test_audit_partitions_stay_append_only_and_keep_the_user_they_name(): void
     {
         $user = User::factory()->create();
         $entry = AuditLog::create(['action' => 'partitions.append_only', 'user_id' => $user->id]);
@@ -111,8 +111,14 @@ class PartitionsEnsureTest extends TestCase
             $this->assertStringContainsString('append-only', $e->getMessage());
         }
 
-        DB::table('users')->where('id', $user->id)->delete();
-        $this->assertNull(DB::table('audit_logs')->where('id', $entry->id)->value('user_id'));
+        // Wave T5: the key of every partition is ON DELETE NO ACTION (it used to clear the link): the user stays
+        try {
+            DB::transaction(fn () => DB::table('users')->where('id', $user->id)->delete());
+            $this->fail('a user named by an audit entry must not be deleted');
+        } catch (QueryException $e) {
+            $this->assertSame('23503', $e->getCode());
+        }
+        $this->assertSame($user->id, (int) DB::table('audit_logs')->where('id', $entry->id)->value('user_id'));
         $this->assertSame('partitions.append_only', DB::table('audit_logs')->where('id', $entry->id)->value('action'));
     }
 

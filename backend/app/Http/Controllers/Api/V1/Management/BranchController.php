@@ -155,7 +155,11 @@ class BranchController extends ManagementController
             return $this->error($refusal, ['reason' => 'branch_in_use'] + $branches->references($branch), 422);
         }
 
-        $branches->delete($branch);
+        // T5: a row written for the branch between the check and the delete; the database refused (BranchService::delete)
+        $refusal = $branches->delete($branch);
+        if ($refusal !== null) {
+            return $this->error($refusal, ['reason' => 'branch_in_use'] + $branches->references($branch), 422);
+        }
 
         return $this->success(null, "Filial o'chirildi.");
     }

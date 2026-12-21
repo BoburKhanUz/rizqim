@@ -463,6 +463,12 @@ restoran mavjudligi jurnali (`store_availability_events`, `stores:availability-r
 sahifasi, boshqaruv markazida "Kampaniyalar". Hammasi `ANALYTICS_ENABLED=0` ostida o'chiq. Deploydan keyin bir marta
 `php artisan stores:availability-reconcile` ishga tushiriladi.
 
+**T4 bajarildi (21.12.2026, PR #76):** 13–18-qadamlar — mijozlar va kogortalar yig'indilari (restoran va platforma),
+egasi uchun "Mijozlar" va "Voronka" hisobotlari, admin "Mijozlar", "Kogorta", "Mini App voronkasi" ko'rsatkichlari,
+kampaniya/referal/landing hisobotlari, keshbek kunlik qatori va majburiyat hisoboti, promo-kod samarasi. Hamkor panelida,
+Mini App'da va boshqaruv markazida ekranlar. Voronka faqat tugagan haftalar va K = 5 qoidasi bilan. Hammasi
+`ANALYTICS_ENABLED=0` ostida o'chiq; yoqilganda OPERATIONS §39–42 dagi backfill buyruqlari bir marta ishga tushiriladi.
+
 ---
 
 ## 8. Ataylab qilinmaydiganlar

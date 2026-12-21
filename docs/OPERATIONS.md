@@ -998,6 +998,11 @@ COMMIT;
 
 `lock_timeout` xatosi chiqsa, o'sha buyruqni qayta bajaring. Shundan keyin Monitoring ogohlantirishi o'zi yopiladi.
 
+**Do'konni qo'lda o'chirish (T5).** Pul yoki jurnal qatori bor do'konni bazadan butunlay o'chirib bo'lmaydi: PostgreSQL
+`violates foreign key constraint` (23503) bilan rad etadi. Bu qo'llab-quvvatlanadigan amal emas (do'kon ilovada faqat
+«yumshoq» o'chiriladi). Shunday zarurat bo'lsa, avval do'konning jurnal qatorlarini egasi roli (`rizqim_owner`) bilan, zaxiradan
+keyin o'chiring (`orders`, `payments`, `audit_logs` va h.k., 24-bo'limdagi 26 jadval), so'ng do'konning o'zini.
+
 ## 24. Qator darajasidagi himoya: RLS (M4)
 
 **Nimani himoya qiladi.** Ilovadagi xato (unutilgan do'kon filtri, yangi yo'l) bir do'kon xodimiga boshqa do'konning pul
@@ -1108,6 +1113,30 @@ kerak emas), egasi roli bilan har jadvalga: `ALTER TABLE <jadval> DISABLE ROW LE
   ularni yaratadi.
 - Qo'lda `psql` bilan `rizqim_app` yoki superuser sifatida ulansangiz hamma qatorni ko'rasiz. Do'kon ko'zi bilan ko'rish:
   `BEGIN; SET LOCAL ROLE rizqim_tenant; SET LOCAL app.store_id = '<do'kon id>'; SELECT ...; ROLLBACK;`.
+- **Tashqi kalitlar «rad etish»da (T5, 21.12.2026).** Siyosat ostidagi jadvallar endi 26 ta (20 emas), ularning 133 ta tashqi kaliti
+  `ON DELETE NO ACTION`: ota qator (foydalanuvchi, filial, do'kon, qurilma, buyurtma, smena...) o'chirilsa, unga bog'langan
+  jurnal qatori yo'qolmaydi va o'zgarmaydi, baza o'chirishni rad etadi. To'rttasi `SET NULL` bo'lib qoldi
+  (`orders.address_id`, `orders.delivery_zone_id`, `audit_logs.branch_id`, `banquet_payment_entries.banquet_payment_id`).
+  - *Migratsiya* `2026_12_25_100000_restrict_foreign_keys_into_tenant_tables`: har jadvalning barcha qulflarini (bola
+    jadval va u bog'langan ota jadvallar) bitta buyruqda, umumiy min(0,5 s, deadlock_timeout/2) muddat ichida oladi; ulgurmasa
+    hammasini qo'yib yuboradi va bir daqiqagacha qayta urinadi (55P03 yoki 57014). Oxirida katalogni tekshiradi: nostandart nomli
+    kalit hali o'chirsa/bo'shatsa yoki ustunda ikkita kalit bo'lsa, «Tashqi kalitlar tekshiruvi o'tmadi: ...» bilan to'xtaydi —
+    ortiqcha cheklovni qo'lda olib tashlab, qayta ishga tushiring. Har bola jadvalda bir lahzaga (millisekund) ACCESS EXCLUSIVE oladi, so'ng kalitni kassalarni
+    to'xtatmay tekshiradi. Bo'limlarga bo'lingan jurnallarda (`audit_logs`, `fiscal_receipts`) kalitni tekshiruv bilan qo'shadi:
+    taxminan 0,1 s har million qatorga, shu vaqt jurnal va ota jadvallar (`users`, `stores`, `devices`, `branches`) to'liq qulflanadi:
+    tinch soatda joylang. Jurnallarda jami 20 mln qatordan oshsa (hech tahlil qilinmagan bo'lim hajmidan, qatoriga 50 bayt deb baholanadi), migratsiya bu kalitlarni o'zgartirmay, xabar berib to'xtaydi.
+    Shunda har bir bo'limga alohida, qulfsiz tekshiriladigan kalitni qo'ying (egasi roli bilan; `<ustun>` va ota jadval xabarda yozilgan):
+    ```sql
+    ALTER TABLE <bo'lim> ADD CONSTRAINT <bo'lim>_<ustun>_t5 FOREIGN KEY (<ustun>) REFERENCES <ota jadval>(id) NOT VALID;
+    ALTER TABLE <bo'lim> VALIDATE CONSTRAINT <bo'lim>_<ustun>_t5;
+    ```
+    keyin migratsiyani qayta ishga tushiring (`docker compose up -d`): u tayyor kalitlarni ko'rib, tekshiruvsiz o'tadi.
+  - *Logdagi kutilgan shovqin.* Xodim yoki filialni o'chirish rad etilsa (ilova uni xodimni do'kondan chiqarishga yoki «nofaol qiling»
+    xabariga aylantiradi), PostgreSQL server logiga bitta `ERROR ... violates foreign key constraint` qatori yoziladi. Uning DETAIL
+    qismida boshqa do'konlarning qator raqamlari ko'rinishi mumkin; API javobiga va Laravel logiga hech narsa chiqmaydi. Bu hodisa
+    emas, ogohlantirish kerak emas.
+  - *Xodim.* Biriktirilgan terminali (`devices`) jurnalda qatori bor xodim hech qachon o'chirilmaydi, doim do'kondan chiqariladi
+    (`devices.user_id` hali `CASCADE`, jurnallardagi `device_id` esa rad etadi): bu xavfsiz, qurilma qatori saqlanadi.
 
 ## 25. Kassa navbatini fayldan tiklash (M5 S4)
 
@@ -2499,4 +2528,3 @@ kunlarning tashriflari").
   Ikkalasi ham eski kunlarning `visits` sonini saqlaydi.
 - `failed_jobs` da `RefreshCampaignStatsJob` "lock timeout" (`55P03`) bilan — boshqa ish yoki maxfiylik so'rovi qulfni
   60 s dan uzoq ushlagan; ikkinchi urinish ham o'tmasa keyingi jadval takrorlaydi, qo'lda hech narsa kerak emas.
-

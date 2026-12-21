@@ -124,6 +124,153 @@ class EmployeeDeleteCascadeTest extends TestCase
         }
     }
 
+    /** A voucher row of $storeId, written as a till would leave it (only the columns this test reads matter). */
+    private function voucherRow(int $storeId, array $attributes = []): int
+    {
+        return DB::table('vouchers')->insertGetId(array_merge([
+            'uuid' => (string) \Illuminate\Support\Str::uuid(), 'store_id' => $storeId, 'kind' => 'gift', 'code' => strtoupper(\Illuminate\Support\Str::random(12)),
+            'face_value' => '100000.00', 'balance' => '100000.00', 'valid_from' => now()->toDateString(), 'status' => 'active', 'sale_tender' => 'cash',
+            'created_at' => now(), 'updated_at' => now(),
+        ], $attributes));
+    }
+
+    private function billRow(Order $order, array $attributes = []): int
+    {
+        return DB::table('order_bills')->insertGetId(array_merge([
+            'uuid' => (string) \Illuminate\Support\Str::uuid(), 'store_id' => $order->store_id, 'order_id' => $order->id, 'number' => 1, 'basis' => 'order',
+            'created_at' => now(), 'updated_at' => now(),
+        ], $attributes));
+    }
+
+    /**
+     * T5: User::hasHistory is the cheap first answer and does not look at every column that names a user. The foreign
+     * keys into the tables under the tenant policy are NO ACTION (migration 2026_12_25_100000), so the database
+     * refuses to delete a person whom such a column names: the delete is tried in a savepoint and the person is then
+     * retired, exactly as staff with known history are. The owner's answer is the same and the row keeps the name.
+     *
+     * @return array<string, array{0: string}>
+     */
+    public static function tracesHasHistoryDoesNotAsk(): array
+    {
+        return [
+            'managed an order' => ['orders.manager_id'],
+            'gave a discount' => ['orders.discount_by'],
+            'cancelled an order' => ['orders.cancelled_by'],
+            'sold a voucher' => ['vouchers.sold_by'],
+            'made a bill' => ['order_bills.created_by'],
+            'is named by another store\'s voucher' => ['vouchers.sold_by@other'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('tracesHasHistoryDoesNotAsk')]
+    public function test_an_employee_named_only_by_a_column_the_history_check_does_not_ask_is_retired_not_deleted(string $trace): void
+    {
+        $this->setUpLifecycleStore();
+        $staff = $this->givePin($this->makeStaff(UserRole::MANAGER, $this->branch));
+        $order = $this->makeOrder(\App\Enums\OrderStatus::DELIVERED);
+        [$table, $column] = explode('.', explode('@', $trace)[0]);
+        $rowId = match ($trace) {
+            'vouchers.sold_by' => $this->voucherRow($this->store->id, ['sold_by' => $staff->id]),
+            // A row of ANOTHER store: the tenant role of the owner's request cannot see it, the foreign key can
+            'vouchers.sold_by@other' => $this->voucherRow($this->makeStore('Boshqa')->id, ['sold_by' => $staff->id]),
+            'order_bills.created_by' => $this->billRow($order, ['created_by' => $staff->id]),
+            default => tap($order->id, fn () => DB::table('orders')->where('id', $order->id)->update([$column => $staff->id])),
+        };
+        $this->assertFalse($staff->fresh()->hasHistory(), 'the cheap check does not see this trace: the database must');
+
+        $this->bearerJson('DELETE', "/api/v1/owner/employees/{$staff->id}", $this->owner->createToken('t')->plainTextToken)
+            ->assertOk()
+            ->assertExactJson(['success' => true, 'message' => "Xodim tizimdan o'chirildi.", 'data' => null]);
+
+        $this->assertSame($staff->id, (int) DB::table($table)->where('id', $rowId)->value($column), "{$trace} still names the person");
+        $person = User::findOrFail($staff->id);
+        $this->assertSame([UserRole::CUSTOMER, null, null, null], [$person->role, $person->store_id, $person->branch_id, $person->pin_hash]);
+        $this->assertSame(0, PersonalAccessToken::where('tokenable_id', $staff->id)->count());
+        // The refused delete was rolled back to its savepoint: the surrounding transaction went on and still works
+        $this->bearerJson('GET', '/api/v1/owner/employees', $this->owner->createToken('t2')->plainTextToken)
+            ->assertOk()->assertJsonMissing(['id' => $staff->id]);
+    }
+
+    /**
+     * T5, the other place a users row is deleted: an unclaimed invite row merged into the account that accepted it
+     * (User::mergeInviteInto). An invite row can be named too (an owner may pick a not yet joined manager on an
+     * order): the merge must not fail on the refused delete, and must keep everything else it did.
+     */
+    public function test_an_invite_row_named_by_a_journal_row_is_retired_by_the_merge_not_deleted(): void
+    {
+        $this->setUpLifecycleStore();
+        $invite = User::create(['name' => 'Yangi menejer', 'telegram_id' => 'temp_' . uniqid(), 'store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'role' => UserRole::MANAGER, 'telegram_invite_token' => 'emp_' . uniqid()]);
+        $account = $this->makeCustomer(0, ['telegram_id' => '7123456']);
+        $order = $this->makeOrder(\App\Enums\OrderStatus::DELIVERED, ['manager_id' => $invite->id]);
+        $voucher = $this->voucherRow($this->store->id, ['blocked_by' => $invite->id]);
+        $this->assertFalse($invite->fresh()->hasHistory());
+
+        $invite->mergeInviteInto($account, ['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'role' => UserRole::MANAGER, 'name' => 'Yangi menejer']);
+
+        $account->refresh();
+        $this->assertSame([UserRole::MANAGER, $this->store->id, $this->branch->id], [$account->role, (int) $account->store_id, (int) $account->branch_id], 'the account took the invite');
+        $this->assertSame($invite->id, (int) $order->fresh()->manager_id);
+        $this->assertSame($invite->id, (int) DB::table('vouchers')->where('id', $voucher)->value('blocked_by'));
+        $row = User::findOrFail($invite->id);
+        $this->assertSame([UserRole::CUSTOMER, null, null, null], [$row->role, $row->store_id, $row->branch_id, $row->telegram_invite_token]);
+    }
+
+    /** The savepoint is what keeps a caller's transaction alive: PostgreSQL aborts a transaction on any error. */
+    public function test_a_refused_delete_leaves_the_callers_transaction_usable_and_other_errors_are_thrown_on(): void
+    {
+        $this->setUpLifecycleStore();
+        $staff = $this->makeStaff(UserRole::CASHIER, $this->branch);
+        $this->voucherRow($this->store->id, ['sold_by' => $staff->id]);
+
+        $deleted = DB::transaction(function () use ($staff) {
+            $deleted = $staff->deleteOrRetire();
+            DB::table('users')->where('id', $staff->id)->update(['name' => 'Keyin yozildi']); // 25P02 without the savepoint
+
+            return $deleted;
+        });
+
+        $this->assertFalse($deleted);
+        $this->assertSame(['Keyin yozildi', UserRole::CUSTOMER], [$staff->fresh()->name, $staff->fresh()->role]);
+
+        $clean = $this->makeStaff(UserRole::COOK, $this->branch);
+        $this->assertTrue($clean->deleteOrRetire());
+        $this->assertNull(User::find($clean->id));
+
+        // Only a foreign-key refusal means "retire": any other failure of the delete is the caller's to see. Here a
+        // division by zero (SQLSTATE 22012) raised while the row is being deleted
+        $other = $this->makeStaff(UserRole::COOK, $this->branch);
+        User::deleting(function (User $user) use ($other) {
+            if ($user->is($other)) {
+                DB::statement('SELECT 1 / 0');
+            }
+        });
+        $code = DB::transaction(function () use ($other) {
+            try {
+                $other->deleteOrRetire();
+                $code = null;
+            } catch (\Illuminate\Database\QueryException $e) {
+                $code = (string) $e->getCode();
+            }
+            DB::table('users')->where('id', $other->id)->update(['name' => 'Xatodan keyin']); // the savepoint was rolled back
+
+            return $code;
+        });
+        $this->assertSame('22012', $code, 'thrown on, not answered by retiring');
+        $other->refresh();
+        $this->assertSame(['Xatodan keyin', UserRole::COOK, $this->store->id], [$other->name, $other->role, (int) $other->store_id], 'neither deleted nor retired');
+    }
+
+    /** A delete that a model event calls off leaves the row: the person is retired, as after a refusal. */
+    public function test_a_delete_called_off_by_a_model_event_retires_the_person(): void
+    {
+        $this->setUpLifecycleStore();
+        $staff = $this->makeStaff(UserRole::CASHIER, $this->branch);
+        User::deleting(fn (User $user) => !$user->is($staff));
+
+        $this->assertFalse($staff->deleteOrRetire());
+        $this->assertSame([UserRole::CUSTOMER, null], [$staff->fresh()->role, $staff->fresh()->store_id]);
+    }
+
     public function test_an_account_that_never_did_anything_is_deleted_as_before(): void
     {
         $this->setUpLifecycleStore();

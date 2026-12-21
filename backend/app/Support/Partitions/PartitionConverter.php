@@ -30,6 +30,12 @@ final class PartitionConverter
      * The partitioned schema of each table, and 'plain': the schema before M3 (down() restores it).
      * Index and constraint names are the ones Laravel gave the plain tables, so later dropIndex() calls keep working.
      * '{self}' is the table itself (the old fiscal self foreign key).
+     *
+     * Wave T5: audit_logs and fiscal_receipts are under the tenant policy, and no key of such a table deletes or
+     * changes its row when another row is deleted (2026_12_25_100000_restrict_foreign_keys_into_tenant_tables), so the
+     * keys here are NO ACTION too, in the partitioned and in the plain schema: a rebuild must not bring the old actions
+     * back. audit_logs.branch_id stays SET NULL (a branch can be deleted, its audit lines stay with the store and a
+     * snapshot); tests/Feature/Tenancy/TenantFkActionsTest.php holds the rule.
      */
     public const DEFINITIONS = [
         'audit_logs' => [
@@ -43,9 +49,9 @@ final class PartitionConverter
             ],
             'foreign' => [
                 'audit_logs_branch_id_foreign' => 'FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL',
-                'audit_logs_device_id_foreign' => 'FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE SET NULL',
-                'audit_logs_store_id_foreign' => 'FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE SET NULL',
-                'audit_logs_user_id_foreign' => 'FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL',
+                'audit_logs_device_id_foreign' => 'FOREIGN KEY (device_id) REFERENCES devices(id)',
+                'audit_logs_store_id_foreign' => 'FOREIGN KEY (store_id) REFERENCES stores(id)',
+                'audit_logs_user_id_foreign' => 'FOREIGN KEY (user_id) REFERENCES users(id)',
             ],
             'not_null' => [],
             'plain' => [
@@ -59,9 +65,9 @@ final class PartitionConverter
                 ],
                 'foreign' => [
                     'audit_logs_branch_id_foreign' => 'FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL',
-                    'audit_logs_device_id_foreign' => 'FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE SET NULL',
-                    'audit_logs_store_id_foreign' => 'FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE SET NULL',
-                    'audit_logs_user_id_foreign' => 'FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL',
+                    'audit_logs_device_id_foreign' => 'FOREIGN KEY (device_id) REFERENCES devices(id)',
+                    'audit_logs_store_id_foreign' => 'FOREIGN KEY (store_id) REFERENCES stores(id)',
+                    'audit_logs_user_id_foreign' => 'FOREIGN KEY (user_id) REFERENCES users(id)',
                 ],
                 'nullable' => [],
             ],
@@ -82,9 +88,9 @@ final class PartitionConverter
                 'fiscal_receipts_original_receipt_id_index' => '(original_receipt_id)',
             ],
             'foreign' => [
-                'fiscal_receipts_branch_id_foreign' => 'FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL',
-                'fiscal_receipts_device_id_foreign' => 'FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE SET NULL',
-                'fiscal_receipts_store_id_foreign' => 'FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE CASCADE',
+                'fiscal_receipts_branch_id_foreign' => 'FOREIGN KEY (branch_id) REFERENCES branches(id)',
+                'fiscal_receipts_device_id_foreign' => 'FOREIGN KEY (device_id) REFERENCES devices(id)',
+                'fiscal_receipts_store_id_foreign' => 'FOREIGN KEY (store_id) REFERENCES stores(id)',
             ],
             // created_at was nullable: backfilled from sold_at / issued_at / updated_at / now while copying
             'not_null' => ['created_at' => 'coalesce(created_at, sold_at, issued_at, updated_at, (now() AT TIME ZONE \'UTC\')::timestamp(0))'],
@@ -101,10 +107,10 @@ final class PartitionConverter
                     'fiscal_receipts_subject_type_subject_id_index' => '(subject_type, subject_id)',
                 ],
                 'foreign' => [
-                    'fiscal_receipts_branch_id_foreign' => 'FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL',
-                    'fiscal_receipts_device_id_foreign' => 'FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE SET NULL',
-                    'fiscal_receipts_original_receipt_id_foreign' => 'FOREIGN KEY (original_receipt_id) REFERENCES {self}(id) ON DELETE SET NULL',
-                    'fiscal_receipts_store_id_foreign' => 'FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE CASCADE',
+                    'fiscal_receipts_branch_id_foreign' => 'FOREIGN KEY (branch_id) REFERENCES branches(id)',
+                    'fiscal_receipts_device_id_foreign' => 'FOREIGN KEY (device_id) REFERENCES devices(id)',
+                    'fiscal_receipts_original_receipt_id_foreign' => 'FOREIGN KEY (original_receipt_id) REFERENCES {self}(id)',
+                    'fiscal_receipts_store_id_foreign' => 'FOREIGN KEY (store_id) REFERENCES stores(id)',
                 ],
                 'nullable' => ['created_at'],
             ],

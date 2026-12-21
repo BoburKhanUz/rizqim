@@ -369,9 +369,8 @@ query; COMMIT` as a non-owner role; latency ms; run-to-run noise ≈ ±5 %)
   payments with them; such a person is now taken out of the store instead, and so is any staff account with activity
   in the journals of its own store (waiter, shift, cash movement, payment, refund, tips, work sessions, audit lines);
   a branch with shifts or money history is refused deletion ("make it inactive"). A DELETE-only policy on the parents
-  was proposed in review and not built. Open, a later migration: turn the ON DELETE CASCADE keys from parents outside
-  the policy into the 20 tables into RESTRICT / NO ACTION, first `orders.user_id`, so that the database refuses what
-  the controllers now avoid); **foreign-key checks** (fact 5: a row of the tenant's own store may point at
+  was proposed in review and not built. Closed in T5 (21.12.2026): the keys are NO ACTION now, see the last bullet of
+  "As built"; the database refuses what the controllers avoid); **foreign-key checks** (fact 5: a row of the tenant's own store may point at
   another store's parent: `order_bills.order_id`, `pos_refunds.payment_id`, `cash_movements.shift_id`; accepted, the
   row gives no read of the parent. `payments` is closed: its trigger reads the order as the tables' owner (SECURITY
   DEFINER, fixed search_path; since the stage 3 migration through `payments_parent_store()`, since `2026_12_09_100200`
@@ -553,3 +552,19 @@ P's `RefreshDatabase` change).
 - No VIA policies on child tables and no `store_id` on them (decision A; FK checks bypass RLS anyway).
 - No revoke on partition leaves, no FORCE RLS, no RLS on marketplace-public tables or `users` (section 4.3).
 - No tooling to "shadow" RLS: the CI suite under the app role with policies on is the proof.
+- **T5 (21.12.2026): foreign-key actions closed.** The policy list is 26 tables now, not 20 (`TenantRls::TABLES`; plus
+  `owner_report_runs`, `store_availability_events`, `store_customer_stats`, `store_cohort_stats`,
+  `analytics_funnel_daily`, `analytics_product_daily`). Migration `2026_12_25_100000_restrict_foreign_keys_into_tenant_tables`:
+  133 keys of these tables are NO ACTION (43 CASCADE and 90 SET NULL before); a journal row never disappears and never
+  loses a column because another row was deleted, and the check runs as the table owner, so it sees every store's rows.
+  4 keep SET NULL: `orders.address_id` (a customer deletes their own address; the order keeps `shipping_address` as text);
+  `orders.delivery_zone_id` (past orders keep the zone's name and price, only the link is cleared);
+  `audit_logs.branch_id` (nearly every branch has audit lines; `BranchService::delete` relies on the line surviving);
+  `banquet_payment_entries.banquet_payment_id` (schedule rows in status DUE are really deleted inside money flows that
+  must not fail). Three money records of an order are NO ACTION too: `order_ledger_reversals`, `order_refund_requests`,
+  `banquet_settlements` (`.order_id`). `CREATE STATISTICS ... (dependencies) ON store_id, branch_id` on `orders` and
+  `order_bills` (plus ANALYZE): needed when a `branch_id` select without `store_id` runs under the policy (estimate 528
+  against 6 270 real rows without it). The closed-world test is `TenantFkActionsTest::test_no_foreign_key_of_a_table_under_the_policy_deletes_or_changes_its_rows`:
+  a new table or migration with `cascadeOnDelete()` / `nullOnDelete()` fails there until it is made NO ACTION or added to
+  `KEPT` with a reason. Delete paths: an employee delete that the database refuses (23503) falls back to
+  `retireFromStore()`; a branch with money history is refused ("make it inactive"). Operator notes: `docs/OPERATIONS.md` §23-24.

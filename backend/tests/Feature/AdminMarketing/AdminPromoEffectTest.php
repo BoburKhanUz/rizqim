@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Sleep;
+use Tests\Concerns\AsSchemaOwner;
 use Tests\TestCase;
 
 /**
@@ -253,22 +254,34 @@ class AdminPromoEffectTest extends TestCase
      * index, each one's first delivered order through one probe of (user_id, created_at, id) — and never passes over
      * the orders table (it did, as a hash anti-join, for a code with many orders).
      *
-     * The plan is read from real statistics of a known content: a hundred code-less delivered orders of ten other
-     * customers, then ANALYZE. Without that the planner goes by the table's page count and stale estimates, which are
-     * whatever the tests that ran before in this process left behind (rolled-back rows leave dead pages), and the
-     * plan — so this test — depended on what ran before it. The probe `r` (the order of the 30 days after) is not
-     * pinned: with a handful of rows any index is as good to the planner.
+     * The plan is the planner's own choice (no enable_* switch), so it is read from a table whose size and statistics
+     * the test sets itself: 5 000 code-less delivered orders of ten other customers, then ANALYZE.
+     *  - The size: the hundred orders this test had before fill five pages, and reading five pages in a row IS
+     *    cheaper than an index probe. The test passed only while rolled-back rows of the tests before it bloated the
+     *    table, and failed whenever a vacuum (autovacuum included) had truncated it — or on a fresh database.
+     *    Over 5 000 rows a pass over the table costs some forty times the probes (650 against 14), with or without
+     *    dead pages.
+     *  - The statistics: ANALYZE needs the table's owner, and the application role is not (M4: PostgreSQL skips
+     *    the table with a warning, and the planner goes by whatever estimates were left behind). Hence
+     *    #[AsSchemaOwner]; the plan of a query does not depend on the role (neither role is bound by the policies).
+     * The filler is one INSERT ... SELECT (5 000 Order::create() would take most of a minute); it rolls back with
+     * the test.
      */
+    #[AsSchemaOwner]
     public function test_the_effect_reads_through_the_indexes_whatever_ran_before(): void
     {
         $code = $this->makeCode();
         $this->order($this->makeCustomer(), '2026-10-01 12:00', $code);
         $this->order($this->makeCustomer(), '2026-10-02 12:00', $code);
-        $others = array_map(fn () => $this->makeCustomer(), range(1, 10));
-        foreach (range(1, 100) as $i) {
-            $this->makeOrder(OrderStatus::DELIVERED, ['user_id' => $others[$i % 10]->id]);
-        }
+        $others = array_map(fn () => (int) $this->makeCustomer()->id, range(1, 10));
+        DB::insert(
+            'INSERT INTO orders (uuid, store_id, branch_id, user_id, status, order_type, payment_method, total_price, created_at, updated_at)
+             SELECT gen_random_uuid(), ?, ?, (?::bigint[])[1 + g % 10], ?, ?, ?, 50000, now() - g * interval \'1 minute\', now()
+             FROM generate_series(1, 5000) AS g',
+            [$this->store->id, $this->branch->id, '{' . implode(',', $others) . '}', OrderStatus::DELIVERED->value, 'delivery', 'cash'],
+        );
         DB::statement('ANALYZE orders');
+        $this->assertSame(5002.0, (float) DB::scalar("SELECT reltuples FROM pg_class WHERE oid = 'orders'::regclass"), 'ANALYZE ran (it is skipped, with a warning only, for a role that does not own the table)');
 
         Cache::flush();
         $queries = $this->effectQueries();

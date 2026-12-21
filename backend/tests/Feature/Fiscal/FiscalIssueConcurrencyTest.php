@@ -5,9 +5,7 @@ namespace Tests\Feature\Fiscal;
 use App\Domain\Fiscal\FiscalException;
 use App\Domain\Fiscal\FiscalReceiptLock;
 use App\Domain\Fiscal\FiscalReceiptType;
-use App\Models\AuditLog;
 use App\Models\FiscalReceipt;
-use App\Models\Store;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use LogicException;
@@ -24,6 +22,7 @@ use Tests\TestCase;
  */
 class FiscalIssueConcurrencyTest extends TestCase
 {
+    use \Tests\Support\PurgesStores;
     use FiscalFixtures;
     use \Tests\Feature\AuditLogCleanup;
 
@@ -48,10 +47,9 @@ class FiscalIssueConcurrencyTest extends TestCase
     {
         $this->asSchemaOwner('ALTER TABLE fiscal_receipts ENABLE TRIGGER fiscal_receipt_keys_insert');
         if (isset($this->store)) {
-            $this->withoutAuditLogGuard(fn () => AuditLog::where('store_id', $this->store->id)->delete());
-            // The store's receipts go with it (ON DELETE CASCADE); their keys have no foreign key
+            // The receipts' keys have no foreign key; the receipts and audit lines are removed before the store
             DB::table('fiscal_receipt_keys')->where('store_id', $this->store->id)->delete();
-            Store::withTrashed()->whereKey($this->store->id)->forceDelete();
+            $this->purgeStores([$this->store->id]);
         }
         if (isset($this->dir) && is_dir($this->dir)) {
             array_map('unlink', glob($this->dir . '/*') ?: []);
