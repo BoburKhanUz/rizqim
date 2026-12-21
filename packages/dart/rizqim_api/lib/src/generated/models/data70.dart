@@ -4,18 +4,40 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'products3.dart';
+
 part 'data70.g.dart';
 
 @JsonSerializable()
 class Data70 {
-  const Data70({required this.branchId, required this.productIds});
+  const Data70({
+    required this.branchId,
+    required this.date,
+    required this.businessDate,
+    required this.enforced,
+    required this.setValue,
+    required this.productIds,
+    required this.previousDate,
+    required this.products,
+  });
 
   factory Data70.fromJson(Map<String, Object?> json) => _$Data70FromJson(json);
 
   @JsonKey(name: 'branch_id')
   final int branchId;
+  final String? date;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  final bool enforced;
+
+  /// The name has been replaced because it contains a keyword. Original name: `set`.
+  @JsonKey(name: 'set')
+  final bool setValue;
   @JsonKey(name: 'product_ids')
-  final List<dynamic> productIds;
+  final Map<String, int> productIds;
+  @JsonKey(name: 'previous_date')
+  final String? previousDate;
+  final List<Products3> products;
 
   Map<String, Object?> toJson() => _$Data70ToJson(this);
 }

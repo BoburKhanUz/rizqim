@@ -7,41 +7,31 @@ part of 'data205.dart';
 // **************************************************************************
 
 Data205 _$Data205FromJson(Map<String, dynamic> json) => Data205(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  role: json['role'] as String,
-  roleLabel: json['role_label'] as String,
-  branch: json['branch'] == null
-      ? null
-      : Branch13.fromJson(json['branch'] as Map<String, dynamic>),
-  courierType: json['courier_type'] as String?,
-  phone: json['phone'] as String?,
-  loginPhoneEnabled: json['login_phone_enabled'] as bool,
-  loginPhoneProof: json['login_phone_proof'] == null
-      ? null
-      : LoginPhoneProof.fromJson(json['login_phone_proof'] as String?),
-  hasPin: json['has_pin'] as bool,
-  staffCode: json['staff_code'] as String?,
-  telegramLinked: json['telegram_linked'] as bool,
-  invitePending: json['invite_pending'] as bool,
-  canEdit: json['can_edit'] as bool,
-  createdAt: json['created_at'] as String?,
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  hallId: (json['hall_id'] as num?)?.toInt(),
+  serviceChargePercent: json['service_charge_percent'] as String,
+  serviceChargeChannels: (json['service_charge_channels'] as List<dynamic>?)
+      ?.map((e) => e as String)
+      .toList(),
+  placeFeeAmount: json['place_fee_amount'] as String,
+  placeFeeMode: json['place_fee_mode'] as String,
+  placeFeeChannels: (json['place_fee_channels'] as List<dynamic>?)
+      ?.map((e) => e as String)
+      .toList(),
+  serviceChargeRules: ServiceChargeRules2.fromJson(
+    json['service_charge_rules'] as Map<String, dynamic>,
+  ),
+  serviceChargeNotice: json['service_charge_notice'] as String?,
 );
 
 Map<String, dynamic> _$Data205ToJson(Data205 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'role': instance.role,
-  'role_label': instance.roleLabel,
-  'branch': instance.branch,
-  'courier_type': instance.courierType,
-  'phone': instance.phone,
-  'login_phone_enabled': instance.loginPhoneEnabled,
-  'login_phone_proof': instance.loginPhoneProof,
-  'has_pin': instance.hasPin,
-  'staff_code': instance.staffCode,
-  'telegram_linked': instance.telegramLinked,
-  'invite_pending': instance.invitePending,
-  'can_edit': instance.canEdit,
-  'created_at': instance.createdAt,
+  'branch_id': instance.branchId,
+  'hall_id': instance.hallId,
+  'service_charge_percent': instance.serviceChargePercent,
+  'service_charge_channels': instance.serviceChargeChannels,
+  'place_fee_amount': instance.placeFeeAmount,
+  'place_fee_mode': instance.placeFeeMode,
+  'place_fee_channels': instance.placeFeeChannels,
+  'service_charge_rules': instance.serviceChargeRules,
+  'service_charge_notice': instance.serviceChargeNotice,
 };

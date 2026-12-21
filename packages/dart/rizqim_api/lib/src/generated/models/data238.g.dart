@@ -7,29 +7,23 @@ part of 'data238.dart';
 // **************************************************************************
 
 Data238 _$Data238FromJson(Map<String, dynamic> json) => Data238(
-  daysBefore: (json['days_before'] as num).toInt(),
-  rulePercent: json['rule_percent'] as String,
-  paid: json['paid'] as String,
-  computedRetained: json['computed_retained'] as String,
-  retained: json['retained'] as String,
-  refund: json['refund'] as String,
-  overridden: json['overridden'] as bool,
-  cashRefund: json['cash_refund'] as String,
-  transferRefund: json['transfer_refund'] as String,
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows4.fromJson(e as Map<String, dynamic>))
+  persons: (json['persons'] as num).toInt(),
+  personsPerKg: json['persons_per_kg'] as String,
+  oshKg: json['osh_kg'] as String,
+  ingredients: (json['ingredients'] as List<dynamic>)
+      .map((e) => Ingredients4.fromJson(e as Map<String, dynamic>))
       .toList(),
+  kazans: (json['kazans'] as List<dynamic>)
+      .map((e) => Kazans.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  kazanCapacityKg: json['kazan_capacity_kg'] as String,
 );
 
 Map<String, dynamic> _$Data238ToJson(Data238 instance) => <String, dynamic>{
-  'days_before': instance.daysBefore,
-  'rule_percent': instance.rulePercent,
-  'paid': instance.paid,
-  'computed_retained': instance.computedRetained,
-  'retained': instance.retained,
-  'refund': instance.refund,
-  'overridden': instance.overridden,
-  'cash_refund': instance.cashRefund,
-  'transfer_refund': instance.transferRefund,
-  'rows': instance.rows,
+  'persons': instance.persons,
+  'persons_per_kg': instance.personsPerKg,
+  'osh_kg': instance.oshKg,
+  'ingredients': instance.ingredients,
+  'kazans': instance.kazans,
+  'kazan_capacity_kg': instance.kazanCapacityKg,
 };

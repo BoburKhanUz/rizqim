@@ -4,18 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'qrs.dart';
+import 'bill3.dart';
+import 'order6.dart';
 
 part 'data264.g.dart';
 
 @JsonSerializable()
 class Data264 {
-  const Data264({required this.qrs});
+  const Data264({required this.bill, required this.order});
 
   factory Data264.fromJson(Map<String, Object?> json) =>
       _$Data264FromJson(json);
 
-  final List<Qrs> qrs;
+  final Bill3 bill;
+  final Order6 order;
 
   Map<String, Object?> toJson() => _$Data264ToJson(this);
 }

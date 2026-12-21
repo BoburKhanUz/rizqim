@@ -7,11 +7,19 @@ part of 'data356.dart';
 // **************************************************************************
 
 Data356 _$Data356FromJson(Map<String, dynamic> json) => Data356(
-  shift: Shift5.fromJson(json['shift'] as Map<String, dynamic>),
-  report: Report3.fromJson(json['report'] as Map<String, dynamic>),
+  shift: json['shift'] == null
+      ? null
+      : Shift2.fromJson(json['shift'] as Map<String, dynamic>),
+  report: json['report'] == null
+      ? null
+      : Report.fromJson(json['report'] as Map<String, dynamic>),
+  shifts: (json['shifts'] as List<dynamic>)
+      .map((e) => Shifts5.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data356ToJson(Data356 instance) => <String, dynamic>{
   'shift': instance.shift,
   'report': instance.report,
+  'shifts': instance.shifts,
 };

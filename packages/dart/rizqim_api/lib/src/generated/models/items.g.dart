@@ -7,7 +7,7 @@ part of 'items.dart';
 // **************************************************************************
 
 Items _$ItemsFromJson(Map<String, dynamic> json) => Items(
-  id: (json['id'] as num).toInt(),
+  id: json['id'] as String,
   title: json['title'] as String,
   message: json['message'] as String,
   type: json['type'] as String,

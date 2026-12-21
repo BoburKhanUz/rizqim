@@ -6,9 +6,22 @@ part of 'data198.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data198 _$Data198FromJson(Map<String, dynamic> json) =>
-    Data198(id: (json['id'] as num).toInt());
+Data198 _$Data198FromJson(Map<String, dynamic> json) => Data198(
+  period: Period7.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  sort: json['sort'] as String,
+  products: (json['products'] as List<dynamic>)
+      .map((e) => Products8.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  comboParts: (json['combo_parts'] as List<dynamic>)
+      .map((e) => ComboParts.fromJson(e as Map<String, dynamic>))
+      .toList(),
+);
 
 Map<String, dynamic> _$Data198ToJson(Data198 instance) => <String, dynamic>{
-  'id': instance.id,
+  'period': instance.period,
+  'branch_id': instance.branchId,
+  'sort': instance.sort,
+  'products': instance.products,
+  'combo_parts': instance.comboParts,
 };

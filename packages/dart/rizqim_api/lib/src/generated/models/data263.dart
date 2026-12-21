@@ -8,21 +8,14 @@ part 'data263.g.dart';
 
 @JsonSerializable()
 class Data263 {
-  const Data263({
-    required this.requestId,
-    required this.printerId,
-    required this.targetDevice,
-  });
+  const Data263({required this.requestId, required this.claimed});
 
   factory Data263.fromJson(Map<String, Object?> json) =>
       _$Data263FromJson(json);
 
   @JsonKey(name: 'request_id')
   final String requestId;
-  @JsonKey(name: 'printer_id')
-  final int? printerId;
-  @JsonKey(name: 'target_device')
-  final String? targetDevice;
+  final bool claimed;
 
   Map<String, Object?> toJson() => _$Data263ToJson(this);
 }

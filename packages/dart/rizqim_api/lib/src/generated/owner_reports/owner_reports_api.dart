@@ -8,10 +8,13 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
+import '../models/get_v1_owner_reports_branches_response.dart';
+import '../models/get_v1_owner_reports_cancellations_response.dart';
 import '../models/get_v1_owner_reports_daily_settings_response.dart';
 import '../models/get_v1_owner_reports_day_response.dart';
 import '../models/get_v1_owner_reports_hourly_response.dart';
 import '../models/get_v1_owner_reports_kitchen_times_response.dart';
+import '../models/get_v1_owner_reports_quality_response.dart';
 import '../models/get_v1_owner_reports_sales_response.dart';
 import '../models/get_v1_owner_reports_top_products_response.dart';
 import '../models/post_v1_owner_reports_daily_settings_test_response.dart';
@@ -39,6 +42,51 @@ abstract class OwnerReportsApi {
   /// [branchId] - Filial.
   @GET('/v1/owner/reports/accounting-export')
   Future<String> reportAccountingExport({
+    @Query('from') String? from,
+    @Query('to') String? to,
+    @Query('branch_id') int? branchId,
+  });
+
+  /// Branches side by side.
+  ///
+  /// One row per branch of the store (a branch with no orders is zeros; a branch-bound manager gets their own branch.
+  /// only), plus a row for orders placed without a branch and `totals`. Orders by the day they were placed.
+  /// (`period.basis` is `created_at`): orders, delivered, canceled (canceled + rejected) and its share in percent.
+  /// with one decimal, `revenue` of the delivered, `average_check`, and the average kitchen start (accepted ->.
+  /// preparing) and delivery time in seconds (the Mini App analytics' `times`). With `compare` every row has `delta`.
+  /// against the earlier period (`previous_period` | `previous_year`); `cancel_rate_points` is the change in percentage.
+  /// points. The result is kept for a minute.
+  ///
+  /// [from] - Birinchi kun (YYYY-MM-DD).
+  ///
+  /// [to] - Oxirgi kun (YYYY-MM-DD), ko'pi bilan 366 kun.
+  ///
+  /// [branchId] - Filial (filialga bog'langan menejer uchun doim o'ziniki).
+  ///
+  /// [compare] - previous_period | previous_year.
+  @GET('/v1/owner/reports/branches')
+  Future<GetV1OwnerReportsBranchesResponse> reportBranches({
+    @Query('from') String? from,
+    @Query('to') String? to,
+    @Query('branch_id') int? branchId,
+    @Query('compare') String? compare,
+  });
+
+  /// Cancellations.
+  ///
+  /// Canceled and rejected orders of the period (by the day they were placed; the same `canceled_count` as the sales.
+  /// summary): `by_reason` (the cancel reason; `unspecified` for old cancellations without one), `by_actor` (customer,.
+  /// the restaurant, the RIZQIM team, the system, unknown; always all five), the revenue lost (the orders' total), the.
+  /// unpaid online orders that expired on their own (`unpaid_expired`, a part of the same count) and, on their own basis.
+  /// (`decided_at`), the approved partial refunds. No customer data. `branch_id` narrows to a branch. Kept for a minute.
+  ///
+  /// [from] - Birinchi kun (YYYY-MM-DD).
+  ///
+  /// [to] - Oxirgi kun (YYYY-MM-DD), ko'pi bilan 366 kun.
+  ///
+  /// [branchId] - Filial.
+  @GET('/v1/owner/reports/cancellations')
+  Future<GetV1OwnerReportsCancellationsResponse> reportCancellations({
     @Query('from') String? from,
     @Query('to') String? to,
     @Query('branch_id') int? branchId,
@@ -101,11 +149,18 @@ abstract class OwnerReportsApi {
   /// Download a report as CSV.
   ///
   /// `report`: `orders` (one row per order, at most 93 days and 50 000 orders), `sales` (the `group_by` series and a.
-  /// total row, at most 366 days) or `products` (the top 50, `sort` as in top-products). Streamed as.
-  /// `text/csv; charset=UTF-8` with a BOM; money in UZS with two decimals; times in the store's timezone.
+  /// total row, at most 366 days) or `products` (the top 50, `sort` as in top-products), and the analytics tables.
+  /// `weekdays`, `heatmap`, `branches` (`compare` as in the branches report), `cancellations` and `quality` (at most.
+  /// 366 days). `format` is `csv` (default) or `xlsx`: the analytics tables are also available as an Excel workbook.
+  /// (a sheet per table); `orders`, `sales` and `products` are CSV only. Streamed as `text/csv; charset=UTF-8` with a.
+  /// BOM; money in UZS with two decimals; times in the store's timezone. No customer data in any file.
   /// Too many orders for one file: 422, pick a shorter period. Rate limited (`report-csv`).
   ///
-  /// [report] - orders | sales | products.
+  /// [report] - orders | sales | products | weekdays | heatmap | branches | cancellations | quality.
+  ///
+  /// [format] - csv | xlsx (standart csv); xlsx faqat tahlil jadvallari uchun.
+  ///
+  /// [compare] - branches uchun: previous_period | previous_year.
   ///
   /// [from] - Birinchi kun (YYYY-MM-DD).
   ///
@@ -120,6 +175,8 @@ abstract class OwnerReportsApi {
   @DioResponseType(ResponseType.stream)
   Stream<String> reportExport({
     @Query('report') String? report,
+    @Query('format') String? format,
+    @Query('compare') String? compare,
     @Query('from') String? from,
     @Query('to') String? to,
     @Query('branch_id') int? branchId,
@@ -148,6 +205,28 @@ abstract class OwnerReportsApi {
     @Query('branch_id') int? branchId,
   });
 
+  /// Sales by the hour of the day, as a file.
+  ///
+  /// The table of GET /owner/reports/hourly (the till's payments by the hour, business days `from`..`to`, at most 93;.
+  /// the same `reports.view` rule and never from a staff PIN session) as CSV (default) or an Excel workbook (`format`).
+  /// Rate limited (`report-csv`).
+  ///
+  /// [from] - Birinchi biznes kun (YYYY-MM-DD).
+  ///
+  /// [to] - Oxirgi biznes kun (YYYY-MM-DD), ko'pi bilan 93 kun.
+  ///
+  /// [branchId] - Filial.
+  ///
+  /// [format] - csv | xlsx (standart csv).
+  @GET('/v1/owner/reports/hourly/export')
+  @DioResponseType(ResponseType.stream)
+  Stream<String> reportHourlyExport({
+    @Query('from') String? from,
+    @Query('to') String? to,
+    @Query('branch_id') int? branchId,
+    @Query('format') String? format,
+  });
+
   /// Kitchen prep time report (tayyorlash vaqti).
   ///
   /// P6-33 (KDS v2): how long the kitchen took for the lines that reached it in the branch's business days `from`..`to`.
@@ -174,12 +253,39 @@ abstract class OwnerReportsApi {
     @Query('station_id') int? stationId,
   });
 
+  /// Service quality.
+  ///
+  /// How the restaurant handles its marketplace orders (Telegram and the mobile app) in the period, by the day they.
+  /// were placed: `acceptance_rate` and `cancel_rate` (percent, one decimal), the average time to accept (not paid.
+  /// online) and to get ready after acceptance in seconds, and the ratings of the period (count, average, 1-5 spread,.
+  /// a weekly series; no comments or authors). `closed_minutes` is null until the availability log exists. Same rules.
+  /// as the platform's store quality check, for the restaurant's own period. `branch_id` narrows to a branch.
+  ///
+  /// [from] - Birinchi kun (YYYY-MM-DD).
+  ///
+  /// [to] - Oxirgi kun (YYYY-MM-DD), ko'pi bilan 366 kun.
+  ///
+  /// [branchId] - Filial.
+  @GET('/v1/owner/reports/quality')
+  Future<GetV1OwnerReportsQualityResponse> reportQuality({
+    @Query('from') String? from,
+    @Query('to') String? to,
+    @Query('branch_id') int? branchId,
+  });
+
   /// Sales for a period.
   ///
   /// `from` and `to` (YYYY-MM-DD, both included, at most 366 days) are calendar days of the store's timezone; an.
-  /// order counts on the day it was placed. `revenue` is the total of the delivered orders. `series` has one row per.
-  /// `group_by` bucket (day; week from Monday; month), zeros included. `branch_id` narrows to a branch (a branch-bound.
-  /// manager always gets theirs). Money is a string with two decimals.
+  /// order counts on the day it was placed (`period.basis` is `created_at`). `revenue` is the total of the delivered.
+  /// orders. `series` has one row per `group_by` bucket (day; week from Monday; month), zeros included. `branch_id`.
+  /// narrows to a branch (a branch-bound manager always gets theirs). Money is a string with two decimals.
+  ///
+  /// `include` (comma list) adds `weekdays` (seven rows, Monday first: orders, delivered, revenue, and how many such.
+  /// days the period has) and `heatmap` (7 weekdays x 24 hours of order counts, the hour the order was placed in the.
+  /// store's timezone); both add up to `summary`. `compare` (`previous_period` | `previous_year`) adds `previous` (the.
+  /// same report for the earlier period; a 7-day period goes back 52 weeks for the year so weekdays line up) and.
+  /// `delta` (per summary figure: the difference and the whole-percent change, null when the earlier period had.
+  /// none). The till's hours (money taken by the hour) are a different basis: GET /owner/reports/hourly.
   ///
   /// [from] - Birinchi kun (YYYY-MM-DD).
   ///
@@ -188,12 +294,18 @@ abstract class OwnerReportsApi {
   /// [branchId] - Filial.
   ///
   /// [groupBy] - day | week | month (standart day).
+  ///
+  /// [include] - Vergul bilan: weekdays, heatmap.
+  ///
+  /// [compare] - previous_period | previous_year.
   @GET('/v1/owner/reports/sales')
   Future<GetV1OwnerReportsSalesResponse> reportSales({
     @Query('from') String? from,
     @Query('to') String? to,
     @Query('branch_id') int? branchId,
     @Query('group_by') String? groupBy,
+    @Query('include') String? include,
+    @Query('compare') String? compare,
   });
 
   /// Best sellers for a period.

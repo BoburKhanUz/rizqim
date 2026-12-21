@@ -7,15 +7,15 @@ part of 'refunds.dart';
 // **************************************************************************
 
 Refunds _$RefundsFromJson(Map<String, dynamic> json) => Refunds(
-  count: (json['count'] as num).toInt(),
-  amount: json['amount'] as String,
-  byMethod: (json['by_method'] as List<dynamic>)
-      .map((e) => ByMethod2.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  basis: json['basis'] as String,
+  refundedOrders: (json['refunded_orders'] as num).toInt(),
+  partialCount: (json['partial_count'] as num).toInt(),
+  partialAmount: json['partial_amount'] as String,
 );
 
 Map<String, dynamic> _$RefundsToJson(Refunds instance) => <String, dynamic>{
-  'count': instance.count,
-  'amount': instance.amount,
-  'by_method': instance.byMethod,
+  'basis': instance.basis,
+  'refunded_orders': instance.refundedOrders,
+  'partial_count': instance.partialCount,
+  'partial_amount': instance.partialAmount,
 };

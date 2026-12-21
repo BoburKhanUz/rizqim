@@ -4,25 +4,27 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'by_method2.dart';
-
 part 'refunds.g.dart';
 
 @JsonSerializable()
 class Refunds {
   const Refunds({
-    required this.count,
-    required this.amount,
-    required this.byMethod,
+    required this.basis,
+    required this.refundedOrders,
+    required this.partialCount,
+    required this.partialAmount,
   });
 
   factory Refunds.fromJson(Map<String, Object?> json) =>
       _$RefundsFromJson(json);
 
-  final int count;
-  final String amount;
-  @JsonKey(name: 'by_method')
-  final List<ByMethod2> byMethod;
+  final String basis;
+  @JsonKey(name: 'refunded_orders')
+  final int refundedOrders;
+  @JsonKey(name: 'partial_count')
+  final int partialCount;
+  @JsonKey(name: 'partial_amount')
+  final String partialAmount;
 
   Map<String, Object?> toJson() => _$RefundsToJson(this);
 }

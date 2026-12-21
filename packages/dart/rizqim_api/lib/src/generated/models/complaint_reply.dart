@@ -11,35 +11,11 @@ part 'complaint_reply.g.dart';
 
 @JsonSerializable()
 class ComplaintReply {
-  const ComplaintReply({
-    required this.id,
-    required this.complaintId,
-    required this.authorId,
-    required this.body,
-    required this.cannedReplyId,
-    required this.channel,
-    required this.createdAt,
-    required this.updatedAt,
-    this.complaint,
-    this.author,
-  });
+  const ComplaintReply({this.complaint, this.author});
 
   factory ComplaintReply.fromJson(Map<String, Object?> json) =>
       _$ComplaintReplyFromJson(json);
 
-  final int id;
-  @JsonKey(name: 'complaint_id')
-  final int complaintId;
-  @JsonKey(name: 'author_id')
-  final int? authorId;
-  final String body;
-  @JsonKey(name: 'canned_reply_id')
-  final int? cannedReplyId;
-  final String channel;
-  @JsonKey(name: 'created_at')
-  final DateTime? createdAt;
-  @JsonKey(name: 'updated_at')
-  final DateTime? updatedAt;
   final Complaint? complaint;
   final User? author;
 

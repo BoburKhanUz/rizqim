@@ -4,20 +4,29 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'voucher2.dart';
-import 'entries12.dart';
+import 'device24.dart';
+import 'errors2.dart';
 
 part 'data365.g.dart';
 
 @JsonSerializable()
 class Data365 {
-  const Data365({required this.voucher, required this.entries});
+  const Data365({
+    required this.serverTime,
+    required this.device,
+    required this.errors,
+    required this.errorsCount,
+  });
 
   factory Data365.fromJson(Map<String, Object?> json) =>
       _$Data365FromJson(json);
 
-  final Voucher2 voucher;
-  final List<Entries12> entries;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
+  final Device24 device;
+  final List<Errors2> errors;
+  @JsonKey(name: 'errors_count')
+  final int errorsCount;
 
   Map<String, Object?> toJson() => _$Data365ToJson(this);
 }

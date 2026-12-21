@@ -4,44 +4,49 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'period5.dart';
+import 'ratings.dart';
+
 part 'data196.g.dart';
 
 @JsonSerializable()
 class Data196 {
   const Data196({
-    required this.id,
+    required this.period,
     required this.branchId,
-    required this.diningTableId,
-    required this.diningTableName,
-    required this.hallId,
-    required this.tableKind,
-    required this.dayType,
-    required this.price,
-    required this.validFrom,
-    required this.validTo,
+    required this.channels,
+    required this.orders,
+    required this.accepted,
+    required this.acceptanceRate,
+    required this.canceled,
+    required this.cancelRate,
+    required this.avgAcceptSeconds,
+    required this.avgPrepSeconds,
+    required this.ratings,
+    required this.closedMinutes,
   });
 
   factory Data196.fromJson(Map<String, Object?> json) =>
       _$Data196FromJson(json);
 
-  final int id;
+  final Period5 period;
   @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'dining_table_id')
-  final int? diningTableId;
-  @JsonKey(name: 'dining_table_name')
-  final String? diningTableName;
-  @JsonKey(name: 'hall_id')
-  final int? hallId;
-  @JsonKey(name: 'table_kind')
-  final String? tableKind;
-  @JsonKey(name: 'day_type')
-  final String dayType;
-  final String price;
-  @JsonKey(name: 'valid_from')
-  final String? validFrom;
-  @JsonKey(name: 'valid_to')
-  final String? validTo;
+  final int? branchId;
+  final List<String> channels;
+  final int orders;
+  final int accepted;
+  @JsonKey(name: 'acceptance_rate')
+  final String? acceptanceRate;
+  final int canceled;
+  @JsonKey(name: 'cancel_rate')
+  final String? cancelRate;
+  @JsonKey(name: 'avg_accept_seconds')
+  final int? avgAcceptSeconds;
+  @JsonKey(name: 'avg_prep_seconds')
+  final int? avgPrepSeconds;
+  final Ratings ratings;
+  @JsonKey(name: 'closed_minutes')
+  final int? closedMinutes;
 
   Map<String, Object?> toJson() => _$Data196ToJson(this);
 }

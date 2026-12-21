@@ -8,13 +8,25 @@ part 'period6.g.dart';
 
 @JsonSerializable()
 class Period6 {
-  const Period6({required this.from, required this.to});
+  const Period6({
+    required this.from,
+    required this.to,
+    required this.days,
+    required this.timezone,
+    required this.basis,
+    required this.groupBy,
+  });
 
   factory Period6.fromJson(Map<String, Object?> json) =>
       _$Period6FromJson(json);
 
   final String from;
-  final String? to;
+  final String to;
+  final int days;
+  final String timezone;
+  final String basis;
+  @JsonKey(name: 'group_by')
+  final String groupBy;
 
   Map<String, Object?> toJson() => _$Period6ToJson(this);
 }

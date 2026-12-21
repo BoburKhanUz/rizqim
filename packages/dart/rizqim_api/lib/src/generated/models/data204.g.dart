@@ -6,10 +6,14 @@ part of 'data204.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data204 _$Data204FromJson(Map<String, dynamic> json) =>
-    Data204(path: json['path'] as String, url: json['url'] as String);
+Data204 _$Data204FromJson(Map<String, dynamic> json) => Data204(
+  channels: json['channels'] as List<dynamic>,
+  settings: (json['settings'] as List<dynamic>)
+      .map((e) => Settings5.fromJson(e as Map<String, dynamic>))
+      .toList(),
+);
 
 Map<String, dynamic> _$Data204ToJson(Data204 instance) => <String, dynamic>{
-  'path': instance.path,
-  'url': instance.url,
+  'channels': instance.channels,
+  'settings': instance.settings,
 };

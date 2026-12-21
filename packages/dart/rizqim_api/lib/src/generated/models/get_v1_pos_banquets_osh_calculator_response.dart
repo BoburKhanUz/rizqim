@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data234.dart';
+import 'data238.dart';
 
 part 'get_v1_pos_banquets_osh_calculator_response.g.dart';
 
@@ -22,7 +22,7 @@ class GetV1PosBanquetsOshCalculatorResponse {
 
   final bool success;
   final String message;
-  final Data234 data;
+  final Data238 data;
 
   Map<String, Object?> toJson() =>
       _$GetV1PosBanquetsOshCalculatorResponseToJson(this);

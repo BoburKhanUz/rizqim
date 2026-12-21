@@ -9,6 +9,7 @@ import 'addresses/addresses_api.dart';
 import 'analytics/analytics_api.dart';
 import 'auth/auth_api.dart';
 import 'catalog/catalog_api.dart';
+import 'client_errors/client_errors_api.dart';
 import 'complaints/complaints_api.dart';
 import 'couriers/couriers_api.dart';
 import 'delivery/delivery_api.dart';
@@ -114,6 +115,7 @@ class RizqimApi {
   AnalyticsApi? _analytics;
   AuthApi? _auth;
   CatalogApi? _catalog;
+  ClientErrorsApi? _clientErrors;
   ComplaintsApi? _complaints;
   CouriersApi? _couriers;
   DeliveryApi? _delivery;
@@ -208,6 +210,9 @@ class RizqimApi {
   AuthApi get auth => _auth ??= AuthApi(_dio, baseUrl: _baseUrl);
 
   CatalogApi get catalog => _catalog ??= CatalogApi(_dio, baseUrl: _baseUrl);
+
+  ClientErrorsApi get clientErrors =>
+      _clientErrors ??= ClientErrorsApi(_dio, baseUrl: _baseUrl);
 
   ComplaintsApi get complaints =>
       _complaints ??= ComplaintsApi(_dio, baseUrl: _baseUrl);

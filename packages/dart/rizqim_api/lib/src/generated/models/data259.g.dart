@@ -6,12 +6,9 @@ part of 'data259.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data259 _$Data259FromJson(Map<String, dynamic> json) => Data259(
-  requestId: json['request_id'] as String,
-  claimed: json['claimed'] as bool,
-);
+Data259 _$Data259FromJson(Map<String, dynamic> json) =>
+    Data259(event: Event13.fromJson(json['event'] as Map<String, dynamic>));
 
 Map<String, dynamic> _$Data259ToJson(Data259 instance) => <String, dynamic>{
-  'request_id': instance.requestId,
-  'claimed': instance.claimed,
+  'event': instance.event,
 };

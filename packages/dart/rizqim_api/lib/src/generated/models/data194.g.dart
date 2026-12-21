@@ -9,19 +9,19 @@ part of 'data194.dart';
 Data194 _$Data194FromJson(Map<String, dynamic> json) => Data194(
   period: Period4.fromJson(json['period'] as Map<String, dynamic>),
   branchId: (json['branch_id'] as num?)?.toInt(),
-  sort: json['sort'] as String,
-  products: (json['products'] as List<dynamic>)
-      .map((e) => Products8.fromJson(e as Map<String, dynamic>))
+  hours: (json['hours'] as List<dynamic>)
+      .map((e) => Hours.fromJson(e as Map<String, dynamic>))
       .toList(),
-  comboParts: (json['combo_parts'] as List<dynamic>)
-      .map((e) => ComboParts.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  peak: json['peak'] == null
+      ? null
+      : Peak.fromJson(json['peak'] as Map<String, dynamic>),
+  totals: Totals4.fromJson(json['totals'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data194ToJson(Data194 instance) => <String, dynamic>{
   'period': instance.period,
   'branch_id': instance.branchId,
-  'sort': instance.sort,
-  'products': instance.products,
-  'combo_parts': instance.comboParts,
+  'hours': instance.hours,
+  'peak': instance.peak,
+  'totals': instance.totals,
 };

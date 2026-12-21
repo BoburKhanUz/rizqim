@@ -8,28 +8,40 @@ part of 'data226.dart';
 
 Data226 _$Data226FromJson(Map<String, dynamic> json) => Data226(
   id: (json['id'] as num).toInt(),
-  branchId: (json['branch_id'] as num).toInt(),
-  type: json['type'] as String,
-  subjectId: (json['subject_id'] as num).toInt(),
-  subjectUuid: json['subject_uuid'],
-  name: json['name'],
-  reason: json['reason'] as String?,
-  until: json['until'] as String?,
-  createdBy: (json['created_by'] as num?)?.toInt(),
-  createdByName: json['created_by_name'] as String?,
+  name: json['name'] as String,
+  role: json['role'] as String,
+  roleLabel: json['role_label'] as String,
+  branch: json['branch'] == null
+      ? null
+      : Branch16.fromJson(json['branch'] as Map<String, dynamic>),
+  courierType: json['courier_type'] as String?,
+  phone: json['phone'] as String?,
+  loginPhoneEnabled: json['login_phone_enabled'] as bool,
+  loginPhoneProof: json['login_phone_proof'] == null
+      ? null
+      : LoginPhoneProof.fromJson(json['login_phone_proof'] as String?),
+  hasPin: json['has_pin'] as bool,
+  staffCode: json['staff_code'] as String?,
+  telegramLinked: json['telegram_linked'] as bool,
+  invitePending: json['invite_pending'] as bool,
+  canEdit: json['can_edit'] as bool,
   createdAt: json['created_at'] as String?,
 );
 
 Map<String, dynamic> _$Data226ToJson(Data226 instance) => <String, dynamic>{
   'id': instance.id,
-  'branch_id': instance.branchId,
-  'type': instance.type,
-  'subject_id': instance.subjectId,
-  'subject_uuid': instance.subjectUuid,
   'name': instance.name,
-  'reason': instance.reason,
-  'until': instance.until,
-  'created_by': instance.createdBy,
-  'created_by_name': instance.createdByName,
+  'role': instance.role,
+  'role_label': instance.roleLabel,
+  'branch': instance.branch,
+  'courier_type': instance.courierType,
+  'phone': instance.phone,
+  'login_phone_enabled': instance.loginPhoneEnabled,
+  'login_phone_proof': instance.loginPhoneProof,
+  'has_pin': instance.hasPin,
+  'staff_code': instance.staffCode,
+  'telegram_linked': instance.telegramLinked,
+  'invite_pending': instance.invitePending,
+  'can_edit': instance.canEdit,
   'created_at': instance.createdAt,
 };

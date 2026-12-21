@@ -1897,6 +1897,113 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/monitoring/client-errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * App errors
+         * @description The error groups, newest report first, paged (`cursor` from `next_cursor`, `per_page` 1-100, default 25).
+         *     `status`: `open` (default), `resolved`, `muted` or `all`. Filters: `app`, `q` (part of the type or message).
+         *     `last_24h` counts every report of the group in the last 24 hours (a cache counter: it starts again if the cache
+         *     is flushed); `total` every report ever. `counts`: groups per status.
+         */
+        get: operations["admin.monitoring.client_errors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/monitoring/client-errors/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One app error
+         * @description The group and its newest stored samples (up to 20; at most 20 are stored per hour and they are kept two
+         *     months). A sample: the release, the platform, the route, the scrubbed stack and context, and who sent it:
+         *     `user_id`, `device_id` and the store (ids and the store's name only).
+         */
+        get: operations["admin.monitoring.client_error"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/monitoring/client-errors/{id}/mute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mute an app error
+         * @description Known noise: the group is still counted but never raises the `client_errors` alert, and a new report does not
+         *     open it. 409 `client_error_muted` if it is muted already.
+         */
+        post: operations["admin.monitoring.client_error_muted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/monitoring/client-errors/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen an app error
+         * @description Back to `open` from `resolved` or `muted`. 409 `client_error_open` if it is open already.
+         */
+        post: operations["admin.monitoring.client_error_reopened"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/monitoring/client-errors/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve an app error
+         * @description "Fixed". The group leaves the open list; a new report of the same error opens it again. A resolved group is
+         *     removed 90 days later. 409 `client_error_resolved` if it is resolved already.
+         */
+        post: operations["admin.monitoring.client_error_resolved"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/monitoring/failed-jobs": {
         parameters: {
             query?: never;
@@ -2019,7 +2126,7 @@ export interface paths {
          * @description One rule per kind (failed_jobs_spike, queue_backlog, pos_device_offline, fiscal_failures, settlement_failures,
          *     backup_stale, scheduler_stale; M3: db_connections, db_long_transaction, db_lock_waits, wal_archive,
          *     pitr_backup_stale, restore_drill_stale, disk_usage, redis_memory, queue_worker_stale, realtime_down, table_bloat,
-         *     partitions, tls_expiry; M5: pos_sync_signature; review 17: sms_failures). `action`: what to do when it fires, one sentence. `severity` is the kind's highest (some
+         *     partitions, tls_expiry; M5: pos_sync_signature; review 17: sms_failures; Wave H: owner_reports; Wave P: client_errors). `action`: what to do when it fires, one sentence. `severity` is the kind's highest (some
          *     kinds' alerts start as a warning and become critical). `fields` says what each threshold means (label, unit, allowed range) and is null
          *     for a threshold the kind does not use; `defaults` are the built-in values. `telegram_configured`: whether an ops
          *     (or superadmin) chat is set, i.e. whether `telegram: true` reaches anyone.
@@ -4499,6 +4606,38 @@ export interface paths {
         get: operations["menuAvailability.index"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/client-errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report errors of a web app
+         * @description The partner web panel, the control centre and the Mini App send 1-10 reports. No sign-in is needed (an error on
+         *     the sign-in page is reported too, under a stricter limit); with a `Bearer` token the report is tied to that
+         *     user and their store. Each report: `app` (`partner_web`, `platform_admin` or `miniapp`), `type` (the error's
+         *     class) and/or `message`, and optionally `stack`, `release`, `platform`, `path` and a flat `context` map.
+         *
+         *     The server scrubs every text before anything is stored (phone numbers, tokens, `Bearer` values, Telegram
+         *     initData, e-mail addresses, card numbers, query strings, long numbers), turns `path` into a route (`/orders/:id`),
+         *     groups reports by app, type and the first stack frames, and keeps at most 20 samples per group and hour.
+         *     It never stores an IP address or a User-Agent. Do not put a person's name, phone or address in an error.
+         *
+         *     Answers 202 with how many reports were accepted and dropped (never which): a report that is not an object, with
+         *     an unknown `app` (or a POS app) or without `type` and `message` is dropped. 422 only for a malformed envelope
+         *     (no `reports`, more than 10, an unknown top-level field), 413 for a body over 128 KB, 429 over a limit.
+         */
+        post: operations["clientError.store"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8205,6 +8344,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/owner/reports/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Branches side by side
+         * @description One row per branch of the store (a branch with no orders is zeros; a branch-bound manager gets their own branch
+         *     only), plus a row for orders placed without a branch and `totals`. Orders by the day they were placed
+         *     (`period.basis` is `created_at`): orders, delivered, canceled (canceled + rejected) and its share in percent
+         *     with one decimal, `revenue` of the delivered, `average_check`, and the average kitchen start (accepted ->
+         *     preparing) and delivery time in seconds (the Mini App analytics' `times`). With `compare` every row has `delta`
+         *     against the earlier period (`previous_period` | `previous_year`); `cancel_rate_points` is the change in percentage
+         *     points. The result is kept for a minute.
+         */
+        get: operations["report.branches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/reports/cancellations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cancellations
+         * @description Canceled and rejected orders of the period (by the day they were placed; the same `canceled_count` as the sales
+         *     summary): `by_reason` (the cancel reason; `unspecified` for old cancellations without one), `by_actor` (customer,
+         *     the restaurant, the RIZQIM team, the system, unknown; always all five), the revenue lost (the orders' total), the
+         *     unpaid online orders that expired on their own (`unpaid_expired`, a part of the same count) and, on their own basis
+         *     (`decided_at`), the approved partial refunds. No customer data. `branch_id` narrows to a branch. Kept for a minute.
+         */
+        get: operations["report.cancellations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/owner/reports/channel-revenue": {
         parameters: {
             query?: never;
@@ -8341,8 +8530,11 @@ export interface paths {
         /**
          * Download a report as CSV
          * @description `report`: `orders` (one row per order, at most 93 days and 50 000 orders), `sales` (the `group_by` series and a
-         *     total row, at most 366 days) or `products` (the top 50, `sort` as in top-products). Streamed as
-         *     `text/csv; charset=UTF-8` with a BOM; money in UZS with two decimals; times in the store's timezone.
+         *     total row, at most 366 days) or `products` (the top 50, `sort` as in top-products), and the analytics tables
+         *     `weekdays`, `heatmap`, `branches` (`compare` as in the branches report), `cancellations` and `quality` (at most
+         *     366 days). `format` is `csv` (default) or `xlsx`: the analytics tables are also available as an Excel workbook
+         *     (a sheet per table); `orders`, `sales` and `products` are CSV only. Streamed as `text/csv; charset=UTF-8` with a
+         *     BOM; money in UZS with two decimals; times in the store's timezone. No customer data in any file.
          *     Too many orders for one file: 422, pick a shorter period. Rate limited (`report-csv`).
          */
         get: operations["report.export"];
@@ -8379,6 +8571,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/owner/reports/hourly/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sales by the hour of the day, as a file
+         * @description The table of GET /owner/reports/hourly (the till's payments by the hour, business days `from`..`to`, at most 93;
+         *     the same `reports.view` rule and never from a staff PIN session) as CSV (default) or an Excel workbook (`format`).
+         *     Rate limited (`report-csv`).
+         */
+        get: operations["report.hourlyExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/owner/reports/kitchen-times": {
         parameters: {
             query?: never;
@@ -8406,6 +8620,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/owner/reports/quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Service quality
+         * @description How the restaurant handles its marketplace orders (Telegram and the mobile app) in the period, by the day they
+         *     were placed: `acceptance_rate` and `cancel_rate` (percent, one decimal), the average time to accept (not paid
+         *     online) and to get ready after acceptance in seconds, and the ratings of the period (count, average, 1-5 spread,
+         *     a weekly series; no comments or authors). `closed_minutes` is null until the availability log exists. Same rules
+         *     as the platform's store quality check, for the restaurant's own period. `branch_id` narrows to a branch.
+         */
+        get: operations["report.quality"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/owner/reports/sales": {
         parameters: {
             query?: never;
@@ -8416,9 +8654,16 @@ export interface paths {
         /**
          * Sales for a period
          * @description `from` and `to` (YYYY-MM-DD, both included, at most 366 days) are calendar days of the store's timezone; an
-         *     order counts on the day it was placed. `revenue` is the total of the delivered orders. `series` has one row per
-         *     `group_by` bucket (day; week from Monday; month), zeros included. `branch_id` narrows to a branch (a branch-bound
-         *     manager always gets theirs). Money is a string with two decimals.
+         *     order counts on the day it was placed (`period.basis` is `created_at`). `revenue` is the total of the delivered
+         *     orders. `series` has one row per `group_by` bucket (day; week from Monday; month), zeros included. `branch_id`
+         *     narrows to a branch (a branch-bound manager always gets theirs). Money is a string with two decimals.
+         *
+         *     `include` (comma list) adds `weekdays` (seven rows, Monday first: orders, delivered, revenue, and how many such
+         *     days the period has) and `heatmap` (7 weekdays x 24 hours of order counts, the hour the order was placed in the
+         *     store's timezone); both add up to `summary`. `compare` (`previous_period` | `previous_year`) adds `previous` (the
+         *     same report for the earlier period; a 7-day period goes back 52 weeks for the year so weekdays line up) and
+         *     `delta` (per summary figure: the difference and the whole-percent change, null when the earlier period had
+         *     none). The till's hours (money taken by the hour) are a different basis: GET /owner/reports/hourly.
          */
         get: operations["report.sales"];
         put?: never;
@@ -10436,6 +10681,29 @@ export interface paths {
         get: operations["posCatalog.index"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pos/client-errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report errors of a POS app
+         * @description The same as `POST /client-errors`, for the POS apps, with the terminal's own token (`auth:device`): `app` is
+         *     `pos_cashier`, `pos_waiter`, `pos_kds` or `pos_display`. The report is tied to the terminal and its store. The
+         *     apps keep up to 50 reports in a file while offline and send them later; with an `Idempotency-Key` (optional) a
+         *     batch sent again after a lost answer is counted once.
+         */
+        post: operations["clientError.storePos"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13414,23 +13682,13 @@ export interface components {
             order?: components["schemas"]["Order"];
             user?: components["schemas"]["User"];
             resolver?: components["schemas"]["User"] | null;
-            assignee?: components["schemas"]["User"] | null;
+            assignee?: components["schemas"]["User"];
             replies?: components["schemas"]["ComplaintReply"][];
         };
         /** ComplaintReply */
         ComplaintReply: {
-            id: number;
-            complaint_id: number;
-            author_id: number | null;
-            body: string;
-            canned_reply_id: number | null;
-            channel: string;
-            /** Format: date-time */
-            created_at: string | null;
-            /** Format: date-time */
-            updated_at: string | null;
             complaint?: components["schemas"]["Complaint"];
-            author?: components["schemas"]["User"] | null;
+            author?: components["schemas"]["User"];
         };
         /**
          * CourierType
@@ -20259,7 +20517,7 @@ export interface operations {
         parameters: {
             query?: {
                 state?: "active" | "all" | "open" | "acknowledged" | "resolved" | null;
-                kind?: "failed_jobs_spike" | "queue_backlog" | "pos_device_offline" | "fiscal_failures" | "settlement_failures" | "backup_stale" | "scheduler_stale" | "db_connections" | "db_long_transaction" | "db_lock_waits" | "wal_archive" | "pitr_backup_stale" | "restore_drill_stale" | "disk_usage" | "redis_memory" | "queue_worker_stale" | "realtime_down" | "table_bloat" | "partitions" | "tls_expiry" | "pos_sync_signature" | "sms_failures" | "owner_reports" | null;
+                kind?: "failed_jobs_spike" | "queue_backlog" | "pos_device_offline" | "fiscal_failures" | "settlement_failures" | "backup_stale" | "scheduler_stale" | "db_connections" | "db_long_transaction" | "db_lock_waits" | "wal_archive" | "pitr_backup_stale" | "restore_drill_stale" | "disk_usage" | "redis_memory" | "queue_worker_stale" | "realtime_down" | "table_bloat" | "partitions" | "tls_expiry" | "pos_sync_signature" | "sms_failures" | "owner_reports" | "client_errors" | null;
                 severity?: "critical" | "warning" | "info" | null;
                 store_id?: number | null;
                 per_page?: number | null;
@@ -20506,6 +20764,275 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.monitoring.client_errors": {
+        parameters: {
+            query?: {
+                status?: "all" | "open" | "resolved" | "muted" | null;
+                app?: "partner_web" | "platform_admin" | "miniapp" | "pos_cashier" | "pos_waiter" | "pos_kds" | "pos_display" | null;
+                q?: string | null;
+                per_page?: number | null;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            data: {
+                                id: number;
+                                app: string;
+                                app_label: string;
+                                type: string;
+                                message: string;
+                                first_seen_at: string;
+                                last_seen_at: string;
+                                last_release: string | null;
+                                total: number;
+                                last_24h: number;
+                                status: string;
+                                resolved: {
+                                    by: {
+                                        id: number;
+                                        name: string;
+                                    } | null;
+                                    at: string;
+                                } | null;
+                            }[];
+                            next_cursor: string | null;
+                            prev_cursor: string | null;
+                            per_page: number;
+                            counts: {
+                                open: number;
+                                resolved: number;
+                                muted: number;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.monitoring.client_error": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            app: string;
+                            app_label: string;
+                            type: string;
+                            message: string;
+                            first_seen_at: string;
+                            last_seen_at: string;
+                            last_release: string | null;
+                            total: number;
+                            last_24h: number;
+                            status: string;
+                            resolved: {
+                                by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                at: string;
+                            } | null;
+                            samples: {
+                                id: number;
+                                received_at: string;
+                                release: string | null;
+                                platform: string | null;
+                                path: string | null;
+                                stack: string | null;
+                                context: {
+                                    [key: string]: unknown;
+                                } | null;
+                                user_id: number | null;
+                                device_id: number | null;
+                                store: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such group */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.monitoring.client_error_muted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            status: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Already muted (client_error_muted) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.monitoring.client_error_reopened": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            status: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Already open (client_error_open) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.monitoring.client_error_resolved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            status: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Already resolved (client_error_resolved) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     "admin.monitoring.failed_jobs": {
@@ -28211,6 +28738,60 @@ export interface operations {
             };
         };
     };
+    "clientError.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description 1-10 reports: {app, type?, message?, stack?, release?, platform?, path?, context?}. */
+                    reports: {
+                        app: string;
+                        type?: string;
+                        message?: string;
+                        stack?: string;
+                        release?: string;
+                        platform?: string;
+                        path?: string;
+                        context?: {
+                            [key: string]: unknown;
+                        };
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted and dropped counts. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            accepted: number;
+                            dropped: number;
+                        };
+                    };
+                };
+            };
+            /** @description The body is over 128 KB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "complaint.index": {
         parameters: {
             query?: never;
@@ -29215,7 +29796,7 @@ export interface operations {
                         message: string;
                         data: {
                             items: {
-                                id: number;
+                                id: string;
                                 /** @constant */
                                 title: "To'lov Talab Qilinadi ⚠️";
                                 /** @constant */
@@ -39980,6 +40561,186 @@ export interface operations {
             };
         };
     };
+    "report.branches": {
+        parameters: {
+            query?: {
+                /** @description Birinchi kun (YYYY-MM-DD). */
+                from?: string;
+                /** @description Oxirgi kun (YYYY-MM-DD), ko'pi bilan 366 kun. */
+                to?: string;
+                /** @description Filial (filialga bog'langan menejer uchun doim o'ziniki). */
+                branch_id?: number;
+                /** @description previous_period | previous_year. */
+                compare?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            period: {
+                                from: string;
+                                to: string;
+                                days: number;
+                                timezone: string;
+                                basis: string;
+                            };
+                            branch_id: number | null;
+                            compare: string | null;
+                            previous_period: {
+                                from: string;
+                                to: string;
+                                days: number;
+                                timezone: string;
+                                basis: string;
+                            } | null;
+                            branches: {
+                                branch_id: number | null;
+                                name: string | null;
+                                orders_count: number;
+                                delivered_count: number;
+                                canceled_count: number;
+                                cancel_rate: string | null;
+                                revenue: string;
+                                average_check: string;
+                                average_prep_seconds: number | null;
+                                average_delivery_seconds: number | null;
+                                delta: {
+                                    orders_count: {
+                                        absolute: number;
+                                        percent: number | null;
+                                    };
+                                    delivered_count: {
+                                        absolute: number;
+                                        percent: number | null;
+                                    };
+                                    revenue: {
+                                        absolute: string;
+                                        percent: number | null;
+                                    };
+                                    average_check: {
+                                        absolute: string;
+                                        percent: number | null;
+                                    };
+                                    cancel_rate_points: string | null;
+                                } | null;
+                            }[];
+                            totals: {
+                                branch_id: number | null;
+                                name: string | null;
+                                orders_count: number;
+                                delivered_count: number;
+                                canceled_count: number;
+                                cancel_rate: string | null;
+                                revenue: string;
+                                average_check: string;
+                                average_prep_seconds: number | null;
+                                average_delivery_seconds: number | null;
+                                delta: {
+                                    orders_count: {
+                                        absolute: number;
+                                        percent: number | null;
+                                    };
+                                    delivered_count: {
+                                        absolute: number;
+                                        percent: number | null;
+                                    };
+                                    revenue: {
+                                        absolute: string;
+                                        percent: number | null;
+                                    };
+                                    average_check: {
+                                        absolute: string;
+                                        percent: number | null;
+                                    };
+                                    cancel_rate_points: string | null;
+                                } | null;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "report.cancellations": {
+        parameters: {
+            query?: {
+                /** @description Birinchi kun (YYYY-MM-DD). */
+                from?: string;
+                /** @description Oxirgi kun (YYYY-MM-DD), ko'pi bilan 366 kun. */
+                to?: string;
+                /** @description Filial. */
+                branch_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            period: {
+                                from: string;
+                                to: string;
+                                days: number;
+                                timezone: string;
+                                basis: string;
+                            };
+                            branch_id: number | null;
+                            summary: {
+                                orders_count: number;
+                                canceled_count: number;
+                                cancel_rate: string | null;
+                                lost_revenue: string;
+                            };
+                            by_reason: {
+                                reason: string;
+                                label: string;
+                                count: number;
+                                lost_revenue: string;
+                            }[];
+                            by_actor: {
+                                actor: string;
+                                label: string;
+                                count: number;
+                                lost_revenue: string;
+                            }[];
+                            unpaid_expired: {
+                                count: number;
+                                lost_revenue: string;
+                            };
+                            refunds: {
+                                basis: string;
+                                refunded_orders: number;
+                                partial_count: number;
+                                partial_amount: string;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
     "channelRevenue.show": {
         parameters: {
             query?: {
@@ -40369,8 +41130,12 @@ export interface operations {
     "report.export": {
         parameters: {
             query?: {
-                /** @description orders | sales | products. */
+                /** @description orders | sales | products | weekdays | heatmap | branches | cancellations | quality. */
                 report?: string;
+                /** @description csv | xlsx (standart csv); xlsx faqat tahlil jadvallari uchun. */
+                format?: string;
+                /** @description branches uchun: previous_period | previous_year. */
+                compare?: string;
                 /** @description Birinchi kun (YYYY-MM-DD). */
                 from?: string;
                 /** @description Oxirgi kun (YYYY-MM-DD). */
@@ -40388,14 +41153,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description CSV fayl (UTF-8, BOM bilan) */
+            /** @description CSV fayl (UTF-8, BOM bilan) yoki xlsx */
             200: {
                 headers: {
-                    "Transfer-Encoding": "chunked";
+                    "Transfer-Encoding"?: "chunked";
+                    /** @example attachment */
+                    "Content-Disposition"?: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "text/csv; charset=UTF-8": string;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                     "text/csv": string;
                 };
             };
@@ -40465,6 +41233,41 @@ export interface operations {
                             };
                         };
                     };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "report.hourlyExport": {
+        parameters: {
+            query?: {
+                /** @description Birinchi biznes kun (YYYY-MM-DD). */
+                from?: string;
+                /** @description Oxirgi biznes kun (YYYY-MM-DD), ko'pi bilan 93 kun. */
+                to?: string;
+                /** @description Filial. */
+                branch_id?: number;
+                /** @description csv | xlsx (standart csv). */
+                format?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV fayl (UTF-8, BOM bilan) yoki xlsx */
+            200: {
+                headers: {
+                    "Transfer-Encoding"?: "chunked";
+                    /** @example attachment */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=UTF-8": string;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                    "text/csv": string;
                 };
             };
             401: components["responses"]["AuthenticationException"];
@@ -40569,6 +41372,66 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "report.quality": {
+        parameters: {
+            query?: {
+                /** @description Birinchi kun (YYYY-MM-DD). */
+                from?: string;
+                /** @description Oxirgi kun (YYYY-MM-DD), ko'pi bilan 366 kun. */
+                to?: string;
+                /** @description Filial. */
+                branch_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            period: {
+                                from: string;
+                                to: string;
+                                days: number;
+                                timezone: string;
+                                basis: string;
+                            };
+                            branch_id: number | null;
+                            channels: string[];
+                            orders: number;
+                            accepted: number;
+                            acceptance_rate: string | null;
+                            canceled: number;
+                            cancel_rate: string | null;
+                            avg_accept_seconds: number | null;
+                            avg_prep_seconds: number | null;
+                            ratings: {
+                                basis: string;
+                                count: number;
+                                average: string | null;
+                                distribution: number[];
+                                series: {
+                                    date: string;
+                                    count: number;
+                                    average: string;
+                                }[];
+                            };
+                            closed_minutes: number | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
     "report.sales": {
         parameters: {
             query?: {
@@ -40580,6 +41443,10 @@ export interface operations {
                 branch_id?: number;
                 /** @description day | week | month (standart day). */
                 group_by?: string;
+                /** @description Vergul bilan: weekdays, heatmap. */
+                include?: string;
+                /** @description previous_period | previous_year. */
+                compare?: string;
             };
             header?: never;
             path?: never;
@@ -40646,6 +41513,58 @@ export interface operations {
                                 orders: number;
                                 revenue: string;
                             }[];
+                            weekdays?: {
+                                weekday: number;
+                                label: string;
+                                days: number;
+                                orders: number;
+                                delivered: number;
+                                revenue: string;
+                            }[];
+                            heatmap?: {
+                                timezone: string;
+                                basis: string;
+                                max: number;
+                                total: number;
+                                rows: {
+                                    weekday: number;
+                                    hours: number[];
+                                }[];
+                            };
+                            compare?: string;
+                            previous?: {
+                                [key: string]: unknown;
+                            };
+                            delta?: {
+                                orders_count: {
+                                    absolute: number;
+                                    percent: number | null;
+                                };
+                                delivered_count: {
+                                    absolute: number;
+                                    percent: number | null;
+                                };
+                                canceled_count: {
+                                    absolute: number;
+                                    percent: number | null;
+                                };
+                                refunded_count: {
+                                    absolute: number;
+                                    percent: number | null;
+                                };
+                                active_count: {
+                                    absolute: number;
+                                    percent: number | null;
+                                };
+                                revenue: {
+                                    absolute: string;
+                                    percent: number | null;
+                                };
+                                average_check: {
+                                    absolute: string;
+                                    percent: number | null;
+                                };
+                            };
                         };
                     };
                 };
@@ -50294,6 +51213,64 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "clientError.storePos": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description 1-10 reports: {app, type?, message?, stack?, release?, platform?, path?, context?}. */
+                    reports: {
+                        app: string;
+                        type?: string;
+                        message?: string;
+                        stack?: string;
+                        release?: string;
+                        platform?: string;
+                        path?: string;
+                        context?: {
+                            [key: string]: unknown;
+                        };
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted and dropped counts. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            accepted: number;
+                            dropped: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description The body is over 128 KB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     "posClock.show": {

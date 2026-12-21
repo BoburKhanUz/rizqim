@@ -12,7 +12,7 @@ Billing _$BillingFromJson(Map<String, dynamic> json) => Billing(
       .map((e) => Bills.fromJson(e as Map<String, dynamic>))
       .toList(),
   refunds: (json['refunds'] as List<dynamic>)
-      .map((e) => Refunds2.fromJson(e as Map<String, dynamic>))
+      .map((e) => Refunds3.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

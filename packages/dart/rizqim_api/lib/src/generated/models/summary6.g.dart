@@ -15,7 +15,7 @@ Summary6 _$Summary6FromJson(Map<String, dynamic> json) => Summary6(
   overdueCount: (json['overdue_count'] as num).toInt(),
   nextDue: json['next_due'] == null
       ? null
-      : NextDue2.fromJson(json['next_due'] as Map<String, dynamic>),
+      : NextDue.fromJson(json['next_due'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Summary6ToJson(Summary6 instance) => <String, dynamic>{

@@ -4,9 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'batches2.dart';
-import 'days.dart';
-import 'write_offs2.dart';
+import 'write_offs.dart';
 
 part 'data34.g.dart';
 
@@ -16,10 +14,8 @@ class Data34 {
     required this.branchId,
     required this.from,
     required this.to,
-    required this.batches,
-    required this.days,
+    required this.reasons,
     required this.writeOffs,
-    required this.inSets,
   });
 
   factory Data34.fromJson(Map<String, Object?> json) => _$Data34FromJson(json);
@@ -28,12 +24,9 @@ class Data34 {
   final int branchId;
   final String from;
   final String to;
-  final List<Batches2> batches;
-  final List<Days> days;
+  final List<dynamic> reasons;
   @JsonKey(name: 'write_offs')
-  final List<WriteOffs2> writeOffs;
-  @JsonKey(name: 'in_sets')
-  final List<dynamic> inSets;
+  final List<WriteOffs> writeOffs;
 
   Map<String, Object?> toJson() => _$Data34ToJson(this);
 }

@@ -11,7 +11,7 @@ GetV1OwnerWaitlistResponse _$GetV1OwnerWaitlistResponseFromJson(
 ) => GetV1OwnerWaitlistResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data228.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data232.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerWaitlistResponseToJson(
