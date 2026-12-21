@@ -265,6 +265,8 @@ function Overview({ store }: { store: StoreCard }) {
         </Card>
       </Section>
 
+      {store.daily_report && <DailyReport report={store.daily_report} />}
+
       <Section title={t('stores_contacts')}>
         <Card padded={false}>
           {store.contacts.length === 0 ? (
@@ -314,6 +316,35 @@ function Overview({ store }: { store: StoreCard }) {
         </Card>
       </Section>
     </>
+  );
+}
+
+const REPORT_STATUS: Record<string, 'stores_dailyReport_pending' | 'stores_dailyReport_sent' | 'stores_dailyReport_failed' | 'stores_dailyReport_unknown'> = {
+  pending: 'stores_dailyReport_pending',
+  sent: 'stores_dailyReport_sent',
+  failed: 'stores_dailyReport_failed',
+  unknown: 'stores_dailyReport_unknown',
+};
+
+// The owner's daily report, read-only: on or off, when the next one is due and how the last one ended
+function DailyReport({ report }: { report: NonNullable<StoreCard['daily_report']> }) {
+  const t = useT();
+  return (
+    <Section title={t('stores_dailyReport')}>
+      <Card className="flex flex-col gap-1.5 text-footnote text-fg">
+        <p>
+          <Pill tone={report.enabled ? 'success' : 'neutral'}>{t(report.enabled ? 'stores_dailyReportOn' : 'stores_dailyReportOff')}</Pill>
+        </p>
+        {report.enabled && report.next_due_at && <p>{t('stores_dailyReportNext', { time: when(report.next_due_at) })}</p>}
+        {report.last ? (
+          <p className={report.last.status === 'failed' || report.last.status === 'unknown' ? 'font-bold text-danger-soft-fg' : undefined}>
+            {t('stores_dailyReportLast', { date: day(report.last.business_date), status: t(REPORT_STATUS[report.last.status] ?? 'stores_dailyReport_other') })}
+          </p>
+        ) : (
+          <p className="text-fg-muted">{t('stores_dailyReportNone')}</p>
+        )}
+      </Card>
+    </Section>
   );
 }
 

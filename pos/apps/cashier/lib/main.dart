@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pos_hardware/pos_hardware.dart';
 import 'package:pos_sync/pos_sync.dart';
+import 'package:pos_data/pos_data.dart' show PosErrorApp;
+import 'package:pos_ui/pos_ui.dart' show PosErrorCapture;
 import 'package:rizqim_api/rizqim_api.dart';
 
 import 'src/app.dart';
@@ -13,7 +15,13 @@ import 'src/services.dart';
 import 'src/storage/secure_storage_store.dart';
 import 'src/storage/shell_settings.dart';
 
-Future<void> main() async {
+Future<void> main() => PosErrorCapture.run(
+  app: PosErrorApp.cashier,
+  release: AppConfig.fullVersion,
+  body: (PosErrorCapture capture) => _main(capture),
+);
+
+Future<void> _main(PosErrorCapture capture) async {
   WidgetsFlutterBinding.ensureInitialized();
   final RizqimClient client = RizqimClient(
     baseUrl: AppConfig.apiBaseUrl,
@@ -21,6 +29,8 @@ Future<void> main() async {
     app: 'cashier',
     appVersion: AppConfig.fullVersion,
   );
+  // As early as possible: failures in the awaits below are queued and sent too
+  capture.attach(client);
   final ShellSettingsController settings = ShellSettingsController(
     PrefsShellSettingsStore(),
   );
@@ -99,7 +109,13 @@ SyncKey? _syncKey(PairedTerminal terminal) {
 /// P6 uskunalar: kassaning ikkinchi ekrani (Sunmi D2 turi). `pos_hardware` plagini uni ikkinchi ekranda alohida
 /// Flutter dvigatelida ishga tushiradi; chek kassadan qurilma ichida keladi (server kerak emas).
 @pragma('vm:entry-point')
-void customerScreenMain() {
-  WidgetsFlutterBinding.ensureInitialized();
-  runApp(CustomerScreenApp(receiver: CustomerScreenReceiver()));
-}
+Future<void> customerScreenMain() => PosErrorCapture.run(
+  app: PosErrorApp.cashier,
+  release: AppConfig.fullVersion,
+  // This engine has no client: errors are logged and kept in memory only (and never share the main engine's queue file)
+  persist: false,
+  body: (PosErrorCapture capture) async {
+    WidgetsFlutterBinding.ensureInitialized();
+    runApp(CustomerScreenApp(receiver: CustomerScreenReceiver()));
+  },
+);

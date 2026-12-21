@@ -4,27 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'staff6.dart';
+
 part 'data210.g.dart';
 
 @JsonSerializable()
 class Data210 {
-  const Data210({
-    required this.period,
-    required this.periodLabel,
-    required this.salesAttribution,
-    required this.salesAttributionLabel,
-  });
+  const Data210({required this.staff, required this.inviteLink});
 
   factory Data210.fromJson(Map<String, Object?> json) =>
       _$Data210FromJson(json);
 
-  final String period;
-  @JsonKey(name: 'period_label')
-  final String periodLabel;
-  @JsonKey(name: 'sales_attribution')
-  final String salesAttribution;
-  @JsonKey(name: 'sales_attribution_label')
-  final String salesAttributionLabel;
+  final Staff6 staff;
+  @JsonKey(name: 'invite_link')
+  final String inviteLink;
 
   Map<String, Object?> toJson() => _$Data210ToJson(this);
 }

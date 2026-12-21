@@ -4,6 +4,7 @@ namespace App\Services\Admin\Monitoring;
 
 use App\Services\Admin\Monitoring\Checks\AlertCheck;
 use App\Services\Admin\Monitoring\Checks\BackupStaleCheck;
+use App\Services\Admin\Monitoring\Checks\ClientErrorsCheck;
 use App\Services\Admin\Monitoring\Checks\FailedJobsSpikeCheck;
 use App\Services\Admin\Monitoring\Checks\FiscalFailuresCheck;
 use App\Services\Admin\Monitoring\Checks\PosDeviceOfflineCheck;
@@ -63,6 +64,8 @@ enum AlertKind: string
     case SMS_FAILURES = 'sms_failures';
     // Wave H B2: the owners' nightly Telegram report (failed/unknown runs, a send time that was missed)
     case OWNER_REPORTS = 'owner_reports';
+    // Wave P step 6: the apps' own error reports (Monitoring → Ilova xatolari)
+    case CLIENT_ERRORS = 'client_errors';
 
     public function label(): string
     {
@@ -90,6 +93,7 @@ enum AlertKind: string
             self::POS_SYNC_SIGNATURE => 'Kassa navbati imzosi',
             self::SMS_FAILURES => 'SMS yuborilmayapti',
             self::OWNER_REPORTS => 'Kunlik hisobot yuborilmayapti',
+            self::CLIENT_ERRORS => 'Ilova xatolari ko\'paydi',
         };
     }
 
@@ -119,6 +123,7 @@ enum AlertKind: string
             self::POS_SYNC_SIGNATURE => 'Kassaning internetsiz navbatidan kelgan amal imzosi noto\'g\'ri yoki navbatdan amal yo\'qolgan: navbat fayli qo\'lda o\'zgartirilgan bo\'lishi mumkin.',
             self::SMS_FAILURES => 'SMS (kirish kodlari) yuborilmadi: SMS xizmati sozlanmagan, kalit rad etilgan, SMS o\'chiq (log) yoki gateway javob bermayapti.',
             self::OWNER_REPORTS => 'Egalarning kechki Telegram hisobotlari ketmayapti: yuborilmagan (failed/unknown) hisobotlar ko\'paydi yoki vaqti kelgan hisobot kechikmoqda.',
+            self::CLIENT_ERRORS => 'Bitta ilovadan (hamkor paneli, boshqaruv markazi, Mini App yoki kassa ilovalari) qisqa vaqt ichida ko\'p xato xabari keldi yoki bir nechta yangi xato paydo bo\'ldi.',
         };
     }
 
@@ -150,6 +155,7 @@ enum AlertKind: string
             self::TLS_EXPIRY => 'Sertifikatni yangilang (masalan certbot renew) va proksi serverni qayta yuklang.',
             self::SMS_FAILURES => 'Tizim → Sozlamalar → SMS bo\'limida SMS usuli va API kalitini tekshiring (kalit sms:send ruxsati bilan, muddati o\'tmagan); sms.onlinegroup.uz kabinetida limit va SIM paketlarini ko\'ring.',
             self::OWNER_REPORTS => 'reports navbati ishchisi va scheduler ishlayotganini tekshiring (docker compose ps queue-reports scheduler); yiqilgan hisobotni egaga bot ulanganini tekshirib, panelda "Sinov" (sana bilan) orqali qayta yuboring.',
+            self::CLIENT_ERRORS => 'Monitoring → Ilova xatolari bo\'limida shu ilovaning oxirgi xatolarini oching: qaysi versiyada va qaysi sahifada chiqayotganini ko\'ring. Yangi versiyadan keyin boshlangan bo\'lsa, versiyani qaytaring yoki tuzatish chiqaring; ma\'lum va zararsiz xatoni "Jim" qiling.',
             self::POS_SYNC_SIGNATURE => 'Qurilmalar bo\'limida kassani oching, ovqatxona egasi bilan bog\'lanib o\'sha kungi sotuv va smena pulini solishtiring; kassa qayta o\'rnatilgan bo\'lsa bu kutilgan holat.',
         };
     }
@@ -162,7 +168,7 @@ enum AlertKind: string
         return match ($this) {
             self::FAILED_JOBS_SPIKE, self::QUEUE_BACKLOG, self::POS_DEVICE_OFFLINE => 'warning',
             self::FISCAL_FAILURES, self::SETTLEMENT_FAILURES, self::BACKUP_STALE, self::SCHEDULER_STALE => 'critical',
-            self::DB_LONG_TRANSACTION, self::DB_LOCK_WAITS, self::REALTIME_DOWN, self::TABLE_BLOAT, self::POS_SYNC_SIGNATURE, self::OWNER_REPORTS => 'warning',
+            self::DB_LONG_TRANSACTION, self::DB_LOCK_WAITS, self::REALTIME_DOWN, self::TABLE_BLOAT, self::POS_SYNC_SIGNATURE, self::OWNER_REPORTS, self::CLIENT_ERRORS => 'warning',
             // Its `delivery` findings warn, `config` and `disabled` (no code reaches anyone) are critical
             self::SMS_FAILURES => 'critical',
             // Their findings say warning or critical (restore_drill_stale: overdue warns, a failed drill is critical)
@@ -200,6 +206,7 @@ enum AlertKind: string
             self::POS_SYNC_SIGNATURE => ['threshold' => 1, 'threshold_secondary' => null, 'window_minutes' => 1440],
             self::SMS_FAILURES => ['threshold' => 3, 'threshold_secondary' => null, 'window_minutes' => 15],
             self::OWNER_REPORTS => ['threshold' => 3, 'threshold_secondary' => 15, 'window_minutes' => 60],
+            self::CLIENT_ERRORS => ['threshold' => 20, 'threshold_secondary' => 5, 'window_minutes' => 15],
         };
     }
 
@@ -327,6 +334,11 @@ enum AlertKind: string
                 'threshold_secondary' => ['label' => 'Vaqti kelgan hisobot kechikishi', 'unit' => 'daqiqa', 'min' => 5, 'max' => 1440],
                 'window' => ['label' => 'Oxirgi qancha vaqt ichida', 'unit' => 'daqiqa', 'min' => 5, 'max' => 1440],
             ],
+            self::CLIENT_ERRORS => [
+                'threshold' => ['label' => 'Bitta ilovadan kelgan xato xabarlari soni', 'unit' => 'ta', 'min' => 1, 'max' => 100000],
+                'threshold_secondary' => ['label' => 'Bitta ilovadagi yangi xatolar soni', 'unit' => 'ta', 'min' => 1, 'max' => 1000],
+                'window' => ['label' => 'Oxirgi qancha vaqt ichida', 'unit' => 'daqiqa', 'min' => 1, 'max' => 1440],
+            ],
         };
     }
 
@@ -359,6 +371,7 @@ enum AlertKind: string
             self::POS_SYNC_SIGNATURE => PosSyncSignatureCheck::class,
             self::SMS_FAILURES => SmsFailuresCheck::class,
             self::OWNER_REPORTS => OwnerReportsCheck::class,
+            self::CLIENT_ERRORS => ClientErrorsCheck::class,
         };
     }
 

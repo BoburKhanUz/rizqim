@@ -8,7 +8,7 @@ part of 'data21.dart';
 
 Data21 _$Data21FromJson(Map<String, dynamic> json) => Data21(
   preferences: (json['preferences'] as List<dynamic>)
-      .map((e) => Preferences2.fromJson(e as Map<String, dynamic>))
+      .map((e) => Preferences.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

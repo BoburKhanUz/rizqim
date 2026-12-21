@@ -7,19 +7,23 @@ part of 'data351.dart';
 // **************************************************************************
 
 Data351 _$Data351FromJson(Map<String, dynamic> json) => Data351(
-  shift: json['shift'] == null
-      ? null
-      : Shift2.fromJson(json['shift'] as Map<String, dynamic>),
-  report: json['report'] == null
-      ? null
-      : Report.fromJson(json['report'] as Map<String, dynamic>),
-  shifts: (json['shifts'] as List<dynamic>)
-      .map((e) => Shifts5.fromJson(e as Map<String, dynamic>))
+  numbers: json['numbers'] as bool,
+  calling: json['calling'] as bool,
+  businessDate: json['business_date'] as String,
+  blockSize: (json['block_size'] as num).toInt(),
+  lowWater: (json['low_water'] as num).toInt(),
+  blocks: (json['blocks'] as List<dynamic>)
+      .map((e) => Blocks2.fromJson(e as Map<String, dynamic>))
       .toList(),
+  nextNumber: (json['next_number'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data351ToJson(Data351 instance) => <String, dynamic>{
-  'shift': instance.shift,
-  'report': instance.report,
-  'shifts': instance.shifts,
+  'numbers': instance.numbers,
+  'calling': instance.calling,
+  'business_date': instance.businessDate,
+  'block_size': instance.blockSize,
+  'low_water': instance.lowWater,
+  'blocks': instance.blocks,
+  'next_number': instance.nextNumber,
 };

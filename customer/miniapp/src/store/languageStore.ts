@@ -141,6 +141,15 @@ export const translations = {
     ownerProduct_defaultVariant: '1 porsiya',
     ownerProduct_batchTracked: "Qozon bo'yicha sotiladi",
     ownerReports_link: 'Hisobotlar va eksport',
+    ownerInsight_title: 'Batafsil tahlil',
+    ownerInsight_vsPrevious: 'Oldingi davrga nisbatan',
+    ownerInsight_revenue: 'Tushum',
+    ownerInsight_orders: 'Buyurtmalar',
+    ownerInsight_average: "O'rtacha chek",
+    ownerInsight_weekdays: "Hafta kunlari bo'yicha tushum",
+    ownerInsight_cancellations: 'Bekor qilish sabablari',
+    ownerInsight_noCancellations: "Bu davrda bekor qilish yo'q",
+    ownerInsight_basis: "Asos: buyurtma joylashtirilgan sana (do'kon vaqti).",
     // Payment methods (Order.payment_method) and order statuses as the staff sees them (StatusBadge audience="staff"):
     // the words are @rizqim/staff's, shared with the partner web
     ...STAFF_WORDS.uz,
@@ -421,6 +430,15 @@ export const translations = {
     ownerProduct_defaultVariant: '1 порция',
     ownerProduct_batchTracked: 'Продаётся из котла',
     ownerReports_link: 'Отчёты и выгрузка',
+    ownerInsight_title: 'Подробный анализ',
+    ownerInsight_vsPrevious: 'К прошлому периоду',
+    ownerInsight_revenue: 'Выручка',
+    ownerInsight_orders: 'Заказы',
+    ownerInsight_average: 'Средний чек',
+    ownerInsight_weekdays: 'Выручка по дням недели',
+    ownerInsight_cancellations: 'Причины отмен',
+    ownerInsight_noCancellations: 'За период отмен нет',
+    ownerInsight_basis: 'Основа: дата оформления заказа (время магазина).',
     // Payment methods and staff order statuses: @rizqim/staff's words
     ...STAFF_WORDS.ru,
     // Customer screens: orders (merged from the former lib/customerCopy.ts)
@@ -699,6 +717,15 @@ export const translations = {
     ownerProduct_defaultVariant: '1 portion',
     ownerProduct_batchTracked: 'Sold from a batch',
     ownerReports_link: 'Reports and export',
+    ownerInsight_title: 'Detailed insight',
+    ownerInsight_vsPrevious: 'Against the previous period',
+    ownerInsight_revenue: 'Revenue',
+    ownerInsight_orders: 'Orders',
+    ownerInsight_average: 'Average check',
+    ownerInsight_weekdays: 'Revenue by weekday',
+    ownerInsight_cancellations: 'Cancellation reasons',
+    ownerInsight_noCancellations: 'No cancellations in this period',
+    ownerInsight_basis: "Basis: the date the order was placed (store time).",
     // Payment methods and staff order statuses: @rizqim/staff's words
     ...STAFF_WORDS.en,
     // Customer screens: orders (merged from the former lib/customerCopy.ts)

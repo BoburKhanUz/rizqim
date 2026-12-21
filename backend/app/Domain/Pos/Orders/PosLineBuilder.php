@@ -229,7 +229,7 @@ class PosLineBuilder
                 'note' => $line['note'],
                 'seat_no' => $line['seat_no'],
                 'added_by' => $actor->id,
-            ] + $this->restaurantFields($line)));
+            ] + OrderItem::fiscalSnapshot($variant->product) + $this->restaurantFields($line)));
             $this->comboParts($created->last(), $line['combo_parts']);
 
             // Conditional, as checkout: never below zero even if the row changed after it was read. Tracked rows only
@@ -460,7 +460,7 @@ class PosLineBuilder
                 'added_by' => $actor->id,
                 'client_line_id' => $line['client_line_id'] ?? null,
                 'price_source' => $line['price_source'],
-            ] + $this->restaurantFields($line)));
+            ] + OrderItem::fiscalSnapshot($variant->product) + $this->restaurantFields($line)));
             $this->comboParts($created->last(), $line['combo_parts']);
         }
 

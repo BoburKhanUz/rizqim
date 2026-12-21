@@ -523,7 +523,8 @@ class AdminMonitoringApiTest extends TestCase
     {
         $routes = collect(\Illuminate\Support\Facades\Route::getRoutes()->getRoutes())
             ->filter(fn ($route) => str_starts_with($route->uri(), 'api/v1/admin/monitoring'));
-        $this->assertCount(11, $routes);
+        // 11 of P4-15, 5 of Wave P step 6 (client-errors)
+        $this->assertCount(16, $routes);
 
         foreach ($routes as $route) {
             $middleware = $route->gatherMiddleware();

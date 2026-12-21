@@ -8,27 +8,12 @@ part 'rows4.g.dart';
 
 @JsonSerializable()
 class Rows4 {
-  const Rows4({
-    required this.paymentUuid,
-    required this.kind,
-    required this.tender,
-    required this.amount,
-    required this.retain,
-    required this.refund,
-    required this.refundPath,
-  });
+  const Rows4({required this.weekday, required this.hours});
 
   factory Rows4.fromJson(Map<String, Object?> json) => _$Rows4FromJson(json);
 
-  @JsonKey(name: 'payment_uuid')
-  final String paymentUuid;
-  final String kind;
-  final String? tender;
-  final String amount;
-  final String retain;
-  final String refund;
-  @JsonKey(name: 'refund_path')
-  final String? refundPath;
+  final int weekday;
+  final List<int> hours;
 
   Map<String, Object?> toJson() => _$Rows4ToJson(this);
 }

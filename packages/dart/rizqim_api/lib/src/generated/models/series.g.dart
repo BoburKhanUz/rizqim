@@ -8,14 +8,12 @@ part of 'series.dart';
 
 Series _$SeriesFromJson(Map<String, dynamic> json) => Series(
   date: json['date'] as String,
-  orders: (json['orders'] as num).toInt(),
-  delivered: (json['delivered'] as num).toInt(),
-  revenue: json['revenue'] as String,
+  count: (json['count'] as num).toInt(),
+  average: json['average'] as String,
 );
 
 Map<String, dynamic> _$SeriesToJson(Series instance) => <String, dynamic>{
   'date': instance.date,
-  'orders': instance.orders,
-  'delivered': instance.delivered,
-  'revenue': instance.revenue,
+  'count': instance.count,
+  'average': instance.average,
 };

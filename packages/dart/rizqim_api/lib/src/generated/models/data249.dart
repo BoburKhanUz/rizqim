@@ -4,11 +4,11 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'event9.dart';
-import 'guests2.dart';
-import 'stations9.dart';
-import 'osh5.dart';
-import 'warnings17.dart';
+import 'event5.dart';
+import 'summary8.dart';
+import 'rows10.dart';
+import 'entries6.dart';
+import 'cancellation3.dart';
 
 part 'data249.g.dart';
 
@@ -16,20 +16,20 @@ part 'data249.g.dart';
 class Data249 {
   const Data249({
     required this.event,
-    required this.guests,
-    required this.stations,
-    required this.osh,
-    required this.warnings,
+    required this.summary,
+    required this.rows,
+    required this.entries,
+    required this.cancellation,
   });
 
   factory Data249.fromJson(Map<String, Object?> json) =>
       _$Data249FromJson(json);
 
-  final Event9 event;
-  final Guests2 guests;
-  final List<Stations9> stations;
-  final Osh5? osh;
-  final List<Warnings17> warnings;
+  final Event5 event;
+  final Summary8 summary;
+  final List<Rows10> rows;
+  final List<Entries6> entries;
+  final Cancellation3? cancellation;
 
   Map<String, Object?> toJson() => _$Data249ToJson(this);
 }

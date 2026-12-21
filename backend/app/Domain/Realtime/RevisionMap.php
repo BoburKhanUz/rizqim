@@ -258,6 +258,9 @@ final class RevisionMap
         'keshbek_transfers' => [[self::NONE, 'append-only record of a keshbek balance moved between users rows (invite merge); the users rows it moves are touched themselves, the admin report and card read it live']],
         // Wave P step 2 (docs/ANALYTICS_PLAN.md A.2, 5): an ingestion moves no ETag; only the aggregation jobs read it
         'analytics_events' => [[self::NONE, 'raw analytics events; no screen polls them']],
+        // Wave P step 6 (docs/ANALYTICS_PLAN.md A.2): the apps' own error reports; only the RIZQIM team's Monitoring reads them
+        'client_error_groups' => [[self::NONE, 'RIZQIM team monitoring: app error groups (admin screens are not revision-scoped)']],
+        'client_error_reports' => [[self::NONE, 'RIZQIM team monitoring: stored samples of app error reports']],
         // Wave H: the nightly Telegram report; the panel reads its settings card on open, nothing polls or listens
         'owner_report_settings' => [[self::NONE, 'nightly report settings: read when the settings card opens']],
         'owner_report_runs' => [[self::NONE, 'one row per sent nightly report, written by the reports queue; read with the settings card']],

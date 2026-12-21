@@ -17,11 +17,12 @@ import { formatDay } from './format';
 import { PeriodPicker, type PeriodState } from './PeriodPicker';
 import { DEFAULT_TIMEZONE, getPeriodProblem, resolvePeriod, todayIn } from './period';
 import { RevenueChart } from './RevenueChart';
+import { SalesInsightSection } from './SalesInsightSection';
 import { TopProducts } from './TopProducts';
 
-type Section = 'sales' | 'day' | 'hourly' | 'accounting';
-const SECTIONS: readonly Section[] = ['sales', 'day', 'hourly', 'accounting'];
-const SECTION_LABEL = { sales: 'dr_tab_sales', day: 'dr_tab_day', hourly: 'dr_tab_hourly', accounting: 'dr_tab_acc' } as const;
+type Section = 'sales' | 'day' | 'hourly' | 'insight' | 'accounting';
+const SECTIONS: readonly Section[] = ['sales', 'day', 'hourly', 'insight', 'accounting'];
+const SECTION_LABEL = { sales: 'dr_tab_sales', day: 'dr_tab_day', hourly: 'dr_tab_hourly', insight: 'si_tab', accounting: 'dr_tab_acc' } as const;
 
 const INITIAL: PeriodState = { preset: 'last7', custom: {}, groupBy: 'day' };
 
@@ -99,6 +100,7 @@ export function ReportsView() {
           )}
           {section === 'day' && <DaySection storeToday={storeToday} branchId={branchId} />}
           {section === 'hourly' && <HourlySection storeToday={storeToday} branchId={branchId} />}
+          {section === 'insight' && <SalesInsightSection storeToday={storeToday} branchId={branchId} />}
           {section === 'accounting' && <AccountingSection storeToday={storeToday} branchId={branchId} />}
         </div>
       </div>

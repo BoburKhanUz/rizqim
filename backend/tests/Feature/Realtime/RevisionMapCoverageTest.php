@@ -101,6 +101,9 @@ class RevisionMapCoverageTest extends TestCase
             // Wave H: the nightly Telegram report's settings and runs; the panel reads them when the settings card
             // opens (no ETag, no poll, no live channel), and the till never shows them
             'owner_report_settings', 'owner_report_runs',
+            // Wave P step 6: stored samples of the apps' error reports (store_id = the store whose app sent it); read only
+            // by the RIZQIM team's Monitoring, never by a store's screen
+            'client_error_reports',
         ];
         foreach (RevisionMap::TABLES as $table => $rules) {
             if ($rules[0][0] !== RevisionMap::NONE) {

@@ -215,7 +215,7 @@ class SalesReportService
     /**
      * @return array{from: string, to: string, days: int, timezone: string, basis: string}
      */
-    private function period(Store $store, CarbonImmutable $first, CarbonImmutable $last): array
+    public function period(Store $store, CarbonImmutable $first, CarbonImmutable $last): array
     {
         return [
             'from' => $first->toDateString(),

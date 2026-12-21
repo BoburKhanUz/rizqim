@@ -34,13 +34,13 @@ const DOWNLOAD_TYPES = /^(?:application\/vnd\.openxmlformats-officedocument\.spr
 // Cookie lifetime when the backend sends no expiry: the absolute session limit
 const FALLBACK_MAX_AGE_S = 12 * 60 * 60;
 
-// The only backend paths this proxy reaches: the admin API, and the Reverb channel signing (stage B)
-const ALLOWED = /^(?:v1\/admin\/[A-Za-z0-9_\-/.]*|broadcasting\/auth)$/;
+// The only backend paths this proxy reaches: the admin API, the app's own error reports (token optional) and the Reverb channel signing (stage B)
+const ALLOWED = /^(?:v1\/admin\/[A-Za-z0-9_\-/.]*|v1\/client-errors|broadcasting\/auth)$/;
 // The answers that hand out a token
 const TOKEN_PATHS = new Set(['v1/admin/auth/2fa/verify', 'v1/admin/auth/2fa/confirm']);
 const LOGOUT_PATH = 'v1/admin/auth/logout';
 // Calls made without a session: a 401 on them is a wrong credential, not an ended session
-const PUBLIC_PATHS = new Set(['v1/admin/auth/login', 'v1/admin/auth/invite/accept', 'v1/admin/auth/2fa/setup', ...TOKEN_PATHS]);
+const PUBLIC_PATHS = new Set(['v1/client-errors', 'v1/admin/auth/login', 'v1/admin/auth/invite/accept', 'v1/admin/auth/2fa/setup', ...TOKEN_PATHS]);
 
 export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 

@@ -9,6 +9,7 @@
 library;
 
 export 'src/counter.dart';
+export 'src/error_capture.dart';
 export 'src/floor_map.dart';
 export 'src/keypad.dart';
 export 'src/modifier_picker.dart';

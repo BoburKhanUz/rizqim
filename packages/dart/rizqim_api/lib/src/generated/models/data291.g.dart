@@ -7,13 +7,15 @@ part of 'data291.dart';
 // **************************************************************************
 
 Data291 _$Data291FromJson(Map<String, dynamic> json) => Data291(
-  account: Account.fromJson(json['account'] as String),
-  member: Member.fromJson(json['member'] as Map<String, dynamic>),
-  usage: Usage.fromJson(json['usage'] as Map<String, dynamic>),
+  session: json['session'] == null
+      ? null
+      : Session3.fromJson(json['session'] as Map<String, dynamic>),
+  todayMinutes: (json['today_minutes'] as num).toInt(),
+  businessDate: json['business_date'] as String,
 );
 
 Map<String, dynamic> _$Data291ToJson(Data291 instance) => <String, dynamic>{
-  'account': instance.account,
-  'member': instance.member,
-  'usage': instance.usage,
+  'session': instance.session,
+  'today_minutes': instance.todayMinutes,
+  'business_date': instance.businessDate,
 };

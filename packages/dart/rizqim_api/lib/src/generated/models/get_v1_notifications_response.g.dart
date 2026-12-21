@@ -11,7 +11,7 @@ GetV1NotificationsResponse _$GetV1NotificationsResponseFromJson(
 ) => GetV1NotificationsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data23.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data24.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1NotificationsResponseToJson(

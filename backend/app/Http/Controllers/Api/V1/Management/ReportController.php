@@ -7,6 +7,10 @@ use App\Domain\Pos\Reports\HourlySales;
 use App\Enums\Permission;
 use App\Models\Store;
 use App\Services\Audit\AuditLogger;
+use App\Services\Order\CancellationReportService;
+use App\Services\Order\OwnerQualityService;
+use App\Services\Order\SalesInsightsExport;
+use App\Services\Order\SalesInsightsService;
 use App\Services\Order\SalesReportService;
 use App\Support\UzValidation;
 use Carbon\CarbonImmutable;
@@ -16,6 +20,7 @@ use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Http\JsonResponse;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -34,22 +39,107 @@ class ReportController extends ManagementController
      * Sales for a period
      *
      * `from` and `to` (YYYY-MM-DD, both included, at most 366 days) are calendar days of the store's timezone; an
-     * order counts on the day it was placed. `revenue` is the total of the delivered orders. `series` has one row per
-     * `group_by` bucket (day; week from Monday; month), zeros included. `branch_id` narrows to a branch (a branch-bound
-     * manager always gets theirs). Money is a string with two decimals.
+     * order counts on the day it was placed (`period.basis` is `created_at`). `revenue` is the total of the delivered
+     * orders. `series` has one row per `group_by` bucket (day; week from Monday; month), zeros included. `branch_id`
+     * narrows to a branch (a branch-bound manager always gets theirs). Money is a string with two decimals.
+     *
+     * `include` (comma list) adds `weekdays` (seven rows, Monday first: orders, delivered, revenue, and how many such
+     * days the period has) and `heatmap` (7 weekdays x 24 hours of order counts, the hour the order was placed in the
+     * store's timezone) and `hours` (24 rows, hour 0-23 of the store's timezone: orders placed, delivered, revenue; `basis` is
+     * `created_at`, unlike the till's hours of /owner/reports/hourly); all add up to `summary`. `compare` (`previous_period` | `previous_year`) adds `previous` (the
+     * same report for the earlier period; a period of whole weeks (7, 14, 28 ... days) goes back 52 weeks for the year so weekdays line up) and
+     * `delta` (per summary figure: the difference and the whole-percent change, null when the earlier period had
+     * none). The till's hours (money taken by the hour) are a different basis: GET /owner/reports/hourly.
      */
     #[QueryParameter('from', description: 'Birinchi kun (YYYY-MM-DD).', type: 'string')]
     #[QueryParameter('to', description: 'Oxirgi kun (YYYY-MM-DD), ko\'pi bilan 366 kun.', type: 'string')]
     #[QueryParameter('branch_id', description: 'Filial.', type: 'int', required: false)]
     #[QueryParameter('group_by', description: 'day | week | month (standart day).', type: 'string', required: false)]
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{period: array{from: string, to: string, days: int, timezone: string, basis: string, group_by: string}, branch_id: int|null, summary: array{orders_count: int, delivered_count: int, canceled_count: int, refunded_count: int, active_count: int, revenue: string, average_check: string}, by_status: array<string, int>, series: list<array{date: string, orders: int, delivered: int, revenue: string}>, by_channel: list<array{channel: string, label: string, orders: int, revenue: string}>, by_branch: list<array{branch_id: int|null, name: string|null, orders: int, delivered: int, revenue: string}>, by_payment_method: list<array{method: string, orders: int, revenue: string}>, by_order_type: list<array{type: string, orders: int, revenue: string}>}}')]
+    #[QueryParameter('include', description: 'Vergul bilan: weekdays, heatmap, hours.', type: 'string', required: false)]
+    #[QueryParameter('compare', description: 'previous_period | previous_year.', type: 'string', required: false)]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{period: array{from: string, to: string, days: int, timezone: string, basis: string, group_by: string}, branch_id: int|null, summary: array{orders_count: int, delivered_count: int, canceled_count: int, refunded_count: int, active_count: int, revenue: string, average_check: string}, by_status: array<string, int>, series: list<array{date: string, orders: int, delivered: int, revenue: string}>, by_channel: list<array{channel: string, label: string, orders: int, revenue: string}>, by_branch: list<array{branch_id: int|null, name: string|null, orders: int, delivered: int, revenue: string}>, by_payment_method: list<array{method: string, orders: int, revenue: string}>, by_order_type: list<array{type: string, orders: int, revenue: string}>, weekdays?: list<' . SalesInsightsService::WEEKDAY_ROW . '>, heatmap?: ' . SalesInsightsService::HEATMAP . ', hours?: ' . SalesInsightsService::HOURS . ', compare?: string, previous?: array<string, mixed>, delta?: ' . SalesInsightsService::DELTA_SUMMARY . '}}')]
     public function sales(Request $request, SalesReportService $reports): JsonResponse
     {
         [$store, $branchId, $first, $last] = $this->scope($request, $reports, SalesReportService::MAX_RANGE_DAYS, [
             'group_by' => 'nullable|string|in:day,week,month',
+            'include' => ['nullable', 'string', 'regex:/^(weekdays|heatmap|hours)(,(weekdays|heatmap|hours))*$/'],
+            'compare' => 'nullable|string|in:previous_period,previous_year',
         ]);
 
-        return $this->success($reports->sales($store, $branchId, $first, $last, (string) $request->input('group_by', 'day')));
+        $include = $request->filled('include') ? array_values(array_unique(explode(',', (string) $request->input('include')))) : [];
+        $compare = $request->filled('compare') ? (string) $request->input('compare') : null;
+        $groupBy = (string) $request->input('group_by', 'day');
+
+        if ($include === [] && $compare === null) {
+            return $this->success($reports->sales($store, $branchId, $first, $last, $groupBy));
+        }
+
+        return $this->success(app(SalesInsightsService::class)->sales($store, $branchId, $first, $last, $groupBy, $include, $compare));
+    }
+
+    /**
+     * Branches side by side
+     *
+     * One row per branch of the store (a branch with no orders is zeros; a branch-bound manager gets their own branch
+     * only), plus a row for orders placed without a branch and `totals`. Orders by the day they were placed
+     * (`period.basis` is `created_at`): orders, delivered, canceled (canceled + rejected) and its share in percent
+     * with one decimal, `revenue` of the delivered, `average_check`, and the average kitchen start (accepted ->
+     * preparing) and delivery time in seconds (the Mini App analytics' `times`). With `compare` every row has `delta`
+     * against the earlier period (`previous_period` | `previous_year`); `cancel_rate_points` is the change in percentage
+     * points. The result is kept for a minute.
+     */
+    #[QueryParameter('from', description: 'Birinchi kun (YYYY-MM-DD).', type: 'string')]
+    #[QueryParameter('to', description: 'Oxirgi kun (YYYY-MM-DD), ko\'pi bilan 366 kun.', type: 'string')]
+    #[QueryParameter('branch_id', description: 'Filial (filialga bog\'langan menejer uchun doim o\'ziniki).', type: 'int', required: false)]
+    #[QueryParameter('compare', description: 'previous_period | previous_year.', type: 'string', required: false)]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . SalesInsightsService::BRANCHES . '}')]
+    public function branches(Request $request, SalesReportService $reports): JsonResponse
+    {
+        [$store, $branchId, $first, $last] = $this->scope($request, $reports, SalesReportService::MAX_RANGE_DAYS, [
+            'compare' => 'nullable|string|in:previous_period,previous_year',
+        ]);
+
+        return $this->success(app(SalesInsightsService::class)->branches($store, $branchId, $first, $last, $request->filled('compare') ? (string) $request->input('compare') : null));
+    }
+
+    /**
+     * Cancellations
+     *
+     * Canceled and rejected orders of the period (by the day they were placed; the same `canceled_count` as the sales
+     * summary): `by_reason` (the cancel reason; `unspecified` for old cancellations without one), `by_actor` (customer,
+     * the restaurant, the RIZQIM team, the system, unknown; always all five), the revenue lost (the orders' total), the
+     * unpaid online orders that expired on their own (`unpaid_expired`, a part of the same count) and, on their own basis
+     * (`decided_at`), the approved partial refunds. No customer data. `branch_id` narrows to a branch. Kept for a minute.
+     */
+    #[QueryParameter('from', description: 'Birinchi kun (YYYY-MM-DD).', type: 'string')]
+    #[QueryParameter('to', description: 'Oxirgi kun (YYYY-MM-DD), ko\'pi bilan 366 kun.', type: 'string')]
+    #[QueryParameter('branch_id', description: 'Filial.', type: 'int', required: false)]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CancellationReportService::SHAPE . '}')]
+    public function cancellations(Request $request, SalesReportService $reports): JsonResponse
+    {
+        [$store, $branchId, $first, $last] = $this->scope($request, $reports, SalesReportService::MAX_RANGE_DAYS, []);
+
+        return $this->success(app(CancellationReportService::class)->report($store, $branchId, $first, $last));
+    }
+
+    /**
+     * Service quality
+     *
+     * How the restaurant handles its marketplace orders (Telegram and the mobile app) in the period, by the day they
+     * were placed: `acceptance_rate` and `cancel_rate` (percent, one decimal), the average time to accept (not paid
+     * online) and to get ready after acceptance in seconds, and the ratings of the period (count, average, 1-5 spread,
+     * a weekly series; no comments or authors). `closed_minutes` is null until the availability log exists. Same rules
+     * as the platform's store quality check, for the restaurant's own period. `branch_id` narrows to a branch.
+     */
+    #[QueryParameter('from', description: 'Birinchi kun (YYYY-MM-DD).', type: 'string')]
+    #[QueryParameter('to', description: 'Oxirgi kun (YYYY-MM-DD), ko\'pi bilan 366 kun.', type: 'string')]
+    #[QueryParameter('branch_id', description: 'Filial.', type: 'int', required: false)]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . OwnerQualityService::SHAPE . '}')]
+    public function quality(Request $request, SalesReportService $reports): JsonResponse
+    {
+        [$store, $branchId, $first, $last] = $this->scope($request, $reports, SalesReportService::MAX_RANGE_DAYS, []);
+
+        return $this->success(app(OwnerQualityService::class)->report($store, $branchId, $first, $last));
     }
 
     /**
@@ -81,28 +171,43 @@ class ReportController extends ManagementController
      * Download a report as CSV
      *
      * `report`: `orders` (one row per order, at most 93 days and 50 000 orders), `sales` (the `group_by` series and a
-     * total row, at most 366 days) or `products` (the top 50, `sort` as in top-products). Streamed as
-     * `text/csv; charset=UTF-8` with a BOM; money in UZS with two decimals; times in the store's timezone.
+     * total row, at most 366 days) or `products` (the top 50, `sort` as in top-products), and the analytics tables
+     * `weekdays`, `heatmap`, `hours` (orders by the hour placed, `created_at` basis), `branches` (`compare` as in the branches report), `cancellations` and `quality` (at most
+     * 366 days). `format` is `csv` (default) or `xlsx`: the analytics tables are also available as an Excel workbook
+     * (a sheet per table, a title row with the period, time zone and basis first); `orders`, `sales` and `products` are CSV only. Streamed as `text/csv; charset=UTF-8` with a
+     * BOM; money in UZS with two decimals; times in the store's timezone. No customer data in any file.
      * Too many orders for one file: 422, pick a shorter period. Rate limited (`report-csv`).
      */
-    #[QueryParameter('report', description: 'orders | sales | products.', type: 'string')]
+    #[QueryParameter('report', description: 'orders | sales | products | weekdays | heatmap | hours | branches | cancellations | quality.', type: 'string')]
+    #[QueryParameter('format', description: 'csv | xlsx (standart csv); xlsx faqat tahlil jadvallari uchun.', type: 'string', required: false)]
+    #[QueryParameter('compare', description: 'branches uchun: previous_period | previous_year.', type: 'string', required: false)]
     #[QueryParameter('from', description: 'Birinchi kun (YYYY-MM-DD).', type: 'string')]
     #[QueryParameter('to', description: 'Oxirgi kun (YYYY-MM-DD).', type: 'string')]
     #[QueryParameter('branch_id', description: 'Filial.', type: 'int', required: false)]
     #[QueryParameter('group_by', description: 'sales uchun: day | week | month.', type: 'string', required: false)]
     #[QueryParameter('sort', description: 'products uchun: quantity | revenue.', type: 'string', required: false)]
-    #[ApiDocResponse(200, type: 'string', mediaType: 'text/csv', description: 'CSV fayl (UTF-8, BOM bilan)')]
+    #[ApiDocResponse(200, type: 'string', mediaType: 'text/csv', description: 'CSV fayl (UTF-8, BOM bilan) yoki xlsx')]
     #[ApiDocResponse(422, type: 'array{success: false, message: string, data: array{reason: string, limit: int}}', description: 'Davrda juda ko\'p buyurtma (`too_many_rows`)')]
-    public function export(Request $request, SalesReportService $reports): StreamedResponse|JsonResponse
+    public function export(Request $request, SalesReportService $reports): StreamedResponse|JsonResponse|BinaryFileResponse
     {
         $report = (string) $request->input('report');
         $maxDays = $report === 'orders' ? (int) config('orders.reports.max_custom_days', 93) : SalesReportService::MAX_RANGE_DAYS;
 
         [$store, $branchId, $first, $last] = $this->scope($request, $reports, $maxDays, [
-            'report' => 'required|string|in:orders,sales,products',
+            'report' => 'required|string|in:orders,sales,products,weekdays,heatmap,hours,branches,cancellations,quality',
             'group_by' => 'nullable|string|in:day,week,month',
             'sort' => 'nullable|string|in:quantity,revenue',
+            'format' => 'nullable|string|in:csv,xlsx',
+            'compare' => 'nullable|string|in:previous_period,previous_year',
         ]);
+
+        $format = (string) $request->input('format', 'csv');
+        if (in_array($report, SalesInsightsExport::REPORTS, true)) {
+            return $this->insightsExport($request, $report, $format, $store, $branchId, $first, $last);
+        }
+        if ($format === 'xlsx') {
+            throw ValidationException::withMessages(['format' => "Bu hisobot faqat CSV ko'rinishida yuklanadi."]);
+        }
 
         if ($report === 'orders' && $reports->countOrders($store, $branchId, $first, $last) > SalesReportService::EXPORT_MAX_ROWS) {
             return $this->error(
@@ -153,6 +258,30 @@ class ReportController extends ManagementController
         $branch = $this->branchFilter($request, Permission::REPORTS_VIEW);
 
         return $this->success(app(HourlySales::class)->cached($store, $branch, (string) $request->input('from'), (string) $request->input('to')));
+    }
+
+    /**
+     * Sales by the hour of the day, as a file
+     *
+     * The table of GET /owner/reports/hourly (the till's payments by the hour, business days `from`..`to`, at most 93;
+     * the same `reports.view` rule and never from a staff PIN session) as CSV (default) or an Excel workbook (`format`).
+     * Rate limited (`report-csv`).
+     */
+    #[QueryParameter('from', description: 'Birinchi biznes kun (YYYY-MM-DD).', type: 'string')]
+    #[QueryParameter('to', description: 'Oxirgi biznes kun (YYYY-MM-DD), ko\'pi bilan 93 kun.', type: 'string')]
+    #[QueryParameter('branch_id', description: 'Filial.', type: 'int', required: false)]
+    #[QueryParameter('format', description: 'csv | xlsx (standart csv).', type: 'string', required: false)]
+    #[ApiDocResponse(200, type: 'string', mediaType: 'text/csv', description: 'CSV fayl (UTF-8, BOM bilan) yoki xlsx')]
+    public function hourlyExport(Request $request): StreamedResponse|BinaryFileResponse
+    {
+        [$store] = $this->scope($request, app(SalesReportService::class), HourlySales::MAX_DAYS, ['format' => 'nullable|string|in:csv,xlsx']);
+        $branch = $this->branchFilter($request, Permission::REPORTS_VIEW);
+        $from = (string) $request->input('from');
+        $to = (string) $request->input('to');
+
+        $data = app(HourlySales::class)->cached($store, $branch, $from, $to);
+
+        return $this->tableDownload('hours', (string) $request->input('format', 'csv'), $data, $from, $to);
     }
 
     /**
@@ -225,9 +354,71 @@ class ReportController extends ManagementController
     }
 
     /**
+     * The analytics report as a file: the data is built here, in the request (tenant bound), so nothing is read while the
+     * body is written.
+     */
+    private function insightsExport(Request $request, string $report, string $format, Store $store, ?int $branchId, CarbonImmutable $first, CarbonImmutable $last): StreamedResponse|BinaryFileResponse
+    {
+        $data = match ($report) {
+            'weekdays', 'heatmap', 'hours' => app(SalesInsightsService::class)->sales($store, $branchId, $first, $last, 'day', [$report], null),
+            'branches' => app(SalesInsightsService::class)->branches($store, $branchId, $first, $last, $request->filled('compare') ? (string) $request->input('compare') : null),
+            'cancellations' => app(CancellationReportService::class)->report($store, $branchId, $first, $last),
+            default => app(OwnerQualityService::class)->report($store, $branchId, $first, $last),
+        };
+
+        // `hours` here is the orders' hours (created_at); the table of the same name from /hourly/export is the till's
+        return $this->tableDownload($report, $format, $data, $first->toDateString(), $last->toDateString(), $report === 'hours' ? 'sales_hours' : $report);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  string|null  $tableSet  the table set when it differs from the report's name
+     */
+    private function tableDownload(string $report, string $format, array $data, string $from, string $to, ?string $tableSet = null): StreamedResponse|BinaryFileResponse
+    {
+        $export = app(SalesInsightsExport::class);
+        $tables = $export->tables($tableSet ?? $report, $data);
+        $filename = $export->filename($report, $from, $to, $format);
+
+        if ($format === 'xlsx') {
+            $path = tempnam(sys_get_temp_dir(), 'rizqim-report-');
+            if ($path === false) {
+                abort(500, "Faylni tayyorlab bo'lmadi.");
+            }
+            try {
+                $export->writeXlsx($tables, $path);
+            } catch (\Throwable $e) {
+                @unlink($path);
+
+                throw $e;
+            }
+
+            return response()->download($path, $filename, [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Cache-Control' => 'private, no-store',
+            ])->deleteFileAfterSend();
+        }
+
+        // M4: the body is written when the response is sent, after the `tenant` middleware's binding is gone: bind again
+        // (nothing is read from the database here, the tables are built already; the binding keeps the rule uniform)
+        $tenant = app(TenantContext::class)->storeId();
+        $write = function () use ($export, $tables) {
+            $out = fopen('php://output', 'wb');
+            $export->writeCsv($out, $tables);
+            fclose($out);
+        };
+
+        return response()->streamDownload(
+            fn () => $tenant === null ? $write() : app(TenantContext::class)->runAs($tenant, $write),
+            $filename,
+            ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'no-store'],
+        );
+    }
+
+    /**
      * Validates the period (and the endpoint's own fields) and resolves the store, the branch and the two days.
      *
-     * @param  array<string, string>  $extra
+     * @param  array<string, string|list<string>>  $extra
      * @return array{0: Store, 1: int|null, 2: CarbonImmutable, 3: CarbonImmutable}
      */
     private function scope(Request $request, SalesReportService $reports, int $maxDays, array $extra): array
@@ -260,6 +451,9 @@ class ReportController extends ManagementController
             'limit' => 'Soni',
             'sort' => 'Saralash',
             'report' => 'Hisobot turi',
+            'include' => "Qo'shimcha bo'limlar",
+            'compare' => 'Solishtirish',
+            'format' => 'Format',
         ]);
 
         $store = $this->currentStore($request);

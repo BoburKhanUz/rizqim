@@ -18,7 +18,7 @@ Data53 _$Data53FromJson(Map<String, dynamic> json) => Data53(
   radiusKm: json['radius_km'] as num,
   status: json['status'] as String,
   isActive: json['is_active'] as bool,
-  workingHours: WorkingHours4.fromJson(
+  workingHours: WorkingHours3.fromJson(
     json['working_hours'] as Map<String, dynamic>,
   ),
   isOpenNow: json['is_open_now'] as bool,

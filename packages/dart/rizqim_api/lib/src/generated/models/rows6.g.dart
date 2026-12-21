@@ -7,15 +7,21 @@ part of 'rows6.dart';
 // **************************************************************************
 
 Rows6 _$Rows6FromJson(Map<String, dynamic> json) => Rows6(
-  uuid: json['uuid'] as String,
-  tender: json['tender'] as String,
+  paymentUuid: json['payment_uuid'] as String,
+  kind: json['kind'] as String,
+  tender: json['tender'] as String?,
   amount: json['amount'] as String,
-  paidAt: json['paid_at'] as String?,
+  retain: json['retain'] as String,
+  refund: json['refund'] as String,
+  refundPath: json['refund_path'] as String?,
 );
 
 Map<String, dynamic> _$Rows6ToJson(Rows6 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
+  'payment_uuid': instance.paymentUuid,
+  'kind': instance.kind,
   'tender': instance.tender,
   'amount': instance.amount,
-  'paid_at': instance.paidAt,
+  'retain': instance.retain,
+  'refund': instance.refund,
+  'refund_path': instance.refundPath,
 };

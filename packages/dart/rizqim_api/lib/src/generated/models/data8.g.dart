@@ -7,19 +7,11 @@ part of 'data8.dart';
 // **************************************************************************
 
 Data8 _$Data8FromJson(Map<String, dynamic> json) => Data8(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  phone: json['phone'] as String?,
-  telegramUsername: json['telegram_username'] as String?,
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  courierType: json['courier_type'] as String,
+  accepted: (json['accepted'] as num).toInt(),
+  dropped: (json['dropped'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data8ToJson(Data8 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'phone': instance.phone,
-  'telegram_username': instance.telegramUsername,
-  'branch_id': instance.branchId,
-  'courier_type': instance.courierType,
+  'accepted': instance.accepted,
+  'dropped': instance.dropped,
 };

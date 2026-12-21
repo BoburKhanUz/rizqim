@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data29.dart';
+import 'data30.dart';
 
 part 'post_v1_owner_auto_guest_items_response.g.dart';
 
@@ -22,7 +22,7 @@ class PostV1OwnerAutoGuestItemsResponse {
 
   final bool success;
   final String message;
-  final Data29 data;
+  final Data30 data;
 
   Map<String, Object?> toJson() =>
       _$PostV1OwnerAutoGuestItemsResponseToJson(this);

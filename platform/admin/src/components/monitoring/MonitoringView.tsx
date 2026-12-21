@@ -9,6 +9,7 @@ import { usePlatformOps } from '@/lib/realtime';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
 import { AlertsTab } from './AlertsTab';
+import { ClientErrorsTab } from './ClientErrorsTab';
 import { FailedJobsTab } from './FailedJobsTab';
 import { RulesTab } from './RulesTab';
 import { StatusTab } from './StatusTab';
@@ -21,6 +22,8 @@ export function MonitoringView({ initialTab = 'status', focusAlert = null }: { i
   const t = useT();
   const { ready, can } = useCan();
   const allowed = ready && can('monitoring.view');
+  // "Ilova xatolari" is read with monitoring.view; its resolve / mute / reopen buttons need monitoring.manage (see the tab)
+  const tabs = MONITORING_TABS;
   const [tab, setTab] = useState<MonitoringTab>(initialTab);
   const prefix = useId();
   // The tab strip shows how many alerts are open (the health answer has it; the status tab shares the same query)
@@ -79,7 +82,7 @@ export function MonitoringView({ initialTab = 'status', focusAlert = null }: { i
     <>
       <PageHeader title={t('nav_monitoring')} subtitle={t('monitoring_subtitle')} />
       <div role="tablist" aria-label={t('monitoring_tabsLabel')} className="mb-4 flex flex-wrap gap-2">
-        {MONITORING_TABS.map((id) => (
+        {tabs.map((id) => (
           <button
             key={id}
             type="button"
@@ -99,6 +102,7 @@ export function MonitoringView({ initialTab = 'status', focusAlert = null }: { i
         {tab === 'alerts' && <AlertsTab focusAlert={focusAlert} />}
         {tab === 'jobs' && <FailedJobsTab />}
         {tab === 'rules' && <RulesTab />}
+        {tab === 'errors' && <ClientErrorsTab />}
       </div>
     </>
   );

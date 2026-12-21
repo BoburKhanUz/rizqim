@@ -58,7 +58,7 @@ qarab.
 
 | Nima | Qaysi marra uchun | Kelmasa nima bo'ladi |
 |---|---|---|
-| Server (staging va ishchi) va domen | Pilot | Haqiqiy sig'im o'lchanmaydi, hech kim ulanolmaydi |
+| Server (staging va ishchi) va domen | Pilot | **Bor:** ishchi server, domenlar va DNS sozlangan; birinchi deploy 27.11.2026 |
 | Fiskal provayder: API hujjati va sinov kalitlari | Pilot | Haqiqiy tushum bilan ishlab bo'lmaydi (VM 393) |
 | Click va Payme merchant kalitlari | Pilot | Onlayn to'lov ishlamaydi, faqat naqd va alohida terminal |
 | Sinov qurilmalari: Android planshet yoki Sunmi, telefon, printer | Pilot | Qurilma kodi faqat CI'da yig'ilgan, haqiqiy qurilmada sinalmagan |
@@ -84,7 +84,7 @@ Egasi qarori (19.11.2026): asosiy domen **rizqim.uz** (rizqim.com va rizq.im ham
 | links.rizqim.uz | Havolalar (deep links) | Band qilinadi; mobil ilova chiqqanda ishlatiladi |
 
 Sinov serveri uchun xuddi shu to'plam `stg.rizqim.uz` ostida. O'rnatish GitHub orqali (kalit GitHub Secrets'da).
-Tayyor (serversiz): edge proksi (`infra/edge`, avtomatik HTTPS, hamma yuqoridagi hostlar), GitHub Actions deploy (`.github/workflows/deploy.yml`, production faqat qo'lda va egasi tasdiqlagandan keyin), orqaga qaytarish, domen bo'yicha `.env` namunalari. Server paydo bo'lganda faqat DNS va sirlar kerak: [SERVER_SETUP.md](SERVER_SETUP.md). Haqiqiy serverda sinalmagan.
+Tayyor (serversiz): edge proksi (`infra/edge`, avtomatik HTTPS, hamma yuqoridagi hostlar), GitHub Actions deploy (`.github/workflows/deploy.yml`, production faqat qo'lda va egasi tasdiqlagandan keyin), orqaga qaytarish, domen bo'yicha `.env` namunalari. Qo'llanma: [SERVER_SETUP.md](SERVER_SETUP.md). Ishchi serverga qo'lda deploy qilingan: 27.11.2026 (PR #65 gacha) va 20.12.2026 (PR #72 gacha). Pilotga tayyorlik: [PILOT_TAYYORLIK.md](PILOT_TAYYORLIK.md).
 
 ## Maqsadli hajm
 
@@ -128,7 +128,8 @@ ikkinchi yil oxirida taxminan 1 TB ga yetadi, shuning uchun eski buyurtmalarni a
 | Tuzatish: taom qoldig'i | **Tugadi** (PR #70, 12.12.2026): qoldiq kiritilmagan taom 999 sotuvdan keyin kassada va marketplace'da rad etilmaydi; qoldiqni panelda kiritish va to'ldirish mumkin, o'zgarishi audit qilinadi |
 | Ombor va retsept | Egasi qarori (20.12.2026): tavsiya bo'yicha. Hozir C (buxgalterga Excel eksporti) H to'lqini bilan birga; pilotdan keyin A1 tannarx kartasi, keyin A2 ombor daftari va A3 nazorat. To'liq ombor (B) faqat to'laydigan mijoz so'rasa. Tannarx va ombor hamma tarifda bo'ladi. Pilot hamma formatlarda o'tadi ([INVENTORY_ANALYSIS.md](INVENTORY_ANALYSIS.md)) |
 | Q Elektron tijorat qonuni | **Q1 tugadi** (PR #71, 20.12.2026): sharhlar saqlanadi, sotuvchi ma'lumoti va qaytarish shartlari, tartiblash sahifasi. Ishchi serverga qo'yishda sharhlar migratsiyasini odam kam paytda ishga tushirish kerak; qaytarish shartlarining namuna matnini yurist ko'rishi kerak. Qolgani (hisobvaraq, oferta, 30 kunlik e'lon, litsenziya) egasi, bank va yuristni kutadi ([legal/ONLINE_SAVDO_QONUNI_1173.md](legal/ONLINE_SAVDO_QONUNI_1173.md)) |
-| H Egaga hisobotlar | Kod tayyor, PR ochildi (20.12.2026): kunlik Telegram hisobot 23:30 da egalar chatiga, soatbay savdo, buxgalterga xlsx, hisobot sozlamalari, monitoring. Loyiha: [H_DESIGN.md](H_DESIGN.md); yo'riqnoma: [guides/kunlik-hisobot.md](guides/kunlik-hisobot.md) |
+| H Egaga hisobotlar | **Tugadi** (PR #72, 20.12.2026): kunlik Telegram hisobot 23:30 da egalar chatiga, soatbay savdo, buxgalterga xlsx, hisobot sozlamalari, monitoring. Ishchi serverda `reports` navbati ishchisi va scheduler kerak (OPERATIONS 33). Haqiqiy botda sinov server tayyor bo'lgach. Loyiha: [H_DESIGN.md](H_DESIGN.md); yo'riqnoma: [guides/kunlik-hisobot.md](guides/kunlik-hisobot.md) |
+| T Tahlil va qoldiqlar | T1 bajarildi (22.12.2026: savdo tahlili, ilova xatolari, MXIK nusxasi); T2 (Davr akti) boshlandi. Boshlandi (21.12.2026): [ANALYTICS_PLAN.md](ANALYTICS_PLAN.md) qolgan qadamlari T1–T4 to'lqinlarida, T5 — M4 qoldiqlari. Egasi: to'xtamasdan, yashil PR'ni supervisor o'zi birlashtiradi; deploy ega bilan |
 | L | Navbatda |
 
 ## P rejasi (egasi bilan kelishildi, 21.11.2026)

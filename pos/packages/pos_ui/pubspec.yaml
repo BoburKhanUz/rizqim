@@ -11,11 +11,15 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # error capture queue folder (getApplicationSupportDirectory); already in the workspace through the cashier
+  path_provider: ^2.1.6
   pos_core:
     path: ../pos_core
   # P6 hardware: the customer display views (lib/customer_display.dart) draw pos_data's PosDisplayCart
   pos_data:
     path: ../pos_data
+  rizqim_api:
+    path: ../../../packages/dart/rizqim_api
   rizqim_ui:
     path: ../../../packages/dart/rizqim_ui
 

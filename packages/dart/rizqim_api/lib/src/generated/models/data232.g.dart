@@ -10,18 +10,16 @@ Data232 _$Data232FromJson(Map<String, dynamic> json) => Data232(
   branchId: (json['branch_id'] as num).toInt(),
   from: json['from'] as String,
   to: json['to'] as String,
-  timezone: json['timezone'] as String,
-  slots: Slots7.fromJson(json['slots'] as Map<String, dynamic>),
-  halls: (json['halls'] as List<dynamic>)
-      .map((e) => Halls5.fromJson(e as Map<String, dynamic>))
+  entries: (json['entries'] as List<dynamic>)
+      .map((e) => Entries3.fromJson(e as Map<String, dynamic>))
       .toList(),
+  summary: Summary5.fromJson(json['summary'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data232ToJson(Data232 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
   'from': instance.from,
   'to': instance.to,
-  'timezone': instance.timezone,
-  'slots': instance.slots,
-  'halls': instance.halls,
+  'entries': instance.entries,
+  'summary': instance.summary,
 };

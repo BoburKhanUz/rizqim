@@ -21,12 +21,17 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
         Route::get('/owner/reports/sales', [ReportController::class, 'sales']);
         Route::get('/owner/reports/top-products', [ReportController::class, 'topProducts']);
         Route::get('/owner/reports/export', [ReportController::class, 'export'])->middleware('throttle:report-csv');
+        // Plan steps 9 and 19: branches side by side, cancellations and service quality (orders by the day placed)
+        Route::get('/owner/reports/branches', [ReportController::class, 'branches']);
+        Route::get('/owner/reports/cancellations', [ReportController::class, 'cancellations']);
+        Route::get('/owner/reports/quality', [ReportController::class, 'quality']);
     });
 
     // H wave: sales by the hour and the accountant's workbook; money views, never from a staff PIN session on a terminal
     Route::middleware(['not-staff-session', 'permission:reports.view'])->group(function () {
         Route::get('/owner/reports/day', [ReportController::class, 'day']);
         Route::get('/owner/reports/hourly', [ReportController::class, 'hourly']);
+        Route::get('/owner/reports/hourly/export', [ReportController::class, 'hourlyExport'])->middleware('throttle:report-csv');
         Route::get('/owner/reports/accounting-export', [ReportController::class, 'accountingExport'])->middleware('throttle:report-csv');
     });
 

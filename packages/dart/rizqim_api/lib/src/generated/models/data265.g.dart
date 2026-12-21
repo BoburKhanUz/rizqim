@@ -6,9 +6,12 @@ part of 'data265.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data265 _$Data265FromJson(Map<String, dynamic> json) =>
-    Data265(qr: Qr.fromJson(json['qr'] as Map<String, dynamic>));
+Data265 _$Data265FromJson(Map<String, dynamic> json) => Data265(
+  bill: Bill4.fromJson(json['bill'] as Map<String, dynamic>),
+  order: Order7.fromJson(json['order'] as Map<String, dynamic>),
+);
 
 Map<String, dynamic> _$Data265ToJson(Data265 instance) => <String, dynamic>{
-  'qr': instance.qr,
+  'bill': instance.bill,
+  'order': instance.order,
 };

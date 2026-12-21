@@ -7,19 +7,15 @@ part of 'data228.dart';
 // **************************************************************************
 
 Data228 _$Data228FromJson(Map<String, dynamic> json) => Data228(
-  branchId: (json['branch_id'] as num).toInt(),
-  from: json['from'] as String,
-  to: json['to'] as String,
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries3.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  summary: Summary4.fromJson(json['summary'] as Map<String, dynamic>),
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  role: UserRole.fromJson(json['role'] as String),
+  branchId: (json['branch_id'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data228ToJson(Data228 instance) => <String, dynamic>{
+  'id': instance.id,
+  'name': instance.name,
+  'role': instance.role,
   'branch_id': instance.branchId,
-  'from': instance.from,
-  'to': instance.to,
-  'entries': instance.entries,
-  'summary': instance.summary,
 };

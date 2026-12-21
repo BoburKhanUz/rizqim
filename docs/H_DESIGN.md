@@ -203,7 +203,7 @@ vaqtinchalik faylga yozib oqim bilan beriladi). CSV ko'p varaqni ko'tarmaydi; ma
 Hosil varaqlari faqat `batches` moduli yoqilgan filialda; yo'q bo'lsa varaq chiqmaydi.
 
 **Cheklovlar (faylning "Ma'lumot" varag'ida ham yoziladi):**
-- MXIK — taomning **bugungi** kodi (sotuv qatoriga nusxalanmagan); sotilgandagi kod faqat `fiscal_receipts.lines` da — kerak bo'lsa alohida ish.
+- MXIK, qadoq kodi, QQS stavkasi — **buyurtma vaqtidagi** qiymat (T1 to'lqini: `order_items.mxik_code`, `package_code`, `vat_rate`, qator yaratilganda yoziladi); chekdagi kod to'lov paytida olinadi, oraliqda o'zgartirilgan bo'lsa farq qilishi mumkin. Kodsiz sotilgan taomda `mxik_code = ''` (kodsiz ko'rsatiladi, taomning keyingi kodi olinmaydi); `NULL` — nusxa joriy etilishidan oldingi eski qator, u taomning bugungi qiymatini oladi. Nusxa bor qatorda (`mxik_code` NULL emas) qadoq kodi va QQS ham nusxadan. Fiskal chek bu ustunlarni o'qimaydi.
 - Chegirma schyot darajasida, taom qatoriga taqsimlanmagan — shuning uchun jami blokida alohida.
 - Chiqimlar faqat **kassadan naqd** chiqqani, miqdorsiz (summa va izoh); kartadan yoki o'tkazma bilan xarid tizimda yo'q.
 - **Noma'lum:** 1C import formati, QQS kesimi, har chek ro'yxati kerakmi — pilot buxgalteridan namuna fayl kerak.

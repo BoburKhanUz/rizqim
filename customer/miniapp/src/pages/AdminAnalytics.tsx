@@ -6,6 +6,7 @@ import { Button, Card, InlineError, PageHeader, Section, Skeleton } from '../com
 import { SegmentedControl } from '../components/staff/SegmentedControl';
 import { Award, Bike, ChefHat, FileSpreadsheet, TrendingUp } from 'lucide-react';
 import { useOwnerAnalytics } from '../hooks/useOwnerAnalytics';
+import OwnerInsight from '../components/staff/OwnerInsight';
 
 type AnalyticsTimeframe = 'today' | 'weekly' | 'monthly' | 'yearly';
 
@@ -121,6 +122,9 @@ export default function AdminAnalytics() {
           ))}
         </Card>
       </Section>
+
+      {/* Weekdays, the change against the previous period and the cancellation reasons: asked only when opened */}
+      <OwnerInsight period={data ? { from: data.period.from, to: data.period.to } : null} />
 
       <RankList
         icon={TrendingUp}

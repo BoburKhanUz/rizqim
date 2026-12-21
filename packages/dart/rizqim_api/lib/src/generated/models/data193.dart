@@ -4,48 +4,85 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period3.dart';
-import 'summary3.dart';
-import 'series.dart';
-import 'by_channel2.dart';
-import 'by_branch.dart';
-import 'by_payment_method2.dart';
-import 'by_order_type2.dart';
+import 'store2.dart';
+import 'sales.dart';
+import 'by_tender2.dart';
+import 'by_waiter.dart';
+import 'discounts.dart';
+import 'voids.dart';
+import 'refunds2.dart';
+import 'cash.dart';
+import 'batch_writeoffs.dart';
+import 'shifts4.dart';
+import 'branches5.dart';
+import 'online.dart';
+import 'unassigned_payments.dart';
+import 'top_products2.dart';
+import 'compare.dart';
 
 part 'data193.g.dart';
 
 @JsonSerializable()
 class Data193 {
   const Data193({
-    required this.period,
-    required this.branchId,
-    required this.summary,
-    required this.byStatus,
-    required this.series,
-    required this.byChannel,
-    required this.byBranch,
-    required this.byPaymentMethod,
-    required this.byOrderType,
+    required this.businessDate,
+    required this.timezone,
+    required this.generatedAt,
+    required this.basis,
+    required this.finalValue,
+    required this.store,
+    required this.sales,
+    required this.byTender,
+    required this.byWaiter,
+    required this.discounts,
+    required this.voids,
+    required this.refunds,
+    required this.cash,
+    required this.batchWriteoffs,
+    required this.shifts,
+    required this.branches,
+    required this.online,
+    required this.grandTotal,
+    required this.unassignedPayments,
+    required this.topProducts,
+    required this.compare,
   });
 
   factory Data193.fromJson(Map<String, Object?> json) =>
       _$Data193FromJson(json);
 
-  final Period3 period;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final Summary3 summary;
-  @JsonKey(name: 'by_status')
-  final Map<String, int> byStatus;
-  final List<Series> series;
-  @JsonKey(name: 'by_channel')
-  final List<ByChannel2> byChannel;
-  @JsonKey(name: 'by_branch')
-  final List<ByBranch> byBranch;
-  @JsonKey(name: 'by_payment_method')
-  final List<ByPaymentMethod2> byPaymentMethod;
-  @JsonKey(name: 'by_order_type')
-  final List<ByOrderType2> byOrderType;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  final String timezone;
+  @JsonKey(name: 'generated_at')
+  final String generatedAt;
+  final String basis;
+
+  /// The name has been replaced because it contains a keyword. Original name: `final`.
+  @JsonKey(name: 'final')
+  final bool finalValue;
+  final Store2 store;
+  final Sales sales;
+  @JsonKey(name: 'by_tender')
+  final List<ByTender2> byTender;
+  @JsonKey(name: 'by_waiter')
+  final List<ByWaiter> byWaiter;
+  final Discounts discounts;
+  final Voids voids;
+  final Refunds2 refunds;
+  final Cash cash;
+  @JsonKey(name: 'batch_writeoffs')
+  final BatchWriteoffs batchWriteoffs;
+  final List<Shifts4> shifts;
+  final List<Branches5> branches;
+  final Online online;
+  @JsonKey(name: 'grand_total')
+  final String grandTotal;
+  @JsonKey(name: 'unassigned_payments')
+  final UnassignedPayments unassignedPayments;
+  @JsonKey(name: 'top_products')
+  final List<TopProducts2> topProducts;
+  final Compare compare;
 
   Map<String, Object?> toJson() => _$Data193ToJson(this);
 }

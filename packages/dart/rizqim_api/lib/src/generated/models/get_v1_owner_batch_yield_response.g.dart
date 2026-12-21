@@ -11,7 +11,7 @@ GetV1OwnerBatchYieldResponse _$GetV1OwnerBatchYieldResponseFromJson(
 ) => GetV1OwnerBatchYieldResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data34.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data35.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerBatchYieldResponseToJson(

@@ -261,6 +261,8 @@ export interface StoreCard {
     items: { uuid: string; name: string; type: string; type_label: string; terminal: boolean; branch: Named | null; platform: string | null; app_version: string | null; last_seen_at: string | null; online: boolean; paired_at: string | null }[];
   };
   fiscal: { enabled: boolean; driver: string | null; tax_regime: string | null; failed_7d: number; pending: number; missing_mxik: number; last_failed: { uuid: string; error: string | null; total: string; created_at: string | null }[] };
+  // The owner's daily report: the setting and how the last one ended (no recipients, no error text). Optional: an older backend omits it.
+  daily_report?: { enabled: boolean; next_due_at: string | null; last: { business_date: string; status: string; due_at: string | null; sent_at: string | null } | null };
   finance: {
     debt_balance: string;
     subscription_debt: string;

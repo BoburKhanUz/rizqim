@@ -42,6 +42,12 @@ class FpmPoolRoutingTest extends TestCase
     {
         $wrong = [];
         foreach ($this->routes() as [$method, $uri]) {
+            // But for a till's own error reports (T1 fix B): they must never take a worker a sale needs
+            if ($uri === '/api/v1/pos/client-errors') {
+                $this->assertSame('fpm_analytics', $this->pool($method, $uri));
+
+                continue;
+            }
             if (preg_match('#^/api/v1/(pos|staff|terminal)(/|$)#', $uri) && $this->pool($method, $uri) !== 'fpm_critical') {
                 $wrong[] = "$method $uri";
             }
@@ -145,6 +151,13 @@ class FpmPoolRoutingTest extends TestCase
             'Mini App analytics batch, trailing slash (Laravel routes it the same)' => ['POST', '/api/v1/analytics/events/', '', '', $customer, 'fpm_analytics'],
             'Mini App analytics, another method' => ['GET', '/api/v1/analytics/events', '', '', $customer, 'fpm_analytics'],
             'Mini App analytics batch from a POS app' => ['POST', '/api/v1/analytics/events', '', 'cashier', $till, 'fpm_analytics'],
+            // T1 fix B: the apps' error reports, in the same small pool behind a location of their own (128 KB): a
+            // screen failing in a loop takes no worker of a till (critical) or of checkout (default)
+            'error reports of a web app' => ['POST', '/api/v1/client-errors', '', '', $customer, 'fpm_analytics'],
+            'error reports of a web app, no token' => ['POST', '/api/v1/client-errors', '', '', '', 'fpm_analytics'],
+            'error reports of a web app, trailing slash' => ['POST', '/api/v1/client-errors/', '', '', '', 'fpm_analytics'],
+            'error reports of a till' => ['POST', '/api/v1/pos/client-errors', '', 'cashier', $till, 'fpm_analytics'],
+            'a till path that only starts like it' => ['POST', '/api/v1/pos/client-errors-x', '', 'cashier', $till, 'fpm_critical'],
             'owner panel' => ['GET', '/api/v1/owner/reports/sales', '', '', $customer, 'fpm_default'],
             'admin' => ['GET', '/api/v1/admin/stores', '', '', '', 'fpm_default'],
             'unknown API path' => ['GET', '/api/v1/no-such-thing', '', '', '', 'fpm_default'],
@@ -293,7 +306,8 @@ class FpmPoolRoutingTest extends TestCase
         }
         $this->assertStringNotContainsString('fastcgi_request_buffering off', $conf, 'nginx reads the whole body before a worker is taken');
         $this->assertStringNotContainsString('rizqim-pools-limits.conf', $location);
-        $this->assertSame(1, substr_count($conf, 'include /etc/nginx/rizqim-pools-analytics.conf;'));
+        // Twice in all: here and in the location of the apps' error reports (the same pool and limit zones)
+        $this->assertSame(2, substr_count($conf, 'include /etc/nginx/rizqim-pools-analytics.conf;'));
         // Before the php location: nginx tries regex locations in order
         $this->assertLessThan(strpos($conf, 'location ~ \.php$ {'), strpos($conf, 'location ~ '.$regex.' {'));
 
@@ -351,6 +365,54 @@ class FpmPoolRoutingTest extends TestCase
         } finally {
             rmdir($dir);
         }
+    }
+
+    /**
+     * T1 fix B (S9): POST /api/v1/client-errors and /api/v1/pos/client-errors have a location of their own, as the
+     * analytics batches: nginx refuses a body over 128 KB (config client_errors.limits.max_body_bytes) with the
+     * controller's 413 before a worker is taken, reads the body itself, applies the analytics pool's limits and gives
+     * up quickly. A till's error reports no longer run in the critical pool.
+     */
+    public function test_client_error_reports_have_their_own_location_in_the_analytics_pool(): void
+    {
+        $conf = $this->nginxConf();
+        $this->assertSame(1, preg_match('/^    location ~ (\S*client-errors\S*) \{\n(.*?)^    \}/ms', $conf, $m), 'location ~ ... of the error report routes');
+        [, $regex, $location] = $m;
+        $this->assertContains([$regex, 'analytics'], array_map(fn (array $e) => [ltrim($e[0], '~'), $e[1]], $this->maps()['rizqim_path_class']));
+        foreach (['/api/v1/client-errors', '/api/v1/client-errors/', '/api/v1/pos/client-errors', '/api/v1/pos/client-errors//'] as $uri) {
+            $this->assertSame(1, preg_match('#'.$regex.'#', $uri), $uri);
+            $this->assertSame('analytics', $this->pathClass($uri), $uri);
+        }
+        foreach (['/api/v1/client-errorsx', '/api/v1/client-errors/1', '/api/v1/pos/pos/client-errors', '/api/v1/admin/monitoring/client-errors', '/x/api/v1/client-errors'] as $uri) {
+            $this->assertSame(0, preg_match('#'.$regex.'#', $uri), $uri);
+        }
+        $this->assertSame('default', $this->pathClass('/api/v1/admin/monitoring/client-errors'));
+
+        $this->assertSame(131072, (int) config('client_errors.limits.max_body_bytes'));
+        foreach ([
+            'set $rizqim_analytics 1;',
+            'client_max_body_size 128k;',
+            'client_body_buffer_size 128k;',
+            'client_body_timeout 5s;',
+            'send_timeout 10s;',
+            'include /etc/nginx/rizqim-pools-analytics.conf;',
+            'error_page 413 @rizqim_too_large;',
+            'error_page 503 @rizqim_busy;',
+            'error_page 429 @rizqim_rate_limited;',
+            'fastcgi_pass fpm_analytics;',
+            'fastcgi_param SCRIPT_FILENAME $document_root/index.php;',
+            'fastcgi_param SCRIPT_NAME /index.php;',
+            'fastcgi_param REMOTE_ADDR $realip_remote_addr;',
+            'fastcgi_connect_timeout 2s;',
+            'fastcgi_send_timeout 5s;',
+            'fastcgi_read_timeout 10s;',
+        ] as $directive) {
+            $this->assertStringContainsString($directive, $location);
+        }
+        $this->assertStringNotContainsString('rizqim-pools-limits.conf', $location);
+        $this->assertLessThan(strpos($conf, 'location ~ \.php$ {'), strpos($conf, 'location ~ '.$regex.' {'));
+        // The path class comes before the tills' prefix in the map (the first match wins)
+        $this->assertLessThan(strpos($conf, '~^/api/v1/(pos|staff)(/|$)'), strpos($conf, '~'.$regex));
     }
 
     /** R2-1, R2-5, R2-6: pools.sh refuses a configuration where one client can fill the market pool */

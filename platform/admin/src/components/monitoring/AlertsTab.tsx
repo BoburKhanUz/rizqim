@@ -23,6 +23,8 @@ const KINDS = [
   // Review 17: SMS (sign-in codes) that did not go out
   'sms_failures',
   'owner_reports',
+  // Wave P step 6: the apps' own error reports
+  'client_errors',
 ] as const;
 
 // Ogohlantirishlar: open ones first (critical before the rest), each with who took it; "Faol" is open + acknowledged together,

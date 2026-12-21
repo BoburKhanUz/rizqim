@@ -7,13 +7,27 @@ part of 'data189.dart';
 // **************************************************************************
 
 Data189 _$Data189FromJson(Map<String, dynamic> json) => Data189(
-  queued: json['queued'] as bool,
-  businessDate: json['business_date'] as String,
-  chats: (json['chats'] as num).toInt(),
+  period: Period3.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  summary: Summary2.fromJson(json['summary'] as Map<String, dynamic>),
+  byReason: (json['by_reason'] as List<dynamic>)
+      .map((e) => ByReason.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  byActor: (json['by_actor'] as List<dynamic>)
+      .map((e) => ByActor.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  unpaidExpired: UnpaidExpired.fromJson(
+    json['unpaid_expired'] as Map<String, dynamic>,
+  ),
+  refunds: Refunds.fromJson(json['refunds'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data189ToJson(Data189 instance) => <String, dynamic>{
-  'queued': instance.queued,
-  'business_date': instance.businessDate,
-  'chats': instance.chats,
+  'period': instance.period,
+  'branch_id': instance.branchId,
+  'summary': instance.summary,
+  'by_reason': instance.byReason,
+  'by_actor': instance.byActor,
+  'unpaid_expired': instance.unpaidExpired,
+  'refunds': instance.refunds,
 };

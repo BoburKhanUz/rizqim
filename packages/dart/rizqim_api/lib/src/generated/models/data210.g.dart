@@ -7,15 +7,11 @@ part of 'data210.dart';
 // **************************************************************************
 
 Data210 _$Data210FromJson(Map<String, dynamic> json) => Data210(
-  period: json['period'] as String,
-  periodLabel: json['period_label'] as String,
-  salesAttribution: json['sales_attribution'] as String,
-  salesAttributionLabel: json['sales_attribution_label'] as String,
+  staff: Staff6.fromJson(json['staff'] as Map<String, dynamic>),
+  inviteLink: json['invite_link'] as String,
 );
 
 Map<String, dynamic> _$Data210ToJson(Data210 instance) => <String, dynamic>{
-  'period': instance.period,
-  'period_label': instance.periodLabel,
-  'sales_attribution': instance.salesAttribution,
-  'sales_attribution_label': instance.salesAttributionLabel,
+  'staff': instance.staff,
+  'invite_link': instance.inviteLink,
 };

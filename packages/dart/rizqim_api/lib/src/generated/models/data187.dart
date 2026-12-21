@@ -4,53 +4,30 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'last_run.dart';
+import 'weight_basis.dart';
 
 part 'data187.g.dart';
 
 @JsonSerializable()
 class Data187 {
   const Data187({
-    required this.enabled,
-    required this.sendTime,
-    required this.recipients,
-    required this.branchIds,
-    required this.perBranch,
-    required this.timezone,
-    required this.nextDueAt,
-    required this.sendTimes,
-    required this.storeChatLinked,
-    required this.ownersWithTelegram,
-    required this.paused,
-    required this.lastError,
-    required this.lastRun,
+    required this.productId,
+    required this.quickMultipliers,
+    required this.waitMinutes,
+    required this.weightMode,
   });
 
   factory Data187.fromJson(Map<String, Object?> json) =>
       _$Data187FromJson(json);
 
-  final bool enabled;
-  @JsonKey(name: 'send_time')
-  final String sendTime;
-  final String recipients;
-  @JsonKey(name: 'branch_ids')
-  final List<int>? branchIds;
-  @JsonKey(name: 'per_branch')
-  final bool perBranch;
-  final String timezone;
-  @JsonKey(name: 'next_due_at')
-  final String? nextDueAt;
-  @JsonKey(name: 'send_times')
-  final List<String> sendTimes;
-  @JsonKey(name: 'store_chat_linked')
-  final bool storeChatLinked;
-  @JsonKey(name: 'owners_with_telegram')
-  final int ownersWithTelegram;
-  final String? paused;
-  @JsonKey(name: 'last_error')
-  final String? lastError;
-  @JsonKey(name: 'last_run')
-  final LastRun? lastRun;
+  @JsonKey(name: 'product_id')
+  final int productId;
+  @JsonKey(name: 'quick_multipliers')
+  final List<int>? quickMultipliers;
+  @JsonKey(name: 'wait_minutes')
+  final int? waitMinutes;
+  @JsonKey(name: 'weight_mode')
+  final WeightBasis? weightMode;
 
   Map<String, Object?> toJson() => _$Data187ToJson(this);
 }

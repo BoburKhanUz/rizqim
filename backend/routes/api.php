@@ -156,6 +156,15 @@ Route::prefix('v1')->group(function () {
     // of an order or payment call (and an analytics 429 never reaches them)
     Route::post('/analytics/events', [\App\Http\Controllers\Api\V1\Analytics\EventController::class, 'store'])->middleware(['auth:sanctum', 'throttle:analytics-events']);
 
+    // Wave P step 6 (docs/ANALYTICS_PLAN.md 4.7, A.4): the apps' own error reports. No auth middleware on the web one (a
+    // sign-in page reports too; a token, when sent, is resolved by ClientErrorCaller); the POS apps use the terminal's
+    // token. Not tenant routes, and outside the `api` group's shared limit: their own limiters. As every POS change, the
+    // POS one takes an optional Idempotency-Key: a batch the app sends again from its offline file (the first answer
+    // was lost) is then counted once
+    Route::post('/client-errors', [\App\Http\Controllers\Api\V1\ClientErrors\ClientErrorController::class, 'store'])->middleware('throttle:client-errors');
+    Route::post('/pos/client-errors', [\App\Http\Controllers\Api\V1\ClientErrors\ClientErrorController::class, 'storePos'])
+        ->middleware(['auth:device', 'throttle:pos-client-errors', \App\Http\Middleware\EnsureIdempotency::class . ':pos.client-errors,optional']);
+
     // Decoupled Billing Webhooks (server-to-server: no auth; a generous per-IP limit that a provider's bursts never reach)
     Route::post('/payments/click/webhook', [\App\Http\Controllers\Api\V1\Payment\ClickWebhookController::class, 'handle'])->middleware('throttle:payment-webhooks');
     Route::post('/payments/payme/webhook', [\App\Http\Controllers\Api\V1\Payment\PaymeWebhookController::class, 'handle'])->middleware('throttle:payment-webhooks');

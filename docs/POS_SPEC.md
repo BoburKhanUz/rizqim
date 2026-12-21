@@ -2099,3 +2099,34 @@ Modul `combo`. Qoidalar, jadvallar va endpointlar: [MENU.md](MENU.md) §13, [API
 - **24/7 navbat**: `takeaway.business_day.next_starts_at` o'tgach kassa keyingi raqamdan oldin yangi kun bloklarini oladi
   (`POST /pos/queue/blocks`), talon raqami yangi kunda 1 dan; internetsiz — eski blokdan, server yangi kun raqamini beradi.
 - **Z hisobot**: `sales.packaging` — "Shu jumladan qadoq" (X ekranida ham).
+
+## Ilova xatolari hisoboti (ANALYTICS_PLAN 4.7, 8-qadam)
+
+Kassa, ofitsiant, KDS va mijoz ekrani o'z xatolarini **o'z serverimizga** yuboradi (`POST /api/v1/pos/client-errors`,
+qurilma tokeni, [API.md](API.md) "Ilova xatolari"); yangi kutubxona yo'q. Kod: `pos_data/lib/src/errors/`
+(`ClientErrorReporter`, `ClientErrorQueue`, tozalash), Flutter ulanishi `pos_ui` dagi `PosErrorCapture`
+(`FlutterError.onError`, `PlatformDispatcher.instance.onError`, `runZonedGuarded`), har ilovaning `main()` i uni chaqiradi.
+Ushlangan xato konsolga ham chiqadi (`FlutterError.presentError`). Disk navbati `main()` boshida (mijoz hali yo'q paytda)
+ochiladi, `capture.attach(client)` esa `RizqimClient` qurilgan zahoti, qolgan `await` lardan oldin chaqiriladi — shuning
+uchun ishga tushish xatolari (`SyncStore.open`, xavfsiz saqlash) ham navbatga tushadi va yuboriladi. Ilova papkasi
+ochilmasa, yuboruvchi baribir ishlaydi (navbat faqat xotirada). Kassaning ikkinchi ekran dvigateli (`customerScreenMain`)
+ham o'raladi, lekin mijozi yo'q: xatolar faqat konsolga chiqadi va xotirada qoladi, yuborilmaydi.
+
+- **Nima yuboriladi**: `app` (`pos_cashier`, `pos_waiter`, `pos_kds`, `pos_display`), xato turi, qisqa matn (500 belgi),
+  stek (kesilgan), `release` (ilova versiyasi), `platform` (OS nomi) va kichik `context` (`screen`, `online`).
+- **Nima hech qachon yuborilmaydi**: mijoz ismi, telefon, manzil, chek mazmuni, tokenlar, `?...`/`#...` li URL; server
+  javobi va `DioException`/`PosException` matni (faqat tur, status va sabab kodi). `context` faqat ruxsat etilgan tekis kalitlardan (`screen`, `online`, ...); `platform` — `android`, `ios`, `windows`, `linux`, `macos`, `sunmi`, `unknown`; `release` faqat versiya ko'rinishida. Matn mahalliy ham tozalanadi (URL,
+  e-mail, `Bearer`, 7+ raqamli son, uzun tokenlar; stekdagi `package:`/`dart:` manzillari o'zgarmaydi, `file:` yo'li
+  olib tashlanadi) va faylga yozilishidan oldin; kalit nomi shaxsiy bo'lgan
+  (`phone`, `name`, `address`, `token`, ...) `context` qiymatlari tashlanadi.
+- **Navbat**: qurilma papkasidagi `client_errors.json`, ko'pi bilan 50 ta (eng eskisi o'chadi; reja va API.md
+  bilan bir xil), bitta yozuv 8 KB gacha, bir xil xato (barmoq izi) 60 soniyada bir marta. Diskka yozish jamlanadi (~500 ms da bitta yozuv). Paketga
+  belgilangan (`Idempotency-Key` li) yozuvlar hech qachon siqib chiqarilmaydi: avval eng eski belgilanmaganlari o'chadi,
+  shuning uchun qayta urinish aynan shu tanani yuboradi.
+- **Yuborish**: fonda, 30 soniyada bir marta; faqat qurilma ulangan (paired) va aloqa bor bo'lsa; 10 tagacha paket,
+  har paketga o'z `Idempotency-Key` (qayta urinishda shu kalit). `429`, `5xx` va tarmoq xatosida kechikish
+  30 s dan 15 daqiqagacha ikki baravar o'sadi; `2xx` paketni o'chiradi; boshqa `4xx` paketni jimgina tashlaydi.
+- **Savdo yo'liga tegmaydi**: hech qaysi UI yoki to'lov kodi uni kutmaydi (`await` yo'q), u hech qachon xato tashlamaydi
+  va o'z xatolarini yubormaydi.
+- **O'chirish**: ilovani `--dart-define=CLIENT_ERRORS=off` bilan yig'ish (hech narsa navbatga olinmaydi va yuborilmaydi);
+  serverda `CLIENT_ERRORS_ENABLED=0` (endpoint `202` qaytaradi, hech narsa saqlamaydi).

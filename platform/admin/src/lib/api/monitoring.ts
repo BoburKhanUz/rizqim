@@ -315,6 +315,86 @@ export async function updateRule(kind: string, change: RuleChange, reason: strin
   return { rules: Array.isArray(answer.rules) ? (answer.rules as AlertRule[]) : [], telegram_configured: answer.telegram_configured === true };
 }
 
+// --- App errors (Wave P, docs/API.md "Ilova xatolari"): the apps' own error reports, grouped ----------------------------------
+
+export type ClientErrorStatus = 'open' | 'resolved' | 'muted';
+export type ClientErrorStatusFilter = ClientErrorStatus | 'all';
+// The `app` values the backend accepts
+export const CLIENT_ERROR_APPS = ['partner_web', 'platform_admin', 'miniapp', 'pos_cashier', 'pos_waiter', 'pos_kds', 'pos_display'] as const;
+
+export interface ClientErrorGroup {
+  id: number;
+  app: string;
+  app_label: string;
+  type: string;
+  message: string;
+  first_seen_at: string;
+  last_seen_at: string;
+  last_release: string | null;
+  total: number;
+  last_24h: number;
+  status: ClientErrorStatus;
+  resolved: { by: AlertActor | null; at: string } | null;
+  // true when every report in the group came from callers without a token: such a group never triggers alerts
+  anonymous_only: boolean;
+}
+
+// A stored report: ids only for the person and the till (never a name or a phone)
+export interface ClientErrorSample {
+  id: number;
+  received_at: string;
+  release: string | null;
+  platform: string | null;
+  path: string | null;
+  stack: string | null;
+  context: Record<string, unknown> | null;
+  user_id: number | null;
+  device_id: number | null;
+  store: { id: number; name: string | null } | null;
+}
+
+export interface ClientErrorDetail extends ClientErrorGroup {
+  samples: ClientErrorSample[];
+}
+
+export interface ClientErrorsPage {
+  data: ClientErrorGroup[];
+  next_cursor: string | null;
+  counts: { open: number; resolved: number; muted: number };
+}
+
+export interface ClientErrorFilters {
+  status: ClientErrorStatusFilter;
+  app: string;
+  q: string;
+}
+
+export const EMPTY_CLIENT_ERROR_FILTERS: ClientErrorFilters = { status: 'open', app: '', q: '' };
+
+export async function listClientErrors(filters: ClientErrorFilters, cursor: string | null, signal?: AbortSignal): Promise<ClientErrorsPage> {
+  // The backend answers 422 to a text search with status=all, so q is never sent then
+  const q = filters.status === 'all' ? '' : filters.q.trim();
+  const raw = (await call('GET', '/monitoring/client-errors', { query: { status: filters.status, app: filters.app || null, q: q || null, cursor, per_page: 25 }, signal })).data;
+  const page = isRecord(raw) ? raw : {};
+  const counts = isRecord(page.counts) ? page.counts : {};
+  return {
+    data: Array.isArray(page.data) ? (page.data as ClientErrorGroup[]) : [],
+    next_cursor: cursorOf(page),
+    counts: { open: Number(counts.open ?? 0), resolved: Number(counts.resolved ?? 0), muted: Number(counts.muted ?? 0) },
+  };
+}
+
+export const getClientError = async (id: number, signal?: AbortSignal): Promise<ClientErrorDetail> => {
+  const detail = (await call('GET', `/monitoring/client-errors/${id}`, { signal })).data as ClientErrorDetail;
+  return { ...detail, samples: Array.isArray(detail.samples) ? detail.samples : [] };
+};
+
+export type ClientErrorAction = 'resolve' | 'mute' | 'reopen';
+
+export const changeClientError = async (id: number, action: ClientErrorAction): Promise<void> => {
+  await call('POST', `/monitoring/client-errors/${id}/${action}`, { body: {} });
+};
+
 // --- Hooks -----------------------------------------------------------------------------------------------------------------
 
 export const MONITORING_KEYS = {
@@ -325,6 +405,9 @@ export const MONITORING_KEYS = {
   allJobs: ['admin-monitoring-jobs'] as const,
   job: (uuid: string) => ['admin-monitoring-job', uuid] as const,
   rules: ['admin-monitoring-rules'] as const,
+  clientErrors: (filters: ClientErrorFilters) => ['admin-monitoring-client-errors', filters] as const,
+  allClientErrors: ['admin-monitoring-client-errors'] as const,
+  clientError: (id: number) => ['admin-monitoring-client-error', id] as const,
 };
 
 export const useHealth = (enabled = true) => useQuery({ queryKey: MONITORING_KEYS.health, queryFn: ({ signal }) => getHealth(signal), enabled, refetchInterval: MONITORING_REFRESH_MS });
@@ -390,5 +473,27 @@ export function useUpdateRule() {
       void client.invalidateQueries({ queryKey: MONITORING_KEYS.allAlerts });
       void client.invalidateQueries({ queryKey: MONITORING_KEYS.health });
     },
+  });
+}
+
+export function useClientErrors(filters: ClientErrorFilters, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: MONITORING_KEYS.clientErrors(filters),
+    queryFn: ({ pageParam, signal }) => listClientErrors(filters, pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next_cursor,
+    enabled,
+    refetchInterval: MONITORING_REFRESH_MS,
+  });
+}
+
+export const useClientError = (id: number | null) => useQuery({ queryKey: MONITORING_KEYS.clientError(id ?? 0), queryFn: ({ signal }) => getClientError(id ?? 0, signal), enabled: id !== null });
+
+export function useClientErrorAction() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action }: { id: number; action: ClientErrorAction }) => changeClientError(id, action),
+    onSuccess: (_done, { id }) =>
+      Promise.all([client.invalidateQueries({ queryKey: MONITORING_KEYS.allClientErrors }), client.invalidateQueries({ queryKey: MONITORING_KEYS.clientError(id) }), client.invalidateQueries({ queryKey: MONITORING_KEYS.health })]),
   });
 }

@@ -465,7 +465,7 @@ p95 ini 0,16 s dan 9 s ga chiqardi (`docs/scale/RESULTS.md`, 3-topilma). Endi `b
 | `critical` | `pos/*`, `staff/*` (buyurtmalar doskasi, oshxona chiptalari), `terminal*`, `devices/pair`, `devices/{uuid}/staff-session` (PIN), `auth/refresh`, `payments/click/webhook`, `payments/payme/webhook`, `health`; `/health`, `/up`; POS ilovasining (`X-Rizqim-App` + Sanctum token) aynan kassa shaklidagi so'rovlari: `catalog?channel=pos_hall` / `pos_takeaway` (+ `branch_id`, `store_id`) va `catalog/availability?store_id=...&branch_id=...` | `FPM_CRITICAL_CHILDREN` (4), `static`: doim tayyor | hech qanday nginx cheklovi yo'q |
 | `market` | Mini App mijoz ekranlarining **o'qish** (GET) so'rovlari: `stores` (ro'yxat), `stores/{id}/zones`, `catalog` (mijoz), `catalog/availability` (`branch_id` siz), `orders` (o'z buyurtmalari), `notifications`, `addresses`, `locations`, `geocode/*`, `complaints` | `FPM_MARKET_CHILDREN` (4), `ondemand`, `nice` 10 | ha (pastda) |
 | `default` | qolgan hammasi: `owner/*` (hamkor panel), `admin/*`, `auth/*` (Mini App kirishi `auth/telegram` ham), `user`, `me/*`, `features`, `devices`, `couriers`, `reports/*`, `promo/validate`, `store-applications`, `telegram/webhook`, `/api/broadcasting/auth`, yuqoridagi mijoz yo'llarining **yozuvlari** (POST/PUT/DELETE: buyurtma berish `POST /orders`, bekor qilish, baho, manzil, shikoyat); buyurtma berish kutadigan o'qishlar: `delivery/quote`, `stores/{id}/branches/{id}/pickup-slots`, savatning do'koni `stores?for=checkout`; `pos_*` kanal yoki `branch_id` aytilgan, lekin kassa shaklida bo'lmagan `catalog*` so'rovlari | `FPM_DEFAULT_CHILDREN` (4), `ondemand`, `nice` 5 | yo'q |
-| `analytics` | faqat Mini App statistikasi `POST analytics/events` (oxiridagi `/` bilan ham; P to'lqini, 2-qadam): nginx'da o'z `location`i | `FPM_ANALYTICS_CHILDREN` (2), `ondemand`, `nice` 15, navbat `FPM_ANALYTICS_BACKLOG` (8) | ha (pastda): tana ≤ 32 KB, limitlar, qisqa kutish |
+| `analytics` | Mini App statistikasi `POST analytics/events` (oxiridagi `/` bilan ham; P to'lqini, 2-qadam) va ilova xatolari `POST client-errors`, `POST pos/client-errors` (34-bo'lim; kassaniki ham shu yerda, `critical` da emas): nginx'da har birining o'z `location`i | `FPM_ANALYTICS_CHILDREN` (2), `ondemand`, `nice` 15, navbat `FPM_ANALYTICS_BACKLOG` (8) | ha (pastda): tana ≤ 32 KB (statistika) / ≤ 128 KB (xatolar), umumiy limit zonalari, qisqa kutish |
 
 Fiskal callback yo'q (cheklar tashqariga yuboriladi), shuning uchun alohida qator yo'q. Ro'yxatdagi hech bir yo'lga mos kelmagan
 so'rov `default` ga tushadi; `tests/Feature/FpmPoolRoutingTest.php` esa har bir ro'yxatga olingan marshrutni nginx'dagi
@@ -777,6 +777,7 @@ CI dagi kichik sinov bazasida natija: tiklash 2 s, yo'qotish oynasi 61 s edi. **
 | `fiscal_receipts` | 13 oy | `ARCHIVE_FISCAL_MONTHS` | xuddi shunday (arxiv fayli hech qachon o'chirilmaydi) |
 | `notification_logs` | 6 oy | `ARCHIVE_NOTIFICATION_MONTHS` | arxivlanmaydi, o'chiriladi (eski xabarnomalar kerak emas) |
 | `analytics_events` (P to'lqini, 2-qadam) | 3 oy: joriy oy va undan oldingi ikkitasi | `ANALYTICS_EVENTS_MONTHS` | arxivlanmaydi, o'chiriladi: oy shu oynadan chiqqan kunning kechasi (`db:partitions:archive`, 03:40) bazadan o'chadi, ya'ni eng eski yozuv taxminan 3 oy, eng ko'pi bilan 3 oy + 1 kun turadi (Mini App harakatlari; maxfiylik siyosatidagi muddat shu sozlamaga mos bo'lishi shart). Bo'laklar faqat shu oynadan boshlab yaratiladi (`PARTITIONS_FIRST_MONTH` unga tegmaydi) |
+| `client_error_reports` (P to'lqini, 6-qadam) | 2 oy: joriy oy va undan oldingisi | `CLIENT_ERRORS_MONTHS` | arxivlanmaydi, o'chiriladi (ilova xatolarining namunalari; guruhlar `client_error_groups` da qoladi, 34-bo'lim). Bo'laklar faqat shu oynadan boshlab yaratiladi |
 
 **`analytics_events` haqida ikki ogohlantirish.** (1) Kod orqaga qaytarilsa-yu, migratsiya qaytarilmasa (`migrate:rollback`
 qilinmasa), jadval bazada qoladi, lekin `config/partitions.php` dagi yozuvi yo'qoladi: **uni hech narsa o'chirmaydi** —
@@ -1836,7 +1837,9 @@ Mijoz (yoki uning nomidan kimdir) Mini App'dagi foydalanish statistikasini o'chi
 4. **Javob bering.** Mijozga yozuvlar o'chirilganini va zaxiralar haqidagi izohni (pastda) qonunchilikdagi muddatda
    yozing.
 
-**Nima o'chadi.** Faqat shu hisobning `analytics_events` yozuvlari, hamma oylarda (`App\Domain\Analytics\AnalyticsErasure`).
+**Nima o'chadi.** Shu hisobning `analytics_events` yozuvlari, hamma oylarda (`App\Domain\Analytics\AnalyticsErasure`); bundan
+tashqari shu hisobning ilova xatolari namunalari odamdan uziladi (`client_error_reports.user_id`/`store_id` → `NULL`,
+34-bo'lim; jurnalda `client_error_reports_unlinked`).
 Buyurtmalar, to'lovlar, cheklar, keshbek, harakatlar jurnali va shaxssiz kunlik raqamlar (keyingi qadamlardagi
 `analytics_funnel_daily` kabi) o'zgarmaydi — ular boshqa asos bilan saqlanadi (siyosat 6-bo'lim). O'chirish statistika
 yig'ishni to'xtatmaydi: mijoz Mini App'dan foydalanishda davom etsa, yangi yozuvlar yana paydo bo'ladi (to'liq to'xtatish
@@ -1902,3 +1905,58 @@ hisobotni ikki marta yuborishi mumkin. Qulf o'lgan ishchida o'zi tugaydi (`timeo
 - Monitoring: Qoidalar → «Kunlik hisobot yuborilmayapti» (`owner_reports`): soat ichida 3 tadan ko'p `failed`/`unknown`, yoki yoqiq
   sozlamaning `next_due_at` i 15 daqiqadan ortiq kechikkan bo'lsa ogohlantiradi. Kechikish — odatda `scheduler` yoki `queue-reports`
   to'xtagan. Boshqaruv markazi do'kon kartasida `daily_report` (oxirgi hisobot vaqti va holati).
+
+## 34. Ilova xatolari (P to'lqini, 6-qadam)
+
+**Nima.** Hamkor paneli, boshqaruv markazi, Mini App va kassa ilovalari o'z xatolarini `POST /api/v1/client-errors` va
+`POST /api/v1/pos/client-errors` ga yuboradi (docs/API.md "Ilova xatolari"). Ko'rish: boshqaruv markazi → Monitoring →
+"Ilova xatolari" (`monitoring.view`; hal qilish va jim qilish — `monitoring.manage`). Sotuv, to'lov, chek va smena
+yo'llariga hech qanday aloqasi yo'q: alohida jadvallar, alohida limitlar, navbat ishlatilmaydi.
+
+**Saqlash muddatlari.**
+
+| Nima | Qancha | Kim o'chiradi |
+|---|---|---|
+| Namunalar (`client_error_reports`: stack, yo'l, kontekst) | 2 oy (`CLIENT_ERRORS_MONTHS`), arxivsiz | `db:partitions:archive` (03:40), oylik bo'lak butunlay o'chadi (20-bo'lim) |
+| "Hal qilindi" guruh (`client_error_groups`) | hal qilingandan 90 kun keyin | `model:prune` (har kuni) |
+| Ochiq guruh, 90 kundan beri xabar kelmagan | o'chiriladi (namunalari allaqachon yo'q) | `model:prune` |
+| "Jim" guruh | o'chirilmaydi (qaror saqlanadi, o'sha shovqin qayta ogohlantirmasin) | — |
+
+Muddatlar `config/client_errors.php` da (`retention.resolved_days`, `retention.unseen_days`).
+
+**Saqlash chegaralari** (`config/client_errors.php` → `limits`; oshgani tashlanadi, ilovaga baribir `202`): har guruhdan
+soatiga 20 ta namuna (tokensiz xabarlardan alohida 3 ta), har ilovadan soatiga 500 ta namuna (tokensiz: alohida 100 ta);
+yangi guruhlar soatiga: bitta foydalanuvchi 30, bitta kassa 30, bitta IP (IPv6 — /64) 10, butun toifa har ilovada 300 /
+300 / 50 (kirgan / kassa / tokensiz — hisoblagichlar alohida, tokensiz shovqin boshqalarning byudjetini yemaydi); bitta
+kassa kuniga 2000, bitta ovqatxona kuniga 10 000 xabar. Hisoblagichlar keshda (Redis); kesh tozalansa noldan boshlanadi.
+
+**Server tomoni (nginx).** `POST /api/v1/client-errors` va `/api/v1/pos/client-errors` `backend/docker/nginx.conf` da o'z
+`location`iga ega: tana ≤ 128 KB, `analytics` php-fpm puli va uning limitlari (14-bo'lim; zonalar statistika bilan
+umumiy). Kassaning xato xabarlari `critical` pulga tushmaydi; pul band bo'lsa xabar yo'qoladi (`503`), savdoga ta'sir
+qilmaydi. Log'da `"rizqim_analytics_*"` zonalari bo'yicha rad etishlar shu yo'llardan ham bo'lishi mumkin.
+
+**Shaxsiy ma'lumot.** Har matn saqlashdan oldin tozalanadi (har qanday yozuvdagi telefon, token, Bearer, Telegram
+initData/`@username`/`t.me`, `"name":"..."` juftliklari, e-mail, karta, so'rov parametrlari, jami 7+ raqamli sonlar;
+`release`/`platform` faqat qat'iy ko'rinishda; `context` faqat ruxsat etilgan kalitlar — docs/API.md "Ilova xatolari");
+IP va User-Agent saqlanmaydi; namunada odam faqat `user_id` bilan. Shunga qaramay xato matnida ism yoki manzil uchrasa
+(server gap ichidagi ismni taniy olmaydi), guruhni "hal qilindi" qilish uni o'chirmaydi: `php artisan tinker` da
+`DB::table('client_error_reports')->where('group_id', <id>)->delete()` va guruhni o'chiring, ilova jamoasiga xato
+matnidan shaxsiy ma'lumotni olib tashlashni ayting.
+
+**Maxfiylik so'rovi.** 32-bo'limdagi "statistikani o'chirish" (foydalanuvchi kartasidagi tugma va
+`analytics:forget-user`) shu foydalanuvchining xato namunalarini ham **odamdan uzadi**: `client_error_reports.user_id` va
+`store_id` `NULL` bo'ladi (`App\Domain\ClientErrors\ClientErrorErasure`; qatorning o'zi qoladi — matni saqlanishdan
+oldin tozalangan; qisman indeks `client_error_reports_user_id_index`). Soni jurnalda: `client_error_reports_unlinked`
+(`admin.users.analytics_forgotten`, `cli_analytics_forgotten`). Qo'lda `DELETE` kerak emas.
+
+**Ogohlantirish `client_errors`** (Monitoring → Qoidalar → «Ilova xatolari ko'paydi», diqqat darajasi, har ilova alohida):
+oxirgi 15 daqiqada bitta ilovadan 20 va undan ko'p xato xabari keldi **yoki** 5 va undan ko'p yangi xato paydo bo'ldi.
+"Jim" guruhlar va **tokensiz yuborilgan xabarlar sanalmaydi** (ularni istalgan kishi yubora oladi): faqat kirgan
+foydalanuvchi yoki kassa yuborgan xabarlar, "yangi xato" esa birinchi tokenli xabar kelgan paytdan (`confirmed_at`). Nima qilish: Monitoring → Ilova xatolari da shu ilovaning oxirgi guruhlarini oching, `last_release`
+va `path` ga qarang; yangi versiyadan keyin boshlangan bo'lsa versiyani qaytaring yoki tuzatish chiqaring; ma'lum va zararsiz
+xatoni "Jim" qiling. Xabarlar soni keshda (Redis) daqiqalik hisoblagichlarda turadi: Redis tozalansa oyna noldan boshlanadi.
+
+**O'chirib qo'yish.** `CLIENT_ERRORS_ENABLED=0` (`backend/.env`, keyin `php artisan config:cache`): endpointlar `202`
+qaytaradi, hech narsa yozilmaydi. Kod orqaga qaytarilsa-yu migratsiya qaytarilmasa, `client_error_reports` ni hech narsa
+o'chirmaydi (`config/partitions.php` dagi yozuvi yo'qoladi): migratsiyalarni ham qaytaring
+(`2026_12_21_100120_create_client_error_reports_table.php`, so'ng `2026_12_21_100110_create_client_error_groups_table.php`).

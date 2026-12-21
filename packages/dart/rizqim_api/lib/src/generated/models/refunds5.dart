@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'fiscal38.dart';
+import 'fiscal36.dart';
 
 part 'refunds5.g.dart';
 
@@ -38,7 +38,7 @@ class Refunds5 {
   final String reason;
   @JsonKey(name: 'approved_by')
   final int? approvedBy;
-  final Fiscal38 fiscal;
+  final Fiscal36 fiscal;
   @JsonKey(name: 'created_at')
   final String? createdAt;
 

@@ -129,6 +129,11 @@ class AppServiceProvider extends ServiceProvider
         // address itself) a minute; the per-user daily event budget is EventIngestor's (App\Domain\Analytics\AnalyticsLimits)
         RateLimiter::for('analytics-events', fn (Request $request) => \App\Domain\Analytics\AnalyticsLimits::forRequest($request));
 
+        // Wave P step 6: POST /client-errors (per user, or per address for a caller without a token) and
+        // POST /pos/client-errors (per terminal): App\Domain\ClientErrors\ClientErrorLimits
+        RateLimiter::for('client-errors', fn (Request $request) => \App\Domain\ClientErrors\ClientErrorLimits::forWeb($request));
+        RateLimiter::for('pos-client-errors', fn (Request $request) => \App\Domain\ClientErrors\ClientErrorLimits::forDevice($request));
+
         // P2-12: CSV report downloads from the partner web panel (streamed, but a period's orders are read in full)
         RateLimiter::for('report-csv', fn (Request $request) => [
             Limit::perMinute(6)->by('minute:' . $byUser($request)),

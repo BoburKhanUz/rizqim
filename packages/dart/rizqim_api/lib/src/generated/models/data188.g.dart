@@ -7,39 +7,25 @@ part of 'data188.dart';
 // **************************************************************************
 
 Data188 _$Data188FromJson(Map<String, dynamic> json) => Data188(
-  enabled: json['enabled'] as bool,
-  sendTime: json['send_time'] as String,
-  recipients: json['recipients'] as String,
-  branchIds: (json['branch_ids'] as List<dynamic>?)
-      ?.map((e) => (e as num).toInt())
-      .toList(),
-  perBranch: json['per_branch'] as bool,
-  timezone: json['timezone'] as String,
-  nextDueAt: json['next_due_at'] as String?,
-  sendTimes: (json['send_times'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  storeChatLinked: json['store_chat_linked'] as bool,
-  ownersWithTelegram: (json['owners_with_telegram'] as num).toInt(),
-  paused: json['paused'] as String?,
-  lastError: json['last_error'] as String?,
-  lastRun: json['last_run'] == null
+  period: Period2.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  compare: json['compare'] as String?,
+  previousPeriod: json['previous_period'] == null
       ? null
-      : LastRun2.fromJson(json['last_run'] as Map<String, dynamic>),
+      : PreviousPeriod.fromJson(
+          json['previous_period'] as Map<String, dynamic>,
+        ),
+  branches: (json['branches'] as List<dynamic>)
+      .map((e) => Branches4.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  totals: Totals3.fromJson(json['totals'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data188ToJson(Data188 instance) => <String, dynamic>{
-  'enabled': instance.enabled,
-  'send_time': instance.sendTime,
-  'recipients': instance.recipients,
-  'branch_ids': instance.branchIds,
-  'per_branch': instance.perBranch,
-  'timezone': instance.timezone,
-  'next_due_at': instance.nextDueAt,
-  'send_times': instance.sendTimes,
-  'store_chat_linked': instance.storeChatLinked,
-  'owners_with_telegram': instance.ownersWithTelegram,
-  'paused': instance.paused,
-  'last_error': instance.lastError,
-  'last_run': instance.lastRun,
+  'period': instance.period,
+  'branch_id': instance.branchId,
+  'compare': instance.compare,
+  'previous_period': instance.previousPeriod,
+  'branches': instance.branches,
+  'totals': instance.totals,
 };

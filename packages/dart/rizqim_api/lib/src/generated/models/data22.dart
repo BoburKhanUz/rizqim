@@ -4,33 +4,17 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'preferences2.dart';
+
 part 'data22.g.dart';
 
 @JsonSerializable()
 class Data22 {
-  const Data22({
-    required this.role,
-    required this.storeId,
-    required this.branchId,
-    required this.branchScoped,
-    required this.permissions,
-    required this.deviceUuid,
-    required this.timezone,
-  });
+  const Data22({required this.preferences});
 
   factory Data22.fromJson(Map<String, Object?> json) => _$Data22FromJson(json);
 
-  final String role;
-  @JsonKey(name: 'store_id')
-  final int? storeId;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  @JsonKey(name: 'branch_scoped')
-  final bool branchScoped;
-  final List<String> permissions;
-  @JsonKey(name: 'device_uuid')
-  final String? deviceUuid;
-  final String? timezone;
+  final List<Preferences2> preferences;
 
   Map<String, Object?> toJson() => _$Data22ToJson(this);
 }

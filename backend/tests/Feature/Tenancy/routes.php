@@ -753,6 +753,10 @@ $owner = [
     'POST api/v1/owner/reports/daily-settings/test' => ['ok' => $o(200, 403, 403)],
     'GET api/v1/owner/reports/day' => ['body' => fn (array $s) => ['date' => '2026-06-05', 'branch_id' => $s['branch']->id], 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/reports/export' => ['body' => fn (array $s) => ['report' => 'sales', 'from' => '2026-06-01', 'to' => '2026-06-10', 'branch_id' => $s['branch']->id], 'filter' => true, 'ok' => $o(200, 200, 403)],
+    'GET api/v1/owner/reports/branches' => ['body' => $period, 'filter' => true, 'ok' => $o(200, 200, 403)],
+    'GET api/v1/owner/reports/cancellations' => ['body' => $period, 'filter' => true, 'ok' => $o(200, 200, 403)],
+    'GET api/v1/owner/reports/quality' => ['body' => $period, 'filter' => true, 'ok' => $o(200, 200, 403)],
+    'GET api/v1/owner/reports/hourly/export' => ['body' => $period, 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/reports/hourly' => ['body' => fn (array $s) => ['from' => '2026-06-01', 'to' => '2026-06-10', 'branch_id' => $s['branch']->id], 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/reports/accounting-export' => ['body' => fn (array $s) => ['from' => '2026-06-01', 'to' => '2026-06-10', 'branch_id' => $s['branch']->id], 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/reports/kitchen-times' => ['body' => fn (array $s) => ['branch_id' => $s['branch']->id, 'station_id' => $s['station']->id, 'from' => '2026-06-01', 'to' => '2026-06-10'], 'filter' => true, 'ok' => $o(200, 200, 403)],
@@ -909,6 +913,8 @@ $notTenant = [
     'POST api/v1/complaints' => 'customer: H2, agent F (ComplaintController)',
     'POST api/v1/complaints/{id}/escalate' => 'customer: H2, agent F (ComplaintController)',
     'POST api/v1/stores/{id}/rate' => 'customer: H1, agent F (StoreRatingController)',
+    'POST api/v1/client-errors' => 'any app, signed in or not: writes only the platform journals client_error_groups / client_error_reports, which no store reads (ClientErrorIngestor); the store is the token user\'s own, never from the body',
+    'POST api/v1/pos/client-errors' => 'a terminal\'s own error reports (auth:device): writes only client_error_groups / client_error_reports with the terminal\'s own store and id; no tenant table is read or written',
     'POST api/v1/analytics/events' => "customer: the caller's own Mini App events about any store; writes only analytics_events (no store reads it) and order_placed resolves the caller's own orders only (EventIngestor)",
 ];
 

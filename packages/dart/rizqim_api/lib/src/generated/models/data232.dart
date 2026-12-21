@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'slots7.dart';
-import 'halls5.dart';
+import 'entries3.dart';
+import 'summary5.dart';
 
 part 'data232.g.dart';
 
@@ -15,9 +15,8 @@ class Data232 {
     required this.branchId,
     required this.from,
     required this.to,
-    required this.timezone,
-    required this.slots,
-    required this.halls,
+    required this.entries,
+    required this.summary,
   });
 
   factory Data232.fromJson(Map<String, Object?> json) =>
@@ -27,9 +26,8 @@ class Data232 {
   final int branchId;
   final String from;
   final String to;
-  final String timezone;
-  final Slots7 slots;
-  final List<Halls5> halls;
+  final List<Entries3> entries;
+  final Summary5 summary;
 
   Map<String, Object?> toJson() => _$Data232ToJson(this);
 }

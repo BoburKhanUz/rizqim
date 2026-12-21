@@ -99,6 +99,17 @@ describe('admin proxy', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("passes the app's own error reports on, with or without a session, and never signs the member out on them", async () => {
+    const calls = stubBackend(() => reply({ success: false, message: 'x' }, 401));
+    const anonymous = await forward(request('POST', 'v1/client-errors', { body: { reports: [] } }), ['v1', 'client-errors']);
+    expect(calls[0]?.authorization).toBeNull();
+    const signedIn = await forward(request('POST', 'v1/client-errors', { cookie: 'tok', body: { reports: [] } }), ['v1', 'client-errors']);
+    expect(calls[1]?.authorization).toBe('Bearer tok');
+    // A refused token on this call must not clear the session cookie
+    expect(anonymous.headers.get('set-cookie')).toBeNull();
+    expect(signedIn.headers.get('set-cookie')).toBeNull();
+  });
+
   it("passes a money action's Idempotency-Key on, and drops a malformed one", async () => {
     const calls = stubBackend(() => reply({ success: true, data: {} }));
     await forward(request('POST', 'v1/admin/refund-requests/4/approve', { cookie: 'tok', body: { reason: 'Tasdiq' }, headers: { 'Idempotency-Key': 'approve-4-abc' } }), ['v1', 'admin', 'refund-requests', '4', 'approve']);

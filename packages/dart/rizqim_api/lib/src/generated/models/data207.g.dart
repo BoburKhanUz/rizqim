@@ -7,57 +7,71 @@ part of 'data207.dart';
 // **************************************************************************
 
 Data207 _$Data207FromJson(Map<String, dynamic> json) => Data207(
-  branch: Branch15.fromJson(json['branch'] as Map<String, dynamic>),
-  period: json['period'] as String,
-  periodLabel: json['period_label'] as String,
-  periods: (json['periods'] as List<dynamic>)
-      .map((e) => Periods.fromJson(e as Map<String, dynamic>))
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  timezone: json['timezone'] as String,
+  logo: json['logo'] as String?,
+  logoUrl: json['logo_url'] as String?,
+  banner: json['banner'] as String?,
+  bannerUrl: json['banner_url'] as String?,
+  description: json['description'] as String?,
+  phone: json['phone'] as String?,
+  address: json['address'] as String?,
+  locationUrl: json['location_url'] as String?,
+  isOpen: json['is_open'] as bool,
+  minOrderAmount: json['min_order_amount'] as num,
+  paymentSettings: PaymentSettings.fromJson(
+    json['payment_settings'] as Map<String, dynamic>,
+  ),
+  paymentAccountType: PaymentAccountType.fromJson(
+    json['payment_account_type'] as String,
+  ),
+  status: StoreStatus.fromJson(json['status'] as String),
+  isOrderLocked: json['is_order_locked'] as bool,
+  allowedMethods: (json['allowed_methods'] as List<dynamic>)
+      .map((e) => e as String)
       .toList(),
-  salesAttribution: json['sales_attribution'] as String,
-  salesAttributionLabel: json['sales_attribution_label'] as String,
-  salesAttributions: (json['sales_attributions'] as List<dynamic>)
-      .map((e) => SalesAttributions.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  componentTypes: (json['component_types'] as List<dynamic>)
-      .map((e) => ComponentTypes.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  guaranteeModes: (json['guarantee_modes'] as List<dynamic>)
-      .map((e) => GuaranteeModes.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  guaranteePer: (json['guarantee_per'] as List<dynamic>)
-      .map((e) => GuaranteePer.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  percentBases: (json['percent_bases'] as List<dynamic>)
-      .map((e) => PercentBases.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  eventTypes: (json['event_types'] as List<dynamic>)
-      .map((e) => EventTypes.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  roles: (json['roles'] as List<dynamic>)
-      .map((e) => Roles4.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  staff: (json['staff'] as List<dynamic>)
-      .map((e) => Staff7.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  rules: (json['rules'] as List<dynamic>)
-      .map((e) => Rules3.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  tin: json['tin'] as String?,
+  taxRegime: json['tax_regime'] == null
+      ? null
+      : TaxRegime.fromJson(json['tax_regime'] as String?),
+  legalName: json['legal_name'] as String?,
+  legalAddress: json['legal_address'] as String?,
+  complaintContact: json['complaint_contact'] as String?,
+  returnPolicy: json['return_policy'] as String?,
+  defaultReturnPolicy: json['default_return_policy'] as String,
+  telegram: Telegram.fromJson(json['telegram'] as Map<String, dynamic>),
+  fiscalSettings: FiscalSettings4.fromJson(
+    json['fiscal_settings'] as Map<String, dynamic>,
+  ),
 );
 
 Map<String, dynamic> _$Data207ToJson(Data207 instance) => <String, dynamic>{
-  'branch': instance.branch,
-  'period': instance.period,
-  'period_label': instance.periodLabel,
-  'periods': instance.periods,
-  'sales_attribution': instance.salesAttribution,
-  'sales_attribution_label': instance.salesAttributionLabel,
-  'sales_attributions': instance.salesAttributions,
-  'component_types': instance.componentTypes,
-  'guarantee_modes': instance.guaranteeModes,
-  'guarantee_per': instance.guaranteePer,
-  'percent_bases': instance.percentBases,
-  'event_types': instance.eventTypes,
-  'roles': instance.roles,
-  'staff': instance.staff,
-  'rules': instance.rules,
+  'id': instance.id,
+  'name': instance.name,
+  'timezone': instance.timezone,
+  'logo': instance.logo,
+  'logo_url': instance.logoUrl,
+  'banner': instance.banner,
+  'banner_url': instance.bannerUrl,
+  'description': instance.description,
+  'phone': instance.phone,
+  'address': instance.address,
+  'location_url': instance.locationUrl,
+  'is_open': instance.isOpen,
+  'min_order_amount': instance.minOrderAmount,
+  'payment_settings': instance.paymentSettings,
+  'payment_account_type': instance.paymentAccountType,
+  'status': instance.status,
+  'is_order_locked': instance.isOrderLocked,
+  'allowed_methods': instance.allowedMethods,
+  'tin': instance.tin,
+  'tax_regime': instance.taxRegime,
+  'legal_name': instance.legalName,
+  'legal_address': instance.legalAddress,
+  'complaint_contact': instance.complaintContact,
+  'return_policy': instance.returnPolicy,
+  'default_return_policy': instance.defaultReturnPolicy,
+  'telegram': instance.telegram,
+  'fiscal_settings': instance.fiscalSettings,
 };

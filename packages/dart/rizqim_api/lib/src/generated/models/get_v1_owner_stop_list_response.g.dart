@@ -11,7 +11,7 @@ GetV1OwnerStopListResponse _$GetV1OwnerStopListResponseFromJson(
 ) => GetV1OwnerStopListResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data225.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data229.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerStopListResponseToJson(

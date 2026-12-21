@@ -31,6 +31,15 @@ describe('StoreCardView', () => {
     expect(within(screen.getByRole('list', { name: "Komissiya kanallar bo'yicha" })).getByText('RIZQIM kuryeri: 10%')).toBeInTheDocument();
   });
 
+  it('shows the daily report setting and how the last one ended, read-only', async () => {
+    setup();
+    await screen.findByRole('heading', { name: 'Lazzat Oshxona', level: 1 });
+    expect(screen.getByRole('heading', { name: 'Kunlik hisobot' })).toBeInTheDocument();
+    expect(screen.getByText('Yoqilgan')).toBeInTheDocument();
+    expect(screen.getByText(/Keyingi yuborish:/)).toBeInTheDocument();
+    expect(screen.getByText(/yuborilmadi/)).toBeInTheDocument();
+  });
+
   it('switches tabs: devices, finance, history', async () => {
     const { user } = setup();
     await screen.findByRole('heading', { name: 'Lazzat Oshxona', level: 1 });

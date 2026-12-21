@@ -297,6 +297,7 @@ Kartada yorliqlar:
 
 - **Umumiy** — profil (telefon, STIR, yuridik nom, manzil, reyting), aloqa shaxslari, Telegram holati (buyurtma chati va egasi botga ulanganmi),
   tarif va obuna holati, komissiya stavkalari kanallar bo'yicha, **sog'liq bahosi** va uning sabablari (nega "E'tibor kerak").
+  Shu yorliqda **Kunlik hisobot** bloki (faqat ko'rish): yoqilganmi, keyingi yuborish vaqti va oxirgi hisobot qanday tugagani (yuborildi, navbatda, yuborilmadi, yuborilgani noma'lum). Xato matni yoki qabul qiluvchilar ko'rsatilmaydi; sozlamani ovqatxona egasi o'zgartiradi.
 - **Filiallar** — filiallar, ish vaqti, yoqilgan/o'chirilgani.
 - **Qurilmalar va fiskal** — kassalar va oshxona ekranlari (onlayn/oflayn, versiya) hamda fiskal holat: yoqilganmi, 7 kunda yiqilgan cheklar,
   MXIK'siz taomlar soni.
@@ -673,7 +674,7 @@ boshqasining ichiga qo'yib bo'lmaydi).
 ## Monitoring
 
 **Monitoring** — tizim sog'lig'ini kuzatish joyi (Operator, Superadmin va "Faqat ko'rish" uchun; o'zgartirish faqat Operator va
-Superadmin uchun). To'rtta bo'lim bor: **Holat**, **Ogohlantirishlar**, **Yiqilgan vazifalar**, **Qoidalar**. Hammasi har
+Superadmin uchun). To'rtta bo'lim bor: **Holat**, **Ogohlantirishlar**, **Yiqilgan vazifalar**, **Qoidalar**; beshinchisi — **Ilova xatolari** (ko'rish huquqi borlarga ko'rinadi; holatni o'zgartirish tugmalari faqat o'zgartirish huquqi borlarga). Hammasi har
 **30 soniyada** o'zi yangilanadi; yangi ogohlantirish bo'lsa darhol ko'rinadi. Telefonda ham ishlaydi.
 
 ### Holat
@@ -737,6 +738,18 @@ Yetti qoida: har biri yoqiladi/o'chiriladi, Telegram'ga yuborish yoqiladi/o'chir
 500 emas 800 ta bo'lganda ogohlantirsin). Har maydon ostida standart qiymat yozilgan. O'zgartirgach **"Saqlash"** — 2FA
 kodi va **sabab** so'raladi, o'zgarish jurnalga yoziladi. Qoida o'chirilsa, uning ochiq ogohlantirishlari yopiladi.
 Tepada "Telegram guruhi sozlanmagan" deb yozilgan bo'lsa — texnik jamoa `TELEGRAM_OPS_CHAT_ID` (yoki `TELEGRAM_SUPERADMIN_CHAT_ID`) ni kiritsin.
+
+### Ilova xatolari
+
+Hamkor paneli, boshqaruv markazi, Mini App va kassa ilovalari o'z xatolarini shu yerga yuboradi (shaxsiy ma'lumotsiz: ism, telefon,
+token, so'rov matni yuborilmaydi). Bu bo'lim **"Monitoring: ko'rish"** huquqi borlarga ko'rinadi; **Hal qilindi**, **Jim qilish** va **Qayta ochish** tugmalari faqat **"Monitoring: o'zgartirish"** huquqi borlarga chiqadi ("Faqat ko'rish" rolidagilar ro'yxat va namunalarni ko'radi, o'zgartira olmaydi). Bir xil xatolar
+**guruh** bo'lib turadi: har guruhda xato turi, matni, jami soni, oxirgi 24 soatdagi soni, birinchi va oxirgi marta, oxirgi versiya.
+
+- Tepada holat tugmalari (**Ochiq**, **Hal qilingan**, **Jim**, **Hammasi**) sonlari bilan, **Ilova** tanlovi va **Qidirish** (xato turi yoki matni bo'yicha). **"Yana yuklash"** keyingi sahifani ochadi.
+- **Namunalar** — guruhning oxirgi 20 tagacha namunasi: vaqt, versiya, sahifa yo'li (raqamlar `:id` bilan almashtirilgan), foydalanuvchi va qurilma **faqat raqami** bilan, ovqatxona nomi va stack. Ism yoki telefon ko'rsatilmaydi.
+- **Hal qilindi** — xato tuzatildi; guruh ochiq ro'yxatdan chiqadi (shu xato yana kelsa, qayta ochiladi). **Jim qilish** — sanaladi, lekin ogohlantirmaydi. **Qayta ochish** — hal qilingan yoki jim guruhni qaytaradi.
+- Boshqa xodim sizdan oldin bosgan bo'lsa: "Bu xato allaqachon hal qilingan / jim qilingan / ochiq" deb chiqadi.
+- Xatolar ko'payib ketsa, **Ogohlantirishlar**da "Ilova xatolari ko'paydi" paydo bo'ladi.
 
 | Ko'ringan | Sabab va nima qilish kerak |
 |---|---|
