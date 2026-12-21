@@ -103,7 +103,7 @@ export interface AnalysisFile {
   filename: string;
 }
 
-function filenameFrom(header: string | null): string | undefined {
+export function filenameFrom(header: string | null): string | undefined {
   if (!header) return undefined;
   const encoded = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(header)?.[1];
   if (encoded) {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Copy, Download, Pencil, Plus, Printer, PowerOff, QrCode } from 'lucide-react';
+import { ChartColumn, Copy, Download, Pencil, Plus, Printer, PowerOff, QrCode } from 'lucide-react';
 import { Button, Card, EmptyState, FormError, InlineError, Notice, Skeleton, formatMoney, formatNumber } from '@rizqim/ui';
 import { getApiErrorStatus, StaffApiError } from '@rizqim/staff';
 import type { Translate } from '@/i18n';
@@ -12,6 +12,7 @@ import { DEFAULT_TIMEZONE } from '../reports/period';
 import { PRINT_CSS } from '../reports/printCss';
 import { DataTable, Pill, Td, Th, type Tone } from '../reports/ui';
 import { CampaignDialog, DeactivateDialog } from './CampaignDialogs';
+import { CampaignReportPanel } from './CampaignReportPanel';
 import { formatMoment } from './marketingTime';
 import { useCampaigns, useDownloadQr, useQrPreview, useStoreLink, type Campaign, type MarketingCounts, type QrFormat } from './marketingApi';
 
@@ -49,6 +50,7 @@ export function StoreLinkView() {
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<Campaign | 'new' | null>(null);
   const [deactivating, setDeactivating] = useState<Campaign | null>(null);
+  const [reportId, setReportId] = useState<number | null>(null);
 
   if (branchBound) return <StoreWideNote />;
 
@@ -82,6 +84,7 @@ export function StoreLinkView() {
 
   const list = campaigns.data;
   const limits = { limit: list.limit, totalLimit: list.total_limit };
+  const reportCampaign = list.data.find((row) => row.id === reportId) ?? null;
   const activeCount = list.data.filter((row) => row.status === 'active').length;
   const collecting = link.data.collecting && list.collecting;
   const done = (message: string) => {
@@ -132,8 +135,9 @@ export function StoreLinkView() {
         {list.data.length === 0 ? (
           <EmptyState icon={QrCode} title={t('mk_campaignsTitle')} text={t('mk_campaignsNone')} />
         ) : (
-          <CampaignTable rows={list.data} canManage={canManage} onEdit={setEditing} onDeactivate={setDeactivating} onNotice={setNotice} />
+          <CampaignTable rows={list.data} canManage={canManage} onEdit={setEditing} onDeactivate={setDeactivating} onReport={(row) => setReportId(row.id)} onNotice={setNotice} />
         )}
+        {reportCampaign && <CampaignReportPanel key={reportCampaign.id} campaign={reportCampaign} onClose={() => setReportId(null)} />}
       </section>
 
       {editing && <CampaignDialog campaign={editing === 'new' ? undefined : editing} limits={limits} onClose={() => setEditing(null)} onDone={done} />}
@@ -277,7 +281,7 @@ function QrBlock({ campaignId, caption, onNotice, heading }: { campaignId: numbe
   );
 }
 
-function CampaignTable({ rows, canManage, onEdit, onDeactivate, onNotice }: { rows: Campaign[]; canManage: boolean; onEdit: (campaign: Campaign) => void; onDeactivate: (campaign: Campaign) => void; onNotice: (message: string | null) => void }) {
+function CampaignTable({ rows, canManage, onEdit, onDeactivate, onReport, onNotice }: { rows: Campaign[]; canManage: boolean; onEdit: (campaign: Campaign) => void; onDeactivate: (campaign: Campaign) => void; onReport: (campaign: Campaign) => void; onNotice: (message: string | null) => void }) {
   const { t, language } = useI18n();
   const zone = useAccess()?.timezone || DEFAULT_TIMEZONE;
   const download = useDownloadQr({
@@ -335,6 +339,9 @@ function CampaignTable({ rows, canManage, onEdit, onDeactivate, onNotice }: { ro
                     </Button>
                   </>
                 )}
+                <Button variant="secondary" icon={ChartColumn} aria-label={`${t('cs_cr_open')}: ${row.name}`} onClick={() => onReport(row)}>
+                  {t('cs_cr_open')}
+                </Button>
                 {canManage && (
                   <Button variant="secondary" icon={Pencil} aria-label={`${t('mk_edit')}: ${row.name}`} onClick={() => onEdit(row)}>
                     {t('mk_edit')}

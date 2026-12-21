@@ -136,6 +136,123 @@ export const useMetrics = (months: number, enabled = true) =>
 export const useFunnel = (months: number, enabled = true) =>
   useQuery({ queryKey: METRICS_KEYS.funnel(months), queryFn: ({ signal }) => getFunnel(months, signal), enabled, placeholderData: keepPreviousData, refetchInterval: POLL_MS });
 
+// --- T4: Mijozlar, Kogorta, Voronka (docs/API.md "T4, 15-qadam" and "T4, 16-qadam") ------------------------------------------
+// Counts and sums only, never a person. `collecting: false` = the statistics are switched off: the shape is the same, all zero.
+// A null figure is "not counted / not available yet" and is shown as "—", never as 0.
+
+export const CUSTOMER_MONTHS = [6, 12, 24] as const;
+export type CustomerOrdersBucket = '1' | '2' | '3-4' | '5-9' | '10+';
+export type StoresCountBucket = '1' | '2' | '3+';
+export type AcquisitionKind = 'organic' | 'referral' | 'campaign' | 'store_link';
+export type CohortSegment = 'all' | 'organic' | 'referral' | 'campaign' | 'store_link';
+export const COHORT_SEGMENTS: readonly CohortSegment[] = ['all', 'organic', 'referral', 'campaign', 'store_link'];
+export type FunnelStepKey = 'app_open' | 'store_view' | 'add_to_cart' | 'checkout_start' | 'order_placed' | 'confirmed' | 'delivered';
+
+export interface CustomerMonth {
+  month: string;
+  new: number;
+  returning: number;
+  active: number;
+  repeat_rate: string | null;
+  returned_30d: string | null;
+  orders: number;
+  frequency: string | null;
+  gmv: string;
+}
+
+export interface CustomersReport {
+  timezone: string;
+  collecting: boolean;
+  computed_at: string | null;
+  months: CustomerMonth[];
+  totals: { customers: number; repeat_customers: number; gmv: string; commission: string; ltv_gmv: string | null; ltv_commission: string | null };
+  histogram: { bucket: CustomerOrdersBucket; customers: number }[];
+  stores_per_customer: { bucket: StoresCountBucket; customers: number }[];
+  first_channel: { channel: string; label: string; customers: number }[];
+  acquisition: { kind: AcquisitionKind; customers: number; gmv: string }[];
+}
+
+export interface CohortRow {
+  cohort: string;
+  customers: number;
+  retention: (string | null)[];
+  ltv_gmv: (string | null)[];
+  ltv_commission: (string | null)[];
+}
+
+export interface CohortsReport {
+  timezone: string;
+  segment: CohortSegment;
+  campaign: { id: number; name: string } | null;
+  collecting: boolean;
+  computed_at: string | null;
+  cohorts: CohortRow[];
+}
+
+export interface CohortQuery {
+  months: number;
+  segment: CohortSegment;
+  campaign_id: number | null;
+}
+
+export interface MiniAppStep {
+  step: FunnelStepKey;
+  sessions: number;
+  of_previous: string | null;
+  of_first: string | null;
+}
+
+export interface MiniAppFunnel {
+  period: { from: string; to: string; days: number; timezone: string; basis: string };
+  collecting: boolean;
+  data_since: string | null;
+  computed_at: string | null;
+  users_daily_sum: number;
+  orders_without_session: number;
+  steps: MiniAppStep[];
+  series: { date: string; sessions: number; order_sessions: number; delivered_sessions: number }[];
+  by_platform: { platform: number; label?: string; sessions: number; order_sessions: number }[];
+}
+
+export interface MiniAppFunnelQuery {
+  from: string;
+  to: string;
+  platform: number | null;
+  // 0 = visits without a campaign; null = all
+  campaign_id: number | null;
+}
+
+export const MINI_APP_PLATFORMS: readonly { value: number; label: string }[] = [
+  { value: 1, label: 'iOS' },
+  { value: 2, label: 'Android' },
+  { value: 3, label: 'Telegram Desktop' },
+  { value: 4, label: 'macOS' },
+  { value: 5, label: 'Web' },
+  { value: 6, label: 'Web A' },
+];
+export const MINI_APP_MAX_DAYS = 93;
+
+const compactQuery = (query: Record<string, string | number | null | undefined>) => Object.fromEntries(Object.entries(query).filter(([, value]) => value !== null && value !== undefined && value !== ''));
+
+export const getCustomersReport = (months: number, signal?: AbortSignal) => get<CustomersReport>('/metrics/customers', { query: { months }, signal });
+export const getCohortsReport = (query: CohortQuery, signal?: AbortSignal) =>
+  get<CohortsReport>('/metrics/cohorts', { query: compactQuery({ months: query.months, segment: query.segment, campaign_id: query.segment === 'campaign' ? query.campaign_id : null }), signal });
+export const getMiniAppFunnel = (query: MiniAppFunnelQuery, signal?: AbortSignal) =>
+  get<MiniAppFunnel>('/metrics/mini-app-funnel', { query: compactQuery({ from: query.from, to: query.to, platform: query.platform, campaign_id: query.campaign_id }), signal });
+
+export const ANALYTICS_KEYS = {
+  customers: (months: number) => ['admin-metrics', 'customers', months] as const,
+  cohorts: (query: CohortQuery) => ['admin-metrics', 'cohorts', query] as const,
+  miniAppFunnel: (query: MiniAppFunnelQuery) => ['admin-metrics', 'mini-app-funnel', query] as const,
+};
+
+export const useCustomersReport = (months: number, enabled = true) =>
+  useQuery({ queryKey: ANALYTICS_KEYS.customers(months), queryFn: ({ signal }) => getCustomersReport(months, signal), enabled });
+export const useCohortsReport = (query: CohortQuery, enabled = true) =>
+  useQuery({ queryKey: ANALYTICS_KEYS.cohorts(query), queryFn: ({ signal }) => getCohortsReport(query, signal), enabled });
+export const useMiniAppFunnel = (query: MiniAppFunnelQuery, enabled = true) =>
+  useQuery({ queryKey: ANALYTICS_KEYS.miniAppFunnel(query), queryFn: ({ signal }) => getMiniAppFunnel(query, signal), enabled });
+
 // --- Excel exports -------------------------------------------------------------------------------------------------------
 
 // The lists that export, and the path under /admin/exports of each (the same filters as the list's own endpoint)
@@ -149,6 +266,7 @@ export const EXPORT_PATHS = {
   invoices: 'pos/invoices',
   devices: 'pos/devices',
   audit: 'audit-logs',
+  cohorts: 'cohorts',
 } as const;
 
 export type ExportList = keyof typeof EXPORT_PATHS;

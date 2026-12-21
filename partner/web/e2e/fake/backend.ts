@@ -8,6 +8,7 @@ import { FakeBilling } from './billing'
 import { FakeBookings } from './bookings'
 import { FakeCombos } from './combos'
 import { FakeCorporate } from './corporate'
+import { FakeCustomerStats } from './customerstats'
 import { FakeDarkKitchen } from './darkkitchen'
 import { FakeFiscal } from './fiscal'
 import { FakeStoreSettings } from './storesettings'
@@ -116,6 +117,8 @@ export class FakeBackend {
   team: FakeTeam
   zones: FakeZones
   reports: FakeReports
+  // T4: customers, cohorts, funnel, menu conversion and the campaign report
+  customerStats: FakeCustomerStats
   fiscal: FakeFiscal
   floor: FakeFloor
   shifts: FakeShifts
@@ -153,6 +156,7 @@ export class FakeBackend {
     this.team = new FakeTeam(this)
     this.zones = new FakeZones(this)
     this.reports = new FakeReports(this)
+    this.customerStats = new FakeCustomerStats(this)
     this.fiscal = new FakeFiscal(this)
     this.storeSettings = new FakeStoreSettings(this)
     this.floor = new FakeFloor(this)
@@ -366,7 +370,7 @@ export class FakeBackend {
       if (reply) return reply
     }
 
-    for (const area of [this.combos, this.billing, this.orders, this.menu, this.team, this.zones, this.reports, this.fiscal, this.floor, this.shifts, this.bookings, this.permissions, this.format, this.hostess, this.terminal, this.staffPay, this.tips, this.kds, this.takeaway, this.lan, this.vouchers, this.corporate, this.banquetPay, this.banquetOps, this.banquets, this.darkKitchen, this.storeSettings]) {
+    for (const area of [this.combos, this.billing, this.orders, this.menu, this.team, this.zones, this.customerStats, this.reports, this.fiscal, this.floor, this.shifts, this.bookings, this.permissions, this.format, this.hostess, this.terminal, this.staffPay, this.tips, this.kds, this.takeaway, this.lan, this.vouchers, this.corporate, this.banquetPay, this.banquetOps, this.banquets, this.darkKitchen, this.storeSettings]) {
       const reply = area.handle(req, json)
       if (reply) return reply
     }

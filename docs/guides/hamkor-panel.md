@@ -547,6 +547,30 @@ Har blok tagida **Asos** yozilgan: raqamlar qaysi sanaga qarab hisoblangani. Buy
 
 Har blokda **CSV** va **XLSX** tugmalari: fayl shu davr va filial bo'yicha yuklanadi (**Filiallar** — tanlangan solishtirish bilan). **Soatlik** bo'limida ham shu ikkita tugma bor. Juda tez-tez yuklasangiz, biroz kutish kerak.
 
+### Mijozlar: yangi va qaytgan mijozlar, kogortalar, doimiy mijozlar
+
+**Hisobotlar** → **Mijozlar** yorlig'i. Davrni tanlaysiz; pastda:
+
+- **Davr natijalari**: faol mijozlar, yangi (restoranda birinchi buyurtmasi shu davrda) va qaytgan (birinchi buyurtmasi avval bo'lgan) mijozlar, qaytganlar ulushi, bir mijozga to'g'ri keladigan buyurtmalar, tushum va uning yangi / qaytgan mijozlarga bo'linishi. Kassada yoki agregatordan kelgan buyurtmaning mijozi yo'q: ular alohida satrda ("Mijozsiz buyurtmalar") aytiladi, mijoz sonlariga kirmaydi, tushumga kiradi.
+- **Oylar**: har oy uchun yangi va qaytgan mijozlar (ustunlar va jadval) hamda "30 kunda qaytgan" — oyning yangi mijozlaridan 30 kun ichida yana buyurtma berganlar ulushi. Oy tugagach 30 kun o'tmaguncha bu son **—** turadi.
+- **Mijozlar nechta buyurtma bergan**: 1, 2, 3–4, 5–9 va 10+ buyurtma bergan mijozlar soni.
+- **Kogortalar**: qator — restoranda birinchi buyurtma oyi, ustun — shundan keyingi oy, katak — o'sha oyda yana buyurtma bergan mijozlar foizi (rang to'qroq bo'lsa, ko'proq qaytgan). Oylar sonini 6 dan 24 gacha tanlash mumkin. Mijozi kam qatorda foiz keskin o'zgaradi: bitta mijoz ham katta farq qiladi.
+- **Doimiy mijozlar**: butun vaqt bo'yicha eng ko'p buyurtma bergan 20 tagacha mijoz (kamida 2 ta buyurtma): qisqartirilgan ism ("Aziz R."), yashirilgan telefon, buyurtmalar, tushum, oxirgi buyurtma. Yuqori paneldan bitta filial tanlansa, bu jadval chiqmaydi (u butun restoranniki). Yuklab olinadigan faylda telefon umuman yo'q.
+
+**—** (chiziqcha) degani "bu son hisoblanmagan yoki ko'rsatib bo'lmaydi": 0 emas. Chiziqcha ikki holatda chiqadi: (1) tungi hisob hali bir marta ham bajarilmagan (yangi va qaytgan mijozlar ertasiga chiqadi), (2) siz bitta filialga biriktirilgan menejersiz: yangi va qaytgan mijoz butun restoranning birinchi buyurtmasiga qarab aniqlanadi, shuning uchun bu sonlar sizga ko'rsatilmaydi. Ega yuqori paneldan filial tanlasa, chiziqcha chiqmaydi: raqamlar shu filial bo'yicha, yangi va qaytgan mijoz esa baribir butun restoran bo'yicha aniqlanadi, doimiy mijozlar ro'yxati yashirin turadi. "30 kunda qaytgan" ustunidagi chiziqcha — 30 kun hali o'tmagan yoki yangi mijoz yo'q. Kogortalar va voronka butun restoran uchun: filialga biriktirilgan menejer "Bu hisobot butun restoran uchun: uni faqat egasi yoki butun restoran menejeri ko'ra oladi." izohini ko'radi (filial tanlovi voronkaga ta'sir qilmaydi). Terminaldagi PIN sessiyada bu hisobotlar berilmaydi: o'z hisobingiz bilan kiring.
+
+Mijoz hisobi har tunda yangilanadi, shuning uchun bugungi buyurtmalar ertasiga qo'shiladi. Bu ma'lumot **statistika yoqilgandan keyingina** paydo bo'ladi: undan oldin **"Statistika hali yig'ilmayapti"** yozuvi turadi, bu xato emas. **CSV** va **XLSX** tugmalari hisobotni (davr bo'yicha) va kogorta jadvalini yuklaydi.
+
+### Voronka: mijoz Mini Appda qayergacha yetib boradi
+
+**Hisobotlar** → **Voronka** yorlig'i. Mini App ochgan mijozlar qadamma-qadam: restoranni ko'rdi → savatga qo'shdi → buyurtmani rasmiylashtirdi → buyurtma berdi → tasdiqlandi → yetkazildi. Har qadam yonida sessiyalar soni, **boshidan** (birinchi qadamga nisbatan) va **oldingisidan** foiz, ustunning uzunligi ham shuni ko'rsatadi. Qadamlar jamlanuvchi: keyingi qadamga yetgan mijoz oldingilarida ham sanaladi.
+
+- **Faqat tugagan haftalar va kamida 5 mijoz kirgan haftalar ko'rsatiladi.** Davom etayotgan hafta ko'rsatilmaydi, qisman ham emas. Mijoz kam kirgan haftaning sonlari yashirilgan: ularda bir-ikki kishining harakati ko'rinib qolishi mumkin. Bunday hafta jadvalda sanasi va sababi bilan turadi: **"Hafta tugamagan"** yoki **"Kam tashrif: ko'rsatilmaydi"**; uning sonlari yo'q (0 emas).
+- **Haftalar** jadvali: har hafta bo'yicha ko'rdi, savat, rasmiylashtirish, buyurtma, tasdiqlandi, yetkazildi va **Sessiyasiz buyurtma** (Mini App yoki mobil ilovadan kelgan, lekin harakati yozilmagan buyurtmalar: savdo hisobotida bor, voronka qadamlarida yo'q).
+- **Menyu konversiyasi**: har taomni nechta mijoz ko'rgan, nechtasi savatga qo'shgan, nechta buyurtma berilgan va savat ulushi. Taom menyudan to'g'ridan-to'g'ri ham qo'shilishi mumkin, shuning uchun ulush 100% dan oshishi mumkin. Faqat ko'rsatilgan haftalar qo'shiladi.
+
+Voronka butun restoran uchun: filialga biriktirilgan menejer uni ko'rmaydi. Ma'lumot **statistika yoqilgandan keyingina** yig'ila boshlaydi; shu vaqtgacha **"Statistika hali yig'ilmayapti"** turadi. Birinchi haftalar ko'rinishi uchun statistika yoqilgandan keyin kamida bir hafta tugashi kerak. **CSV** va **XLSX** tugmalari voronkani va menyu konversiyasini yuklaydi.
+
 ### CSV yuklab olish
 
 CSV — Excel yoki Google Sheets'da ochiladigan fayl.
@@ -668,7 +692,7 @@ kampaniyalaringizni ko'rsatadi. Ko'rish uchun hisobotlarni ko'rish ruxsati kerak
 
 - **Restoran havolasi.** Mini App va bot havolalari, yonida **Nusxa olish**. Telegram bot hali sozlanmagan bo'lsa, havola o'rniga izoh turadi.
 - **Sonlar.** Jami (havola va hamma kampaniyalar) va faqat restoran havolasi bo'yicha: ro'yxatdan o'tganlar, buyurtma berganlar, buyurtmalar
-  va tushum. Faqat sonlar, mijozning ismi yoki raqami ko'rsatilmaydi; buyurtma va tushum — faqat shu restoranning yetkazilgan buyurtmalari.
+  va tushum. Faqat sonlar, mijozning ismi yoki raqami ko'rsatilmaydi; buyurtma va tushum — faqat shu restoranning yetkazilgan buyurtmalari, mijoz Mini App yoki mobil ilovada o'zi bergan (kassadagi buyurtmalar kirmaydi).
   Tepada **"Statistika hali yoqilmagan"** degan izoh tursa, havola ishlaydi, lekin sonlar hozircha 0 bo'lib turadi.
 - **QR kod.** Rasm shu yerning o'zida ko'rinadi; **PNG yuklab olish**, **SVG yuklab olish** va **Chop etish** (SVG bosmaxona uchun qulay).
 - **Kampaniyalar.** Instagram, varaqa, bloger kabi har kanal uchun alohida havola. Har birining soni, holati (faol, kutilmoqda, tugagan, o'chiq),
@@ -676,6 +700,7 @@ kampaniyalaringizni ko'rsatadi. Ko'rish uchun hisobotlarni ko'rish ruxsati kerak
   o'zgarmaydi. **O'zgartirish** nom va tugash vaqtini o'zgartiradi, **O'chirib qo'yish** havolani sanashdan to'xtatadi (sonlar saqlanadi).
   Kampaniya o'chirilmaydi. Bir vaqtda ko'pi bilan 20 ta kampaniya yoqiq bo'lishi mumkin, restoranda jami 200 tagacha; chegaraga yetsa, panel buni aytadi
   (keraksizini o'chirib qo'ying yoki mavjudidan foydalaning).
+- **Kampaniya hisoboti.** Kampaniya qatoridagi **Hisobot** tugmasi shu kampaniyaning davr bo'yicha hisobotini ochadi (davrni tanlaysiz, ko'pi bilan 93 kun). Tepada jami: **Mini App kirishlar**, ro'yxatdan o'tganlar, buyurtma bergan mijozlar, buyurtmalar va tushum; pastda kunma-kun ustunlar va jadval. Kirishlar — sessiyalar soni, odamlar emas, va ular Toshkent kuni bo'yicha sanaladi (boshqa vaqt zonasidagi restoranda ham): kunlar bir necha soatga siljib ko'rinishi mumkin. Buyurtma va tushum — faqat shu restoranning yetkazilgan buyurtmalari, mijoz Mini App yoki mobil ilovada o'zi bergan (kassadagi buyurtmalar kirmaydi). Mijozning ismi yoki raqami, platforma komissiyasi va boshqa restoranlar ko'rsatilmaydi. Ma'lumot **statistika yoqilgandan keyingina** paydo bo'ladi; undan oldin **"Statistika hali yig'ilmayapti"** turadi.
 
 ## 14. Xatolar va yechimlar
 

@@ -86,7 +86,9 @@ export interface PromoCode {
   expires_at: string | null;
   status: CodeStatus;
   status_label: string;
-  stats: { uses: number; unique_customers: number; discount_total: string; gmv: string };
+  // new_customers / returned_30d (T4): customers whose first order was with the code / who ordered again within 30 days; they can
+  // go DOWN later as orders are refunded or cancelled. Optional: an older backend does not send them.
+  stats: { uses: number; unique_customers: number; discount_total: string; gmv: string; new_customers?: number; returned_30d?: number };
   // Some order carries the code: what it gives can no longer change
   locked: boolean;
   created_at: string | null;
@@ -227,6 +229,105 @@ export interface CampaignInput {
   reason: string;
 }
 
+// --- Reports (T4 step 17, docs/API.md "kampaniya, do'st taklifi va sayt hisobotlari") ----------------------------------------
+
+export interface ReportPeriod {
+  from: string;
+  to: string;
+  days: number;
+  timezone: string;
+  basis: string;
+}
+
+// gmv_* / commission_* are null while the customer rollup is off or has never run ("not counted", never 0)
+export interface CampaignTotals {
+  visits: number;
+  landing_visits: number;
+  signups: number;
+  phone_verified: number;
+  first_orders: number;
+  orders: number;
+  gmv_30d: string | null;
+  gmv_all: string | null;
+  commission_30d: string | null;
+  commission_all: string | null;
+  cost_per_first_order: string | null;
+}
+
+export interface CampaignReportRow extends CampaignTotals {
+  id: number;
+  code: string;
+  name: string;
+  channel: CampaignChannel;
+  channel_label: string;
+  store: Named | null;
+}
+
+export interface CampaignReportList {
+  period: ReportPeriod;
+  collecting: boolean;
+  computed_at: string | null;
+  money_computed_at: string | null;
+  rows: CampaignReportRow[];
+}
+
+export interface CampaignDay {
+  date: string;
+  visits: number;
+  landing_visits: number;
+  signups: number;
+  first_orders: number;
+  orders: number;
+  gmv: string;
+  commission: string;
+}
+
+export interface CampaignReportOne {
+  campaign: { id: number; code: string; name: string; channel: CampaignChannel; channel_label: string; cost: string | null };
+  period: ReportPeriod;
+  collecting: boolean;
+  computed_at: string | null;
+  money_computed_at: string | null;
+  window_days: number;
+  totals: CampaignTotals;
+  series: CampaignDay[];
+}
+
+export interface Reward {
+  count: number;
+  amount: string;
+}
+
+export interface ReferralReport {
+  period: ReportPeriod;
+  referrers: number;
+  referred_signups: number;
+  referred_first_orders: number;
+  // null = counted live from the orders; a time = from the nightly rollup
+  first_orders_computed_at: string | null;
+  referred_gmv: string;
+  rewards: Reward & { platform_paid: Reward; legacy_store_paid: Reward; clawed_back: Reward };
+  // phone is masked unless the member has pii.view (a reveal is audited by the backend)
+  top: Array<{ user_id: number; name: string | null; phone: string | null; invited: number; rewarded: number; reward_amount: string }>;
+}
+
+export interface LandingReport {
+  period: ReportPeriod;
+  collecting: boolean;
+  total: number;
+  series: Array<{ date: string; visits: number }>;
+  by_path: Array<{ path: string; visits: number }>;
+  by_source: Array<{ utm_source: string; utm_medium: string; visits: number }>;
+  by_campaign: Array<{ utm_campaign: string; campaign: Named | null; visits: number }>;
+  by_referrer: Array<{ host: string; visits: number }>;
+  by_lang: Array<{ lang: string; visits: number }>;
+}
+
+export interface ReportRange {
+  from: string;
+  to: string;
+}
+
 // --- Pickers -----------------------------------------------------------------------------------------------------------------
 
 export interface Lookup {
@@ -288,6 +389,12 @@ export const setCampaignActive = (id: number, active: boolean, reason: string) =
 export const downloadCampaignQr = (id: number, code: string, target: QrTarget, format: QrFormat): Promise<DownloadedFile> =>
   download(`/marketing/campaigns/${id}/qr`, { target, format }, `rizqim-${code}-${target}.${format}`);
 
+export const getCampaignReports = (range: ReportRange, signal?: AbortSignal) => data<CampaignReportList>(call('GET', '/marketing/campaigns/report', { query: { ...range }, signal }));
+export const getCampaignReport = (id: number, range: ReportRange, signal?: AbortSignal) => data<CampaignReportOne>(call('GET', `/marketing/campaigns/${id}/report`, { query: { ...range }, signal }));
+export const downloadCampaignsExport = (range: ReportRange): Promise<DownloadedFile> => download('/exports/campaigns', { ...range }, 'rizqim-campaigns.xlsx');
+export const getReferralReport = (range: ReportRange, signal?: AbortSignal) => data<ReferralReport>(call('GET', '/marketing/referrals', { query: { ...range }, signal }));
+export const getLandingReport = (range: ReportRange, signal?: AbortSignal) => data<LandingReport>(call('GET', '/marketing/landing', { query: { ...range }, signal }));
+
 export const listCategories = (signal?: AbortSignal) => data<{ data: Category[] }>(call('GET', '/marketing/categories', { signal }));
 export const createCategory = (input: CategoryInput & { name: string }) => {
   const { image, ...rest } = input;
@@ -312,6 +419,10 @@ export const MARKETING_KEYS = {
   code: (id: number) => ['admin-marketing', 'code', id] as const,
   campaigns: (filters: CampaignFilters) => ['admin-marketing', 'campaigns', filters] as const,
   campaign: (id: number) => ['admin-marketing', 'campaign', id] as const,
+  campaignReports: (range: ReportRange) => ['admin-marketing', 'campaign-reports', range] as const,
+  campaignReport: (id: number, range: ReportRange) => ['admin-marketing', 'campaign-report', id, range] as const,
+  referrals: (range: ReportRange) => ['admin-marketing', 'referrals', range] as const,
+  landing: (range: ReportRange) => ['admin-marketing', 'landing', range] as const,
   categories: ['admin-marketing', 'categories'] as const,
   lookup: (query: object) => ['admin-marketing', 'lookup', query] as const,
 };
@@ -349,6 +460,15 @@ export const useCampaign = (id: number | null, enabled = true) =>
 export const useCreateCampaign = () => useMarketingWrite(createCampaign);
 export const useUpdateCampaign = () => useMarketingWrite(({ id, ...input }: CampaignInput & { id: number }) => updateCampaign(id, input));
 export const useSetCampaignActive = () => useMarketingWrite(({ id, active, reason }: { id: number; active: boolean; reason: string }) => setCampaignActive(id, active, reason));
+
+export const useCampaignReports = (range: ReportRange, enabled = true) =>
+  useQuery({ queryKey: MARKETING_KEYS.campaignReports(range), queryFn: ({ signal }) => getCampaignReports(range, signal), enabled, placeholderData: keepPreviousData });
+export const useCampaignReport = (id: number | null, range: ReportRange, enabled = true) =>
+  useQuery({ queryKey: MARKETING_KEYS.campaignReport(id ?? 0, range), queryFn: ({ signal }) => getCampaignReport(id as number, range, signal), enabled: enabled && id !== null, placeholderData: keepPreviousData });
+export const useReferralReport = (range: ReportRange, enabled = true) =>
+  useQuery({ queryKey: MARKETING_KEYS.referrals(range), queryFn: ({ signal }) => getReferralReport(range, signal), enabled, placeholderData: keepPreviousData });
+export const useLandingReport = (range: ReportRange, enabled = true) =>
+  useQuery({ queryKey: MARKETING_KEYS.landing(range), queryFn: ({ signal }) => getLandingReport(range, signal), enabled, placeholderData: keepPreviousData });
 
 export const useCategories = (enabled = true) => useQuery({ queryKey: MARKETING_KEYS.categories, queryFn: ({ signal }) => listCategories(signal), enabled });
 export const useCreateCategory = () => useMarketingWrite(createCategory);

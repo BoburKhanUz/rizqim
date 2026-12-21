@@ -7,6 +7,7 @@ import { saveFile } from '@/lib/api/client';
 import { downloadKeshbekReport, useKeshbekReport, type KeshbekMovement } from '@/lib/api/finance';
 import { errorText } from '@/lib/errors';
 import { useT } from '../I18nProvider';
+import { KeshbekDaily } from './KeshbekDaily';
 import { uzs } from './financeModel';
 import { Row } from './ReasonDialog';
 
@@ -134,6 +135,17 @@ export function KeshbekSection({ period, enabled, canExport, onDone }: { period:
             </dl>
           </Card>
           <p className="text-caption text-fg-muted">{t('finance_keshbekHint')}</p>
+
+          {(data.paid_to_stores || data.reversed) && (
+            <Card>
+              <dl className="divide-y divide-line" aria-label={t('finance_keshbekPaidLines')} data-testid="keshbek-paid">
+                {data.paid_to_stores && movement(t('finance_keshbekPaidToStores'), data.paid_to_stores, '', 'keshbek-paid-to-stores')}
+                {data.reversed && movement(t('finance_keshbekReversedLine'), data.reversed, '', 'keshbek-reversed')}
+              </dl>
+              <p className="pt-2 text-caption text-fg-muted">{t('finance_keshbekPaidNote')}</p>
+            </Card>
+          )}
+          <KeshbekDaily period={period} enabled={enabled} />
         </>
       )}
     </section>

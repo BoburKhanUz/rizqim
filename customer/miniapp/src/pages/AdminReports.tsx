@@ -9,6 +9,7 @@ import { getApiErrorMessage } from '../lib/apiError';
 import { notificationOccurred } from '../lib/twa';
 import { exportReport, MAX_CUSTOM_DAYS, toDateInputValue, type ReportExportInput, type Timeframe } from '@rizqim/staff';
 import { useOwnerAnalytics } from '../hooks/useOwnerAnalytics';
+import OwnerCustomers from '../components/staff/OwnerCustomers';
 
 export default function AdminReports() {
   const { language } = useLanguageStore();
@@ -122,6 +123,9 @@ export default function AdminReports() {
         <p className="text-footnote font-medium">{revenueLabel[timeframe]}</p>
         <p className="text-display font-extrabold">{renderValue(formatMoney(totalRevenue, language), 'w-40')}</p>
       </section>
+
+      {/* Customers of the same period */}
+      <OwnerCustomers period={data ? { from: data.period.from, to: data.period.to } : null} />
 
       {/* Excel export */}
       <Card className="flex flex-col gap-3">

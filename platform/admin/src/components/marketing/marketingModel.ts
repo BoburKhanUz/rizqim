@@ -5,9 +5,10 @@ import type { BannerStatus, CampaignChannel, CampaignStatus, CodeStatus, CodeTyp
 
 // Words, tones and date helpers of the Marketing screens: a state is always said in words, the colour only repeats it.
 
-export const money = (value: string | number | null | undefined) => formatMoney(value ?? 0, 'uz');
+// A missing figure is a dash, never a silent 0
+export const money = (value: string | number | null | undefined) => (value === null || value === undefined ? '—' : formatMoney(value, 'uz'));
 
-export const TABS = ['banners', 'codes', 'categories', 'campaigns'] as const;
+export const TABS = ['banners', 'codes', 'categories', 'campaigns', 'referrals', 'landing'] as const;
 export type MarketingTab = (typeof TABS)[number];
 export const isTab = (value: string | undefined): value is MarketingTab => TABS.includes(value as MarketingTab);
 
@@ -16,6 +17,8 @@ export const TAB_LABEL: Record<MarketingTab, MessageKey> = {
   codes: 'marketing_tab_codes',
   categories: 'marketing_tab_categories',
   campaigns: 'marketing_tab_campaigns',
+  referrals: 'marketing_tab_referrals',
+  landing: 'marketing_tab_landing',
 };
 
 export const CAMPAIGN_TONE: Record<CampaignStatus, PillTone> = { active: 'success', scheduled: 'info', ended: 'neutral', inactive: 'neutral' };

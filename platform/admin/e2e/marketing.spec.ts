@@ -219,6 +219,75 @@ test('a role without marketing.view has no Marketing in the menu and is sent hom
   await expect(page.getByRole('navigation', { name: 'Asosiy menyu' }).getByRole('link', { name: 'Marketing' })).toHaveCount(0)
 })
 
+// T4 step 17: the campaign report, the referrals, the landing page views and the two promo columns
+
+test('the campaign report: the list for a period, one campaign day by day, and the Excel file', async ({ page, api, signIn }) => {
+  await openSignedIn(page, signIn, '/marketing?tab=campaigns')
+  await page.getByRole('button', { name: 'Hisobot', exact: true }).click()
+  const table = page.getByRole('table', { name: 'Kampaniyalar hisoboti' })
+  await expect(table).toContainText('Instagram dekabr')
+  await expect(table).toContainText(/640\s000/)
+
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Excel yuklab olish' }).click()])
+  expect(download.suggestedFilename()).toMatch(/^rizqim-campaigns-.*\.xlsx$/)
+  expect(api.marketing.campaignExports).toHaveLength(1)
+  expect(api.marketing.campaignExports[0]).toMatchObject({ from: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), to: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) })
+
+  await page.getByRole('button', { name: 'Instagram dekabr: kunlik hisobotni ochish' }).first().click()
+  const dialog = page.getByRole('dialog', { name: 'Hisobot: Instagram dekabr' })
+  await expect(dialog.getByLabel('Davr jami')).toContainText(/100\s000/)
+  await expect(dialog.getByRole('table', { name: 'Kunlik jadval' })).toContainText('2026-12-02')
+})
+
+test('the campaign money is a dash while the customer rollup is off, and the reports say nothing is collected yet', async ({ page, api, signIn }) => {
+  api.marketing.moneyOff = true
+  await openSignedIn(page, signIn, '/marketing?tab=campaigns')
+  await page.getByRole('button', { name: 'Hisobot', exact: true }).click()
+  await expect(page.getByRole('table', { name: 'Kampaniyalar hisoboti' }).getByLabel('Hali hisoblanmagan').first()).toBeVisible()
+
+  api.marketing.analyticsOff = true
+  await page.getByRole('tab', { name: 'Sayt' }).click()
+  await expect(page.getByText("Statistika hali yig'ilmayapti")).toBeVisible()
+  await expect(page.getByTestId('landing-total')).toHaveText('—')
+})
+
+test("the referrals and the landing page views: clawbacks apart, a masked phone, page views and not people", async ({ page, signIn }) => {
+  await openSignedIn(page, signIn, '/marketing?tab=referrals')
+  await expect(page.getByTestId('ref-clawed-back')).toContainText('Qaytarib olingan')
+  await expect(page.getByRole('table', { name: "Eng ko'p taklif qilganlar" })).toContainText('+998 90 *** ** 67')
+  await expect(page.getByText("Kampaniya va do'st taklifi hisobotlarini qo'shmang")).toBeVisible()
+
+  await page.getByRole('tab', { name: 'Sayt' }).click()
+  await expect(page.getByText("Sahifa ko'rishlar jami")).toBeVisible()
+  await expect(page.getByTestId('landing-total')).toHaveText('90')
+  await expect(page.getByRole('table', { name: "Sahifalar bo'yicha" })).toContainText('/partners')
+})
+
+test('a promo code shows the new and returned customers with the note that the store carries the discount', async ({ page, signIn }) => {
+  await openSignedIn(page, signIn, '/marketing?tab=codes')
+  const first = page.getByRole('list', { name: "Promo-kodlar ro'yxati" }).getByRole('listitem').first()
+  await expect(first).toContainText('Yangi mijozlar')
+  await expect(first).toContainText('30 kunda qaytganlar')
+  await expect(first).toContainText("Chegirmani restoran ko'taradi")
+})
+
+test.describe('report screens at phone width', () => {
+  test.use({ viewport: { width: 360, height: 740 } })
+
+  test('the campaign report, the referrals and the landing tab do not scroll sideways', async ({ page, signIn }) => {
+    await openSignedIn(page, signIn, '/marketing?tab=campaigns')
+    await page.getByRole('button', { name: 'Hisobot', exact: true }).click()
+    await expect(page.getByRole('table', { name: 'Kampaniyalar hisoboti' })).toBeVisible()
+    await noHorizontalScroll(page)
+    await page.getByRole('tab', { name: "Do'st taklifi" }).click()
+    await expect(page.getByTestId('ref-clawed-back')).toBeVisible()
+    await noHorizontalScroll(page)
+    await page.getByRole('tab', { name: 'Sayt' }).click()
+    await expect(page.getByTestId('landing-total')).toBeVisible()
+    await noHorizontalScroll(page)
+  })
+})
+
 test.describe('phone width', () => {
   test.use({ viewport: { width: 360, height: 740 } })
 

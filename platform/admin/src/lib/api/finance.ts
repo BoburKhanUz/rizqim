@@ -262,6 +262,32 @@ export interface KeshbekReport {
   // invalid_payload_values: payload values of keshbek payments the report could not read (an amount that is not a plain
   // decimal is not counted; a time without an offset falls back to the payment's created_at)
   unrecorded: { keshbek_orders_without_payment: number; invalid_payload_values: number };
+  // T4: information only, not part of the reconciliation. paid_to_stores is GROSS (commission and refunds not subtracted);
+  // reversed is what refunds took back from the stores in the month. Optional: an older backend does not send them.
+  paid_to_stores?: KeshbekMovement;
+  reversed?: KeshbekMovement;
+}
+
+// One day of the daily series (T4): `liability` is the SUM of all balances ("Balanslar jami"). holders / unexplained are null when
+// not known; a backfilled day is calculated backwards, not measured
+export interface KeshbekDay {
+  date: string;
+  liability: string;
+  holders: number | null;
+  issued: string;
+  clawed_back: string;
+  legacy_store_paid: string;
+  redeemed: string;
+  returned: string;
+  unexplained: string | null;
+  backfilled: boolean;
+}
+
+export interface KeshbekDaily {
+  period: { from: string; to: string; days: number; timezone: string; basis: string };
+  backfilled_from: string | null;
+  computed_at: string | null;
+  days: KeshbekDay[];
 }
 
 // --- Calls --------------------------------------------------------------------------------------------------------------
@@ -314,6 +340,7 @@ export const downloadAdjustmentDocument = (adjustment: Pick<Adjustment, 'id' | '
 export const getMonthlyReport = (period: string, signal?: AbortSignal) => data<MonthlyReport>(call('GET', '/finance/reports/monthly', { query: { period }, signal }));
 export const downloadMonthlyReport = (period: string): Promise<DownloadedFile> => download('/finance/reports/monthly/export', { period }, `rizqim-daromad-${period}.xlsx`);
 export const getKeshbekReport = (period: string, signal?: AbortSignal) => data<KeshbekReport>(call('GET', '/finance/reports/keshbek', { query: { period }, signal }));
+export const getKeshbekDaily = (from: string, to: string, signal?: AbortSignal) => data<KeshbekDaily>(call('GET', '/finance/reports/keshbek/daily', { query: { from, to }, signal }));
 export const downloadKeshbekReport = (period: string): Promise<DownloadedFile> => download('/finance/reports/keshbek/export', { period }, `rizqim-keshbek-${period}.xlsx`);
 
 // --- Hooks --------------------------------------------------------------------------------------------------------------
@@ -331,6 +358,7 @@ export const FINANCE_KEYS = {
   adjustment: (id: number) => ['admin-finance', 'adjustment', id] as const,
   report: (period: string) => ['admin-finance', 'report', period] as const,
   keshbek: (period: string) => ['admin-finance', 'keshbek', period] as const,
+  keshbekDaily: (from: string, to: string) => ['admin-finance', 'keshbek-daily', from, to] as const,
 };
 
 const POLL_MS = 60_000;
@@ -460,3 +488,5 @@ export const downloadStoreStatement = (id: number, from: string, to: string, for
 
 export const useStoreStatement = (id: number, from: string, to: string, enabled = true) =>
   useQuery({ queryKey: ['admin-finance', 'store-statement', id, from, to] as const, queryFn: ({ signal }) => getStoreStatement(id, from, to, signal), enabled, retry: false });
+export const useKeshbekDaily = (from: string, to: string, enabled = true) =>
+  useQuery({ queryKey: FINANCE_KEYS.keshbekDaily(from, to), queryFn: ({ signal }) => getKeshbekDaily(from, to, signal), enabled: enabled && /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to) });

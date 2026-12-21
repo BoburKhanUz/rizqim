@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Copy, Download, Info, Megaphone, Pencil, Plus, Search } from 'lucide-react';
+import { BarChart3, Copy, Download, Info, Megaphone, Pencil, Plus, Search } from 'lucide-react';
 import { Button, Card, Dialog, Field, fieldClass, IconButton, Notice, Pill, Switch } from '@rizqim/ui';
 import { saveFile } from '@/lib/api/client';
 import {
@@ -25,6 +25,7 @@ import { when } from '@/lib/format';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
 import { CampaignDialog } from './CampaignDialog';
+import { CampaignReportDialog, CampaignReportPanel } from './CampaignReport';
 import { CAMPAIGN_LABEL, CAMPAIGN_TONE, CHANNEL_LABEL, money } from './marketingModel';
 import { Chip, ChipRow, ListState, Pager, ReasonDialog } from './MarketingParts';
 
@@ -48,6 +49,8 @@ export function CampaignsTab() {
   const campaigns = useCampaigns(filters);
   const [editing, setEditing] = useState<Campaign | 'new' | null>(null);
   const [opened, setOpened] = useState<number | null>(null);
+  const [reporting, setReporting] = useState<number | null>(null);
+  const [showReport, setShowReport] = useState(false);
   const [toggling, setToggling] = useState<Campaign | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -77,12 +80,18 @@ export function CampaignsTab() {
             </div>
           )}
         </Field>
-        {manage && (
-          <Button icon={Plus} onClick={() => setEditing('new')}>
-            {t('marketing_campaign_new')}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" icon={BarChart3} aria-pressed={showReport} onClick={() => setShowReport((value) => !value)}>
+            {showReport ? t('marketing_rep_hide') : t('marketing_rep_show')}
           </Button>
-        )}
+          {manage && (
+            <Button icon={Plus} onClick={() => setEditing('new')}>
+              {t('marketing_campaign_new')}
+            </Button>
+          )}
+        </div>
       </div>
+      {showReport && <CampaignReportPanel onOpen={setReporting} />}
       <ChipRow label={t('marketing_campaign_statusFilter')}>
         <Chip on={filters.status === 'all'} onClick={() => setFilters({ ...filters, status: 'all', page: 1 })}>
           {t('marketing_all')}
@@ -144,6 +153,9 @@ export function CampaignsTab() {
                     <Button variant="secondary" onClick={() => setOpened(campaign.id)} aria-label={t('marketing_campaign_open', { name: campaign.name })}>
                       {t('marketing_campaign_details')}
                     </Button>
+                    <Button variant="secondary" onClick={() => setReporting(campaign.id)} aria-label={t('marketing_rep_openCampaign', { name: campaign.name })}>
+                      {t('marketing_rep_button')}
+                    </Button>
                     {manage && (
                       <>
                         <Switch checked={campaign.is_active} onChange={() => setToggling(campaign)} label={campaign.is_active ? t('marketing_campaign_turnOff', { name: campaign.name }) : t('marketing_campaign_turnOn', { name: campaign.name })} />
@@ -163,6 +175,7 @@ export function CampaignsTab() {
       </ListState>
 
       {editing && <CampaignDialog campaign={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onDone={done} />}
+      {reporting !== null && <CampaignReportDialog id={reporting} onClose={() => setReporting(null)} />}
       {opened !== null && <CampaignCardDialog id={opened} onClose={() => setOpened(null)} />}
       {toggling && <ToggleDialog campaign={toggling} onClose={() => setToggling(null)} onDone={done} />}
     </div>

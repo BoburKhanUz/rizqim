@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import { ADMIN, type Call } from '@/test/helpers';
-import type { Banner, Campaign, CampaignCard, CampaignPage, Category, PromoCode, PromoCodeCard, PromoCodePage } from '@/lib/api/marketing';
+import type { Banner, Campaign, CampaignCard, CampaignPage, CampaignReportList, CampaignReportOne, CampaignTotals, Category, LandingReport, ReferralReport, PromoCode, PromoCodeCard, PromoCodePage } from '@/lib/api/marketing';
 
 // Builders for the Marketing tests: one realistic row each, overridden per test.
 
@@ -158,3 +158,83 @@ export function mockMarketingFetch(routes: Record<string, Handler>) {
   vi.stubGlobal('fetch', fetchMock);
   return { fetchMock, calls, callsTo: (method: string, path: string) => calls.filter((call) => call.method === method && call.path === path) };
 }
+
+// --- Reports (T4 step 17) ----------------------------------------------------------------------------------------------------
+
+const PERIOD = { from: '2026-12-01', to: '2026-12-07', days: 7, timezone: 'Asia/Tashkent', basis: 'created_at' };
+
+export const totals = (overrides: Partial<CampaignTotals> = {}): CampaignTotals => ({
+  visits: 120,
+  landing_visits: 40,
+  signups: 14,
+  phone_verified: 9,
+  first_orders: 5,
+  orders: 8,
+  gmv_30d: '640000.00',
+  gmv_all: '700000.00',
+  commission_30d: '64000.00',
+  commission_all: '70000.00',
+  cost_per_first_order: '100000.00',
+  ...overrides,
+});
+
+export const campaignReportList = (overrides: Partial<CampaignReportList> = {}): CampaignReportList => ({
+  period: PERIOD,
+  collecting: true,
+  computed_at: '2026-12-07T12:00:00+05:00',
+  money_computed_at: '2026-12-07T00:30:00+05:00',
+  rows: [
+    { id: 5, code: 'k_ab12cd34', name: 'Instagram dekabr', channel: 'instagram', channel_label: 'Instagram', store: null, ...totals() },
+    { id: 6, code: 'flayer1', name: 'Flayer Chilonzor', channel: 'flyer', channel_label: 'Flayer', store: { id: 12, name: 'Lazzat Oshxona' }, ...totals({ signups: 2, first_orders: 0, cost_per_first_order: null }) },
+  ],
+  ...overrides,
+});
+
+export const campaignReportOne = (overrides: Partial<CampaignReportOne> = {}): CampaignReportOne => ({
+  campaign: { id: 5, code: 'k_ab12cd34', name: 'Instagram dekabr', channel: 'instagram', channel_label: 'Instagram', cost: '500000.00' },
+  period: PERIOD,
+  collecting: true,
+  computed_at: '2026-12-07T12:00:00+05:00',
+  money_computed_at: '2026-12-07T00:30:00+05:00',
+  window_days: 30,
+  totals: totals(),
+  series: [
+    { date: '2026-12-01', visits: 50, landing_visits: 10, signups: 6, first_orders: 2, orders: 3, gmv: '240000.00', commission: '24000.00' },
+    { date: '2026-12-02', visits: 70, landing_visits: 30, signups: 8, first_orders: 3, orders: 5, gmv: '400000.00', commission: '40000.00' },
+  ],
+  ...overrides,
+});
+
+export const referralReport = (overrides: Partial<ReferralReport> = {}): ReferralReport => ({
+  period: PERIOD,
+  referrers: 3,
+  referred_signups: 7,
+  referred_first_orders: 4,
+  first_orders_computed_at: null,
+  referred_gmv: '320000.00',
+  rewards: {
+    count: 6,
+    amount: '30000.00',
+    platform_paid: { count: 5, amount: '25000.00' },
+    legacy_store_paid: { count: 1, amount: '5000.00' },
+    clawed_back: { count: 1, amount: '5000.00' },
+  },
+  top: [{ user_id: 7, name: 'Ali Valiyev', phone: '+998 90 *** ** 67', invited: 4, rewarded: 3, reward_amount: '15000.00' }],
+  ...overrides,
+});
+
+export const landingReport = (overrides: Partial<LandingReport> = {}): LandingReport => ({
+  period: PERIOD,
+  collecting: true,
+  total: 90,
+  series: [
+    { date: '2026-12-01', visits: 40 },
+    { date: '2026-12-02', visits: 50 },
+  ],
+  by_path: [{ path: '/', visits: 70 }, { path: '/partners', visits: 20 }],
+  by_source: [{ utm_source: 'instagram', utm_medium: 'social', visits: 30 }],
+  by_campaign: [{ utm_campaign: 'k_ab12cd34', campaign: { id: 5, name: 'Instagram dekabr' }, visits: 25 }, { utm_campaign: 'other', campaign: null, visits: 3 }],
+  by_referrer: [{ host: 'instagram.com', visits: 28 }],
+  by_lang: [{ lang: 'uz', visits: 80 }, { lang: 'ru', visits: 10 }],
+  ...overrides,
+});

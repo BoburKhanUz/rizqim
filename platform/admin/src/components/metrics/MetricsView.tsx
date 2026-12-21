@@ -1,17 +1,21 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowDownRight, ArrowUpRight, Minus, RefreshCw, ShieldAlert, type LucideIcon } from 'lucide-react';
-import { Card, CardSkeletons, cx, EmptyState, Field, fieldClass, formatMoney, formatNumber, formatTime, IconButton, InlineError, PageHeader } from '@rizqim/ui';
+import { Card, CardSkeletons, cx, EmptyState, Field, fieldClass, formatMoney, formatNumber, formatTime, IconButton, InlineError, PageHeader, TAB_CLASS, tabTone } from '@rizqim/ui';
 import { DEFAULT_MONTHS, getMetrics, METRICS_KEYS, METRICS_MONTHS, useMetrics, type MetricsOverview, type MrrChange } from '@/lib/api/metrics';
 import { errorText } from '@/lib/errors';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
 import { BarChart, type BarPoint } from './BarChart';
+import { CohortPanel } from './CohortPanel';
+import { CustomersPanel } from './CustomersPanel';
 import { FunnelPanel } from './FunnelPanel';
+import { MiniAppFunnelPanel } from './MiniAppFunnelPanel';
 import { decimal, monthLabel, monthShort, num, shortMoney } from './metricsModel';
 import { MovementChart } from './MovementChart';
+import { METRICS_TABS, type MetricsTab } from './tabs';
 
 const money = (value: string | number) => formatMoney(value, 'uz');
 const count = (value: number) => formatNumber(value, 'uz');
@@ -20,14 +24,17 @@ const count = (value: number) => formatNumber(value, 'uz');
 // paying stores, ARPA, active stores, churn, GMV and commission), then the months as charts that also read as tables: MRR,
 // its movement, churn, active stores, GMV and commission; the application funnel last. Everything is the server's own
 // arithmetic (docs/API.md "Ko'rsatkichlar"); the bars only scale it. Months are Tashkent months.
-export function MetricsView() {
+export function MetricsView({ initialTab = 'overview' }: { initialTab?: MetricsTab }) {
   const t = useT();
+  const [tab, setTab] = useState<MetricsTab>(initialTab);
+  const prefix = useId();
   const { ready, can } = useCan();
   const allowed = ready && can('finance.view', 'stores.view');
   const client = useQueryClient();
   const [months, setMonths] = useState<number>(DEFAULT_MONTHS);
   const [refreshing, setRefreshing] = useState(false);
-  const metrics = useMetrics(months, allowed);
+  const overviewTab = tab === 'overview';
+  const metrics = useMetrics(months, allowed && overviewTab);
   const data = metrics.data;
 
   if (ready && !allowed) {
@@ -52,12 +59,18 @@ export function MetricsView() {
     }
   };
 
+  const choose = (next: MetricsTab) => {
+    setTab(next);
+    if (typeof window !== 'undefined') window.history.replaceState(window.history.state, '', next === 'overview' ? '/metrics' : `/metrics?tab=${next}`);
+  };
+
   return (
     <>
       <PageHeader
         title={t('metrics_title')}
         subtitle={t('metrics_subtitle')}
         action={
+          tab !== 'overview' ? undefined : (
           <div className="flex items-end gap-2">
             <Field label={t('metrics_period')} className="w-32">
               {(control) => (
@@ -72,10 +85,27 @@ export function MetricsView() {
             </Field>
             <IconButton icon={RefreshCw} label={t('metrics_refresh')} onClick={() => void refresh()} className={cx((refreshing || metrics.isFetching) && 'animate-spin motion-reduce:animate-none')} />
           </div>
+          )
         }
       />
 
-      <div className="flex max-w-6xl flex-col gap-4">
+      <div role="tablist" aria-label={t('metrics_tabsLabel')} className="mb-4 flex flex-wrap gap-2">
+        {METRICS_TABS.map((id) => (
+          <button key={id} type="button" role="tab" id={`${prefix}-tab-${id}`} aria-selected={tab === id} aria-controls={`${prefix}-panel-${id}`} onClick={() => choose(id)} className={cx(TAB_CLASS, tabTone(tab === id))}>
+            {t(`metrics_tab_${id}`)}
+          </button>
+        ))}
+      </div>
+
+      <div role="tabpanel" id={`${prefix}-panel-${tab}`} aria-labelledby={`${prefix}-tab-${tab}`} className="flex max-w-6xl flex-col gap-4">
+        {tab === 'customers' ? (
+          <CustomersPanel enabled={allowed} />
+        ) : tab === 'cohorts' ? (
+          <CohortPanel enabled={allowed} />
+        ) : tab === 'funnel' ? (
+          <MiniAppFunnelPanel enabled={allowed} />
+        ) : (
+          <>
         {metrics.isError && !data ? (
           <InlineError title={t('metrics_loadError')} message={errorText(metrics.error, t)} retryLabel={t('retry')} retrying={metrics.isFetching} onRetry={() => void metrics.refetch()} />
         ) : !data ? (
@@ -83,7 +113,9 @@ export function MetricsView() {
         ) : (
           <Charts data={data} />
         )}
-        <FunnelPanel months={months} enabled={allowed} />
+        <FunnelPanel months={months} enabled={allowed && overviewTab} />
+          </>
+        )}
       </div>
     </>
   );

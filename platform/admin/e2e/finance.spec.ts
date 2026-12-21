@@ -134,6 +134,22 @@ test('the keshbek section: the liability, the movements, the reconciliation and 
   expect(api.finance.exports).toHaveLength(0)
 })
 
+test('keshbek: paid to stores (gross), reversed, and the daily "Balanslar jami" with backfilled days marked', async ({ page, signIn }) => {
+  await openSignedIn(page, signIn, '/finance?tab=report', 'aziza@rizqim.uz')
+  await expect(page.getByTestId('keshbek-paid-to-stores')).toContainText("Restoranlarga to'langan")
+  await expect(page.getByTestId('keshbek-paid')).toContainText(/50\s000/)
+  await expect(page.getByTestId('keshbek-reversed')).toContainText('Shundan qaytarib olingan')
+  await expect(page.getByText(/Yalpi summa: komissiya ham, keyingi qaytarishlar ham ayirilmagan/)).toBeVisible()
+
+  const daily = page.getByTestId('keshbek-daily')
+  await expect(daily.getByRole('heading', { name: 'Kunlik balanslar' })).toBeVisible()
+  await expect(daily.getByTestId('keshbek-daily-legend-backfilled')).toContainText('Taxminiy (orqaga hisoblangan)')
+  await expect(daily.locator('svg[role="img"] circle[data-backfilled="true"]')).toHaveCount(2)
+  const rows = daily.getByRole('table', { name: 'Kunlik jadval' }).getByRole('row')
+  await expect(rows).toHaveCount(4)
+  await expect(rows.nth(1)).toContainText('—')
+})
+
 test.describe('phone width', () => {
   test.use({ viewport: { width: 360, height: 740 } })
 

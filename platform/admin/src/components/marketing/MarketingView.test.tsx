@@ -21,7 +21,7 @@ describe('MarketingView', () => {
 
     expect(await screen.findByRole('heading', { name: 'Marketing' })).toBeInTheDocument();
     const tabs = screen.getByRole('tablist', { name: "Marketing bo'limi" });
-    expect(within(tabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Bannerlar va aksiyalar', 'Promo-kodlar', 'Kategoriyalar', 'Kampaniyalar']);
+    expect(within(tabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Bannerlar va aksiyalar', 'Promo-kodlar', 'Kategoriyalar', 'Kampaniyalar', "Do'st taklifi", 'Sayt']);
     expect(await screen.findByRole('list', { name: "Bannerlar ro'yxati" })).toBeInTheDocument();
 
     await user.click(within(tabs).getByRole('tab', { name: 'Promo-kodlar' }));
