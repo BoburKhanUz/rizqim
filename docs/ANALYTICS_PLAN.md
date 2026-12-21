@@ -452,6 +452,11 @@ uchun ikkita) topilmalari tuzatilgan. T2 (Davr akti) savollariga dizayndagi tavs
 (ekvayring, platforma chegirmasi, yetkazish) faqat "ma'lumot uchun" blokida; akt rasmiy solishtirma dalolatnoma emas;
 to'lov qatori "Restoranga o'tkazilgan pul"; muvozanatsiz akt egaga ko'rsatilmaydi (409 + ogohlantirish).
 
+**T2 bajarildi (21.12.2026, PR #74):** 11–12-qadamlar — restoran Davr akti (backend `GET /owner/finance/statement` va admin
+varianti, CSV/XLSX, chop etish sahifasi, `statement_unbalanced` ogohlantirishi, `finance:statement-check`). Hamkor panelida
+Moliya → "Davr akti", boshqaruv markazida restoran kartasida. Backend va ekranlar uchun to'rtta mustaqil tekshiruv topilmalari
+tuzatilgan. Ekranni yoqishdan oldin production'da `php artisan finance:statement-check` ishga tushiriladi.
+
 ---
 
 ## 8. Ataylab qilinmaydiganlar
