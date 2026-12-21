@@ -116,6 +116,10 @@ class TenantRlsInventoryTest extends TestCase
         // Wave P step 2 (docs/ANALYTICS_PLAN.md A.2): raw Mini App events of customers, written by the unbound ingestion
         // endpoint and read only by the aggregation jobs; a store sees its funnel through the RLS daily tables
         'analytics_events' => self::MIXED,
+        // Wave P step 6 (docs/ANALYTICS_PLAN.md A.2): scrubbed samples of the apps' error reports, store_id only says which
+        // store's app sent one (null on a sign-in page or for the control centre); written by the unbound report
+        // endpoints and read only by the RIZQIM team's Monitoring, never by a store
+        'client_error_reports' => self::MIXED,
         'devices' => self::MIXED,
         'promo_codes' => self::MIXED,
         'promos' => self::MIXED,

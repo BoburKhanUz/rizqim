@@ -408,7 +408,7 @@ class OwnerAnalyticsService
      *
      * @return array{average_prep_seconds: int|null, average_delivery_seconds: int|null}
      */
-    private function times(Builder $orders): array
+    public function times(Builder $orders): array
     {
         // on_the_way (what couriers set) and delivery (the legacy name) are two names for "out with the courier";
         // a delivery order that never had one counts from the moment it started preparing

@@ -60,5 +60,13 @@ return [
             // rows, and an empty month made only to be dropped the same night is noise
             'only_online_months' => true,
         ],
+        // Wave P step 6 (docs/ANALYTICS_PLAN.md 4.7, A.3): samples of the apps' error reports, kept 2 months (counting
+        // the current one), then dropped without an archive; the groups (client_error_groups) keep the counts
+        'client_error_reports' => [
+            'column' => 'received_at',
+            'online_months' => (int) env('CLIENT_ERRORS_MONTHS', 2),
+            'archive' => false,
+            'only_online_months' => true,
+        ],
     ],
 ];

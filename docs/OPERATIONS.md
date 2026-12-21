@@ -777,6 +777,7 @@ CI dagi kichik sinov bazasida natija: tiklash 2 s, yo'qotish oynasi 61 s edi. **
 | `fiscal_receipts` | 13 oy | `ARCHIVE_FISCAL_MONTHS` | xuddi shunday (arxiv fayli hech qachon o'chirilmaydi) |
 | `notification_logs` | 6 oy | `ARCHIVE_NOTIFICATION_MONTHS` | arxivlanmaydi, o'chiriladi (eski xabarnomalar kerak emas) |
 | `analytics_events` (P to'lqini, 2-qadam) | 3 oy: joriy oy va undan oldingi ikkitasi | `ANALYTICS_EVENTS_MONTHS` | arxivlanmaydi, o'chiriladi: oy shu oynadan chiqqan kunning kechasi (`db:partitions:archive`, 03:40) bazadan o'chadi, ya'ni eng eski yozuv taxminan 3 oy, eng ko'pi bilan 3 oy + 1 kun turadi (Mini App harakatlari; maxfiylik siyosatidagi muddat shu sozlamaga mos bo'lishi shart). Bo'laklar faqat shu oynadan boshlab yaratiladi (`PARTITIONS_FIRST_MONTH` unga tegmaydi) |
+| `client_error_reports` (P to'lqini, 6-qadam) | 2 oy: joriy oy va undan oldingisi | `CLIENT_ERRORS_MONTHS` | arxivlanmaydi, o'chiriladi (ilova xatolarining namunalari; guruhlar `client_error_groups` da qoladi, 34-bo'lim). Bo'laklar faqat shu oynadan boshlab yaratiladi |
 
 **`analytics_events` haqida ikki ogohlantirish.** (1) Kod orqaga qaytarilsa-yu, migratsiya qaytarilmasa (`migrate:rollback`
 qilinmasa), jadval bazada qoladi, lekin `config/partitions.php` dagi yozuvi yo'qoladi: **uni hech narsa o'chirmaydi** —
@@ -1902,3 +1903,41 @@ hisobotni ikki marta yuborishi mumkin. Qulf o'lgan ishchida o'zi tugaydi (`timeo
 - Monitoring: Qoidalar → «Kunlik hisobot yuborilmayapti» (`owner_reports`): soat ichida 3 tadan ko'p `failed`/`unknown`, yoki yoqiq
   sozlamaning `next_due_at` i 15 daqiqadan ortiq kechikkan bo'lsa ogohlantiradi. Kechikish — odatda `scheduler` yoki `queue-reports`
   to'xtagan. Boshqaruv markazi do'kon kartasida `daily_report` (oxirgi hisobot vaqti va holati).
+
+## 34. Ilova xatolari (P to'lqini, 6-qadam)
+
+**Nima.** Hamkor paneli, boshqaruv markazi, Mini App va kassa ilovalari o'z xatolarini `POST /api/v1/client-errors` va
+`POST /api/v1/pos/client-errors` ga yuboradi (docs/API.md "Ilova xatolari"). Ko'rish: boshqaruv markazi → Monitoring →
+"Ilova xatolari" (`monitoring.view`; hal qilish va jim qilish — `monitoring.manage`). Sotuv, to'lov, chek va smena
+yo'llariga hech qanday aloqasi yo'q: alohida jadvallar, alohida limitlar, navbat ishlatilmaydi.
+
+**Saqlash muddatlari.**
+
+| Nima | Qancha | Kim o'chiradi |
+|---|---|---|
+| Namunalar (`client_error_reports`: stack, yo'l, kontekst) | 2 oy (`CLIENT_ERRORS_MONTHS`), arxivsiz | `db:partitions:archive` (03:40), oylik bo'lak butunlay o'chadi (20-bo'lim) |
+| "Hal qilindi" guruh (`client_error_groups`) | hal qilingandan 90 kun keyin | `model:prune` (har kuni) |
+| Ochiq guruh, 90 kundan beri xabar kelmagan | o'chiriladi (namunalari allaqachon yo'q) | `model:prune` |
+| "Jim" guruh | o'chirilmaydi (qaror saqlanadi, o'sha shovqin qayta ogohlantirmasin) | — |
+
+Muddatlar `config/client_errors.php` da (`retention.resolved_days`, `retention.unseen_days`). Har guruhdan soatiga ko'pi
+bilan 20 ta namuna saqlanadi; bir ilova soatiga 300 tadan ortiq yangi guruh ocha olmaydi (ortig'i tashlanadi).
+
+**Shaxsiy ma'lumot.** Har matn saqlashdan oldin tozalanadi (telefon, token, Bearer, Telegram initData, e-mail, karta,
+so'rov parametrlari, 7+ raqamli sonlar); IP va User-Agent saqlanmaydi; namunada odam faqat `user_id` bilan. Shunga
+qaramay xato matnida ism yoki manzil uchrasa (server uni taniy olmaydi), guruhni "hal qilindi" qilish uni o'chirmaydi:
+`php artisan tinker` da `DB::table('client_error_reports')->where('group_id', <id>)->delete()` va guruhni o'chiring,
+ilova jamoasiga xato matnidan shaxsiy ma'lumotni olib tashlashni ayting. 32-bo'limdagi "statistikani o'chirish"
+(`analytics:forget-user`) bu jadvalga **tegmaydi**; kerak bo'lsa `DB::table('client_error_reports')->where('user_id', <id>)->delete()`
+(indeks yo'q, lekin jadval kichik: 2 oy, soatiga 20 tadan).
+
+**Ogohlantirish `client_errors`** (Monitoring → Qoidalar → «Ilova xatolari ko'paydi», diqqat darajasi, har ilova alohida):
+oxirgi 15 daqiqada bitta ilovadan 20 va undan ko'p xato xabari keldi **yoki** 5 va undan ko'p yangi xato paydo bo'ldi.
+"Jim" guruhlar sanalmaydi. Nima qilish: Monitoring → Ilova xatolari da shu ilovaning oxirgi guruhlarini oching, `last_release`
+va `path` ga qarang; yangi versiyadan keyin boshlangan bo'lsa versiyani qaytaring yoki tuzatish chiqaring; ma'lum va zararsiz
+xatoni "Jim" qiling. Xabarlar soni keshda (Redis) daqiqalik hisoblagichlarda turadi: Redis tozalansa oyna noldan boshlanadi.
+
+**O'chirib qo'yish.** `CLIENT_ERRORS_ENABLED=0` (`backend/.env`, keyin `php artisan config:cache`): endpointlar `202`
+qaytaradi, hech narsa yozilmaydi. Kod orqaga qaytarilsa-yu migratsiya qaytarilmasa, `client_error_reports` ni hech narsa
+o'chirmaydi (`config/partitions.php` dagi yozuvi yo'qoladi): migratsiyalarni ham qaytaring
+(`2026_12_21_100120_create_client_error_reports_table.php`, so'ng `2026_12_21_100110_create_client_error_groups_table.php`).
