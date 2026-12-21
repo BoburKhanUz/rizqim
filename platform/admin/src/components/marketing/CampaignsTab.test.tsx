@@ -46,6 +46,12 @@ describe('CampaignsTab', () => {
     await waitFor(() => expect(callsTo('GET', '/marketing/campaigns').at(-1)?.query.get('channel')).toBe('flyer'));
   });
 
+  it('limits the search box to the 50 characters the server accepts', async () => {
+    mockMarketingFetch({ ...ME(MANAGE), ...LIST });
+    renderPage(<CampaignsTab />);
+    expect(await screen.findByLabelText('Kampaniya qidirish')).toHaveAttribute('maxlength', '50');
+  });
+
   it('says that nothing is counted while collecting is off', async () => {
     mockMarketingFetch({ ...ME(MANAGE), 'GET /marketing/campaigns': () => ok(campaignPage(undefined, { collecting: false })) });
     renderPage(<CampaignsTab />);

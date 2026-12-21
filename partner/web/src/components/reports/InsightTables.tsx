@@ -1,7 +1,7 @@
 'use client';
 
 import { useId } from 'react';
-import { Card, cx, formatMoney, formatNumber } from '@rizqim/ui';
+import { Card, cx, formatDate, formatMoney, formatNumber } from '@rizqim/ui';
 import { useI18n } from '../I18nProvider';
 import { BasisNote, deltaText } from './InsightCharts';
 import { labelFor } from './format';
@@ -164,7 +164,7 @@ export function QualityBlock({ report }: { report: QualityReport }) {
       </dl>
       {closed !== null && closedFrom && (
         <p className="text-footnote text-fg-muted" data-testid="closed-from-note">
-          {t('si_q_closedFrom', { date: closedFrom })}
+          {t('si_q_closedFrom', { date: formatDate(new Date(`${closedFrom}T12:00:00`), language) })}
         </p>
       )}
       <p className="text-caption text-fg-muted">{t('si_qualityNote')}</p>

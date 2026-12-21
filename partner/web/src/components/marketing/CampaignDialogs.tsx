@@ -3,9 +3,12 @@
 import { useState } from 'react';
 import { Button, Dialog, Field, FormError, cx, fieldClass } from '@rizqim/ui';
 import type { Translate } from '@/i18n';
+import { useAccess } from '../AuthProvider';
+import { DEFAULT_TIMEZONE } from '../reports/period';
 import { useI18n } from '../I18nProvider';
 import { firstFieldError } from '../management/errors';
 import { getApiErrorStatus } from '@rizqim/staff';
+import { fromZonedInput, toZonedInput } from './marketingTime';
 import { CAMPAIGN_CHANNELS, marketingReason, useCreateCampaign, useDeactivateCampaign, useUpdateCampaign, type Campaign, type CampaignChannel } from './marketingApi';
 
 // What to tell about a refused change: the two limits (422 `campaign_limit`, `campaign_total_limit`) name their numbers,
@@ -14,25 +17,10 @@ export function campaignErrorText(error: unknown, t: Translate, limits: { limit:
   const reason = marketingReason(error);
   if (reason === 'campaign_limit') return t('mk_limitActive', { limit: limits.limit });
   if (reason === 'campaign_total_limit') return t('mk_limitTotal', { limit: limits.totalLimit });
+  if (reason === 'invalid_schedule') return t('mk_invalidSchedule');
   const status = getApiErrorStatus(error);
   if (status === 403) return t('mk_writeForbidden');
   return firstFieldError(error) ?? t('mk_saveFailed');
-}
-
-// "2026-12-31T18:00:00+05:00" → the value of a datetime-local input on the browser's clock
-function toLocalInput(value: string | null): string {
-  if (!value) return '';
-  const moment = new Date(value);
-  if (Number.isNaN(moment.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}T${pad(moment.getHours())}:${pad(moment.getMinutes())}`;
-}
-
-// The value of a datetime-local input → ISO 8601 (null: empty, no end)
-function fromLocalInput(value: string): string | null {
-  if (!value) return null;
-  const moment = new Date(value);
-  return Number.isNaN(moment.getTime()) ? null : moment.toISOString();
 }
 
 interface Limits {
@@ -44,9 +32,11 @@ interface Limits {
 export function CampaignDialog({ campaign, limits, onClose, onDone }: { campaign?: Campaign; limits: Limits; onClose: () => void; onDone: (message: string) => void }) {
   const { t } = useI18n();
   const editing = campaign !== undefined;
+  // The store's wall clock (Asia/Tashkent when the access does not name a zone), not the browser's
+  const zone = useAccess()?.timezone || DEFAULT_TIMEZONE;
   const [name, setName] = useState(campaign?.name ?? '');
   const [channel, setChannel] = useState<CampaignChannel>('store_qr');
-  const [endsAt, setEndsAt] = useState(toLocalInput(campaign?.ends_at ?? null));
+  const [endsAt, setEndsAt] = useState(toZonedInput(campaign?.ends_at ?? null, zone));
   const [problem, setProblem] = useState<string | null>(null);
   const create = useCreateCampaign({ onSuccess: () => onDone(t('mk_created')) });
   const update = useUpdateCampaign({ onSuccess: () => onDone(t('mk_saved')) });
@@ -58,15 +48,24 @@ export function CampaignDialog({ campaign, limits, onClose, onDone }: { campaign
       setProblem(t('mk_nameRequired'));
       return;
     }
-    const ends = fromLocalInput(endsAt);
+    const ends = fromZonedInput(endsAt, zone);
     // A new campaign's end must be in the future; an edit may keep (or set) a past end: that ends the campaign
     if (!editing && ends && new Date(ends).getTime() <= Date.now()) {
       setProblem(t('mk_endsPast'));
       return;
     }
     setProblem(null);
-    if (editing) update.mutate({ id: campaign.id, name: trimmed, ends_at: ends });
-    else create.mutate({ name: trimmed, channel, ends_at: ends });
+    if (editing) {
+      // Only what changed is sent
+      const changes: { name?: string; ends_at?: string | null } = {};
+      if (trimmed !== campaign.name) changes.name = trimmed;
+      if (endsAt !== toZonedInput(campaign.ends_at, zone)) changes.ends_at = ends;
+      if (Object.keys(changes).length === 0) {
+        onClose();
+        return;
+      }
+      update.mutate({ id: campaign.id, ...changes });
+    } else create.mutate({ name: trimmed, channel, ends_at: ends });
   };
 
   return (

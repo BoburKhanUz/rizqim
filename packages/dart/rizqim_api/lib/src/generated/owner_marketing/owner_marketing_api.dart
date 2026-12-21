@@ -52,8 +52,8 @@ abstract class OwnerMarketingApi {
 
   /// Switch a campaign of the store off.
   ///
-  /// Its link stops counting at once (it still opens the store's page while the store is active); what was counted.
-  /// stays. A campaign is never deleted. 404 for a campaign that is not this store's. Audited.
+  /// Its link stops counting at once: it keeps opening the Mini App (the home page), nothing is counted and no store.
+  /// is named for it; what was counted stays. A campaign is never deleted. 404 for a campaign that is not this store's. Audited.
   /// (`marketing.campaign.deactivated`).
   @POST('/v1/owner/marketing/campaigns/{id}/deactivate')
   Future<PostV1OwnerMarketingCampaignsIdDeactivateResponse>

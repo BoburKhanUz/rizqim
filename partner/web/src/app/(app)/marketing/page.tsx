@@ -8,7 +8,9 @@ export default function Page() {
   const { t } = useI18n();
   return (
     <>
-      <PageHeader title={t('mk_title')} />
+      <div className="print:hidden">
+        <PageHeader title={t('mk_title')} />
+      </div>
       <StoreLinkView />
     </>
   );

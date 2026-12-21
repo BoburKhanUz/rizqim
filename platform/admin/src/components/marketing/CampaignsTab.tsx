@@ -73,7 +73,7 @@ export function CampaignsTab() {
           {(control) => (
             <div className="relative">
               <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted" />
-              <input {...control} type="search" className={`${fieldClass} pl-9`} value={search} placeholder={t('marketing_campaign_searchHint')} onChange={(event) => setSearch(event.target.value)} />
+              <input {...control} type="search" maxLength={50} className={`${fieldClass} pl-9`} value={search} placeholder={t('marketing_campaign_searchHint')} onChange={(event) => setSearch(event.target.value)} />
             </div>
           )}
         </Field>

@@ -34,6 +34,15 @@ const DOWNLOAD_TYPES = /^(?:text\/csv|application\/vnd\.openxmlformats-officedoc
 // T3: a campaign's QR code may also be an SVG, on that one path only (an SVG is active content: it is always saved as a file,
 // never shown inline, and carries a CSP that forbids everything)
 const QR_PATH = /^v1\/admin\/marketing\/campaigns\/\d{1,18}\/qr$/;
+
+// The QR is always saved, never shown: `attachment` whatever the backend said (inline, empty, a bare `filename=`); a file name
+// it gave stays, reduced to safe characters
+function qrDisposition(disposition: string | null): string {
+  if (/^\s*attachment\b/i.test(disposition ?? '')) return disposition as string;
+  const name = /filename\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^";\s]+))/i.exec(disposition ?? '');
+  const safe = (name?.[1] ?? name?.[2] ?? '').replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 120);
+  return safe ? `attachment; filename="${safe}"` : 'attachment';
+}
 const QR_SVG_TYPE = /^image\/svg\+xml(?:;|$)/i;
 // Cookie lifetime when the backend sends no expiry: the absolute session limit
 const FALLBACK_MAX_AGE_S = 12 * 60 * 60;
@@ -188,8 +197,8 @@ async function forwardCall(request: NextRequest, segments: string[]): Promise<Ne
     file.headers.set('Content-Type', upstreamType);
     // A file is always a download: without the backend's own header the browser must still save it, never render it
     const disposition = upstream.headers.get('content-disposition');
-    // The QR answer says `inline`: here it is always an attachment, with the backend's file name
-    file.headers.set('Content-Disposition', QR_PATH.test(path) ? (disposition ?? 'attachment').replace(/^\s*inline/i, 'attachment') : disposition || 'attachment');
+    // The QR answer says `inline`: here it is always an attachment (with the backend's file name, cleaned, when it has one)
+    file.headers.set('Content-Disposition', QR_PATH.test(path) ? qrDisposition(disposition) : disposition || 'attachment');
     if (QR_PATH.test(path)) file.headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
     const exportRows = upstream.headers.get('x-export-rows');
     if (exportRows && /^\d{1,9}$/.test(exportRows)) file.headers.set('X-Export-Rows', exportRows);

@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeStore, makeUser } from '../test/factories';
 import { useAuthStore } from '../store/authStore';
+import { useSessionStatus } from './session';
+import { act } from '@testing-library/react';
 import { launchKey, launchStoreUuid, resetLaunchNavigation, storeUuidOfParam, useLaunchNavigation, useLaunchStart } from './launchStart';
 import type { UserRole } from '../types';
 
@@ -30,6 +32,7 @@ beforeEach(() => {
   resetLaunchNavigation();
   window.sessionStorage.clear();
   useLaunchStart.getState().setStart(null);
+  useSessionStatus.setState({ signingIn: false });
 });
 afterEach(() => {
   Reflect.deleteProperty(window, 'Telegram');
@@ -47,6 +50,33 @@ describe('launch navigation', () => {
   it('opens the store of a local s_<uuid> even when the server gave nothing', () => {
     launch(`s_${UUID.toUpperCase()}`);
     expect(run().result.current).toBe(`/store/${UUID}`);
+  });
+
+  it('does not navigate when the server answered a start with no store, whatever the local param says', () => {
+    launch(`s_${UUID}`);
+    useLaunchStart.getState().setStart({ kind: 'store', store_uuid: null });
+    expect(run().result.current).toBe('/');
+  });
+
+  it('waits while the sign-in is in progress, then follows the server answer', () => {
+    launch(`s_${UUID}`);
+    useSessionStatus.setState({ signingIn: true });
+    const view = run();
+    expect(view.result.current).toBe('/');
+    act(() => {
+      useLaunchStart.getState().setStart({ kind: 'store', store_uuid: null });
+      useSessionStatus.setState({ signingIn: false });
+    });
+    expect(view.result.current).toBe('/');
+  });
+
+  it('falls back to the local s_<uuid> after the sign-in when the server sent no start', () => {
+    launch(`s_${UUID}`);
+    useSessionStatus.setState({ signingIn: true });
+    const view = run();
+    expect(view.result.current).toBe('/');
+    act(() => useSessionStatus.setState({ signingIn: false }));
+    expect(view.result.current).toBe(`/store/${UUID}`);
   });
 
   it('does not jump again after a reload (same launch) nor on Back to "/"', () => {
@@ -112,9 +142,13 @@ describe('helpers', () => {
     expect(storeUuidOfParam('s_12')).toBeNull();
     expect(launchStoreUuid({ store_uuid: OTHER }, `s_${UUID}`)).toBe(OTHER);
     expect(launchStoreUuid(null, null)).toBeNull();
+    expect(launchStoreUuid({ kind: 'store', store_uuid: null }, `s_${UUID}`)).toBeNull();
+    expect(launchStoreUuid({ kind: 'store', store_uuid: 'nope' }, `s_${UUID}`)).toBeNull();
   });
 
   it('keys a launch by its initData', () => {
     expect(launchKey('auth_date=1&x=2', 's_a')).not.toBe(launchKey('auth_date=2&x=2', 's_a'));
+    // dev mock mode (no initData): the answered start tells launches apart
+    expect(launchKey('', 's_a', 'k1')).not.toBe(launchKey('', 's_a', 'k2'));
   });
 });

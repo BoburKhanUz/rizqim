@@ -68162,7 +68162,7 @@
         "/v1/owner/marketing/campaigns/{id}/deactivate": {
             "post": {
                 "operationId": "ownerMarketing.deactivate",
-                "description": "Its link stops counting at once (it still opens the store's page while the store is active); what was counted\nstays. A campaign is never deleted. 404 for a campaign that is not this store's. Audited\n(`marketing.campaign.deactivated`).",
+                "description": "Its link stops counting at once: it keeps opening the Mini App (the home page), nothing is counted and no store\nis named for it; what was counted stays. A campaign is never deleted. 404 for a campaign that is not this store's. Audited\n(`marketing.campaign.deactivated`).",
                 "summary": "Switch a campaign of the store off",
                 "tags": [
                     "Owner: marketing"

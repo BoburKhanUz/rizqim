@@ -93,6 +93,18 @@ describe('admin proxy: Marketing files', () => {
       }
     });
 
+    it.each([
+      ['an empty disposition', '', 'attachment'],
+      ['a bare filename', 'filename=x.png', 'attachment; filename="x.png"'],
+      ['a quoted bare filename', 'filename="a b.svg"', 'attachment; filename="a_b.svg"'],
+      ['an unsafe filename', 'inline; filename="../a\\"b;.png"', 'attachment; filename=".._a__b_.png"'],
+      ['an attachment already', 'attachment; filename="k.png"', 'attachment; filename="k.png"'],
+    ])('always sends the QR as an attachment: %s', async (_name, disposition, expected) => {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response(PNG, { status: 200, headers: { 'Content-Type': 'image/png', ...(disposition ? { 'Content-Disposition': disposition } : {}) } })));
+      const file = await forward(get('v1/admin/marketing/campaigns/7/qr'), QR);
+      expect(file.headers.get('Content-Disposition')).toBe(expected);
+    });
+
     it('takes the SVG on that one path only, and only GET of a numeric id', async () => {
       vi.stubGlobal('fetch', vi.fn(async () => new Response(SVG, { status: 200, headers: { 'Content-Type': 'image/svg+xml' } })));
       for (const segments of [

@@ -291,7 +291,7 @@ describe('Tahlil: cancellations and quality', () => {
     const block = await screen.findByTestId('quality-block');
     await waitFor(() => expect(within(block).getByText(/shundan egasi tomonidan/).parentElement).toHaveTextContent('60 daq'));
     expect(within(block).getByText(/shundan platforma tomonidan/).parentElement).toHaveTextContent('35 daq');
-    expect(within(block).getByTestId('closed-from-note')).toHaveTextContent('Hisob shu kundan boshlab: 2026-10-03');
+    expect(within(block).getByTestId('closed-from-note')).toHaveTextContent(/Hisob shu kundan boshlab: 3-okt/);
   });
 });
 

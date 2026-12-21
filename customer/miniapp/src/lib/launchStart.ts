@@ -3,11 +3,12 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { create } from 'zustand';
 import { useAuthStore } from '../store/authStore';
 import { isCustomerRole } from './roles';
+import { useSessionStatus } from './session';
 
 // Where a launch link sends a customer (design 8). POST /auth/telegram answers `data.start {kind, store_uuid}` (what the
 // launch was, as Telegram SIGNED it); a store link (`s_<uuid>`) or a store's campaign opens that store's page, once per
-// launch. An old server sends no `start`: the local `s_<uuid>` start_param alone still opens the store (the server's
-// answer never has to agree, it only adds campaigns that name a store).
+// launch. An old server sends no `start` (or the sign-in failed): the local `s_<uuid>` start_param alone still opens the
+// store. Once the server answered a start, it decides: no store there means nothing opens.
 
 export interface LaunchStart {
   kind?: string | null;
@@ -31,10 +32,14 @@ export function storeUuidOfParam(param: string | null | undefined): string | nul
   return UUID_RE.test(uuid) ? uuid.toLowerCase() : null;
 }
 
-// The store to open: the server's (a valid uuid), else the local `s_<uuid>` launch param
+// The store to open: the server's (a valid uuid). The local `s_<uuid>` launch param is only a fallback for an old server
+// or a failed sign-in (no `start` at all): once the server answered a start of any kind with no store (a link that is
+// not live), nothing opens, whatever the local param says.
 export function launchStoreUuid(start: LaunchStart | null | undefined, param: string | null | undefined): string | null {
-  const fromServer = start?.store_uuid;
-  if (typeof fromServer === 'string' && UUID_RE.test(fromServer)) return fromServer.toLowerCase();
+  if (start) {
+    const fromServer = start.store_uuid;
+    return typeof fromServer === 'string' && UUID_RE.test(fromServer) ? fromServer.toLowerCase() : null;
+  }
   return storeUuidOfParam(param);
 }
 
@@ -45,9 +50,10 @@ function hash(text: string): string {
   return h.toString(36);
 }
 
-export function launchKey(initData: string, param: string | null | undefined): string {
+// `extra` (the answered start) tells launches apart where initData is empty (dev mock mode)
+export function launchKey(initData: string, param: string | null | undefined, extra = ''): string {
   const authDate = /(?:^|&)auth_date=(\d+)/.exec(initData)?.[1] ?? '';
-  return `rz:launch-nav:${hash(initData || `${param ?? ''}|${authDate}`)}`;
+  return `rz:launch-nav:${hash(initData || `${param ?? ''}|${authDate}|${extra}`)}`;
 }
 
 const doneInMemory = new Set<string>();
@@ -83,18 +89,20 @@ export function useLaunchNavigation(): void {
   const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const start = useLaunchStart((s) => s.start);
+  // The server's answer is not in yet: a persisted session must not jump on the local param before it
+  const signingIn = useSessionStatus((s) => s.signingIn);
 
   useEffect(() => {
-    if (!isAuthenticated || !user || !isCustomerRole(user.role)) return;
+    if (signingIn || !isAuthenticated || !user || !isCustomerRole(user.role)) return;
     // The same source the sign-in reads (hooks/useTelegramAuth.ts)
     const webApp = window.Telegram?.WebApp;
     const param = webApp?.initDataUnsafe?.start_param;
     const uuid = launchStoreUuid(start, param);
     if (!uuid) return;
-    const key = launchKey(webApp?.initData ?? '', param);
+    const key = launchKey(webApp?.initData ?? '', param, `${start?.kind ?? ''}|${start?.store_uuid ?? ''}`);
     if (wasDone(key)) return;
     markDone(key);
     if (pathname !== '/') return; // already deep-linked elsewhere (reload, invite, legacy flow): keep it
     navigate(`/store/${uuid}`, { replace: true });
-  }, [isAuthenticated, user, start, pathname, navigate]);
+  }, [signingIn, isAuthenticated, user, start, pathname, navigate]);
 }

@@ -1,15 +1,18 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Copy, Download, Pencil, Plus, Printer, PowerOff, QrCode } from 'lucide-react';
-import { Button, Card, EmptyState, FormError, InlineError, Notice, Skeleton, formatDate, formatMoney, formatNumber } from '@rizqim/ui';
+import { Button, Card, EmptyState, FormError, InlineError, Notice, Skeleton, formatMoney, formatNumber } from '@rizqim/ui';
 import { getApiErrorStatus, StaffApiError } from '@rizqim/staff';
 import type { Translate } from '@/i18n';
 import { useAccess } from '../AuthProvider';
 import { useI18n } from '../I18nProvider';
 import { saveBlob } from '../reports/download';
+import { DEFAULT_TIMEZONE } from '../reports/period';
+import { PRINT_CSS } from '../reports/printCss';
 import { DataTable, Pill, Td, Th, type Tone } from '../reports/ui';
 import { CampaignDialog, DeactivateDialog } from './CampaignDialogs';
+import { formatMoment } from './marketingTime';
 import { useCampaigns, useDownloadQr, useQrPreview, useStoreLink, type Campaign, type MarketingCounts, type QrFormat } from './marketingApi';
 
 // The only 403 that means "this is for the whole restaurant" (a branch-bound member)
@@ -21,7 +24,7 @@ export function StoreWideNote() {
   const { t } = useI18n();
   return (
     <Card>
-      <p role="alert" className="text-body text-fg">
+      <p role="status" className="text-body text-fg">
         {t('mk_storeWide')}
       </p>
     </Card>
@@ -59,19 +62,14 @@ export function StoreLinkView() {
       </Card>
     );
   }
-  if (link.isError || campaigns.isError) {
-    return (
-      <InlineError
-        title={t('mk_loadError')}
-        message={t('loadErrorText')}
-        retryLabel={t('retry')}
-        retrying={link.isFetching || campaigns.isFetching}
-        onRetry={() => {
-          void link.refetch();
-          void campaigns.refetch();
-        }}
-      />
-    );
+  const failed = link.isError || campaigns.isError;
+  const retry = () => {
+    void link.refetch();
+    void campaigns.refetch();
+  };
+  // Nothing to show yet: the error takes the place. With data, a failed background refetch must not unmount what is open
+  if (failed && (!link.data || !campaigns.data)) {
+    return <InlineError title={t('mk_loadError')} message={t('loadErrorText')} retryLabel={t('retry')} retrying={link.isFetching || campaigns.isFetching} onRetry={retry} />;
   }
   if (!link.data || !campaigns.data) {
     return (
@@ -94,8 +92,21 @@ export function StoreLinkView() {
 
   return (
     <div className="flex flex-col gap-6">
+      <style>{PRINT_CSS}</style>
       <p className="text-body text-fg-muted print:hidden">{t('mk_intro')}</p>
-      <Notice message={notice} />
+      {failed && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-control bg-danger-soft px-3 py-2.5 text-footnote font-bold text-danger-soft-fg print:hidden">
+          <span>
+            {t('mk_loadError')}. {t('loadErrorText')}
+          </span>
+          <Button variant="secondary" loading={link.isFetching || campaigns.isFetching} onClick={retry}>
+            {t('retry')}
+          </Button>
+        </div>
+      )}
+      <div className="print:hidden">
+        <Notice message={notice} />
+      </div>
       {!collecting && (
         <p role="status" data-testid="not-collecting" className="rounded-control bg-warning-soft px-3 py-2.5 text-footnote font-bold text-warning-soft-fg print:hidden">
           {t('mk_notCollecting')}
@@ -174,7 +185,7 @@ function LinkCard({ miniapp, bot, counts, totals, onNotice }: { miniapp: string 
         <Counts title={t('mk_bareTitle')} counts={counts} />
         <p className="text-caption text-fg-muted">{t('mk_countsNote')}</p>
       </div>
-      <QrBlock campaignId={null} available={miniapp !== null} onNotice={onNotice} heading={t('mk_qrTitle')} />
+      {miniapp !== null && <QrBlock campaignId={null} caption={miniapp} onNotice={onNotice} heading={t('mk_qrTitle')} />}
     </Card>
   );
 }
@@ -201,9 +212,9 @@ function LinkRow({ label, url, onNotice }: { label: string; url: string; onNotic
 }
 
 // The QR picture (the SVG, fetched with the session's token) and its files: PNG and SVG to save, and print
-function QrBlock({ campaignId, available, onNotice, heading }: { campaignId: number | null; available: boolean; onNotice: (message: string | null) => void; heading: string }) {
+function QrBlock({ campaignId, caption, onNotice, heading }: { campaignId: number | null; caption: string; onNotice: (message: string | null) => void; heading: string }) {
   const { t } = useI18n();
-  const preview = useQrPreview(campaignId, available);
+  const preview = useQrPreview(campaignId);
   const [failed, setFailed] = useState<string | null>(null);
   const download = useDownloadQr({
     onSuccess: ({ blob, filename }) => {
@@ -213,8 +224,19 @@ function QrBlock({ campaignId, available, onNotice, heading }: { campaignId: num
     },
     onError: () => setFailed(t('mk_qrFailed')),
   });
-  const url = useMemo(() => (preview.data && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(preview.data.blob) : null), [preview.data]);
-  useEffect(() => () => (url && typeof URL.revokeObjectURL === 'function' ? URL.revokeObjectURL(url) : undefined), [url]);
+  // The blob URL is made and revoked by the effect itself (a render may run twice; only an effect has a cleanup)
+  const [made, setMade] = useState<{ blob: Blob; url: string } | null>(null);
+  const blob = preview.data?.blob;
+  const url = blob && made?.blob === blob ? made.url : null;
+  useEffect(() => {
+    if (!blob || typeof URL.createObjectURL !== 'function') return;
+    const created = URL.createObjectURL(blob);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the blob URL only exists once the effect made it (and is revoked by its cleanup)
+    setMade({ blob, url: created });
+    return () => {
+      if (typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(created);
+    };
+  }, [blob]);
   const ask = (format: QrFormat) => {
     setFailed(null);
     download.mutate({ campaignId, format });
@@ -223,12 +245,9 @@ function QrBlock({ campaignId, available, onNotice, heading }: { campaignId: num
   return (
     <div className="flex flex-col gap-3" data-testid="qr-block">
       <h3 className="text-footnote font-bold text-fg-muted print:hidden">{heading}</h3>
-      {!available ? (
-        <p className="text-body text-fg-muted print:hidden">{t('mk_linkNone')}</p>
-      ) : (
-        <div className="flex flex-wrap items-start gap-4">
+      <div className="flex flex-wrap items-start gap-4">
           <div className="flex size-48 items-center justify-center rounded-card border border-line bg-white p-2 print:size-80 print:border-0">
-            {preview.isPending ? (
+            {preview.isPending || (blob && !url && typeof URL.createObjectURL === 'function') ? (
               <span className="text-caption text-fg-muted">{t('mk_qrLoading')}</span>
             ) : url ? (
               // eslint-disable-next-line @next/next/no-img-element -- a blob URL of an authenticated image
@@ -249,14 +268,18 @@ function QrBlock({ campaignId, available, onNotice, heading }: { campaignId: num
             </Button>
             {(preview.isError || failed) && <FormError message={failed ?? t('mk_qrFailed')} />}
           </div>
-        </div>
-      )}
+      </div>
+      {/* On paper the link itself is printed under the picture, so the sheet works even when the code cannot be scanned */}
+      <p data-testid="qr-caption" className="hidden break-all text-center text-body text-fg print:block">
+        {caption}
+      </p>
     </div>
   );
 }
 
 function CampaignTable({ rows, canManage, onEdit, onDeactivate, onNotice }: { rows: Campaign[]; canManage: boolean; onEdit: (campaign: Campaign) => void; onDeactivate: (campaign: Campaign) => void; onNotice: (message: string | null) => void }) {
   const { t, language } = useI18n();
+  const zone = useAccess()?.timezone || DEFAULT_TIMEZONE;
   const download = useDownloadQr({
     onSuccess: ({ blob, filename }) => {
       saveBlob(blob, filename);
@@ -264,6 +287,8 @@ function CampaignTable({ rows, canManage, onEdit, onDeactivate, onNotice }: { ro
     },
     onError: () => onNotice(t('mk_qrFailed')),
   });
+  // One file at a time: every QR button waits, the one that was pressed shows it is busy
+  const busy = (id: number, format: QrFormat) => download.isPending && download.variables?.campaignId === id && download.variables.format === format;
   const label = (prefix: string, key: string, fallback: string) => {
     const full = `${prefix}${key}`;
     return KNOWN.has(full) ? t(full as Parameters<Translate>[0]) : fallback;
@@ -280,7 +305,9 @@ function CampaignTable({ rows, canManage, onEdit, onDeactivate, onNotice }: { ro
           <Th numeric>{t('mk_customersOrdered')}</Th>
           <Th numeric>{t('mk_orders')}</Th>
           <Th numeric>{t('mk_revenue')}</Th>
-          <Th />
+          <Th>
+            <span className="sr-only">{t('mk_colActions')}</span>
+          </Th>
         </tr>
       </thead>
       <tbody>
@@ -291,7 +318,7 @@ function CampaignTable({ rows, canManage, onEdit, onDeactivate, onNotice }: { ro
             <Td>
               <Pill tone={STATUS_TONE[row.status] ?? 'neutral'}>{label('mk_status_', row.status, row.status_label)}</Pill>
             </Td>
-            <Td>{row.ends_at ? formatDate(row.ends_at, language) : t('mk_noEnd')}</Td>
+            <Td>{row.ends_at ? formatMoment(row.ends_at, zone) : t('mk_noEnd')}</Td>
             <Td numeric>{formatNumber(row.counts.signups, language)}</Td>
             <Td numeric>{formatNumber(row.counts.customers_ordered, language)}</Td>
             <Td numeric>{formatNumber(row.counts.orders, language)}</Td>
@@ -300,10 +327,10 @@ function CampaignTable({ rows, canManage, onEdit, onDeactivate, onNotice }: { ro
               <div className="flex flex-wrap justify-end gap-1">
                 {row.links.miniapp && (
                   <>
-                    <Button variant="secondary" icon={QrCode} aria-label={`${t('mk_campaignQr')} PNG: ${row.name}`} onClick={() => download.mutate({ campaignId: row.id, format: 'png' })}>
+                    <Button variant="secondary" icon={QrCode} aria-label={`${t('mk_campaignQr')} PNG: ${row.name}`} disabled={download.isPending} loading={busy(row.id, 'png')} onClick={() => download.mutate({ campaignId: row.id, format: 'png' })}>
                       PNG
                     </Button>
-                    <Button variant="secondary" icon={QrCode} aria-label={`${t('mk_campaignQr')} SVG: ${row.name}`} onClick={() => download.mutate({ campaignId: row.id, format: 'svg' })}>
+                    <Button variant="secondary" icon={QrCode} aria-label={`${t('mk_campaignQr')} SVG: ${row.name}`} disabled={download.isPending} loading={busy(row.id, 'svg')} onClick={() => download.mutate({ campaignId: row.id, format: 'svg' })}>
                       SVG
                     </Button>
                   </>

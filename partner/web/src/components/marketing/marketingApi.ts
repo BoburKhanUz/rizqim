@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { ReportDownloadError, StaffApiError, unwrap, useStaffApi, type StaffApi } from '@rizqim/staff';
 
 // The store's own marketing (docs/API.md "owner/marketing"): its customer link, the QR code of it and its own campaigns.
@@ -113,13 +113,19 @@ export function useDownloadQr(options: { onSuccess?: (file: QrFile) => void; onE
   return useMutation({ ...options, mutationFn: (input: { campaignId: number | null; format: QrFormat }) => fetchQr(api, input.campaignId, input.format) });
 }
 
+// A change moves the numbers and the rows, never the picture of the link: the QR preview is not refetched
+function invalidateLists(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: marketingKeys.campaigns });
+  void queryClient.invalidateQueries({ queryKey: marketingKeys.link });
+}
+
 export function useCreateCampaign(options: { onSuccess?: (campaign: Campaign) => void } = {}) {
   const api = useStaffApi();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: CampaignInput): Promise<Campaign> => (unwrap(await api.client.POST('/v1/owner/marketing/campaigns', { body: input })) as unknown as { data: Campaign }).data,
     onSuccess: (campaign) => {
-      void queryClient.invalidateQueries({ queryKey: marketingKeys.all });
+      invalidateLists(queryClient);
       options.onSuccess?.(campaign);
     },
   });
@@ -129,10 +135,11 @@ export function useUpdateCampaign(options: { onSuccess?: (campaign: Campaign) =>
   const api = useStaffApi();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { id: number; name: string; ends_at: string | null }): Promise<Campaign> =>
-      unwrap(await api.client.PATCH('/v1/owner/marketing/campaigns/{id}', { params: { path: { id: input.id } }, body: { name: input.name, ends_at: input.ends_at } })).data as unknown as Campaign,
+    // Only what changed goes to the server (a field left out stays as it is)
+    mutationFn: async ({ id, ...body }: { id: number; name?: string; ends_at?: string | null }): Promise<Campaign> =>
+      unwrap(await api.client.PATCH('/v1/owner/marketing/campaigns/{id}', { params: { path: { id } }, body })).data as unknown as Campaign,
     onSuccess: (campaign) => {
-      void queryClient.invalidateQueries({ queryKey: marketingKeys.all });
+      invalidateLists(queryClient);
       options.onSuccess?.(campaign);
     },
   });
@@ -144,7 +151,7 @@ export function useDeactivateCampaign(options: { onSuccess?: (campaign: Campaign
   return useMutation({
     mutationFn: async (id: number): Promise<Campaign> => unwrap(await api.client.POST('/v1/owner/marketing/campaigns/{id}/deactivate', { params: { path: { id } } })).data as unknown as Campaign,
     onSuccess: (campaign) => {
-      void queryClient.invalidateQueries({ queryKey: marketingKeys.all });
+      invalidateLists(queryClient);
       options.onSuccess?.(campaign);
     },
   });
