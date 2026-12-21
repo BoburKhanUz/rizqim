@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\Management\DeliveryZoneManageController;
 use App\Http\Controllers\Api\V1\Management\FinanceHistoryController;
 use App\Http\Controllers\Api\V1\Management\ReportController;
 use App\Http\Controllers\Api\V1\Management\StaffController;
+use App\Http\Controllers\Api\V1\Management\StatementController;
 use App\Support\RowId;
 use Illuminate\Support\Facades\Route;
 
@@ -74,6 +75,9 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
             Route::get('/owner/finance/wallet', [FinanceHistoryController::class, 'wallet']);
             Route::get('/owner/payouts', [FinanceHistoryController::class, 'payouts']);
             Route::get('/owner/payments', [FinanceHistoryController::class, 'payments']);
+            // T2: the period statement (Davr akti). Read only; a branch-bound caller is refused in the controller
+            Route::get('/owner/finance/statement', [StatementController::class, 'show'])->middleware('throttle:statement-view');
+            Route::get('/owner/finance/statement/export', [StatementController::class, 'export'])->middleware('throttle:report-csv');
         });
     });
 });

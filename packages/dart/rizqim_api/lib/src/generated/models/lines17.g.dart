@@ -7,33 +7,17 @@ part of 'lines17.dart';
 // **************************************************************************
 
 Lines17 _$Lines17FromJson(Map<String, dynamic> json) => Lines17(
-  uuid: json['uuid'] as String,
-  kind: json['kind'] as String,
-  kindLabel: json['kind_label'] as String,
-  name: json['name'] as String,
-  extraId: (json['extra_id'] as num?)?.toInt(),
-  hallId: (json['hall_id'] as num?)?.toInt(),
-  quantity: json['quantity'] as String,
-  persons: (json['persons'] as num?)?.toInt(),
-  perPerson: json['per_person'] as bool,
-  unitPrice: json['unit_price'] as String,
-  amount: json['amount'] as String,
-  frozen: json['frozen'] as bool,
-  note: json['note'] as String?,
+  type: json['type'] as String,
+  label: json['label'] as String,
+  quantity: (json['quantity'] as num).toInt(),
+  unitPrice: json['unit_price'] as num,
+  amount: json['amount'] as num,
 );
 
 Map<String, dynamic> _$Lines17ToJson(Lines17 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'kind': instance.kind,
-  'kind_label': instance.kindLabel,
-  'name': instance.name,
-  'extra_id': instance.extraId,
-  'hall_id': instance.hallId,
+  'type': instance.type,
+  'label': instance.label,
   'quantity': instance.quantity,
-  'persons': instance.persons,
-  'per_person': instance.perPerson,
   'unit_price': instance.unitPrice,
   'amount': instance.amount,
-  'frozen': instance.frozen,
-  'note': instance.note,
 };

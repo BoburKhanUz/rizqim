@@ -8,10 +8,12 @@ part of 'data186.dart';
 
 Data186 _$Data186FromJson(Map<String, dynamic> json) => Data186(
   productId: (json['product_id'] as num).toInt(),
-  modifierGroups: json['modifier_groups'] as String,
+  prices: (json['prices'] as List<dynamic>)
+      .map((e) => Prices2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data186ToJson(Data186 instance) => <String, dynamic>{
   'product_id': instance.productId,
-  'modifier_groups': instance.modifierGroups,
+  'prices': instance.prices,
 };

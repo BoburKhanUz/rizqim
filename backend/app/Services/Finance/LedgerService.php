@@ -22,6 +22,14 @@ class LedgerService
     // tells them apart from commission. New bonuses are StoreTransactionType::REFERRAL_BONUS rows the platform pays.
     public const REFERRAL_NOTE = 'Referral cashback reward cost';
 
+    /**
+     * How the note of a platform-collected order's money begins after the provider's name ("Click payment for order
+     * #A1B2: commission debt", settleWithNetting). The store's statement reads it to keep such a debt row under
+     * "collected by the platform" when its order row was deleted and `order_id` became null (StatementLine): never
+     * reword it.
+     */
+    public const ORDER_PAYMENT_NOTE = 'payment for order #';
+
     /** The note of a platform-paid referral bonus row (StoreTransactionType::REFERRAL_BONUS). */
     public const REFERRAL_BONUS_NOTE = 'Referral bonus paid by the platform';
 
@@ -921,7 +929,7 @@ class LedgerService
         $netting = $this->netting->payDebt(
             $lockedStore,
             $settlementAmount,
-            "{$provider} payment for order #{$order->short_code}",
+            "{$provider} " . self::ORDER_PAYMENT_NOTE . $order->short_code,
             ['order_id' => $order->id, 'reference_id' => $order->uuid],
             $performedBy,
         );

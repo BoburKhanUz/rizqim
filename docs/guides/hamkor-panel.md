@@ -581,6 +581,11 @@ Moliya bo'limi egaga ochiq (menejerga ega ruxsat bersa). Balans, pul yechish va 
 Pastdagi bo'limlar: **Qarz hisobi**, **Hamyon tarixi**, **Onlayn to'lovlar**, **Pul yechish so'rovlari**, **Tarif va hisob-fakturalar**.
 Hammasida **Turi**, **Holati** bo'yicha filtr va sahifalash bor.
 
+**Davr akti** (tez orada). Moliya bo'limiga yangi sahifa qo'shiladi: tanlangan davr uchun hamyon va qarz davr boshida
+qancha edi, nima sababdan o'zgardi va davr oxirida qancha bo'ldi — bitta jadvalda, chop etish va Excel/CSV yuklab olish
+bilan. Akt ma'lumot uchun, rasmiy solishtirma dalolatnoma emas. Uni ega va ega Moliya ruxsatini bergan, filialga
+biriktirilmagan menejer ko'radi.
+
 ### Tarif va hisob-fakturalar
 
 - **Joriy tarif**, davr, sinov muddati tugashi, amaldagi komissiya, terminallar soni, asosiy oylik to'lov va terminal narxi.

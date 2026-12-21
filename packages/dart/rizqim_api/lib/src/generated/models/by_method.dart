@@ -10,6 +10,7 @@ part 'by_method.g.dart';
 class ByMethod {
   const ByMethod({
     required this.method,
+    required this.collectedBy,
     required this.count,
     required this.amount,
   });
@@ -18,6 +19,8 @@ class ByMethod {
       _$ByMethodFromJson(json);
 
   final String method;
+  @JsonKey(name: 'collected_by')
+  final String collectedBy;
   final int count;
   final String amount;
 

@@ -7,11 +7,23 @@ part of 'data251.dart';
 // **************************************************************************
 
 Data251 _$Data251FromJson(Map<String, dynamic> json) => Data251(
-  schedule: Schedule.fromJson(json['schedule'] as Map<String, dynamic>),
-  entry: Entry.fromJson(json['entry'] as Map<String, dynamic>),
+  event: Event6.fromJson(json['event'] as Map<String, dynamic>),
+  summary: Summary10.fromJson(json['summary'] as Map<String, dynamic>),
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows12.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  entries: (json['entries'] as List<dynamic>)
+      .map((e) => Entries7.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  cancellation: json['cancellation'] == null
+      ? null
+      : Cancellation4.fromJson(json['cancellation'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data251ToJson(Data251 instance) => <String, dynamic>{
-  'schedule': instance.schedule,
-  'entry': instance.entry,
+  'event': instance.event,
+  'summary': instance.summary,
+  'rows': instance.rows,
+  'entries': instance.entries,
+  'cancellation': instance.cancellation,
 };

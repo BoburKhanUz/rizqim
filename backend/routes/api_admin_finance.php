@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminFinanceAdjustmentController;
 use App\Http\Controllers\Api\V1\Admin\AdminFinanceController;
 use App\Http\Controllers\Api\V1\Admin\AdminFinancePayoutController;
 use App\Http\Controllers\Api\V1\Admin\AdminFinanceReportController;
+use App\Http\Controllers\Api\V1\Admin\AdminStoreStatementController;
 use App\Http\Middleware\EnsureIdempotency;
 use App\Support\RowId;
 use Illuminate\Support\Facades\Route;
@@ -22,6 +23,9 @@ Route::prefix('finance')->name('finance.')->group(function () {
         Route::get('/settlement-failures', [AdminFinanceController::class, 'settlementFailures'])->name('settlement_failures');
         Route::get('/balances', [AdminFinanceController::class, 'balances'])->name('balances');
         Route::get('/stores/{id}/ledger', [AdminFinanceController::class, 'ledger'])->where('id', RowId::ROUTE_PATTERN)->name('stores.ledger');
+        // T2: a store's period statement (Davr akti), the same figures the store sees
+        Route::get('/stores/{id}/statement', [AdminStoreStatementController::class, 'show'])->where('id', RowId::ROUTE_PATTERN)->name('stores.statement');
+        Route::get('/stores/{id}/statement/export', [AdminStoreStatementController::class, 'export'])->where('id', RowId::ROUTE_PATTERN)->middleware('admin.can:export')->name('stores.statement_export');
         Route::get('/adjustments', [AdminFinanceAdjustmentController::class, 'index'])->name('adjustments');
         Route::get('/adjustments/{id}', [AdminFinanceAdjustmentController::class, 'show'])->where('id', RowId::ROUTE_PATTERN)->name('adjustments.adjustment');
         Route::get('/adjustments/{id}/document', [AdminFinanceAdjustmentController::class, 'document'])->where('id', RowId::ROUTE_PATTERN)->name('adjustments.document');

@@ -1203,6 +1203,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/finance/stores/{id}/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A store's period statement
+         * @description The same statement the store gets at GET /owner/finance/statement (`from`/`to` in the store's timezone, at most
+         *     366 days; amounts are decimal strings), with `store.status`, the ledger rows counted in full and `platform.
+         *     referral_bonus` (the referral bonuses the platform paid on this store's orders in the period: the platform's
+         *     cost, never the store's money). A deleted store's statement can be read too. 409 `statement_unbalanced`: the
+         *     ledger does not prove itself; `data.diagnostics` names each failed check (`invariant`: balance, partition,
+         *     chain, amount, netting_mirror, live_balance, pre_ledger_balance, chronology, net), the account and the ledger
+         *     row to look at. 404 `not_found`: no such store. 422: the period is not valid (as for the store's endpoint;
+         *     `from` not after today in the store's timezone).
+         */
+        get: operations["admin.finance.stores.statement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/finance/stores/{id}/statement/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A store's period statement as a file
+         * @description `format` = `xlsx` or `csv`: the statement and every ledger row behind it (with who performed each row). Needs
+         *     admin.export as well; each export is recorded in the audit log under the store (`admin.finance.
+         *     statement_exported`). 422 `too_many_rows`: more ledger rows than a file may hold (csv: 200 000, xlsx: 100 000);
+         *     422 also for a period or `format` that is not valid. 403: no finance.view or no export. 404 `not_found`. 409
+         *     `statement_unbalanced` with `data.diagnostics`, as for the statement.
+         */
+        get: operations["admin.finance.stores.statement_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/finance/summary": {
         parameters: {
             query?: never;
@@ -6428,6 +6479,67 @@ export interface paths {
          *     `commission` row with the note "Referral cashback reward cost ...") still is.
          */
         get: operations["financeHistory.ledger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/finance/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Period statement (Davr akti)
+         * @description `from`/`to`: the first and the last day (YYYY-MM-DD) in the store's timezone, both included, at most 366 days.
+         *     `accounts.wallet` (what RIZQIM holds for the store: a positive amount raises it) and `accounts.debt` (what the
+         *     store owes RIZQIM: a positive amount raises it): `opening` + every line's `amount` = `closing`, to the tiyin;
+         *     `lines` always lists every line, zeros included; `rows_count` is the ledger rows behind them. `summary`: the
+         *     same movements by meaning (`amount` as the business reads it, `net_effect` on wallet − debt; a payout's
+         *     netting moves both balances and has `net_effect` 0); the `net_effect` values add up to `net.change`. `net` =
+         *     wallet − debt. `info` is for reading only (delivered orders of the period by the day they were delivered; not
+         *     part of the balances: an order and its ledger rows can fall in different periods). `period.is_open`: the last
+         *     day has not ended yet, the closing balance is the balance now. Amounts are decimal strings, exactly as the
+         *     ledger holds them. Informational: not a signed reconciliation act.
+         *
+         *     403 `store_wide_report`: the caller is bound to one branch (checked before the period is read). 409
+         *     `statement_unbalanced`: the ledger does not prove itself for this period; no figures are returned and the
+         *     RIZQIM team is alerted. 422: the period is not valid (two YYYY-MM-DD days, `to` not before `from`, at most 366
+         *     days, `from` not after today in the store's timezone). `period.is_open` stays true for ten minutes after the
+         *     last day ended. At most 30 requests a minute per user.
+         */
+        get: operations["statement.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/finance/statement/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Period statement as a file
+         * @description The same statement as `format` = `xlsx` (sheets "Akt", "Hamyon yozuvlari", "Qarz yozuvlari") or `csv` (the same
+         *     tables one after another, UTF-8 with a BOM). The row sheets list every ledger row behind the figures (local
+         *     time, line, type, amount, balances, order code, invoice number, payout request, note with card numbers masked).
+         *     Amounts are text exactly as on the screen. Each export is recorded in the store's audit log
+         *     (`finance.statement_exported`). 422 `too_many_rows`: more ledger rows in the period than a file may hold
+         *     (csv: 200 000, xlsx: 100 000) — ask for a shorter one; 422 also for a period or `format` that is not valid.
+         *     403 / 409 as for the statement.
+         */
+        get: operations["statement.export"];
         put?: never;
         post?: never;
         delete?: never;
@@ -14745,6 +14857,24 @@ export interface components {
          * @enum {string}
          */
         ShiftStatus: "open" | "closed";
+        /**
+         * StatementFormat
+         * @description T2: the file formats of the statement export.
+         * @enum {string}
+         */
+        StatementFormat: "csv" | "xlsx";
+        /**
+         * StatementLine
+         * @description T2 (docs/BILLING.md "Davr akti"): the lines of a store's money statement. Every ledger row falls in exactly one line; classify() is the only place that decides which (the SQL only groups rows by the features it reads). A line's amount is the signed sum of its rows in the ledger's own sign (wallet: + = wallet up; debt: + = debt up). OTHER is the net for whatever no writer produces (an unknown type, a type on the wrong account, a refund or a subscription row of amount 0): a statement with such a row refuses itself. PLATFORM_REFERRAL_BONUS never moves the store's money (the platform's own cost) and is shown to the RIZQIM team only.
+         * @enum {string}
+         */
+        StatementLine: "wallet_collected" | "wallet_commission" | "wallet_commission_returned" | "wallet_refund_clawback" | "wallet_payout_netting" | "wallet_payouts" | "wallet_adjustments" | "debt_commission" | "debt_referral_legacy" | "debt_commission_returned" | "debt_refund_clawback" | "debt_collected_netting" | "debt_payout_netting" | "debt_store_topups" | "debt_subscriptions" | "debt_subscription_voids" | "debt_adjustments" | "platform_referral_bonus" | "other";
+        /**
+         * StatementSummaryRow
+         * @description T2: the summary rows of the statement (docs/ANALYTICS_PLAN.md 4.5), from the store's point of view: a positive amount is in the store's favour (its net position — wallet minus debt — goes up). Each row is the wallet lines it gathers minus the debt lines it gathers (signed ledger sums, no absolute values), so the rows add up to the change of the net position exactly. PAYOUT_NETTING is a transfer between the two accounts (the wallet goes down and the debt goes down by the same amount): it is shown as what the payout paid off the debt, and its effect on the net position is the difference of its two sides, 0 unless a payout's rows fall on both sides of the period's boundary.
+         * @enum {string}
+         */
+        StatementSummaryRow: "collected_by_platform" | "commission" | "commission_returned" | "refund_clawback" | "referral_legacy" | "subscriptions" | "subscription_voids" | "store_topups" | "payout_netting" | "payouts" | "adjustments";
         /** Store */
         Store: {
             id: number;
@@ -18474,6 +18604,201 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "admin.finance.stores.statement": {
+        parameters: {
+            query: {
+                /** @description Davr boshi, YYYY-MM-DD (do'kon vaqti). */
+                from: string;
+                /** @description Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi. */
+                to: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            store: {
+                                id: number;
+                                name: string;
+                                legal_name: string | null;
+                                tax_number: string | null;
+                                status: string;
+                            };
+                            period: {
+                                from: string;
+                                to: string;
+                                timezone: string;
+                                is_open: boolean;
+                                generated_at: string;
+                            };
+                            accounts: {
+                                wallet: {
+                                    opening: string;
+                                    closing: string;
+                                    movement: string;
+                                    rows_count: number;
+                                    lines: {
+                                        key: components["schemas"]["StatementLine"];
+                                        label: string;
+                                        amount: string;
+                                        count: number;
+                                    }[];
+                                };
+                                debt: {
+                                    opening: string;
+                                    closing: string;
+                                    movement: string;
+                                    rows_count: number;
+                                    lines: {
+                                        key: components["schemas"]["StatementLine"];
+                                        label: string;
+                                        amount: string;
+                                        count: number;
+                                    }[];
+                                };
+                            };
+                            summary: {
+                                key: components["schemas"]["StatementSummaryRow"];
+                                label: string;
+                                amount: string;
+                                net_effect: string;
+                            }[];
+                            net: {
+                                opening: string;
+                                closing: string;
+                                change: string;
+                            };
+                            info: {
+                                delivered_count: number;
+                                revenue: string;
+                                platform_collected: string;
+                                store_collected: string;
+                                by_method: {
+                                    method: string;
+                                    collected_by: string;
+                                    count: number;
+                                    amount: string;
+                                }[];
+                                discounts: string;
+                                delivery_fees: string;
+                                partially_refunded: string;
+                            };
+                            checks: {
+                                balanced: boolean;
+                            };
+                            platform: {
+                                referral_bonus: {
+                                    amount: string;
+                                    count: number;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.finance.stores.statement_export": {
+        parameters: {
+            query: {
+                /** @description Davr boshi, YYYY-MM-DD (do'kon vaqti). */
+                from: string;
+                /** @description Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi. */
+                to: string;
+                /** @description Fayl turi. */
+                format: components["schemas"]["StatementFormat"];
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    /** @example attachment */
+                    "Content-Disposition": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_rows (code), or a validation error (errors) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "admin.finance.summary": {
         parameters: {
             query?: never;
@@ -20547,7 +20872,7 @@ export interface operations {
         parameters: {
             query?: {
                 state?: "active" | "all" | "open" | "acknowledged" | "resolved" | null;
-                kind?: "failed_jobs_spike" | "queue_backlog" | "pos_device_offline" | "fiscal_failures" | "settlement_failures" | "backup_stale" | "scheduler_stale" | "db_connections" | "db_long_transaction" | "db_lock_waits" | "wal_archive" | "pitr_backup_stale" | "restore_drill_stale" | "disk_usage" | "redis_memory" | "queue_worker_stale" | "realtime_down" | "table_bloat" | "partitions" | "tls_expiry" | "pos_sync_signature" | "sms_failures" | "owner_reports" | "client_errors" | null;
+                kind?: "failed_jobs_spike" | "queue_backlog" | "pos_device_offline" | "fiscal_failures" | "settlement_failures" | "backup_stale" | "scheduler_stale" | "db_connections" | "db_long_transaction" | "db_lock_waits" | "wal_archive" | "pitr_backup_stale" | "restore_drill_stale" | "disk_usage" | "redis_memory" | "queue_worker_stale" | "realtime_down" | "table_bloat" | "partitions" | "tls_expiry" | "pos_sync_signature" | "sms_failures" | "owner_reports" | "client_errors" | "statement_unbalanced" | null;
                 severity?: "critical" | "warning" | "info" | null;
                 store_id?: number | null;
                 per_page?: number | null;
@@ -34165,6 +34490,182 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "statement.show": {
+        parameters: {
+            query: {
+                /** @description Davr boshi, YYYY-MM-DD (do'kon vaqti). */
+                from: string;
+                /** @description Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            store: {
+                                id: number;
+                                name: string;
+                                legal_name: string | null;
+                                tax_number: string | null;
+                            };
+                            period: {
+                                from: string;
+                                to: string;
+                                timezone: string;
+                                is_open: boolean;
+                                generated_at: string;
+                            };
+                            accounts: {
+                                wallet: {
+                                    opening: string;
+                                    closing: string;
+                                    movement: string;
+                                    rows_count: number;
+                                    lines: {
+                                        key: components["schemas"]["StatementLine"];
+                                        label: string;
+                                        amount: string;
+                                        count: number;
+                                    }[];
+                                };
+                                debt: {
+                                    opening: string;
+                                    closing: string;
+                                    movement: string;
+                                    rows_count: number;
+                                    lines: {
+                                        key: components["schemas"]["StatementLine"];
+                                        label: string;
+                                        amount: string;
+                                        count: number;
+                                    }[];
+                                };
+                            };
+                            summary: {
+                                key: components["schemas"]["StatementSummaryRow"];
+                                label: string;
+                                amount: string;
+                                net_effect: string;
+                            }[];
+                            net: {
+                                opening: string;
+                                closing: string;
+                                change: string;
+                            };
+                            info: {
+                                delivered_count: number;
+                                revenue: string;
+                                platform_collected: string;
+                                store_collected: string;
+                                by_method: {
+                                    method: string;
+                                    collected_by: string;
+                                    count: number;
+                                    amount: string;
+                                }[];
+                                discounts: string;
+                                delivery_fees: string;
+                                partially_refunded: string;
+                            };
+                            checks: {
+                                balanced: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "statement.export": {
+        parameters: {
+            query: {
+                /** @description Davr boshi, YYYY-MM-DD (do'kon vaqti). */
+                from: string;
+                /** @description Davr oxiri, YYYY-MM-DD (do'kon vaqti), shu kun ham kiradi. */
+                to: string;
+                /** @description Fayl turi. */
+                format: components["schemas"]["StatementFormat"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    /** @example attachment */
+                    "Content-Disposition": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description too_many_rows (data.reason), or a validation error (errors) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     "ownerFinance.initiateTopup": {

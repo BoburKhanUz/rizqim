@@ -25,6 +25,8 @@ const KINDS = [
   'owner_reports',
   // Wave P step 6: the apps' own error reports
   'client_errors',
+  // T2: a store's period statement refused itself
+  'statement_unbalanced',
 ] as const;
 
 // Ogohlantirishlar: open ones first (critical before the rest), each with who took it; "Faol" is open + acknowledged together,

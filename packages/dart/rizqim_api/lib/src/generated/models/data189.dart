@@ -5,11 +5,9 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'period3.dart';
-import 'summary2.dart';
-import 'by_reason.dart';
-import 'by_actor.dart';
-import 'unpaid_expired.dart';
-import 'refunds.dart';
+import 'previous_period.dart';
+import 'branches4.dart';
+import 'totals3.dart';
 
 part 'data189.g.dart';
 
@@ -18,11 +16,10 @@ class Data189 {
   const Data189({
     required this.period,
     required this.branchId,
-    required this.summary,
-    required this.byReason,
-    required this.byActor,
-    required this.unpaidExpired,
-    required this.refunds,
+    required this.compare,
+    required this.previousPeriod,
+    required this.branches,
+    required this.totals,
   });
 
   factory Data189.fromJson(Map<String, Object?> json) =>
@@ -31,14 +28,11 @@ class Data189 {
   final Period3 period;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  final Summary2 summary;
-  @JsonKey(name: 'by_reason')
-  final List<ByReason> byReason;
-  @JsonKey(name: 'by_actor')
-  final List<ByActor> byActor;
-  @JsonKey(name: 'unpaid_expired')
-  final UnpaidExpired unpaidExpired;
-  final Refunds refunds;
+  final String? compare;
+  @JsonKey(name: 'previous_period')
+  final PreviousPeriod? previousPeriod;
+  final List<Branches4> branches;
+  final Totals3 totals;
 
   Map<String, Object?> toJson() => _$Data189ToJson(this);
 }

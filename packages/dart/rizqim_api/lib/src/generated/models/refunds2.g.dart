@@ -10,7 +10,7 @@ Refunds2 _$Refunds2FromJson(Map<String, dynamic> json) => Refunds2(
   count: (json['count'] as num).toInt(),
   amount: json['amount'] as String,
   byMethod: (json['by_method'] as List<dynamic>)
-      .map((e) => ByMethod2.fromJson(e as Map<String, dynamic>))
+      .map((e) => ByMethod3.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

@@ -11,7 +11,7 @@ PostV1PosBanquetsUuidStartResponse _$PostV1PosBanquetsUuidStartResponseFromJson(
 ) => PostV1PosBanquetsUuidStartResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data259.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data260.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1PosBanquetsUuidStartResponseToJson(

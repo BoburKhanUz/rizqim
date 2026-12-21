@@ -4,92 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period10.dart';
-import 'sales6.dart';
-import 'by_tender5.dart';
-import 'cards3.dart';
-import 'qr_providers3.dart';
-import 'by_channel5.dart';
-import 'by_waiter4.dart';
-import 'discounts4.dart';
-import 'continued3.dart';
-import 'voids4.dart';
-import 'batch_writeoffs4.dart';
-import 'refunds9.dart';
-import 'deposits3.dart';
-import 'credit6.dart';
-import 'tips13.dart';
-import 'vouchers4.dart';
-import 'banquets3.dart';
-import 'cash5.dart';
-import 'movements3.dart';
-import 'pending_receipts.dart';
+import 'next_due6.dart';
 
 part 'summary12.g.dart';
 
 @JsonSerializable()
 class Summary12 {
   const Summary12({
-    required this.shiftUuid,
-    required this.generatedAt,
-    required this.period,
-    required this.sales,
-    required this.byTender,
-    required this.cards,
-    required this.qrProviders,
-    required this.byChannel,
-    required this.byWaiter,
-    required this.discounts,
-    required this.voids,
-    required this.batchWriteoffs,
-    required this.refunds,
-    required this.deposits,
-    required this.credit,
-    required this.tips,
-    required this.vouchers,
-    required this.banquets,
-    required this.cash,
-    required this.movements,
-    this.continued,
-    this.openOrders,
-    this.pendingReceipts,
+    required this.total,
+    required this.paid,
+    required this.outstanding,
+    required this.overdue,
+    required this.overdueAmount,
+    required this.overdueCount,
+    required this.nextDue,
   });
 
   factory Summary12.fromJson(Map<String, Object?> json) =>
       _$Summary12FromJson(json);
 
-  @JsonKey(name: 'shift_uuid')
-  final String shiftUuid;
-  @JsonKey(name: 'generated_at')
-  final String generatedAt;
-  final Period10 period;
-  final Sales6 sales;
-  @JsonKey(name: 'by_tender')
-  final List<ByTender5> byTender;
-  final List<Cards3> cards;
-  @JsonKey(name: 'qr_providers')
-  final List<QrProviders3> qrProviders;
-  @JsonKey(name: 'by_channel')
-  final List<ByChannel5> byChannel;
-  @JsonKey(name: 'by_waiter')
-  final List<ByWaiter4> byWaiter;
-  final Discounts4 discounts;
-  final Continued3? continued;
-  final Voids4 voids;
-  @JsonKey(name: 'batch_writeoffs')
-  final BatchWriteoffs4 batchWriteoffs;
-  final Refunds9 refunds;
-  final Deposits3 deposits;
-  final Credit6 credit;
-  final Tips13 tips;
-  final Vouchers4 vouchers;
-  final Banquets3 banquets;
-  final Cash5 cash;
-  final List<Movements3> movements;
-  @JsonKey(name: 'open_orders')
-  final List<String>? openOrders;
-  @JsonKey(name: 'pending_receipts')
-  final PendingReceipts? pendingReceipts;
+  final String total;
+  final String paid;
+  final String outstanding;
+  final bool overdue;
+  @JsonKey(name: 'overdue_amount')
+  final String overdueAmount;
+  @JsonKey(name: 'overdue_count')
+  final int overdueCount;
+  @JsonKey(name: 'next_due')
+  final NextDue6? nextDue;
 
   Map<String, Object?> toJson() => _$Summary12ToJson(this);
 }

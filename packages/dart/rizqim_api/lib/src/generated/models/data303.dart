@@ -4,19 +4,41 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'members2.dart';
-
 part 'data303.g.dart';
 
 @JsonSerializable()
 class Data303 {
-  const Data303({required this.created, required this.members});
+  const Data303({
+    required this.uuid,
+    required this.name,
+    required this.phone,
+    required this.code,
+    required this.dailyLimit,
+    required this.mealsPerDay,
+    required this.isActive,
+    required this.note,
+    required this.createdAt,
+    required this.updatedAt,
+  });
 
   factory Data303.fromJson(Map<String, Object?> json) =>
       _$Data303FromJson(json);
 
-  final int created;
-  final List<Members2> members;
+  final String uuid;
+  final String name;
+  final String? phone;
+  final String code;
+  @JsonKey(name: 'daily_limit')
+  final String? dailyLimit;
+  @JsonKey(name: 'meals_per_day')
+  final int? mealsPerDay;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  final String? note;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data303ToJson(this);
 }

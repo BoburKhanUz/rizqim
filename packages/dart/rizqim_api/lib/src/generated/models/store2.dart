@@ -8,12 +8,21 @@ part 'store2.g.dart';
 
 @JsonSerializable()
 class Store2 {
-  const Store2({required this.id, required this.name});
+  const Store2({
+    required this.id,
+    required this.name,
+    required this.legalName,
+    required this.taxNumber,
+  });
 
   factory Store2.fromJson(Map<String, Object?> json) => _$Store2FromJson(json);
 
   final int id;
   final String name;
+  @JsonKey(name: 'legal_name')
+  final String? legalName;
+  @JsonKey(name: 'tax_number')
+  final String? taxNumber;
 
   Map<String, Object?> toJson() => _$Store2ToJson(this);
 }

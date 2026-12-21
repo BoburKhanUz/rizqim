@@ -11,7 +11,7 @@ GetV1OwnerIngredientsResponse _$GetV1OwnerIngredientsResponseFromJson(
 ) => GetV1OwnerIngredientsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data110.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data111.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerIngredientsResponseToJson(

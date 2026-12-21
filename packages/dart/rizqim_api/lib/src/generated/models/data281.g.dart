@@ -7,9 +7,9 @@ part of 'data281.dart';
 // **************************************************************************
 
 Data281 _$Data281FromJson(Map<String, dynamic> json) => Data281(
-  booking: Booking3.fromJson(json['booking'] as Map<String, dynamic>),
-  payment: Payment2.fromJson(json['payment'] as Map<String, dynamic>),
-  fiscal: Fiscal30.fromJson(json['fiscal'] as Map<String, dynamic>),
+  booking: Booking2.fromJson(json['booking'] as Map<String, dynamic>),
+  payment: Payment.fromJson(json['payment'] as Map<String, dynamic>),
+  fiscal: Fiscal29.fromJson(json['fiscal'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data281ToJson(Data281 instance) => <String, dynamic>{

@@ -4,35 +4,39 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'next_due.dart';
-
 part 'summary6.g.dart';
 
 @JsonSerializable()
 class Summary6 {
   const Summary6({
     required this.total,
-    required this.paid,
-    required this.outstanding,
-    required this.overdue,
-    required this.overdueAmount,
-    required this.overdueCount,
-    required this.nextDue,
+    required this.waiting,
+    required this.seated,
+    required this.canceled,
+    required this.noShow,
+    required this.partySizeTotal,
+    required this.avgQuotedWaitMinutes,
+    required this.avgSeatedWaitMinutes,
+    required this.longestWaitingMinutes,
   });
 
   factory Summary6.fromJson(Map<String, Object?> json) =>
       _$Summary6FromJson(json);
 
-  final String total;
-  final String paid;
-  final String outstanding;
-  final bool overdue;
-  @JsonKey(name: 'overdue_amount')
-  final String overdueAmount;
-  @JsonKey(name: 'overdue_count')
-  final int overdueCount;
-  @JsonKey(name: 'next_due')
-  final NextDue? nextDue;
+  final int total;
+  final int waiting;
+  final int seated;
+  final int canceled;
+  @JsonKey(name: 'no_show')
+  final int noShow;
+  @JsonKey(name: 'party_size_total')
+  final int partySizeTotal;
+  @JsonKey(name: 'avg_quoted_wait_minutes')
+  final int? avgQuotedWaitMinutes;
+  @JsonKey(name: 'avg_seated_wait_minutes')
+  final int? avgSeatedWaitMinutes;
+  @JsonKey(name: 'longest_waiting_minutes')
+  final int? longestWaitingMinutes;
 
   Map<String, Object?> toJson() => _$Summary6ToJson(this);
 }

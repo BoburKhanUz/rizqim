@@ -502,7 +502,15 @@ trait TenancyWorld
         $w['closed_statement'] = $latest(\App\Models\StaffPayStatement::class);
         $this->own($o, 'POST', "/owner/staff-pay/statements/{$w['closed_statement']->uuid}/close");
         $w['closed_line'] = \App\Models\StaffPayStatementLine::where('statement_id', $w['closed_statement']->id)->orderBy('id')->firstOrFail();
-        DB::table('stores')->where('id', $w['store']->id)->update(['wallet_balance' => $this->n('500000')]);
+        // T2: with its ledger row, as every writer does: a balance with no row behind it does not prove itself and the
+        // period statement (GET /owner/finance/statement) would refuse the store
+        $walletBefore = (string) DB::table('stores')->where('id', $w['store']->id)->value('wallet_balance');
+        $walletAfter = bcadd($this->n('500000'), '0', 2);
+        DB::table('store_wallet_transactions')->insert([
+            'store_id' => $w['store']->id, 'type' => 'adjustment', 'amount' => bcsub($walletAfter, $walletBefore, 2),
+            'balance_before' => $walletBefore, 'balance_after' => $walletAfter, 'notes' => $p . 'Hamyon', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('stores')->where('id', $w['store']->id)->update(['wallet_balance' => $walletAfter]);
     }
 
     /**
@@ -519,6 +527,14 @@ trait TenancyWorld
         return [
             'banquet_cancellations' => $second,
             'banquet_settlements' => $second,
+            // T2: a debt ledger row as a writer books it — dated, starting at the store's debt and (a platform referral
+            // bonus) leaving it there. A filler row with no date and balances of its own does not prove itself, and the
+            // period statement (GET /owner/finance/statement) would refuse the store (pre_ledger_balance, chronology)
+            'store_transactions' => function (array $w, string $p) {
+                $debt = (string) DB::table('stores')->where('id', $w['store']->id)->value('debt_balance');
+
+                return ['type' => 'referral_bonus', 'balance_before' => $debt, 'balance_after' => $debt, 'created_at' => now(), 'updated_at' => now()];
+            },
         ];
     }
 

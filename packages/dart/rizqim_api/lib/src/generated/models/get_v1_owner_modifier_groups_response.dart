@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data126.dart';
+import 'data127.dart';
 
 part 'get_v1_owner_modifier_groups_response.g.dart';
 
@@ -22,7 +22,7 @@ class GetV1OwnerModifierGroupsResponse {
 
   final bool success;
   final String message;
-  final List<Data126> data;
+  final List<Data127> data;
 
   Map<String, Object?> toJson() =>
       _$GetV1OwnerModifierGroupsResponseToJson(this);
