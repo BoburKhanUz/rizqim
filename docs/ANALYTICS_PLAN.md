@@ -457,6 +457,12 @@ varianti, CSV/XLSX, chop etish sahifasi, `statement_unbalanced` ogohlantirishi, 
 Moliya → "Davr akti", boshqaruv markazida restoran kartasida. Backend va ekranlar uchun to'rtta mustaqil tekshiruv topilmalari
 tuzatilgan. Ekranni yoqishdan oldin production'da `php artisan finance:statement-check` ishga tushiriladi.
 
+**T3 bajarildi (21.12.2026, PR #75):** 4, 5 va 21-qadamlar — kampaniyalar va ro'yxatdan o'tish manbasi (admin va restoran
+egasi havolalari, QR, `data.start`, Mini App `startapp`), sayt tashriflari (cookie'siz kunlik hisob, IP saqlanmaydi),
+restoran mavjudligi jurnali (`store_availability_events`, `stores:availability-reconcile`). Hamkor panelida "Marketing"
+sahifasi, boshqaruv markazida "Kampaniyalar". Hammasi `ANALYTICS_ENABLED=0` ostida o'chiq. Deploydan keyin bir marta
+`php artisan stores:availability-reconcile` ishga tushiriladi.
+
 ---
 
 ## 8. Ataylab qilinmaydiganlar
