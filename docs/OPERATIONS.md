@@ -1844,6 +1844,12 @@ T3 (4-qadam): shu bilan birga hisobning **atributsiyasi** ham o'chadi — `user_
 restoran havolasi yoki do'st orqali kelgani), shu Telegram id uchun botda saqlangan `pending_attributions` qatori va
 keshdagi kirish belgisi (`analytics:launch:<id>`). Javobdagi va kartadagi son shu qatorlarni ham o'z ichiga oladi.
 `users.referred_by` (do'st taklifi bonusi qoidasi) statistika emas va o'zgarmaydi.
+T4 (13-qadam): atributsiyaning tungi jamlanmadagi **nusxasi** ham shu zahoti tozalanadi — `platform_customer_stats`
+qatorida `campaign_id` va `attributed_store_id` → `NULL`, `acquisition` → 0 (organik); javobdagi va kartadagi son bu
+qatorni ham sanaydi (nusxa bo'lsa). Shu qatordagi buyurtma jamlari (soni, summasi) va `store_customer_stats` qatorlari
+**qoladi**: ular buyurtmalarning yig'indisi, buyurtmalar bilan bir asosda saqlanadi (o'chirilsa ham shu kecha
+buyurtmalardan qayta tuziladi; 39-bo'lim). Keyingi tungi hisob bu odamni organik deb yozadi; kogorta jadvalidagi
+kampaniya segmenti joriy va o'tgan oy uchun shu kecha, eski oylar uchun yakshanbadagi to'liq hisobda yangilanadi.
 Buyurtmalar, to'lovlar, cheklar, keshbek, harakatlar jurnali va shaxssiz kunlik raqamlar (keyingi qadamlardagi
 `analytics_funnel_daily` kabi) o'zgarmaydi — ular boshqa asos bilan saqlanadi (siyosat 6-bo'lim). O'chirish statistika
 yig'ishni to'xtatmaydi: mijoz Mini App'dan foydalanishda davom etsa, yangi yozuvlar yana paydo bo'ladi (to'liq to'xtatish
@@ -2150,3 +2156,347 @@ cron kerak emas). Maxfiylik so'rovida ikkalasi ham o'chadi (32-bo'lim). Kampaniy
 to'xtatilganda yoki qayta yoqilganda (uning hamma kampaniyalari uchun) shu kesh o'zgarish saqlangach darhol
 tozalanadi. Faol bo'lmagan restoranning havolasi va kampaniyalari hech narsa sanamaydi. Baza xatosi logga faqat
 SQLSTATE kodi bilan tushadi (`Attribution storage failed (SQLSTATE ...)`): so'rov matni va undagi Telegram id yozilmaydi.
+
+## 39. Mijozlar va kogorta jamlanmalari (T4, 13-qadam; agent B1)
+
+Restoran va RIZQIM uchun "yangi / qaytgan mijoz", kogorta va LTV hisobotlari buyurtmalarni so'rov paytida sanamaydi:
+tunda `reports` navbatida to'rtta jadval yangilanadi (`App\Domain\Analytics\Customers`).
+
+| Jadval | Nima | RLS |
+|---|---|---|
+| `store_customer_stats` | restoran × mijoz: birinchi / ikkinchi / oxirgi yetkazilgan buyurtma, soni, tushumi, bekor qilinganlar | ha (`tenant`) |
+| `store_cohort_stats` | restoran × birinchi buyurtma oyi × oy farqi: mijozlar, buyurtmalar, tushum (oy — restoranning vaqt zonasida) | ha |
+| `platform_customer_stats` | mijoz: platformadagi jamlar, 30 kunlik GMV va komissiya (ledgerdan), atributsiya nusxasi | yo'q |
+| `platform_cohort_stats` | oy × oy farqi × segment (`all`, `organic`, `referral`, `campaign:<id>`, `store_link`): mijozlar, buyurtmalar, GMV, komissiya (oy — Asia/Tashkent) | yo'q |
+
+**Kim mijoz.** Faqat mijoz o'zi bergan buyurtma sanaladi: `orders.channel` = `telegram` yoki `mobile`. Kassa
+buyurtmasida (`pos_hall`, `pos_takeaway`) `orders.user_id` — buyurtmani ochgan kassir yoki ofitsiant, agregator
+buyurtmasida mijoz noma'lum: ular hisobotda "Anonim (kassa)" qatoriga tushadi va jadvallarga yozilmaydi. Buyurtma hozir
+`delivered` bo'lsa sanaladi (qaytarilgan birinchi buyurtma birinchi emas), sana — `created_at`.
+
+**Kalit.** `ANALYTICS_CUSTOMERS_ENABLED` (berilmasa `ANALYTICS_ENABLED` ga ergashadi; standart o'chiq — maxfiylik
+siyosati 1.1 tasdiqlanguncha). O'chiq bo'lsa buyruqlar va ishlar birinchi qatorda qaytadi: bazaga bitta ham so'rov
+yo'q, navbatga hech narsa tushmaydi. O'chiq turgan vaqtda hech narsa yo'qolmaydi — yoqilgan kuni hammasi mavjud
+buyurtmalardan tuziladi (pastda).
+
+**Jadval (Asia/Tashkent).**
+
+| Vaqt | Buyruq | Nima qiladi |
+|---|---|---|
+| dushanba–shanba 01:13 | `analytics:customers-refresh` | oxirgi 35 kunda (yoki o'tgan oy boshidan) buyurtmasi bor restoranlar; shu davrda buyurtma bergan mijozlar **hamma** buyurtmalaridan qayta tuziladi; kogortaning joriy va o'tgan oy kataklari (mijozning kogortasi ko'chgan bo'lsa — restoranning hamma kataklari) |
+| yakshanba 02:17 | `analytics:customers-refresh --full` | hamma restoran, hamma qator (eski buyurtmaning kech qaytarilishi, buyurtmasi qolmagan qatorlar) |
+| dushanba–shanba 01:43 | `analytics:platform-customers-refresh` | shu oynadagi mijozlar va oxirgi 7 kunda atributsiyasi yozilganlar (5 000 tadan), keyin kogortaning joriy va o'tgan oyi (kogortasi ko'chgan mijoz bo'lsa — o'sha oydan boshlab hamma oylar) |
+| yakshanba 02:47 | `analytics:platform-customers-refresh --full` | hamma foydalanuvchi (id oralig'i bo'yicha), foydalanuvchisi yo'q qatorlar tozalanadi, kogortaning hamma oylari |
+
+Yakshanba kuni tungi (qisman) hisob rejalashtirilmagan: to'liq hisob uning ishini ham qiladi.
+
+Buyruqlar faqat navbatga ish qo'yadi va qaytadi; `withoutOverlapping` faqat buyruqning o'zini qo'riqlaydi, ishlarni
+emas — ishlarning yonma-yon ishlashi (cho'zilgan shanba tuni + yakshanba hisobi, backfill) advisory lock bilan xavfsiz.
+
+- `RefreshCustomerStatsJob` — tunda 50 tadan, `--full` da 10 tadan restoran. Ish 90 soniya ishlagach boshlanmagan
+  restoranlarni yangi ish qilib navbatga qaytaradi (logda `time budget spent`), shuning uchun 140 soniyalik chegarada
+  restoranlar tushib qolmaydi. Bitta restoranning o'zi 140 soniyadan oshsa ish `failed_jobs` ga tushadi va logda
+  `these stores were not finished` — tugallanmagan do'kon id'lari; ularni `analytics:customers-backfill --store=<id>`
+  bilan (vaqt chegarasisiz) tuzing.
+- `RefreshPlatformCustomerStatsJob` — zanjir: har ish keyingisini o'zi qo'yadi, avval mijozlar, keyin har oy alohida
+  ish. Har qadam 3 marta uriniladi (30 va 120 soniyadan keyin; qadamlar idempotent). Zanjir oxiriga yetsa logda
+  `Platform customer rollup finished` (info) chiqadi — **ertalab shu qator yo'q bo'lsa, zanjir uzilgan**: ogohlantirishni
+  shunga qo'ying. Uzilgan joy: `Platform customer rollup stopped: a step failed`.
+- Loglarda xato matni yozilmaydi (unda mijoz id'si bo'lishi mumkin) — faqat xato sinfi va SQLSTATE; to'liq matn
+  `failed_jobs.exception` da.
+
+`queue-reports` ishchisi ishlayotgan bo'lishi kerak. Har yozish bitta tranzaksiyada, `pg_advisory_xact_lock` ostida
+(`store_customer_stats:<do'kon>` yoki `platform_customer_stats`): o'chirish + `INSERT ... SELECT`; ikki marta ishga
+tushsa natija bir xil, tungi ish, qo'lda backfill va maxfiylik so'rovi bir-birini kutadi. Yozuvchi — ilova roli
+(navbat, konsol); RLS ostidagi ikki jadvalni restoran so'rovi faqat o'z qatorlari bilan ko'radi. Komissiya har
+buyurtma uchun ledgerlarning `(order_id, type)` indeksidan o'qiladi (ledgerlar to'liq o'qilmaydi): 5 000 mijozlik
+to'plam ~0,3–0,5 s, bir oyning kataklari ~0,5 s (1,5 mln buyurtmali sinov bazasida).
+
+**Birinchi yoqish (bir marta, shu tartibda).** `.env` da `ANALYTICS_CUSTOMERS_ENABLED=1` (yoki `ANALYTICS_ENABLED=1`),
+konteynerni qayta ishga tushiring, so'ng:
+
+```
+docker compose exec -u www-data backend php artisan analytics:customers-backfill --dry-run
+docker compose exec -u www-data backend php artisan analytics:customers-backfill
+docker compose exec -u www-data backend php artisan analytics:platform-customers-backfill --dry-run
+docker compose exec -u www-data backend php artisan analytics:platform-customers-backfill
+```
+
+Tartib: mijozlar → platforma mijozlari → kampaniyalar → keshbek (keyingi ikkitasi o'z bo'limlarida). Backfill yakshanba
+hisobining o'zi, faqat shu jarayonda: faqat DML, har restoran / har 5 000 foydalanuvchi / har oy alohida tranzaksiya,
+savdoni to'xtatmaydi. `--dry-run` nechta qator yozilishini chiqaradi va hech narsa yozmaydi. To'xtab qolsa qayta
+ishga tushiring: `--after=<oxirgi chiqqan do'kon id>` (birinchisi) yoki `--after=<oxirgi chiqqan foydalanuvchi id>`
+(ikkinchisi); bitta restoran uchun `--store=<id>`. Qayta ishga tushirish xavfsiz.
+
+**Nosozlik.**
+- Hisobotda "statistika hali yoqilmagan" — kalit o'chiq.
+- Raqamlar kechagi — `computed_at` ga qarang; `failed_jobs` da `RefreshCustomerStatsJob` (xabarida qaysi do'kon(lar)
+  yiqilgani yozilgan; qolganlari yozilgan bo'ladi) yoki `RefreshPlatformCustomerStatsJob` bormi tekshiring. Sababni
+  tuzatib `php artisan queue:retry <id>` (platforma zanjiri shu qadamdan davom etadi) yoki tegishli backfill'ni
+  ishga tushiring.
+- Tungi hisob ko'rmaydigan o'zgarishlar (yakshanbadagi to'liq hisob ko'radi; kutmaslik uchun
+  `analytics:customers-backfill --store=<id>` va `analytics:platform-customers-backfill`):
+  - oynada (35 kun / o'tgan oy boshi) buyurtmasi **yo'q** mijozning eski buyurtmasi qaytarilgan, kech yetkazilgan yoki
+    o'chirilgan;
+  - oynadagi mijozning eski, lekin **birinchi bo'lmagan** buyurtmasi o'zgargan: mijoz qatori to'g'ri, o'sha eski oyning
+    kogorta katagi yakshanbada yangilanadi;
+  - atributsiya birinchi buyurtmadan keyin kelgan yoki maxfiylik so'rovi bilan o'chirilgan: mijoz qatori darhol,
+    joriy va o'tgan oy kataklari shu tunda, **eski oylarning `campaign:<id>` / segment kataklari yakshanbada** ko'chadi;
+  - 7 kundan eski atributsiya qatori (hisob bir hafta ishlamagan bo'lsa).
+- Oynadagi mijozning **eski birinchi buyurtmasi** qaytarilsa (yoki eski buyurtmasi kech yetkazilsa, akkauntlar
+  birlashtirilsa) kogortasi ko'chadi — buni tungi hisob o'zi sezadi: restoranning hamma kataklarini, platformada esa
+  o'sha oydan boshlab hamma oylarni qayta yozadi (o'sha tunda bir necha qo'shimcha "oy" ishi — normal holat).
+- Komissiya ustunlari ledgerdan (`App\Domain\Analytics\Customers\OrderCommission`, `CommissionStats` qoidalari):
+  hisobot uchun kesh, pul hisobiga kirmaydi; farq ko'rinsa manba — ledger, jamlanmani qayta tuzing.
+  - **Bitta buyurtma** bo'yicha komissiya `CommissionStats` niki bilan aynan bir xil. **Oy jami** esa ta'rifga ko'ra
+    farq qiladi (xato emas): jamlanma pulni buyurtmaning `created_at` oyiga va faqat yetkazilgan `telegram` / `mobile`
+    buyurtmalarga yozadi; billing (`CommissionStats::inMonth`) — ledger qatorining `created_at` oyiga va hamma
+    kanallarga (31-kuni berilib 1-kuni hisoblangan buyurtma, keyingi oyda yozilgan qaytarish, kassa buyurtmalari).
+    Hisob-kitob va aktlar uchun faqat billing raqami ishlatiladi.
+  - **GMV / tushum / LTV — yalpi**: hozir `delivered` bo'lgan buyurtmalarning `total_price` yig'indisi; qisman
+    qaytarish ayirilmaydi (to'liq qaytarilgan buyurtma hisobdan chiqadi). **Komissiya — sof** (qaytarilgan ulushi
+    ayirilgan). Shuning uchun qisman qaytarilgan buyurtmalarda komissiya / GMV nisbati stavkadan past chiqadi.
+
+**Maxfiylik.** Jadvallarda shaxsiy ma'lumotdan faqat `user_id` bor (ism, telefon, manzil yo'q). Statistikani o'chirish
+so'rovi (32-bo'lim) atributsiya qatorini o'chirish va `platform_customer_stats` dagi nusxasini tozalashni **bitta
+tranzaksiyada, jamlanmaning advisory lock'i ostida** bajaradi (ishlayotgan to'plam tugashini bir-ikki soniya kutadi;
+aks holda to'plam nusxani qayta yozib qo'yishi mumkin edi). Shu paytdan mijoz qatori va unga tayanadigan hisobotlar
+uni kampaniya / havola ostida sanamaydi. Kogorta kataklari (`platform_cohort_stats` — shaxssiz sonlar): joriy va
+o'tgan oy shu tunda, **eski oylarning kampaniya kataklari yakshanbadagi to'liq hisobda** yangilanadi; shu kunning
+o'zida kerak bo'lsa `analytics:platform-customers-backfill`. Buyurtma jamlari buyurtmalar bilan birga saqlanadi
+(`AnalyticsErasure::COVERED` / `::KEPT`).
+
+## 40. Mini App voronkasi jamlanmasi (T4, 16-qadam; agent B4)
+
+**Nima.** `analytics_events` dan ikki jamlanma: `analytics_funnel_daily` (platforma qatorlari `store_id` 0 — kun; restoran
+qatorlari — faqat **tugagan ISO hafta**, kun qatori yozilmaydi: uni hech kim o'qimaydi) va `analytics_product_daily`
+(taom × kun). Faqat sonlar, shaxsiy ma'lumot yo'q; ikkalasi `tenant` siyosati ostida (24-bo'lim). O'qiydi:
+`GET /admin/metrics/mini-app-funnel`, `GET /owner/reports/funnel`, `/menu-conversion`. So'rov hech qachon xom hodisani
+o'qimaydi va ish boshlamaydi.
+
+**Kalit.** `ANALYTICS_ENABLED` (hodisalar yig'ilishi bilan bitta). O'chiq: buyruq navbatga hech narsa qo'ymaydi, ish birinchi
+qatorda qaytadi (so'rovsiz), endpointlar `collecting: false`. O'chiq paytdagi kunlar keyin tiklanmaydi (hodisa
+saqlanmagan) — **backfill yo'q**.
+
+**Jadval** (`reports` navbati, `App\Jobs\AggregateFunnelJob`, Asia/Tashkent):
+
+| Qachon | Buyruq | Nima |
+|---|---|---|
+| har soat :07, :22, :37, :52 | `analytics:funnel-aggregate` | bugungi kun: platforma qatorlari va taom qatorlari |
+| har kuni 00:37 | `analytics:funnel-aggregate --night` | D-1 va D-2 qayta (kundan keyin tasdiqlangan, yetkazilgan, bekor bo'lgan buyurtmalar); **dushanba va seshanba tunida** — hozirgina tugagan ISO haftaning restoran qatorlari (alohida ishda). Chorshanbadan yakshanbagacha hafta ishi yo'q: davom etayotgan hafta hisoblanmaydi |
+
+Har ishga tushish bitta tranzaksiya: `pg_advisory_xact_lock`, shu kun (hafta) qatorlari o'chiriladi va `INSERT ... SELECT`
+bilan qayta yoziladi — takrorlash xavfsiz, ikki ish bir kunni ketma-ket bajaradi. Ish **yagona** (`ShouldBeUnique`, kalit
+`sana:day` / `dushanba:week`): bir kun (hafta) uchun navbatda yoki ishda bittadan ortiq turmaydi; qulf ish tugaganda
+qaytariladi, o'lgan worker'dan keyin ko'pi bilan 10 daqiqa ushlab turadi. Kun — do'konning o'z vaqt zonasidagi kuni
+(platforma qatori — Toshkent kuni). Kun o'tishi hodisalar bo'lagini ikki marta o'qiydi (platforma qatorlari — hamma
+hodisa; taom qatorlari — faqat taom hodisalari), hafta o'tishi — vaqt zonasiga bir marta. Vaqtinchalik jadval
+ishlatilmaydi (ilova roli DDL qilmaydi). O'lchov (sinov bazasi, kuniga 942 ming hodisa, 150 ming sessiya, 500 do'kon, issiq kesh): kun o'tishi ≈ 1,8 s
+(platforma ≈ 1,3 s + taomlar ≈ 0,5 s; restoran kun qatori bilan uch o'qish ≈ 2,9 s edi), hafta o'tishi ≈ 9 s (haftada ikki
+marta); ish vaqti chegarasi 120 s. Vaqtinchalik jadval bilan variant o'lchangan: ≈ 1,6–1,9 s — foyda bermaydi.
+
+**Qadamlar.** Jamlanuvchi: keyingi qadamni qilgan sessiya oldingilarini ham qilgan deb sanaladi (kechagi savat, yarim
+tundan o'tgan sessiya, `store_view` yubormaydigan eski klient) — hech bir qadam oldingisidan katta emas. `confirmed`:
+onlayn to'lovda — to'langan; boshqa usulda — restoran qabul qilgan; yetkazilgan buyurtma har doim tasdiqlangan.
+`orders_without_session` — hodisasi kelmagan Mini App **va mobil ilova** mijoz buyurtmalari (kanal `telegram` / `mobile`);
+hodisasi umuman saqlanmaydigan hisoblar (xodim, do'konga biriktirilgan, platforma, bloklangan —
+`EventIngestor::excluded` qoidasi) buyurtmalari bu songa kirmaydi.
+
+**Restoranga nima ko'rinadi.** Faqat butun, **tugagan** haftalar, va faqat haftada kamida `analytics.min_group` (5) xil
+mijoz kirgan bo'lsa; qolgan haftalar yashiriladi (yaxlitlanmaydi). 5 — kod ichida, env emas: o'zgartirish maxfiylik qarori.
+- Hafta ikki shart bilan ko'rinadi: do'kon zonasida tugagan (`week_start` + 7 kun ≤ bugun) **va** qatorining
+  `computed_at` i hafta tugagan lahzadan keyin. Davom etayotgan hafta hech qachon ko'rinmaydi (jadvalda qatori bo'lsa
+  ham) — aks holda seshanba va chorshanba javoblarini ayirib bitta kunni (bir-ikki mijozni) topish mumkin edi. Ish ham
+  davom etayotgan hafta uchun qator yozmaydi (`skipped: not_ended`).
+- Dushanba 00:00–00:37 oralig'ida o'tgan hafta hali "kam tashrif" ko'rinadi; 00:37 dagi ishdan keyin chiqadi.
+- **Yakuniy hafta o'zgarmaydi.** Hafta (kun) tugaganidan keyin hisoblangan va tugaganiga 2 kun (`FINAL_AFTER_DAYS`)
+  o'tgan bo'lsa — yakuniy: ish uni qayta yozmaydi (`skipped: final`, log: "Mini App funnel count skipped"). Demak
+  dushanba va seshanba tunidagi ikki hisobdan keyin restoran ko'rgan son o'zgarmaydi; mijoz statistikasini o'chirtirsa
+  (32-bo'lim) hodisalari o'chadi, lekin yakuniy hafta va kunlar **o'sha-o'sha qoladi** — "o'tgan hafta bitta sessiya
+  kamaydi" deb o'chirilgan odamning harakatini bilib bo'lmaydi. Jamlanma — son, shaxs emas (siyosat 6-bo'lim).
+  O'chirish haftaning dastlabki ikki tuni ichida bo'lsa, keyingi hisob o'sha hodisalarsiz yoziladi.
+- Bir mijoz restoranning hafta qatoridagi har songa ko'pi bilan 3 sessiya qo'shadi (`SESSIONS_PER_USER`): bitta hisob
+  ilovani ellik marta ochib voronkani shishira olmaydi. `users` (xil mijozlar) o'zgarmaydi.
+- Menyu konversiyasida ko'rsatilgan haftalarda 2 tadan kam sessiya ko'rgan taom chiqmaydi.
+- **Ma'lum chegara (K-qoidani aylanib o'tish).** 5 — *hisoblar* soni, odamlar emas: restoran egasi 4 ta soxta Telegram
+  hisobi bilan o'z restoraniga kirsa, haftada bitta haqiqiy mijoz bo'lsa ham hafta ko'rinadi va o'sha mijozning sonlari
+  soxtalarniki bilan aralash chiqadi (o'zinikini ayirib tashlashi mumkin). Sessiya chegarasi (3) va kunlik 50 sessiya
+  limiti buni qimmatlashtiradi, lekin yopmaydi; hisobni telefon raqami bilan tasdiqlash yoki eng kichik guruhni oshirish —
+  alohida maxfiylik qarori. Xodim va do'konga biriktirilgan hisoblar hodisalari saqlanmaydi, ular 5 ga kirmaydi.
+
+**Toshkentdan boshqa vaqt zonasidagi do'konlar.** Jadval Toshkent vaqti bilan ishlaydi; hafta har zonada o'z
+dushanbasi 00:00 da tugaydi. Sharqdagi zona (masalan Asia/Tokyo) haftasi dushanba 00:37 (Toshkent) dagi ishda
+hisoblanadi. G'arbdagi zona (masalan Europe/Moscow) haftasi o'sha paytda hali tugamagan bo'ladi: ish uni o'tkazib
+yuboradi va **seshanba** tunidagi ishda hisoblaydi — bunday do'kon o'tgan haftani bir kun kech ko'radi va unga faqat bitta
+hisob tegadi (dushanba kechqurun yetkazilgan buyurtma `delivered` ga kirmay qolishi mumkin). Taom qatorlari do'konning o'z
+kuni bo'yicha; kunning yakuniyligi Toshkent kuni oxiridan sanaladi. Hozir hamma do'kon Asia/Tashkent.
+
+**Qo'lda.** Bir kunni qayta hisoblash: `php artisan analytics:funnel-aggregate --date=2026-12-20` (tugagan hafta qatori
+bilan: `--night` qo'shing).
+- Xom hodisalar 3 oy saqlanadi (`ANALYTICS_EVENTS_MONTHS`, joriy oy bilan). Undan eski kun **rad etiladi**: buyruq xato
+  bilan chiqadi (`--date is older than the events kept`), ish esa hech narsa yozmaydi (`skipped: retention`) — aks holda
+  haqiqiy sonlar ustiga nol yozilardi.
+- Yakuniy kun yoki hafta qayta yozilmaydi (`skipped: final`). Xato tuzatish uchun chindan qayta hisoblash kerak bo'lsa:
+  avval o'sha qatorlarni egasi roli bilan o'chiring, keyin buyruqni ishga tushiring —
+  `DELETE FROM analytics_funnel_daily WHERE grain = 2 AND date = '<dushanba>'` (hafta) yoki
+  `DELETE FROM analytics_funnel_daily WHERE grain = 1 AND date = '<kun>'` (kun; taom qatorlari o'zi qayta yoziladi).
+  Esda tuting: qayta hisob shu paytgacha o'chirilgan mijozlar hodisalarisiz chiqadi.
+
+**Nosozlik.**
+- "Voronka" bo'sh, `collecting: true` — `failed_jobs` da `AggregateFunnelJob` bormi; `reports` navbati ishlayaptimi
+  (`computed_at` ga qarang). Tuzatgach keyingi rejadagi ishga tushish o'zi yetib oladi (bugun, D-1, D-2). Navbat dushanba
+  va seshanba tunlarida ham turgan bo'lsa, o'tgan hafta hisoblanmay qolgan: `--date=<o'sha haftaning kuni> --night`.
+- Restoranda hamma hafta "kam tashrif" — haftasiga 5 mijozdan kam kirgan; buyurtmaga asoslangan hisobotlar ishlayveradi.
+- Restoran "joriy hafta ko'rinmayapti" desa — shunday bo'lishi kerak: hafta tugagach, dushanba 00:37 dan keyin chiqadi.
+- Statistikani o'chirish so'rovi (32-bo'lim): jamlanmalar son, ularga tegilmaydi; bugun, D-1, D-2 va hali yakuniy
+  bo'lmagan hafta keyingi ishga tushishda o'chirilgan hodisalarsiz qayta hisoblanadi, yakuniylari o'zgarmaydi.
+
+## 41. Keshbek kunlik surati (T4, 18-qadam; agent B6)
+
+**Nima.** `keshbek_daily_snapshots` — Toshkent kuniga bitta qator: kun oxiridagi keshbek jami (`SUM(users.balance)`,
+qarzlar bilan), balansi bor mijozlar soni va kun harakatlari (berilgan, qaytarib olingan, eski bonuslar, ishlatilgan,
+qaytgan). Moliya → Oylik hisobot → "Keshbek" dagi kunlik grafik (`GET /admin/finance/reports/keshbek/daily`) shundan
+o'qiydi. Shaxsiy ma'lumot yo'q, RLS ostida emas. Kalit yo'q: `ANALYTICS_*` o'chiq bo'lsa ham ishlaydi (pul hisoboti).
+
+**Jadval.** Har kuni 00:07 va yana 06:07 (Asia/Tashkent) — `App\Jobs\SnapshotKeshbekJob`, `reports` navbati (vaqt
+chegarasi 120 s; **3 urinish**, oralig'i 1 va 5 daqiqa). 06:07 dagi ish — o'sha ishning o'zi: tun yaxshi o'tgan bo'lsa
+kechagi qatorni topadi va faqat harakatlarni qayta o'qiydi (odatda hech narsa yozmaydi); tungi uch urinish ham yiqilgan
+bo'lsa — kechani o'sha ertalab o'lchaydi (ertasiga `backfilled` bo'lib qolmaydi). Har ishga tushish:
+
+1. kechagi kun qatori hali yo'q bo'lsa — **o'lchaydi**: jonli balanslar yig'indisi − kun tugaganidan keyingi
+   harakatlar (bitta `REPEATABLE READ READ ONLY` surat). O'lchangan qator keyin qayta yozilmaydi;
+2. orada qolib ketgan kunlarni (ish o'tkazib yuborgan tun) keyingi kundan orqaga **hisoblab** to'ldiradi
+   (`backfilled = true`);
+3. saqlangan **hamma** kunlarning harakat ustunlarini ledgerdan qayta o'qiydi (bitta guruhlangan o'tish; o'zgarganini
+   yangilaydi) — shuning uchun oy kunlari yig'indisi oylik keshbek hisobotiga teng turadi.
+
+Yozish bitta tranzaksiyada, `pg_advisory_xact_lock` ostida, faqat shu jadvalga: takrorlash xavfsiz (ikkinchi ishga
+tushish hech narsa yozmaydi). Log: `Keshbek daily snapshots restated` — kechagidan boshqa qator ham yozilganda.
+
+- **Mijozlar soni (`holders`).** Kun tugaganidan **1 soat ichida** o'lchangan kundagina yoziladi (00:07 va uning
+  urinishlari). Kechroq o'lchangan kunda (06:07 dagi ish, qo'lda backfill) jami baribir aniq, lekin mijozlar soni
+  noma'lum: ustunda `-1` turadi (ustun `NOT NULL`), API `null` qaytaradi — hisoblab chiqilgan kunlardagi kabi (ularda
+  ustunda `0`). Bu sonni keyin tiklab bo'lmaydi.
+- **O'qish qulfdan oldin.** Ledger va balanslar qulf olinmasdan oldin, o'z suratida o'qiladi (faqat-o'qish surati qulf
+  kutib, keyin yoza olmaydi); saqlangan qatorlar esa qulf ostida o'qiladi. Ikki ish yonma-yon ishlasa, ikkinchisi
+  eskiroq suratdan yozishi mumkin — ko'pi bilan bir kunning harakat ustunlari (va undan hisoblab chiqilgan kunlarning
+  jamisi) bir ishga tushishga orqada qoladi. **O'zi tuzaladi**: keyingi ishga tushish hamma saqlangan kunni ledgerdan
+  qayta o'qiydi; o'lchangan jami hech qachon qayta yozilmaydi. Qo'lda hech narsa qilish shart emas.
+
+**Deploydan keyin bir marta** (tartib: 39-bo'limdagi mijozlar → platforma mijozlari → kampaniyalar → keshbek; keshbek
+boshqalariga bog'liq emas):
+
+```bash
+docker compose exec -u www-data backend php artisan analytics:keshbek-backfill --dry-run
+docker compose exec -u www-data backend php artisan analytics:keshbek-backfill
+```
+
+Birinchi keshbek harakati kunidan kechagacha qatorlar yoziladi (`--from=YYYY-MM-DD` — keyinroqdan boshlash; birinchi
+harakatdan oldinga o'tmaydi). Boshlanish kuni **platformaning birinchi kunidan** (birinchi foydalanuvchi yoki buyurtma
+yaratilgan kun: `min(orders.created_at, users.created_at)`) ham oldinga o'tmaydi: to'lov `payload` ida noto'g'ri
+(masalan 1900-yilgi) sana bo'lsa ham o'n minglab bo'sh kun yozilmaydi; bunday harakat hech bir kunga tushmaydi. O'tgan
+kunlar `backfilled`, kecha — o'lchangan (mijozlar soni — faqat backfill 00:00–01:00 orasida ishlatilsa). Faqat DML, bitta tranzaksiya; qayta
+ishga tushirish hech narsani o'zgartirmaydi. Backfill ishlatilmasa ham ish o'zi boshlaydi — faqat birinchi tundan.
+
+**Qanday o'qiladi.**
+- `unexplained` (kunlik farq) 0 bo'lmasa — o'sha kuni balans yozuvsiz o'zgargan (bazada qo'lda tahrir, yoki keshbek
+  to'lovi yozuvi yo'q eski keshbek buyurtmasi — u qaytarilganda yozuv paydo bo'ladi va keyingi tungi ishga tushish
+  o'sha o'tgan kunni tuzatadi). Oylik hisobotdagi `reconciliation.difference` bilan birga qarang.
+- Hisoblab chiqilgan (`backfilled`) kunlarda farq ko'rinmaydi: yozuvsiz o'zgarish o'lchangan kundan keyingi birinchi
+  hisoblab chiqilgan kunga tushadi. `backfilled_from` — tekshiruv ma'noli bo'ladigan birinchi kun.
+- Ish kech ishlasa (navbat to'xtagan; 06:07 dagi ish): kecha baribir o'lchanadi (jonli yig'indi − kun tugaganidan
+  keyingi yozilgan harakatlar), lekin shu oraliqdagi yozuvsiz o'zgarish kechagi kunga tushadi, mijozlar soni esa
+  yozilmaydi (`null`).
+- **Farq chiqqan kun — o'zgarish qilingan kun emas, o'lchangan kun.** Odatdagi tunda ham 00:00–00:07 orasida qo'lda
+  o'zgartirilgan balans endigina yopilgan kunga yoziladi. Sababni qidirganda farq chiqqan kunning o'zini ham, undan
+  keyingi kunning boshini ham ko'ring.
+
+**Nosozlik.**
+- Grafikda oxirgi kunlar yo'q — `failed_jobs` da `SnapshotKeshbekJob`, `reports` navbati ishlayaptimi. Tuzatgach keyingi
+  tun o'zi to'ldiradi; kutmaslik uchun `php artisan analytics:keshbek-backfill` (yetishmagan kunlar `backfilled`).
+- Oy kunlari yig'indisi oylik hisobotdan farq qilsa — oxirgi tungi ishga tushishdan keyin orqaga sanalgan harakat
+  yozilgan; `analytics:keshbek-backfill` yoki keyingi tun tenglashtiradi.
+- Promo-kodlardagi "yangi mijozlar" / "30 kunda qaytdi" — jadvalsiz, buyurtmalardan jonli (120 s kesh, hisoblash
+  kesh qulfi ostida: bir vaqtdagi so'rovlar bitta hisobni kutadi); ish yo'q. Sonlar buyurtmalarning hozirgi holatidan
+  o'qiladi — birinchi buyurtma qaytarilsa kamayadi (API.md).
+
+## 42. Kampaniya kunlik jamlanmasi (T4, 17-qadam; agent B5)
+
+**Nima.** `campaign_daily_stats` — kampaniyaning bir Toshkent kuni: `visits` (kampaniya havolasi bilan ochilgan Mini App
+sessiyalari), `signups` va `phone_verified` (shu kuni yaratilgan, birinchi tegishi shu kampaniya bo'lgan hisoblar),
+`first_orders`, `orders`, `gmv`, `commission` (kampaniya mijozlarining shu kuni bergan yetkazilgan buyurtmalari;
+komissiya — ledgerdan, `OrderCommission`). Marketing → kampaniya hisoboti grafigi, ro'yxati va eksporti shundan o'qiydi
+(`GET /admin/marketing/campaigns/report`, `/{id}/report`, `/admin/exports/campaigns`); restoranning o'z kampaniya
+hisoboti undan faqat `visits` ni oladi. Shaxsiy ma'lumot yo'q (sonlar va summalar), RLS ostida emas. 30 kunlik pul
+(`gmv_30d`, `commission_30d`) bu jadvalda emas — `user_attributions` × `platform_customer_stats` (39-bo'lim).
+
+**Kalit.** `ANALYTICS_ATTRIBUTION_ENABLED` (berilmasa `ANALYTICS_ENABLED`). O'chiq: buyruqlar navbatga hech narsa
+qo'ymaydi, ish darhol qaytadi (so'rovsiz), hisobotlar `collecting: false` va 0. "Do'st taklifi" va "Sayt" hisobotlari
+jadvalsiz, jonli o'qiydi (kalitga bog'liq emas).
+
+**Jadval** (`routes/console.php`, `App\Jobs\RefreshCampaignStatsJob`, `reports` navbati, vaqt chegarasi 120 s, ikki
+urinish, oralig'i 30 s):
+
+- har soat :23 da (Asia/Tashkent) — `analytics:campaigns-refresh`: bugungi kun;
+- har kuni 00:53 da — `analytics:campaigns-refresh --night`: bugungacha 35 kun, har ish 7 kun (5 ta ish). Kunidan keyin
+  yetkazilgan, bekor qilingan yoki qaytarilgan buyurtma, shuningdek maxfiylik so'rovi bilan o'chirilgan birinchi tegish
+  (`user_attributions`) shu yerda tuzatiladi;
+- har yakshanba 03:23 da (mijoz jamlanmalarining to'liq ishidan keyin, 39-bo'lim) — `analytics:campaigns-refresh --full`:
+  kampaniya orqali birinchi ro'yxatdan o'tish kunidan bugungacha **hamma kunlar**, har ish 7 kun (yiliga ~52 ta ish).
+  Sabab: 35 kundan kech qaytarilgan buyurtma mijozning "birinchi buyurtmasi"ni boshqa kunga ko'chiradi (D kunidagi
+  buyurtma D+41 da qaytarilsa, D+40 dagi buyurtma birinchi bo'ladi) — tungi ish faqat D+40 ni qayta yozadi va
+  `first_orders` ikki marta sanaladi; ikkala kunni faqat to'liq ish to'g'rilaydi. Yakshanbagacha kutmaslik uchun:
+  `php artisan analytics:campaigns-refresh --full` yoki `analytics:campaigns-backfill`.
+
+Har ish — bitta tranzaksiya, `pg_advisory_xact_lock('campaign_daily_stats')` ostida (qulfni ko'pi bilan 60 s kutadi —
+`SET LOCAL lock_timeout`; kuta olmasa ish xato bilan tugaydi va 30 s dan keyin yana bir marta uriniladi, keyin navbatdagi
+jadval o'zi takrorlaydi): kunlar qatorlari o'chiriladi va `INSERT ... SELECT` bilan qayta yoziladi (so'rov quruvchi
+orqali; xom yozuv yo'q). Ikki marta ishlasa natija o'sha. Yozuvchi — ilova roli (navbat, konsol); DDL yo'q.
+
+**Eski kunlarning tashriflari (`visits`).** `analytics_events` taxminan 3 oy saqlanadi (20-bo'lim,
+`ANALYTICS_EVENTS_MONTHS`: joriy oy va undan oldingi ikkitasi, UTC oylari). Birinchi saqlangan oydan oldin boshlangan
+kun qayta yozilganda (yakshanba ishi, `backfill`) `visits` **hech qachon kamaymaydi**: jadvaldagi son qolgan hodisalar
+bergan sondan katta bo'lsa, o'sha son turadi (hodisalari o'chgan kun uchun bu — avval sanalgan son). Qolgan ustunlar
+(`signups`, `orders`, `gmv`, ...) har doimgidek qayta sanaladi — buyurtmalar, birinchi tegishlar va ledger o'chmaydi.
+Demak: eski kunning `visits` soni yo'qolmaydi, lekin **hech qachon qatori bo'lmagan** eski kun uchun tashriflarni
+tiklab bo'lmaydi (hodisalar yo'q). Saqlangan oylar ichidagi kunlar hodisalardan qayta sanaladi (kamayishi ham mumkin:
+maxfiylik so'rovi bilan o'chirilgan hodisalar).
+
+**Maxfiylik so'rovi bilan birga ishlashi.** `AnalyticsErasure::forgetAttribution` birinchi tegishni o'chirishdan oldin
+ikkala qulfni oladi — avval `platform_customer_stats`, keyin `campaign_daily_stats` (tartib hamma joyda shu; kampaniya
+ishi faqat o'zinikini oladi, shuning uchun o'zaro qulflanish yo'q). Ishlab turgan kampaniya ishini kutadi (soniyalar),
+keyingi ish odamni sanamaydi; 35 kundan eski kunlardan — yakshanba ishi bilan.
+
+**Bir martalik to'ldirish** (deploydan keyin, navbati bilan: mijozlar → platforma mijozlari → **kampaniyalar** → keshbek;
+39- va 41-bo'limlar):
+
+```
+docker compose exec -u www-data backend php artisan analytics:campaigns-backfill --dry-run
+docker compose exec -u www-data backend php artisan analytics:campaigns-backfill
+```
+
+`--from=YYYY-MM-DD` — birinchi kun (standart: kampaniya orqali birinchi ro'yxatdan o'tish kuni; kampaniyalar undan
+oldin bo'lmagan). Ishning o'z kodi, bir tranzaksiyada 7 kundan, eskisidan boshlab; faqat DML. To'xtab qolsa — chiqqan
+oxirgi oraliq boshidan `--from` bilan davom ettiriladi; qayta ishga tushirish xavfsiz (qatorlar o'sha). Birinchi
+ro'yxatdan o'tishdan oldingi `--from` o'sha kunga suriladi (undan oldin sanaydigan narsa yo'q). Mini App tashriflari
+(`visits`): hodisalar 3 oy saqlanadi (`ANALYTICS_ENABLED`); undan eski kunlar uchun buyruq tashriflarni **qayta sanay
+olmaydi va o'chirmaydi ham** — jadvalda bor son turadi, qatori bo'lmagan kun tashrifsiz yoziladi (yuqoridagi "Eski
+kunlarning tashriflari").
+
+**Nosozlik.**
+- Hisobotda bugungi kun eskirgan (`computed_at`) — `failed_jobs` da `RefreshCampaignStatsJob`, `reports` navbati
+  ishlayaptimi. Tuzatgach keyingi soat o'zi yozadi; kutmaslik uchun `php artisan analytics:campaigns-refresh`.
+- `gmv_30d` / `gmv_all` / `commission_*` bo'sh (`null`, ekranda chiziqcha), lekin kunlik `gmv` bor — mijoz jamlanmasi
+  o'chiq yoki hali ishlamagan (`ANALYTICS_CUSTOMERS_ENABLED`, `analytics:platform-customers-backfill`, 39-bo'lim);
+  javobdagi `money_computed_at` jamlanma oxirgi marta qachon ishlaganini aytadi (`null` — hech qachon). Jamlanma tunda
+  ishlaydi: bugungi buyurtmalar puli ertaga chiqadi. "Do'st taklifi"dagi `referred_first_orders` ham shu jamlanmadan
+  (`first_orders_computed_at`; `null` bo'lsa jonli sanalgan).
+- Kampaniya komissiyasi oylik hisobotdan farq qilsa — kampaniya raqami **buyurtma bo'yicha** (o'sha mijozlarning
+  buyurtmalari), oylik hisobot **ledger oyi bo'yicha**: oy chegarasidan o'tgan qaytarish boshqa oyga tushadi; yig'indi
+  teng (`CampaignStatsRollupTest::test_campaign_commission_is_the_ledgers_by_the_billing_rules`).
+- 35 kundan eski kun noto'g'ri (kech qaytarish, `first_orders` ikki marta) — yakshanba ishi o'zi tuzatadi; kutmaslik
+  uchun `analytics:campaigns-refresh --full` (navbat orqali) yoki `analytics:campaigns-backfill --from=<kun>` (konsolda).
+  Ikkalasi ham eski kunlarning `visits` sonini saqlaydi.
+- `failed_jobs` da `RefreshCampaignStatsJob` "lock timeout" (`55P03`) bilan — boshqa ish yoki maxfiylik so'rovi qulfni
+  60 s dan uzoq ushlagan; ikkinchi urinish ham o'tmasa keyingi jadval takrorlaydi, qo'lda hech narsa kerak emas.
+

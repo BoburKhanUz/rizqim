@@ -148,3 +148,123 @@ Artisan::command('reports:ensure-settings', function (\App\Domain\Pos\Reports\Ow
 })->purpose('Give every active store without nightly report settings the default ones');
 Schedule::command('reports:ensure-settings')->hourly()->withoutOverlapping(30);
 // --- end Wave H ---
+
+// --- T4 step 16 (B4): the Mini App funnel (analytics_funnel_daily, analytics_product_daily) ---
+// Queues App\Jobs\AggregateFunnelJob on the `reports` queue (one job per day or week at a time: ShouldBeUnique):
+// today's platform and product rows four times an hour; with --night the rows of D-1 and D-2 again (orders confirmed,
+// delivered or cancelled after their day) and the stores' ISO week rows of the week those days are in, once that week
+// has ended (Monday and Tuesday night; a running week is never counted, FunnelAggregator::week). Days are
+// Asia/Tashkent days; a store in another time zone is counted on its own local day of the same date. Switched off
+// (ANALYTICS_ENABLED=0): queues nothing. There is no backfill: events are not stored while the switch is off, and a
+// day older than the events kept (config partitions.tables.analytics_events.online_months) is refused.
+// --date=YYYY-MM-DD counts one day again by hand (with --night: that day's week too, when it has ended); a day or week
+// that is final (counted after its end, ended two or more days ago) is left as it is (docs/OPERATIONS.md 40)
+Artisan::command('analytics:funnel-aggregate {--date=} {--night}', function () {
+    $aggregator = \App\Domain\Analytics\Funnel\FunnelAggregator::class;
+    if (!$aggregator::enabled()) {
+        $this->info('analytics is switched off: nothing queued');
+
+        return 0;
+    }
+    $date = $this->option('date');
+    if ($date !== null && !\Carbon\CarbonImmutable::hasFormat((string) $date, 'Y-m-d')) {
+        $this->error('--date must be YYYY-MM-DD');
+
+        return 1;
+    }
+    if ($date !== null && !$aggregator::retained((string) $date)) {
+        $this->error('--date is older than the events kept (analytics_events): counting it again would write zeros over its numbers');
+
+        return 1;
+    }
+    $today = \Carbon\CarbonImmutable::now(\App\Services\Admin\Today\PlatformStats::TIMEZONE)->startOfDay();
+    $days = match (true) {
+        $date !== null => [(string) $date],
+        (bool) $this->option('night') => [$today->subDay()->toDateString(), $today->subDays(2)->toDateString()],
+        default => [$today->toDateString()],
+    };
+    foreach ($days as $day) {
+        \App\Jobs\AggregateFunnelJob::dispatch($day);
+    }
+    $weeks = $this->option('night') ? array_values(array_unique(array_map([$aggregator, 'monday'], $days))) : [];
+    // Only a week that has ended (in Asia/Tashkent; a zone where it has not is left to the next night) and whose
+    // events are all still kept
+    $weeks = array_values(array_filter($weeks, fn (string $monday) => $aggregator::weekEnded($monday) && $aggregator::retained($monday, 7)));
+    foreach ($weeks as $week) {
+        \App\Jobs\AggregateFunnelJob::dispatch($week, true);
+    }
+    $this->info(count($days) . ' day(s) and ' . count($weeks) . ' week(s) queued');
+
+    return 0;
+})->purpose('Queue the Mini App funnel count of today (or, with --night, of the last two days and their ended week)');
+Schedule::command('analytics:funnel-aggregate')->cron('7,22,37,52 * * * *')->timezone('Asia/Tashkent')->withoutOverlapping(10);
+Schedule::command('analytics:funnel-aggregate --night')->dailyAt('00:37')->timezone('Asia/Tashkent')->withoutOverlapping(30);
+// --- end T4 step 16 ---
+
+// --- T4 step 13 (T4 design 4): customer rollups, on the `reports` queue. Monday to Saturday: the stores and customers
+// with recent orders; Sunday: everything, in full (a late refund of an old order, rows whose orders are gone) — the
+// nightly run is not scheduled on Sunday, the full one does its work and more. Both commands only queue jobs and
+// return (nothing runs while analytics.customers.enabled is off), so withoutOverlapping(30) guards the few
+// milliseconds of the command itself against a scheduler started twice, NOT the jobs: two runs of the jobs side by
+// side (a slow Saturday night and the Sunday run, a backfill) are made safe by the advisory locks the writers take
+// (StoreCustomerRollup, PlatformCustomerRollup). The platform's run starts half an hour after the stores' (it does not
+// read their tables; the gap only spreads the load) ---
+Schedule::command('analytics:customers-refresh')->days([1, 2, 3, 4, 5, 6])->at('01:13')->timezone('Asia/Tashkent')->withoutOverlapping(30);
+Schedule::command('analytics:customers-refresh --full')->weeklyOn(0, '02:17')->timezone('Asia/Tashkent')->withoutOverlapping(30);
+Schedule::command('analytics:platform-customers-refresh')->days([1, 2, 3, 4, 5, 6])->at('01:43')->timezone('Asia/Tashkent')->withoutOverlapping(30);
+Schedule::command('analytics:platform-customers-refresh --full')->weeklyOn(0, '02:47')->timezone('Asia/Tashkent')->withoutOverlapping(30);
+// --- end T4 step 13 ---
+
+// --- T4 step 18 (B6): the keshbek liability by day (keshbek_daily_snapshots), on the `reports` queue ---
+// 00:07 Asia/Tashkent: yesterday's row (the liability at the day's end, measured from the live balances) and every
+// stored day's movements restated from the ledgers (App\Services\Finance\Reports\KeshbekDailySeries). No switch: money
+// aggregates for Moliya → Keshbek. The days before the first run: `php artisan analytics:keshbek-backfill` once
+// (docs/OPERATIONS.md). Review K4: the same job again at 06:07 — it is idempotent (a measured row is never rewritten),
+// so after a good night it only restates movements, and after a night whose three tries failed it measures the day
+// the same morning (its `holders` unknown by then). Each schedule has its own overlap lock (its own name)
+Schedule::job(new \App\Jobs\SnapshotKeshbekJob)->dailyAt('00:07')->timezone(config('billing.timezone', 'Asia/Tashkent'))->name('keshbek-snapshot-nightly')->withoutOverlapping(30);
+Schedule::job(new \App\Jobs\SnapshotKeshbekJob)->dailyAt('06:07')->timezone(config('billing.timezone', 'Asia/Tashkent'))->name('keshbek-snapshot-morning')->withoutOverlapping(30);
+// --- end T4 step 18 ---
+
+// --- T4 step 17 (B5): campaign_daily_stats (a campaign's day: visits, sign-ups, first orders, orders, GMV, commission) ---
+// Queues App\Jobs\RefreshCampaignStatsJob on the `reports` queue, a week of days per job: today's rows every hour; with
+// --night the 35 days before today again (an order delivered, cancelled or refunded after its day, a first touch
+// erased by a privacy request); with --full every day since the first sign-up through a campaign, today included
+// (Sunday, after the customers' full runs: a refund later than 35 days moves a customer's first order to another day,
+// and only a run of both days counts it once; Mini App visits of days older than the stored events are kept, not
+// counted again). Days are Asia/Tashkent days. Switched off (ANALYTICS_ATTRIBUTION_ENABLED / ANALYTICS_ENABLED = 0):
+// queues nothing. The days before the first run: `php artisan analytics:campaigns-backfill` once (docs/OPERATIONS.md)
+Artisan::command('analytics:campaigns-refresh {--night} {--full}', function () {
+    $rollup = app(\App\Domain\Analytics\Campaigns\CampaignStatsRollup::class);
+    if (!$rollup::enabled()) {
+        $this->info('attribution is switched off: nothing queued');
+
+        return 0;
+    }
+    $today = \Carbon\CarbonImmutable::createFromFormat('!Y-m-d', $rollup::today(), 'UTC');
+    if ($this->option('full')) {
+        $first = $rollup->firstDay();
+        $from = $first === null ? null : \Carbon\CarbonImmutable::createFromFormat('!Y-m-d', $first, 'UTC');
+        $until = $today->addDay();
+    } elseif ($this->option('night')) {
+        $from = $today->subDays($rollup::RECENT_DAYS);
+        $until = $today;
+    } else {
+        \App\Jobs\RefreshCampaignStatsJob::dispatch($today->toDateString(), 1);
+        $this->info('today queued');
+
+        return 0;
+    }
+    $jobs = 0;
+    for (; $from !== null && $from->lessThan($until); $from = $from->addDays($rollup::MAX_DAYS)) {
+        \App\Jobs\RefreshCampaignStatsJob::dispatch($from->toDateString(), (int) min($rollup::MAX_DAYS, $from->diffInDays($until)));
+        $jobs++;
+    }
+    $this->info("{$jobs} job(s) queued");
+
+    return 0;
+})->purpose("Queue the campaign statistics of today (--night: of the 35 days before it; --full: of every day since the first sign-up through a campaign)");
+Schedule::command('analytics:campaigns-refresh')->hourlyAt(23)->timezone('Asia/Tashkent')->withoutOverlapping(30);
+Schedule::command('analytics:campaigns-refresh --night')->dailyAt('00:53')->timezone('Asia/Tashkent')->withoutOverlapping(30);
+Schedule::command('analytics:campaigns-refresh --full')->weeklyOn(0, '03:23')->timezone('Asia/Tashkent')->withoutOverlapping(30);
+// --- end T4 step 17 ---

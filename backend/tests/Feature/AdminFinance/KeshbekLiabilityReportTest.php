@@ -269,6 +269,55 @@ class KeshbekLiabilityReportTest extends TestCase
         $this->assertSame('-1234.56', app(KeshbekLiabilityReport::class)->build('2026-11')['reconciliation']['difference']->toString());
     }
 
+    /**
+     * Review K2 + K3: `paid_to_stores` follows the ORDER (orders.payment_method = keshbek), not its keshbek payment
+     * row. A legacy keshbek order has no payment row until it is refunded (refundKeshbek writes it then): read through
+     * the payment row its settlement of October was missing from October's report and appeared in it — a closed
+     * month — the day the order was refunded in November. Now it is counted from the start and the closed month does
+     * not move. `reversed`: what refunds took back from the stores for keshbek orders, by the REFUND row's date,
+     * beside the gross figure; a Click order's settlement and reversal are in neither.
+     */
+    public function test_paid_to_stores_follows_the_order_and_a_refund_shows_as_reversed_in_its_own_month(): void
+    {
+        $customer = $this->makeCustomer();
+        for ($i = 1; $i <= 10; $i++) {
+            $this->legacyBonus($customer, '2026-08-1' . ($i % 10) . ' 12:00', 900000 + $i);
+        }
+        $this->travelTo($this->tashkent('2026-10-15 12:00'));
+        $order = $this->makeOrder(OrderStatus::DELIVERED, ['user_id' => $customer->id, 'payment_method' => 'keshbek', 'payment_owner' => 'PLATFORM', 'payment_status' => PaymentStatus::PAID->value, 'total_price' => 50000]);
+        DB::table('users')->where('id', $customer->id)->decrement('balance', 50000);
+        $this->assertTrue(app(LedgerService::class)->bookCommissionAndSettlement($order->fresh())['settlement']);
+        $this->assertSame(0, Payment::where('order_id', $order->id)->count(), 'a legacy order: no keshbek payment row');
+        $click = $this->deliveredOrder('platform_click');
+
+        $this->travelTo($this->tashkent('2026-10-20 12:00'));
+        $zero = ['count' => 0, 'amount' => '0.00'];
+        $october = $this->report('2026-10');
+        $this->assertSame(['count' => 1, 'amount' => '50000.00'], $october['paid_to_stores']);
+        $this->assertSame($zero, $october['reversed']);
+
+        // November: both orders refunded. The keshbek one gets its payment row now
+        $this->travelTo($this->tashkent('2026-11-10 12:00'));
+        $admin = $this->makeStaff(UserRole::SUPER_ADMIN, null, null, ['store_id' => null]);
+        $this->assertTrue(app(OrderStatusService::class)->refund($order->fresh(), $admin, 'Mijoz shikoyati')->changed);
+        $this->assertTrue(app(OrderStatusService::class)->refund($click->fresh(), $admin, 'Mijoz shikoyati')->changed);
+        $this->assertSame('keshbek', Payment::where('order_id', $order->id)->sole()->provider);
+
+        $after = $this->report('2026-10');
+        $this->assertSame(['count' => 1, 'amount' => '50000.00'], $after['paid_to_stores'], 'the closed month is what it was');
+        $this->assertSame($zero, $after['reversed']);
+        $november = $this->report('2026-11');
+        $this->assertSame($zero, $november['paid_to_stores']);
+        $this->assertSame(['count' => 1, 'amount' => '50000.00'], $november['reversed']);
+        // Information only: the movements and the reconciliation are what they are without the two blocks
+        $this->assertSame('0.00', $november['reconciliation']['difference']);
+        $this->assertSame(['count' => 1, 'amount' => '50000.00'], $after['spent']);
+        // The service gives Money, the endpoint decimal strings
+        $built = app(KeshbekLiabilityReport::class)->build('2026-11');
+        $this->assertSame([1, '50000.00'], [$built['reversed']['count'], $built['reversed']['amount']->toString()]);
+        $this->assertSame(['paid_to_stores', 'reversed'], array_slice(array_keys($november), -2));
+    }
+
     /** K's 50 000 keshbek checkout of 15 October, delivered; K holds 50 000 of legacy bonuses of August before it. */
     private function deliveredKeshbekOrder(User $k): \App\Models\Order
     {
@@ -432,6 +481,21 @@ class KeshbekLiabilityReportTest extends TestCase
      */
     public function test_the_report_reads_through_its_indexes(): void
     {
+        // Review P2: plans from real statistics of a known content — some rows of every kind, then ANALYZE — not from
+        // whatever the tables' pages and estimates were left like by the tests that ran before this one
+        $customer = $this->makeCustomer();
+        foreach (range(1, 60) as $i) {
+            $keshbek = $i % 2 === 0;
+            $order = $this->makeOrder(OrderStatus::DELIVERED, ['user_id' => $customer->id, 'payment_method' => $keshbek ? 'keshbek' : 'click', 'payment_owner' => 'PLATFORM', 'payment_status' => 'paid', 'total_price' => '10000']);
+            Payment::create(['order_id' => $order->id, 'store_id' => $order->store_id, 'provider' => $keshbek ? 'keshbek' : 'click', 'amount' => '10000', 'status' => 'paid', 'paid_at' => now()]);
+            foreach (['store_transactions' => $i % 3 === 0 ? 'referral_bonus' : 'commission', 'store_wallet_transactions' => $i % 5 === 0 ? 'refund' : 'settlement'] as $table => $type) {
+                DB::table($table)->insert(['store_id' => $this->store->id, 'order_id' => $order->id, 'type' => $type, 'amount' => '1000.00', 'balance_before' => '0.00', 'balance_after' => '1000.00', 'created_at' => now(), 'updated_at' => now()]);
+            }
+        }
+        foreach (['orders', 'payments', 'store_transactions', 'store_wallet_transactions', 'keshbek_transfers', 'users'] as $table) {
+            DB::statement("ANALYZE {$table}");
+        }
+
         $queries = [];
         DB::listen(function (\Illuminate\Database\Events\QueryExecuted $query) use (&$queries) {
             if (preg_match('/^\s*select/i', $query->sql) === 1) {
@@ -440,8 +504,12 @@ class KeshbekLiabilityReportTest extends TestCase
         });
         app(KeshbekLiabilityReport::class)->build('2026-10');
 
+        // T4 step 18: paid_to_stores and reversed are a query each (the settlement and refund rows of keshbek orders), checked below
+        $paid = array_values(array_filter($queries, fn (array $query) => str_contains($query[0], '"store_wallet_transactions"')));
+        $queries = array_values(array_filter($queries, fn (array $query) => !str_contains($query[0], '"store_wallet_transactions"')));
         $ledger = array_values(array_filter($queries, fn (array $query) => str_contains($query[0], '"store_transactions"')));
         $payments = array_values(array_filter($queries, fn (array $query) => str_contains($query[0], '"payments"') && !str_contains($query[0], '"orders"')));
+        $this->assertCount(2, $paid, 'paid_to_stores in one query, reversed in another');
         $this->assertCount(1, $ledger, 'one pass over store_transactions');
         $this->assertCount(2, $payments, 'the payments in one pass, their give-back parts in another');
         $plan = fn (array $query) => DB::transaction(function () use ($query) {
@@ -455,6 +523,10 @@ class KeshbekLiabilityReportTest extends TestCase
         $this->assertStringContainsString("type = '" . StoreTransactionType::COMMISSION->value . "' AND notes LIKE '" . LedgerService::REFERRAL_NOTE . "%'", KeshbekLiabilityReport::LEDGER_ROWS);
         foreach ($payments as $query) {
             $this->assertStringContainsString('payments_provider_scope_transaction_unique', $plan($query));
+        }
+        // paid_to_stores can be answered through indexes alone (which ones is the planner's choice: KeshbekLiabilityReport::paidToStores)
+        foreach ($paid as $query) {
+            $this->assertStringNotContainsString('Seq Scan', $plan($query));
         }
     }
 
@@ -476,12 +548,15 @@ class KeshbekLiabilityReportTest extends TestCase
         $reader = new Reader();
         $reader->open($response->baseResponse->getFile()->getPathname());
         $rows = [];
+        $sheets = [];
         foreach ($reader->getSheetIterator() as $sheet) {
-            $this->assertSame('Keshbek', $sheet->getName());
-            foreach ($sheet->getRowIterator() as $row) {
+            // T4 step 18: the month's days are a second sheet (KeshbekDailySeriesTest reads it)
+            $sheets[] = $sheet->getName();
+            foreach ($sheet->getName() === 'Keshbek' ? $sheet->getRowIterator() : [] as $row) {
                 $rows[] = $row->toArray();
             }
         }
+        $this->assertSame(['Keshbek', 'Kunlik'], $sheets);
         $reader->close();
         $values = array_column(array_filter($rows, fn (array $row) => count($row) >= 2), 1, 0);
         $this->assertSame(5000, (int) $values["Eski bonuslar (ovqatxona to'lagan)"]);

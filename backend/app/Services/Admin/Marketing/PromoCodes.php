@@ -2,13 +2,18 @@
 
 namespace App\Services\Admin\Marketing;
 
+use App\Domain\Analytics\Customers\StoreCustomerRollup;
+use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\PromoCode;
 use App\Services\Promo\PromoCodeService;
 use App\Support\Money;
 use Carbon\CarbonInterface;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -34,6 +39,16 @@ class PromoCodes
 
     /** Fields that cannot change once an order carries the code. */
     public const LOCKED_WHEN_USED = ['code', 'type', 'value', 'max_discount_amount', 'store_id'];
+
+    /** effect(): how long a code's figures are kept, in seconds, and the cache key's prefix. */
+    public const EFFECT_TTL = 120;
+
+    public const EFFECT_CACHE = 'admin:promo-codes:effect:v1:';
+
+    /** effect(): how long a request waits for another one computing the same codes, and how long that lock lives, in seconds. */
+    public const EFFECT_WAIT = 5;
+
+    public const EFFECT_LOCK = 30;
 
     public function __construct(
         private readonly PromoCodeService $codes,
@@ -111,6 +126,10 @@ class PromoCodes
                 'unique_customers' => (int) $stats['unique_customers'],
                 'discount_total' => (string) $stats['discount_total'],
                 'gmv' => (string) $stats['gmv'],
+                // T4 step 18: customers whose first delivered order used the code, and those of them who came back
+                // without a code inside 30 days (effect())
+                'new_customers' => (int) ($stats['new_customers'] ?? 0),
+                'returned_30d' => (int) ($stats['returned_30d'] ?? 0),
             ],
             // Any order (even a cancelled one) carries it: what it gives can no longer change
             'locked' => (bool) $stats['has_orders'],
@@ -150,7 +169,9 @@ class PromoCodes
      * `has_orders` looks at every order, released ones too.
      *
      * @param  list<int>  $ids
-     * @return array<int, array{uses: int, unique_customers: int, discount_total: string, gmv: string, has_orders: bool}>
+     * T4 step 18: with what the code brought (effect()): `new_customers`, `returned_30d`.
+     *
+     * @return array<int, array{uses: int, unique_customers: int, discount_total: string, gmv: string, has_orders: bool, new_customers: int, returned_30d: int}>
      */
     public function stats(array $ids): array
     {
@@ -171,6 +192,8 @@ class PromoCodes
             ->get();
 
         $stats = [];
+        // Only a code with an order can have brought anybody
+        $effect = $this->effect($rows->map(fn (object $row) => (int) $row->promo_code_id)->all());
         foreach ($rows as $row) {
             $stats[(int) $row->promo_code_id] = [
                 'uses' => (int) $row->uses,
@@ -178,10 +201,154 @@ class PromoCodes
                 'discount_total' => Money::of($row->discount_total)->toString(),
                 'gmv' => Money::of($row->gmv)->toString(),
                 'has_orders' => (int) $row->orders_all > 0,
-            ];
+            ] + $effect[(int) $row->promo_code_id];
         }
 
         return $stats;
+    }
+
+    /**
+     * T4 step 18 (owner answer Q9): what a code brought, per code.
+     * - `new_customers`: customers whose first ever delivered order on RIZQIM used the code;
+     * - `returned_30d`: those of them who ordered again WITHOUT any promo code — a delivered order placed less than
+     *   30 days after that first one.
+     * Orders as the customer reports count them (App\Domain\Analytics\Customers\StoreCustomerRollup): the orders a
+     * customer placed themselves (channels telegram and mobile; a POS order's user is the cashier), currently
+     * delivered, not deleted; the first one is the earliest by created_at (then id), on any store. Counts only: no
+     * personal data leaves this method.
+     *
+     * "As the orders stand now" (review P4), with what follows from it: the numbers are not a record of the past.
+     * A refund (or a cancellation, a deletion) of the first order takes the customer out of the code's
+     * `new_customers`, and their NEXT delivered order becomes the first — so they can then count as new for another
+     * code, or for none; a first order still on its way counts for nobody until it is delivered, and an earlier
+     * order delivered late (placed before, delivered after) takes its place. A customer is new for one code at most
+     * at any moment, and `returned_30d` moves with the first order it is measured from. The usage numbers beside
+     * them (stats(): uses, discount) count standing orders of every channel and status, so the two blocks are not
+     * each other's parts.
+     *
+     * Live, from the orders (independent of the analytics switches), and kept EFFECT_TTL seconds per code
+     * (cachedEffect; the ids of a page in one read). Review P3: computed under a lock per set of codes, so the
+     * requests of a page opened by several people at once (or a cache that has just expired) wait for the one
+     * computing and then read its result, instead of each running the query; a request that cannot get the lock in
+     * EFFECT_WAIT seconds computes without it (the page never fails for a lock).
+     *
+     * @param  list<int>  $ids
+     * @return array<int, array{new_customers: int, returned_30d: int}> every id of $ids
+     */
+    public function effect(array $ids): array
+    {
+        $ids = array_values(array_unique(array_map(fn (int|string $id): int => (int) $id, $ids)));
+        $effect = $this->cachedEffect($ids);
+        $missing = array_values(array_diff($ids, array_keys($effect)));
+        if ($missing === []) {
+            return $effect;
+        }
+
+        sort($missing);
+        try {
+            return $effect + Cache::lock(self::EFFECT_CACHE . 'lock:' . sha1(implode(',', $missing)), self::EFFECT_LOCK)->block(self::EFFECT_WAIT, function () use ($missing): array {
+                // Whoever held the lock before has computed them
+                $found = $this->cachedEffect($missing);
+                $rest = array_values(array_diff($missing, array_keys($found)));
+
+                return $found + ($rest === [] ? [] : $this->computeEffect($rest));
+            });
+        } catch (LockTimeoutException) {
+            return $effect + $this->computeEffect($missing);
+        }
+    }
+
+    /**
+     * The codes of $ids whose effect() figures are in the cache, in one read.
+     *
+     * @param  list<int>  $ids
+     * @return array<int, array{new_customers: int, returned_30d: int}>
+     */
+    private function cachedEffect(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        $effect = [];
+        $cached = Cache::many(array_map(fn (int $id): string => self::EFFECT_CACHE . $id, $ids));
+        foreach ($ids as $id) {
+            $entry = $cached[self::EFFECT_CACHE . $id] ?? null;
+            if (is_array($entry) && isset($entry['new_customers'], $entry['returned_30d'])) {
+                $effect[$id] = ['new_customers' => (int) $entry['new_customers'], 'returned_30d' => (int) $entry['returned_30d']];
+            }
+        }
+
+        return $effect;
+    }
+
+    /**
+     * effect() from the orders, for the codes $ids (none of them cached), written to the cache.
+     *
+     * One query. A customer is new for the code their FIRST delivered customer order carries, so the query goes by
+     * customer, not by order: the customers of the codes — DISTINCT user_id of orders_promo_code_id_user_id_index,
+     * which holds both columns (an index-only scan) — and for each one probe of orders_user_id_created_at_id_index
+     * for their first delivered customer order (ORDER BY created_at, id LIMIT 1, in a LATERAL subquery); the
+     * customer counts when that order carries one of the codes. A second probe of the same index looks for the
+     * code-less order of the 30 days after it.
+     *
+     * Review P3: the earlier form asked, per order of the code, that no earlier delivered order exist (NOT EXISTS).
+     * For a code with many orders PostgreSQL turned that into a hash anti-join over ALL delivered orders: a pass
+     * over the whole orders table per request, growing with the table (0.28 s for a code on 10 % of 600 000 orders,
+     * 0.84 s on 30 %). A LATERAL ... LIMIT 1 cannot be turned into a join: the cost is one index probe per customer
+     * of the code whatever the table's size, and no pass over the table (AdminPromoEffectTest pins the two indexes).
+     *
+     * @param  list<int>  $ids
+     * @return array<int, array{new_customers: int, returned_30d: int}> every id of $ids
+     */
+    private function computeEffect(array $ids): array
+    {
+        $delivered = OrderStatus::DELIVERED->value;
+        // A customer order of the customer `u`, currently delivered
+        $orders = fn (string $alias): QueryBuilder => DB::table("orders as {$alias}")
+            ->whereColumn("{$alias}.user_id", 'u.user_id')
+            ->where("{$alias}.status", $delivered)
+            ->whereIn("{$alias}.channel", StoreCustomerRollup::CHANNELS)
+            ->whereNull("{$alias}.deleted_at");
+        $customers = DB::table('orders as o')->whereIn('o.promo_code_id', $ids)->select('o.user_id')->distinct();
+        $first = $orders('e')
+            ->whereNotNull('e.created_at')
+            ->orderBy('e.created_at')
+            ->orderBy('e.id')
+            ->limit(1)
+            ->select('e.id', 'e.created_at', 'e.promo_code_id');
+        $again = $orders('r')
+            ->whereNull('r.promo_code_id')
+            ->whereRaw('(r.created_at, r.id) > (f.created_at, f.id)')
+            ->whereRaw("r.created_at < f.created_at + interval '30 days'")
+            ->selectRaw('1');
+
+        $query = DB::query()
+            ->fromSub($customers, 'u')
+            ->joinLateral($first, 'f')
+            ->whereIn('f.promo_code_id', $ids)
+            ->groupBy('f.promo_code_id')
+            ->selectRaw('f.promo_code_id, COUNT(*) AS new_customers')
+            ->selectRaw("COUNT(*) FILTER (WHERE EXISTS ({$again->toSql()})) AS returned_30d", $again->getBindings());
+        // The planner prices the probes far above what they cost and compiles the query (JIT) for it: 0.3–0.4 s of
+        // compiling for 0.2–0.5 s of work on a popular code. Off for this statement only (SET LOCAL: it ends with
+        // the transaction; safe behind PgBouncer's transaction pooling)
+        $rows = DB::transaction(function () use ($query) {
+            DB::statement('SET LOCAL jit = off');
+
+            return $query->get();
+        })->keyBy(fn (object $row) => (int) $row->promo_code_id);
+
+        $effect = [];
+        $entries = [];
+        foreach ($ids as $id) {
+            $row = $rows->get($id);
+            $effect[$id] = ['new_customers' => (int) ($row->new_customers ?? 0), 'returned_30d' => (int) ($row->returned_30d ?? 0)];
+            $entries[self::EFFECT_CACHE . $id] = $effect[$id];
+        }
+        Cache::putMany($entries, self::EFFECT_TTL);
+
+        return $effect;
     }
 
     /**
@@ -404,7 +571,7 @@ class PromoCodes
      */
     private function emptyStats(): array
     {
-        return ['uses' => 0, 'unique_customers' => 0, 'discount_total' => '0.00', 'gmv' => '0.00', 'has_orders' => false];
+        return ['uses' => 0, 'unique_customers' => 0, 'discount_total' => '0.00', 'gmv' => '0.00', 'has_orders' => false, 'new_customers' => 0, 'returned_30d' => 0];
     }
 
     private function decimal(mixed $value): string

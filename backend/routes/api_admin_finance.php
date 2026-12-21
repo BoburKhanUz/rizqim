@@ -34,6 +34,8 @@ Route::prefix('finance')->name('finance.')->group(function () {
         // Keshbek: the customers' balances (the platform's liability), their month's movements and the reconciliation
         Route::get('/reports/keshbek', [AdminFinanceReportController::class, 'keshbek'])->name('reports.keshbek');
         Route::get('/reports/keshbek/export', [AdminFinanceReportController::class, 'keshbekExport'])->middleware('admin.can:export')->name('reports.keshbek_exported');
+        // T4 step 18 (B6): the keshbek liability by day (keshbek_daily_snapshots)
+        Route::get('/reports/keshbek/daily', [AdminFinanceReportController::class, 'keshbekDaily'])->name('reports.keshbek_daily');
     });
 
     Route::middleware(['admin.can:payouts.approve', 'admin.recent'])->group(function () {

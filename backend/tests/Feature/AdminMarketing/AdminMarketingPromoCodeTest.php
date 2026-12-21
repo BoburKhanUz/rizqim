@@ -150,10 +150,11 @@ class AdminMarketingPromoCodeTest extends TestCase
         $token = $this->signIn($this->makeMember(PlatformRole::VIEWER));
 
         $rows = collect($this->adminJson('GET', '/marketing/promo-codes', $token)->assertOk()->json('data.data'))->keyBy('id');
-        $this->assertSame(['uses' => 3, 'unique_customers' => 2, 'discount_total' => '15000.00', 'gmv' => '140000.00'], $rows[$code->id]['stats']);
+        // T4 step 18 adds new_customers / returned_30d (AdminPromoEffectTest); the keys before it are unchanged
+        $this->assertSame(['uses' => 3, 'unique_customers' => 2, 'discount_total' => '15000.00', 'gmv' => '140000.00', 'new_customers' => 1, 'returned_30d' => 0], $rows[$code->id]['stats']);
         $this->assertSame('exhausted', $rows[$code->id]['status']);
         $this->assertTrue($rows[$code->id]['locked']);
-        $this->assertSame(['uses' => 0, 'unique_customers' => 0, 'discount_total' => '0.00', 'gmv' => '0.00'], $rows[$unused->id]['stats']);
+        $this->assertSame(['uses' => 0, 'unique_customers' => 0, 'discount_total' => '0.00', 'gmv' => '0.00', 'new_customers' => 0, 'returned_30d' => 0], $rows[$unused->id]['stats']);
         $this->assertFalse($rows[$unused->id]['locked']);
 
         $card = $this->adminJson('GET', "/marketing/promo-codes/{$code->id}", $token)->assertOk();

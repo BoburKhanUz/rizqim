@@ -199,10 +199,23 @@ class XlsxExporter
     /**
      * A search text may be a phone number typed in full ("+998901234567" is a number to the audit redactor): it is kept
      * out of the log, which only masks phones it recognises as text.
+     *
+     * T4 step 17 (review I-8): a calendar date written YYYY-MM-DD (a `from` / `to` filter) is digits and dashes too and
+     * was masked with the phones, so the entry could not say which period was exported. A run of digits that is
+     * exactly such a date — a real day of the years 2000-2099, nothing before or after it in the run — is kept.
      */
     private function withoutPhones(string $value): string
     {
-        return (string) preg_replace_callback('/\+?\d[\d\s\-]{6,}\d/', fn (array $match) => (string) AuditRedactor::maskPhone($match[0]), $value);
+        return (string) preg_replace_callback(
+            '/\+?\d[\d\s\-]{6,}\d/',
+            fn (array $match) => self::isDate($match[0]) ? $match[0] : (string) AuditRedactor::maskPhone($match[0]),
+            $value,
+        );
+    }
+
+    private static function isDate(string $text): bool
+    {
+        return preg_match('/^(20\d{2})-(\d{2})-(\d{2})$/', $text, $date) === 1 && checkdate((int) $date[2], (int) $date[3], (int) $date[1]);
     }
 
     /**

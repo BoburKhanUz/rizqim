@@ -30,12 +30,13 @@ class AnalyticsErasureInventoryTest extends TestCase
     private const PERSON_COLUMN = '^(.*_)?(user|customer|courier|staff|employee)_id$|^telegram_id$|^(.*_)?phone$|^(.*_)?chat_id$';
 
     /**
-     * COVERED tables whose statement is not in AnalyticsErasure yet. T4 agent B0 created platform_customer_stats and
-     * its entry; agent B1 (step 13) writes the statement with a literal DB::table('platform_customer_stats')
-     * (`campaign_id` and `attributed_store_id` => NULL, `acquisition` => organic) and removes the table from this
-     * list: the last test below fails as soon as the code names the table.
+     * COVERED tables whose statement is not in AnalyticsErasure yet: none (platform_customer_stats got its statement
+     * in T4 step 13). A table may wait here only between the migration that creates it and the code that clears it;
+     * the last test below fails as soon as the code names the table.
+     *
+     * @var list<string>
      */
-    private const STATEMENT_PENDING = ['platform_customer_stats'];
+    private const STATEMENT_PENDING = [];
 
     /**
      * Frozen: the tables with a person column that are not statistics, table => why a statistics erasure does not

@@ -3,6 +3,7 @@
 namespace App\Services\Finance\Reports;
 
 use App\Enums\PaymentStatus;
+use App\Enums\StoreTransactionType;
 use App\Support\Money;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
@@ -60,6 +61,11 @@ use Illuminate\Support\Facades\DB;
  * change is recorded). `outstanding` (positive balances = the platform's liability, negative ones = customers' debts
  * after a clawback) is a snapshot of now (`as_of`), not of the month end: the month-end total is `closing`.
  *
+ * T4 step 18: `paid_to_stores` — the real money credited to stores for keshbek orders in the month (paidToStores;
+ * gross: commission and refunds not taken off; wallet credit + debt payoff) — and `reversed` — what refunds took
+ * back from them in the month (reversedFromStores). Information, no balance movement. The same movements by day, for the daily liability series
+ * (keshbek_daily_snapshots): dailyMovements(), read by KeshbekDailySeries with movements() as its anchor.
+ *
  * Read-only, as the login role: an admin request is not tenant-bound (like MonthlyRevenueReport). One snapshot for
  * every query (build). The store_transactions sources are read in one pass through a partial index (LEDGER_ROWS), the
  * keshbek payments through the provider-leading index payments_provider_scope_transaction_unique.
@@ -84,6 +90,16 @@ class KeshbekLiabilityReport
     /** A payload amount the report reads: a plain decimal (no exponent, NaN, Infinity, blanks or empty string). */
     private const DECIMAL = '^-?[0-9]+(\.[0-9]+)?$';
 
+    /** The store_transactions sources (LEDGER_ROWS), name => the row's amount in SQL or NULL when it is not one. */
+    private const LEDGER_AMOUNTS = [
+        'issued' => "CASE WHEN type = 'referral_bonus' AND amount > 0 THEN amount END",
+        'clawed' => "CASE WHEN type = 'referral_bonus' AND amount < 0 THEN -amount END",
+        'legacy' => "CASE WHEN type = 'commission' THEN amount END",
+    ];
+
+    /** The parts approved refund requests gave back, in a keshbek payment's payload (SQL, alias `p`). */
+    private const PARTS = "p.payload->'refunded_to_balance_parts'";
+
     /**
      * Review M1: every query reads the same snapshot, in one REPEATABLE READ READ ONLY transaction: a balance change
      * committed while the report is being read (a bonus booked with its +5 000) is wholly in it or wholly out of it,
@@ -94,7 +110,7 @@ class KeshbekLiabilityReport
      * tenant-bound, so nothing runs between BEGIN and it (RevisionPostgresConnection takes the tenant role only for a
      * bound store; a SET LOCAL ROLE takes no snapshot, so even then it would still be first).
      *
-     * @return array{period: string, timezone: string, as_of: string, issued: array{count: int, amount: Money}, clawed_back: array{count: int, amount: Money}, legacy_store_paid: array{count: int, amount: Money}, spent: array{count: int, amount: Money}, returned: array{count: int, amount: Money}, transferred: array{count: int, amount: Money}, outstanding: array{positive: Money, negative: Money, net: Money, holders: int, debtors: int}, reconciliation: array{opening: Money, movement: Money, closing: Money, after_period: Money, expected_now: Money, live: Money, difference: Money}, unrecorded: array{keshbek_orders_without_payment: int, invalid_payload_values: int}}
+     * @return array{period: string, timezone: string, as_of: string, issued: array{count: int, amount: Money}, clawed_back: array{count: int, amount: Money}, legacy_store_paid: array{count: int, amount: Money}, spent: array{count: int, amount: Money}, returned: array{count: int, amount: Money}, transferred: array{count: int, amount: Money}, outstanding: array{positive: Money, negative: Money, net: Money, holders: int, debtors: int}, reconciliation: array{opening: Money, movement: Money, closing: Money, after_period: Money, expected_now: Money, live: Money, difference: Money}, unrecorded: array{keshbek_orders_without_payment: int, invalid_payload_values: int}, paid_to_stores: array{count: int, amount: Money}, reversed: array{count: int, amount: Money}}
      */
     public function build(string $period): array
     {
@@ -108,69 +124,17 @@ class KeshbekLiabilityReport
     }
 
     /**
-     * @return array{period: string, timezone: string, as_of: string, issued: array{count: int, amount: Money}, clawed_back: array{count: int, amount: Money}, legacy_store_paid: array{count: int, amount: Money}, spent: array{count: int, amount: Money}, returned: array{count: int, amount: Money}, transferred: array{count: int, amount: Money}, outstanding: array{positive: Money, negative: Money, net: Money, holders: int, debtors: int}, reconciliation: array{opening: Money, movement: Money, closing: Money, after_period: Money, expected_now: Money, live: Money, difference: Money}, unrecorded: array{keshbek_orders_without_payment: int, invalid_payload_values: int}}
+     * @return array{period: string, timezone: string, as_of: string, issued: array{count: int, amount: Money}, clawed_back: array{count: int, amount: Money}, legacy_store_paid: array{count: int, amount: Money}, spent: array{count: int, amount: Money}, returned: array{count: int, amount: Money}, transferred: array{count: int, amount: Money}, outstanding: array{positive: Money, negative: Money, net: Money, holders: int, debtors: int}, reconciliation: array{opening: Money, movement: Money, closing: Money, after_period: Money, expected_now: Money, live: Money, difference: Money}, unrecorded: array{keshbek_orders_without_payment: int, invalid_payload_values: int}, paid_to_stores: array{count: int, amount: Money}, reversed: array{count: int, amount: Money}}
      */
     private function read(string $period): array
     {
         [$start, $end] = MonthlyRevenueReport::monthBounds($period);
 
-        // Review M3: the three store_transactions sources in one pass over the keshbek rows (the partial index)
-        $ledger = new KeshbekBuckets($start, $end);
-        $ledger->add('issued', 'created_at', "CASE WHEN type = 'referral_bonus' AND amount > 0 THEN amount END");
-        $ledger->add('clawed', 'created_at', "CASE WHEN type = 'referral_bonus' AND amount < 0 THEN -amount END");
-        $ledger->add('legacy', 'created_at', "CASE WHEN type = 'commission' THEN amount END");
-        $ledgerRow = $ledger->select(DB::table('store_transactions')->whereRaw('(' . self::LEDGER_ROWS . ')'))->first();
-        [$issued, $clawed, $legacy] = [$ledger->read($ledgerRow, 'issued'), $ledger->read($ledgerRow, 'clawed'), $ledger->read($ledgerRow, 'legacy')];
-
-        // The keshbek payments in one pass: what was spent, and the give-back of a cancellation or full refund
-        // (refunded_to_balance, unless it is the whole-amount marker a request returning the last part also writes:
-        // counted only with refunded_to_balance_by_requests set, or without parts — the KeshbekHistory rule)
-        $parts = "p.payload->'refunded_to_balance_parts'";
-        $giveBack = "p.payload->>'refunded_to_balance'";
-        $giveBackAt = "p.payload->>'refunded_at'";
-        $marker = "(p.payload->'refunded_to_balance_by_requests' IS NOT NULL OR CASE WHEN jsonb_typeof({$parts}) = 'array' THEN jsonb_array_length({$parts}) = 0 ELSE true END)";
-        // Owner decision B: a payment row refundKeshbek wrote for a legacy order whose debit left none
-        // (backfilled_without_debit_record) was spent when the order was placed (debited_at), not when it was written
-        $debitedAt = "p.payload->>'debited_at'";
-        $spentAt = "CASE WHEN p.payload->>'backfilled_without_debit_record' = 'true' THEN COALESCE(" . self::timestampOrNull($debitedAt) . ', p.created_at) ELSE p.created_at END';
-        $payments = new KeshbekBuckets($start, $end);
-        $payments->add('spent', $spentAt, 'p.amount');
-        $payments->add('cancelled', 'COALESCE(' . self::timestampOrNull($giveBackAt) . ', p.created_at)', 'CASE WHEN ' . self::decimalOrNull($giveBack) . " > 0 THEN CASE WHEN {$marker} THEN " . self::decimalOrNull($giveBack) . ' END END');
-        $paymentRow = $payments->select(DB::table('payments as p')->where('p.provider', 'keshbek'), [
-            'invalid' => 'COUNT(*) FILTER (WHERE ' . self::invalid($giveBack, self::decimalOrNull($giveBack)) . ') + COUNT(*) FILTER (WHERE ' . self::invalid($giveBackAt, self::timestampOrNull($giveBackAt)) . ')'
-                . ' + COUNT(*) FILTER (WHERE ' . self::invalid($debitedAt, self::timestampOrNull($debitedAt)) . ')',
-        ])->first();
-        [$spent, $cancellations] = [$payments->read($paymentRow, 'spent'), $payments->read($paymentRow, 'cancelled')];
-
-        // Each part of an approved refund request (RefundRequestService::spread), at its refunded_at; a part that is
-        // not an object or whose amount is unreadable is not counted
-        $partAmount = "part->>'amount'";
-        $partAt = "part->>'refunded_at'";
-        $requests = new KeshbekBuckets($start, $end);
-        $requests->add('parts', 'COALESCE(' . self::timestampOrNull($partAt) . ', p.created_at)', self::decimalOrNull($partAmount));
-        $partRow = $requests->select(
-            DB::table('payments as p')
-                ->crossJoin(DB::raw("LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof({$parts}) = 'array' THEN {$parts} ELSE '[]'::jsonb END) AS part"))
-                ->where('p.provider', 'keshbek'),
-            ['invalid' => "COUNT(*) FILTER (WHERE jsonb_typeof(part) <> 'object' OR " . self::decimalOrNull($partAmount) . ' IS NULL) + COUNT(*) FILTER (WHERE ' . self::invalid($partAt, self::timestampOrNull($partAt)) . ')'],
-        )->first();
-        $requestParts = $requests->read($partRow, 'parts');
-
-        // Owner decision A: balances moved between users rows (KeshbekTransfer), by created_at. Each moves the same
-        // amount off one row and onto another: no part of the movement (net 0 platform-wide), shown apart
-        $transfers = new KeshbekBuckets($start, $end);
-        $transfers->add('transferred', 'created_at', 'amount');
-        $transferred = $transfers->read($transfers->select(DB::table('keshbek_transfers'))->first(), 'transferred');
-
-        $returned = [
-            'before' => $requestParts['before']->plus($cancellations['before']),
-            'within' => $requestParts['within']->plus($cancellations['within']),
-            'count' => $requestParts['count'] + $cancellations['count'],
-            'after' => $requestParts['after']->plus($cancellations['after']),
-        ];
+        $sources = $this->movements($start, $end);
+        [$issued, $clawed, $legacy, $spent, $returned, $transferred] = [$sources['issued'], $sources['clawed_back'], $sources['legacy_store_paid'], $sources['spent'], $sources['returned'], $sources['transferred']];
 
         // + issued − clawed_back + legacy − spent + returned, per bucket
-        $net = fn (string $bucket): Money => $issued[$bucket]->minus($clawed[$bucket])->plus($legacy[$bucket])->minus($spent[$bucket])->plus($returned[$bucket]);
+        $net = fn (string $bucket): Money => self::net($issued[$bucket], $clawed[$bucket], $legacy[$bucket], $spent[$bucket], $returned[$bucket]);
         $opening = $net('before');
         $movement = $net('within');
         $closing = $opening->plus($movement);
@@ -224,8 +188,242 @@ class KeshbekLiabilityReport
             ],
             'unrecorded' => [
                 'keshbek_orders_without_payment' => $withoutPayment,
-                'invalid_payload_values' => (int) ($paymentRow->invalid ?? 0) + (int) ($partRow->invalid ?? 0),
+                'invalid_payload_values' => $sources['invalid_payload_values'],
             ],
+            'paid_to_stores' => $this->paidToStores($start, $end),
+            'reversed' => $this->reversedFromStores($start, $end),
+        ];
+    }
+
+    /**
+     * Every keshbek movement (the class comment) before [$start, $end), in it (and how many rows) and after it; the
+     * bounds are timestamps in the app's time zone, as MonthlyRevenueReport::monthBounds gives them. The month report
+     * and the daily series' anchor (KeshbekDailySeries) both read this, inside the caller's snapshot.
+     *
+     * @return array{issued: array{before: Money, within: Money, count: int, after: Money}, clawed_back: array{before: Money, within: Money, count: int, after: Money}, legacy_store_paid: array{before: Money, within: Money, count: int, after: Money}, spent: array{before: Money, within: Money, count: int, after: Money}, returned: array{before: Money, within: Money, count: int, after: Money}, transferred: array{before: Money, within: Money, count: int, after: Money}, invalid_payload_values: int}
+     */
+    public function movements(string $start, string $end): array
+    {
+        // Review M3: the three store_transactions sources in one pass over the keshbek rows (the partial index)
+        $ledger = new KeshbekBuckets($start, $end);
+        foreach (self::LEDGER_AMOUNTS as $name => $amount) {
+            $ledger->add($name, 'created_at', $amount);
+        }
+        $ledgerRow = $ledger->select(self::ledgerRows())->first();
+
+        // The keshbek payments in one pass: what was spent, and the give-back of a cancellation or full refund
+        $sql = self::paymentSql();
+        $payments = new KeshbekBuckets($start, $end);
+        $payments->add('spent', $sql['spent_at'], 'p.amount');
+        $payments->add('cancelled', $sql['give_back_at'], $sql['give_back']);
+        $paymentRow = $payments->select(self::keshbekPayments(), ['invalid' => $sql['invalid']])->first();
+        $cancellations = $payments->read($paymentRow, 'cancelled');
+
+        // Each part of an approved refund request (RefundRequestService::spread), at its refunded_at; a part that is
+        // not an object or whose amount is unreadable is not counted
+        $requests = new KeshbekBuckets($start, $end);
+        $requests->add('parts', $sql['part_at'], $sql['part']);
+        $partRow = $requests->select(self::keshbekPaymentParts(), ['invalid' => $sql['part_invalid']])->first();
+        $requestParts = $requests->read($partRow, 'parts');
+
+        // Owner decision A: balances moved between users rows (KeshbekTransfer), by created_at. Each moves the same
+        // amount off one row and onto another: no part of the movement (net 0 platform-wide), shown apart
+        $transfers = new KeshbekBuckets($start, $end);
+        $transfers->add('transferred', 'created_at', 'amount');
+
+        return [
+            'issued' => $ledger->read($ledgerRow, 'issued'),
+            'clawed_back' => $ledger->read($ledgerRow, 'clawed'),
+            'legacy_store_paid' => $ledger->read($ledgerRow, 'legacy'),
+            'spent' => $payments->read($paymentRow, 'spent'),
+            'returned' => [
+                'before' => $requestParts['before']->plus($cancellations['before']),
+                'within' => $requestParts['within']->plus($cancellations['within']),
+                'count' => $requestParts['count'] + $cancellations['count'],
+                'after' => $requestParts['after']->plus($cancellations['after']),
+            ],
+            'transferred' => $transfers->read($transfers->select(DB::table('keshbek_transfers'))->first(), 'transferred'),
+            'invalid_payload_values' => (int) ($paymentRow->invalid ?? 0) + (int) ($partRow->invalid ?? 0),
+        ];
+    }
+
+    /**
+     * The same movements by Asia/Tashkent day (timezoneName): the days of [$start, $end) — either bound may be null —
+     * that have one, each source from the very rows and SQL of movements() (the queries and expressions are shared),
+     * so the days of a month add up to that month's report. Transfers are no movement (net 0) and are left out.
+     *
+     * @return array<string, array{issued: Money, clawed_back: Money, legacy_store_paid: Money, redeemed: Money, returned: Money}> by day (Y-m-d), ascending
+     */
+    public function dailyMovements(?string $start, ?string $end): array
+    {
+        $sql = self::paymentSql();
+        $read = fn (Builder $query, string $at, array $amounts) => KeshbekBuckets::daily($query, $at, $amounts, $start, $end, self::appTimezoneLiteral(), self::reportTimezoneLiteral());
+        $passes = [
+            $read(self::ledgerRows(), 'created_at', self::LEDGER_AMOUNTS),
+            $read(self::keshbekPayments(), $sql['spent_at'], ['spent' => 'p.amount']),
+            $read(self::keshbekPayments(), $sql['give_back_at'], ['cancelled' => $sql['give_back']]),
+            $read(self::keshbekPaymentParts(), $sql['part_at'], ['parts' => $sql['part']]),
+        ];
+
+        $days = [];
+        foreach ($passes as $pass) {
+            foreach ($pass as $day => $sums) {
+                $days[$day] = ($days[$day] ?? []) + $sums;
+            }
+        }
+        ksort($days);
+
+        $zero = Money::zero();
+
+        return array_map(fn (array $sums) => [
+            'issued' => $sums['issued'] ?? $zero,
+            'clawed_back' => $sums['clawed'] ?? $zero,
+            'legacy_store_paid' => $sums['legacy'] ?? $zero,
+            'redeemed' => $sums['spent'] ?? $zero,
+            'returned' => ($sums['cancelled'] ?? $zero)->plus($sums['parts'] ?? $zero),
+        ], $days);
+    }
+
+    /** What the movements do to the customers' balances: + issued − clawed_back + legacy_store_paid − spent + returned. */
+    public static function net(Money $issued, Money $clawedBack, Money $legacyStorePaid, Money $spent, Money $returned): Money
+    {
+        return $issued->minus($clawedBack)->plus($legacyStorePaid)->minus($spent)->plus($returned);
+    }
+
+    /**
+     * T4 step 18, "Restoranlarga to'langan": the real money RIZQIM credited to stores for orders paid with keshbek in
+     * [$start, $end), by the ledger row's created_at — what LedgerService::hasSettlement looks for: the wallet
+     * SETTLEMENT rows and the order-linked debt TOPUP rows (the netting's payoffs, booked negative: debt down) of
+     * keshbek orders. `count` — the orders.
+     *
+     * Gross, and of both pockets: the commission the same delivery charged is not taken off, nor is what a later
+     * refund took back (that is reversedFromStores, shown beside it), and it is the wallet credit PLUS the debt paid
+     * off — not what reached a store's card. Information beside the movements, no part of the reconciliation (it
+     * moves no customer balance).
+     *
+     * Review K2: a keshbek order is orders.payment_method = 'keshbek' (the order's own column, set at checkout and
+     * never changed), NOT "an order with a keshbek payment row": a legacy keshbek order has no payment row until it
+     * is refunded (refundKeshbek writes it then), so read through payments its settlement was missing from its month
+     * and entered that month — long closed — on the day of the refund. Through the order the figure of a month never
+     * changes after the month.
+     *
+     * One query: each ledger's rows of the month whose order is a keshbek order (a semi-join probing orders by its
+     * primary key). No index leads with a ledger's created_at (and none is added: the ledgers take no new index for a
+     * report), so the ledger is passed over once: its cost grows with the ledgers.
+     *
+     * @return array{count: int, amount: Money}
+     */
+    private function paidToStores(string $start, string $end): array
+    {
+        return self::keshbekOrderRows($start, $end, [
+            ['store_wallet_transactions', StoreTransactionType::SETTLEMENT, 'l.amount', null],
+            ['store_transactions', StoreTransactionType::TOPUP, '-l.amount', null],
+        ]);
+    }
+
+    /**
+     * Review K3, "Shundan qaytarib olingan": what refunds took back from the stores for keshbek orders in
+     * [$start, $end), by the REFUND row's created_at — the settlement side of LedgerService::reverseDelivery: the
+     * wallet REFUND rows booked negative ("Settlement taken back") and the debt REFUND rows booked positive (a debt
+     * payoff reversed, an invoice payoff reversed, the part the wallet no longer covered added to the debt). The
+     * other REFUND rows of the same orders are the commission given back (wallet up, debt down) and are not money
+     * taken from the store: left out, as the commission is left in paid_to_stores (the statement's rule:
+     * StatementLine WALLET_/DEBT_REFUND_CLAWBACK). A full refund's rows add up to the order's paid_to_stores.
+     *
+     * By the reversal's own date, so a month's paid_to_stores less its reversed is not "the month's orders net": an
+     * order paid in October and refunded in November is in October's first figure and November's second. `count` —
+     * the orders. Information, like paid_to_stores.
+     *
+     * @return array{count: int, amount: Money}
+     */
+    private function reversedFromStores(string $start, string $end): array
+    {
+        return self::keshbekOrderRows($start, $end, [
+            ['store_wallet_transactions', StoreTransactionType::REFUND, '-l.amount', 'l.amount < 0'],
+            ['store_transactions', StoreTransactionType::REFUND, 'l.amount', 'l.amount > 0'],
+        ]);
+    }
+
+    /**
+     * The ledger rows (alias `l`) of [$start, $end) that belong to a keshbek order, summed, and their orders counted:
+     * $sources — [table, type, the row's amount in SQL, a further condition in SQL or null] each.
+     *
+     * @param  list<array{0: string, 1: StoreTransactionType, 2: string, 3: string|null}>  $sources
+     * @return array{count: int, amount: Money}
+     */
+    private static function keshbekOrderRows(string $start, string $end, array $sources): array
+    {
+        $union = null;
+        foreach ($sources as [$table, $type, $amount, $condition]) {
+            $rows = DB::table("{$table} as l")
+                ->where('l.type', $type->value)
+                ->where('l.created_at', '>=', $start)
+                ->where('l.created_at', '<', $end)
+                ->when($condition !== null, fn (Builder $query) => $query->whereRaw((string) $condition))
+                ->whereExists(fn (Builder $query) => $query->from('orders as o')->whereColumn('o.id', 'l.order_id')->where('o.payment_method', 'keshbek')->selectRaw('1'))
+                ->selectRaw("l.order_id, {$amount} AS amount");
+            $union = $union === null ? $rows : $union->unionAll($rows);
+        }
+        if ($union === null) {
+            return ['count' => 0, 'amount' => Money::zero()];
+        }
+        $total = DB::query()->fromSub($union, 'rows')->selectRaw('COUNT(DISTINCT order_id) AS orders, COALESCE(SUM(amount), 0) AS amount')->first();
+
+        return ['count' => (int) ($total->orders ?? 0), 'amount' => Money::of((string) ($total->amount ?? '0'))];
+    }
+
+    /** The keshbek rows of store_transactions (LEDGER_ROWS, through the partial index). */
+    private static function ledgerRows(): Builder
+    {
+        return DB::table('store_transactions')->whereRaw('(' . self::LEDGER_ROWS . ')');
+    }
+
+    /** The keshbek payments, as `p` (the provider-leading index). */
+    private static function keshbekPayments(): Builder
+    {
+        return DB::table('payments as p')->where('p.provider', 'keshbek');
+    }
+
+    /** The keshbek payments with each element of refunded_to_balance_parts, as `part`. */
+    private static function keshbekPaymentParts(): Builder
+    {
+        $parts = self::PARTS;
+
+        return DB::table('payments as p')
+            ->crossJoin(DB::raw("LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof({$parts}) = 'array' THEN {$parts} ELSE '[]'::jsonb END) AS part"))
+            ->where('p.provider', 'keshbek');
+    }
+
+    /**
+     * The SQL of the keshbek payment sources (alias `p`, and `part` for the refund parts): when each row counts and
+     * for how much, and how many payload values could not be read.
+     *
+     * @return array{spent_at: string, give_back_at: string, give_back: string, invalid: string, part_at: string, part: string, part_invalid: string}
+     */
+    private static function paymentSql(): array
+    {
+        // The give-back of a cancellation or full refund (refunded_to_balance), unless it is the whole-amount marker a
+        // request returning the last part also writes: counted only with refunded_to_balance_by_requests set, or
+        // without parts — the KeshbekHistory rule
+        $parts = self::PARTS;
+        $giveBack = "p.payload->>'refunded_to_balance'";
+        $giveBackAt = "p.payload->>'refunded_at'";
+        $marker = "(p.payload->'refunded_to_balance_by_requests' IS NOT NULL OR CASE WHEN jsonb_typeof({$parts}) = 'array' THEN jsonb_array_length({$parts}) = 0 ELSE true END)";
+        // Owner decision B: a payment row refundKeshbek wrote for a legacy order whose debit left none
+        // (backfilled_without_debit_record) was spent when the order was placed (debited_at), not when it was written
+        $debitedAt = "p.payload->>'debited_at'";
+        $partAmount = "part->>'amount'";
+        $partAt = "part->>'refunded_at'";
+
+        return [
+            'spent_at' => "CASE WHEN p.payload->>'backfilled_without_debit_record' = 'true' THEN COALESCE(" . self::timestampOrNull($debitedAt) . ', p.created_at) ELSE p.created_at END',
+            'give_back_at' => 'COALESCE(' . self::timestampOrNull($giveBackAt) . ', p.created_at)',
+            'give_back' => 'CASE WHEN ' . self::decimalOrNull($giveBack) . " > 0 THEN CASE WHEN {$marker} THEN " . self::decimalOrNull($giveBack) . ' END END',
+            'invalid' => 'COUNT(*) FILTER (WHERE ' . self::invalid($giveBack, self::decimalOrNull($giveBack)) . ') + COUNT(*) FILTER (WHERE ' . self::invalid($giveBackAt, self::timestampOrNull($giveBackAt)) . ')'
+                . ' + COUNT(*) FILTER (WHERE ' . self::invalid($debitedAt, self::timestampOrNull($debitedAt)) . ')',
+            'part_at' => 'COALESCE(' . self::timestampOrNull($partAt) . ', p.created_at)',
+            'part' => self::decimalOrNull($partAmount),
+            'part_invalid' => "COUNT(*) FILTER (WHERE jsonb_typeof(part) <> 'object' OR " . self::decimalOrNull($partAmount) . ' IS NULL) + COUNT(*) FILTER (WHERE ' . self::invalid($partAt, self::timestampOrNull($partAt)) . ')',
         ];
     }
 
@@ -253,6 +451,14 @@ class KeshbekLiabilityReport
     private static function invalid(string $text, string $parsed): string
     {
         return "{$text} IS NOT NULL AND {$parsed} IS NULL";
+    }
+
+    /** The report's zone (timezoneName) as an SQL string literal; only a known zone name. */
+    private static function reportTimezoneLiteral(): string
+    {
+        $zone = MonthlyRevenueReport::timezoneName();
+
+        return "'" . (in_array($zone, \DateTimeZone::listIdentifiers(), true) ? $zone : 'Asia/Tashkent') . "'";
     }
 
     /** config('app.timezone') as an SQL string literal; only a known zone name, so it is never anything else. */

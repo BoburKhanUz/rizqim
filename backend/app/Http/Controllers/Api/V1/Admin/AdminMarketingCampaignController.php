@@ -107,7 +107,8 @@ class AdminMarketingCampaignController extends AdminMarketingController
      * (ISO 8601, default now), `ends_at` (after the start, empty = no end), `cost` (so'm spent, decimal string),
      * `notes` (up to 2000), `reason`. Answers the card (201). 422 `code_taken`: the code exists (codes are never
      * reused, also not a switched-off campaign's); 422 `code_reserved`: a typed code of the shape `r<letters and
-     * digits>_...` (the stores' own codes) for RIZQIM's campaign, or under another store's prefix; 422
+     * digits>_...` (the stores' own codes) for RIZQIM's campaign, or under another store's prefix, or the code
+     * `other` (the landing counter's overflow bucket); 422
      * `invalid_schedule`.
      */
     #[ApiDocResponse(201, type: 'array{success: true, message: string, data: ' . self::CARD . '}')]

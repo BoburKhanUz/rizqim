@@ -7,9 +7,11 @@
 */
 
 use App\Http\Controllers\Api\V1\Management\BranchController;
+use App\Http\Controllers\Api\V1\Management\CustomerReportController;
 use App\Http\Controllers\Api\V1\Management\DailyReportSettingsController;
 use App\Http\Controllers\Api\V1\Management\DeliveryZoneManageController;
 use App\Http\Controllers\Api\V1\Management\FinanceHistoryController;
+use App\Http\Controllers\Api\V1\Management\FunnelReportController;
 use App\Http\Controllers\Api\V1\Management\OwnerMarketingController;
 use App\Http\Controllers\Api\V1\Management\ReportController;
 use App\Http\Controllers\Api\V1\Management\StaffController;
@@ -29,6 +31,22 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
         Route::get('/owner/reports/quality', [ReportController::class, 'quality']);
     });
 
+    // T4 step 14 (B2): the store's customers (new and returning of a period, the regulars as short names and masked
+    // phones) and the cohort table (store-wide: a branch-bound caller 403 store_wide_report). Files: /owner/reports/export.
+    // A report about people: never from a staff PIN session on a shared terminal (as /owner/reports/day below; the
+    // shared export route refuses these two reports itself, CustomerReportController::exportData)
+    Route::middleware(['not-staff-session', 'permission:reports.view'])->group(function () {
+        Route::get('/owner/reports/customers', [CustomerReportController::class, 'customers']);
+        Route::get('/owner/reports/cohorts', [CustomerReportController::class, 'cohorts']);
+    });
+
+    // T4 step 16 (B4): the store's Mini App funnel and menu conversion. Store-wide (a branch-bound caller: 403
+    // store_wide_report); whole weeks with at least analytics.min_group customers only; read from the rollups
+    Route::middleware('permission:reports.view')->group(function () {
+        Route::get('/owner/reports/funnel', [FunnelReportController::class, 'funnel']);
+        Route::get('/owner/reports/menu-conversion', [FunnelReportController::class, 'menuConversion']);
+    });
+
     // H wave: sales by the hour and the accountant's workbook; money views, never from a staff PIN session on a terminal
     Route::middleware(['not-staff-session', 'permission:reports.view'])->group(function () {
         Route::get('/owner/reports/day', [ReportController::class, 'day']);
@@ -43,6 +61,11 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
         Route::get('/owner/marketing/link', [OwnerMarketingController::class, 'link']);
         Route::get('/owner/marketing/link/qr', [OwnerMarketingController::class, 'qr']);
         Route::get('/owner/marketing/campaigns', [OwnerMarketingController::class, 'campaigns']);
+    });
+    // T4 step 17 (B5): one campaign by day (visits, sign-ups, the store's own orders and revenue). A money view: never
+    // from a staff PIN session on a terminal (403 staff_session_not_allowed, as /owner/reports/day)
+    Route::middleware(['not-staff-session', 'permission:reports.view'])->group(function () {
+        Route::get('/owner/marketing/campaigns/{id}/report', [OwnerMarketingController::class, 'report'])->where('id', RowId::ROUTE_PATTERN);
     });
     Route::middleware(['not-staff-session', 'permission:settings.manage'])->group(function () {
         Route::post('/owner/marketing/campaigns', [OwnerMarketingController::class, 'store']);

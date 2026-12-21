@@ -463,6 +463,23 @@ Ekranlar va amallar: [guides/boshqaruv-markazi.md](guides/boshqaruv-markazi.md),
   qaytarilsa, yo'q yozuv yaratiladi — buyurtma vaqtida ishlatilgan, qaytarish vaqtida qaytgan deb sanaladi — va farq 0 ga
   qaytadi): sababini topish kerak, raqamni yashirmaymiz. «Taklif hisobidan ko'chirilgan» — qabul qilinmagan xodim taklifi
   qatoridagi balans uni qabul qilgan hisobga o'tkazilgani (yozuv bilan): bir hisobdan boshqasiga, jamiga ta'sir qilmaydi. Farq yonida o'qib bo'lmagan to'lov qiymatlari soni ham ko'rsatiladi. Musbat/manfiy balanslar — hozirgi holat, oy oxiri emas.
+- **Keshbek kunma-kun va "Restoranlarga to'langan"** (T4, 18-qadam) — shu bo'limda: har kecha 00:07 da (Toshkent;
+  06:07 da yana bir marta — tungi ish yiqilgan bo'lsa kun o'sha ertalab o'lchanadi, faqat mijozlar soni noma'lum
+  qoladi) kechagi kun oxiridagi balanslar jami (`SUM(users.balance)`, qarzlar bilan) va balansi bor mijozlar soni
+  `keshbek_daily_snapshots` ga yoziladi, kun harakatlari oylik hisobotning o'z qatorlaridan olinadi — oy kunlari
+  yig'indisi oylik hisobotga teng. Kunlik tekshiruv: oldingi kun jami + berilgan − qaytarib olingan + eski − ishlatilgan
+  + qaytgan = shu kun jami; farq (`unexplained`) 0 bo'lmasa — o'sha kuni balans yozuvsiz o'zgargan. Ish boshlanishidan
+  oldingi kunlar ledgerdan orqaga hisoblab to'ldiriladi (`backfilled`; ularda tekshiruv farqni ko'rsata olmaydi).
+  "Restoranlarga to'langan" (`paid_to_stores`) — keshbek buyurtmalari (`orders.payment_method = keshbek`; to'lov
+  yozuvi yo'q eski buyurtmalar ham) uchun restoranlarga oyda haqiqiy pul bilan yozilgan summa. **Yalpi: komissiya va
+  qaytarishlar ayirilmagan; hamyon + qarzni yopish** (hamyonga yozilgani va restoran qarzini yopgan qism birga — kartaga
+  o'tkazilgan pul emas). Yonida "Shundan qaytarib olingan" (`reversed`) — shu buyurtmalar qaytarilganda restoranlardan
+  oyda qaytarib olingani (hamyondan + qarzga qaytarilgani; komissiya qaytarilishi kirmaydi), qaytarish sanasi bo'yicha:
+  oktyabrda to'langan va noyabrda qaytarilgan buyurtma oktyabrning birinchi raqamida, noyabrning ikkinchisida. Yopilgan
+  oyning `paid_to_stores` i keyin o'zgarmaydi. Ikkalasi ham solishtirishga kirmaydi. Ta'riflar — API.md "Keshbek
+  hisoboti"; ishga tushirish — OPERATIONS.md 41-bo'lim.
+- **Promo-kod chegirmasi** — restoran xarajati (buyurtma summasi kamayadi), RIZQIM uni qoplamaydi; Marketing →
+  Promo-kodlardagi "yangi mijozlar" va "30 kunda qaytdi" sonlari faqat samaradorlikni ko'rsatadi.
 
 ### Narxni qanday o'zgartirish kerak
 
