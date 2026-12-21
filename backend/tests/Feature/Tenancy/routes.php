@@ -748,6 +748,13 @@ $owner = [
     'GET api/v1/owner/reports/channel-revenue' => ['body' => $period, 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/reports/channel-revenue/export' => ['body' => $period, 'filter' => true, 'ok' => $o(200, 200, 403)],
     // Wave H: the nightly Telegram report (store-wide settings: settings.manage, so the owner alone) and the day report
+    // T3 step 21 (agent B4): the store's link, QR code and own campaigns (store-wide; the world's manager is branch-bound)
+    'GET api/v1/owner/marketing/link' => ['ok' => $o(200, 403, 403)],
+    'GET api/v1/owner/marketing/link/qr' => ['body' => fn (array $s) => ['campaign_id' => $s['campaign']->id], 'ok' => $o(200, 403, 403)],
+    'GET api/v1/owner/marketing/campaigns' => ['ok' => $o(200, 403, 403)],
+    'POST api/v1/owner/marketing/campaigns' => ['body' => fn (array $s) => ['name' => 'Yangi kampaniya', 'channel' => 'flyer'], 'ok' => $o(201, 403, 403)],
+    'PATCH api/v1/owner/marketing/campaigns/{id}' => ['params' => $id('campaign'), 'body' => fn (array $s) => ['name' => 'Peshtaxta QR'], 'ok' => $o(200, 403, 403)],
+    'POST api/v1/owner/marketing/campaigns/{id}/deactivate' => ['params' => $id('campaign'), 'ok' => $o(200, 403, 403)],
     'GET api/v1/owner/reports/daily-settings' => ['ok' => $o(200, 403, 403)],
     'PUT api/v1/owner/reports/daily-settings' => [
         'body' => fn (array $s) => ['enabled' => true, 'send_time' => '23:30', 'recipients' => 'owners', 'branch_ids' => [$s['branch']->id]],

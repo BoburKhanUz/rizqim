@@ -46,7 +46,7 @@ class EventController extends Controller
     #[BodyParameter('session_id', description: 'The Mini App session (UUID, not the nil UUID).', type: 'string', format: 'uuid', required: true)]
     #[BodyParameter('platform', description: 'Telegram.WebApp.platform (ios, android, tdesktop, macos, web, weba...; anything else, of any type, is stored as unknown).', type: 'string', required: true)]
     #[BodyParameter('app_version', description: 'The Mini App build: a release number (1.4.2, 1.4.2+57) or a 7-12 digit lowercase git hash (VITE_SENTRY_RELEASE); anything else is not kept (never refused).', type: 'string', required: false)]
-    #[BodyParameter('start_param', description: "Telegram's start_param of this launch: only its kind is kept (campaign, referral, store, invite, none, unknown).", type: 'string', required: false)]
+    #[BodyParameter('start_param', description: "Accepted and ignored (T3): the launch is read from Telegram's signed initData at sign-in. An app_open's `props.start_kind` of campaign or store is kept only when that sign-in was such a launch; otherwise it is stored as unknown.", type: 'string', required: false)]
     #[BodyParameter('events', description: '1-50 events: {uid, name, at, store_id?, product_id?, category_id?, props?}.', type: 'array<array{uid: string, name: string, at: int, store_id?: int, product_id?: int, category_id?: int, props?: array<string, mixed>}>', required: true)]
     #[ApiDocResponse(202, description: 'Accepted and dropped counts.', type: 'array{success: true, message: string, data: array{accepted: int, dropped: int}}')]
     #[ApiDocResponse(413, description: 'The body is over 32 KB.', type: 'array{success: false, message: string, data: array{reason: "payload_too_large"}}')]

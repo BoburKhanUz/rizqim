@@ -314,7 +314,8 @@ class User extends Authenticatable
      * the audit journal names the actor of nearly everything done at a till or in the panel (audit_logs.user_id), then
      * deliveries (orders.courier_id), work sessions and tips; then the money columns that have no index of their own,
      * within the person's store: orders.waiter_id, pos_shifts.opened_by / closed_by, cash_movements.user_id,
-     * payments.received_by, pos_refunds.user_id. Keshbek (review H1): holdsKeshbek. Only "exists" comes back.
+     * payments.received_by, pos_refunds.user_id. Keshbek (review H1): holdsKeshbek. The first touch of a customer
+     * account (user_attributions, ON DELETE RESTRICT; a primary-key read). Only "exists" comes back.
      *
      * Reads other stores' rows: a caller inside a tenant transaction asks it as the login role (TenantRls::asApp, the
      * owner's request in OwnerEmployeeController); mergeInviteInto runs outside any tenant (the bot's webhook and the
@@ -338,6 +339,9 @@ class User extends Authenticatable
             || $own('cash_movements')->where('user_id', $id)->exists()
             || $own('payments')->where('received_by', $id)->exists()
             || $own('pos_refunds')->where('user_id', $id)->exists()
+            // T3 step 4: user_attributions.user_id is ON DELETE RESTRICT (the first touch of a customer account): the
+            // delete would fail on it, so such a person is retired from the store, not deleted
+            || $db->table('user_attributions')->where('user_id', $id)->exists()
             || $this->holdsKeshbek();
     }
 

@@ -777,8 +777,9 @@ to add `?start=c_<code>`; `form.js` adds the utm fields to the application POST.
 
 Bot `/start c_<code>` (`TelegramMessageHandler::start`): when no user with that telegram_id exists, upsert
 `pending_attributions`; `AuthenticateTelegramUserAction` (new-user branch, next to the referral code at line ~147)
-writes `user_attributions` from `start_param` or the pending row, inside the same DB transaction as the user insert;
-never for staff (invite path) or platform accounts.
+writes `user_attributions` from `start_param` or the pending row, **after the user insert has committed** (not in the
+same DB transaction: by design, so a sign-in never waits on or rolls back with attribution; the write has its own
+savepoint and is rescued, T3-B1 review B-N2); never for staff (invite path) or platform accounts.
 
 `POST /api/v1/client-errors` (optional `auth:sanctum` resolution; `throttle:client-errors` 30/min per user or IP, 300/day
 per IP) and `POST /api/v1/pos/client-errors` (terminal device auth, 60/min per device): `{app, release, platform,

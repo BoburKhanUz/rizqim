@@ -2,6 +2,9 @@
 
 namespace App\Actions\Auth;
 
+use App\Domain\Analytics\Attribution\AttributionRecorder;
+use App\Domain\Analytics\Attribution\AttributionSource;
+use App\Domain\Analytics\StartParam;
 use App\Models\User;
 use App\Models\Store;
 use App\Enums\UserRole;
@@ -24,10 +27,15 @@ class AuthenticateTelegramUserAction
      * P4-25: a superadmin / platform account never signs in here. When the Telegram id also holds a customer or store
      * account, that one signs in; when only the platform account holds it, nothing is created and the call throws.
      *
+     * $signedStart (T3 step 4): the launch's start_param from Telegram's SIGNED initData, parsed. It is used for one
+     * thing only, the first touch of a customer account created by this call (AttributionRecorder::forNewUser), and
+     * never for an invite, a referral or the store context: those keep $startParam. An invite returns before it, an
+     * existing account never reaches it, and a store's own bot ($botStore) is not trusted with it at all.
+     *
      * @throws PlatformAccountSignInException
      * @throws \App\Services\Auth\AccountBlockedException an invite claimed by someone blocked in that store
      */
-    public function execute(array $telegramUser, ?Store $store, ?string $startParam = null, ?Store $botStore = null): ?User
+    public function execute(array $telegramUser, ?Store $store, ?string $startParam = null, ?Store $botStore = null, ?StartParam $signedStart = null): ?User
     {
         $telegramId = (string) $telegramUser['id'];
 
@@ -147,6 +155,13 @@ class AuthenticateTelegramUserAction
             $user->referred_by = $this->referrals->referrerIdFromParam($startParam, $telegramId);
             $user->save();
             $this->referrals->applyPendingReferral($user, $telegramId);
+
+            // T3 step 4: the new customer's first touch (campaign, store link, friend). Does nothing while
+            // analytics.attribution.enabled is off, and never fails the sign-in (its own savepoint, rescued).
+            // A store's own bot can sign any Telegram id: no attribution through it (design 2, rule 9)
+            if ($botStore === null) {
+                app(AttributionRecorder::class)->forNewUser($user, $telegramId, $signedStart, AttributionSource::MINIAPP);
+            }
         }
 
         return $user;

@@ -107,6 +107,10 @@ class RevisionMapCoverageTest extends TestCase
             // Plan step 5 (T3): the availability journal, written next to the stores / branches row that changed (which
             // touches its own scopes); read only when the owner opens the quality report
             'store_availability_events',
+            // T3 steps 4 and 21 (agent B1): campaigns (store_id = the store a campaign belongs to), the first touch of
+            // a customer account and the bot's parked links. The marketing pages read them when they open (plain GET,
+            // no ETag, no poll, no live channel); no till or order screen shows them
+            'campaigns', 'user_attributions', 'pending_attributions',
         ];
         foreach (RevisionMap::TABLES as $table => $rules) {
             if ($rules[0][0] !== RevisionMap::NONE) {

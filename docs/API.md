@@ -4882,6 +4882,91 @@ kategoriyaning `image`i: `MenuImageService` orqali (menyu rasmlari diski, WebP, 
 `store_id` + `q` — shu ovqatxonaning 20 tagacha taomi; `ids[]` / `product_ids[]` — tanlangan qiymat nomi uchun. Marketing
 xodimi uchun alohida `stores.view` kerak emas.
 
+### Kampaniyalar (`campaigns`) (T3, 4-qadam)
+
+Kampaniya — biror joyda ko'rsatiladigan havola; kim shu havola bilan ro'yxatdan o'tgani sanaladi. Havola kodi `c_<kod>`
+(Mini App `startapp`, bot `start`) yoki saytda `utm_campaign=<kod>`. Kod: `AdminMarketingCampaignController`,
+`app/Services/Admin/Marketing/{Campaigns,CampaignLinks,CampaignQr}.php`. Jadval `campaigns` (RLS ostida emas: `store_id`
+NULL — RIZQIM kampaniyasi). **Kampaniya o'chirilmaydi** (DELETE yo'q): o'chirib qo'yiladi yoki tugash vaqti beriladi.
+`code` va `store_id` yaratilgandan keyin **o'zgarmaydi** (chop etilgan QR kodda turadi).
+
+| Endpoint | Ruxsat | Izoh |
+|---|---|---|
+| `GET /admin/marketing/campaigns` | `marketing.view` | `status` (`active`, `inactive`, `all`), `channel`, `store_id`, `search`, `page`, `per_page`. Javob: `data[]`, sahifalash, `collecting`, `statuses`, `channels` |
+| `GET /admin/marketing/campaigns/{id}` | `marketing.view` | kartochka: qator + `counts {signups, with_phone, pending}` + `collecting` |
+| `GET /admin/marketing/campaigns/{id}/qr` | `marketing.view` | rasm: `target` (`miniapp` standart, `bot`, `landing`), `format` (`svg` standart, `png`). 422 `link_unavailable` — bot nomi sozlanmagan |
+| `POST /admin/marketing/campaigns` | `marketing.manage` + `reason` | `name`, `channel`, `code?` (bo'lmasa server yaratadi: `k_<8 belgi>`; do'konniki `r<do'kon id 36 lik>_<5 belgi>`), `store_id?`, `starts_at?` (standart hozir), `ends_at?`, `cost?`, `notes?`. 422 `code_taken`, `invalid_schedule`, `code_reserved` (qo'lda yozilgan kod `r<harf-raqamlar>_...` shaklida — bu restoranlar kodlari maydoni: `store_id` bo'lmasa har doim rad etiladi, `store_id` bilan faqat o'sha restoranning o'z prefiksi `r<id 36 lik>_` qabul qilinadi) |
+| `PATCH /admin/marketing/campaigns/{id}` | `marketing.manage` + `reason` | `name`, `channel`, `starts_at`, `ends_at`, `cost`, `notes`. `code` yoki `store_id` yuborilsa 422 |
+| `POST /admin/marketing/campaigns/{id}/activate`, `/deactivate` | `marketing.manage` + `reason` | o'chirilgan kampaniya havolasi darhol sanashni to'xtatadi (ilovani ochaveradi) |
+
+Qator: `{id, uuid, code, name, channel, channel_label, store {id, name}|null, starts_at, ends_at, is_active, status,
+status_label, cost, notes, links {miniapp, bot, landing}, signups, created_at, updated_at}`. `channel`: `telegram_ads`,
+`instagram`, `flyer`, `influencer`, `store_qr`, `landing`, `other`. `status`: `active` (yoqiq, boshlangan, tugamagan),
+`scheduled`, `ended`, `inactive`. `cost` — o'nlik satr. Jurnal amallari: `admin.marketing.campaigns.created`, `.updated`,
+`.activated`, `.deactivated` (kod jurnalda `campaign` kaliti ostida). `campaigns.id` — 4 baytli butun son:
+`{id}` 2147483647 dan katta bo'lsa har bir yo'l oddiy 404 `not_found` qaytaradi (bazaga so'rov ketmaydi).
+
+**Havolalar** (`links`): `miniapp` — `https://t.me/<bot>[/<qisqa nom>]?startapp=c_<kod>` (qisqa nom —
+`TELEGRAM_MINIAPP_SHORT_NAME`; bo'sh bo'lsa botning Main Mini App'i BotFather'da o'rnatilgan bo'lishi kerak:
+OPERATIONS.md 38-bo'lim); `bot` — `https://t.me/<bot>?start=c_<kod>` (har doim ishlaydi); `landing` —
+`<SITE_URL>/?utm_source=<channel>&utm_medium=campaign&utm_campaign=<kod>`. `TELEGRAM_BOT_USERNAME` bo'lmasa Telegram
+havolalari `null`.
+
+**Sanash** (`collecting`): atributsiya `ANALYTICS_ATTRIBUTION_ENABLED` (yozilmasa `ANALYTICS_ENABLED`) yoqilganda
+ishlaydi. O'chiq bo'lsa `collecting: false`, havolalar va QR ishlaydi, `signups` 0 bo'lib turadi (ekranda "statistika hali
+yoqilmagan"). Hech bir javobda mijoz ko'rsatilmaydi: faqat sonlar. `with_phone` — shu kampaniya orqali kelgan
+hisoblardan hozir telefoni borlari; `pending` — botda havolani ochib, hali ro'yxatdan o'tmagan Telegram hisoblari
+(30 kun). Kunlik hisobot, GMV va komissiya (`/report`) — 17-qadam.
+
+**Atributsiya qoidalari** (`App\Domain\Analytics\Attribution\AttributionRecorder`): faqat Telegram **imzolagan**
+`initData` ichidagi `start_param` (kirishda) yoki botning `/start` yuki ishonchli; so'rov tanasidagi `start_param`
+atributsiya uchun **o'qilmaydi**. Birinchi tegish: `user_attributions` ga hisob yaratilganda bir marta yoziladi va hech
+qachon yangilanmaydi. Xodim taklifi (`invite_`) hech narsa yozmaydi; do'st taklifi (`rizqim_<id>`) kampaniya emas
+(`referrer_user_id`, `start_kind = 2`); do'konning o'z boti orqali kirish hech narsa yozmaydi. Noma'lum, o'chirilgan,
+boshlanmagan yoki tugagan kod hech narsa yozmaydi va javob bir xil.
+
+- **Restoran faol bo'lmasa** (o'chirilgan, to'xtatilgan yoki o'chirib tashlangan): uning `s_<uuid>` havolasi ham,
+  **uning kampaniyalari ham** hech narsa yozmaydi (ikkala yo'lda: imzolangan `start_param` va bot). Restoran
+  o'chirilganda yoki qayta yoqilganda kampaniyalarining 60 soniyalik keshi darhol tozalanadi.
+- **Botda saqlangan havola (`pending_attributions`) ishlatilayotganda qayta tekshiriladi** (hisob yaratilganda, bitta
+  indeksli o'qish): kampaniya hozir yoqiq, boshlangan va tugamagan, restorani (bo'lsa) faol bo'lishi kerak; aks holda
+  hech narsa yozilmaydi — imzolangan yo'ldagi qoida bilan bir xil. Qator har holda o'chiriladi (bir marta ishlatiladi:
+  bir vaqtda kelgan ikki so'rovdan faqat qatorni o'chirgani undan foydalanadi).
+- **Guruh yoki kanalda** yuborilgan `/start c_<kod>` / `/start s_<uuid>` e'tiborga olinmaydi (hech narsa saqlanmaydi,
+  javob yuborilmaydi): havola faqat shaxsiy chatda ishlaydi.
+- **Yozuv hisob yaratilgandan keyin yoziladi**, foydalanuvchi qatori bilan bitta tranzaksiyada emas (ataylab: kirish
+  statistikani kutmaydi va u bilan birga bekor bo'lmaydi). Kam hollarda (yozuv xatosi) hisob bor, atributsiya yo'q.
+- **Eski `store_<uuid>` bilan ochilgan Mini App**: `data.start.kind = store`, `store_uuid = null`, atributsiya yo'q
+  va kirish belgisi qo'yilmaydi. Mini App bunday sessiyada `app_open.props.start_kind = store` yuboradi, lekin belgi
+  bo'lmagani uchun server uni `unknown` qilib saqlaydi: `store_` bilan ochilgan sessiyalarning `start_kind` qiymati
+  hozircha **noma'lum** (`unknown`), `store` deb sanalmaydi. Ilova tomoni S3 bosqichida tuzatiladi.
+
+### Restoran havolasi, QR va o'z kampaniyalari (T3, 21-qadam; hamkor paneli)
+
+Guruh `auth:sanctum` + `staff.store` + `tenant`; o'qish `reports.view`, o'zgartirish `settings.manage` (xodim PIN
+sessiyasidan emas). **Butun do'kon uchun**: filialga biriktirilgan chaqiruvchi o'qishda (`GET .../link`, `.../link/qr`,
+`.../campaigns`) 403 `store_wide_report` oladi (davr akti — `StatementController` bilan bir xil sabab), o'zgartirishda
+(`POST`, `PATCH`, `/deactivate`) 403 `store_wide_only`. Har o'zgarish jurnalga yoziladi (`marketing.campaign.created`,
+`.updated`, `.deactivated`). Boshqa do'kon (yoki RIZQIM) kampaniyasi — 404; `{id}` 2147483647 dan katta bo'lsa ham 404.
+Kod: `Management/OwnerMarketingController`, `app/Services/Store/StoreCampaigns.php`.
+
+| Endpoint | Ruxsat | Izoh |
+|---|---|---|
+| `GET /owner/marketing/link` | `reports.view` | `links {miniapp, bot}` — restoranning o'z havolasi `s_<uuid>`; `counts` (faqat shu havola), `totals` (havola + hamma kampaniyalari), `collecting` |
+| `GET /owner/marketing/link/qr` | `reports.view` | Mini App havolasining QR rasmi; `campaign_id?` (o'z kampaniyasi; 1…2147483647, kattasi 422), `format` (`svg`, `png`). 422 `link_unavailable` |
+| `GET /owner/marketing/campaigns` | `reports.view` | `data[]` (har biri `links`, `counts`), `limit` (20), `total_limit` (200), `collecting` |
+| `POST /owner/marketing/campaigns` | `settings.manage` | `name`, `channel` (`store_qr`, `instagram`, `flyer`, `influencer`, `other`), `ends_at?`. Kodni server yaratadi. 422 `campaign_limit` — 20 ta yoqiq kampaniya bor; 422 `campaign_total_limit` — restoranda jami 200 ta kampaniya bor (kampaniya o'chirilmaydi: mavjudidan foydalaniladi) |
+| `PATCH /owner/marketing/campaigns/{id}` | `settings.manage` | `name`, `ends_at`. Tugagan kampaniyani qayta jonlantiradigan `ends_at` (kelajak yoki `null`) yangi kampaniya kabi sanaladi: 20 ta boshqa yoqiq kampaniya bo'lsa 422 `campaign_limit` |
+| `POST /owner/marketing/campaigns/{id}/deactivate` | `settings.manage` | o'chirib qo'yadi (o'chirilmaydi) |
+
+`counts` / `totals`: `{signups, customers_ordered, orders, revenue}`. `signups` — birinchi tegishi shu restoran havolasi
+yoki kampaniyasi bo'lgan yangi hisoblar; `customers_ordered`, `orders`, `revenue` — **faqat shu restoranning yetkazilgan
+buyurtmalari** (o'sha mijozlarning boshqa restoranlardagi buyurtmalari hech qachon sanalmaydi va ko'rsatilmaydi).
+`revenue` — o'nlik satr. Mijozning ismi, telefoni, Telegram id'si yoki `user_id` hech bir javobda yo'q. Kichik sonlar
+o'z holicha ko'rsatiladi (egasi qarori Q9: restoran bu buyurtmalarni baribir ko'radi). `s_<uuid>` havolasi mijozni
+Mini App'da shu restoran sahifasiga olib boradi (kirish javobidagi `data.start.store_uuid`); eski `store_<uuid>` —
+restoran guruhini bog'lash havolasi, o'zgarmagan.
+
 ### Migratsiya va testlar (P4-31)
 
 `2026_11_06_200000_add_schedule_to_promos_table` — `promos.starts_at`, `promos.ends_at` (NULL = doim). `GET /catalog`
@@ -6126,7 +6211,7 @@ So'rov tanasi (≤ 32 KB, JSON):
 | `session_id` | majburiy, UUID (nol UUID `00000000-0000-0000-0000-000000000000` emas). Mini App ishga tushganda yaratadi (`sessionStorage`), 30 daqiqa hodisasiz o'tsa yangisi. Sessiya foydalanuvchiniki: boshqa foydalanuvchi o'sha `session_id` ni yuborsa, bu uning o'z sessiyasi bo'ladi |
 | `platform` | majburiy, `Telegram.WebApp.platform`: `ios`, `android` (`android_x`), `tdesktop` (`unigram`), `macos`, `web` (`webk`, `webz`), `weba`; boshqasi (har qanday tur va uzunlikda) `unknown` bo'lib saqlanadi |
 | `app_version` | ixtiyoriy. Faqat versiya shaklida saqlanadi: `1.4.2`, `2.10`, `1.4.2+57` (`^\d{1,3}(\.\d{1,4}){1,3}(\+\d{1,8})?$`) yoki 7–12 xonali kichik harfli git hash (kamida bitta harf bilan; Mini App build'ining `VITE_SENTRY_RELEASE` i — commit'ning 12 belgisi), ≤ 16 belgi. Boshqa har qanday qiymat (masalan telefon raqami, matn, son) saqlanmaydi; so'rov rad etilmaydi |
-| `start_param` | ixtiyoriy, ≤ 512. Faqat **turi** saqlanadi (`app_open.props.start_kind`), xom qiymat hech qachon. Mini App uni **yubormaydi** (pastda "Mini App klienti"): server `app_open.props.start_kind` ni oladi |
+| `start_param` | ixtiyoriy, ≤ 512. **Qabul qilinadi va e'tiborga olinmaydi** (T3, 4-qadam): ishga tushirish turi kirishdagi imzolangan `initData` dan olinadi. Mini App uni **yubormaydi** (pastda "Mini App klienti"): server `app_open.props.start_kind` ni oladi va `campaign` / `store` da'vosini kirish belgisi bilan tekshiradi |
 | `events` | majburiy, 1–50 ta. Har biri: `uid` (UUID, qayta yuborilganda o'sha), `name`, `at` (mijoz vaqti, epoch **millisekund**, butun son), kerak bo'lsa `store_id` / `product_id` / `category_id` (butun son) va `props` |
 
 Boshqa yuqori darajadagi maydon (masalan `user_id`, `search_text`) — `422`.
@@ -6188,7 +6273,7 @@ majburiy); "props" — ruxsat etilgan kalitlar, boshqasi hodisani tashlaydi.
 
 | # | `name` | Qachon (Mini App) | id | `props` |
 |---|---|---|---|---|
-| 1 | `app_open` | sessiya boshida bir marta: ilova har ishga tushirilganda (sahifani qayta yuklash emas), 30 daqiqa harakatsizlikdan va boshqa hisob kirganidan keyin | — | `start_kind` (`campaign`, `referral`, `store`, `invite`, `none`, `unknown`), `campaign_code` (`^[a-z0-9_]{3,32}$`). Server `start_param` bo'lsa turini o'zi aniqlaydi; `campaign_code` saqlanmaydi (4-qadamda `campaign_id` ga aylanadi) |
+| 1 | `app_open` | sessiya boshida bir marta: ilova har ishga tushirilganda (sahifani qayta yuklash emas), 30 daqiqa harakatsizlikdan va boshqa hisob kirganidan keyin | — | `start_kind` (`campaign`, `referral`, `store`, `invite`, `none`, `unknown`), `campaign_code` (`^[a-z0-9_]{3,32}$`). `campaign_code` saqlanmaydi. T3 (4-qadam): `campaign` yoki `store` faqat shu foydalanuvchining oxirgi kirishi (`POST /auth/telegram`, imzolangan `start_param`) shunday ishga tushirish bo'lgan bo'lsa saqlanadi (keshdagi belgi, 12 soat) va `campaign_id` o'sha kirishdan olinadi, tanadan hech qachon; aks holda `unknown`. Belgi **bir martalik**: mos kelgan birinchi `app_open` uni oladi (o'sha zahoti o'chadi), shu ishga tushirish uchun ikkinchi da'vo (shu to'plamda yoki keyin) `unknown`; havolali, lekin hech narsaga mos kelmagan kirish (o'chirilgan kampaniya, noma'lum restoran) oldingi belgini o'chiradi. `referral`, `invite`, `none` yuborilgandek saqlanadi |
 | 2 | `store_view` | restoran sahifasi ochildi | `store_id*` | — |
 | 3 | `category_view` | restoran ichida bo'lim tanlandi | `store_id*`, `category_id*` | — (`category_id` `props` ga yoziladi) |
 | 4 | `product_view` | taom kartasi ochildi | `store_id*`, `product_id*` | — |
@@ -6207,7 +6292,7 @@ majburiy); "props" — ruxsat etilgan kalitlar, boshqasi hodisani tashlaydi.
 
 `analytics_events` ustunlari: `id`, `received_at` (server vaqti, bo'lak kaliti), `occurred_at` (mijoz vaqti, qisqartirilgan),
 `session_id`, `event_uid`, `user_id` (faqat tokendan), `event`, `source` (1 = Mini App), `platform`, `app_version`,
-`store_id`, `product_id`, `order_id`, `campaign_id` (4-qadamgacha bo'sh), `props`.
+`store_id`, `product_id`, `order_id`, `campaign_id` (faqat kirish tasdiqlagan kampaniyali `app_open` da; qolganlarida bo'sh), `props`.
 
 **Hech qachon saqlanmaydi:** IP manzil, User-Agent (brauzer satri), Telegram ID, telefon, joylashuv, xom `start_param`,
 qidiruv yoki boshqa erkin matn, buyurtma uuid'i.

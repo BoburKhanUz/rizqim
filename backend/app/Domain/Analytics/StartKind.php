@@ -14,4 +14,18 @@ enum StartKind: string
     case STORE = 'store';
     case INVITE = 'invite';
     case UNKNOWN = 'unknown';
+
+    /**
+     * T3 step 4: user_attributions.start_kind (a smallint). Only the kinds a first touch can have; the others never
+     * get a row.
+     */
+    public function code(): ?int
+    {
+        return match ($this) {
+            self::CAMPAIGN => 1,
+            self::REFERRAL => 2,
+            self::STORE => 3,
+            default => null,
+        };
+    }
 }

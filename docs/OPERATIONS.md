@@ -1840,6 +1840,10 @@ Mijoz (yoki uning nomidan kimdir) Mini App'dagi foydalanish statistikasini o'chi
 **Nima o'chadi.** Shu hisobning `analytics_events` yozuvlari, hamma oylarda (`App\Domain\Analytics\AnalyticsErasure`); bundan
 tashqari shu hisobning ilova xatolari namunalari odamdan uziladi (`client_error_reports.user_id`/`store_id` → `NULL`,
 34-bo'lim; jurnalda `client_error_reports_unlinked`).
+T3 (4-qadam): shu bilan birga hisobning **atributsiyasi** ham o'chadi — `user_attributions` qatori (qaysi kampaniya,
+restoran havolasi yoki do'st orqali kelgani), shu Telegram id uchun botda saqlangan `pending_attributions` qatori va
+keshdagi kirish belgisi (`analytics:launch:<id>`). Javobdagi va kartadagi son shu qatorlarni ham o'z ichiga oladi.
+`users.referred_by` (do'st taklifi bonusi qoidasi) statistika emas va o'zgarmaydi.
 Buyurtmalar, to'lovlar, cheklar, keshbek, harakatlar jurnali va shaxssiz kunlik raqamlar (keyingi qadamlardagi
 `analytics_funnel_daily` kabi) o'zgarmaydi — ular boshqa asos bilan saqlanadi (siyosat 6-bo'lim). O'chirish statistika
 yig'ishni to'xtatmaydi: mijoz Mini App'dan foydalanishda davom etsa, yangi yozuvlar yana paydo bo'ladi (to'liq to'xtatish
@@ -2099,3 +2103,50 @@ yetishmasa `app:check-production` aytadi.
   bilan o'chadi (`analytics.landing.retention_months`). Shaxsiy ma'lumot yo'q, maxfiylik so'rovida o'chiriladigan narsa yo'q.
 - **Arizadagi `utm_*`.** `store_applications.utm_source|utm_medium|utm_campaign` (varchar 32, ixtiyoriy); bayroq o'chiq bo'lsa
   yozilmaydi. Migratsiyalar: `2026_12_23_100200_create_landing_daily_visits_table`, `2026_12_23_100210_add_utm_to_store_applications_table`.
+
+
+## 38. Kampaniyalar va atributsiya (T3, 4- va 21-qadam; agent B1)
+
+**Nima bu.** Kampaniya havolasi (`c_<kod>`) yoki restoranning o'z havolasi (`s_<uuid>`) bilan kelgan **yangi** mijoz
+hisobiga bir marta "birinchi tegish" yoziladi (`user_attributions`). Boshqaruv markazi → Marketing → Kampaniyalar;
+hamkor paneli → Marketing (restoran havolasi, QR, o'z kampaniyalari). API: [API.md](API.md) "Kampaniyalar".
+
+**Yoqish.** Standart o'chiq. `ANALYTICS_ATTRIBUTION_ENABLED` yozilmasa `ANALYTICS_ENABLED` ga ergashadi (maxfiylik
+siyosatining yangi matni e'lon qilingandan keyin yoqiladi); alohida boshqarish uchun `ANALYTICS_ATTRIBUTION_ENABLED=1`
+yoki `0`, keyin `docker compose up -d backend` (config keshi). O'chiq paytda: kirish va bot `/start` hech narsa
+yozmaydi va o'qimaydi (`user_attributions`, `pending_attributions`, kesh), kampaniyalarni yaratish, havolalar va QR
+ishlaydi, `s_<uuid>` va restoran kampaniyasi mijozni restoran sahifasiga olib boradi, ekranlarda "statistika hali
+yoqilmagan" (`collecting: false`). **O'chiq paytda kelgan mijozlar keyin sanalmaydi** (orqaga to'ldirib bo'lmaydi);
+oldin chop etilgan havolalar yoqilgandan boshlab sanay boshlaydi.
+
+**Telegram havolalari — egasi bajaradigan ish (Q7).** Mini App'ni to'g'ridan-to'g'ri ochadigan havola
+(`https://t.me/<bot>?startapp=...`) ishlashi uchun ikkitadan biri kerak:
+1. (tavsiya) @BotFather → botni tanlang → **Bot Settings → Configure Mini App → Main Mini App** ni yoqing va Mini App
+   manzilini (`TELEGRAM_WEBAPP_URL`) kiriting. `.env` o'zgarmaydi;
+2. yoki @BotFather → `/newapp` bilan qisqa nom yarating (masalan `app`) va `backend/.env` ga
+   `TELEGRAM_MINIAPP_SHORT_NAME=app` yozing: havolalar `https://t.me/<bot>/app?startapp=...` bo'ladi. Qiymat 3–64 ta
+   lotin harfi, raqam yoki `_` bo'lishi kerak; boshqacha yozilsa (bo'sh joy, tire, to'liq havola) u **e'tiborga
+   olinmaydi** — havolalar qisqa nomsiz quriladi va logga bir marta `TELEGRAM_MINIAPP_SHORT_NAME is not a valid Mini
+   App short name` ogohlantirishi tushadi (har jarayonda bir marta). Havolada qisqa nom ko'rinmasa shu logni qidiring.
+**Bittasi ham qilinmaguncha** `miniapp` havolasi va uning QR kodi Mini App'ni ochmaydi; faqat **bot havolasi**
+(`https://t.me/<bot>?start=c_<kod>`) ishlaydi va sanaydi: odam botda `/start` bosadi, havola 30 kun saqlanadi
+(`pending_attributions`), telefonini yuborganda hisob bilan birga atributsiya yoziladi. Bot tugmasi (`web_app`) bilan
+ochilgan Mini App'ga Telegram `start_param` bermaydi — shu sababli bot yo'li alohida saqlanadi. Tekshirish: havolani
+telefonda oching; Mini App ochilib, restoran havolasida restoran sahifasi chiqsa, sozlama to'g'ri.
+
+**Ishonch.** Faqat Telegram imzolagan `initData` ichidagi `start_param` (kirishda server tekshiradi) va bot `/start`
+yuki hisobga olinadi; so'rov tanasidagi qiymat — yo'q. Mini App hodisasidagi (`app_open`) "kampaniyadan keldim"
+da'vosi faqat shu kirish tasdiqlagan bo'lsa saqlanadi (keshdagi belgi, 12 soat), aks holda `unknown`. Belgi bir
+martalik: birinchi mos `app_open` uni oladi, takroriy da'vo `unknown`.
+
+**Saqlash muddati.** `user_attributions` — hisob mavjud ekan saqlanadi (egasi qarori Q3: 30 kunlik tushum oynasi,
+kogortalar va kampaniya bo'yicha LTV uchun kerak). Siyosatning 1.1-bo'limiga yurist shu haqda bir gap qo'shishi kerak
+(`docs/legal/README.md`, "Noaniq joylar"). `pending_attributions` — 30 kun, kunlik `model:prune` o'chiradi (alohida
+cron kerak emas). Maxfiylik so'rovida ikkalasi ham o'chadi (32-bo'lim). Kampaniyalar o'chirilmaydi.
+
+**Nosozlik.** Atributsiya yozuvi xato bersa kirish va bot javobi to'xtamaydi: xato Sentry/logga tushadi
+(`AttributionRecorder`), mijoz kiraveradi, faqat o'sha hisob sanalmay qoladi. Kampaniya kodi 60 soniya keshlanadi
+(`analytics:campaign:<kod>`); admin yoki egasi kampaniyani o'zgartirganda, shuningdek restoran o'chirilganda,
+to'xtatilganda yoki qayta yoqilganda (uning hamma kampaniyalari uchun) shu kesh o'zgarish saqlangach darhol
+tozalanadi. Faol bo'lmagan restoranning havolasi va kampaniyalari hech narsa sanamaydi. Baza xatosi logga faqat
+SQLSTATE kodi bilan tushadi (`Attribution storage failed (SQLSTATE ...)`): so'rov matni va undagi Telegram id yozilmaydi.

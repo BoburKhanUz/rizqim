@@ -258,6 +258,10 @@ final class RevisionMap
         'keshbek_transfers' => [[self::NONE, 'append-only record of a keshbek balance moved between users rows (invite merge); the users rows it moves are touched themselves, the admin report and card read it live']],
         // Wave P step 2 (docs/ANALYTICS_PLAN.md A.2, 5): an ingestion moves no ETag; only the aggregation jobs read it
         'analytics_events' => [[self::NONE, 'raw analytics events; no screen polls them']],
+        // T3 step 4 (agent B1): campaigns and attribution
+        'campaigns' => [[self::NONE, 'admin and owner marketing screens, read when opened, not polled']],
+        'user_attributions' => [[self::NONE, 'first touch of a customer account, written once at registration; read by marketing counts only']],
+        'pending_attributions' => [[self::NONE, 'bot /start links parked until the person registers; no screen shows them']],
         // Wave P step 6 (docs/ANALYTICS_PLAN.md A.2): the apps' own error reports; only the RIZQIM team's Monitoring reads them
         'client_error_groups' => [[self::NONE, 'RIZQIM team monitoring: app error groups (admin screens are not revision-scoped)']],
         'client_error_reports' => [[self::NONE, 'RIZQIM team monitoring: stored samples of app error reports']],

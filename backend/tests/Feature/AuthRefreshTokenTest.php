@@ -79,7 +79,9 @@ class AuthRefreshTokenTest extends TestCase
     {
         $data = $this->telegramLogin(5550000)->assertOk()->json('data');
 
-        $this->assertSame(['token', 'user', 'store', 'sms_verification_required'], array_keys($data));
+        // T3 step 4 added `start` (what the launch was, from the signed initData only); nothing else changed
+        $this->assertSame(['token', 'user', 'store', 'sms_verification_required', 'start'], array_keys($data));
+        $this->assertSame(['kind' => 'none', 'store_uuid' => null], $data['start']);
         $this->assertSame(0, Device::count());
         $this->assertSame(0, RefreshToken::count());
         $this->assertNull(PersonalAccessToken::first()->device_id);
@@ -91,7 +93,7 @@ class AuthRefreshTokenTest extends TestCase
     {
         $data = $this->deviceLogin();
 
-        $this->assertSame(['token', 'user', 'store', 'sms_verification_required', 'token_expires_at', 'refresh_token', 'refresh_token_expires_at', 'device'], array_keys($data));
+        $this->assertSame(['token', 'user', 'store', 'sms_verification_required', 'start', 'token_expires_at', 'refresh_token', 'refresh_token_expires_at', 'device'], array_keys($data));
         $this->assertStringStartsWith('rt_', $data['refresh_token']);
         $this->assertSame('customer_mobile', $data['device']['type']);
         $this->assertArrayNotHasKey('push_token', $data['device']);

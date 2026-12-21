@@ -86,7 +86,7 @@ trait TenancyWorld
         $district = (int) DB::table('districts')->insertGetId(['region_id' => $region, 'name_uz' => 'Chilonzor', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
         $this->world['A'] += ['region' => $region, 'district' => $district];
         $this->world['B'] += ['region' => $region, 'district' => $district];
-        config(['services.telegram.bot_token' => 'tenancy-test-bot']);
+        config(['services.telegram.bot_token' => 'tenancy-test-bot', 'services.telegram.bot_username' => 'tenancy_test_bot']);
         foreach (['A' => 'A-', 'B' => self::MARK] as $side => $prefix) {
             $this->buildSide($side, $prefix);
         }
@@ -428,6 +428,8 @@ trait TenancyWorld
 
         // A promo code of the store, and an order it is applied to
         $w['promo_code'] = \App\Models\PromoCode::create(['code' => $p === 'A-' ? 'AKOD10' : 'ZZBKOD10', 'type' => 'percentage', 'value' => 10, 'store_id' => $w['store']->id, 'is_active' => true]);
+        // T3 step 21 (agent B4): a campaign of the store (campaigns is not under row-level security: the owner API filters itself)
+        $w['campaign'] = \App\Models\Campaign::create(['code' => $p === 'A-' ? 'r_a_kampaniya' : 'r_zzb_kampaniya', 'name' => $p . 'Stol QR', 'channel' => 'store_qr', 'store_id' => $w['store']->id, 'starts_at' => now()->subDay(), 'is_active' => true]);
         $w['table4'] = DiningTable::create($at + ['hall_id' => $w['hall']->id, 'name' => $p . 'Stol 4', 'kind' => 'table', 'seats' => 4]);
         $w['promo_order'] = $open(['channel' => 'pos_hall', 'table_id' => $w['table4']->id, 'guests_count' => 2, 'items' => [['variant_id' => $w['variant']->uuid, 'quantity' => 2]], 'send' => true]);
         $this->own($c, 'POST', "/pos/orders/{$w['promo_order']->uuid}/promo", ['version' => $version($w['promo_order']), 'code' => $w['promo_code']->code]);

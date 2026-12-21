@@ -23,6 +23,9 @@ return [
         'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET'),
         'bot_username' => env('TELEGRAM_BOT_USERNAME'),
         'webapp_url' => env('TELEGRAM_WEBAPP_URL'),
+        // T3: the Mini App's short name in BotFather (t.me/<bot>/<short>?startapp=...). Unset: campaign and store links
+        // are t.me/<bot>?startapp=..., which needs the bot's Main Mini App set in BotFather (docs/OPERATIONS.md)
+        'miniapp_short_name' => env('TELEGRAM_MINIAPP_SHORT_NAME'),
         // Platform alerts for superadmins (e.g. a delivered order whose ledger booking failed); none when unset
         'superadmin_chat_id' => env('TELEGRAM_SUPERADMIN_CHAT_ID'),
         // P4-15: the ops group that hears about monitoring alerts (opened and resolved); the superadmin chat when unset

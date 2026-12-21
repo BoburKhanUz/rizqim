@@ -38,6 +38,58 @@ class AnalyticsStartParamTest extends TestCase
         }
     }
 
+    /** T3 step 4: the grammar of design section 2, row by row */
+    public function test_only_a_campaign_code_and_a_stores_customer_link_are_attributable(): void
+    {
+        $uuid = '9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d';
+        $cases = [
+            // param, kind, campaign code, store uuid
+            ['c_tg_ads_1', StartKind::CAMPAIGN, 'tg_ads_1', null],
+            ['c_' . str_repeat('a', 32), StartKind::CAMPAIGN, str_repeat('a', 32), null],
+            ['c_' . str_repeat('a', 33), StartKind::UNKNOWN, null, null],
+            ['c_ab', StartKind::UNKNOWN, null, null],
+            ['c_', StartKind::UNKNOWN, null, null],
+            ['s_' . $uuid, StartKind::STORE, null, $uuid],
+            ['S_' . strtoupper($uuid), StartKind::STORE, null, $uuid],
+            // An s_ that is no uuid: a store's kind (what an old app reports), nothing to resolve
+            ['s_12', StartKind::STORE, null, null],
+            ['s_' . $uuid . 'x', StartKind::STORE, null, null],
+            ['s_' . str_replace('-', '', $uuid), StartKind::STORE, null, null],
+            // The group-binding / store-context link never yields a store to attribute to
+            ['store_' . $uuid, StartKind::STORE, null, null],
+            ['STORE_' . $uuid, StartKind::STORE, null, null],
+            ['rizqim_42', StartKind::REFERRAL, null, null],
+            ['ref_42', StartKind::REFERRAL, null, null],
+            ['referrer_42', StartKind::REFERRAL, null, null],
+            ['invite_' . $uuid, StartKind::INVITE, null, null],
+            // A bare invite token, and an invite token that happens to look like nothing of ours
+            [$uuid, StartKind::UNKNOWN, null, null],
+            ['invite_c_tg_ads_1', StartKind::INVITE, null, null],
+            ['ref_c_tg_ads_1', StartKind::REFERRAL, null, null],
+        ];
+        foreach ($cases as [$param, $kind, $code, $storeUuid]) {
+            $parsed = StartParam::parse($param);
+            $this->assertSame($kind, $parsed->kind, $param);
+            $this->assertSame($code, $parsed->campaignCode, $param);
+            $this->assertSame($storeUuid, $parsed->storeUuid, $param);
+            $this->assertSame($code !== null || $storeUuid !== null, $parsed->attributable(), $param);
+        }
+
+        // Telegram's limits: every link we build fits the bot's 64 characters; 512 is the Mini App's
+        $this->assertSame(38, strlen(StartParam::forStore($uuid)));
+        $this->assertLessThanOrEqual(64, strlen(StartParam::forCampaign(str_repeat('a', 32))));
+        $this->assertSame(StartKind::CAMPAIGN, StartParam::parse(StartParam::forCampaign('abc'))->kind);
+        $this->assertSame($uuid, StartParam::parse(StartParam::forStore(strtoupper($uuid)))->storeUuid);
+        $this->assertSame(StartKind::UNKNOWN, StartParam::parse('c_abc' . str_repeat('x', 510))->kind);
+        $this->assertFalse(StartParam::parse(str_repeat('x', 513))->attributable());
+
+        // user_attributions.start_kind: only what a first touch can be
+        $this->assertSame([1, 2, 3], [StartKind::CAMPAIGN->code(), StartKind::REFERRAL->code(), StartKind::STORE->code()]);
+        $this->assertNull(StartKind::INVITE->code());
+        $this->assertNull(StartKind::NONE->code());
+        $this->assertNull(StartKind::UNKNOWN->code());
+    }
+
     public function test_platform_names_map_to_codes_and_anything_else_is_unknown(): void
     {
         $this->assertSame(AnalyticsPlatform::IOS, AnalyticsPlatform::fromTelegram('ios'));

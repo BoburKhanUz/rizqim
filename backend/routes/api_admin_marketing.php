@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Admin\AdminMarketingBannerController;
+use App\Http\Controllers\Api\V1\Admin\AdminMarketingCampaignController;
 use App\Http\Controllers\Api\V1\Admin\AdminMarketingCategoryController;
 use App\Http\Controllers\Api\V1\Admin\AdminMarketingLookupController;
 use App\Http\Controllers\Api\V1\Admin\AdminMarketingPromoCodeController;
@@ -50,4 +51,19 @@ Route::middleware('admin.can:marketing.manage')->group(function () use ($id) {
         Route::delete('/marketing/promo-codes/{id}', [AdminMarketingPromoCodeController::class, 'destroy'])->where('id', $id)->name('marketing.promo_codes.deleted');
         Route::delete('/marketing/categories/{id}', [AdminMarketingCategoryController::class, 'destroy'])->where('id', $id)->name('marketing.categories.deleted');
     });
+});
+
+// T3 step 4: campaigns (links told apart by `c_<code>`). Never deleted, so there is no DELETE; `code` and `store_id`
+// never change. Counts only
+Route::middleware('admin.can:marketing.view')->group(function () use ($id) {
+    Route::get('/marketing/campaigns', [AdminMarketingCampaignController::class, 'index'])->name('marketing.campaigns');
+    Route::get('/marketing/campaigns/{id}', [AdminMarketingCampaignController::class, 'show'])->where('id', $id)->name('marketing.campaign');
+    Route::get('/marketing/campaigns/{id}/qr', [AdminMarketingCampaignController::class, 'qr'])->where('id', $id)->name('marketing.campaigns.qr');
+});
+
+Route::middleware('admin.can:marketing.manage')->group(function () use ($id) {
+    Route::post('/marketing/campaigns', [AdminMarketingCampaignController::class, 'store'])->name('marketing.campaigns.created');
+    Route::patch('/marketing/campaigns/{id}', [AdminMarketingCampaignController::class, 'update'])->where('id', $id)->name('marketing.campaigns.updated');
+    Route::post('/marketing/campaigns/{id}/activate', [AdminMarketingCampaignController::class, 'activate'])->where('id', $id)->name('marketing.campaigns.activated');
+    Route::post('/marketing/campaigns/{id}/deactivate', [AdminMarketingCampaignController::class, 'deactivate'])->where('id', $id)->name('marketing.campaigns.deactivated');
 });

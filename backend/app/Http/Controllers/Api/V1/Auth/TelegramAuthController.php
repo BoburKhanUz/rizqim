@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1\Auth;
 
+use App\Domain\Analytics\Attribution\AttributionRecorder;
+use App\Domain\Analytics\StartKind;
+use App\Domain\Analytics\StartParam;
 use App\Http\Controllers\Controller;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
@@ -28,12 +31,21 @@ class TelegramAuthController extends Controller
     ) {}
 
     #[ApiDocResponse(403, 'Superadmin yoki RIZQIM jamoasi hisobi: Telegram orqali kirish yopiq (`reason: platform_account`), yoki bu bot orqali kirib bo\'lmaydi', type: 'array{success: false, message: string, data: array{reason?: string}}')]
-    #[ApiDocResponse(200, description: '`device` yuborilganda `token` qisqa muddatli bo\'ladi va refresh maydonlari qo\'shiladi.', type: 'array{success: true, message: string, data: array{token: string, user: User, store: Store|null, sms_verification_required: bool, token_expires_at?: string, refresh_token?: string, refresh_token_expires_at?: string, device?: array{uuid: string, type: string, name: string, platform: string|null, app_version: string|null, store_id: int|null, branch_id: int|null, user: array{id: int, name: string, role: string}|null, has_push_token: bool, last_seen_at: string|null, revoked_at: string|null, created_at: string|null}}}')]
+    #[ApiDocResponse(200, description: '`device` yuborilganda `token` qisqa muddatli bo\'ladi va refresh maydonlari qo\'shiladi. `start`: ilova qaysi havola bilan ochilgani (Telegram imzolagan `start_param` bo\'yicha; so\'rov tanasidagi qiymat emas). `store_uuid` — restoran havolasi (`s_<uuid>`) yoki restoran kampaniyasi bo\'lsa, mijoz ilovasi shu restoran sahifasini ochadi; aks holda null.', type: 'array{success: true, message: string, data: array{token: string, user: User, store: Store|null, sms_verification_required: bool, start: array{kind: StartKind, store_uuid: string|null}, token_expires_at?: string, refresh_token?: string, refresh_token_expires_at?: string, device?: array{uuid: string, type: string, name: string, platform: string|null, app_version: string|null, store_id: int|null, branch_id: int|null, user: array{id: int, name: string, role: string}|null, has_push_token: bool, last_seen_at: string|null, revoked_at: string|null, created_at: string|null}}}')]
+    /**
+     * Telegram sign-in (Mini App)
+     *
+     * `start_param` in the body is the legacy carrier of a staff invite, a friend's referral link and the
+     * `store_<uuid>` store context, used only when the signed initData has none. Campaign and store-link attribution
+     * (`c_<code>`, `s_<uuid>`) never reads it: only the `start_param` Telegram signed inside `initData` counts.
+     */
     public function authenticate(Request $request): JsonResponse
     {
         $request->validate([
             'initData' => 'required|string',
             'bot_username' => 'required|string',
+            // No length rule: a value longer than Telegram's own 512 is no link of ours (StartParam::parse: unknown),
+            // never a refused sign-in
             'start_param' => 'nullable|string',
         ] + DeviceRegistrationRules::rules()); // optional `device`: opt-in refresh tokens (the Mini App sends none)
 
@@ -47,10 +59,6 @@ class TelegramAuthController extends Controller
 
         if ($isGlobalBot) {
             $botToken = config('services.telegram.bot_token');
-            if ($request->start_param && str_starts_with($request->start_param, 'store_')) {
-                $uuid = str_replace('store_', '', $request->start_param);
-                $store = Store::where('uuid', $uuid)->where('is_active', true)->first();
-            }
         } else {
             $store = Store::where('telegram_bot_username', $request->bot_username)
                 ->where('is_active', true)
@@ -68,13 +76,27 @@ class TelegramAuthController extends Controller
         }
 
         // 2. Validate InitData first
-        $telegramUser = $this->validateAction->execute(
+        $verified = $this->validateAction->verified(
             $request->initData, 
             $botToken
         );
 
-        if (!$telegramUser) {
+        if (!$verified) {
             return $this->error('Invalid Telegram authentication data.', [], 401);
+        }
+        $telegramUser = $verified['user'];
+
+        // T3 step 4. Two values, never mixed:
+        // - $signedStart: the launch's start_param as Telegram SIGNED it. The only input of campaign / store-link
+        //   attribution and of `data.start`. A store's own bot is not trusted with it (its owner holds the token).
+        // - $startParam: what the invite, referral and `store_<uuid>` flows have always read: the signed value when
+        //   the launch has one, else the request body (unsigned; it grants nothing a crafted link would not).
+        $signedStart = $botStore === null ? StartParam::parse($verified['start_param']) : null;
+        $startParam = $verified['start_param'] ?? $request->start_param;
+
+        if ($isGlobalBot && $startParam && str_starts_with($startParam, 'store_')) {
+            $uuid = str_replace('store_', '', $startParam);
+            $store = Store::where('uuid', $uuid)->where('is_active', true)->first();
         }
 
         // 3. Store bots keep their legacy single-tenant fallback; the global marketplace bot needs no store: a customer
@@ -91,7 +113,7 @@ class TelegramAuthController extends Controller
 
         // 4. Find or Create User
         try {
-            $user = $this->authenticateAction->execute($telegramUser, $store, $request->start_param, $botStore);
+            $user = $this->authenticateAction->execute($telegramUser, $store, $startParam, $botStore, $signedStart);
         } catch (PlatformAccountSignInException $e) {
             // P4-25: superadmin and platform accounts sign in through the control center only
             return $this->error($e->getMessage(), ['reason' => PlatformAccountSignInException::REASON], 403);
@@ -123,6 +145,9 @@ class TelegramAuthController extends Controller
             'user' => $user,
             'store' => $resolvedStore,
             'sms_verification_required' => \App\Services\Sms\SmsDriver::verificationRequired(),
+            // T3 step 4: what the launch was (signed start_param only) and, for a store link, the store to open.
+            // An ordinary sign-in reads nothing for it
+            'start' => app(AttributionRecorder::class)->launch($user, $signedStart),
         ], $deviceTokens?->toArray() ?? []), 'Authenticated successfully.');
     }
 }

@@ -22,7 +22,7 @@ class ForgetUserAnalyticsCommand extends Command
         {user : Foydalanuvchi ID raqami (users.id)}
         {--reason= : Sabab (masalan, so\'rov raqami): jurnalga yoziladi}';
 
-    protected $description = "Bitta foydalanuvchining barcha statistika yozuvlarini (analytics_events) o'chiradi";
+    protected $description = "Bitta foydalanuvchining barcha statistika yozuvlarini (analytics_events) va atributsiyasini (qaysi havola orqali kelgani) o'chiradi";
 
     public function handle(AnalyticsErasure $erasure): int
     {
@@ -53,7 +53,7 @@ class ForgetUserAnalyticsCommand extends Command
         ]);
         Log::notice('analytics:forget-user executed', $payload + ['user_id' => $user->id]);
 
-        $this->info("User #{$user->id}: {$deleted} ta statistika yozuvi o'chirildi.");
+        $this->info("User #{$user->id}: {$deleted} ta statistika yozuvi o'chirildi (atributsiya yozuvlari bilan birga).");
         $this->info("Ilova xatolari namunalari foydalanuvchidan uzildi: {$unlinked} ta.");
 
         return self::SUCCESS;

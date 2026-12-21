@@ -22,6 +22,23 @@ ham kiradi (`store: null`: faol do'kon yo'q yoki `store_<uuid>` faol emas/noma'l
 qiladi (404). Faol bo'lmagan do'kon xodimi Telegram orqali har qanday bot va havoladan 404 oladi (kirish qaytaradigan
 hisob bo'yicha); SMS kod, refresh token va kassa bunga bog'liq emas (P4-22: kassa to'xtamaydi). Batafsil: [API.md](API.md) 2-bo'lim.
 
+**`start_param`: imzolangan va tanadagi (T3, 4-qadam).** Javobga `start: {kind, store_uuid}` qo'shildi (`kind`: `none`,
+`campaign`, `referral`, `store`, `invite`, `unknown`). Ikki qiymat hech qachon aralashtirilmaydi:
+- **imzolangan** — Telegram `initData` ichida imzolagan `start_param` (`ValidateTelegramInitDataAction::verified`).
+  Kampaniya (`c_<kod>`) va restoran havolasi (`s_<uuid>`) atributsiyasi hamda `data.start` **faqat** shundan olinadi.
+  `store_uuid` — faol restoran havolasi yoki restoran kampaniyasi bo'lsa, mijoz ilovasi shu restoran sahifasini ochadi.
+  Do'konning o'z boti orqali kirishda (token egasi istalgan qiymatni imzolay oladi) u umuman o'qilmaydi;
+- **tanadagi** (`start_param` maydoni; uzunlik cheklovi yo'q — 512 belgidan uzun qiymat kirishni rad etmaydi, shunchaki
+  hech qaysi havolaga mos kelmaydi) — xodim taklifi, do'st taklifi va `store_<uuid>` uchun eski tashuvchi: imzolangan
+  qiymat bo'lmagandagina ishlatiladi. Atributsiya uni hech qachon o'qimaydi. Mijoz ilovasi tanaga
+  `Telegram.WebApp.initDataUnsafe.start_param` ni qo'yadi, ya'ni imzolangan qiymatning o'zini: ikkalasi farq qilmaydi.
+Mavjud foydalanuvchining oddiy kirishi (havolasiz) uchun qo'shimcha so'rov ham, kesh yozuvi ham yo'q; atributsiya
+yozuvi xato bersa ham kirish to'xtamaydi (alohida savepoint). Atributsiya yozuvi foydalanuvchi qatori **saqlangandan
+keyin**, alohida yoziladi (bitta tranzaksiyada emas — ataylab: kirish statistika yozuviga bog'lanmaydi); shu sababli
+`AttributionRecorder::forNewUser` / `park` tashqi tranzaksiya ichidan chaqirilmaydi. Havolali kirish hech narsaga mos
+kelmasa (o'chirilgan kampaniya, faol bo'lmagan restoran) oldingi kirish belgisi (`analytics:launch:<id>`) o'chiriladi.
+Qoidalar: [API.md](API.md) "Kampaniyalar".
+
 **Superadmin va RIZQIM jamoasi Telegram yoki SMS bilan kirmaydi (P4-25).** Superadmin (`users.role = super_admin`) va
 jamoa a'zolari (`platform`, `users.platform_role` belgilangan) faqat Boshqaruv markazi orqali kiradi (`/admin/auth/*`,
 yuqoridagi jadval). `POST /auth/telegram` va `POST /auth/phone/verify` (mijoz ham, `account: staff` ham) ularga hech qachon
