@@ -70,7 +70,7 @@ Varaqlar:
 - **Ma'lumot** — do'kon, davr va cheklovlar ro'yxati.
 
 **Cheklovlar** (faylning «Ma'lumot» varag'ida ham yozilgan):
-- MXIK kodi — taomning **bugungi** kodi, sotilgan paytdagi emas (sotilgandagisi fiskal chekda).
+- MXIK kodi, qadoq kodi va QQS stavkasi — taom **sotilgan paytdagi** qiymati: keyin taom kodini o'zgartirsangiz, oldingi sotuvlar eski kod bilan qoladi (davr ichida kod o'zgargan taom ikki qatorda chiqadi). Bu imkoniyat qo'shilishidan oldingi sotuvlarda va kodsiz sotilgan taomlarda — taomning bugungi kodi.
 - Chegirma schyot darajasida: taom qatoriga taqsimlanmagan, shuning uchun jami blokida alohida qator.
 - Chiqimlarda faqat kassadan naqd chiqqanlari bor: kartadan yoki o'tkazma bilan xarid tizimda yo'q.
 - Onlayn tushum «Tushum» ustuniga kirmaydi (alohida ustun).

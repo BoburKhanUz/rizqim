@@ -325,6 +325,7 @@ class CreateOrderAction
                     'batch_quantity' => $batch ? $line['quantity']->times(MenuAvailability::consumptionOf($variant))->toString() : null,
                     'set_parts' => app(\App\Domain\Pos\Menu\MealSets::class)->partsFor($variant), // P6-15: a kompleks keeps its parts
                     'combo_parts' => $combo['parts'] ?? null, // P6-31: a combo keeps its parts as sold
+                    'fiscal' => OrderItem::fiscalSnapshot($variant->product), // Wave T1: MXIK, package code, VAT rate as sold
                     'variant_model' => $variant, // Temporary reference for stock deduction
                 ];
             }
@@ -495,7 +496,7 @@ class CreateOrderAction
                     'stock_taken' => $data['variant_model']->stock !== null ? $data['quantity']->toString() : null,
                     'set_parts' => $data['set_parts'],
                     'combo_parts' => $data['combo_parts'],
-                ]);
+                ] + $data['fiscal']);
                 // P6-31: one kitchen line per combo part, each to its own station
                 if ($data['combo_parts']) {
                     app(\App\Domain\Pos\Menu\ComboKitchen::class)->createParts($created, $data['combo_parts']);

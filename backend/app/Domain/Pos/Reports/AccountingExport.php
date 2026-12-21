@@ -57,9 +57,20 @@ final class AccountingExport
         'advance' => 'Avans', 'bonus' => 'Mukofot', 'payroll' => 'Ish haqi qaydnomasi', 'tips' => 'Choy puli',
     ];
 
+    /**
+     * Wave T1: the fiscal fields of a sold line. The line's own snapshot (order_items.mxik_code, package_code,
+     * vat_rate, written when the line is created) as one set when it has an MXIK code; else (a line sold before the
+     * snapshot, or sold while its dish had no code) the dish's current fields, as the workbook always showed.
+     */
+    private const SOLD_MXIK = 'coalesce(oi.mxik_code, p.mxik_code)';
+
+    private const SOLD_PACKAGE = 'case when oi.mxik_code is not null then oi.package_code else p.package_code end';
+
+    private const SOLD_VAT = 'case when oi.mxik_code is not null then oi.vat_rate else p.vat_rate end';
+
     public const LIMITS = [
         "Kun — biznes kun (filialning kun boshi bo'yicha); asos — smenalar: tushum smena hisobotlari (Z) bilan bir xil.",
-        "MXIK, qadoq kodi va QQS stavkasi — taomning bugungi qiymati: sotuv qatoriga nusxalanmagan (sotilgandagi kod fiskal chekda).",
+        "MXIK, qadoq kodi va QQS stavkasi — taom sotilgan paytdagi qiymati (sotuv qatoriga yozib qo'yiladi); kod o'zgargan taom davr ichida ikki qatorda chiqadi. Bu yozuv kiritilishidan oldingi va kodsiz sotilgan qatorlarda — taomning bugungi qiymati.",
         "Chegirma schyot darajasida: taom qatoriga taqsimlanmagan, shuning uchun jami blokida alohida qator.",
         "Chiqimlar — faqat kassadan naqd chiqqani (xarid, chiqim, ish haqi), miqdorsiz; kartadan yoki o'tkazma bilan xarid tizimda yo'q.",
         "Tushum — kassada olingan pul (qaytarishdan oldin): shu kunning smena hisobotlari (Z) yig'indisi; qaytarish alohida ustunda.",
@@ -245,8 +256,8 @@ final class AccountingExport
     }
 
     /**
-     * What was sold: the paid bills' lines by branch, dish, variant and MXIK, and the totals block that ends in the
-     * bills' total.
+     * What was sold: the paid bills' lines by branch, dish, variant and MXIK (as sold: SOLD_MXIK), and the totals block
+     * that ends in the bills' total.
      *
      * @param  list<int>  $shiftIds
      * @param  array<int, string>  $names
@@ -268,9 +279,13 @@ final class AccountingExport
                 ->whereIn('b.shift_id', $shiftIds)
                 // The parts of a combo are zero-priced kitchen lines: the combo line carries the money
                 ->whereNull('oi.combo_parent_id')
-                ->groupBy('b.branch_id', 'oi.product_variant_id', 'oi.product_name', 'oi.variant_name', 'oi.unit', 'p.mxik_code', 'p.package_code', 'p.vat_rate')
+                ->groupBy('b.branch_id', 'oi.product_variant_id', 'oi.product_name', 'oi.variant_name', 'oi.unit')
+                ->groupByRaw(self::SOLD_MXIK . ', ' . self::SOLD_PACKAGE . ', ' . self::SOLD_VAT)
                 ->orderBy('b.branch_id')->orderBy('oi.product_name')->orderBy('oi.variant_name')->orderBy('oi.product_variant_id')
-                ->selectRaw('b.branch_id, oi.product_variant_id, oi.product_name, oi.variant_name, oi.unit, p.mxik_code, p.package_code, p.vat_rate, sum(bi.quantity) as quantity, sum(bi.amount) as amount')
+                ->orderByRaw(self::SOLD_MXIK . ' nulls last')
+                ->selectRaw('b.branch_id, oi.product_variant_id, oi.product_name, oi.variant_name, oi.unit, '
+                    . self::SOLD_MXIK . ' as mxik_code, ' . self::SOLD_PACKAGE . ' as package_code, ' . self::SOLD_VAT . ' as vat_rate, '
+                    . 'sum(bi.quantity) as quantity, sum(bi.amount) as amount')
                 ->get();
 
             foreach ($lines as $line) {
