@@ -41,6 +41,24 @@ class ReviewRetentionTest extends TestCase
     }
 
     /**
+     * The user row deleted for good. Wave T5: an order does not go with its customer any more (orders.user_id is ON
+     * DELETE NO ACTION, as every key of a table under the tenant policy), so a customer who ordered can only be
+     * deleted once those orders are gone; the review stays through both deletes (it loses the two links).
+     */
+    private function removeAccount(User $user): void
+    {
+        try {
+            DB::transaction(fn () => DB::table('users')->where('id', $user->id)->delete());
+            $this->fail('A customer was deleted with their orders');
+        } catch (QueryException $e) {
+            $this->assertSame('23503', $e->getCode());
+            $this->assertStringContainsString('orders_user_id_foreign', $e->getMessage());
+        }
+        DB::table('orders')->where('user_id', $user->id)->delete();
+        DB::table('users')->where('id', $user->id)->delete();
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     private function publicReviews(): array
@@ -60,7 +78,7 @@ class ReviewRetentionTest extends TestCase
         $this->assertSame('Aziza Karimova', $this->publicReviews()[0]['user']['name']);
 
         // The account goes away for good (whatever the path: the database keeps the review)
-        DB::table('users')->where('id', $author->id)->delete();
+        $this->removeAccount($author);
 
         $kept = StoreRating::findOrFail($review->id);
         $this->assertNull($kept->user_id);
@@ -85,7 +103,7 @@ class ReviewRetentionTest extends TestCase
         config(['marketplace.read_model' => false]);
         $author = $this->makeCustomer(0, ['name' => 'Bobur']);
         $this->review($author);
-        DB::table('users')->where('id', $author->id)->delete();
+        $this->removeAccount($author);
 
         $this->assertSame(['id' => null, 'name' => "O'chirilgan foydalanuvchi"], $this->publicReviews()[0]['user']);
     }
@@ -130,7 +148,7 @@ class ReviewRetentionTest extends TestCase
         // A review whose author is gone, and one hidden on legal grounds
         $gone = $this->makeCustomer();
         $orphan = $this->review($gone, 3, 'Muallifi yo\'q');
-        DB::table('users')->where('id', $gone->id)->delete();
+        $this->removeAccount($gone);
         $hidden = $this->review($this->customer, 1, 'Yashirilgan');
         DB::table('store_ratings')->where('id', $hidden->id)->update(['hidden_at' => now(), 'hidden_by' => $this->owner->id, 'hidden_reason' => 'Sud qarori']);
 

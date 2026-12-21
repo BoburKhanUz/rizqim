@@ -3,13 +3,11 @@
 namespace Tests\Feature\PosBooking;
 
 use App\Domain\Pos\Contracts\AdvanceLedger;
-use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\BookingPayment;
 use App\Models\Category;
 use App\Models\IdempotencyKey;
 use App\Models\Order;
-use App\Models\Store;
 use App\Models\User;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +21,7 @@ use Tests\TestCase;
  */
 class PosBookingConcurrencyTest extends TestCase
 {
+    use \Tests\Support\PurgesStores;
     use PosBookingFixtures;
     use \Tests\Feature\AuditLogCleanup;
 
@@ -48,13 +47,12 @@ class PosBookingConcurrencyTest extends TestCase
             $storeIds = [$this->store->id, $this->foreignStore->id];
             $userIds = User::whereIn('store_id', $storeIds)->pluck('id')->push($this->customer->id)->all();
 
-            $this->withoutAuditLogGuard(fn () => AuditLog::whereIn('store_id', $storeIds)->orWhereIn('user_id', $userIds)->delete());
             IdempotencyKey::where('actor_type', 'user')->whereIn('actor_id', $userIds)->delete();
+            // The journals first (deposits, orders, audit lines): none of them goes with its booking or store
+            $this->purgeStoreJournals($storeIds, $userIds);
             Booking::whereIn('store_id', $storeIds)->delete();
-            Order::withTrashed()->whereIn('store_id', $storeIds)->forceDelete();
             $categoryId = $this->product->category_id;
-            Store::withTrashed()->whereIn('id', $storeIds)->forceDelete();
-            User::whereIn('id', $userIds)->forceDelete();
+            $this->purgeStores($storeIds, $userIds);
             Category::whereKey($categoryId)->forceDelete();
         }
 

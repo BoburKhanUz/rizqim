@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Enums\OrderStatus;
 use App\Models\Category;
-use App\Models\Order;
 use App\Models\Store;
 use App\Models\StoreRating;
 use App\Models\User;
@@ -19,6 +18,7 @@ use Tests\TestCase;
 class StoreRatingConcurrencyTest extends TestCase
 {
     use OrderLifecycleFixtures;
+    use \Tests\Support\PurgesStores;
 
     private string $dir;
 
@@ -45,10 +45,8 @@ class StoreRatingConcurrencyTest extends TestCase
             $userIds = User::where('store_id', $this->store->id)->pluck('id')
                 ->merge(collect($this->users)->pluck('id'))->push($this->customer->id)->unique()->all();
             StoreRating::where('store_id', $this->store->id)->delete();
-            Order::withTrashed()->where('store_id', $this->store->id)->forceDelete();
             $categoryId = $this->product->category_id;
-            $this->store->forceDelete();
-            User::whereIn('id', $userIds)->forceDelete();
+            $this->purgeStores([$this->store->id], $userIds);
             Category::whereKey($categoryId)->forceDelete();
         }
 

@@ -26,6 +26,7 @@ use Tests\TestCase;
  */
 class PaymentStoreIdConcurrencyTest extends TestCase
 {
+    use \Tests\Support\PurgesStores;
     use OrderLifecycleFixtures;
     use AuditLogCleanup;
 
@@ -63,18 +64,22 @@ class PaymentStoreIdConcurrencyTest extends TestCase
     {
         if (isset($this->store)) {
             // Whatever happened, the schema ends complete (the migration is re-runnable) and the fixtures are gone
-            (require database_path(self::MIGRATION))->up();
-            $this->rowLevelSecurity()->up(); // the policies a test rolled back (it goes on where it stopped)
-            // up() above put the callable store helper back: the trigger takes its lookup inline again (third review L1)
-            (require database_path('migrations/2026_12_09_100200_inline_payments_parent_store_lookup.php'))->up();
-            DB::table('payments')->whereIn('order_id', collect($this->orders)->pluck('id'))->delete();
-            $userIds = User::whereIn('store_id', [$this->store->id, $this->other->id])->pluck('id')->push($this->customer->id)->all();
-            Order::withTrashed()->whereIn('store_id', [$this->store->id, $this->other->id])->forceDelete();
-            $categoryId = $this->product->category_id;
-            $this->store->forceDelete();
-            $this->other->forceDelete();
-            User::whereIn('id', $userIds)->forceDelete();
-            Category::whereKey($categoryId)->forceDelete();
+            // (also when a repair step throws: rows left behind would fail the tests that count every store)
+            try {
+                (require database_path(self::MIGRATION))->up();
+                $this->rowLevelSecurity()->up(); // the policies a test rolled back (it goes on where it stopped)
+                // up() above put the callable store helper back: the trigger takes its lookup inline again (third review L1)
+                (require database_path('migrations/2026_12_09_100200_inline_payments_parent_store_lookup.php'))->up();
+                // And the store key the first one adds is ON DELETE CASCADE, as it was written: wave T5 makes it NO ACTION
+                (require database_path('migrations/2026_12_25_100000_restrict_foreign_keys_into_tenant_tables.php'))->up();
+            } finally {
+                DB::table('payments')->whereIn('order_id', collect($this->orders)->pluck('id'))->delete();
+                $userIds = User::whereIn('store_id', [$this->store->id, $this->other->id])->pluck('id')->push($this->customer->id)->all();
+                $categoryId = $this->product->category_id;
+                // Wave T5: orders and the stores' other journals do not go with their store, they are removed first
+                $this->purgeStores([$this->store->id, $this->other->id], $userIds);
+                Category::whereKey($categoryId)->forceDelete();
+            }
         }
 
         if (isset($this->dir) && is_dir($this->dir)) {

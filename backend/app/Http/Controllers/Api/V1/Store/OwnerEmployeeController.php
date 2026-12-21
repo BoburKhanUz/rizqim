@@ -164,13 +164,14 @@ class OwnerEmployeeController extends Controller
             return $this->error('Ruxsat etilmagan', [], 403);
         }
 
-        // M4 stage 3 (security review H1): a person is one users row, and deleting it deletes what they did as a
-        // CUSTOMER at any store: orders.user_id is ON DELETE CASCADE, and bills, payments, refunds and QR payments go
-        // with the orders. Foreign-key actions run as the table owner, so no store guard and no row-level security
-        // policy sees them. Such a person is taken out of the store instead (no role, store, PIN or session) and stays
-        // the customer they also are. The same for staff who did anything in the store: the delete's ON DELETE SET
-        // NULL actions would erase WHO from the store's own money journal; and keshbek held, owed or earned through
-        // referred friends would go without a record (review H1). Only an account with no history is deleted.
+        // M4 stage 3 (security review H1): a person is one users row, and deleting it would take away what they did
+        // as a CUSTOMER at any store (their orders, and bills, payments, refunds and QR payments with them) and WHO
+        // from the store's own money journal. Since T5 the database refuses that itself (the foreign keys into the
+        // tables under the tenant policy are NO ACTION); before, they were ON DELETE CASCADE / SET NULL, and
+        // foreign-key actions run as the table owner, so no store guard and no row-level security policy saw them.
+        // Such a person is taken out of the store instead (no role, store, PIN or session) and stays the customer
+        // they also are. The same for keshbek held, owed or earned through referred friends, which would go without
+        // a record (review H1). Only an account with no history is deleted.
         // One transaction with the users row locked first (FOR UPDATE): an order, a referral naming the person or a
         // keshbek credit either committed before the check (and is seen) or waits for the delete / retire. Only that
         // one users row is locked and no store row at all, so the referral grant's store → users order
@@ -181,10 +182,14 @@ class OwnerEmployeeController extends Controller
                 return false;
             }
 
+            // T5: hasHistory is the cheap first answer, not the complete one: the foreign keys into the tables under
+            // the tenant policy are NO ACTION, and a row it does not ask about (orders.manager_id, vouchers.sold_by,
+            // an approved_by ...) makes the database refuse the delete. Then the person is retired as well
+            // (User::deleteOrRetire, in a savepoint so this transaction stays usable); the answer is the same
             if ($this->hasHistory($employee)) {
                 $employee->retireFromStore();
             } else {
-                $employee->delete();
+                $employee->deleteOrRetire();
             }
 
             return true;

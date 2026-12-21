@@ -155,11 +155,18 @@ class AdminAuditTest extends TestCase
         $this->assertSame('admin.test', AuditLog::find($entry->id)->action);
         $this->assertSame(['note' => 'asl'], AuditLog::find($entry->id)->payload_json);
 
-        // Deleting the actor keeps the entry, without the link (ON DELETE SET NULL is the one change allowed)
+        // Nor does the entry lose its actor when somebody deletes the user: the delete itself is refused (wave T5: the
+        // key is ON DELETE NO ACTION; it used to clear the link)
         $user = User::factory()->create();
         $linked = app(AuditLogger::class)->record('admin.test_linked', null, [], [], [], ['actor' => $user, 'device' => null]);
-        $user->delete();
-        $this->assertNull(AuditLog::find($linked->id)->user_id);
+        try {
+            DB::transaction(fn () => $user->delete());
+            $this->fail('A user named by an audit entry was deleted.');
+        } catch (QueryException $e) {
+            $this->assertSame('23503', $e->getCode());
+            $this->assertStringContainsString('audit_logs_user_id_foreign', $e->getMessage());
+        }
+        $this->assertSame($user->id, (int) AuditLog::find($linked->id)->user_id);
         $this->assertSame('admin.test_linked', AuditLog::find($linked->id)->action);
     }
 

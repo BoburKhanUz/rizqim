@@ -20,6 +20,7 @@ use Tests\TestCase;
  */
 class FiscalKeysConversionTest extends TestCase
 {
+    use \Tests\Support\PurgesStores;
     // M4: does DDL itself (tests/Concerns/UsesOwnerConnection.php): runs as the schema owner when the roles are split
     use \Tests\Concerns\UsesOwnerConnection;
     use OrderLifecycleFixtures;
@@ -131,6 +132,7 @@ class FiscalKeysConversionTest extends TestCase
         DB::statement('TRUNCATE fiscal_receipts');
         (require database_path('migrations/2026_11_25_100300_create_fiscal_receipt_keys_table.php'))->up();
         DB::statement('TRUNCATE fiscal_receipt_keys');
-        DB::table('stores')->where('name', 'like', 'Keys %')->delete();
+        // With their journals (wave T5: a store's rows under the tenant policy do not go with it)
+        $this->purgeStores(DB::table('stores')->where('name', 'like', 'Keys %')->pluck('id')->all());
     }
 }

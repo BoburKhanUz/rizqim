@@ -8,7 +8,6 @@ use App\Models\Category;
 use App\Models\Order;
 use App\Models\User;
 use App\Support\Database\OwnerConnection;
-use App\Support\Tenancy\TenantRls;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +29,7 @@ use Tests\TestCase;
 class TenantRlsProductionShapeTest extends TestCase
 {
     use AccessFixtures;
+    use \Tests\Support\PurgesStores;
     use RefreshDatabase;
 
     /** No wrapping transaction on any connection */
@@ -66,11 +66,8 @@ class TenantRlsProductionShapeTest extends TestCase
             DB::rollBack(0);
             $userIds = User::where('store_id', $this->store->id)->pluck('id')->push($this->customer->id)->all();
             PersonalAccessToken::whereIn('tokenable_id', $userIds)->delete();
-            Order::withTrashed()->where('store_id', $this->store->id)->forceDelete();
             $categoryId = $this->product->category_id;
-            $this->store->forceDelete();
-            User::whereIn('id', $userIds)->forceDelete();
-            Category::whereKey($categoryId)->forceDelete();
+            // Every audit line of this test first (also those without a store): a user they name cannot be deleted
             $owner = DB::connection(OwnerConnection::NAME);
             $owner->transaction(function () use ($owner) {
                 $owner->statement('ALTER TABLE audit_logs DISABLE TRIGGER audit_logs_append_only');
@@ -78,6 +75,9 @@ class TenantRlsProductionShapeTest extends TestCase
                 $owner->statement('ALTER TABLE audit_logs ENABLE TRIGGER audit_logs_append_only');
             });
             DB::disconnect(OwnerConnection::NAME);
+            // Wave T5: the store's journals do not go with it (orders, availability events, ...): they are removed first
+            $this->purgeStores([$this->store->id], $userIds);
+            Category::whereKey($categoryId)->forceDelete();
         }
 
         parent::tearDown();

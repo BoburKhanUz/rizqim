@@ -298,7 +298,7 @@ class User extends Authenticatable
      */
     public function retireFromStore(): void
     {
-        \Illuminate\Support\Facades\DB::transaction(function () {
+        $this->getConnection()->transaction(function () {
             $this->forceFill([
                 'role' => \App\Enums\UserRole::CUSTOMER, 'store_id' => null, 'branch_id' => null, 'staff_code' => null,
                 'telegram_invite_token' => null, 'pin_hash' => null, 'pin_set_at' => null,
@@ -308,9 +308,43 @@ class User extends Authenticatable
     }
 
     /**
-     * What deleting this users row would take away (OwnerEmployeeController::destroy, mergeInviteInto). As a CUSTOMER at
-     * ANY store (ON DELETE CASCADE on user_id): orders (and, from them, the money tables), complaints, ratings. As STAFF
-     * (ON DELETE SET NULL, or CASCADE for work sessions): the name on what they did. The cheap, indexed questions first:
+     * T5: deletes the users row, or, when the database refuses because a row somewhere still names the person, takes
+     * them out of the store instead (retireFromStore). True when the row was deleted. hasHistory() is the cheap first
+     * answer and the callers ask it first; it does not look at every column that names a user (orders.manager_id,
+     * discount_by, cancelled_by, the approved_by columns, vouchers.sold_by, order_bills.created_by and more), and the
+     * foreign keys into the tables under the tenant policy are NO ACTION now: the database is the complete answer.
+     *
+     * The delete runs in its own transaction level. Inside the caller's transaction that is a savepoint, and the
+     * refusal rolls back to it: PostgreSQL aborts a transaction on any error, and without the savepoint the caller's
+     * next statement would fail with 25P02. Only a foreign-key refusal is answered this way (SQLSTATE 23503; 23001,
+     * restrict_violation, is what ON DELETE RESTRICT raises from PostgreSQL 18); anything else is thrown on. A delete
+     * that a model event called off (delete() answers false) leaves the row too: the person is retired the same way.
+     */
+    public function deleteOrRetire(): bool
+    {
+        try {
+            if ($this->getConnection()->transaction(fn () => $this->delete()) !== false) {
+                return true;
+            }
+        } catch (\Illuminate\Database\QueryException $e) {
+            if (!in_array((string) $e->getCode(), ['23503', '23001'], true)) {
+                throw $e;
+            }
+        }
+
+        $this->retireFromStore();
+
+        return false;
+    }
+
+    /**
+     * What deleting this users row would take away (OwnerEmployeeController::destroy, mergeInviteInto): the cheap first
+     * answer to "may this row be deleted". As a CUSTOMER at ANY store: orders (and, from them, the money tables),
+     * complaints, ratings. As STAFF: the name on what they did. Since T5 the foreign keys into the tables under the
+     * tenant policy are NO ACTION (before: orders.user_id ON DELETE CASCADE, the staff columns SET NULL), so the
+     * database refuses such a delete itself, and for every column, also the ones not asked here (deleteOrRetire is the
+     * complete answer); complaints, ratings and work sessions are not under the policy and would still go with the
+     * row (ON DELETE CASCADE). The cheap, indexed questions first:
      * the audit journal names the actor of nearly everything done at a till or in the panel (audit_logs.user_id), then
      * deliveries (orders.courier_id), work sessions and tips; then the money columns that have no index of their own,
      * within the person's store: orders.waiter_id, pos_shifts.opened_by / closed_by, cash_movements.user_id,
@@ -354,9 +388,9 @@ class User extends Authenticatable
      * was itself referred by the invite row and one of its own orders earned the row a bonus that still stands, that
      * bonus is taken back (takeBackOwnBonus): $account never keeps a bonus for its own order, which no refund could
      * take back any more once its referrer is gone. Holding nothing any more, the invite row is then deleted, unless it
-     * has history (hasHistory: an order of its own, ON DELETE CASCADE, or anything else the employee delete keeps a
-     * row for; or keshbek still, a friend who named it after the lock, which no current path does): then it is
-     * retired instead (retireFromStore).
+     * has history (hasHistory: an order of its own, or anything else the employee delete keeps a row for; or keshbek
+     * still, a friend who named it after the lock, which no current path does) or the database refuses the delete
+     * because some other row names it (deleteOrRetire): then it is retired instead (retireFromStore).
      *
      * One transaction. Review M2: the stores of $account's orders whose bonus the invite row holds are locked first
      * (Store::ledgerLock, in id order), then every users row it changes, in one statement in id order: both rows and
@@ -412,13 +446,11 @@ class User extends Authenticatable
             $this->takeBackOwnBonus($account);
             $this->handKeshbekTo($account);
 
-            if (!$this->hasHistory()) {
-                $this->delete();
-
-                return true;
+            if ($this->hasHistory()) {
+                $this->retireFromStore();
+            } else {
+                $this->deleteOrRetire();
             }
-
-            $this->retireFromStore();
 
             return true;
         });

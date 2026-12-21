@@ -108,8 +108,9 @@ class CourierAssignmentTest extends TestCase
         $this->assertNotContains($panelInvite->id, $listed);
         $this->assertNotContains($pendingManager->id, $listed);
 
-        // With only pending couriers left, the owner stands in
-        $this->courier->delete();
+        // With only pending couriers left, the owner stands in (a courier with orders is taken out of the store, as
+        // the owner's "delete" does: the users row cannot go while orders name it)
+        $this->courier->retireFromStore();
         $this->assertSame($this->owner->id, $this->dispatchReadyOrder()->courier_id);
 
         // Once the invite is claimed the courier is a candidate like any other
@@ -132,7 +133,7 @@ class CourierAssignmentTest extends TestCase
         $this->assertNotContains($blocked->id, $listed);
 
         // With the only courier gone and the owner blocked, nobody stands in: the order is not dispatched
-        $this->courier->delete();
+        $this->courier->retireFromStore();
         $this->owner->forceFill(['blocked_at' => now()])->save();
         $order = $this->makeOrder(OrderStatus::READY);
         $this->setStatus($order, $this->manager, 'courier_assigned')->assertStatus(422);

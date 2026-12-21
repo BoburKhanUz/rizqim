@@ -21,6 +21,7 @@ use Tests\TestCase;
  */
 class KeshbekLiabilityReportSnapshotTest extends TestCase
 {
+    use \Tests\Support\PurgesStores;
     private const SIDE = 'keshbek_report_side';
 
     private ?Store $store = null;
@@ -45,10 +46,8 @@ class KeshbekLiabilityReportSnapshotTest extends TestCase
     {
         DB::disconnect(self::SIDE);
         if ($this->store !== null) {
-            DB::table('store_transactions')->where('store_id', $this->store->id)->delete();
-            Store::whereKey($this->store->id)->forceDelete();
-        }
-        if ($this->referrer !== null) {
+            $this->purgeStores([$this->store->id], [$this->referrer?->id]);
+        } elseif ($this->referrer !== null) {
             User::whereKey($this->referrer->id)->forceDelete();
         }
 

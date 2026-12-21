@@ -27,6 +27,7 @@ use Tests\TestCase;
  */
 class ReferralConcurrencyTest extends TestCase
 {
+    use \Tests\Support\PurgesStores;
     use AccessFixtures;
 
     private string $dir;
@@ -64,14 +65,10 @@ class ReferralConcurrencyTest extends TestCase
             // The keshbek checkout's notification rows for the store's staff (committed; ON DELETE SET NULL would keep them)
             DB::table('notification_logs')->whereIn('user_id', $userIds)
                 ->orWhereIn('order_id', Order::withoutGlobalScopes()->withTrashed()->whereIn('store_id', $stores)->select('id'))->delete();
-            StoreTransaction::query()->withoutGlobalScopes()->whereIn('store_id', $stores)->delete();
-            Payment::query()->withoutGlobalScopes()->whereIn('store_id', $stores)->delete();
-            Order::withoutGlobalScopes()->withTrashed()->whereIn('store_id', $stores)->forceDelete();
             DB::table('personal_access_tokens')->whereIn('tokenable_id', $userIds)->delete();
             $categoryId = $this->product->category_id;
-            $this->product->forceDelete();
-            Store::whereKey($stores)->forceDelete();
-            User::whereIn('id', $userIds)->forceDelete();
+            // The journals first (payments, store transactions, orders: none of them goes with its store), then the stores
+            $this->purgeStores($stores, $userIds);
             Category::whereKey($categoryId)->forceDelete();
         }
 

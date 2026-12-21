@@ -13,6 +13,7 @@ use App\Models\Store;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -29,6 +30,18 @@ class BranchService
 
     /** The audited and returned editable fields. */
     public const FIELDS = ['name', 'phone', 'address', 'region_id', 'district_id', 'latitude', 'longitude', 'radius_km', 'open_time', 'close_time', 'is_active', 'status'];
+
+    /**
+     * The money and journal tables with a branch_id that keep a branch from being deleted (deletionRefusal), besides
+     * orders: every table under the tenant policy whose branch foreign key is NO ACTION (T5). audit_logs is not one:
+     * its key stays ON DELETE SET NULL, the line keeps the store and a snapshot (delete).
+     */
+    public const HISTORY_TABLES = [
+        'pos_shifts', 'cash_movements', 'booking_payments', 'banquet_payments', 'banquet_payment_entries', 'pos_tips', 'pos_qr_payments', 'staff_pay_statements',
+        'customer_accounts', 'customer_account_entries', 'order_bills', 'pos_refunds', 'vouchers', 'voucher_entries', 'fiscal_receipts',
+    ];
+
+    public const HISTORY_REFUSAL = "Filialda kassa smenalari yoki pul harakatlari tarixi bor, uni o'chirib bo'lmaydi. O'rniga uni faol emas qiling.";
 
     public function __construct(
         private readonly AuditLogger $audit,
@@ -121,12 +134,13 @@ class BranchService
         if (Order::withTrashed()->where('branch_id', $branch->id)->exists()) {
             return "Filialda buyurtmalar bor, uni o'chirib bo'lmaydi. O'rniga uni faol emas qiling.";
         }
-        // M4 stage 3 audit: these tables are ON DELETE CASCADE from the branch. A branch without a single order may
-        // still have shifts, cash movements, booking deposits, banquet advances, tips, QR payments or pay statements:
-        // deleting it would delete that money history without a word
-        foreach (['pos_shifts', 'cash_movements', 'booking_payments', 'banquet_payments', 'banquet_payment_entries', 'pos_tips', 'pos_qr_payments', 'staff_pay_statements'] as $table) {
+        // M4 stage 3 audit: a branch without a single order may still have shifts, cash movements, booking deposits,
+        // banquet advances, tips, QR payments or pay statements. T5: and customer accounts, bills, refunds, vouchers
+        // or fiscal receipts, whose branch_id the delete used to clear (ON DELETE SET NULL; NULL reads as "the whole
+        // store"). All these foreign keys are NO ACTION now: the database would refuse the delete, this says why first
+        foreach (self::HISTORY_TABLES as $table) {
             if (DB::table($table)->where('branch_id', $branch->id)->exists()) {
-                return "Filialda kassa smenalari yoki pul harakatlari tarixi bor, uni o'chirib bo'lmaydi. O'rniga uni faol emas qiling.";
+                return self::HISTORY_REFUSAL;
             }
         }
         if (!Branch::where('store_id', $branch->store_id)->whereKeyNot($branch->id)->exists()) {
@@ -175,13 +189,35 @@ class BranchService
             . "biriktiring yoki o'chiring. O'chirilsa ular butun do'konga tegishli bo'lib qolardi.";
     }
 
-    public function delete(Branch $branch): void
+    /**
+     * Deletes the branch. Null when it is gone, or why it could not be deleted. T5: deletionRefusal is asked first by
+     * the caller, but an order, shift, bill, voucher or other row can be written for the branch between that check and
+     * the delete; the foreign keys are NO ACTION, so the database refuses then (SQLSTATE 23503; 23001 is ON DELETE
+     * RESTRICT's from PostgreSQL 18) and the answer is the refusal asked again (the sentence of what is there now).
+     * Any other error is thrown on. The delete and its audit line are one transaction level: inside a caller's
+     * transaction that is a savepoint, so the refusal leaves that transaction usable, and there is never a deleted
+     * branch without its line.
+     */
+    public function delete(Branch $branch): ?string
     {
         $snapshot = $this->snapshot($branch);
-        $branch->delete();
 
-        // The row is gone: the log keeps the store and the branch's last state (branch_id would point nowhere)
-        $this->audit->record('branch.deleted', $branch, $snapshot, [], [], ['store_id' => (int) $branch->store_id, 'branch_id' => null]);
+        try {
+            DB::transaction(function () use ($branch, $snapshot) {
+                $branch->delete();
+
+                // The row is gone: the log keeps the store and the branch's last state (branch_id would point nowhere)
+                $this->audit->record('branch.deleted', $branch, $snapshot, [], [], ['store_id' => (int) $branch->store_id, 'branch_id' => null]);
+            });
+        } catch (QueryException $e) {
+            if (!in_array((string) $e->getCode(), ['23503', '23001'], true)) {
+                throw $e;
+            }
+
+            return $this->deletionRefusal($branch) ?? self::HISTORY_REFUSAL;
+        }
+
+        return null;
     }
 
     /**
