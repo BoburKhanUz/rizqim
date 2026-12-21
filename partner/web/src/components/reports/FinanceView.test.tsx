@@ -8,12 +8,16 @@ import { FinanceView } from './FinanceView';
 
 const scope = vi.hoisted(() => ({ branchId: null as number | null }));
 vi.mock('../shell/BranchScope', () => ({ useBranchScope: () => ({ branchId: scope.branchId }) }));
+// The signed-in person's access; null is a page outside the provider
+const access = vi.hoisted(() => ({ value: null as import('../AuthProvider').Permissions | null }));
+vi.mock('../AuthProvider', async (original) => ({ ...(await original<typeof import('../AuthProvider')>()), useAccess: () => access.value }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }));
 
 beforeEach(() => setSession({ accessToken: 'token', expiresAt: Date.now() + 600_000, user: { id: 7, name: 'Aziz', role: 'owner' } }));
 afterEach(() => {
   setSession(null);
   scope.branchId = null;
+  access.value = null;
 });
 
 const params = (request: Request) => Object.fromEntries(new URL(request.url).searchParams);
@@ -273,5 +277,24 @@ describe('FinanceView top-up', () => {
     await userEvent.click(dialog.getByRole('button', { name: "To'lov sahifasini yaratish" }));
     expect(await dialog.findByRole('alert')).toBeInTheDocument();
     expect(dialog.queryByRole('link')).not.toBeInTheDocument();
+  });
+});
+
+describe('FinanceView Davr akti tab', () => {
+  const member = (branchScoped: boolean) => ({ role: 'manager', permissions: ['finance.view'], branchScoped, storeId: 1, branchId: branchScoped ? 2 : null, userId: 7, timezone: 'Asia/Tashkent' });
+
+  it('is there for store-wide staff', async () => {
+    access.value = member(false);
+    mockFetch(routes());
+    renderPage(<FinanceView />);
+    expect(await screen.findByRole('tab', { name: 'Davr akti' })).toBeInTheDocument();
+  });
+
+  it('is hidden for a branch-bound member', async () => {
+    access.value = member(true);
+    mockFetch(routes());
+    renderPage(<FinanceView />);
+    expect(await screen.findByRole('tab', { name: 'Qarz hisobi' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Davr akti' })).not.toBeInTheDocument();
   });
 });

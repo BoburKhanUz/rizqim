@@ -7,7 +7,7 @@ import { ApiError, saveFile } from '@/lib/api/client';
 import { downloadStoreStatement, useStoreStatement, type StatementAccountBlock, type StatementDiagnostic, type StatementFormat, type StoreStatement } from '@/lib/api/finance';
 import { errorText } from '@/lib/errors';
 import { useT } from '../I18nProvider';
-import { ACCOUNT_LABEL, diagnosticsOf, INVARIANT_LABEL, MONTH_NAMES, monthPresets, periodProblem, statementMoney as money, type PeriodProblem } from './statementModel';
+import { ACCOUNT_LABEL, DEFAULT_TIMEZONE, diagnosticsOf, INVARIANT_LABEL, momentInZone, MONTH_NAMES, monthPresets, periodProblem, statementMoney as money, todayIn, type PeriodProblem } from './statementModel';
 import { day, statusTone } from './storesModel';
 
 const PROBLEM_TEXT = {
@@ -20,16 +20,18 @@ const PROBLEM_TEXT = {
 // Davr akti (T2): the "Davr akti" tab of a store's card. Reads GET /admin/finance/stores/{id}/statement (finance.view): the
 // numbers the owner sees, plus the store's status and the platform's referral bonuses. Amounts are shown from the decimal
 // strings as they came (nothing is added up here). A 409 `statement_unbalanced` shows the diagnostics, never a figure. The
-// CSV/Excel buttons exist only for members with the export capability.
-export function StatementPanel({ storeId, statusLabel, canView, canExport }: { storeId: number; statusLabel: string; canView: boolean; canExport: boolean }) {
+// CSV/Excel buttons exist only for members with the export capability. `timezone` is the store's own zone when the card
+// knows it: "today" (the presets, the future check) is the store's day, Asia/Tashkent otherwise.
+export function StatementPanel({ storeId, statusLabel, canView, canExport, timezone = DEFAULT_TIMEZONE }: { storeId: number; statusLabel: string; canView: boolean; canExport: boolean; timezone?: string }) {
   const t = useT();
-  const presets = monthPresets();
+  const today = todayIn(timezone);
+  const presets = monthPresets(today);
   const [from, setFrom] = useState(presets[0]!.from);
   const [to, setTo] = useState(presets[0]!.to);
   const [exportError, setExportError] = useState<unknown>(null);
   const [exportNote, setExportNote] = useState<string | null>(null);
   const [exporting, setExporting] = useState<StatementFormat | null>(null);
-  const problem = periodProblem(from, to);
+  const problem = periodProblem(from, to, today);
   const statement = useStoreStatement(storeId, from, to, canView && problem === null);
 
   if (!canView) return <EmptyState icon={ShieldAlert} title={t('forbidden')} />;
@@ -153,13 +155,15 @@ function Diagnostics({ rows }: { rows: StatementDiagnostic[] }) {
 function StatementBlocks({ statement, statusLabel }: { statement: StoreStatement; statusLabel: string }) {
   const t = useT();
   const { store, period, accounts, summary, net, info, platform } = statement;
+  // Who took the money: RIZQIM, the restaurant, or (a value this screen does not know) the code as it came
+  const collectedBy = (who: string) => (who === 'platform' ? t('stores_statement_collectedBy_platform') : who === 'store' ? t('stores_statement_collectedBy_store') : who);
   const head: Array<[string, ReactNode]> = [
     [t('stores_statement_headStatus'), <Pill key="status" tone={statusTone(store.status)}>{statusLabel || store.status}</Pill>],
     [t('stores_statement_legalName'), store.legal_name ?? '—'],
     [t('stores_statement_tin'), store.tax_number ?? '—'],
     [t('stores_statement_period'), `${day(period.from)} — ${day(period.to)}`],
     [t('stores_statement_timezone'), period.timezone],
-    [t('stores_statement_generated'), period.generated_at],
+    [t('stores_statement_generated'), momentInZone(period.generated_at, period.timezone)],
   ];
   return (
     <>
@@ -249,7 +253,7 @@ function StatementBlocks({ statement, statusLabel }: { statement: StoreStatement
               {info.by_method.map((row) => (
                 <li key={`${row.method}-${row.collected_by}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
                   <span className="font-bold text-fg">{row.method}</span>
-                  <span className="text-fg-muted">{row.collected_by === 'platform' ? t('stores_statement_collectedBy_platform') : t('stores_statement_collectedBy_store')}</span>
+                  <span className="text-fg-muted">{collectedBy(row.collected_by)}</span>
                   <span className="text-fg-muted">{t('stores_statement_lineCount', { count: row.count })}</span>
                   <span className="ml-auto text-fg">{money(row.amount)}</span>
                 </li>

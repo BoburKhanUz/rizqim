@@ -1,14 +1,14 @@
 import { ApiError } from '@/lib/api/client';
 import type { StatementDiagnostic } from '@/lib/api/finance';
 import type { MessageKey } from '@/i18n';
-import { todayInTashkent } from './storesModel';
 
 // Davr akti (T2): the pure parts of the store card's statement tab. No amount is ever computed here: a sum is shown as the
 // decimal string the backend sent (only grouped in thousands for reading, never through a number).
 
 const NBSP = '\u00A0';
 
-// "1250000.50" -> "1 250 000,50 so'm" (always the two tiyin digits, so the figure reads as the backend wrote it)
+// "1250000.50" -> "1 250 000,50 so'm": the backend's own digits, whole and fraction, only grouped and with a comma. Nothing
+// is padded, cut or rounded (a value without a fraction is shown without one)
 export function statementMoney(value: string | null | undefined): string {
   const text = String(value ?? '').trim();
   const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(text);
@@ -21,9 +21,50 @@ export function statementMoney(value: string | null | undefined): string {
 // --- Period ---------------------------------------------------------------------------------------------------------------
 
 export const MAX_PERIOD_DAYS = 366;
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+// The zone the dates are of when the store names none
+export const DEFAULT_TIMEZONE = 'Asia/Tashkent';
 
-const tashkentToday = todayInTashkent;
+const isTimezone = (zone: string): boolean => {
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// The store's own zone when the store object carries one (the card's profile names none today), else Asia/Tashkent
+export function storeTimezone(store: unknown): string {
+  const zone = isRecord(store) ? store.timezone : undefined;
+  return typeof zone === 'string' && zone !== '' && isTimezone(zone) ? zone : DEFAULT_TIMEZONE;
+}
+
+// Today in `timeZone` as Y-m-d (an unknown zone is read as Asia/Tashkent)
+export function todayIn(timeZone: string = DEFAULT_TIMEZONE, now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: isTimezone(timeZone) ? timeZone : DEFAULT_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+
+// "2026-12-01T09:00:00+05:00" -> "01.12.2026 09:00" on the clock of `timeZone` (the period's own zone, never the
+// browser's); a value that is not a moment is shown as it came
+export function momentInZone(value: string | null | undefined, timeZone: string): string {
+  if (!value) return '—';
+  const moment = new Date(value);
+  if (Number.isNaN(moment.getTime())) return value;
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: isTimezone(timeZone) ? timeZone : DEFAULT_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(moment);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? '';
+  return `${part('day')}.${part('month')}.${part('year')} ${part('hour')}:${part('minute')}`;
+}
+
+// The UTC midnight of a calendar day, or null when the text is not a real day: 2026-02-31 is none (Date would roll it
+// into March), nor is 29 February of a year that is not a leap year
+function utcDay(value: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+  const [, year, month, date] = match.map(Number) as [number, number, number, number];
+  const time = Date.UTC(year, month - 1, date);
+  const check = new Date(time);
+  return check.getUTCFullYear() === year && check.getUTCMonth() === month - 1 && check.getUTCDate() === date ? time : null;
+}
 
 export const MONTH_NAMES = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'] as const;
 
@@ -39,7 +80,7 @@ export interface PeriodPreset {
 }
 
 // The current month up to today, then the five months before it in full
-export function monthPresets(today = tashkentToday(), count = 6): PeriodPreset[] {
+export function monthPresets(today = todayIn(), count = 6): PeriodPreset[] {
   const [year, month] = today.split('-').map(Number) as [number, number];
   const presets: PeriodPreset[] = [];
   for (let back = 0; back < count; back += 1) {
@@ -55,11 +96,10 @@ export function monthPresets(today = tashkentToday(), count = 6): PeriodPreset[]
 export type PeriodProblem = 'invalid' | 'order' | 'future' | 'long';
 
 // Why a from/to pair is not asked for (the backend says the same with a 422); null when it can be
-export function periodProblem(from: string, to: string, today = tashkentToday()): PeriodProblem | null {
-  if (!ISO_DAY.test(from) || !ISO_DAY.test(to)) return 'invalid';
-  const start = Date.parse(`${from}T00:00:00Z`);
-  const end = Date.parse(`${to}T00:00:00Z`);
-  if (Number.isNaN(start) || Number.isNaN(end)) return 'invalid';
+export function periodProblem(from: string, to: string, today = todayIn()): PeriodProblem | null {
+  const start = utcDay(from);
+  const end = utcDay(to);
+  if (start === null || end === null) return 'invalid';
   if (end < start) return 'order';
   if (from > today) return 'future';
   if ((end - start) / 86_400_000 + 1 > MAX_PERIOD_DAYS) return 'long';

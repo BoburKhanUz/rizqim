@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ReportDownloadError, unwrap, useStaffApi, type OkData, type StaffApi } from '@rizqim/staff';
 import type { Language } from '@rizqim/ui';
-import { addDays, daysInRange, isDay, startOfMonth, MAX_REPORT_DAYS, type DayRange } from './period';
+import { addDays, daysInRange, DEFAULT_TIMEZONE, isDay, startOfMonth, MAX_REPORT_DAYS, type DayRange } from './period';
 
 // Davr akti (docs/API.md "Davr akti (T2)"): the two accounts of the store over a period. Every figure is the server's
 // decimal string; nothing here adds, subtracts or rounds. Strings are only split into digits for display.
@@ -46,6 +46,25 @@ export function formatDecimal(value: string, language: Language, withCurrency = 
 
 // A zero amount as the server writes it ("0.00", "-0.00")
 export const isZeroDecimal = (value: string): boolean => /^-?0+(\.0+)?$/.test(value);
+
+// --- Moments -----------------------------------------------------------------------------------------------------------
+
+// "2026-10-21T08:00:00+05:00" → "21.10.2026 08:00" on the clock of `timeZone` (the statement's own zone, never the
+// browser's). An unknown zone falls back to the default one; a value that is not a moment is shown as it came.
+export function formatInZone(value: string, timeZone: string): string {
+  const moment = new Date(value);
+  if (Number.isNaN(moment.getTime())) return value;
+  const parts = (zone: string) =>
+    new Intl.DateTimeFormat('en-GB', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(moment);
+  let list: Intl.DateTimeFormatPart[];
+  try {
+    list = parts(timeZone);
+  } catch {
+    list = parts(DEFAULT_TIMEZONE);
+  }
+  const part = (type: Intl.DateTimeFormatPartTypes) => list.find((item) => item.type === type)?.value ?? '';
+  return `${part('day')}.${part('month')}.${part('year')} ${part('hour')}:${part('minute')}`;
+}
 
 // --- Period ----------------------------------------------------------------------------------------------------------
 
@@ -93,6 +112,9 @@ export interface StatementFile {
   filename: string;
 }
 
+// The most ledger rows a file holds (StoreStatementExport): the owner's 422 `too_many_rows` names no limit of its own
+export const STATEMENT_EXPORT_LIMIT: Record<StatementFormat, number> = { csv: 200000, xlsx: 100000 };
+
 export const statementFilename = (range: DayRange, format: StatementFormat): string => `rizqim_akt_${range.from}_${range.to}.${format}`;
 
 function filenameFrom(header: string | null): string | undefined {
@@ -118,7 +140,12 @@ export async function downloadStatement(api: StaffApi, range: DayRange, format: 
   return { blob: result.data as unknown as Blob, filename: filenameFrom(result.response.headers.get('Content-Disposition')) ?? statementFilename(range, format) };
 }
 
-export function useDownloadStatement(options: { onSuccess?: (file: StatementFile) => void; onError?: (error: unknown) => void; onSettled?: () => void } = {}) {
+export interface StatementDownloadInput {
+  range: DayRange;
+  format: StatementFormat;
+}
+
+export function useDownloadStatement(options: { onSuccess?: (file: StatementFile) => void; onError?: (error: unknown, input: StatementDownloadInput) => void; onSettled?: () => void } = {}) {
   const api = useStaffApi();
-  return useMutation({ ...options, mutationFn: (input: { range: DayRange; format: StatementFormat }) => downloadStatement(api, input.range, input.format) });
+  return useMutation({ ...options, mutationFn: (input: StatementDownloadInput) => downloadStatement(api, input.range, input.format) });
 }

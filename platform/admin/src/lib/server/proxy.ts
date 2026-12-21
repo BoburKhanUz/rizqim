@@ -182,8 +182,8 @@ async function forwardCall(request: NextRequest, segments: string[]): Promise<Ne
   if (request.method === 'GET' && upstream.ok && DOWNLOAD_PATHS.test(path) && DOWNLOAD_TYPES.test(upstreamType)) {
     const file = new NextResponse(await upstream.arrayBuffer(), { status: 200 });
     file.headers.set('Content-Type', upstreamType);
-    const disposition = upstream.headers.get('content-disposition');
-    if (disposition) file.headers.set('Content-Disposition', disposition);
+    // A file is always a download: without the backend's own header the browser must still save it, never render it
+    file.headers.set('Content-Disposition', upstream.headers.get('content-disposition') || 'attachment');
     const exportRows = upstream.headers.get('x-export-rows');
     if (exportRows && /^\d{1,9}$/.test(exportRows)) file.headers.set('X-Export-Rows', exportRows);
     const exportTruncated = upstream.headers.get('x-export-truncated');

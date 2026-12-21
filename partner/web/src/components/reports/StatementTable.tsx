@@ -3,17 +3,18 @@
 import { cx, formatNumber, type Language } from '@rizqim/ui';
 import { useI18n } from '../I18nProvider';
 import { formatDay } from './format';
-import { isMessageKey, type Translate } from '@/i18n';
-import { formatDecimal, isZeroDecimal, type Statement, type StatementAccount } from './statementApi';
+import { paymentMethodLabel } from '@rizqim/staff';
+import { formatDecimal, formatInZone, isZeroDecimal, type Statement, type StatementAccount } from './statementApi';
+import { STATEMENT_LINE_LABELS, STATEMENT_SUMMARY_LABELS, type StatementLabels } from './statementLabels';
 
 // The statement as one document: header, the two accounts, the summary, the net position and the "Ma'lumot uchun" block.
 // Used by the Moliya tab and by the print page, so both show the same JSON the same way. Money is the server's string,
 // only grouped for reading (formatDecimal); no total or difference is computed here.
 
-// A line's name: the server's own label in Uzbek, the panel's translation of its key in ru/en (the label when unknown)
-function lineLabel(t: Translate, language: Language, prefix: 'st_l_' | 'st_s_', key: string, label: string): string {
-  const textKey = `${prefix}${key}`;
-  return language !== 'uz' && isMessageKey(textKey) ? t(textKey) : label;
+// A line's name: the server's own label in Uzbek; in ru/en the panel's words for its key (the server's label when the
+// key is one this panel does not know yet)
+function lineLabel(language: Language, labels: StatementLabels, key: string, label: string): string {
+  return language === 'uz' ? label : (labels[key]?.[language] ?? label);
 }
 
 const th = 'px-3 py-2 text-footnote font-bold text-fg-muted';
@@ -80,7 +81,7 @@ function AccountTable({ title, account, showZero }: { title: string; account: St
             </tr>
             {lines.map((line) => (
               <tr key={line.key} className="border-b border-line">
-                <td className={td}>{lineLabel(t, language, 'st_l_', line.key, line.label)}</td>
+                <td className={td}>{lineLabel(language, STATEMENT_LINE_LABELS, line.key, line.label)}</td>
                 <td className={cx(td, 'text-right tabular-nums text-fg-muted')}>{formatNumber(line.count, language)}</td>
                 <td className={cx(td, 'text-right tabular-nums')}>{formatDecimal(line.amount, language)}</td>
               </tr>
@@ -90,6 +91,11 @@ function AccountTable({ title, account, showZero }: { title: string; account: St
                 <td colSpan={3} className={cx(td, 'text-fg-muted')}>{t('st_allZero')}</td>
               </tr>
             )}
+            <tr className="border-b border-line">
+              <td className={cx(td, 'font-bold')}>{t('st_movement')}</td>
+              <td className={cx(td, 'text-right tabular-nums text-fg-muted')}>{formatNumber(account.rows_count, language)}</td>
+              <td className={cx(td, 'text-right tabular-nums')}>{formatDecimal(account.movement, language)}</td>
+            </tr>
             <tr className="bg-surface-2 font-bold print:bg-transparent">
               <td className={td}>{t('st_closing')}</td>
               <td className={td} />
@@ -104,7 +110,9 @@ function AccountTable({ title, account, showZero }: { title: string; account: St
 
 export function StatementBody({ data, showZero }: { data: Statement; showZero: boolean }) {
   const { t, language } = useI18n();
-  const { summary, net, info } = data;
+  const { summary, net, info, period } = data;
+  // The method in the person's language; one without a name is shown as the server sent it
+  const methodLabel = (method: string) => paymentMethodLabel(method, language) || method;
   const collectedBy = (who: string) => (who === 'platform' ? t('st_by_platform') : who === 'store' ? t('st_by_store') : who);
   return (
     <div className="flex flex-col gap-6">
@@ -127,7 +135,7 @@ export function StatementBody({ data, showZero }: { data: Statement; showZero: b
             <tbody>
               {summary.map((row) => (
                 <tr key={row.key} className="border-b border-line last:border-b-0">
-                  <td className={td}>{lineLabel(t, language, 'st_s_', row.key, row.label)}</td>
+                  <td className={td}>{lineLabel(language, STATEMENT_SUMMARY_LABELS, row.key, row.label)}</td>
                   <td className={cx(td, 'text-right tabular-nums')}>{formatDecimal(row.amount, language)}</td>
                   <td className={cx(td, 'text-right tabular-nums')}>{formatDecimal(row.net_effect, language)}</td>
                 </tr>
@@ -177,7 +185,7 @@ export function StatementBody({ data, showZero }: { data: Statement; showZero: b
               {info.by_method.map((row) => (
                 <li key={`${row.method}:${row.collected_by}`} className="flex justify-between gap-3 border-b border-line py-1">
                   <span className="text-fg-muted">
-                    {row.method} · {collectedBy(row.collected_by)} · {formatNumber(row.count, language)}
+                    {methodLabel(row.method)} · {collectedBy(row.collected_by)} · {formatNumber(row.count, language)}
                   </span>
                   <span className="font-medium tabular-nums text-fg">{formatDecimal(row.amount, language)}</span>
                 </li>
@@ -187,7 +195,10 @@ export function StatementBody({ data, showZero }: { data: Statement; showZero: b
         )}
       </section>
 
-      <footer className="text-footnote text-fg-muted">{t('st_footer')}</footer>
+      <footer className="flex flex-col gap-1 text-footnote text-fg-muted">
+        <p>{t('st_footer')}</p>
+        <p>{t('st_generated', { at: formatInZone(period.generated_at, period.timezone) })}</p>
+      </footer>
     </div>
   );
 }

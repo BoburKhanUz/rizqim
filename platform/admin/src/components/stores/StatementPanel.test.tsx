@@ -1,11 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { json, meBody, mockFetch, ok, refusal, renderPage } from '@/test/helpers';
+import { json, meBody, mockFetch, ok, refusal, renderPage, stubFileSaving } from '@/test/helpers';
 import type { StoreStatement } from '@/lib/api/finance';
 import { storeCard } from './fixtures';
 import { StoreCardView } from './StoreCardView';
-import { INVARIANT_LABEL, periodProblem, statementMoney } from './statementModel';
+import { INVARIANT_LABEL, momentInZone, monthPresets, periodProblem, statementMoney, storeTimezone, todayIn } from './statementModel';
 import { DICTIONARIES } from '@/i18n';
 
 const SP = ' '; // the DOM matchers collapse the non-breaking space the amounts use
@@ -127,7 +127,7 @@ describe('Davr akti tab', () => {
     }
   });
 
-  it('hides the file buttons without the export capability, and downloads with it', async () => {
+  it('hides the file buttons without the export capability, and asks for no file', async () => {
     const first = await open({}, VIEW);
     await screen.findByTestId('statement-wallet');
     expect(screen.queryByRole('button', { name: 'CSV yuklab olish' })).toBeNull();
@@ -135,17 +135,57 @@ describe('Davr akti tab', () => {
     expect(first.mocks.calls.some((call) => call.path.endsWith('/export'))).toBe(false);
   });
 
-  it('asks for the CSV file of the period with the export capability', async () => {
-    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() }));
+  it('downloads the CSV file of the period with the export capability', async () => {
+    const saved = stubFileSaving();
     const { mocks, user } = await open({
       'GET /finance/stores/12/statement/export': () => new Response('a;b', { status: 200, headers: { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename=rizqim_akt_12.csv' } }),
     });
     await screen.findByTestId('statement-wallet');
     await user.click(screen.getByRole('button', { name: 'CSV yuklab olish' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('rizqim_akt_12.csv'));
+    // The file reached the browser under the server's name, for the period on screen
+    expect(saved).toEqual(['rizqim_akt_12.csv']);
     const call = mocks.calls.find((item) => item.path === '/finance/stores/12/statement/export');
     expect(call?.query.get('format')).toBe('csv');
+    expect(call?.query.get('from')).toBe(mocks.calls.find((item) => item.path === '/finance/stores/12/statement')?.query.get('from'));
     expect(screen.getByRole('button', { name: 'Excel yuklab olish' })).toBeInTheDocument();
+  });
+
+  it('a file refused with 409 statement_unbalanced hides the figures and shows the diagnostics', async () => {
+    const saved = stubFileSaving();
+    const { user } = await open({
+      'GET /finance/stores/12/statement/export': () =>
+        refusal(409, 'Akt vaqtincha tayyor emas', { reason: 'statement_unbalanced', diagnostics: [{ invariant: 'chain', account: 'wallet', row_id: 4412, detail: 'broken' }] }),
+    });
+    await screen.findByTestId('statement-wallet');
+    await user.click(screen.getByRole('button', { name: 'Excel yuklab olish' }));
+    const table = await screen.findByRole('table', { name: 'Buzilgan tekshiruvlar' });
+    expect(within(table).getByText('4412')).toBeInTheDocument();
+    expect(screen.queryByTestId('statement-wallet')).toBeNull();
+    expect(screen.queryByTestId('statement-net')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(saved).toEqual([]);
+  });
+
+  it('says who collected the money three ways: RIZQIM, the restaurant, or the code as it came', async () => {
+    const by_method = [
+      { method: 'click', collected_by: 'platform', count: 4, amount: '600000.00' },
+      { method: 'cash', collected_by: 'store', count: 2, amount: '300000.00' },
+      { method: 'barter', collected_by: 'courier', count: 1, amount: '87654.32' },
+    ];
+    await open({ 'GET /finance/stores/12/statement': () => ok(statement({ info: { ...statement().info, by_method } })) });
+    const rows = within(await screen.findByRole('list', { name: "To'lov usuli bo'yicha" })).getAllByRole('listitem');
+    expect(within(rows[0]!).getByText('RIZQIM')).toBeInTheDocument();
+    expect(within(rows[1]!).getByText('Ovqatxona')).toBeInTheDocument();
+    expect(within(rows[2]!).getByText('courier')).toBeInTheDocument();
+    expect(within(rows[2]!).queryByText('Ovqatxona')).toBeNull();
+  });
+
+  it("shows when the statement was computed on the clock of the period's zone", async () => {
+    await open({ 'GET /finance/stores/12/statement': () => ok(statement({ period: { ...statement().period, timezone: 'America/New_York' } })) });
+    await screen.findByTestId('statement-wallet');
+    expect(screen.getByText('30.11.2026 23:00')).toBeInTheDocument();
+    expect(screen.queryByText('2026-12-01T09:00:00+05:00')).toBeNull();
   });
 
   it('hides the tab from a member without finance.view', async () => {
@@ -172,5 +212,52 @@ describe('statement model', () => {
     expect(periodProblem('2025-11-30', '2026-12-01', '2026-12-01')).toBe('long');
     expect(periodProblem('2025-11-30', '2026-11-30', '2026-12-01')).toBeNull();
     expect(periodProblem('', '2026-11-30')).toBe('invalid');
+  });
+
+  it('allows 366 days and refuses 367', () => {
+    expect(periodProblem('2025-11-30', '2026-11-30', '2026-12-01')).toBeNull(); // 366 days, both counted
+    expect(periodProblem('2025-11-29', '2026-11-30', '2026-12-01')).toBe('long'); // 367
+    // A whole leap year is 366 days; one day more is too long
+    expect(periodProblem('2024-01-01', '2024-12-31', '2026-12-01')).toBeNull();
+    expect(periodProblem('2023-12-31', '2024-12-31', '2026-12-01')).toBe('long');
+  });
+
+  it('knows the calendar: 29 February only in a leap year, never 31 February', () => {
+    expect(periodProblem('2024-02-01', '2024-02-29', '2026-12-01')).toBeNull();
+    expect(periodProblem('2026-02-01', '2026-02-29', '2026-12-01')).toBe('invalid');
+    expect(periodProblem('2026-02-01', '2026-02-31', '2026-12-01')).toBe('invalid');
+    expect(periodProblem('2026-02-31', '2026-03-05', '2026-12-01')).toBe('invalid');
+    expect(periodProblem('2026-13-01', '2026-13-02', '2026-12-01')).toBe('invalid');
+  });
+
+  it('the month presets end on the right last day, leap February included', () => {
+    const presets = monthPresets('2024-03-10', 3);
+    expect(presets.map((preset) => [preset.from, preset.to])).toEqual([
+      ['2024-03-01', '2024-03-10'],
+      ['2024-02-01', '2024-02-29'],
+      ['2024-01-01', '2024-01-31'],
+    ]);
+    expect(monthPresets('2026-03-10', 2)[1]!.to).toBe('2026-02-28');
+  });
+
+  it("takes today from the store's zone when the store names one, else from Tashkent", () => {
+    // 20:30 UTC on 31 October: already 1 November in Tashkent, still 31 October in New York
+    const now = new Date('2026-10-31T20:30:00Z');
+    expect(todayIn('Asia/Tashkent', now)).toBe('2026-11-01');
+    expect(todayIn('America/New_York', now)).toBe('2026-10-31');
+    expect(todayIn('Not/AZone', now)).toBe('2026-11-01');
+    expect(storeTimezone({ timezone: 'America/New_York' })).toBe('America/New_York');
+    expect(storeTimezone({ timezone: '' })).toBe('Asia/Tashkent');
+    expect(storeTimezone({ timezone: 'Not/AZone' })).toBe('Asia/Tashkent');
+    expect(storeTimezone({ id: 12 })).toBe('Asia/Tashkent');
+    expect(storeTimezone(null)).toBe('Asia/Tashkent');
+  });
+
+  it('writes a moment on the clock of a zone', () => {
+    expect(momentInZone('2026-12-01T09:00:00+05:00', 'Asia/Tashkent')).toBe('01.12.2026 09:00');
+    expect(momentInZone('2026-12-01T09:00:00+05:00', 'America/New_York')).toBe('30.11.2026 23:00');
+    expect(momentInZone('2026-12-01T09:00:00+05:00', 'Not/AZone')).toBe('01.12.2026 09:00');
+    expect(momentInZone('soon', 'Asia/Tashkent')).toBe('soon');
+    expect(momentInZone('', 'Asia/Tashkent')).toBe('—');
   });
 });

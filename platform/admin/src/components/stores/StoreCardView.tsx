@@ -14,6 +14,7 @@ import { useT } from '../I18nProvider';
 import { CrmPanel } from './CrmPanel';
 import { ReviewsPanel } from './ReviewsPanel';
 import { StatementPanel } from './StatementPanel';
+import { storeTimezone } from './statementModel';
 import { StoreActionDialog, type CardDialog } from './StoreDialogs';
 import { day, HEALTH_TONE, percent, statusTone } from './storesModel';
 import { CARD_TABS, type CardTab } from './cardTabs';
@@ -197,7 +198,7 @@ export function StoreCardView({ id, initialTab = 'overview' }: { id: number; ini
           {tab === 'complaints' && <Complaints store={store} />}
           {tab === 'reviews' && <ReviewsPanel storeId={profile.id} canModerate={can('reviews.moderate')} onNotice={setNotice} />}
           {tab === 'history' && <History store={store} />}
-          {tab === 'statement' && <StatementPanel storeId={profile.id} statusLabel={profile.status_label} canView={can('finance.view')} canExport={can('export')} />}
+          {tab === 'statement' && <StatementPanel storeId={profile.id} statusLabel={profile.status_label} timezone={storeTimezone(profile)} canView={can('finance.view')} canExport={can('export')} />}
           {tab === 'crm' && <CrmPanel crm={store.crm} storeId={profile.id} canManage={actions.manage} onNotice={setNotice} />}
         </div>
       </div>
