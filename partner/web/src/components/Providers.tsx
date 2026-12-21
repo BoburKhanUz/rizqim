@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StaffApiProvider } from '@rizqim/staff';
 import type { Language } from '@/i18n';
 import { AuthProvider } from './AuthProvider';
+import { ClientErrors } from './ClientErrors';
 import { I18nProvider } from './I18nProvider';
 import { ApiConfigContext, MapConfigContext, RealtimeConfigContext } from '@/lib/apiConfig';
 import { DEFAULT_MAP_CONFIG, type MapConfig } from '@/lib/map';
@@ -36,6 +37,7 @@ export function Providers({
   );
   return (
     <I18nProvider language={language}>
+      <ClientErrors apiBaseUrl={apiBaseUrl} />
       <ApiConfigContext.Provider value={{ apiBaseUrl }}>
         <RealtimeConfigContext.Provider value={realtime}>
           <MapConfigContext.Provider value={map}>

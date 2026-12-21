@@ -88,6 +88,9 @@ export function monitoringError(error: unknown, t: Translate, notFound: MessageK
   if (error instanceof ApiError) {
     if (error.code === 'alert_not_open') return t('monitoring_alert_not_open');
     if (error.code === 'alert_resolved') return t('monitoring_alert_already_resolved');
+    if (error.code === 'client_error_resolved') return t('monitoring_errors_alreadyResolved');
+    if (error.code === 'client_error_muted') return t('monitoring_errors_alreadyMuted');
+    if (error.code === 'client_error_open') return t('monitoring_errors_alreadyOpen');
     if (error.code === 'not_found') return t(notFound);
   }
   return errorText(error, t);

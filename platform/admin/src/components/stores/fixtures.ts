@@ -91,6 +91,7 @@ export function storeCard(overrides: Partial<StoreCard> = {}): StoreCard {
       by_type: { pos: 1, kds: 0 },
       items: [{ uuid: 'd-1', name: 'Kassa 1', type: 'pos', type_label: 'Kassa', terminal: true, branch: { id: 5, name: 'Asosiy Filial' }, platform: 'android', app_version: '1.4.0', last_seen_at: '2026-11-05T10:00:00+05:00', online: false, paired_at: null }],
     },
+    daily_report: { enabled: true, next_due_at: '2026-11-06T22:00:00+05:00', last: { business_date: '2026-11-04', status: 'failed', due_at: '2026-11-05T22:00:00+05:00', sent_at: null } },
     fiscal: { enabled: false, driver: null, tax_regime: null, failed_7d: 0, pending: 0, missing_mxik: 0, last_failed: [] },
     finance: { debt_balance: '250000.00', subscription_debt: '50000.00', commission_debt: '200000.00', wallet_balance: '0.00', credit_limit: '100000.00', over_limit: true, min_payout_reserve: '100000.00', available_for_payout: '0.00', payouts: [], ledger: [] },
     orders: { quality: null, last_30_days: [], recent: [] },

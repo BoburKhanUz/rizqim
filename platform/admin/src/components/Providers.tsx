@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Language } from '@/i18n';
 import { AuthProvider } from './AuthProvider';
+import { ClientErrors } from './ClientErrors';
 import { I18nProvider } from './I18nProvider';
 import { StepUpProvider } from './StepUpProvider';
 
@@ -20,6 +21,7 @@ export function Providers({ language, children }: { language: Language; children
   );
   return (
     <I18nProvider language={language}>
+      <ClientErrors />
       <QueryClientProvider client={queryClient}>
         <StepUpProvider>
           <AuthProvider>{children}</AuthProvider>

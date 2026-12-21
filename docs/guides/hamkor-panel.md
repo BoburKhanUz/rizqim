@@ -645,6 +645,7 @@ o'chirib, o'rniga yangisini ulash mumkin). To'lov tushishi bilan hammasi darhol 
 | Xabar yoki holat | Nima qilish kerak |
 |---|---|
 | **Ma'lumot yuklanmadi** | Internetni tekshiring, **Qayta urinish** ni bosing |
+| **Xatolik yuz berdi. Qayta urinib ko'ring.** (butun sahifa o'rnida) | Sahifa ochilmay qoldi. **Qayta urinish** ni bosing. Panel shu xatoni (ism, telefon va tokensiz) platforma jamoasiga o'zi yuboradi, siz hech narsa yozishingiz shart emas |
 | **Serverga ulanib bo'lmadi** | Internetni tekshiring. Biroz kutib qayta urining |
 | **Bu amal uchun ruxsatingiz yo'q** | Bu amalni sizning rolingiz qila olmaydi. Ega bilan gaplashing |
 | **Bu hisob uchun panelga kirish yo'q** | Panel faqat ega va menejer uchun. Boshqa raqam bilan kiring |
