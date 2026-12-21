@@ -7,6 +7,7 @@ import { getApiErrorMessage } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
 import { useHourlyReport, type HourlyReport, type HourRow } from './dayApi';
 import { formatDay } from './format';
+import { InsightExport } from './InsightExport';
 import { RangePicker, resolveRange, type RangeState } from './RangePicker';
 import { DataTable, Td, Th } from './ui';
 
@@ -23,6 +24,7 @@ export function HourlySection({ storeToday, branchId }: { storeToday: string | n
   return (
     <div className="flex flex-col gap-6">
       <RangePicker state={state} onChange={setState} problem={problem} storeToday={storeToday} />
+      <InsightExport report="hourly" query={range ? { from: range.from, to: range.to, ...(branchId ? { branch_id: branchId } : {}) } : null} />
       {report.isError && !report.data ? (
         <InlineError title={t('dr_loadError')} message={getApiErrorMessage(report.error) ?? t('dr_loadErrorText')} retryLabel={t('retry')} retrying={report.isFetching} onRetry={() => void report.refetch()} />
       ) : report.data && range ? (

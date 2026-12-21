@@ -531,6 +531,21 @@ Sahifada: **Tushum**, **Buyurtmalar**, **O'rtacha chek**, **Bekor qilingan**; **
 tanlanadi; sahifada mediana va 90% vaqt, maqsaddan oshganlar soni, sex, taom va soat bo'yicha jadvallar. Tushlik soatida qaysi
 sex ortda qolayotganini shu yerdan ko'rasiz: [fast-food.md](fast-food.md#11-tayyorlash-vaqti-hisoboti).
 
+### Tahlil: band vaqt, solishtirish, filiallar, bekor qilishlar, sifat
+
+**Hisobotlar** → **Tahlil** yorlig'i (restoran egasi va hisobot huquqi bor menejer uchun). Davrni tanlaysiz (ko'pi bilan 93 kun), pastdagi bloklar shu davr va yuqori paneldagi filial bo'yicha chiqadi. Filialga biriktirilgan menejer faqat o'z filialini ko'radi.
+
+- **Solishtirish**: **Yo'q**, **Oldingi davr** yoki **O'tgan yil**. Jadvalda tushum, buyurtmalar, yetkazilgan, o'rtacha chek va bekor qilinganlar uchun hozirgi va oldingi davr, hamda farqi ("+150 000 so'm · +12%") chiqadi. Oldingi davrda 0 bo'lsa, foiz o'rniga **—** yoziladi (0 dan foiz hisoblanmaydi).
+- **Hafta kunlari bo'yicha**: dushanbadan yakshanbagacha tushum va buyurtmalar. Eng kuchli kun boshqa rangda.
+- **Hafta kuni va soat bo'yicha band vaqt**: kunlar × 24 soat jadvali; katakda shu soatda joylashtirilgan buyurtmalar soni, rang to'qroq bo'lsa band. Katak ustiga olib borsangiz ("Juma, 19:00: 9 ta buyurtma") yoziladi.
+- **Filiallar**: faqat bir nechta filial bo'lsa chiqadi. Har filial uchun buyurtmalar, tushum, o'rtacha chek, bekor qilish ulushi, **Tayyorlashni boshlash** (qabul qilingandan tayyorlash boshlangunga qadar) va yetkazish vaqti; solishtirish yoqilgan bo'lsa tushum farqi ham.
+- **Bekor qilishlar**: bekor qilingan buyurtmalar soni, yo'qotilgan tushum, sabablar (sodir bo'lganlari), kim bekor qilgani, to'lanmay o'zi bekor bo'lgan onlayn buyurtmalar va qisman qaytarishlar.
+- **Xizmat sifati** (faqat Telegram va mobil buyurtmalar): qabul qilish ulushi va vaqti, **Tayyor bo'lguncha** (qabul qilingandan tayyor bo'lgunga qadar), baho. "Restoran yopiq turgan vaqt" qatori ma'lumot yig'ila boshlagunga qadar ko'rinmaydi.
+
+Har blok tagida **Asos** yozilgan: raqamlar qaysi sanaga qarab hisoblangani. Buyurtma bloklari buyurtma joylashtirilgan sana va soat (do'kon vaqti) bo'yicha; qisman qaytarishlar — qaror qilingan sana bo'yicha va tushumdan ayirilmaydi; **Soatlik** va **Kunlik** bo'limlari — to'lov/kassa smenasi bo'yicha. Shu sababli bu bo'limlardagi tushum raqami bir-biriga aynan teng bo'lmasligi mumkin: ularni bir narsa deb solishtirmang.
+
+Har blokda **CSV** va **XLSX** tugmalari: fayl shu davr va filial bo'yicha yuklanadi (**Filiallar** — tanlangan solishtirish bilan). **Soatlik** bo'limida ham shu ikkita tugma bor. Juda tez-tez yuklasangiz, biroz kutish kerak.
+
 ### CSV yuklab olish
 
 CSV — Excel yoki Google Sheets'da ochiladigan fayl.
