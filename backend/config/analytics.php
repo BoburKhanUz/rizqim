@@ -22,6 +22,20 @@ return [
         'launch_marker_hours' => 12,
     ],
 
+    // T4 steps 13-15 (docs/ANALYTICS_PLAN.md rows 13-15; T4 design 1, Q1): the customer and cohort reports
+    // (store_customer_stats, store_cohort_stats, platform_customer_stats, platform_cohort_stats). Follows
+    // ANALYTICS_ENABLED unless ANALYTICS_CUSTOMERS_ENABLED is set. Off: the rollup jobs return at once (no query) and
+    // the endpoints answer in the same shape with zeros and `collecting: false`. Nothing is lost while off: the
+    // tables are built from the orders on the day it is switched on (analytics:customers-backfill)
+    'customers' => [
+        'enabled' => (bool) env('ANALYTICS_CUSTOMERS_ENABLED', env('ANALYTICS_ENABLED', false)),
+    ],
+
+    // T4 step 16 (T4 design 2, Q2): the smallest number of distinct customers a store's week must have before its
+    // Mini App funnel and menu conversion are shown to the store (below it the week is hidden, not rounded). Not an
+    // env key: changing it is a privacy decision, made in code review
+    'min_group' => 5,
+
     // Ingestion limits (A.4). The per-request limits are the `analytics-events` rate limiter (AppServiceProvider);
     // events_per_day (stored events) and sessions_per_day (new session ids) are per user and enforced by
     // App\Domain\Analytics\EventIngestor. nginx has its own coarser limits in front (backend/docker/pools.sh, NGINX_ANALYTICS_*)

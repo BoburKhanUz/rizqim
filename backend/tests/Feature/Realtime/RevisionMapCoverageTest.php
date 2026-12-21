@@ -111,6 +111,10 @@ class RevisionMapCoverageTest extends TestCase
             // a customer account and the bot's parked links. The marketing pages read them when they open (plain GET,
             // no ETag, no poll, no live channel); no till or order screen shows them
             'campaigns', 'user_attributions', 'pending_attributions',
+            // T4 (agent B0): rollups of a store's customers and of its Mini App funnel, written by the reports queue
+            // (nightly; the funnel every 15 minutes). The report pages read them when they open (plain GET, no ETag,
+            // no refetch interval, no live channel); no till or order screen shows them
+            'store_customer_stats', 'store_cohort_stats', 'analytics_funnel_daily', 'analytics_product_daily',
         ];
         foreach (RevisionMap::TABLES as $table => $rules) {
             if ($rules[0][0] !== RevisionMap::NONE) {

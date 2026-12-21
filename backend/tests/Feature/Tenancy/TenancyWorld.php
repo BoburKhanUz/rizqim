@@ -808,6 +808,12 @@ trait TenancyWorld
         'platform_daily_stats' => 'RIZQIM-wide statistics, never shown to a store',
         'platform_hourly_stats' => 'RIZQIM-wide statistics, never shown to a store',
         'platform_stats_days' => 'RIZQIM-wide statistics, never shown to a store',
+        // T4 (design section 3): the platform's rollups have no store_id. Admin screens read them as counts; a store
+        // reaches only campaign_daily_stats, through its own campaigns (campaigns.store_id = the tenant)
+        'platform_customer_stats' => 'RIZQIM-wide customer rollup (one row per customer, platform totals), read by admin as counts only',
+        'platform_cohort_stats' => 'RIZQIM-wide cohort counts, never shown to a store',
+        'campaign_daily_stats' => 'per-campaign daily counts (no store_id); a store reads only its own campaigns\' rows, by campaigns.store_id',
+        'keshbek_daily_snapshots' => 'RIZQIM-wide keshbek liability by day, never shown to a store',
         'restore_drills' => 'backup restore drill log (platform)',
         'sessions' => 'web sessions (string ids)',
         'settings' => 'platform settings',

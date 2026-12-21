@@ -363,10 +363,10 @@ jobs:
           echo "$got"
           [ "$got" = "rizqim_app|f|0|rizqim_owner" ] || { echo "::error::migrations must run as rizqim_owner and the app must connect as rizqim_app (not a superuser)"; exit 1; }
           # M4 stage 3: the app bypasses row-level security and may take the tenant role, which is bound by the
-          # policies (no login, no BYPASSRLS, not a member of the owner); the migration put the policy on 22 tables
+          # policies (no login, no BYPASSRLS, not a member of the owner); the migrations put the policy on 26 tables
           got=$(psql -X -h 127.0.0.1 -U rizqim_app -d testing -Atc "select (select rolbypassrls from pg_roles where rolname = current_user), pg_has_role(current_user, 'rizqim_tenant', 'SET'), (select rolcanlogin or rolbypassrls or rolsuper from pg_roles where rolname = 'rizqim_tenant'), pg_has_role('rizqim_tenant', 'rizqim_owner', 'MEMBER'), (select count(*) from pg_class c join pg_policy p on p.polrelid = c.oid and p.polname = 'tenant' where c.relrowsecurity and not c.relforcerowsecurity)")
           echo "$got"
-          [ "$got" = "t|t|f|f|22" ] || { echo "::error::rizqim_app must have BYPASSRLS and SET ROLE to rizqim_tenant (NOLOGIN, NOBYPASSRLS, not a member of the owner), and 22 tables must carry the policy"; exit 1; }
+          [ "$got" = "t|t|f|f|26" ] || { echo "::error::rizqim_app must have BYPASSRLS and SET ROLE to rizqim_tenant (NOLOGIN, NOBYPASSRLS, not a member of the owner), and 26 tables must carry the policy"; exit 1; }
 
       # M4 stage 3: the whole suite with row-level security ON: every transaction of a tenant request runs as
       # rizqim_tenant, so a legitimate write that PostgreSQL would refuse fails a test here. The normal `backend-tests` job (one

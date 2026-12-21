@@ -2049,7 +2049,7 @@ noldan katta son chiqsa — jurnalni chetlab yozayotgan kod bor, yoki INSERT xat
 **Joriy etgandan so'ng darhol bir marta qo'lda ishga tushiring** (migratsiya bilan yangi kod ishga tushishi orasidagi
 o'zgarishlar jurnalga tushmagan bo'lishi mumkin).
 
-**RLS.** Jadval `tenant` siyosati ostida (`TenantRls::TABLES`, jami 22 jadval — CI `tests-app-role` shu sonni tekshiradi).
+**RLS.** Jadval `tenant` siyosati ostida (`TenantRls::TABLES`, jami 26 jadval — CI `tests-app-role` shu sonni tekshiradi).
 Yozuv login roli bilan ketadi (`TenantRls::asApp`, `TenantRlsInventoryTest` dagi ro'yxatda): qarz bloki boshqa so'rovning
 tranzaksiyasi ichida ham yozilishi kerak. O'qish — faqat `GET /owner/reports/quality` (`closed_minutes`, docs/API.md).
 

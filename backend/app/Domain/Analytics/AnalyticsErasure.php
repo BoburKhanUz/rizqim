@@ -25,6 +25,36 @@ use Illuminate\Support\Facades\DB;
  */
 final class AnalyticsErasure
 {
+    /**
+     * The statistics tables that name a person and are cleared by forget(): table => what happens to the person's
+     * rows. tests/Feature/Analytics/AnalyticsErasureInventoryTest compares the schema with this list, KEPT and its own
+     * list of the tables that are not statistics: every table with a person column (user_id, telegram_id, phone, ...)
+     * must be in exactly one of the three, so a new table with a person in it cannot be added without deciding what a
+     * privacy request does with it. Each table here has a literal DB::table('<table>') statement below
+     * (platform_customer_stats: from T4 step 13, until then the test holds it as pending).
+     *
+     * @var array<string, string>
+     */
+    public const COVERED = [
+        'analytics_events' => 'deleted: every stored Mini App event of the user, in every month',
+        'user_attributions' => 'deleted: the first-touch row (campaign, store link, friend)',
+        'pending_attributions' => "deleted: the bot's parked link of the user's Telegram id",
+        // T4 step 13 (T4 design 2, Q5; B0 review outcomes): the copy of the deleted attribution, reset together. The
+        // order totals of the row stay (KEPT's reasoning); the next nightly run counts the person as organic
+        'platform_customer_stats' => 'the copy of the deleted attribution is reset: campaign_id and attributed_store_id set NULL, acquisition set to organic (0); the order totals stay',
+    ];
+
+    /**
+     * The statistics tables that name a person and are NOT touched by forget(): table => why.
+     *
+     * @var array<string, string>
+     */
+    public const KEPT = [
+        // T4 design 2, Q5 (the lawyer confirms the sentence with privacy policy 1.1)
+        'store_customer_stats' => "a total of the customer's orders at one store, kept on the orders' own basis (receipts, money) for as long as the orders; a deleted row would be rebuilt from them the same night",
+        'client_error_reports' => "not statistics: the apps' error samples; the same privacy request unlinks them from the person (ClientErrorErasure sets user_id and store_id NULL)",
+    ];
+
     /** The user's stored events and attribution rows (the user card shows it) */
     public function count(int $userId): int
     {

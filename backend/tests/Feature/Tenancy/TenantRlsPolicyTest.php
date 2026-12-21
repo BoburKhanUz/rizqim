@@ -67,7 +67,8 @@ class TenantRlsPolicyTest extends TestCase
         foreach (TenantRls::TABLES as $table) {
             $own = (int) DB::scalar("SELECT count(*) FROM {$table} WHERE store_id = ?", [$a]);
             $foreign = (int) DB::scalar("SELECT count(*) FROM {$table} WHERE store_id = ?", [$b]);
-            $foreignRow = DB::scalar("SELECT to_jsonb(t) FROM {$table} t WHERE store_id = ? ORDER BY id LIMIT 1", [$b]);
+            // Any row of B will do (the T4 rollups have a composite key and no `id` to order by)
+            $foreignRow = DB::scalar("SELECT to_jsonb(t) FROM {$table} t WHERE store_id = ? LIMIT 1", [$b]);
             if ($own === 0 || $foreign === 0) {
                 $problems[] = "{$table}: the world has no row of " . ($own === 0 ? 'A' : 'B') . ': seed it (TenancyWorld)';
 

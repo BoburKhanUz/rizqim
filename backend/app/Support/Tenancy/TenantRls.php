@@ -47,6 +47,10 @@ final class TenantRls
         'owner_report_runs',
         // Plan step 5 (migration 2026_12_23_100110_create_store_availability_events_table): the availability journal
         'store_availability_events',
+        // T4 (migrations 2026_12_24_100000 .. 100050): the nightly customer rollups and the Mini App funnel counts of a
+        // store. Written by queue and console only (the login role); a tenant request reads its own store's rows.
+        // analytics_funnel_daily also holds the platform's rows with store_id 0, which no tenant matches
+        'store_customer_stats', 'store_cohort_stats', 'analytics_funnel_daily', 'analytics_product_daily',
     ];
 
     /** The policy's expression, as the migration writes it (setupProblems() compares what the catalog holds with it) */
