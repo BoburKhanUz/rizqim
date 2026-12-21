@@ -38,14 +38,26 @@ void main() {
     final PosErrorCapture c = PosErrorCapture.forTest(_reporter());
     c.installHooks();
     FlutterError.onError!(
-      FlutterErrorDetails(exception: StateError('widget boom'), stack: StackTrace.current),
+      FlutterErrorDetails(
+        exception: StateError('widget boom'),
+        stack: StackTrace.current,
+      ),
     );
-    final bool handled = PlatformDispatcher.instance.onError!(StateError('platform boom'), StackTrace.current);
+    final bool handled = PlatformDispatcher.instance.onError!(
+      StateError('platform boom'),
+      StackTrace.current,
+    );
     expect(handled, isTrue);
-    final List<String> messages = c.reporter.queue.entries.map((ClientErrorEntry e) => e.message).toList();
+    final List<String> messages = c.reporter.queue.entries
+        .map((ClientErrorEntry e) => e.message)
+        .toList();
     expect(messages.any((String m) => m.contains('widget boom')), isTrue);
     expect(messages.any((String m) => m.contains('platform boom')), isTrue);
-    expect(printed.join('\n'), contains('platform boom'), reason: 'swallowed errors are still logged');
+    expect(
+      printed.join('\n'),
+      contains('platform boom'),
+      reason: 'swallowed errors are still logged',
+    );
   });
 
   test('run: zone errors reach the queue and are logged; the queue opens before any client', () async {
@@ -63,9 +75,15 @@ void main() {
         await _pump();
       },
     );
-    expect(captured.reporter.queue.entries.single.message, contains('zone boom'));
+    expect(
+      captured.reporter.queue.entries.single.message,
+      contains('zone boom'),
+    );
     expect(printed.join('\n'), contains('zone boom'));
-    expect(captured.reporter.queue.file?.path, '${dir.path}/client_errors.json');
+    expect(
+      captured.reporter.queue.file?.path,
+      '${dir.path}/client_errors.json',
+    );
     await captured.reporter.queue.settled();
     expect(File('${dir.path}/client_errors.json').existsSync(), isTrue);
     captured.reporter.stop();
@@ -94,7 +112,8 @@ void main() {
   });
 
   test('a failing app folder still starts the reporter (memory only), and it sends once attached', () async {
-    final List<List<Map<String, Object?>>> sent = <List<Map<String, Object?>>>[];
+    final List<List<Map<String, Object?>>> sent =
+        <List<Map<String, Object?>>>[];
     final ClientErrorReporter r = ClientErrorReporter(
       app: PosErrorApp.kds,
       queue: ClientErrorQueue(),
@@ -123,7 +142,10 @@ void main() {
 
   test('attach failure is swallowed and the reporter still starts', () async {
     final ClientErrorReporter r = _reporter();
-    final PosErrorCapture c = PosErrorCapture.forTest(r, supportDirectory: () => throw StateError('x'));
+    final PosErrorCapture c = PosErrorCapture.forTest(
+      r,
+      supportDirectory: () => throw StateError('x'),
+    );
     expect(
       () => c.attachTransport(() => throw StateError('no dio'), () => true),
       returnsNormally,

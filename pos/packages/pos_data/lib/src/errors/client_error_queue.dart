@@ -181,7 +181,9 @@ class ClientErrorQueue {
   /// may be in flight or waiting for a retry with the same `Idempotency-Key`, and its body must not change.
   void _trim() {
     while (_entries.length > capacity) {
-      final int i = _entries.indexWhere((ClientErrorEntry e) => e.batchKey == null);
+      final int i = _entries.indexWhere(
+        (ClientErrorEntry e) => e.batchKey == null,
+      );
       if (i < 0) break;
       _entries.removeAt(i);
     }

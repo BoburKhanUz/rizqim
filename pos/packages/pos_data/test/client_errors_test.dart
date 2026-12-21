@@ -93,25 +93,31 @@ void main() {
       expect(e.path, '/orders/15');
     });
 
-    test('stack frames keep package/dart locations; file paths and tokens go', () {
-      final ClientErrorReporter r = make();
-      r.report(
-        StateError('x'),
-        StackTrace.fromString(
-          '#0      State.setState (package:flutter/src/widgets/framework.dart:5:3)\n'
-          '#1      _rootRun (dart:async/zone.dart:1399:13)\n'
-          '#2      main (file:///home/ali/projects/app/lib/main.dart:12:7)\n'
-          '#3      go abcdefghijklmnopqrstuvwxyz0123456789',
-        ),
-      );
-      final String stack = r.queue.entries.single.stack!;
-      expect(stack, contains('package:flutter/src/widgets/framework.dart:5:3'));
-      expect(stack, contains('dart:async/zone.dart:1399:13'));
-      expect(stack, isNot(contains('[token]:')));
-      expect(stack, isNot(contains('ali')));
-      expect(stack, contains('[file]:12:7'));
-      expect(stack, isNot(contains('abcdefghij')));
-    });
+    test(
+      'stack frames keep package/dart locations; file paths and tokens go',
+      () {
+        final ClientErrorReporter r = make();
+        r.report(
+          StateError('x'),
+          StackTrace.fromString(
+            '#0      State.setState (package:flutter/src/widgets/framework.dart:5:3)\n'
+            '#1      _rootRun (dart:async/zone.dart:1399:13)\n'
+            '#2      main (file:///home/ali/projects/app/lib/main.dart:12:7)\n'
+            '#3      go abcdefghijklmnopqrstuvwxyz0123456789',
+          ),
+        );
+        final String stack = r.queue.entries.single.stack!;
+        expect(
+          stack,
+          contains('package:flutter/src/widgets/framework.dart:5:3'),
+        );
+        expect(stack, contains('dart:async/zone.dart:1399:13'));
+        expect(stack, isNot(contains('[token]:')));
+        expect(stack, isNot(contains('ali')));
+        expect(stack, contains('[file]:12:7'));
+        expect(stack, isNot(contains('abcdefghij')));
+      },
+    );
 
     test('unknown types send the type and a short scrubbed start; FormatException sends no input', () {
       final ClientErrorReporter r = make();
@@ -121,7 +127,10 @@ void main() {
       expect(e.message, startsWith('_Custom: '));
       expect(e.message.length, lessThanOrEqualTo('_Custom: '.length + 120));
       final ClientErrorReporter f = make();
-      f.report(const FormatException('bad input Ali Valiyev 12.5', 'Ali', 3), null);
+      f.report(
+        const FormatException('bad input Ali Valiyev 12.5', 'Ali', 3),
+        null,
+      );
       expect(f.queue.entries.single.type, 'FormatException');
       expect(f.queue.entries.single.message, isNot(contains('Ali')));
       expect(f.queue.entries.single.message, isNot(contains('12.5')));
@@ -151,28 +160,31 @@ void main() {
   });
 
   group('flush', () {
-    test('sends batches of 10 with one new key per batch, then empties', () async {
-      final List<String> keys = <String>[];
-      final List<int> sizes = <int>[];
-      final ClientErrorReporter r = make(
-        transport: (List<Map<String, Object?>> reports, String key) async {
-          keys.add(key);
-          sizes.add(reports.length);
-          expect(reports.first['app'], 'pos_cashier');
-          expect(reports.first['release'], '1.0.0+1');
-          return 202;
-        },
-      );
-      for (var i = 0; i < 25; i++) {
-        r.report(StateError('e${String.fromCharCode(97 + i)}'), null);
-      }
-      await r.flush();
-      await r.flush();
-      await r.flush();
-      expect(sizes, <int>[10, 10, 5]);
-      expect(keys.toSet().length, 3);
-      expect(r.queue.isEmpty, isTrue);
-    });
+    test(
+      'sends batches of 10 with one new key per batch, then empties',
+      () async {
+        final List<String> keys = <String>[];
+        final List<int> sizes = <int>[];
+        final ClientErrorReporter r = make(
+          transport: (List<Map<String, Object?>> reports, String key) async {
+            keys.add(key);
+            sizes.add(reports.length);
+            expect(reports.first['app'], 'pos_cashier');
+            expect(reports.first['release'], '1.0.0+1');
+            return 202;
+          },
+        );
+        for (var i = 0; i < 25; i++) {
+          r.report(StateError('e${String.fromCharCode(97 + i)}'), null);
+        }
+        await r.flush();
+        await r.flush();
+        await r.flush();
+        expect(sizes, <int>[10, 10, 5]);
+        expect(keys.toSet().length, 3);
+        expect(r.queue.isEmpty, isTrue);
+      },
+    );
 
     test('a failed batch is retried with the same key after the back-off', () {
       fakeAsync((FakeAsync async) {
@@ -223,7 +235,8 @@ void main() {
       expect(r.currentDelay, const Duration(seconds: 30));
       mode = '422';
       final ClientErrorReporter r2 = make(
-        transport: (List<Map<String, Object?>> reports, String key) async => 400,
+        transport: (List<Map<String, Object?>> reports, String key) async =>
+            400,
       );
       r2.report(StateError('b'), null);
       await r2.flush();
@@ -231,25 +244,28 @@ void main() {
       expect(r2.currentDelay, Duration.zero);
     });
 
-    test('does not send when not allowed (unpaired or offline) or disabled', () async {
-      var sent = 0;
-      var allowed = false;
-      final ClientErrorReporter r = make(
-        canSend: () => allowed,
-        transport: (List<Map<String, Object?>> reports, String key) async {
-          sent++;
-          return 202;
-        },
-      );
-      r.report(StateError('a'), null);
-      await r.flush();
-      expect(sent, 0);
-      allowed = true;
-      r.enabled = false;
-      await r.flush();
-      expect(sent, 0);
-      expect(r.report(StateError('b'), null), isFalse);
-    });
+    test(
+      'does not send when not allowed (unpaired or offline) or disabled',
+      () async {
+        var sent = 0;
+        var allowed = false;
+        final ClientErrorReporter r = make(
+          canSend: () => allowed,
+          transport: (List<Map<String, Object?>> reports, String key) async {
+            sent++;
+            return 202;
+          },
+        );
+        r.report(StateError('a'), null);
+        await r.flush();
+        expect(sent, 0);
+        allowed = true;
+        r.enabled = false;
+        await r.flush();
+        expect(sent, 0);
+        expect(r.report(StateError('b'), null), isFalse);
+      },
+    );
   });
 
   group('queue writes and trimming', () {
@@ -265,18 +281,24 @@ void main() {
       for (var i = 0; i < 30; i++) {
         r.report(StateError('burst ${String.fromCharCode(97 + i)}'), null);
       }
-      expect(File('${dir.path}/client_errors.json').existsSync(), isFalse,
-          reason: 'nothing is written synchronously');
+      expect(
+        File('${dir.path}/client_errors.json').existsSync(),
+        isFalse,
+        reason: 'nothing is written synchronously',
+      );
       await Future<void>.delayed(const Duration(milliseconds: 120));
       await q.settled();
       expect(q.writes, 1);
-      final ClientErrorQueue again = ClientErrorQueue(file: File('${dir.path}/client_errors.json'));
+      final ClientErrorQueue again = ClientErrorQueue(
+        file: File('${dir.path}/client_errors.json'),
+      );
       await again.load();
       expect(again.length, 30);
     });
 
     test('a stamped batch keeps its body when new errors push the queue over capacity', () async {
-      final List<List<Map<String, Object?>>> bodies = <List<Map<String, Object?>>>[];
+      final List<List<Map<String, Object?>>> bodies =
+          <List<Map<String, Object?>>>[];
       final List<String> keys = <String>[];
       final List<int> statuses = <int>[503, 202];
       final ClientErrorReporter r = ClientErrorReporter(
@@ -300,14 +322,25 @@ void main() {
       }
       expect(r.queue.length, 6);
       expect(
-        r.queue.entries.take(3).map((ClientErrorEntry e) => e.batchKey).toSet().length,
+        r.queue.entries
+            .take(3)
+            .map((ClientErrorEntry e) => e.batchKey)
+            .toSet()
+            .length,
         1,
       );
-      expect(r.queue.entries.map((ClientErrorEntry e) => e.message).join(), isNot(contains('err d')),
-          reason: 'the oldest unstamped entries are trimmed first');
+      expect(
+        r.queue.entries.map((ClientErrorEntry e) => e.message).join(),
+        isNot(contains('err d')),
+        reason: 'the oldest unstamped entries are trimmed first',
+      );
       await r.flush();
       expect(keys.toSet().length, 1);
-      expect(bodies[1], bodies[0], reason: 'the retry carries the very same entries');
+      expect(
+        bodies[1],
+        bodies[0],
+        reason: 'the retry carries the very same entries',
+      );
     });
   });
 
@@ -327,7 +360,11 @@ void main() {
         () => accepted = r.report(_BadError(), StackTrace.current),
         returnsNormally,
       );
-      expect(accepted, isTrue, reason: 'an error whose toString throws is still queued');
+      expect(
+        accepted,
+        isTrue,
+        reason: 'an error whose toString throws is still queued',
+      );
       expect(r.queue.entries.single.type, '_BadError');
       await r.flush(); // gate throws: nothing sent, no back-off, entry stays
       expect(sends, 0);

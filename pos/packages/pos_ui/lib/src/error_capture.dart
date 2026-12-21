@@ -58,18 +58,15 @@ class PosErrorCapture {
       ),
       supportDirectory ?? getApplicationSupportDirectory,
     );
-    await runZonedGuarded<Future<void>>(
-      () async {
-        capture.installHooks();
-        if (persist) {
-          unawaited(capture.open());
-        } else {
-          capture.reporter.start();
-        }
-        await body(capture);
-      },
-      (Object error, StackTrace stack) => capture._record(error, stack),
-    );
+    await runZonedGuarded<Future<void>>(() async {
+      capture.installHooks();
+      if (persist) {
+        unawaited(capture.open());
+      } else {
+        capture.reporter.start();
+      }
+      await body(capture);
+    }, (Object error, StackTrace stack) => capture._record(error, stack));
   }
 
   /// Chains onto `FlutterError.onError` and `PlatformDispatcher.onError`.
