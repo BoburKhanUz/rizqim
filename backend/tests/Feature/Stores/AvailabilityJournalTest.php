@@ -25,6 +25,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\Feature\ManagementFixtures;
+use Tests\Concerns\AsSchemaOwner;
 use Tests\TestCase;
 
 /**
@@ -152,6 +153,7 @@ class AvailabilityJournalTest extends TestCase
         $this->assertSame([$this->store->id, $this->branch->id, 3, 'resumed', 'owner', $this->owner->id], $this->rows()[1]);
     }
 
+    #[AsSchemaOwner]
     public function test_a_journal_failure_never_fails_the_change_it_records_nor_its_transaction(): void
     {
         // The worst case: the table is gone. Every INSERT fails inside its savepoint

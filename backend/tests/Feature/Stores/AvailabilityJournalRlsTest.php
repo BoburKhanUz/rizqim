@@ -101,8 +101,12 @@ class AvailabilityJournalRlsTest extends TestCase
 
     public function test_a_failed_journal_row_leaves_the_tenant_transaction_alive_and_in_its_role(): void
     {
-        // Every journal INSERT fails from here on
-        DB::statement('ALTER TABLE store_availability_events ADD CONSTRAINT never CHECK (false) NOT VALID');
+        // The next journal INSERTs fail on the primary key: their ids are taken in advance by rows of the other store.
+        // Plain DML (this job runs as the application role, which cannot alter the table); a real SQL error
+        $next = (int) DB::selectOne("SELECT CASE WHEN is_called THEN last_value + 1 ELSE last_value END AS v FROM store_availability_events_id_seq")->v;
+        foreach (range($next, $next + 20) as $id) {
+            DB::table('store_availability_events')->insert(['id' => $id, 'store_id' => (int) $this->storeB->id, 'track' => 1, 'kind' => 'opened', 'source' => 'owner', 'at' => now()]);
+        }
         $storeId = (int) $this->store->id;
         $this->inTenantTransaction('broken', function () use ($storeId) {
             Store::query()->whereKey($storeId)->lockForUpdate()->firstOrFail()->forceFill(['status' => StoreStatus::PAYMENT_REQUIRED->value, 'is_open' => false])->save();

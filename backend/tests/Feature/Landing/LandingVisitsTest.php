@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Tests\Concerns\AsSchemaOwner;
 use Tests\TestCase;
 
 /**
@@ -201,6 +202,7 @@ class LandingVisitsTest extends TestCase
         $this->assertNotSame($key, LandingLimits::ipKey('127.0.0.2'));
     }
 
+    #[AsSchemaOwner]
     public function test_a_failing_counter_never_reaches_the_visitor(): void
     {
         // A savepoint, so the failed statement does not poison the test's own transaction

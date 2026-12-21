@@ -19,6 +19,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
+use Tests\Concerns\AsSchemaOwner;
 use Tests\TestCase;
 
 /**
@@ -524,6 +525,7 @@ class AttributionLoginTest extends TestCase
     }
 
     /** B-N1: a lookup that fails inside somebody's transaction must not leave that transaction aborted */
+    #[AsSchemaOwner]
     public function test_a_failed_lookup_does_not_abort_the_callers_transaction(): void
     {
         Exceptions::fake();
@@ -546,6 +548,7 @@ class AttributionLoginTest extends TestCase
     }
 
     /** B-N8: a storage failure is reported without the statement's bindings (a Telegram id) */
+    #[AsSchemaOwner]
     public function test_a_storage_failure_is_reported_without_the_telegram_id(): void
     {
         Exceptions::fake();
