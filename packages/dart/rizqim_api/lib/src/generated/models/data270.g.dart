@@ -6,9 +6,12 @@ part of 'data270.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data270 _$Data270FromJson(Map<String, dynamic> json) =>
-    Data270(qr: Qr.fromJson(json['qr'] as Map<String, dynamic>));
+Data270 _$Data270FromJson(Map<String, dynamic> json) => Data270(
+  requestId: json['request_id'] as String,
+  claimed: json['claimed'] as bool,
+);
 
 Map<String, dynamic> _$Data270ToJson(Data270 instance) => <String, dynamic>{
-  'qr': instance.qr,
+  'request_id': instance.requestId,
+  'claimed': instance.claimed,
 };

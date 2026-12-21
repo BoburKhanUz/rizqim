@@ -7,31 +7,23 @@ part of 'data155.dart';
 // **************************************************************************
 
 Data155 _$Data155FromJson(Map<String, dynamic> json) => Data155(
-  branchId: (json['branch_id'] as num).toInt(),
-  profile: json['profile'] as String,
-  profileLabel: json['profile_label'] as String,
-  mode: json['mode'] as String,
-  firstScreen: json['first_screen'] as String,
-  modules: (json['modules'] as List<dynamic>).map((e) => e as String).toList(),
-  locks: Locks2.fromJson(json['locks'] as Map<String, dynamic>),
-  moduleRows: (json['module_rows'] as List<dynamic>)
-      .map((e) => ModuleRows2.fromJson(e as Map<String, dynamic>))
+  scheduleTemplate: (json['schedule_template'] as List<dynamic>)
+      .map((e) => ScheduleTemplate.fromJson(e as Map<String, dynamic>))
       .toList(),
-  profiles: (json['profiles'] as List<dynamic>)
-      .map((e) => Profiles2.fromJson(e as Map<String, dynamic>))
+  cancellationRules: (json['cancellation_rules'] as List<dynamic>)
+      .map((e) => CancellationRules.fromJson(e as Map<String, dynamic>))
       .toList(),
-  template: Template2.fromJson(json['template'] as Map<String, dynamic>),
+  reminderDays: (json['reminder_days'] as List<dynamic>)
+      .map((e) => (e as num).toInt())
+      .toList(),
+  overdueReminders: json['overdue_reminders'] as bool,
+  version: (json['version'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data155ToJson(Data155 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'profile': instance.profile,
-  'profile_label': instance.profileLabel,
-  'mode': instance.mode,
-  'first_screen': instance.firstScreen,
-  'modules': instance.modules,
-  'locks': instance.locks,
-  'module_rows': instance.moduleRows,
-  'profiles': instance.profiles,
-  'template': instance.template,
+  'schedule_template': instance.scheduleTemplate,
+  'cancellation_rules': instance.cancellationRules,
+  'reminder_days': instance.reminderDays,
+  'overdue_reminders': instance.overdueReminders,
+  'version': instance.version,
 };

@@ -7,23 +7,27 @@ part of 'data150.dart';
 // **************************************************************************
 
 Data150 _$Data150FromJson(Map<String, dynamic> json) => Data150(
-  scheduleTemplate: (json['schedule_template'] as List<dynamic>)
-      .map((e) => ScheduleTemplate2.fromJson(e as Map<String, dynamic>))
+  reservePercent: json['reserve_percent'] as String,
+  osh: Osh2.fromJson(json['osh'] as Map<String, dynamic>),
+  portionWeights: (json['portion_weights'] as List<dynamic>)
+      .map((e) => PortionWeights2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  cancellationRules: (json['cancellation_rules'] as List<dynamic>)
-      .map((e) => CancellationRules2.fromJson(e as Map<String, dynamic>))
+  mxik: Mxik2.fromJson(json['mxik'] as Map<String, dynamic>),
+  contractTemplate: json['contract_template'] as String,
+  contractTemplateIsDefault: json['contract_template_is_default'] as bool,
+  contractPlaceholders: (json['contract_placeholders'] as List<dynamic>)
+      .map((e) => e as String)
       .toList(),
-  reminderDays: (json['reminder_days'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
-      .toList(),
-  overdueReminders: json['overdue_reminders'] as bool,
   version: (json['version'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data150ToJson(Data150 instance) => <String, dynamic>{
-  'schedule_template': instance.scheduleTemplate,
-  'cancellation_rules': instance.cancellationRules,
-  'reminder_days': instance.reminderDays,
-  'overdue_reminders': instance.overdueReminders,
+  'reserve_percent': instance.reservePercent,
+  'osh': instance.osh,
+  'portion_weights': instance.portionWeights,
+  'mxik': instance.mxik,
+  'contract_template': instance.contractTemplate,
+  'contract_template_is_default': instance.contractTemplateIsDefault,
+  'contract_placeholders': instance.contractPlaceholders,
   'version': instance.version,
 };

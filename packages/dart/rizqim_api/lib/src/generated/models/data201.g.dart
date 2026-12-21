@@ -7,27 +7,21 @@ part of 'data201.dart';
 // **************************************************************************
 
 Data201 _$Data201FromJson(Map<String, dynamic> json) => Data201(
-  id: (json['id'] as num).toInt(),
-  branchId: (json['branch_id'] as num).toInt(),
-  diningTableId: (json['dining_table_id'] as num?)?.toInt(),
-  diningTableName: json['dining_table_name'] as String?,
-  hallId: (json['hall_id'] as num?)?.toInt(),
-  tableKind: json['table_kind'] as String?,
-  dayType: json['day_type'] as String,
-  price: json['price'] as String,
-  validFrom: json['valid_from'] as String?,
-  validTo: json['valid_to'] as String?,
+  period: Period5.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  hours: (json['hours'] as List<dynamic>)
+      .map((e) => Hours.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  peak: json['peak'] == null
+      ? null
+      : Peak.fromJson(json['peak'] as Map<String, dynamic>),
+  totals: Totals5.fromJson(json['totals'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data201ToJson(Data201 instance) => <String, dynamic>{
-  'id': instance.id,
+  'period': instance.period,
   'branch_id': instance.branchId,
-  'dining_table_id': instance.diningTableId,
-  'dining_table_name': instance.diningTableName,
-  'hall_id': instance.hallId,
-  'table_kind': instance.tableKind,
-  'day_type': instance.dayType,
-  'price': instance.price,
-  'valid_from': instance.validFrom,
-  'valid_to': instance.validTo,
+  'hours': instance.hours,
+  'peak': instance.peak,
+  'totals': instance.totals,
 };

@@ -7,23 +7,43 @@ part of 'data157.dart';
 // **************************************************************************
 
 Data157 _$Data157FromJson(Map<String, dynamic> json) => Data157(
-  branchId: (json['branch_id'] as num).toInt(),
-  keyId: (json['key_id'] as num).toInt(),
-  rotatedAt: json['rotated_at'] as String?,
-  port: (json['port'] as num).toInt(),
-  hub: json['hub'] == null
-      ? null
-      : Hub.fromJson(json['hub'] as Map<String, dynamic>),
-  candidates: (json['candidates'] as List<dynamic>)
-      .map((e) => Candidates.fromJson(e as Map<String, dynamic>))
+  from: json['from'] as String,
+  to: json['to'] as String,
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  events: (json['events'] as num).toInt(),
+  cancelled: (json['cancelled'] as num).toInt(),
+  byStatus: (json['by_status'] as List<dynamic>)
+      .map((e) => ByStatus.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  guests: (json['guests'] as num).toInt(),
+  total: json['total'] as String,
+  received: json['received'] as String,
+  paid: json['paid'] as String,
+  outstanding: json['outstanding'] as String,
+  overdue: Overdue.fromJson(json['overdue'] as Map<String, dynamic>),
+  retained: json['retained'] as String,
+  refunded: json['refunded'] as String,
+  transferPending: json['transfer_pending'] as String,
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data157ToJson(Data157 instance) => <String, dynamic>{
+  'from': instance.from,
+  'to': instance.to,
   'branch_id': instance.branchId,
-  'key_id': instance.keyId,
-  'rotated_at': instance.rotatedAt,
-  'port': instance.port,
-  'hub': instance.hub,
-  'candidates': instance.candidates,
+  'events': instance.events,
+  'cancelled': instance.cancelled,
+  'by_status': instance.byStatus,
+  'guests': instance.guests,
+  'total': instance.total,
+  'received': instance.received,
+  'paid': instance.paid,
+  'outstanding': instance.outstanding,
+  'overdue': instance.overdue,
+  'retained': instance.retained,
+  'refunded': instance.refunded,
+  'transfer_pending': instance.transferPending,
+  'rows': instance.rows,
 };

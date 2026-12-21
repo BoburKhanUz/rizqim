@@ -7,23 +7,31 @@ part of 'data158.dart';
 // **************************************************************************
 
 Data158 _$Data158FromJson(Map<String, dynamic> json) => Data158(
-  branchId: (json['branch_id'] as num).toInt(),
-  keyId: (json['key_id'] as num).toInt(),
-  rotatedAt: json['rotated_at'] as String?,
-  port: (json['port'] as num).toInt(),
-  hub: json['hub'] == null
-      ? null
-      : Hub2.fromJson(json['hub'] as Map<String, dynamic>),
-  candidates: (json['candidates'] as List<dynamic>)
-      .map((e) => Candidates2.fromJson(e as Map<String, dynamic>))
+  slots: Slots4.fromJson(json['slots'] as Map<String, dynamic>),
+  holdHours: (json['hold_hours'] as num).toInt(),
+  guestWarningThresholds: (json['guest_warning_thresholds'] as List<dynamic>)
+      .map((e) => (e as num).toInt())
       .toList(),
+  windowStart: json['window_start'] as String,
+  windowEnd: json['window_end'] as String,
+  advanceMxik: json['advance_mxik'] as String?,
+  advancePackageCode: json['advance_package_code'] as String?,
+  cancellationMxik: json['cancellation_mxik'] as String?,
+  cancellationPackageCode: json['cancellation_package_code'] as String?,
+  quoteCurrency: json['quote_currency'] as String?,
+  version: (json['version'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data158ToJson(Data158 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'key_id': instance.keyId,
-  'rotated_at': instance.rotatedAt,
-  'port': instance.port,
-  'hub': instance.hub,
-  'candidates': instance.candidates,
+  'slots': instance.slots,
+  'hold_hours': instance.holdHours,
+  'guest_warning_thresholds': instance.guestWarningThresholds,
+  'window_start': instance.windowStart,
+  'window_end': instance.windowEnd,
+  'advance_mxik': instance.advanceMxik,
+  'advance_package_code': instance.advancePackageCode,
+  'cancellation_mxik': instance.cancellationMxik,
+  'cancellation_package_code': instance.cancellationPackageCode,
+  'quote_currency': instance.quoteCurrency,
+  'version': instance.version,
 };

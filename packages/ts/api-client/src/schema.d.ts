@@ -1450,6 +1450,132 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/marketing/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Campaigns
+         * @description Pages (`page`, `per_page` 1-100, default 30), newest first. Filters: `status` (`active`: switched on and not
+         *     ended; `inactive`: switched off or ended; `all`, the default), `channel`, `store_id` (a store's own campaigns),
+         *     `search` (part of the code or the name). Each row has its `links` (`miniapp`, `bot`, `landing`; the Telegram
+         *     links are null while the bot's username is not configured) and `signups` (accounts whose first touch is the
+         *     campaign). `status`: active, scheduled, ended, inactive. `cost` is a decimal string.
+         *
+         *     `collecting`: whether attribution is switched on (ANALYTICS_ATTRIBUTION_ENABLED / ANALYTICS_ENABLED). While it
+         *     is false the links work and nothing is counted.
+         */
+        get: operations["admin.marketing.campaigns"];
+        put?: never;
+        /**
+         * New campaign
+         * @description `name` (2-120), `channel`, `code` (3-32 of a-z, 0-9 and `_`; upper case is lowered; made by the server when
+         *     absent), `store_id` (a store's campaign: its link opens that store's page; empty = RIZQIM's own), `starts_at`
+         *     (ISO 8601, default now), `ends_at` (after the start, empty = no end), `cost` (so'm spent, decimal string),
+         *     `notes` (up to 2000), `reason`. Answers the card (201). 422 `code_taken`: the code exists (codes are never
+         *     reused, also not a switched-off campaign's); 422 `code_reserved`: a typed code of the shape `r<letters and
+         *     digits>_...` (the stores' own codes) for RIZQIM's campaign, or under another store's prefix; 422
+         *     `invalid_schedule`.
+         */
+        post: operations["admin.marketing.campaigns.created"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/marketing/campaigns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Campaign card
+         * @description The row, `counts` (`signups`; `with_phone`: those of them with a phone number on the account; `pending`:
+         *     Telegram accounts that opened the bot link and have not registered yet) and `collecting`.
+         */
+        get: operations["admin.marketing.campaign"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a campaign
+         * @description Any of `name`, `channel`, `starts_at`, `ends_at` (null = no end), `cost`, `notes`, and `reason` (required).
+         *     `code` and `store_id` cannot change: sending either is a 422 (create a new campaign instead). Answers the card.
+         */
+        patch: operations["admin.marketing.campaigns.updated"];
+        trace?: never;
+    };
+    "/v1/admin/marketing/campaigns/{id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch a campaign on
+         * @description `reason` required. Answers the card.
+         */
+        post: operations["admin.marketing.campaigns.activated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/marketing/campaigns/{id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch a campaign off
+         * @description Its links stop attributing at once (they still open the Mini App); what was counted stays. `reason` required.
+         *     Answers the card.
+         */
+        post: operations["admin.marketing.campaigns.deactivated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/marketing/campaigns/{id}/qr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Campaign QR code
+         * @description The QR code of one of the campaign's links as an image: `target` (`miniapp`, the default; `bot`; `landing`),
+         *     `format` (`svg`, the default, for print; `png`). 422 `link_unavailable` when the bot's username is not
+         *     configured (the Telegram links do not exist then).
+         */
+        get: operations["admin.marketing.campaigns.qr"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/marketing/categories": {
         parameters: {
             query?: never;
@@ -4412,7 +4538,10 @@ export interface paths {
         put?: never;
         /**
          * Delete the user's statistics
-         * @description A privacy request: deletes every stored Mini App statistics row (analytics_events) of the account, in every month
+         * @description T3 step 4: the account's attribution goes with it (the user_attributions row, links parked for its Telegram id,
+         *     the launch marker); the count includes those rows.
+         *
+         *     A privacy request: deletes every stored Mini App statistics row (analytics_events) of the account, in every month
          *     (nothing else: orders, payments and the anonymous daily totals stay), and unties the account's stored app error
          *     samples from the person (`client_error_reports_unlinked` in the audit entry). `reason` is required (e.g. how the person
          *     asked); send an `Idempotency-Key`: a repeat with it answers the first result and is not recorded again. Answers
@@ -4603,6 +4732,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Telegram sign-in (Mini App)
+         * @description `start_param` in the body is the legacy carrier of a staff invite, a friend's referral link and the
+         *     `store_<uuid>` store context, used only when the signed initData has none. Campaign and store-link attribution
+         *     (`c_<code>`, `s_<uuid>`) never reads it: only the `start_param` Telegram signed inside `initData` counts.
+         */
         post: operations["telegramAuth.authenticate"];
         delete?: never;
         options?: never;
@@ -4995,6 +5130,33 @@ export interface paths {
         get: operations["health.api"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/landing/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count a page visit of rizqim.uz
+         * @description The site sends one beacon per page load: `path` (`/`, `/hamkor`, `/maxfiylik` or `/shartlar`), `utm_source`,
+         *     `utm_medium`, `utm_campaign`, `ref` (the referring page; only its host is kept) and `lang` (`uz` or `ru`). The
+         *     server only raises a daily counter per distinct combination; no cookie, identifier, IP address or User-Agent is
+         *     stored. Values are lower-cased, cut to 32 characters and reduced to `a-z`, `0-9`, `_`, `.`, `-`. A bot-like
+         *     User-Agent, a path outside the list and a malformed body are not counted.
+         *
+         *     Always answers 204 with no body (also when the counter is switched off, the visit is not counted, or the body
+         *     is garbage): the page never learns whether it was counted. 429 over 30 requests a minute from one address.
+         */
+        post: operations["landingVisit.store"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7210,6 +7372,126 @@ export interface paths {
         patch: operations["kitchenStation.update"];
         trace?: never;
     };
+    "/v1/owner/marketing/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The store's campaigns
+         * @description Newest first, each with its `links` and `counts` (as the store link's). `status`: active, scheduled, ended,
+         *     inactive. `limit`: how many campaigns may be switched on at once; `total_limit`: how many a store may have in
+         *     all (they are never deleted). `collecting` as on the link.
+         */
+        get: operations["ownerMarketing.campaigns"];
+        put?: never;
+        /**
+         * New campaign of the store
+         * @description `name` (2-120), `channel`, `ends_at` (ISO 8601, in the future; empty = no end). The code is made by the server
+         *     and never changes; the link opens this store's page. 422 `campaign_limit`: 20 campaigns are switched on already;
+         *     422 `campaign_total_limit`: the store has 200 campaigns in all (they are never deleted: reuse one). Audited
+         *     (`marketing.campaign.created`).
+         */
+        post: operations["ownerMarketing.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/marketing/campaigns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a campaign of the store
+         * @description `name` and/or `ends_at` (null = no end). The code, the channel and the link never change. 404 for a campaign
+         *     that is not this store's. An `ends_at` that brings an ended campaign back counts it against the limit like a
+         *     new one: 422 `campaign_limit` when 20 others are switched on. Audited (`marketing.campaign.updated`).
+         */
+        patch: operations["ownerMarketing.update"];
+        trace?: never;
+    };
+    "/v1/owner/marketing/campaigns/{id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch a campaign of the store off
+         * @description Its link stops counting at once (it still opens the store's page while the store is active); what was counted
+         *     stays. A campaign is never deleted. 404 for a campaign that is not this store's. Audited
+         *     (`marketing.campaign.deactivated`).
+         */
+        post: operations["ownerMarketing.deactivate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/marketing/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The store's customer link
+         * @description `links`: the store's own link (`s_<uuid>`) — `miniapp` opens the Mini App on the store's page, `bot` opens the
+         *     bot first (both null while the platform's bot is not configured). `counts`: customers who registered through
+         *     the bare link; `totals`: through the link or any of the store's campaigns. In both: `signups` (new accounts),
+         *     `customers_ordered` and `orders` (this store's delivered orders by those customers) and `revenue` (their total,
+         *     a decimal string). `collecting`: whether counting is switched on platform-wide; while false the link works and
+         *     the counts stay 0.
+         */
+        get: operations["ownerMarketing.link"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/marketing/link/qr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * QR code of the store's link
+         * @description The Mini App link as an image: the store's own link, or one of its campaigns' with `campaign_id`. `format`:
+         *     `svg` (default, for print) or `png`. 404 for a campaign that is not this store's; 422 `link_unavailable` while
+         *     the platform's bot is not configured. `campaign_id` is at most 2147483647 (422 beyond it).
+         */
+        get: operations["ownerMarketing.qr"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/owner/meal-sets": {
         parameters: {
             query?: never;
@@ -8762,8 +9044,14 @@ export interface paths {
          * @description How the restaurant handles its marketplace orders (Telegram and the mobile app) in the period, by the day they
          *     were placed: `acceptance_rate` and `cancel_rate` (percent, one decimal), the average time to accept (not paid
          *     online) and to get ready after acceptance in seconds, and the ratings of the period (count, average, 1-5 spread,
-         *     a weekly series; no comments or authors). `closed_minutes` is null until the availability log exists. Same rules
-         *     as the platform's store quality check, for the restaurant's own period. `branch_id` narrows to a branch.
+         *     a weekly series; no comments or authors). Same rules as the platform's store quality check, for the restaurant's
+         *     own period. `branch_id` narrows to a branch.
+         *
+         *     `closed_minutes`: the minutes the restaurant could not take orders during its working hours (the owner's switch,
+         *     a suspension or debt lock, with `branch_id` also that branch's pause), up to now; today's working hours are used
+         *     for the whole period. `closed_minutes_by` splits them into the restaurant's own (`owner`) and the platform's
+         *     (`platform`). `closed_minutes_from` is the first day counted when the period starts before the availability
+         *     journal does (else null); all three are null when the period ends before it.
          */
         get: operations["report.quality"];
         put?: never;
@@ -13093,7 +13381,10 @@ export interface paths {
          *     other), `source` (website — default — or telegram), `region_id` (GET /locations: an active region) or `city`, `owner_name`, `phone` (+998 XX XXX XX XX, spaces
          *     and dashes allowed), `tin` (STIR, 9 digits, optional), `comment` (optional, up to 1000). `website` must stay
          *     empty (a hidden field for bots). The same phone within 24 hours is taken once. Limited to 5 an hour and 20 a day
-         *     per IP address (429); a phone is taken once a day, however many requests name it. Answers 201 without any data about the application.
+         *     per IP address (429); a phone is taken once a day, however many requests name it. The website also sends the visit's
+         *     `utm_source`, `utm_medium` and `utm_campaign` (optional; each at most 32 characters of a-z, 0-9, _, ., -; lower-cased by
+         *     the server); they are stored with the application while the landing counter is switched on and dropped otherwise.
+         *     Answers 201 without any data about the application.
          */
         post: operations["store_applications.store"];
         delete?: never;
@@ -13711,6 +14002,24 @@ export interface components {
             updated_at: string | null;
             brand?: components["schemas"]["Brand"];
         };
+        /**
+         * CampaignChannel
+         * @description T3 step 4 (docs/ANALYTICS_PLAN.md A.3): where a campaign's link is shown (campaigns.channel). A label for the marketing screens; `landing` is also what the public site's `utm_campaign` links use.
+         * @enum {string}
+         */
+        CampaignChannel: "telegram_ads" | "instagram" | "flyer" | "influencer" | "store_qr" | "landing" | "other";
+        /**
+         * CampaignLinkTarget
+         * @description T3 step 4: which of a campaign's links a QR code is drawn for (CampaignLinks).
+         * @enum {string}
+         */
+        CampaignLinkTarget: "miniapp" | "bot" | "landing";
+        /**
+         * CampaignStatusFilter
+         * @description T3 step 4: the `status` filter of GET /admin/marketing/campaigns.
+         * @enum {string}
+         */
+        CampaignStatusFilter: "active" | "inactive" | "all";
         /**
          * CancelReason
          * @description Why an order was cancelled or rejected (orders.cancel_reason). Every cancellation made from now on carries one; rows cancelled before the column existed have none. Only `no_show` counts towards the cash pickup ban (Order::cashPickupBanApplies).
@@ -14555,6 +14864,12 @@ export interface components {
          * @enum {string}
          */
         OrderType: "delivery" | "pickup" | "dine_in";
+        /**
+         * OwnerCampaignChannel
+         * @description T3 step 21: the channels a store may pick for its own campaigns (a subset of CampaignChannel: no Telegram ads and no public-site campaigns, which are RIZQIM's).
+         * @enum {string}
+         */
+        OwnerCampaignChannel: "store_qr" | "instagram" | "flyer" | "influencer" | "other";
         /** Payment */
         Payment: {
             id: number;
@@ -14814,6 +15129,12 @@ export interface components {
             orders?: components["schemas"]["Order"][];
         };
         /**
+         * QrFormat
+         * @description T3: the image format of a QR code endpoint (svg for print, png for a download).
+         * @enum {string}
+         */
+        QrFormat: "svg" | "png";
+        /**
          * QrProvider
          * @description P6-41/P6-42: who takes the money of a dynamic QR shown at the till. Click and Payme confirm it through their webhooks into the store's own merchant account; UzQR (the national interbank QR) through the store's UzQR gateway (UzQrGateway, P3-32-dependent; a sandbox until then).
          * @enum {string}
@@ -14857,6 +15178,12 @@ export interface components {
          * @enum {string}
          */
         ShiftStatus: "open" | "closed";
+        /**
+         * StartKind
+         * @description Wave P, step 2 (docs/ANALYTICS_PLAN.md A.3, A.4): what an app_open's start_param was, kept as props.start_kind. The raw start_param never is (an invite token, a referrer's id, a store's uuid).
+         * @enum {string}
+         */
+        StartKind: "none" | "campaign" | "referral" | "store" | "invite" | "unknown";
         /**
          * StatementFormat
          * @description T2: the file formats of the statement export.
@@ -19529,6 +19856,518 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "admin.marketing.campaigns": {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["CampaignStatusFilter"] | null;
+                channel?: components["schemas"]["CampaignChannel"] | null;
+                store_id?: number | null;
+                search?: string | null;
+                per_page?: number | null;
+                page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            data: {
+                                id: number;
+                                uuid: string;
+                                code: string;
+                                name: string;
+                                channel: components["schemas"]["CampaignChannel"];
+                                channel_label: string;
+                                store: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                starts_at: string | null;
+                                ends_at: string | null;
+                                is_active: boolean;
+                                status: string;
+                                status_label: string;
+                                cost: string | null;
+                                notes: string | null;
+                                links: {
+                                    miniapp: string | null;
+                                    bot: string | null;
+                                    landing: string;
+                                };
+                                signups: number;
+                                created_at: string | null;
+                                updated_at: string | null;
+                            }[];
+                            current_page: number;
+                            last_page: number;
+                            per_page: number;
+                            total: number;
+                            collecting: boolean;
+                            statuses: {
+                                [key: string]: string;
+                            };
+                            channels: {
+                                [key: string]: string;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.marketing.campaigns.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    channel: components["schemas"]["CampaignChannel"];
+                    code?: string | null;
+                    store_id?: number | null;
+                    /** Format: date-time */
+                    starts_at?: string | null;
+                    /** Format: date-time */
+                    ends_at?: string | null;
+                    cost?: number | null;
+                    notes?: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            uuid: string;
+                            code: string;
+                            name: string;
+                            channel: components["schemas"]["CampaignChannel"];
+                            channel_label: string;
+                            store: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            starts_at: string | null;
+                            ends_at: string | null;
+                            is_active: boolean;
+                            status: string;
+                            status_label: string;
+                            cost: string | null;
+                            notes: string | null;
+                            links: {
+                                miniapp: string | null;
+                                bot: string | null;
+                                landing: string;
+                            };
+                            signups: number;
+                            created_at: string | null;
+                            updated_at: string | null;
+                            counts: {
+                                signups: number;
+                                with_phone: number;
+                                pending: number;
+                            };
+                            collecting: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description The code is taken (code_taken) or in the stores' namespace (code_reserved), the end is not after the start (invalid_schedule) or a field is wrong */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.marketing.campaign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            uuid: string;
+                            code: string;
+                            name: string;
+                            channel: components["schemas"]["CampaignChannel"];
+                            channel_label: string;
+                            store: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            starts_at: string | null;
+                            ends_at: string | null;
+                            is_active: boolean;
+                            status: string;
+                            status_label: string;
+                            cost: string | null;
+                            notes: string | null;
+                            links: {
+                                miniapp: string | null;
+                                bot: string | null;
+                                landing: string;
+                            };
+                            signups: number;
+                            created_at: string | null;
+                            updated_at: string | null;
+                            counts: {
+                                signups: number;
+                                with_phone: number;
+                                pending: number;
+                            };
+                            collecting: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such campaign (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.marketing.campaigns.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    channel?: components["schemas"]["CampaignChannel"];
+                    /** Format: date-time */
+                    starts_at?: string;
+                    /** Format: date-time */
+                    ends_at?: string | null;
+                    cost?: number | null;
+                    notes?: string | null;
+                    code?: string;
+                    store_id?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            uuid: string;
+                            code: string;
+                            name: string;
+                            channel: components["schemas"]["CampaignChannel"];
+                            channel_label: string;
+                            store: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            starts_at: string | null;
+                            ends_at: string | null;
+                            is_active: boolean;
+                            status: string;
+                            status_label: string;
+                            cost: string | null;
+                            notes: string | null;
+                            links: {
+                                miniapp: string | null;
+                                bot: string | null;
+                                landing: string;
+                            };
+                            signups: number;
+                            created_at: string | null;
+                            updated_at: string | null;
+                            counts: {
+                                signups: number;
+                                with_phone: number;
+                                pending: number;
+                            };
+                            collecting: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such campaign (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The end is not after the start (invalid_schedule) or a field is wrong */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.marketing.campaigns.activated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            uuid: string;
+                            code: string;
+                            name: string;
+                            channel: components["schemas"]["CampaignChannel"];
+                            channel_label: string;
+                            store: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            starts_at: string | null;
+                            ends_at: string | null;
+                            is_active: boolean;
+                            status: string;
+                            status_label: string;
+                            cost: string | null;
+                            notes: string | null;
+                            links: {
+                                miniapp: string | null;
+                                bot: string | null;
+                                landing: string;
+                            };
+                            signups: number;
+                            created_at: string | null;
+                            updated_at: string | null;
+                            counts: {
+                                signups: number;
+                                with_phone: number;
+                                pending: number;
+                            };
+                            collecting: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such campaign (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.marketing.campaigns.deactivated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            uuid: string;
+                            code: string;
+                            name: string;
+                            channel: components["schemas"]["CampaignChannel"];
+                            channel_label: string;
+                            store: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            starts_at: string | null;
+                            ends_at: string | null;
+                            is_active: boolean;
+                            status: string;
+                            status_label: string;
+                            cost: string | null;
+                            notes: string | null;
+                            links: {
+                                miniapp: string | null;
+                                bot: string | null;
+                                landing: string;
+                            };
+                            signups: number;
+                            created_at: string | null;
+                            updated_at: string | null;
+                            counts: {
+                                signups: number;
+                                with_phone: number;
+                                pending: number;
+                            };
+                            collecting: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such campaign (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.marketing.campaigns.qr": {
+        parameters: {
+            query?: {
+                target?: components["schemas"]["CampaignLinkTarget"] | null;
+                format?: components["schemas"]["QrFormat"] | null;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description QR kod rasmi: SVG (image/svg+xml) yoki PNG (image/png) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                    "image/svg+xml": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such campaign (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The link does not exist (link_unavailable) or a field is wrong */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     "admin.marketing.categories": {
@@ -28477,7 +29316,7 @@ export interface operations {
                     platform: string;
                     /** @description The Mini App build: a release number (1.4.2, 1.4.2+57) or a 7-12 digit lowercase git hash (VITE_SENTRY_RELEASE); anything else is not kept (never refused). */
                     app_version?: string;
-                    /** @description Telegram's start_param of this launch: only its kind is kept (campaign, referral, store, invite, none, unknown). */
+                    /** @description Accepted and ignored (T3): the launch is read from Telegram's signed initData at sign-in. An app_open's `props.start_kind` of campaign or store is kept only when that sign-in was such a launch; otherwise it is stored as unknown. */
                     start_param?: string;
                     /** @description 1-50 events: {uid, name, at, store_id?, product_id?, category_id?, props?}. */
                     events: {
@@ -28870,7 +29709,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description `device` yuborilganda `token` qisqa muddatli bo'ladi va refresh maydonlari qo'shiladi. */
+            /** @description `device` yuborilganda `token` qisqa muddatli bo'ladi va refresh maydonlari qo'shiladi. `start`: ilova qaysi havola bilan ochilgani (Telegram imzolagan `start_param` bo'yicha; so'rov tanasidagi qiymat emas). `store_uuid` — restoran havolasi (`s_<uuid>`) yoki restoran kampaniyasi bo'lsa, mijoz ilovasi shu restoran sahifasini ochadi; aks holda null. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -28884,6 +29723,10 @@ export interface operations {
                             user: Record<string, never>;
                             store: components["schemas"]["Store"] | null;
                             sms_verification_required: boolean;
+                            start: {
+                                kind: components["schemas"]["StartKind"];
+                                store_uuid: string | null;
+                            };
                             token_expires_at?: string;
                             refresh_token?: string;
                             refresh_token_expires_at?: string;
@@ -29977,6 +30820,43 @@ export interface operations {
                             };
                         };
                     };
+                };
+            };
+        };
+    };
+    "landingVisit.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description The page: `/`, `/hamkor`, `/maxfiylik` or `/shartlar`. */
+                    path?: string;
+                    /** @description utm_source of the visit (at most 32 characters of a-z, 0-9, _, ., -). */
+                    utm_source?: string;
+                    /** @description utm_medium of the visit (at most 32 characters of a-z, 0-9, _, ., -). */
+                    utm_medium?: string;
+                    /** @description utm_campaign of the visit: the campaign code (at most 32 characters of a-z, 0-9, _, ., -). */
+                    utm_campaign?: string;
+                    /** @description The referring page (a URL or a host; only the host is kept). */
+                    ref?: string;
+                    /** @description The page language: `uz` or `ru`. */
+                    lang?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Taken (or not counted); no body. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
         };
@@ -36857,6 +37737,373 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "ownerMarketing.campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            data: {
+                                id: number;
+                                code: string;
+                                name: string;
+                                channel: Record<string, never>;
+                                channel_label: string;
+                                starts_at: string | null;
+                                ends_at: string | null;
+                                is_active: boolean;
+                                status: string;
+                                status_label: string;
+                                links: {
+                                    miniapp: string | null;
+                                    bot: string | null;
+                                };
+                                counts: {
+                                    signups: number;
+                                    customers_ordered: number;
+                                    orders: number;
+                                    revenue: string;
+                                };
+                                created_at: string | null;
+                            }[];
+                            limit: number;
+                            total_limit: number;
+                            collecting: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description A caller bound to one branch (store_wide_report) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "ownerMarketing.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    channel: components["schemas"]["OwnerCampaignChannel"];
+                    /** Format: date-time */
+                    ends_at?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            code: string;
+                            name: string;
+                            channel: Record<string, never>;
+                            channel_label: string;
+                            starts_at: string | null;
+                            ends_at: string | null;
+                            is_active: boolean;
+                            status: string;
+                            status_label: string;
+                            links: {
+                                miniapp: string | null;
+                                bot: string | null;
+                            };
+                            counts: {
+                                signups: number;
+                                customers_ordered: number;
+                                orders: number;
+                                revenue: string;
+                            };
+                            created_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many campaigns (campaign_limit, campaign_total_limit) or a field is wrong */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "ownerMarketing.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    /** Format: date-time */
+                    ends_at?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            code: string;
+                            name: string;
+                            channel: Record<string, never>;
+                            channel_label: string;
+                            starts_at: string | null;
+                            ends_at: string | null;
+                            is_active: boolean;
+                            status: string;
+                            status_label: string;
+                            links: {
+                                miniapp: string | null;
+                                bot: string | null;
+                            };
+                            counts: {
+                                signups: number;
+                                customers_ordered: number;
+                                orders: number;
+                                revenue: string;
+                            };
+                            created_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such campaign of this store */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bringing it back would pass the limit (campaign_limit), or a field is wrong */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "ownerMarketing.deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            code: string;
+                            name: string;
+                            channel: Record<string, never>;
+                            channel_label: string;
+                            starts_at: string | null;
+                            ends_at: string | null;
+                            is_active: boolean;
+                            status: string;
+                            status_label: string;
+                            links: {
+                                miniapp: string | null;
+                                bot: string | null;
+                            };
+                            counts: {
+                                signups: number;
+                                customers_ordered: number;
+                                orders: number;
+                                revenue: string;
+                            };
+                            created_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such campaign of this store */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "ownerMarketing.link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            links: {
+                                miniapp: string | null;
+                                bot: string | null;
+                            };
+                            counts: {
+                                signups: number;
+                                customers_ordered: number;
+                                orders: number;
+                                revenue: string;
+                            };
+                            totals: {
+                                signups: number;
+                                customers_ordered: number;
+                                orders: number;
+                                revenue: string;
+                            };
+                            collecting: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description A caller bound to one branch (store_wide_report) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "ownerMarketing.qr": {
+        parameters: {
+            query?: {
+                /** @description campaigns.id is a 4-byte integer */
+                campaign_id?: number | null;
+                format?: components["schemas"]["QrFormat"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description QR kod rasmi: SVG (image/svg+xml) yoki PNG (image/png) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                    "image/svg+xml": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description A caller bound to one branch (store_wide_report) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such campaign of this store */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The link does not exist yet (link_unavailable) or a field is wrong */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "mealSet.index": {
         parameters: {
             query?: never;
@@ -41959,6 +43206,11 @@ export interface operations {
                                 }[];
                             };
                             closed_minutes: number | null;
+                            closed_minutes_from: string | null;
+                            closed_minutes_by: {
+                                owner: number;
+                                platform: number;
+                            } | null;
                         };
                     };
                 };
@@ -64964,6 +66216,9 @@ export interface operations {
                     /** @enum {string|null} */
                     source?: "website" | "telegram" | null;
                     website?: string | null;
+                    utm_source?: string | null;
+                    utm_medium?: string | null;
+                    utm_campaign?: string | null;
                 };
             };
         };

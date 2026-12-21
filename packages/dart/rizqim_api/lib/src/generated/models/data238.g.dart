@@ -7,25 +7,19 @@ part of 'data238.dart';
 // **************************************************************************
 
 Data238 _$Data238FromJson(Map<String, dynamic> json) => Data238(
-  packages: (json['packages'] as List<dynamic>)
-      .map((e) => Packages2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  extras: (json['extras'] as List<dynamic>)
-      .map((e) => Extras3.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  halls: (json['halls'] as List<dynamic>)
-      .map((e) => Halls6.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  settings: Settings6.fromJson(json['settings'] as Map<String, dynamic>),
-  eventTypes: (json['event_types'] as List<dynamic>)
-      .map((e) => EventTypes2.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  subscription: json['subscription'] == null
+      ? null
+      : Subscription.fromJson(json['subscription'] as Map<String, dynamic>),
+  commissionRate: json['commission_rate'] as num,
+  terminals: Terminals.fromJson(json['terminals'] as Map<String, dynamic>),
+  nextInvoice: json['next_invoice'] == null
+      ? null
+      : NextInvoice.fromJson(json['next_invoice'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data238ToJson(Data238 instance) => <String, dynamic>{
-  'packages': instance.packages,
-  'extras': instance.extras,
-  'halls': instance.halls,
-  'settings': instance.settings,
-  'event_types': instance.eventTypes,
+  'subscription': instance.subscription,
+  'commission_rate': instance.commissionRate,
+  'terminals': instance.terminals,
+  'next_invoice': instance.nextInvoice,
 };

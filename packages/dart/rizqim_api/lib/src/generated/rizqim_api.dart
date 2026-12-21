@@ -18,6 +18,7 @@ import 'terminal/terminal_api.dart';
 import 'feature_flags/feature_flags_api.dart';
 import 'geocoding/geocoding_api.dart';
 import 'health/health_api.dart';
+import 'landing/landing_api.dart';
 import 'locations/locations_api.dart';
 import 'notifications/notifications_api.dart';
 import 'orders/orders_api.dart';
@@ -46,6 +47,7 @@ import 'owner_finance/owner_finance_api.dart';
 import 'owner_finance_history/owner_finance_history_api.dart';
 import 'owner_ingredients/owner_ingredients_api.dart';
 import 'owner_kitchen_stations/owner_kitchen_stations_api.dart';
+import 'owner_marketing/owner_marketing_api.dart';
 import 'owner_menu_modifiers/owner_menu_modifiers_api.dart';
 import 'owner_staff_access/owner_staff_access_api.dart';
 import 'owner_banquet_payments/owner_banquet_payments_api.dart';
@@ -124,6 +126,7 @@ class RizqimApi {
   FeatureFlagsApi? _featureFlags;
   GeocodingApi? _geocoding;
   HealthApi? _health;
+  LandingApi? _landing;
   LocationsApi? _locations;
   NotificationsApi? _notifications;
   OrdersApi? _orders;
@@ -152,6 +155,7 @@ class RizqimApi {
   OwnerFinanceHistoryApi? _ownerFinanceHistory;
   OwnerIngredientsApi? _ownerIngredients;
   OwnerKitchenStationsApi? _ownerKitchenStations;
+  OwnerMarketingApi? _ownerMarketing;
   OwnerMenuModifiersApi? _ownerMenuModifiers;
   OwnerStaffAccessApi? _ownerStaffAccess;
   OwnerBanquetPaymentsApi? _ownerBanquetPayments;
@@ -235,6 +239,8 @@ class RizqimApi {
       _geocoding ??= GeocodingApi(_dio, baseUrl: _baseUrl);
 
   HealthApi get health => _health ??= HealthApi(_dio, baseUrl: _baseUrl);
+
+  LandingApi get landing => _landing ??= LandingApi(_dio, baseUrl: _baseUrl);
 
   LocationsApi get locations =>
       _locations ??= LocationsApi(_dio, baseUrl: _baseUrl);
@@ -324,6 +330,9 @@ class RizqimApi {
 
   OwnerKitchenStationsApi get ownerKitchenStations => _ownerKitchenStations ??=
       OwnerKitchenStationsApi(_dio, baseUrl: _baseUrl);
+
+  OwnerMarketingApi get ownerMarketing =>
+      _ownerMarketing ??= OwnerMarketingApi(_dio, baseUrl: _baseUrl);
 
   OwnerMenuModifiersApi get ownerMenuModifiers =>
       _ownerMenuModifiers ??= OwnerMenuModifiersApi(_dio, baseUrl: _baseUrl);

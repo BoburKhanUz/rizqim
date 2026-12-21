@@ -7,55 +7,39 @@ part of 'data198.dart';
 // **************************************************************************
 
 Data198 _$Data198FromJson(Map<String, dynamic> json) => Data198(
-  period: Period7.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  summary: Summary5.fromJson(json['summary'] as Map<String, dynamic>),
-  byStatus: Map<String, int>.from(json['by_status'] as Map),
-  series: (json['series'] as List<dynamic>)
-      .map((e) => Series2.fromJson(e as Map<String, dynamic>))
+  enabled: json['enabled'] as bool,
+  sendTime: json['send_time'] as String,
+  recipients: json['recipients'] as String,
+  branchIds: (json['branch_ids'] as List<dynamic>?)
+      ?.map((e) => (e as num).toInt())
       .toList(),
-  byChannel: (json['by_channel'] as List<dynamic>)
-      .map((e) => ByChannel2.fromJson(e as Map<String, dynamic>))
+  perBranch: json['per_branch'] as bool,
+  timezone: json['timezone'] as String,
+  nextDueAt: json['next_due_at'] as String?,
+  sendTimes: (json['send_times'] as List<dynamic>)
+      .map((e) => e as String)
       .toList(),
-  byBranch: (json['by_branch'] as List<dynamic>)
-      .map((e) => ByBranch.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  byPaymentMethod: (json['by_payment_method'] as List<dynamic>)
-      .map((e) => ByPaymentMethod2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  byOrderType: (json['by_order_type'] as List<dynamic>)
-      .map((e) => ByOrderType2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  weekdays: (json['weekdays'] as List<dynamic>?)
-      ?.map((e) => Weekdays.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  heatmap: json['heatmap'] == null
+  storeChatLinked: json['store_chat_linked'] as bool,
+  ownersWithTelegram: (json['owners_with_telegram'] as num).toInt(),
+  paused: json['paused'] as String?,
+  lastError: json['last_error'] as String?,
+  lastRun: json['last_run'] == null
       ? null
-      : Heatmap.fromJson(json['heatmap'] as Map<String, dynamic>),
-  hours: json['hours'] == null
-      ? null
-      : Hours3.fromJson(json['hours'] as Map<String, dynamic>),
-  compare: json['compare'] as String?,
-  previous: json['previous'] as Map<String, dynamic>?,
-  delta: json['delta'] == null
-      ? null
-      : Delta3.fromJson(json['delta'] as Map<String, dynamic>),
+      : LastRun2.fromJson(json['last_run'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data198ToJson(Data198 instance) => <String, dynamic>{
-  'period': instance.period,
-  'branch_id': instance.branchId,
-  'summary': instance.summary,
-  'by_status': instance.byStatus,
-  'series': instance.series,
-  'by_channel': instance.byChannel,
-  'by_branch': instance.byBranch,
-  'by_payment_method': instance.byPaymentMethod,
-  'by_order_type': instance.byOrderType,
-  'weekdays': instance.weekdays,
-  'heatmap': instance.heatmap,
-  'hours': instance.hours,
-  'compare': instance.compare,
-  'previous': instance.previous,
-  'delta': instance.delta,
+  'enabled': instance.enabled,
+  'send_time': instance.sendTime,
+  'recipients': instance.recipients,
+  'branch_ids': instance.branchIds,
+  'per_branch': instance.perBranch,
+  'timezone': instance.timezone,
+  'next_due_at': instance.nextDueAt,
+  'send_times': instance.sendTimes,
+  'store_chat_linked': instance.storeChatLinked,
+  'owners_with_telegram': instance.ownersWithTelegram,
+  'paused': instance.paused,
+  'last_error': instance.lastError,
+  'last_run': instance.lastRun,
 };

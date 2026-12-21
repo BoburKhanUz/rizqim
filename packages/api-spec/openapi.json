@@ -94,6 +94,10 @@
             "description": "Mini App statistikasi: o'z serverimizga yuboriladigan hodisalar (P to'lqini, 2-qadam)."
         },
         {
+            "name": "Landing",
+            "description": "rizqim.uz sayti: sahifa ko'rishlari sanogi (P to'lqini, 5-qadam)."
+        },
+        {
             "name": "Client errors",
             "description": "Ilova xatolari: ilovalar o'z xatolarini serverimizga yuboradi (P to'lqini, 6-qadam)."
         },
@@ -164,6 +168,10 @@
         {
             "name": "Owner: reports",
             "description": "Savdo hisobotlari: davr, eng ko'p sotilganlar, kanal va filial bo'yicha, CSV eksport (P2-12)."
+        },
+        {
+            "name": "Owner: marketing",
+            "description": "Restoran havolasi, QR kodi va o'z kampaniyalari (T3, 21-qadam)."
         },
         {
             "name": "Owner: branches",
@@ -14266,6 +14274,1687 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "security": [
+                    {
+                        "admin": []
+                    }
+                ]
+            }
+        },
+        "/v1/admin/marketing/campaigns": {
+            "get": {
+                "operationId": "admin.marketing.campaigns",
+                "description": "Pages (`page`, `per_page` 1-100, default 30), newest first. Filters: `status` (`active`: switched on and not\nended; `inactive`: switched off or ended; `all`, the default), `channel`, `store_id` (a store's own campaigns),\n`search` (part of the code or the name). Each row has its `links` (`miniapp`, `bot`, `landing`; the Telegram\nlinks are null while the bot's username is not configured) and `signups` (accounts whose first touch is the\ncampaign). `status`: active, scheduled, ended, inactive. `cost` is a decimal string.\n\n`collecting`: whether attribution is switched on (ANALYTICS_ATTRIBUTION_ENABLED / ANALYTICS_ENABLED). While it\nis false the links work and nothing is counted.",
+                "summary": "Campaigns",
+                "tags": [
+                    "Admin"
+                ],
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/components/schemas/CampaignStatusFilter"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "name": "channel",
+                        "in": "query",
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/components/schemas/CampaignChannel"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "name": "store_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 1.0e+18
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 50
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "uuid": {
+                                                                "type": "string"
+                                                            },
+                                                            "code": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "channel": {
+                                                                "$ref": "#/components/schemas/CampaignChannel"
+                                                            },
+                                                            "channel_label": {
+                                                                "type": "string"
+                                                            },
+                                                            "store": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "id",
+                                                                    "name"
+                                                                ]
+                                                            },
+                                                            "starts_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "ends_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "is_active": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "status": {
+                                                                "type": "string"
+                                                            },
+                                                            "status_label": {
+                                                                "type": "string"
+                                                            },
+                                                            "cost": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "notes": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "links": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "miniapp": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "bot": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "landing": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "miniapp",
+                                                                    "bot",
+                                                                    "landing"
+                                                                ]
+                                                            },
+                                                            "signups": {
+                                                                "type": "integer"
+                                                            },
+                                                            "created_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "updated_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "uuid",
+                                                            "code",
+                                                            "name",
+                                                            "channel",
+                                                            "channel_label",
+                                                            "store",
+                                                            "starts_at",
+                                                            "ends_at",
+                                                            "is_active",
+                                                            "status",
+                                                            "status_label",
+                                                            "cost",
+                                                            "notes",
+                                                            "links",
+                                                            "signups",
+                                                            "created_at",
+                                                            "updated_at"
+                                                        ]
+                                                    }
+                                                },
+                                                "current_page": {
+                                                    "type": "integer"
+                                                },
+                                                "last_page": {
+                                                    "type": "integer"
+                                                },
+                                                "per_page": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                },
+                                                "collecting": {
+                                                    "type": "boolean"
+                                                },
+                                                "statuses": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "channels": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "current_page",
+                                                "last_page",
+                                                "per_page",
+                                                "total",
+                                                "collecting",
+                                                "statuses",
+                                                "channels"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "security": [
+                    {
+                        "admin": []
+                    }
+                ]
+            },
+            "post": {
+                "operationId": "admin.marketing.campaigns.created",
+                "description": "`name` (2-120), `channel`, `code` (3-32 of a-z, 0-9 and `_`; upper case is lowered; made by the server when\nabsent), `store_id` (a store's campaign: its link opens that store's page; empty = RIZQIM's own), `starts_at`\n(ISO 8601, default now), `ends_at` (after the start, empty = no end), `cost` (so'm spent, decimal string),\n`notes` (up to 2000), `reason`. Answers the card (201). 422 `code_taken`: the code exists (codes are never\nreused, also not a switched-off campaign's); 422 `code_reserved`: a typed code of the shape `r<letters and\ndigits>_...` (the stores' own codes) for RIZQIM's campaign, or under another store's prefix; 422\n`invalid_schedule`.",
+                "summary": "New campaign",
+                "tags": [
+                    "Admin"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "minLength": 2,
+                                        "maxLength": 120
+                                    },
+                                    "channel": {
+                                        "$ref": "#/components/schemas/CampaignChannel"
+                                    },
+                                    "code": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "pattern": "^[a-z0-9_]{3,32}$"
+                                    },
+                                    "store_id": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "minimum": 1,
+                                        "maximum": 1.0e+18
+                                    },
+                                    "starts_at": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "date-time"
+                                    },
+                                    "ends_at": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "date-time"
+                                    },
+                                    "cost": {
+                                        "type": [
+                                            "number",
+                                            "null"
+                                        ]
+                                    },
+                                    "notes": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 2000
+                                    },
+                                    "reason": {
+                                        "type": "string",
+                                        "minLength": 3,
+                                        "maxLength": 500
+                                    }
+                                },
+                                "required": [
+                                    "name",
+                                    "channel",
+                                    "reason"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "uuid": {
+                                                    "type": "string"
+                                                },
+                                                "code": {
+                                                    "type": "string"
+                                                },
+                                                "name": {
+                                                    "type": "string"
+                                                },
+                                                "channel": {
+                                                    "$ref": "#/components/schemas/CampaignChannel"
+                                                },
+                                                "channel_label": {
+                                                    "type": "string"
+                                                },
+                                                "store": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name"
+                                                    ]
+                                                },
+                                                "starts_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "ends_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "is_active": {
+                                                    "type": "boolean"
+                                                },
+                                                "status": {
+                                                    "type": "string"
+                                                },
+                                                "status_label": {
+                                                    "type": "string"
+                                                },
+                                                "cost": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "notes": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "links": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "miniapp": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "bot": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "landing": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "miniapp",
+                                                        "bot",
+                                                        "landing"
+                                                    ]
+                                                },
+                                                "signups": {
+                                                    "type": "integer"
+                                                },
+                                                "created_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "updated_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "counts": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "signups": {
+                                                            "type": "integer"
+                                                        },
+                                                        "with_phone": {
+                                                            "type": "integer"
+                                                        },
+                                                        "pending": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "signups",
+                                                        "with_phone",
+                                                        "pending"
+                                                    ]
+                                                },
+                                                "collecting": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "uuid",
+                                                "code",
+                                                "name",
+                                                "channel",
+                                                "channel_label",
+                                                "store",
+                                                "starts_at",
+                                                "ends_at",
+                                                "is_active",
+                                                "status",
+                                                "status_label",
+                                                "cost",
+                                                "notes",
+                                                "links",
+                                                "signups",
+                                                "created_at",
+                                                "updated_at",
+                                                "counts",
+                                                "collecting"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The code is taken (code_taken) or in the stores' namespace (code_reserved), the end is not after the start (invalid_schedule) or a field is wrong",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "security": [
+                    {
+                        "admin": []
+                    }
+                ]
+            }
+        },
+        "/v1/admin/marketing/campaigns/{id}": {
+            "get": {
+                "operationId": "admin.marketing.campaign",
+                "description": "The row, `counts` (`signups`; `with_phone`: those of them with a phone number on the account; `pending`:\nTelegram accounts that opened the bot link and have not registered yet) and `collecting`.",
+                "summary": "Campaign card",
+                "tags": [
+                    "Admin"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "uuid": {
+                                                    "type": "string"
+                                                },
+                                                "code": {
+                                                    "type": "string"
+                                                },
+                                                "name": {
+                                                    "type": "string"
+                                                },
+                                                "channel": {
+                                                    "$ref": "#/components/schemas/CampaignChannel"
+                                                },
+                                                "channel_label": {
+                                                    "type": "string"
+                                                },
+                                                "store": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name"
+                                                    ]
+                                                },
+                                                "starts_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "ends_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "is_active": {
+                                                    "type": "boolean"
+                                                },
+                                                "status": {
+                                                    "type": "string"
+                                                },
+                                                "status_label": {
+                                                    "type": "string"
+                                                },
+                                                "cost": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "notes": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "links": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "miniapp": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "bot": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "landing": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "miniapp",
+                                                        "bot",
+                                                        "landing"
+                                                    ]
+                                                },
+                                                "signups": {
+                                                    "type": "integer"
+                                                },
+                                                "created_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "updated_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "counts": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "signups": {
+                                                            "type": "integer"
+                                                        },
+                                                        "with_phone": {
+                                                            "type": "integer"
+                                                        },
+                                                        "pending": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "signups",
+                                                        "with_phone",
+                                                        "pending"
+                                                    ]
+                                                },
+                                                "collecting": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "uuid",
+                                                "code",
+                                                "name",
+                                                "channel",
+                                                "channel_label",
+                                                "store",
+                                                "starts_at",
+                                                "ends_at",
+                                                "is_active",
+                                                "status",
+                                                "status_label",
+                                                "cost",
+                                                "notes",
+                                                "links",
+                                                "signups",
+                                                "created_at",
+                                                "updated_at",
+                                                "counts",
+                                                "collecting"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such campaign (not_found)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "security": [
+                    {
+                        "admin": []
+                    }
+                ]
+            },
+            "patch": {
+                "operationId": "admin.marketing.campaigns.updated",
+                "description": "Any of `name`, `channel`, `starts_at`, `ends_at` (null = no end), `cost`, `notes`, and `reason` (required).\n`code` and `store_id` cannot change: sending either is a 422 (create a new campaign instead). Answers the card.",
+                "summary": "Change a campaign",
+                "tags": [
+                    "Admin"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "minLength": 2,
+                                        "maxLength": 120
+                                    },
+                                    "channel": {
+                                        "$ref": "#/components/schemas/CampaignChannel"
+                                    },
+                                    "starts_at": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                    },
+                                    "ends_at": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "date-time"
+                                    },
+                                    "cost": {
+                                        "type": [
+                                            "number",
+                                            "null"
+                                        ]
+                                    },
+                                    "notes": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 2000
+                                    },
+                                    "code": {
+                                        "type": "string"
+                                    },
+                                    "store_id": {
+                                        "type": "string"
+                                    },
+                                    "reason": {
+                                        "type": "string",
+                                        "minLength": 3,
+                                        "maxLength": 500
+                                    }
+                                },
+                                "required": [
+                                    "reason"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "uuid": {
+                                                    "type": "string"
+                                                },
+                                                "code": {
+                                                    "type": "string"
+                                                },
+                                                "name": {
+                                                    "type": "string"
+                                                },
+                                                "channel": {
+                                                    "$ref": "#/components/schemas/CampaignChannel"
+                                                },
+                                                "channel_label": {
+                                                    "type": "string"
+                                                },
+                                                "store": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name"
+                                                    ]
+                                                },
+                                                "starts_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "ends_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "is_active": {
+                                                    "type": "boolean"
+                                                },
+                                                "status": {
+                                                    "type": "string"
+                                                },
+                                                "status_label": {
+                                                    "type": "string"
+                                                },
+                                                "cost": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "notes": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "links": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "miniapp": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "bot": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "landing": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "miniapp",
+                                                        "bot",
+                                                        "landing"
+                                                    ]
+                                                },
+                                                "signups": {
+                                                    "type": "integer"
+                                                },
+                                                "created_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "updated_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "counts": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "signups": {
+                                                            "type": "integer"
+                                                        },
+                                                        "with_phone": {
+                                                            "type": "integer"
+                                                        },
+                                                        "pending": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "signups",
+                                                        "with_phone",
+                                                        "pending"
+                                                    ]
+                                                },
+                                                "collecting": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "uuid",
+                                                "code",
+                                                "name",
+                                                "channel",
+                                                "channel_label",
+                                                "store",
+                                                "starts_at",
+                                                "ends_at",
+                                                "is_active",
+                                                "status",
+                                                "status_label",
+                                                "cost",
+                                                "notes",
+                                                "links",
+                                                "signups",
+                                                "created_at",
+                                                "updated_at",
+                                                "counts",
+                                                "collecting"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such campaign (not_found)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The end is not after the start (invalid_schedule) or a field is wrong",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "security": [
+                    {
+                        "admin": []
+                    }
+                ]
+            }
+        },
+        "/v1/admin/marketing/campaigns/{id}/activate": {
+            "post": {
+                "operationId": "admin.marketing.campaigns.activated",
+                "description": "`reason` required. Answers the card.",
+                "summary": "Switch a campaign on",
+                "tags": [
+                    "Admin"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "reason": {
+                                        "type": "string",
+                                        "minLength": 3,
+                                        "maxLength": 500
+                                    }
+                                },
+                                "required": [
+                                    "reason"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "uuid": {
+                                                    "type": "string"
+                                                },
+                                                "code": {
+                                                    "type": "string"
+                                                },
+                                                "name": {
+                                                    "type": "string"
+                                                },
+                                                "channel": {
+                                                    "$ref": "#/components/schemas/CampaignChannel"
+                                                },
+                                                "channel_label": {
+                                                    "type": "string"
+                                                },
+                                                "store": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name"
+                                                    ]
+                                                },
+                                                "starts_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "ends_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "is_active": {
+                                                    "type": "boolean"
+                                                },
+                                                "status": {
+                                                    "type": "string"
+                                                },
+                                                "status_label": {
+                                                    "type": "string"
+                                                },
+                                                "cost": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "notes": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "links": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "miniapp": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "bot": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "landing": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "miniapp",
+                                                        "bot",
+                                                        "landing"
+                                                    ]
+                                                },
+                                                "signups": {
+                                                    "type": "integer"
+                                                },
+                                                "created_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "updated_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "counts": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "signups": {
+                                                            "type": "integer"
+                                                        },
+                                                        "with_phone": {
+                                                            "type": "integer"
+                                                        },
+                                                        "pending": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "signups",
+                                                        "with_phone",
+                                                        "pending"
+                                                    ]
+                                                },
+                                                "collecting": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "uuid",
+                                                "code",
+                                                "name",
+                                                "channel",
+                                                "channel_label",
+                                                "store",
+                                                "starts_at",
+                                                "ends_at",
+                                                "is_active",
+                                                "status",
+                                                "status_label",
+                                                "cost",
+                                                "notes",
+                                                "links",
+                                                "signups",
+                                                "created_at",
+                                                "updated_at",
+                                                "counts",
+                                                "collecting"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such campaign (not_found)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "security": [
+                    {
+                        "admin": []
+                    }
+                ]
+            }
+        },
+        "/v1/admin/marketing/campaigns/{id}/deactivate": {
+            "post": {
+                "operationId": "admin.marketing.campaigns.deactivated",
+                "description": "Its links stop attributing at once (they still open the Mini App); what was counted stays. `reason` required.\nAnswers the card.",
+                "summary": "Switch a campaign off",
+                "tags": [
+                    "Admin"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "reason": {
+                                        "type": "string",
+                                        "minLength": 3,
+                                        "maxLength": 500
+                                    }
+                                },
+                                "required": [
+                                    "reason"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "uuid": {
+                                                    "type": "string"
+                                                },
+                                                "code": {
+                                                    "type": "string"
+                                                },
+                                                "name": {
+                                                    "type": "string"
+                                                },
+                                                "channel": {
+                                                    "$ref": "#/components/schemas/CampaignChannel"
+                                                },
+                                                "channel_label": {
+                                                    "type": "string"
+                                                },
+                                                "store": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name"
+                                                    ]
+                                                },
+                                                "starts_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "ends_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "is_active": {
+                                                    "type": "boolean"
+                                                },
+                                                "status": {
+                                                    "type": "string"
+                                                },
+                                                "status_label": {
+                                                    "type": "string"
+                                                },
+                                                "cost": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "notes": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "links": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "miniapp": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "bot": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "landing": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "miniapp",
+                                                        "bot",
+                                                        "landing"
+                                                    ]
+                                                },
+                                                "signups": {
+                                                    "type": "integer"
+                                                },
+                                                "created_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "updated_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "counts": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "signups": {
+                                                            "type": "integer"
+                                                        },
+                                                        "with_phone": {
+                                                            "type": "integer"
+                                                        },
+                                                        "pending": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "signups",
+                                                        "with_phone",
+                                                        "pending"
+                                                    ]
+                                                },
+                                                "collecting": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "uuid",
+                                                "code",
+                                                "name",
+                                                "channel",
+                                                "channel_label",
+                                                "store",
+                                                "starts_at",
+                                                "ends_at",
+                                                "is_active",
+                                                "status",
+                                                "status_label",
+                                                "cost",
+                                                "notes",
+                                                "links",
+                                                "signups",
+                                                "created_at",
+                                                "updated_at",
+                                                "counts",
+                                                "collecting"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such campaign (not_found)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "security": [
+                    {
+                        "admin": []
+                    }
+                ]
+            }
+        },
+        "/v1/admin/marketing/campaigns/{id}/qr": {
+            "get": {
+                "operationId": "admin.marketing.campaigns.qr",
+                "description": "The QR code of one of the campaign's links as an image: `target` (`miniapp`, the default; `bot`; `landing`),\n`format` (`svg`, the default, for print; `png`). 422 `link_unavailable` when the bot's username is not\nconfigured (the Telegram links do not exist then).",
+                "summary": "Campaign QR code",
+                "tags": [
+                    "Admin"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "target",
+                        "in": "query",
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/components/schemas/CampaignLinkTarget"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "name": "format",
+                        "in": "query",
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/components/schemas/QrFormat"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "QR kod rasmi: SVG (image/svg+xml) yoki PNG (image/png)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            },
+                            "image/svg+xml": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The link does not exist (link_unavailable) or a field is wrong",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "404": {
+                        "description": "No such campaign (not_found)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -40203,7 +41892,7 @@
         "/v1/admin/users/{id}/forget-analytics": {
             "post": {
                 "operationId": "admin.users.analytics_forgotten",
-                "description": "A privacy request: deletes every stored Mini App statistics row (analytics_events) of the account, in every month\n(nothing else: orders, payments and the anonymous daily totals stay), and unties the account's stored app error\nsamples from the person (`client_error_reports_unlinked` in the audit entry). `reason` is required (e.g. how the person\nasked); send an `Idempotency-Key`: a repeat with it answers the first result and is not recorded again. Answers\nthe card; the message and the audit entry (`analytics_events_deleted`) give the count. Backups keep the rows\nuntil they age out (docs/OPERATIONS.md). 403 `platform_account`.",
+                "description": "T3 step 4: the account's attribution goes with it (the user_attributions row, links parked for its Telegram id,\nthe launch marker); the count includes those rows.\n\nA privacy request: deletes every stored Mini App statistics row (analytics_events) of the account, in every month\n(nothing else: orders, payments and the anonymous daily totals stay), and unties the account's stored app error\nsamples from the person (`client_error_reports_unlinked` in the audit entry). `reason` is required (e.g. how the person\nasked); send an `Idempotency-Key`: a repeat with it answers the first result and is not recorded again. Answers\nthe card; the message and the audit entry (`analytics_events_deleted`) give the count. Backups keep the rows\nuntil they age out (docs/OPERATIONS.md). 403 `platform_account`.",
                 "summary": "Delete the user's statistics",
                 "tags": [
                     "Admin"
@@ -40438,7 +42127,7 @@
                                     },
                                     "start_param": {
                                         "type": "string",
-                                        "description": "Telegram's start_param of this launch: only its kind is kept (campaign, referral, store, invite, none, unknown)."
+                                        "description": "Accepted and ignored (T3): the launch is read from Telegram's signed initData at sign-in. An app_open's `props.start_kind` of campaign or store is kept only when that sign-in was such a launch; otherwise it is stored as unknown."
                                     },
                                     "events": {
                                         "type": "array",
@@ -41448,6 +43137,8 @@
         "/v1/auth/telegram": {
             "post": {
                 "operationId": "telegramAuth.authenticate",
+                "description": "`start_param` in the body is the legacy carrier of a staff invite, a friend's referral link and the\n`store_<uuid>` store context, used only when the signed initData has none. Campaign and store-link attribution\n(`c_<code>`, `s_<uuid>`) never reads it: only the `start_param` Telegram signed inside `initData` counts.",
+                "summary": "Telegram sign-in (Mini App)",
                 "tags": [
                     "Auth"
                 ],
@@ -41530,7 +43221,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "`device` yuborilganda `token` qisqa muddatli bo'ladi va refresh maydonlari qo'shiladi.",
+                        "description": "`device` yuborilganda `token` qisqa muddatli bo'ladi va refresh maydonlari qo'shiladi. `start`: ilova qaysi havola bilan ochilgani (Telegram imzolagan `start_param` bo'yicha; so'rov tanasidagi qiymat emas). `store_uuid` — restoran havolasi (`s_<uuid>`) yoki restoran kampaniyasi bo'lsa, mijoz ilovasi shu restoran sahifasini ochadi; aks holda null.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -41563,6 +43254,24 @@
                                                 },
                                                 "sms_verification_required": {
                                                     "type": "boolean"
+                                                },
+                                                "start": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "kind": {
+                                                            "$ref": "#/components/schemas/StartKind"
+                                                        },
+                                                        "store_uuid": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "kind",
+                                                        "store_uuid"
+                                                    ]
                                                 },
                                                 "token_expires_at": {
                                                     "type": "string"
@@ -41673,7 +43382,8 @@
                                                 "token",
                                                 "user",
                                                 "store",
-                                                "sms_verification_required"
+                                                "sms_verification_required",
+                                                "start"
                                             ]
                                         }
                                     },
@@ -44423,6 +46133,64 @@
                                         "status",
                                         "checks"
                                     ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            }
+        },
+        "/v1/landing/visits": {
+            "post": {
+                "operationId": "landingVisit.store",
+                "description": "The site sends one beacon per page load: `path` (`/`, `/hamkor`, `/maxfiylik` or `/shartlar`), `utm_source`,\n`utm_medium`, `utm_campaign`, `ref` (the referring page; only its host is kept) and `lang` (`uz` or `ru`). The\nserver only raises a daily counter per distinct combination; no cookie, identifier, IP address or User-Agent is\nstored. Values are lower-cased, cut to 32 characters and reduced to `a-z`, `0-9`, `_`, `.`, `-`. A bot-like\nUser-Agent, a path outside the list and a malformed body are not counted.\n\nAlways answers 204 with no body (also when the counter is switched off, the visit is not counted, or the body\nis garbage): the page never learns whether it was counted. 429 over 30 requests a minute from one address.",
+                "summary": "Count a page visit of rizqim.uz",
+                "tags": [
+                    "Landing"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "path": {
+                                        "type": "string",
+                                        "description": "The page: `/`, `/hamkor`, `/maxfiylik` or `/shartlar`."
+                                    },
+                                    "utm_source": {
+                                        "type": "string",
+                                        "description": "utm_source of the visit (at most 32 characters of a-z, 0-9, _, ., -)."
+                                    },
+                                    "utm_medium": {
+                                        "type": "string",
+                                        "description": "utm_medium of the visit (at most 32 characters of a-z, 0-9, _, ., -)."
+                                    },
+                                    "utm_campaign": {
+                                        "type": "string",
+                                        "description": "utm_campaign of the visit: the campaign code (at most 32 characters of a-z, 0-9, _, ., -)."
+                                    },
+                                    "ref": {
+                                        "type": "string",
+                                        "description": "The referring page (a URL or a host; only the host is kept)."
+                                    },
+                                    "lang": {
+                                        "type": "string",
+                                        "description": "The page language: `uz` or `ru`."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "Taken (or not counted); no body.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
                                 }
                             }
                         }
@@ -65824,6 +67592,955 @@
                 }
             }
         },
+        "/v1/owner/marketing/campaigns": {
+            "get": {
+                "operationId": "ownerMarketing.campaigns",
+                "description": "Newest first, each with its `links` and `counts` (as the store link's). `status`: active, scheduled, ended,\ninactive. `limit`: how many campaigns may be switched on at once; `total_limit`: how many a store may have in\nall (they are never deleted). `collecting` as on the link.",
+                "summary": "The store's campaigns",
+                "tags": [
+                    "Owner: marketing"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "code": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "channel": {
+                                                                "type": "object"
+                                                            },
+                                                            "channel_label": {
+                                                                "type": "string"
+                                                            },
+                                                            "starts_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "ends_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "is_active": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "status": {
+                                                                "type": "string"
+                                                            },
+                                                            "status_label": {
+                                                                "type": "string"
+                                                            },
+                                                            "links": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "miniapp": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "bot": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "miniapp",
+                                                                    "bot"
+                                                                ]
+                                                            },
+                                                            "counts": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "signups": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "customers_ordered": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "orders": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "revenue": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "signups",
+                                                                    "customers_ordered",
+                                                                    "orders",
+                                                                    "revenue"
+                                                                ]
+                                                            },
+                                                            "created_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "code",
+                                                            "name",
+                                                            "channel",
+                                                            "channel_label",
+                                                            "starts_at",
+                                                            "ends_at",
+                                                            "is_active",
+                                                            "status",
+                                                            "status_label",
+                                                            "links",
+                                                            "counts",
+                                                            "created_at"
+                                                        ]
+                                                    }
+                                                },
+                                                "limit": {
+                                                    "type": "integer"
+                                                },
+                                                "total_limit": {
+                                                    "type": "integer"
+                                                },
+                                                "collecting": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "limit",
+                                                "total_limit",
+                                                "collecting"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "A caller bound to one branch (store_wide_report)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "ownerMarketing.store",
+                "description": "`name` (2-120), `channel`, `ends_at` (ISO 8601, in the future; empty = no end). The code is made by the server\nand never changes; the link opens this store's page. 422 `campaign_limit`: 20 campaigns are switched on already;\n422 `campaign_total_limit`: the store has 200 campaigns in all (they are never deleted: reuse one). Audited\n(`marketing.campaign.created`).",
+                "summary": "New campaign of the store",
+                "tags": [
+                    "Owner: marketing"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "minLength": 2,
+                                        "maxLength": 120
+                                    },
+                                    "channel": {
+                                        "$ref": "#/components/schemas/OwnerCampaignChannel"
+                                    },
+                                    "ends_at": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "date-time"
+                                    }
+                                },
+                                "required": [
+                                    "name",
+                                    "channel"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "code": {
+                                                    "type": "string"
+                                                },
+                                                "name": {
+                                                    "type": "string"
+                                                },
+                                                "channel": {
+                                                    "type": "object"
+                                                },
+                                                "channel_label": {
+                                                    "type": "string"
+                                                },
+                                                "starts_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "ends_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "is_active": {
+                                                    "type": "boolean"
+                                                },
+                                                "status": {
+                                                    "type": "string"
+                                                },
+                                                "status_label": {
+                                                    "type": "string"
+                                                },
+                                                "links": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "miniapp": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "bot": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "miniapp",
+                                                        "bot"
+                                                    ]
+                                                },
+                                                "counts": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "signups": {
+                                                            "type": "integer"
+                                                        },
+                                                        "customers_ordered": {
+                                                            "type": "integer"
+                                                        },
+                                                        "orders": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revenue": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "signups",
+                                                        "customers_ordered",
+                                                        "orders",
+                                                        "revenue"
+                                                    ]
+                                                },
+                                                "created_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "code",
+                                                "name",
+                                                "channel",
+                                                "channel_label",
+                                                "starts_at",
+                                                "ends_at",
+                                                "is_active",
+                                                "status",
+                                                "status_label",
+                                                "links",
+                                                "counts",
+                                                "created_at"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Too many campaigns (campaign_limit, campaign_total_limit) or a field is wrong",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/owner/marketing/campaigns/{id}": {
+            "patch": {
+                "operationId": "ownerMarketing.update",
+                "description": "`name` and/or `ends_at` (null = no end). The code, the channel and the link never change. 404 for a campaign\nthat is not this store's. An `ends_at` that brings an ended campaign back counts it against the limit like a\nnew one: 422 `campaign_limit` when 20 others are switched on. Audited (`marketing.campaign.updated`).",
+                "summary": "Change a campaign of the store",
+                "tags": [
+                    "Owner: marketing"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "minLength": 2,
+                                        "maxLength": 120
+                                    },
+                                    "ends_at": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "date-time"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "code": {
+                                                    "type": "string"
+                                                },
+                                                "name": {
+                                                    "type": "string"
+                                                },
+                                                "channel": {
+                                                    "type": "object"
+                                                },
+                                                "channel_label": {
+                                                    "type": "string"
+                                                },
+                                                "starts_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "ends_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "is_active": {
+                                                    "type": "boolean"
+                                                },
+                                                "status": {
+                                                    "type": "string"
+                                                },
+                                                "status_label": {
+                                                    "type": "string"
+                                                },
+                                                "links": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "miniapp": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "bot": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "miniapp",
+                                                        "bot"
+                                                    ]
+                                                },
+                                                "counts": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "signups": {
+                                                            "type": "integer"
+                                                        },
+                                                        "customers_ordered": {
+                                                            "type": "integer"
+                                                        },
+                                                        "orders": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revenue": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "signups",
+                                                        "customers_ordered",
+                                                        "orders",
+                                                        "revenue"
+                                                    ]
+                                                },
+                                                "created_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "code",
+                                                "name",
+                                                "channel",
+                                                "channel_label",
+                                                "starts_at",
+                                                "ends_at",
+                                                "is_active",
+                                                "status",
+                                                "status_label",
+                                                "links",
+                                                "counts",
+                                                "created_at"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Bringing it back would pass the limit (campaign_limit), or a field is wrong",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "404": {
+                        "description": "No such campaign of this store",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/owner/marketing/campaigns/{id}/deactivate": {
+            "post": {
+                "operationId": "ownerMarketing.deactivate",
+                "description": "Its link stops counting at once (it still opens the store's page while the store is active); what was counted\nstays. A campaign is never deleted. 404 for a campaign that is not this store's. Audited\n(`marketing.campaign.deactivated`).",
+                "summary": "Switch a campaign of the store off",
+                "tags": [
+                    "Owner: marketing"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "code": {
+                                                    "type": "string"
+                                                },
+                                                "name": {
+                                                    "type": "string"
+                                                },
+                                                "channel": {
+                                                    "type": "object"
+                                                },
+                                                "channel_label": {
+                                                    "type": "string"
+                                                },
+                                                "starts_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "ends_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "is_active": {
+                                                    "type": "boolean"
+                                                },
+                                                "status": {
+                                                    "type": "string"
+                                                },
+                                                "status_label": {
+                                                    "type": "string"
+                                                },
+                                                "links": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "miniapp": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "bot": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "miniapp",
+                                                        "bot"
+                                                    ]
+                                                },
+                                                "counts": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "signups": {
+                                                            "type": "integer"
+                                                        },
+                                                        "customers_ordered": {
+                                                            "type": "integer"
+                                                        },
+                                                        "orders": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revenue": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "signups",
+                                                        "customers_ordered",
+                                                        "orders",
+                                                        "revenue"
+                                                    ]
+                                                },
+                                                "created_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "code",
+                                                "name",
+                                                "channel",
+                                                "channel_label",
+                                                "starts_at",
+                                                "ends_at",
+                                                "is_active",
+                                                "status",
+                                                "status_label",
+                                                "links",
+                                                "counts",
+                                                "created_at"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "404": {
+                        "description": "No such campaign of this store",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/owner/marketing/link": {
+            "get": {
+                "operationId": "ownerMarketing.link",
+                "description": "`links`: the store's own link (`s_<uuid>`) — `miniapp` opens the Mini App on the store's page, `bot` opens the\nbot first (both null while the platform's bot is not configured). `counts`: customers who registered through\nthe bare link; `totals`: through the link or any of the store's campaigns. In both: `signups` (new accounts),\n`customers_ordered` and `orders` (this store's delivered orders by those customers) and `revenue` (their total,\na decimal string). `collecting`: whether counting is switched on platform-wide; while false the link works and\nthe counts stay 0.",
+                "summary": "The store's customer link",
+                "tags": [
+                    "Owner: marketing"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "links": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "miniapp": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "bot": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "miniapp",
+                                                        "bot"
+                                                    ]
+                                                },
+                                                "counts": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "signups": {
+                                                            "type": "integer"
+                                                        },
+                                                        "customers_ordered": {
+                                                            "type": "integer"
+                                                        },
+                                                        "orders": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revenue": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "signups",
+                                                        "customers_ordered",
+                                                        "orders",
+                                                        "revenue"
+                                                    ]
+                                                },
+                                                "totals": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "signups": {
+                                                            "type": "integer"
+                                                        },
+                                                        "customers_ordered": {
+                                                            "type": "integer"
+                                                        },
+                                                        "orders": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revenue": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "signups",
+                                                        "customers_ordered",
+                                                        "orders",
+                                                        "revenue"
+                                                    ]
+                                                },
+                                                "collecting": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "links",
+                                                "counts",
+                                                "totals",
+                                                "collecting"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "A caller bound to one branch (store_wide_report)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/owner/marketing/link/qr": {
+            "get": {
+                "operationId": "ownerMarketing.qr",
+                "description": "The Mini App link as an image: the store's own link, or one of its campaigns' with `campaign_id`. `format`:\n`svg` (default, for print) or `png`. 404 for a campaign that is not this store's; 422 `link_unavailable` while\nthe platform's bot is not configured. `campaign_id` is at most 2147483647 (422 beyond it).",
+                "summary": "QR code of the store's link",
+                "tags": [
+                    "Owner: marketing"
+                ],
+                "parameters": [
+                    {
+                        "name": "campaign_id",
+                        "in": "query",
+                        "description": "campaigns.id is a 4-byte integer",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 2147483647
+                        }
+                    },
+                    {
+                        "name": "format",
+                        "in": "query",
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/components/schemas/QrFormat"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "QR kod rasmi: SVG (image/svg+xml) yoki PNG (image/png)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            },
+                            "image/svg+xml": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The link does not exist yet (link_unavailable) or a field is wrong",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "A caller bound to one branch (store_wide_report)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such campaign of this store",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/v1/owner/meal-sets": {
             "get": {
                 "operationId": "mealSet.index",
@@ -82248,7 +84965,7 @@
         "/v1/owner/reports/quality": {
             "get": {
                 "operationId": "report.quality",
-                "description": "How the restaurant handles its marketplace orders (Telegram and the mobile app) in the period, by the day they\nwere placed: `acceptance_rate` and `cancel_rate` (percent, one decimal), the average time to accept (not paid\nonline) and to get ready after acceptance in seconds, and the ratings of the period (count, average, 1-5 spread,\na weekly series; no comments or authors). `closed_minutes` is null until the availability log exists. Same rules\nas the platform's store quality check, for the restaurant's own period. `branch_id` narrows to a branch.",
+                "description": "How the restaurant handles its marketplace orders (Telegram and the mobile app) in the period, by the day they\nwere placed: `acceptance_rate` and `cancel_rate` (percent, one decimal), the average time to accept (not paid\nonline) and to get ready after acceptance in seconds, and the ratings of the period (count, average, 1-5 spread,\na weekly series; no comments or authors). Same rules as the platform's store quality check, for the restaurant's\nown period. `branch_id` narrows to a branch.\n\n`closed_minutes`: the minutes the restaurant could not take orders during its working hours (the owner's switch,\na suspension or debt lock, with `branch_id` also that branch's pause), up to now; today's working hours are used\nfor the whole period. `closed_minutes_by` splits them into the restaurant's own (`owner`) and the platform's\n(`platform`). `closed_minutes_from` is the first day counted when the period starts before the availability\njournal does (else null); all three are null when the period ends before it.",
                 "summary": "Service quality",
                 "tags": [
                     "Owner: reports"
@@ -82425,6 +85142,30 @@
                                                         "integer",
                                                         "null"
                                                     ]
+                                                },
+                                                "closed_minutes_from": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "closed_minutes_by": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "owner": {
+                                                            "type": "integer"
+                                                        },
+                                                        "platform": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "owner",
+                                                        "platform"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -82439,7 +85180,9 @@
                                                 "avg_accept_seconds",
                                                 "avg_prep_seconds",
                                                 "ratings",
-                                                "closed_minutes"
+                                                "closed_minutes",
+                                                "closed_minutes_from",
+                                                "closed_minutes_by"
                                             ]
                                         }
                                     },
@@ -178561,7 +181304,7 @@
         "/v1/store-applications": {
             "post": {
                 "operationId": "store_applications.store",
-                "description": "`name` (the place), `format` (restaurant, cafe, fast_food, canteen, coffee_shop, bakery, teahouse, catering,\nother), `source` (website — default — or telegram), `region_id` (GET /locations: an active region) or `city`, `owner_name`, `phone` (+998 XX XXX XX XX, spaces\nand dashes allowed), `tin` (STIR, 9 digits, optional), `comment` (optional, up to 1000). `website` must stay\nempty (a hidden field for bots). The same phone within 24 hours is taken once. Limited to 5 an hour and 20 a day\nper IP address (429); a phone is taken once a day, however many requests name it. Answers 201 without any data about the application.",
+                "description": "`name` (the place), `format` (restaurant, cafe, fast_food, canteen, coffee_shop, bakery, teahouse, catering,\nother), `source` (website — default — or telegram), `region_id` (GET /locations: an active region) or `city`, `owner_name`, `phone` (+998 XX XXX XX XX, spaces\nand dashes allowed), `tin` (STIR, 9 digits, optional), `comment` (optional, up to 1000). `website` must stay\nempty (a hidden field for bots). The same phone within 24 hours is taken once. Limited to 5 an hour and 20 a day\nper IP address (429); a phone is taken once a day, however many requests name it. The website also sends the visit's\n`utm_source`, `utm_medium` and `utm_campaign` (optional; each at most 32 characters of a-z, 0-9, _, ., -; lower-cased by\nthe server); they are stored with the application while the landing counter is switched on and dropped otherwise.\nAnswers 201 without any data about the application.",
                 "summary": "Leave an application to join RIZQIM",
                 "tags": [
                     "Ovqatxona arizasi"
@@ -178633,6 +181376,30 @@
                                             "null"
                                         ],
                                         "maxLength": 200
+                                    },
+                                    "utm_source": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "pattern": "^[a-z0-9_.-]+$",
+                                        "maxLength": 32
+                                    },
+                                    "utm_medium": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "pattern": "^[a-z0-9_.-]+$",
+                                        "maxLength": 32
+                                    },
+                                    "utm_campaign": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "pattern": "^[a-z0-9_.-]+$",
+                                        "maxLength": 32
                                     }
                                 },
                                 "required": [
@@ -181215,6 +183982,40 @@
                     "updated_at"
                 ],
                 "title": "BrandChannel"
+            },
+            "CampaignChannel": {
+                "type": "string",
+                "description": "T3 step 4 (docs/ANALYTICS_PLAN.md A.3): where a campaign's link is shown (campaigns.channel). A label for the marketing screens; `landing` is also what the public site's `utm_campaign` links use.\n",
+                "enum": [
+                    "telegram_ads",
+                    "instagram",
+                    "flyer",
+                    "influencer",
+                    "store_qr",
+                    "landing",
+                    "other"
+                ],
+                "title": "CampaignChannel"
+            },
+            "CampaignLinkTarget": {
+                "type": "string",
+                "description": "T3 step 4: which of a campaign's links a QR code is drawn for (CampaignLinks).\n",
+                "enum": [
+                    "miniapp",
+                    "bot",
+                    "landing"
+                ],
+                "title": "CampaignLinkTarget"
+            },
+            "CampaignStatusFilter": {
+                "type": "string",
+                "description": "T3 step 4: the `status` filter of GET /admin/marketing/campaigns.\n",
+                "enum": [
+                    "active",
+                    "inactive",
+                    "all"
+                ],
+                "title": "CampaignStatusFilter"
             },
             "CancelReason": {
                 "type": "string",
@@ -184793,6 +187594,18 @@
                 ],
                 "title": "OrderType"
             },
+            "OwnerCampaignChannel": {
+                "type": "string",
+                "description": "T3 step 21: the channels a store may pick for its own campaigns (a subset of CampaignChannel: no Telegram ads and no public-site campaigns, which are RIZQIM's).\n",
+                "enum": [
+                    "store_qr",
+                    "instagram",
+                    "flyer",
+                    "influencer",
+                    "other"
+                ],
+                "title": "OwnerCampaignChannel"
+            },
             "Payment": {
                 "type": "object",
                 "properties": {
@@ -186006,6 +188819,15 @@
                 ],
                 "title": "PromoCode"
             },
+            "QrFormat": {
+                "type": "string",
+                "description": "T3: the image format of a QR code endpoint (svg for print, png for a download).\n",
+                "enum": [
+                    "svg",
+                    "png"
+                ],
+                "title": "QrFormat"
+            },
             "QrProvider": {
                 "type": "string",
                 "description": "P6-41/P6-42: who takes the money of a dynamic QR shown at the till. Click and Payme confirm it through their webhooks into the store's own merchant account; UzQR (the national interbank QR) through the store's UzQR gateway (UzQrGateway, P3-32-dependent; a sandbox until then).\n",
@@ -186156,6 +188978,19 @@
                     "closed"
                 ],
                 "title": "ShiftStatus"
+            },
+            "StartKind": {
+                "type": "string",
+                "description": "Wave P, step 2 (docs/ANALYTICS_PLAN.md A.3, A.4): what an app_open's start_param was, kept as props.start_kind. The raw start_param never is (an invite token, a referrer's id, a store's uuid).\n",
+                "enum": [
+                    "none",
+                    "campaign",
+                    "referral",
+                    "store",
+                    "invite",
+                    "unknown"
+                ],
+                "title": "StartKind"
             },
             "StatementFormat": {
                 "type": "string",

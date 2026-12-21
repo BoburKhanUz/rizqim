@@ -4,34 +4,55 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'hub.dart';
-import 'candidates.dart';
+import 'by_status.dart';
+import 'overdue.dart';
+import 'rows.dart';
 
 part 'data157.g.dart';
 
 @JsonSerializable()
 class Data157 {
   const Data157({
+    required this.from,
+    required this.to,
     required this.branchId,
-    required this.keyId,
-    required this.rotatedAt,
-    required this.port,
-    required this.hub,
-    required this.candidates,
+    required this.events,
+    required this.cancelled,
+    required this.byStatus,
+    required this.guests,
+    required this.total,
+    required this.received,
+    required this.paid,
+    required this.outstanding,
+    required this.overdue,
+    required this.retained,
+    required this.refunded,
+    required this.transferPending,
+    required this.rows,
   });
 
   factory Data157.fromJson(Map<String, Object?> json) =>
       _$Data157FromJson(json);
 
+  final String from;
+  final String to;
   @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'key_id')
-  final int keyId;
-  @JsonKey(name: 'rotated_at')
-  final String? rotatedAt;
-  final int port;
-  final Hub? hub;
-  final List<Candidates> candidates;
+  final int? branchId;
+  final int events;
+  final int cancelled;
+  @JsonKey(name: 'by_status')
+  final List<ByStatus> byStatus;
+  final int guests;
+  final String total;
+  final String received;
+  final String paid;
+  final String outstanding;
+  final Overdue overdue;
+  final String retained;
+  final String refunded;
+  @JsonKey(name: 'transfer_pending')
+  final String transferPending;
+  final List<Rows> rows;
 
   Map<String, Object?> toJson() => _$Data157ToJson(this);
 }

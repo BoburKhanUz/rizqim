@@ -7,17 +7,13 @@ part of 'data142.dart';
 // **************************************************************************
 
 Data142 _$Data142FromJson(Map<String, dynamic> json) => Data142(
-  hallId: (json['hall_id'] as num).toInt(),
-  hallName: json['hall_name'] as String,
-  branchId: (json['branch_id'] as num).toInt(),
-  isActive: json['is_active'] as bool,
-  rates: Rates5.fromJson(json['rates'] as Map<String, dynamic>),
+  role: Role3.fromJson(json['role'] as String),
+  permission: json['permission'] as String,
+  allowed: json['allowed'] as bool,
 );
 
 Map<String, dynamic> _$Data142ToJson(Data142 instance) => <String, dynamic>{
-  'hall_id': instance.hallId,
-  'hall_name': instance.hallName,
-  'branch_id': instance.branchId,
-  'is_active': instance.isActive,
-  'rates': instance.rates,
+  'role': instance.role,
+  'permission': instance.permission,
+  'allowed': instance.allowed,
 };

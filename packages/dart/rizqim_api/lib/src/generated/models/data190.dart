@@ -4,41 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period4.dart';
-import 'summary3.dart';
-import 'by_reason.dart';
-import 'by_actor.dart';
-import 'unpaid_expired.dart';
-import 'refunds.dart';
-
 part 'data190.g.dart';
 
 @JsonSerializable()
 class Data190 {
-  const Data190({
-    required this.period,
-    required this.branchId,
-    required this.summary,
-    required this.byReason,
-    required this.byActor,
-    required this.unpaidExpired,
-    required this.refunds,
-  });
+  const Data190({required this.changed, required this.brandId});
 
   factory Data190.fromJson(Map<String, Object?> json) =>
       _$Data190FromJson(json);
 
-  final Period4 period;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final Summary3 summary;
-  @JsonKey(name: 'by_reason')
-  final List<ByReason> byReason;
-  @JsonKey(name: 'by_actor')
-  final List<ByActor> byActor;
-  @JsonKey(name: 'unpaid_expired')
-  final UnpaidExpired unpaidExpired;
-  final Refunds refunds;
+  final String changed;
+  @JsonKey(name: 'brand_id')
+  final int? brandId;
 
   Map<String, Object?> toJson() => _$Data190ToJson(this);
 }

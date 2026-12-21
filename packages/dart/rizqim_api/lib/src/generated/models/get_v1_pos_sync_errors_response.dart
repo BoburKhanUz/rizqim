@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data364.dart';
+import 'data370.dart';
 
 part 'get_v1_pos_sync_errors_response.g.dart';
 
@@ -21,7 +21,7 @@ class GetV1PosSyncErrorsResponse {
 
   final bool success;
   final String message;
-  final Data364 data;
+  final Data370 data;
 
   Map<String, Object?> toJson() => _$GetV1PosSyncErrorsResponseToJson(this);
 }

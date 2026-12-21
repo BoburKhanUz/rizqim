@@ -4,41 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'osh2.dart';
-import 'portion_weights2.dart';
-import 'mxik2.dart';
-
 part 'data144.g.dart';
 
 @JsonSerializable()
 class Data144 {
   const Data144({
-    required this.reservePercent,
-    required this.osh,
-    required this.portionWeights,
-    required this.mxik,
-    required this.contractTemplate,
-    required this.contractTemplateIsDefault,
-    required this.contractPlaceholders,
-    required this.version,
+    required this.id,
+    required this.uuid,
+    required this.name,
+    required this.price,
+    required this.pricing,
+    required this.pricingLabel,
+    required this.isActive,
+    required this.sortOrder,
   });
 
   factory Data144.fromJson(Map<String, Object?> json) =>
       _$Data144FromJson(json);
 
-  @JsonKey(name: 'reserve_percent')
-  final String reservePercent;
-  final Osh2 osh;
-  @JsonKey(name: 'portion_weights')
-  final List<PortionWeights2> portionWeights;
-  final Mxik2 mxik;
-  @JsonKey(name: 'contract_template')
-  final String contractTemplate;
-  @JsonKey(name: 'contract_template_is_default')
-  final bool contractTemplateIsDefault;
-  @JsonKey(name: 'contract_placeholders')
-  final List<String> contractPlaceholders;
-  final int version;
+  final int id;
+  final String uuid;
+  final String name;
+  final String price;
+  final String pricing;
+  @JsonKey(name: 'pricing_label')
+  final String pricingLabel;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  @JsonKey(name: 'sort_order')
+  final int sortOrder;
 
   Map<String, Object?> toJson() => _$Data144ToJson(this);
 }

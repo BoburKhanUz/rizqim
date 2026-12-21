@@ -4,13 +4,11 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'event11.dart';
-import 'guests4.dart';
-import 'lines26.dart';
-import 'orders4.dart';
-import 'advances3.dart';
-import 'settlement5.dart';
-import 'warnings19.dart';
+import 'event5.dart';
+import 'summary9.dart';
+import 'rows10.dart';
+import 'entries6.dart';
+import 'cancellation3.dart';
 
 part 'data256.g.dart';
 
@@ -18,39 +16,20 @@ part 'data256.g.dart';
 class Data256 {
   const Data256({
     required this.event,
-    required this.guests,
-    required this.lines,
-    required this.packageTotal,
-    required this.hallTotal,
-    required this.extrasTotal,
-    required this.orders,
-    required this.total,
-    required this.advances,
-    required this.due,
-    required this.excess,
-    required this.settlement,
-    required this.warnings,
+    required this.summary,
+    required this.rows,
+    required this.entries,
+    required this.cancellation,
   });
 
   factory Data256.fromJson(Map<String, Object?> json) =>
       _$Data256FromJson(json);
 
-  final Event11 event;
-  final Guests4 guests;
-  final List<Lines26> lines;
-  @JsonKey(name: 'package_total')
-  final String packageTotal;
-  @JsonKey(name: 'hall_total')
-  final String hallTotal;
-  @JsonKey(name: 'extras_total')
-  final String extrasTotal;
-  final Orders4 orders;
-  final String total;
-  final Advances3 advances;
-  final String due;
-  final String excess;
-  final Settlement5? settlement;
-  final List<Warnings19> warnings;
+  final Event5 event;
+  final Summary9 summary;
+  final List<Rows10> rows;
+  final List<Entries6> entries;
+  final Cancellation3? cancellation;
 
   Map<String, Object?> toJson() => _$Data256ToJson(this);
 }

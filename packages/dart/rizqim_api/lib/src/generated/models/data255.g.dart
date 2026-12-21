@@ -7,11 +7,23 @@ part of 'data255.dart';
 // **************************************************************************
 
 Data255 _$Data255FromJson(Map<String, dynamic> json) => Data255(
-  settlement: Settlement4.fromJson(json['settlement'] as Map<String, dynamic>),
-  bill: Bill.fromJson(json['bill'] as Map<String, dynamic>),
+  event: Event4.fromJson(json['event'] as Map<String, dynamic>),
+  summary: Summary8.fromJson(json['summary'] as Map<String, dynamic>),
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows9.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  entries: (json['entries'] as List<dynamic>)
+      .map((e) => Entries5.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  cancellation: json['cancellation'] == null
+      ? null
+      : Cancellation2.fromJson(json['cancellation'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data255ToJson(Data255 instance) => <String, dynamic>{
-  'settlement': instance.settlement,
-  'bill': instance.bill,
+  'event': instance.event,
+  'summary': instance.summary,
+  'rows': instance.rows,
+  'entries': instance.entries,
+  'cancellation': instance.cancellation,
 };

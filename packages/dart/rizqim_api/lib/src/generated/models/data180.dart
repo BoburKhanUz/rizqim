@@ -4,64 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch12.dart';
-import 'sale4.dart';
-import 'buyer4.dart';
-import 'fiscal7.dart';
-import 'blocked5.dart';
-import 'print4.dart';
+import 'settings4.dart';
+import 'options7.dart';
 
 part 'data180.g.dart';
 
 @JsonSerializable()
 class Data180 {
-  const Data180({
-    required this.uuid,
-    required this.code,
-    required this.kind,
-    required this.faceValue,
-    required this.balance,
-    required this.currency,
-    required this.validFrom,
-    required this.validUntil,
-    required this.status,
-    required this.statusLabel,
-    required this.branch,
-    required this.sale,
-    required this.buyer,
-    required this.note,
-    required this.fiscal,
-    required this.blocked,
-    required this.print,
-    required this.createdAt,
-  });
+  const Data180({required this.settings, required this.options});
 
   factory Data180.fromJson(Map<String, Object?> json) =>
       _$Data180FromJson(json);
 
-  final String uuid;
-  final String code;
-  final String kind;
-  @JsonKey(name: 'face_value')
-  final String faceValue;
-  final String balance;
-  final String currency;
-  @JsonKey(name: 'valid_from')
-  final String validFrom;
-  @JsonKey(name: 'valid_until')
-  final String? validUntil;
-  final String status;
-  @JsonKey(name: 'status_label')
-  final String statusLabel;
-  final Branch12? branch;
-  final Sale4 sale;
-  final Buyer4 buyer;
-  final String? note;
-  final Fiscal7 fiscal;
-  final Blocked5? blocked;
-  final Print4? print;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final Settings4 settings;
+  final Options7 options;
 
   Map<String, Object?> toJson() => _$Data180ToJson(this);
 }

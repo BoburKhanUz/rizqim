@@ -4,25 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'warnings22.dart';
+
 part 'data268.g.dart';
 
 @JsonSerializable()
 class Data268 {
-  const Data268({
-    required this.requestId,
-    required this.printerId,
-    required this.targetDevice,
-  });
+  const Data268({required this.warnings});
 
   factory Data268.fromJson(Map<String, Object?> json) =>
       _$Data268FromJson(json);
 
-  @JsonKey(name: 'request_id')
-  final String requestId;
-  @JsonKey(name: 'printer_id')
-  final int? printerId;
-  @JsonKey(name: 'target_device')
-  final String? targetDevice;
+  final List<Warnings22> warnings;
 
   Map<String, Object?> toJson() => _$Data268ToJson(this);
 }

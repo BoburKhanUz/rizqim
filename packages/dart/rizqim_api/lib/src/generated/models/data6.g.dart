@@ -13,6 +13,7 @@ Data6 _$Data6FromJson(Map<String, dynamic> json) => Data6(
       ? null
       : Store.fromJson(json['store'] as Map<String, dynamic>),
   smsVerificationRequired: json['sms_verification_required'] as bool,
+  start: Start.fromJson(json['start'] as Map<String, dynamic>),
   tokenExpiresAt: json['token_expires_at'] as String?,
   refreshToken: json['refresh_token'] as String?,
   refreshTokenExpiresAt: json['refresh_token_expires_at'] as String?,
@@ -26,6 +27,7 @@ Map<String, dynamic> _$Data6ToJson(Data6 instance) => <String, dynamic>{
   'user': instance.user,
   'store': instance.store,
   'sms_verification_required': instance.smsVerificationRequired,
+  'start': instance.start,
   'token_expires_at': instance.tokenExpiresAt,
   'refresh_token': instance.refreshToken,
   'refresh_token_expires_at': instance.refreshTokenExpiresAt,

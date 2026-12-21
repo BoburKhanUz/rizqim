@@ -12,7 +12,7 @@ _$GetV1OwnerPosBanquetsPaymentSettingsResponseFromJson(
 ) => GetV1OwnerPosBanquetsPaymentSettingsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data149.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data155.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerPosBanquetsPaymentSettingsResponseToJson(

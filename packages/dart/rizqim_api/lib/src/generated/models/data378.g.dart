@@ -7,19 +7,17 @@ part of 'data378.dart';
 // **************************************************************************
 
 Data378 _$Data378FromJson(Map<String, dynamic> json) => Data378(
-  id: (json['id'] as num).toInt(),
-  code: json['code'] as String,
-  type: Type10.fromJson(json['type'] as String),
-  amount: json['amount'] as num,
-  discountAmount: json['discount_amount'] as num?,
-  description: json['description'] as String,
+  branchId: (json['branch_id'] as num).toInt(),
+  date: json['date'] as String,
+  entries: (json['entries'] as List<dynamic>)
+      .map((e) => Entries13.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  summary: Summary16.fromJson(json['summary'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data378ToJson(Data378 instance) => <String, dynamic>{
-  'id': instance.id,
-  'code': instance.code,
-  'type': instance.type,
-  'amount': instance.amount,
-  'discount_amount': instance.discountAmount,
-  'description': instance.description,
+  'branch_id': instance.branchId,
+  'date': instance.date,
+  'entries': instance.entries,
+  'summary': instance.summary,
 };

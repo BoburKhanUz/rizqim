@@ -7,23 +7,17 @@ part of 'data125.dart';
 // **************************************************************************
 
 Data125 _$Data125FromJson(Map<String, dynamic> json) => Data125(
-  id: (json['id'] as num).toInt(),
-  uuid: json['uuid'] as String,
-  productId: (json['product_id'] as num).toInt(),
-  productName: json['product_name'] as String,
-  prices: (json['prices'] as List<dynamic>).map((e) => e as String).toList(),
-  isActive: json['is_active'] as bool,
-  parts: (json['parts'] as List<dynamic>)
-      .map((e) => Parts3.fromJson(e as Map<String, dynamic>))
+  data: (json['data'] as List<dynamic>)
+      .map((e) => Data124.fromJson(e as Map<String, dynamic>))
       .toList(),
+  limit: (json['limit'] as num).toInt(),
+  totalLimit: (json['total_limit'] as num).toInt(),
+  collecting: json['collecting'] as bool,
 );
 
 Map<String, dynamic> _$Data125ToJson(Data125 instance) => <String, dynamic>{
-  'id': instance.id,
-  'uuid': instance.uuid,
-  'product_id': instance.productId,
-  'product_name': instance.productName,
-  'prices': instance.prices,
-  'is_active': instance.isActive,
-  'parts': instance.parts,
+  'data': instance.data,
+  'limit': instance.limit,
+  'total_limit': instance.totalLimit,
+  'collecting': instance.collecting,
 };

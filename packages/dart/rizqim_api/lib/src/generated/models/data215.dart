@@ -8,23 +8,13 @@ part 'data215.g.dart';
 
 @JsonSerializable()
 class Data215 {
-  const Data215({
-    required this.period,
-    required this.periodLabel,
-    required this.salesAttribution,
-    required this.salesAttributionLabel,
-  });
+  const Data215({required this.path, required this.url});
 
   factory Data215.fromJson(Map<String, Object?> json) =>
       _$Data215FromJson(json);
 
-  final String period;
-  @JsonKey(name: 'period_label')
-  final String periodLabel;
-  @JsonKey(name: 'sales_attribution')
-  final String salesAttribution;
-  @JsonKey(name: 'sales_attribution_label')
-  final String salesAttributionLabel;
+  final String path;
+  final String url;
 
   Map<String, Object?> toJson() => _$Data215ToJson(this);
 }

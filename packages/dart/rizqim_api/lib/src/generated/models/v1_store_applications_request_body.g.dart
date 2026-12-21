@@ -21,6 +21,9 @@ V1StoreApplicationsRequestBody _$V1StoreApplicationsRequestBodyFromJson(
       ? null
       : Source4.fromJson(json['source'] as String?),
   website: json['website'] as String?,
+  utmSource: json['utm_source'] as String?,
+  utmMedium: json['utm_medium'] as String?,
+  utmCampaign: json['utm_campaign'] as String?,
 );
 
 Map<String, dynamic> _$V1StoreApplicationsRequestBodyToJson(
@@ -36,4 +39,7 @@ Map<String, dynamic> _$V1StoreApplicationsRequestBodyToJson(
   'comment': instance.comment,
   'source': instance.source,
   'website': instance.website,
+  'utm_source': instance.utmSource,
+  'utm_medium': instance.utmMedium,
+  'utm_campaign': instance.utmCampaign,
 };

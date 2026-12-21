@@ -4,64 +4,53 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period7.dart';
-import 'summary5.dart';
-import 'series2.dart';
-import 'by_channel2.dart';
-import 'by_branch.dart';
-import 'by_payment_method2.dart';
-import 'by_order_type2.dart';
-import 'weekdays.dart';
-import 'heatmap.dart';
-import 'hours3.dart';
-import 'delta3.dart';
+import 'last_run2.dart';
 
 part 'data198.g.dart';
 
 @JsonSerializable()
 class Data198 {
   const Data198({
-    required this.period,
-    required this.branchId,
-    required this.summary,
-    required this.byStatus,
-    required this.series,
-    required this.byChannel,
-    required this.byBranch,
-    required this.byPaymentMethod,
-    required this.byOrderType,
-    this.weekdays,
-    this.heatmap,
-    this.hours,
-    this.compare,
-    this.previous,
-    this.delta,
+    required this.enabled,
+    required this.sendTime,
+    required this.recipients,
+    required this.branchIds,
+    required this.perBranch,
+    required this.timezone,
+    required this.nextDueAt,
+    required this.sendTimes,
+    required this.storeChatLinked,
+    required this.ownersWithTelegram,
+    required this.paused,
+    required this.lastError,
+    required this.lastRun,
   });
 
   factory Data198.fromJson(Map<String, Object?> json) =>
       _$Data198FromJson(json);
 
-  final Period7 period;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final Summary5 summary;
-  @JsonKey(name: 'by_status')
-  final Map<String, int> byStatus;
-  final List<Series2> series;
-  @JsonKey(name: 'by_channel')
-  final List<ByChannel2> byChannel;
-  @JsonKey(name: 'by_branch')
-  final List<ByBranch> byBranch;
-  @JsonKey(name: 'by_payment_method')
-  final List<ByPaymentMethod2> byPaymentMethod;
-  @JsonKey(name: 'by_order_type')
-  final List<ByOrderType2> byOrderType;
-  final List<Weekdays>? weekdays;
-  final Heatmap? heatmap;
-  final Hours3? hours;
-  final String? compare;
-  final Map<String, dynamic>? previous;
-  final Delta3? delta;
+  final bool enabled;
+  @JsonKey(name: 'send_time')
+  final String sendTime;
+  final String recipients;
+  @JsonKey(name: 'branch_ids')
+  final List<int>? branchIds;
+  @JsonKey(name: 'per_branch')
+  final bool perBranch;
+  final String timezone;
+  @JsonKey(name: 'next_due_at')
+  final String? nextDueAt;
+  @JsonKey(name: 'send_times')
+  final List<String> sendTimes;
+  @JsonKey(name: 'store_chat_linked')
+  final bool storeChatLinked;
+  @JsonKey(name: 'owners_with_telegram')
+  final int ownersWithTelegram;
+  final String? paused;
+  @JsonKey(name: 'last_error')
+  final String? lastError;
+  @JsonKey(name: 'last_run')
+  final LastRun2? lastRun;
 
   Map<String, Object?> toJson() => _$Data198ToJson(this);
 }

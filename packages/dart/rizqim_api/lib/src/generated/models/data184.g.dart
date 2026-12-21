@@ -7,11 +7,13 @@ part of 'data184.dart';
 // **************************************************************************
 
 Data184 _$Data184FromJson(Map<String, dynamic> json) => Data184(
-  changed: json['changed'] as String,
-  brandId: (json['brand_id'] as num?)?.toInt(),
+  voucher: Voucher.fromJson(json['voucher'] as Map<String, dynamic>),
+  entries: (json['entries'] as List<dynamic>)
+      .map((e) => Entries.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data184ToJson(Data184 instance) => <String, dynamic>{
-  'changed': instance.changed,
-  'brand_id': instance.brandId,
+  'voucher': instance.voucher,
+  'entries': instance.entries,
 };

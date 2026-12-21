@@ -11,7 +11,7 @@ GetV1OwnerPosFormatResponse _$GetV1OwnerPosFormatResponseFromJson(
 ) => GetV1OwnerPosFormatResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data154.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data160.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerPosFormatResponseToJson(

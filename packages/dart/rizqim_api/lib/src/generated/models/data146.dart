@@ -4,8 +4,6 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'items5.dart';
-
 part 'data146.g.dart';
 
 @JsonSerializable()
@@ -14,13 +12,11 @@ class Data146 {
     required this.id,
     required this.uuid,
     required this.name,
-    required this.perPersonPrice,
-    required this.minimumGuests,
-    required this.included,
-    required this.description,
+    required this.price,
+    required this.pricing,
+    required this.pricingLabel,
     required this.isActive,
     required this.sortOrder,
-    required this.items,
   });
 
   factory Data146.fromJson(Map<String, Object?> json) =>
@@ -29,17 +25,14 @@ class Data146 {
   final int id;
   final String uuid;
   final String name;
-  @JsonKey(name: 'per_person_price')
-  final String perPersonPrice;
-  @JsonKey(name: 'minimum_guests')
-  final int minimumGuests;
-  final List<String> included;
-  final String? description;
+  final String price;
+  final String pricing;
+  @JsonKey(name: 'pricing_label')
+  final String pricingLabel;
   @JsonKey(name: 'is_active')
   final bool isActive;
   @JsonKey(name: 'sort_order')
   final int sortOrder;
-  final List<Items5> items;
 
   Map<String, Object?> toJson() => _$Data146ToJson(this);
 }

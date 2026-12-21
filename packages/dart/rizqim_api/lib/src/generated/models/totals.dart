@@ -9,26 +9,19 @@ part 'totals.g.dart';
 @JsonSerializable()
 class Totals {
   const Totals({
-    required this.operations,
-    required this.applied,
-    required this.conflict,
-    required this.rejected,
-    required this.duplicate,
-    required this.skipped,
-    required this.pending,
-    required this.renumbered,
+    required this.signups,
+    required this.customersOrdered,
+    required this.orders,
+    required this.revenue,
   });
 
   factory Totals.fromJson(Map<String, Object?> json) => _$TotalsFromJson(json);
 
-  final int operations;
-  final int applied;
-  final int conflict;
-  final int rejected;
-  final int duplicate;
-  final int skipped;
-  final int pending;
-  final int renumbered;
+  final int signups;
+  @JsonKey(name: 'customers_ordered')
+  final int customersOrdered;
+  final int orders;
+  final String revenue;
 
   Map<String, Object?> toJson() => _$TotalsToJson(this);
 }

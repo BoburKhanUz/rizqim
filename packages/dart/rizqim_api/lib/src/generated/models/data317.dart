@@ -4,12 +4,11 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'hall7.dart';
-import 'table5.dart';
-import 'waiter8.dart';
-import 'queue6.dart';
-import 'pickup6.dart';
-import 'online3.dart';
+import 'type6.dart';
+import 'status5.dart';
+import 'payment_form.dart';
+import 'lines41.dart';
+import 'payments38.dart';
 
 part 'data317.g.dart';
 
@@ -17,85 +16,57 @@ part 'data317.g.dart';
 class Data317 {
   const Data317({
     required this.uuid,
-    required this.shortCode,
-    required this.status,
-    required this.channel,
     required this.type,
+    required this.status,
+    required this.paymentForm,
+    required this.nonFiscal,
+    required this.total,
+    required this.vatTotal,
+    required this.fiscalSign,
+    required this.receiptNumber,
+    required this.qrUrl,
+    required this.terminalId,
+    required this.error,
+    required this.issuedAt,
+    required this.createdAt,
     required this.branchId,
-    required this.version,
-    required this.hall,
-    required this.table,
-    required this.hallRef,
-    required this.tableRef,
-    required this.tableLabel,
-    required this.guestsCount,
-    required this.waiter,
-    required this.itemsCount,
-    required this.subtotal,
-    required this.totalPrice,
-    required this.paymentStatus,
-    required this.billLocked,
-    required this.billRequested,
-    required this.fiscalPending,
-    required this.bookingId,
-    required this.businessDate,
-    required this.queue,
-    required this.pickup,
-    required this.openedAt,
-    required this.closedAt,
-    required this.updatedAt,
-    required this.online,
+    required this.originalReceiptUuid,
+    required this.lines,
+    required this.payments,
   });
 
   factory Data317.fromJson(Map<String, Object?> json) =>
       _$Data317FromJson(json);
 
   final String uuid;
-  @JsonKey(name: 'short_code')
-  final String? shortCode;
-  final String status;
-  final String channel;
-  final String type;
+  final Type6 type;
+  final Status5 status;
+  @JsonKey(name: 'payment_form')
+  final PaymentForm paymentForm;
+  @JsonKey(name: 'non_fiscal')
+  final bool nonFiscal;
+  final String total;
+  @JsonKey(name: 'vat_total')
+  final String vatTotal;
+  @JsonKey(name: 'fiscal_sign')
+  final String? fiscalSign;
+  @JsonKey(name: 'receipt_number')
+  final String? receiptNumber;
+  @JsonKey(name: 'qr_url')
+  final String? qrUrl;
+  @JsonKey(name: 'terminal_id')
+  final String? terminalId;
+  final String? error;
+  @JsonKey(name: 'issued_at')
+  final String? issuedAt;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
   @JsonKey(name: 'branch_id')
-  final int branchId;
-  final int version;
-  final Hall7? hall;
-  final Table5? table;
-  @JsonKey(name: 'hall_ref')
-  final String? hallRef;
-  @JsonKey(name: 'table_ref')
-  final String? tableRef;
-  @JsonKey(name: 'table_label')
-  final String? tableLabel;
-  @JsonKey(name: 'guests_count')
-  final int? guestsCount;
-  final Waiter8? waiter;
-  @JsonKey(name: 'items_count')
-  final int itemsCount;
-  final String subtotal;
-  @JsonKey(name: 'total_price')
-  final String totalPrice;
-  @JsonKey(name: 'payment_status')
-  final String paymentStatus;
-  @JsonKey(name: 'bill_locked')
-  final bool billLocked;
-  @JsonKey(name: 'bill_requested')
-  final bool billRequested;
-  @JsonKey(name: 'fiscal_pending')
-  final bool fiscalPending;
-  @JsonKey(name: 'booking_id')
-  final int? bookingId;
-  @JsonKey(name: 'business_date')
-  final String? businessDate;
-  final Queue6? queue;
-  final Pickup6? pickup;
-  @JsonKey(name: 'opened_at')
-  final String? openedAt;
-  @JsonKey(name: 'closed_at')
-  final String? closedAt;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
-  final Online3? online;
+  final int? branchId;
+  @JsonKey(name: 'original_receipt_uuid')
+  final String? originalReceiptUuid;
+  final List<Lines41> lines;
+  final List<Payments38> payments;
 
   Map<String, Object?> toJson() => _$Data317ToJson(this);
 }
