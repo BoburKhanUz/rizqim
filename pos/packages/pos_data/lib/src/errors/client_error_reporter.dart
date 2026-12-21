@@ -244,7 +244,18 @@ class ClientErrorReporter {
     if (e is PosException) {
       return '${e.runtimeType} status=${e.statusCode ?? 0} reason=${e.reason ?? '-'}';
     }
-    return e.toString();
+    if (e is FormatException) {
+      // its message usually holds the parsed input (names, numbers, receipt text)
+      return 'FormatException (details not reported)';
+    }
+    // unknown type: the type plus a short scrubbed start of its text
+    String text;
+    try {
+      text = e.toString();
+    } on Object {
+      text = '(no text)';
+    }
+    return '${_typeOf(e)}: ${clip(scrubText(text), 120)}';
   }
 
   static String _fingerprint(String type, String message, String stack) {

@@ -93,6 +93,40 @@ void main() {
       expect(e.path, '/orders/15');
     });
 
+    test('stack frames keep package/dart locations; file paths and tokens go', () {
+      final ClientErrorReporter r = make();
+      r.report(
+        StateError('x'),
+        StackTrace.fromString(
+          '#0      State.setState (package:flutter/src/widgets/framework.dart:5:3)\n'
+          '#1      _rootRun (dart:async/zone.dart:1399:13)\n'
+          '#2      main (file:///home/ali/projects/app/lib/main.dart:12:7)\n'
+          '#3      go abcdefghijklmnopqrstuvwxyz0123456789',
+        ),
+      );
+      final String stack = r.queue.entries.single.stack!;
+      expect(stack, contains('package:flutter/src/widgets/framework.dart:5:3'));
+      expect(stack, contains('dart:async/zone.dart:1399:13'));
+      expect(stack, isNot(contains('[token]:')));
+      expect(stack, isNot(contains('ali')));
+      expect(stack, contains('[file]:12:7'));
+      expect(stack, isNot(contains('abcdefghij')));
+    });
+
+    test('unknown types send the type and a short scrubbed start; FormatException sends no input', () {
+      final ClientErrorReporter r = make();
+      r.report(_Custom('Ali Valiyev ordered ${'z ' * 200}'), null);
+      final ClientErrorEntry e = r.queue.entries.single;
+      expect(e.type, '_Custom');
+      expect(e.message, startsWith('_Custom: '));
+      expect(e.message.length, lessThanOrEqualTo('_Custom: '.length + 120));
+      final ClientErrorReporter f = make();
+      f.report(const FormatException('bad input Ali Valiyev 12.5', 'Ali', 3), null);
+      expect(f.queue.entries.single.type, 'FormatException');
+      expect(f.queue.entries.single.message, isNot(contains('Ali')));
+      expect(f.queue.entries.single.message, isNot(contains('12.5')));
+    });
+
     test('context keeps small facts only', () {
       final ClientErrorReporter r = make();
       r.context
@@ -218,18 +252,92 @@ void main() {
     });
   });
 
-  group('never throws', () {
-    test('report and flush swallow every failure', () async {
-      final ClientErrorReporter r = make(
-        transport: (List<Map<String, Object?>> reports, String key) =>
-            throw StateError('transport broke'),
-        canSend: () => throw StateError('gate broke'),
+  group('queue writes and trimming', () {
+    test('a burst of adds is one write', () async {
+      final Directory dir = Directory.systemTemp.createTempSync('cerr');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final ClientErrorQueue q = ClientErrorQueue(
+        file: File('${dir.path}/client_errors.json'),
+        writeDelay: const Duration(milliseconds: 50),
       );
-      expect(() => r.report(_BadError(), StackTrace.current), returnsNormally);
+      await q.load();
+      final ClientErrorReporter r = make(queue: q);
+      for (var i = 0; i < 30; i++) {
+        r.report(StateError('burst ${String.fromCharCode(97 + i)}'), null);
+      }
+      expect(File('${dir.path}/client_errors.json').existsSync(), isFalse,
+          reason: 'nothing is written synchronously');
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      await q.settled();
+      expect(q.writes, 1);
+      final ClientErrorQueue again = ClientErrorQueue(file: File('${dir.path}/client_errors.json'));
+      await again.load();
+      expect(again.length, 30);
+    });
+
+    test('a stamped batch keeps its body when new errors push the queue over capacity', () async {
+      final List<List<Map<String, Object?>>> bodies = <List<Map<String, Object?>>>[];
+      final List<String> keys = <String>[];
+      final List<int> statuses = <int>[503, 202];
+      final ClientErrorReporter r = ClientErrorReporter(
+        app: PosErrorApp.cashier,
+        queue: ClientErrorQueue(capacity: 6),
+        canSend: () => true,
+        batchSize: 3,
+        baseDelay: Duration.zero,
+        transport: (List<Map<String, Object?>> reports, String key) async {
+          bodies.add(reports);
+          keys.add(key);
+          return statuses.removeAt(0);
+        },
+      );
+      for (final String c in <String>['a', 'b', 'c', 'd', 'e', 'f']) {
+        r.report(StateError('err $c'), null);
+      }
+      await r.flush(); // stamps a, b, c; 503
+      for (final String c in <String>['g', 'h', 'i']) {
+        r.report(StateError('err $c'), null);
+      }
+      expect(r.queue.length, 6);
+      expect(
+        r.queue.entries.take(3).map((ClientErrorEntry e) => e.batchKey).toSet().length,
+        1,
+      );
+      expect(r.queue.entries.map((ClientErrorEntry e) => e.message).join(), isNot(contains('err d')),
+          reason: 'the oldest unstamped entries are trimmed first');
       await r.flush();
-      r.canSend = () => true;
-      await r.flush();
-      expect(r.queue.length, lessThanOrEqualTo(1));
+      expect(keys.toSet().length, 1);
+      expect(bodies[1], bodies[0], reason: 'the retry carries the very same entries');
+    });
+  });
+
+  group('never throws', () {
+    test('report and flush swallow every failure and keep the entry', () async {
+      var gateBroken = true;
+      var sends = 0;
+      final ClientErrorReporter r = make(
+        transport: (List<Map<String, Object?>> reports, String key) {
+          sends++;
+          throw StateError('transport broke');
+        },
+        canSend: () => gateBroken ? throw StateError('gate broke') : true,
+      );
+      late bool accepted;
+      expect(
+        () => accepted = r.report(_BadError(), StackTrace.current),
+        returnsNormally,
+      );
+      expect(accepted, isTrue, reason: 'an error whose toString throws is still queued');
+      expect(r.queue.entries.single.type, '_BadError');
+      await r.flush(); // gate throws: nothing sent, no back-off, entry stays
+      expect(sends, 0);
+      expect(r.currentDelay, Duration.zero);
+      expect(r.queue.length, 1);
+      gateBroken = false;
+      await r.flush(); // transport throws: backs off, entry stays
+      expect(sends, 1);
+      expect(r.currentDelay, const Duration(seconds: 30));
+      expect(r.queue.length, 1);
     });
 
     test('an unwritable file does not throw', () async {
@@ -247,4 +355,11 @@ void main() {
 class _BadError {
   @override
   String toString() => throw StateError('toString broke');
+}
+
+class _Custom {
+  _Custom(this.text);
+  final String text;
+  @override
+  String toString() => text;
 }

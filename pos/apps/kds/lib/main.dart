@@ -24,6 +24,8 @@ Future<void> _main(PosErrorCapture capture) async {
     app: 'kds',
     appVersion: AppConfig.fullVersion,
   );
+  // As early as possible: failures in the awaits below are queued and sent too
+  capture.attach(client);
   final KdsSettingsController settings = KdsSettingsController(
     PrefsSettingsStore(),
   );
@@ -36,7 +38,6 @@ Future<void> _main(PosErrorCapture capture) async {
     settings.load(),
     stations.load(),
   ]);
-  capture.attach(client);
   runApp(
     KdsApp(
       services: KdsServices(

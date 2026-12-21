@@ -23,12 +23,13 @@ Future<void> _main(PosErrorCapture capture) async {
     app: 'customer_display',
     appVersion: AppConfig.fullVersion,
   );
+  // As early as possible: failures in the awaits below are queued and sent too
+  capture.attach(client);
   final DisplaySettingsController settings = DisplaySettingsController(
     PrefsSettingsStore(),
   );
   // Terminal tokeni qurilmadan qaytariladi: qayta ishga tushganda qayta ulash shart emas
   await Future.wait(<Future<void>>[client.auth.restore(), settings.load()]);
-  capture.attach(client);
   runApp(
     DisplayApp(
       services: DisplayServices(

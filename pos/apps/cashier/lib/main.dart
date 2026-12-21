@@ -29,6 +29,8 @@ Future<void> _main(PosErrorCapture capture) async {
     app: 'cashier',
     appVersion: AppConfig.fullVersion,
   );
+  // As early as possible: failures in the awaits below are queued and sent too
+  capture.attach(client);
   final ShellSettingsController settings = ShellSettingsController(
     PrefsShellSettingsStore(),
   );
@@ -43,7 +45,6 @@ Future<void> _main(PosErrorCapture capture) async {
   final SyncStore offline = await SyncStore.open(
     await _mirrored(journal, client.auth.terminal),
   );
-  capture.attach(client);
   runApp(
     CashierApp(
       services: CashierServices(
@@ -108,7 +109,13 @@ SyncKey? _syncKey(PairedTerminal terminal) {
 /// P6 uskunalar: kassaning ikkinchi ekrani (Sunmi D2 turi). `pos_hardware` plagini uni ikkinchi ekranda alohida
 /// Flutter dvigatelida ishga tushiradi; chek kassadan qurilma ichida keladi (server kerak emas).
 @pragma('vm:entry-point')
-void customerScreenMain() {
-  WidgetsFlutterBinding.ensureInitialized();
-  runApp(CustomerScreenApp(receiver: CustomerScreenReceiver()));
-}
+Future<void> customerScreenMain() => PosErrorCapture.run(
+  app: PosErrorApp.cashier,
+  release: AppConfig.fullVersion,
+  // This engine has no client: errors are logged and kept in memory only (and never share the main engine's queue file)
+  persist: false,
+  body: (PosErrorCapture capture) async {
+    WidgetsFlutterBinding.ensureInitialized();
+    runApp(CustomerScreenApp(receiver: CustomerScreenReceiver()));
+  },
+);

@@ -13,7 +13,7 @@ final RegExp _bearer = RegExp(
   caseSensitive: false,
 );
 final RegExp _longDigits = RegExp(r'\+?\d[\d\s\-()]{5,}\d');
-final RegExp _longToken = RegExp(r'[A-Za-z0-9_\-+/=]{24,}');
+final RegExp _longToken = RegExp(r'[A-Za-z0-9_\-+=]{24,}');
 
 /// Query string and hash of a URL/path are dropped (`/orders/12?tab=pay#x` -> `/orders/12`).
 String stripQuery(String path) {
@@ -38,16 +38,39 @@ String scrubText(String input) {
   return s;
 }
 
-/// Stack lines keep `package:` / `dart:` frames only after scrubbing (file paths on disk are dropped).
+/// Code locations in a stack line: `package:` / `dart:` / `file:` URIs with their optional `:line:col` tail.
+final RegExp _stackUri = RegExp(r'\b(package|dart|file):[^\s()]*');
+
+/// Stack lines: `package:` and `dart:` locations are kept verbatim (they hold no personal data and the token
+/// scrubber would mangle them); a `file:` location loses its path on disk (only `:line:col` stays); the rest of
+/// each line is scrubbed like any text.
 String scrubStack(String stack) {
   final List<String> lines = stack.split('\n');
   final StringBuffer out = StringBuffer();
   for (final String line in lines.take(40)) {
-    out.writeln(scrubText(line));
+    out.writeln(_scrubStackLine(line));
     if (out.length >= maxStackChars) break;
   }
   final String text = out.toString().trimRight();
   return text.length > maxStackChars ? text.substring(0, maxStackChars) : text;
+}
+
+String _scrubStackLine(String line) {
+  final StringBuffer b = StringBuffer();
+  var last = 0;
+  for (final Match m in _stackUri.allMatches(line)) {
+    b.write(scrubText(line.substring(last, m.start)));
+    final String uri = m[0]!;
+    if (m[1] == 'file') {
+      final Match? tail = RegExp(r'(:\d+){1,2}$').firstMatch(uri);
+      b.write('[file]${tail?[0] ?? ''}');
+    } else {
+      b.write(stripQuery(uri));
+    }
+    last = m.end;
+  }
+  b.write(scrubText(line.substring(last)));
+  return b.toString();
 }
 
 String clip(String s, int max) => s.length <= max ? s : s.substring(0, max);

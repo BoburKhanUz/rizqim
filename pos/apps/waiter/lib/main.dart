@@ -22,9 +22,10 @@ Future<void> _main(PosErrorCapture capture) async {
     app: 'waiter',
     appVersion: AppConfig.fullVersion,
   );
+  // As early as possible: failures in the awaits below are queued and sent too
+  capture.attach(client);
   // Terminal tokeni qurilmadan qaytariladi: qayta ishga tushganda qayta ulash shart emas
   await client.auth.restore();
-  capture.attach(client);
   runApp(
     WaiterApp(
       themeMode: AppConfig.themeMode,

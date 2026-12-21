@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -100,7 +101,14 @@ class ClientErrorEntry {
 /// Small on-disk queue of [ClientErrorEntry] (`client_errors.json`). At most [capacity] entries, the oldest dropped.
 /// Every operation swallows its own failures: a broken disk never reaches the app.
 class ClientErrorQueue {
-  ClientErrorQueue({this.file, this.capacity = 50});
+  ClientErrorQueue({
+    this.file,
+    this.capacity = 50,
+    this.writeDelay = const Duration(milliseconds: 500),
+  });
+
+  /// Bursts of [add] within this delay produce one write.
+  final Duration writeDelay;
 
   /// `null` keeps the queue in memory only (until the app folder is known).
   File? file;
@@ -109,6 +117,11 @@ class ClientErrorQueue {
   final List<ClientErrorEntry> _entries = <ClientErrorEntry>[];
   Future<void> _writing = Future<void>.value();
   bool _loaded = false;
+  bool _dirty = false;
+
+  /// Number of writes started (tests).
+  int writes = 0;
+  Timer? _writeTimer;
 
   List<ClientErrorEntry> get entries =>
       List<ClientErrorEntry>.unmodifiable(_entries);
@@ -160,19 +173,39 @@ class ClientErrorQueue {
     for (final ClientErrorEntry e in batch) {
       e.batchKey = key;
     }
-    _persist();
+    // the key must be on disk before the request goes out (a retry after a restart reuses it)
+    _persist(immediately: true);
   }
 
+  /// Drops the oldest entries over [capacity]. Entries stamped with a batch key are never dropped: their batch
+  /// may be in flight or waiting for a retry with the same `Idempotency-Key`, and its body must not change.
   void _trim() {
     while (_entries.length > capacity) {
-      _entries.removeAt(0);
+      final int i = _entries.indexWhere((ClientErrorEntry e) => e.batchKey == null);
+      if (i < 0) break;
+      _entries.removeAt(i);
     }
   }
 
-  void _persist() {
-    final File? f = file;
+  /// Marks the queue dirty; one pending write (after [writeDelay]) saves whatever the queue holds by then.
+  void _persist({bool immediately = false}) {
     // before the first load the file's own entries are not known: writing now would erase them
-    if (f == null || !_loaded) return;
+    if (file == null || !_loaded) return;
+    _dirty = true;
+    if (immediately) {
+      _writeNow();
+    } else {
+      _writeTimer ??= Timer(writeDelay, _writeNow);
+    }
+  }
+
+  void _writeNow() {
+    _writeTimer?.cancel();
+    _writeTimer = null;
+    final File? f = file;
+    if (!_dirty || f == null) return;
+    _dirty = false;
+    writes++;
     final String body = jsonEncode(<String, Object?>{
       'v': 1,
       'entries': <Object?>[
@@ -192,5 +225,8 @@ class ClientErrorQueue {
   }
 
   /// Completes when pending writes are done (tests).
-  Future<void> settled() => _writing;
+  Future<void> settled() {
+    _writeNow();
+    return _writing;
+  }
 }
