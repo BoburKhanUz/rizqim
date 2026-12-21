@@ -277,20 +277,33 @@ final class ClientErrorIngestor
      */
     private function upsert(array $first, int $count, ?string $release, string $now, bool $confirmed): array
     {
-        DB::affectingStatement(<<<'SQL'
-            INSERT INTO client_error_groups AS g (fingerprint, app, type, message, first_seen_at, last_seen_at, last_release, total, status, confirmed_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)
-            ON CONFLICT (app, fingerprint) DO UPDATE SET
-                total = LEAST(g.total::bigint + EXCLUDED.total, 2147483647)::integer,
-                last_seen_at = GREATEST(g.last_seen_at, EXCLUDED.last_seen_at),
-                last_release = COALESCE(EXCLUDED.last_release, g.last_release),
-                type = CASE WHEN EXCLUDED.confirmed_at IS NOT NULL AND g.confirmed_at IS NULL THEN EXCLUDED.type ELSE g.type END,
-                message = CASE WHEN EXCLUDED.confirmed_at IS NOT NULL AND g.confirmed_at IS NULL THEN EXCLUDED.message ELSE g.message END,
-                confirmed_at = COALESCE(g.confirmed_at, EXCLUDED.confirmed_at),
-                status = CASE WHEN EXCLUDED.confirmed_at IS NOT NULL AND g.status = 'resolved' THEN 'open' ELSE g.status END,
-                resolved_at = CASE WHEN EXCLUDED.confirmed_at IS NOT NULL AND g.status = 'resolved' THEN NULL ELSE g.resolved_at END,
-                resolved_by = CASE WHEN EXCLUDED.confirmed_at IS NOT NULL AND g.status = 'resolved' THEN NULL ELSE g.resolved_by END
-            SQL, [$first['fingerprint'], $first['app']->value, $first['type'], $first['message'], $now, $now, $confirmed ? $release : null, $count, $confirmed ? $now : null]);
+        // Query builder upsert (INSERT ... ON CONFLICT DO UPDATE): every SET expression reads the old row, so their
+        // order does not matter. No raw write, so the revision hooks and the RLS statement wrap see it
+        $g = 'client_error_groups';
+        $confirms = "EXCLUDED.confirmed_at IS NOT NULL AND {$g}.confirmed_at IS NULL";
+        $reopens = "EXCLUDED.confirmed_at IS NOT NULL AND {$g}.status = 'resolved'";
+        DB::table($g)->upsert([[
+            'fingerprint' => $first['fingerprint'],
+            'app' => $first['app']->value,
+            'type' => $first['type'],
+            'message' => $first['message'],
+            'first_seen_at' => $now,
+            'last_seen_at' => $now,
+            'last_release' => $confirmed ? $release : null,
+            'total' => $count,
+            'status' => 'open',
+            'confirmed_at' => $confirmed ? $now : null,
+        ]], ['app', 'fingerprint'], [
+            'total' => DB::raw("LEAST({$g}.total::bigint + EXCLUDED.total, 2147483647)::integer"),
+            'last_seen_at' => DB::raw("GREATEST({$g}.last_seen_at, EXCLUDED.last_seen_at)"),
+            'last_release' => DB::raw("COALESCE(EXCLUDED.last_release, {$g}.last_release)"),
+            'type' => DB::raw("CASE WHEN {$confirms} THEN EXCLUDED.type ELSE {$g}.type END"),
+            'message' => DB::raw("CASE WHEN {$confirms} THEN EXCLUDED.message ELSE {$g}.message END"),
+            'confirmed_at' => DB::raw("COALESCE({$g}.confirmed_at, EXCLUDED.confirmed_at)"),
+            'status' => DB::raw("CASE WHEN {$reopens} THEN 'open' ELSE {$g}.status END"),
+            'resolved_at' => DB::raw("CASE WHEN {$reopens} THEN NULL ELSE {$g}.resolved_at END"),
+            'resolved_by' => DB::raw("CASE WHEN {$reopens} THEN NULL ELSE {$g}.resolved_by END"),
+        ]);
         // Read back inside the same transaction (the batch's), after the group's row is written and locked
         $row = DB::table('client_error_groups')->where('app', $first['app']->value)->where('fingerprint', $first['fingerprint'])->first(['id', 'status']);
 

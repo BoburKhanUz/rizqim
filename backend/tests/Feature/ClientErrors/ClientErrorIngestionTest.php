@@ -449,7 +449,7 @@ class ClientErrorIngestionTest extends TestCase
         $this->assertCount(8, $own, implode("\n", $own));
         // The one batch read plus one read-back of (id, status) per group
         $this->assertSame(4, count(array_filter($own, fn (string $sql) => str_starts_with($sql, 'select'))));
-        $this->assertSame(3, count(array_filter($own, fn (string $sql) => str_contains($sql, 'INSERT INTO client_error_groups'))));
+        $this->assertSame(3, count(array_filter($own, fn (string $sql) => str_starts_with($sql, 'insert into "client_error_groups"'))));
         $this->assertSame(1, count(array_filter($own, fn (string $sql) => str_starts_with($sql, 'insert into "client_error_reports"'))));
         $this->assertSame([], array_values(array_filter($queries, fn (string $sql) => preg_match('/^\s*(create|alter|drop|lock)\b/i', $sql) === 1)), 'no DDL and no table lock');
 
