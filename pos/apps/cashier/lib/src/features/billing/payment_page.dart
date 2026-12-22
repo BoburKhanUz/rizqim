@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
 import 'package:pos_hardware/pos_hardware.dart' show BarcodeScan;
+import 'package:pos_ui/pos_ui.dart';
 import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../shell/approval_dialog.dart';
+import '../../shell/cashier_shortcuts.dart';
 import '../../shell/destinations.dart';
 import '../../shell/limited_mode.dart';
 import '../../shell/plan_gate.dart';
@@ -712,8 +714,67 @@ class _PaymentPageState extends State<PaymentPage> {
     });
   }
 
+  // --- klaviatura -----------------------------------------------------------------------------------------------------
+
+  /// "To'lash" and Ctrl+Enter: the same check and the same [_submit].
+  bool get _canSubmit => !_busy && (_parts.isNotEmpty || _remaining.isPositive);
+
+  /// Something of this payment would be lost by leaving.
+  bool get _started => _parts.isNotEmpty;
+
+  /// A dialog must not be open when a request in flight or a QR confirmation closes this page with its result.
+  bool get _inFlight => _busy || _qrActive;
+
+  Future<void> _escape() async {
+    if (_pending != null) {
+      Navigator.pop(context, PaymentOutcome(bill: _bill, orderClosed: false));
+      return;
+    }
+    if (_started) {
+      final bool leave = await confirmAction(
+        context,
+        title: "To'lov boshlangan",
+        message: "Qo'shilgan to'lovlar saqlanmaydi. Orqaga qaytilsinmi?",
+        confirmLabel: 'Chiqish',
+      );
+      if (!leave || !mounted) return;
+    }
+    Navigator.pop(context);
+  }
+
+  Map<Type, Action<Intent>> get _pageActions => <Type, Action<Intent>>{
+    PosCashTenderIntent: PosShortcutAction<PosCashTenderIntent>(
+      (_) => _selectTab(PosTender.cash),
+      enabled: () => !_busy && _pending == null,
+    ),
+    PosCardTenderIntent: PosShortcutAction<PosCardTenderIntent>(
+      (_) => _selectTab(PosTender.card),
+      enabled: () => !_busy && _pending == null,
+    ),
+    PosConfirmPaymentIntent: PosShortcutAction<PosConfirmPaymentIntent>(
+      (_) => unawaited(_submit()),
+      enabled: () => _pending == null && _canSubmit,
+    ),
+    PosBackIntent: PosShortcutAction<PosBackIntent>(
+      (_) => unawaited(_escape()),
+      enabled: () => !_inFlight,
+    ),
+    PosHelpIntent: PosShortcutAction<PosHelpIntent>(
+      (_) => unawaited(showShortcutHelp(context)),
+      enabled: () => !_inFlight,
+    ),
+    // Locking closes the page: never under a payment request
+    PosLockIntent: PosShortcutAction<PosLockIntent>(
+      (_) => unawaited(_scope.session.lock()),
+      enabled: () => !_busy,
+    ),
+  };
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      PosShortcutPage(actions: _pageActions, child: _page(context));
+
+  Widget _page(BuildContext context) {
     final RzColors c = context.rz;
     return Scaffold(
       backgroundColor: c.page,
@@ -818,8 +879,6 @@ class _PaymentPageState extends State<PaymentPage> {
 
   Widget _summary(RzColors c) {
     final PosMoney remaining = _remaining;
-    final bool canSubmit =
-        !_busy && (_parts.isNotEmpty || remaining.isPositive);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -908,15 +967,21 @@ class _PaymentPageState extends State<PaymentPage> {
           ),
           const SizedBox(height: 12),
         ],
-        RzButton(
-          key: const ValueKey<String>('payment-submit'),
-          label: _parts.isEmpty
-              ? "To'lash"
-              : "To'lash: ${(_added + (_formHasAmount && remaining.isPositive ? _formAmount : PosMoney.zero)).format()}",
-          icon: Icons.check_rounded,
-          size: RzButtonSize.lg,
-          fullWidth: true,
-          onPressed: canSubmit ? _submit : null,
+        // Never focused: a plain Enter (a person's or a scanner's) cannot take money; Ctrl+Enter does
+        ExcludeFocus(
+          child: Tooltip(
+            message: "To'lash (Ctrl+Enter)",
+            child: RzButton(
+              key: const ValueKey<String>('payment-submit'),
+              label: _parts.isEmpty
+                  ? "To'lash"
+                  : "To'lash: ${(_added + (_formHasAmount && remaining.isPositive ? _formAmount : PosMoney.zero)).format()}",
+              icon: Icons.check_rounded,
+              size: RzButtonSize.lg,
+              fullWidth: true,
+              onPressed: _canSubmit ? _submit : null,
+            ),
+          ),
         ),
         if (_parts.isNotEmpty && remaining.isPositive && !_formHasAmount)
           Padding(

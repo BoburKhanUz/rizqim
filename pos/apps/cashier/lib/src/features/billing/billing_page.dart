@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
+import 'package:pos_ui/pos_ui.dart';
 import 'package:pos_hardware/pos_hardware.dart';
 import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
@@ -505,8 +506,60 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
     await refresh();
   }
 
+  // --- klaviatura -----------------------------------------------------------------------------------------------------
+
+  /// The bill on screen, when the page shows bills (not the split builder, not a closed order).
+  PosBill? get _shownBill {
+    final PosBilling? b = _billing;
+    if (b == null || _order == null || b.order.isClosed) return null;
+    return _splitting || _needsBills ? null : _selectedBill;
+  }
+
+  /// F9: a closed order reprints the last paid bill's receipt; otherwise the shown bill's receipt or pre-check, as its
+  /// button does. `null` — no such button now.
+  VoidCallback? get _printAction {
+    if (_busy) return null;
+    final PosBilling? billing = _billing;
+    if (billing == null || _order == null) return null;
+    final PosBill? bill = billing.order.isClosed
+        ? billing.bills.where((PosBill b) => b.isPaid).lastOrNull
+        : _shownBill;
+    if (bill == null) return null;
+    if (bill.isPaid) {
+      return () => unawaited(printSale(context, bill, _order, copy: true));
+    }
+    return _canPrintBill(bill) ? () => unawaited(_printBill(bill)) : null;
+  }
+
+  bool _canPrintBill(PosBill bill) {
+    final PosSession session = _scope.session;
+    return (!_settled(bill) || bill.dueAmount.isPositive) &&
+        !(_busy ||
+            (_order?.weightPending ?? 0) > 0 && !_settled(bill) ||
+            bill.printedCount > 0 &&
+                !session.can(PosPermissions.reprintBill) &&
+                !session.needsApproval(PosPermissions.reprintBill));
+  }
+
+  Map<Type, Action<Intent>> get _pageActions => <Type, Action<Intent>>{
+    PosOpenPaymentIntent: PosShortcutAction<PosOpenPaymentIntent>(
+      (_) => unawaited(_pay(_shownBill!)),
+      enabled: () {
+        final PosBill? b = _shownBill;
+        return !_busy && b != null && !b.isPaid && b.dueAmount.isPositive;
+      },
+    ),
+    PosPrintIntent: PosShortcutAction<PosPrintIntent>(
+      (_) => _printAction?.call(),
+      enabled: () => _printAction != null,
+    ),
+  };
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      PosShortcutPage(actions: _pageActions, child: _page(context));
+
+  Widget _page(BuildContext context) {
     if (_notFound) {
       return const FeaturePlaceholder(
         icon: Icons.payments_outlined,
@@ -1029,39 +1082,43 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
           runSpacing: 12,
           children: <Widget>[
             if (!bill.isPaid && bill.dueAmount.isPositive)
-              RzButton(
-                label: "To'lash: ${bill.dueAmount.format()}",
-                icon: Icons.payments_rounded,
-                size: RzButtonSize.lg,
-                onPressed: _busy ? null : () => _pay(bill),
+              Tooltip(
+                message: "To'lash (F8)",
+                child: RzButton(
+                  label: "To'lash: ${bill.dueAmount.format()}",
+                  icon: Icons.payments_rounded,
+                  size: RzButtonSize.lg,
+                  onPressed: _busy ? null : () => _pay(bill),
+                ),
               ),
             if (!_settled(bill) || bill.dueAmount.isPositive)
-              RzButton(
-                label: (_order?.weightPending ?? 0) > 0 && !_settled(bill)
-                    ? "Og'irlik kutilmoqda (${_order!.weightPending})"
-                    : bill.printedCount > 0
-                    ? 'Nusxa chiqarish'
-                    : 'Schyotni chiqarish',
-                icon: Icons.print_outlined,
-                size: RzButtonSize.lg,
-                variant: RzButtonVariant.secondary,
-                onPressed:
-                    _busy ||
-                        (_order?.weightPending ?? 0) > 0 && !_settled(bill) ||
-                        bill.printedCount > 0 &&
-                            !session.can(PosPermissions.reprintBill) &&
-                            !session.needsApproval(PosPermissions.reprintBill)
-                    ? null
-                    : () => _printBill(bill),
+              Tooltip(
+                message: 'Schyotni chiqarish (F9)',
+                child: RzButton(
+                  label: (_order?.weightPending ?? 0) > 0 && !_settled(bill)
+                      ? "Og'irlik kutilmoqda (${_order!.weightPending})"
+                      : bill.printedCount > 0
+                      ? 'Nusxa chiqarish'
+                      : 'Schyotni chiqarish',
+                  icon: Icons.print_outlined,
+                  size: RzButtonSize.lg,
+                  variant: RzButtonVariant.secondary,
+                  onPressed: _canPrintBill(bill)
+                      ? () => _printBill(bill)
+                      : null,
+                ),
               ),
             if (bill.isPaid)
-              RzButton(
-                label: 'Chek nusxasi',
-                icon: Icons.receipt_long_outlined,
-                size: RzButtonSize.lg,
-                variant: RzButtonVariant.secondary,
-                onPressed: () =>
-                    unawaited(printSale(context, bill, _order, copy: true)),
+              Tooltip(
+                message: 'Chek nusxasi (F9)',
+                child: RzButton(
+                  label: 'Chek nusxasi',
+                  icon: Icons.receipt_long_outlined,
+                  size: RzButtonSize.lg,
+                  variant: RzButtonVariant.secondary,
+                  onPressed: () =>
+                      unawaited(printSale(context, bill, _order, copy: true)),
+                ),
               ),
             if (_canDiscount) ...<Widget>[
               _discountButton(),

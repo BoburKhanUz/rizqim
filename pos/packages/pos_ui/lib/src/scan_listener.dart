@@ -33,6 +33,13 @@ class KeyboardScanDetector {
   /// Yig'ilayotgan belgilar soni (testlar uchun).
   int get pending => _buffer.length;
 
+  /// A burst is in flight: characters are waiting and the next one (or the terminator) may still come in time. Typed
+  /// text stops being "in flight" after [maxGap], although it stays in the buffer until the next character.
+  bool get inFlight {
+    final Duration? last = _last;
+    return pending > 0 && last != null && _clock() - last <= maxGap;
+  }
+
   /// Bitta yozilgan belgi.
   void addCharacter(String character) {
     final Duration now = _clock();
@@ -98,6 +105,14 @@ class KeyboardScanListener extends StatefulWidget {
   /// Kodni tugatuvchi tugmalar (ba'zi skanerlar Tab yuboradi).
   final List<LogicalKeyboardKey> terminators;
 
+  /// Whether the listener above [context] is receiving a burst right now (keyboard shortcuts wait then).
+  static bool scanInFlight(BuildContext context) =>
+      context
+          .getInheritedWidgetOfExactType<_ScanScope>()
+          ?.detector()
+          .inFlight ??
+      false;
+
   @override
   State<KeyboardScanListener> createState() => _KeyboardScanListenerState();
 }
@@ -148,6 +163,8 @@ class _KeyboardScanListenerState extends State<KeyboardScanListener> {
       widget.onScan(code);
       return true;
     }
+    // A Ctrl chord is a shortcut, not a character of a code (some platforms report one, e.g. Ctrl+/)
+    if (HardwareKeyboard.instance.isControlPressed) return false;
     final String? ch = event.character;
     if (ch != null && ch.isNotEmpty && ch.codeUnitAt(0) >= 0x20) {
       _detector.addCharacter(ch);
@@ -168,6 +185,15 @@ class _KeyboardScanListenerState extends State<KeyboardScanListener> {
       }
       return KeyEventResult.ignored;
     },
-    child: widget.child,
+    child: _ScanScope(detector: () => _detector, child: widget.child),
   );
+}
+
+class _ScanScope extends InheritedWidget {
+  const _ScanScope({required this.detector, required super.child});
+
+  final KeyboardScanDetector Function() detector;
+
+  @override
+  bool updateShouldNotify(_ScanScope old) => false;
 }

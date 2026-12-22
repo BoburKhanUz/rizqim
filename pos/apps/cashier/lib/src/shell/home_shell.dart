@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:pos_data/pos_data.dart';
 import 'package:pos_hardware/pos_hardware.dart';
+import 'package:pos_ui/pos_ui.dart';
 import 'package:rizqim_api/rizqim_api.dart';
 
 import '../features/billing/billing_page.dart';
@@ -12,6 +13,7 @@ import '../features/order/kitchen_tickets.dart';
 import '../features/settings/zaxira_card.dart' show ExportOutcome, runExport;
 import '../printing/offline_summary.dart';
 import '../services.dart';
+import 'cashier_shortcuts.dart';
 import 'destinations.dart';
 import 'limited_mode.dart';
 import 'plan_gate.dart';
@@ -311,7 +313,14 @@ class _HomeShellState extends State<HomeShell> {
                 _visited.contains(d)
                     ? KeyedSubtree(
                         key: ValueKey<CashierDestination>(d),
-                        child: d.page(),
+                        // A hidden tab holds no focus and fires no key; the shown one owns the focus
+                        child: PosShortcutActivity(
+                          active: d == _current,
+                          child: PosShortcutPage(
+                            actions: const <Type, Action<Intent>>{},
+                            child: d.page(),
+                          ),
+                        ),
                       )
                     : const SizedBox.shrink(),
             ],
@@ -345,7 +354,7 @@ class _HomeShellState extends State<HomeShell> {
               Expanded(child: stack),
             ],
           );
-          return Scaffold(
+          final Widget shell = Scaffold(
             appBar: PosTopBar(compact: box.maxWidth < 1000),
             body: wide
                 ? Row(
@@ -384,6 +393,19 @@ class _HomeShellState extends State<HomeShell> {
                         ),
                     ],
                   ),
+          );
+          return CashierShortcuts(
+            actions: <Type, Action<Intent>>{
+              PosFloorIntent: PosShortcutAction<PosFloorIntent>(
+                (_) => _go(CashierDestination.floor),
+              ),
+              PosSectionIntent: PosShortcutAction<PosSectionIntent>((
+                PosSectionIntent i,
+              ) {
+                if (i.index < visible.length) _go(visible[i.index]);
+              }),
+            },
+            child: shell,
           );
         },
       ),

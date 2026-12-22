@@ -181,7 +181,7 @@ void main() {
       Brightness.dark,
     );
 
-    await tester.tap(find.byTooltip('Ekranni qulflash'));
+    await tester.tap(find.byTooltip('Ekranni qulflash (Ctrl+L)'));
     await tester.pumpAndSettle();
     expect(find.byType(StaffSignInScreen), findsOneWidget);
   });

@@ -200,10 +200,13 @@ class _OrderPanelState extends State<OrderPanel> {
                         style: RzType.body.copyWith(color: c.fg),
                       ),
                     ),
-                    TextButton.icon(
-                      onPressed: ctl.busy ? null : widget.onSendHeld,
-                      icon: const Icon(Icons.send_outlined),
-                      label: const Text('Hozir yuborish'),
+                    Tooltip(
+                      message: 'Hozir yuborish (F5)',
+                      child: TextButton.icon(
+                        onPressed: ctl.busy ? null : widget.onSendHeld,
+                        icon: const Icon(Icons.send_outlined),
+                        label: const Text('Hozir yuborish'),
+                      ),
                     ),
                   ],
                 ),
@@ -293,36 +296,42 @@ class _OrderPanelState extends State<OrderPanel> {
                     style: RzType.footnote.copyWith(color: c.fgMuted),
                   ),
                   const SizedBox(height: 4),
-                  RzButton(
-                    key: const ValueKey<String>('order-banquet-settlement'),
-                    label: 'Yakuniy hisob',
-                    icon: Icons.receipt_long_outlined,
-                    size: RzButtonSize.lg,
-                    variant: RzButtonVariant.success,
-                    fullWidth: true,
-                    onPressed: order != null && !ctl.busy
-                        ? widget.onSettlement
-                        : null,
+                  Tooltip(
+                    message: 'Yakuniy hisob (F8)',
+                    child: RzButton(
+                      key: const ValueKey<String>('order-banquet-settlement'),
+                      label: 'Yakuniy hisob',
+                      icon: Icons.receipt_long_outlined,
+                      size: RzButtonSize.lg,
+                      variant: RzButtonVariant.success,
+                      fullWidth: true,
+                      onPressed: order != null && !ctl.busy
+                          ? widget.onSettlement
+                          : null,
+                    ),
                   ),
                 ] else
                   // P6-25: no bill while a dish waits for its weight (the server refuses it: weight_pending)
-                  RzButton(
-                    key: const ValueKey<String>('order-bill'),
-                    label: (order?.weightPending ?? 0) > 0
-                        ? weightPendingLabel(order!.weightPending)
-                        : 'Schyot',
-                    icon: (order?.weightPending ?? 0) > 0
-                        ? Icons.scale_outlined
-                        : Icons.receipt_long_outlined,
-                    size: RzButtonSize.lg,
-                    variant: RzButtonVariant.success,
-                    fullWidth: true,
-                    onPressed:
-                        order != null &&
-                            !ctl.busy &&
-                            (order.weightPending == 0 || !order.isOpen)
-                        ? widget.onBill
-                        : null,
+                  Tooltip(
+                    message: 'Schyot (F8)',
+                    child: RzButton(
+                      key: const ValueKey<String>('order-bill'),
+                      label: (order?.weightPending ?? 0) > 0
+                          ? weightPendingLabel(order!.weightPending)
+                          : 'Schyot',
+                      icon: (order?.weightPending ?? 0) > 0
+                          ? Icons.scale_outlined
+                          : Icons.receipt_long_outlined,
+                      size: RzButtonSize.lg,
+                      variant: RzButtonVariant.success,
+                      fullWidth: true,
+                      onPressed:
+                          order != null &&
+                              !ctl.busy &&
+                              (order.weightPending == 0 || !order.isOpen)
+                          ? widget.onBill
+                          : null,
+                    ),
                   ),
               ],
             ),
