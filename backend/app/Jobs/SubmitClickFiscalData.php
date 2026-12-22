@@ -51,6 +51,10 @@ class SubmitClickFiscalData implements ShouldQueueAfterCommit
         if (!$payment || !$order || $payment->provider !== 'click' || $payment->status !== PaymentStatus::PAID) {
             return;
         }
+        // Wave F: RIZQIM issues this order's receipt itself (orders.fiscal_route): Click is sent nothing
+        if (\App\Domain\Fiscal\Ofd\MarketplaceFiscalRoute::isOfd($order)) {
+            return;
+        }
 
         $fiscal = is_array($payment->payload['fiscal'] ?? null) ? $payment->payload['fiscal'] : [];
         if (($fiscal['status'] ?? null) === OnlineFiscalRecorder::STATUS_RECORDED) {

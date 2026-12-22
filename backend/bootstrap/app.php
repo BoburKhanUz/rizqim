@@ -22,8 +22,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // GET /health: monitoring report (routes/health.php; routes/api.php stays as it is)
         then: function () {
             Route::group([], base_path('routes/health.php'));
+            // Registers nothing unless OFD_EMULATOR_ENABLED=true
+            Route::group([], base_path('routes/ofd_emulator.php'));
         },
     )
+    ->withCommands([\App\Domain\Fiscal\Ofd\Emulator\IssueEmulatorCertificateCommand::class])
     // Real-time updates (Laravel Reverb): POST /api/broadcasting/auth signs private channel subscriptions for a Sanctum
     // Bearer token (60 per minute per user, AppServiceProvider); who may join which channel is in routes/channels.php
     // P2-11: a paired POS/KDS terminal's own token (auth:device) too, for its branch's pos-branch.{id} channel only

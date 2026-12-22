@@ -87,6 +87,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $pickup_call_count
  * @property \Illuminate\Support\Carbon|null $pickup_handed_at
  * @property string|null $table_label P6-25: the table plate of a counter order carried to the table (kafe)
+ * @property string|null $fiscal_route Wave F: ofd_marketplace|payment_provider, fixed at checkout (MarketplaceFiscalRoute)
  */
 class Order extends Model
 {
@@ -111,6 +112,7 @@ class Order extends Model
         'pickup_status', 'pickup_ready_at', 'pickup_called_at', 'pickup_call_count', 'pickup_handed_at',
         'table_label', 'assembled_at', 'assembled_by', 'packaging_amount', 'packaging_lines', 'pickup_at',
         'kitchen_fire_at', 'kitchen_fired_at', 'promo_note', 'banquet_amount', 'banquet_lines', 'seller_snapshot',
+        'fiscal_route',
     ];
     
     protected static function boot()
@@ -180,7 +182,8 @@ class Order extends Model
 
     // Wave P review: the platform's review of a store-initiated provider refund is internal (control centre only: the
     // admin order card reads it explicitly); never serialized into the customer's, the store's or the POS order JSON
-    protected $hidden = ['store_refund_review_at', 'seller_snapshot'];
+    // fiscal_route (wave F): who issues the order's receipt, an internal decision (MarketplaceFiscalRoute)
+    protected $hidden = ['store_refund_review_at', 'seller_snapshot', 'fiscal_route'];
 
     /** The column default, so an order just created reads its channel like one loaded back (P1-21). */
     protected $attributes = [

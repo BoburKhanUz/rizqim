@@ -814,6 +814,10 @@ trait TenancyWorld
         'platform_cohort_stats' => 'RIZQIM-wide cohort counts, never shown to a store',
         'campaign_daily_stats' => 'per-campaign daily counts (no store_id); a store reads only its own campaigns\' rows, by campaigns.store_id',
         'keshbek_daily_snapshots' => 'RIZQIM-wide keshbek liability by day, never shown to a store',
+        // Wave F: the platform's own OFD certificates and daily report totals (no store_id; the per-store send journal
+        // ofd_marketplace_receipts is tenant data under the policy)
+        'ofd_terminals' => 'RIZQIM\'s VFM certificates and receipt counters (platform)',
+        'ofd_daily_reports' => 'daily OFD report totals of a VFM over every store, never shown to a store',
         'restore_drills' => 'backup restore drill log (platform)',
         'sessions' => 'web sessions (string ids)',
         'settings' => 'platform settings',

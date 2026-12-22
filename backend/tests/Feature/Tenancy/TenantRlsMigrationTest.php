@@ -25,6 +25,8 @@ class TenantRlsMigrationTest extends TestCase
         'owner_report_runs', 'store_availability_events',
         // T4 (2026_12_24_100000 .. 100050)
         'store_customer_stats', 'store_cohort_stats', 'analytics_funnel_daily', 'analytics_product_daily',
+        // Wave F (2026_12_26_100000)
+        'ofd_marketplace_receipts',
     ];
 
     private function state(): array

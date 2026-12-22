@@ -300,6 +300,10 @@ final class RevisionMap
         // M3 A2: the global uniqueness of the partitioned fiscal_receipts, written only by its trigger (never read by
         // a polled endpoint; the receipt row itself bumps the branch revision)
         'fiscal_receipt_keys' => [[self::NONE, 'fiscal receipt key and uuid registry (written by a trigger)']],
+        // Wave F (App\Domain\Fiscal\Ofd): RIZQIM's marketplace receipts sent straight to the OFD
+        'ofd_terminals' => [[self::NONE, 'RIZQIM team: the platform\'s VFM certificates and receipt counters (no store data)']],
+        'ofd_marketplace_receipts' => [[self::NONE, 'send journal of an OFD marketplace receipt; no screen shows it, and the fiscal_receipts row it belongs to moves the branch token itself']],
+        'ofd_daily_reports' => [[self::NONE, 'RIZQIM team: daily OFD reports of a VFM (platform totals)']],
         'password_reset_tokens' => [[self::NONE, 'auth']],
         'payout_requests' => [[self::NONE, 'RIZQIM finance (admin)']],
         'personal_access_tokens' => [[self::NONE, 'auth tokens (last_used_at is written on requests)']],

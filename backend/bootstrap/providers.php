@@ -16,8 +16,12 @@ return [
     App\Domain\Pos\Menu\PosMenuServiceProvider::class,
     // P3-11: fiscal receipts (FiscalIssuer, FiscalLineBuilder, FiscalReadiness)
     App\Providers\FiscalServiceProvider::class,
+    // Wave F: OFD marketplace operations: daily report, komitent check, conclusion test receipts (schedules, commands)
+    App\Providers\OfdOperationsServiceProvider::class,
     // Wave P (receipts): a registered receipt's Telegram message to the order's customer (SendCustomerReceiptNotice)
     App\Domain\Receipts\CustomerReceiptsServiceProvider::class,
+    // Wave F: RIZQIM's own OFD receipts of marketplace orders: the PaymentPaid and refund hooks that queue them
+    App\Domain\Fiscal\Ofd\OfdMarketplaceOrdersServiceProvider::class,
     // P3-17: bookings, deposits, customer accounts (AdvanceLedger, CustomerAccountLedger)
     App\Providers\PosBookingServiceProvider::class,
     // P3-12: POS hall orders (PosOrderOpener), halls and tables

@@ -36,6 +36,29 @@ class FiscalService implements FiscalIssuer
 
     public function issue(FiscalDocument $document): FiscalIssueResult
     {
+        return $this->issueThrough($document, null);
+    }
+
+    /**
+     * Wave F: issue() through a driver the caller names instead of the store's own (POS) driver: a receipt the
+     * platform issues itself (config('fiscal.platform_drivers'): `ofd_marketplace`, RIZQIM's marketplace receipt of an
+     * online order) must never take the store's till driver. Everything else is issue(): the key registry, the lock,
+     * the validation, the lease, the retries. A receipt already stored under the key is returned as it is (its driver
+     * is not changed).
+     *
+     * @throws \InvalidArgumentException when no such driver is configured
+     */
+    public function issueWith(FiscalDocument $document, string $driver): FiscalIssueResult
+    {
+        if (!$this->gateways->has($driver)) {
+            throw new \InvalidArgumentException("Unknown fiscal driver [{$driver}].");
+        }
+
+        return $this->issueThrough($document, $driver);
+    }
+
+    private function issueThrough(FiscalDocument $document, ?string $driver): FiscalIssueResult
+    {
         $store = $this->store($document);
 
         $existing = $this->existing($document);
@@ -48,7 +71,7 @@ class FiscalService implements FiscalIssuer
         // Validated under the lock (M3): two refunds of one sale are checked one after the other
         $receipt = $this->create($document, $store, $original, [
             // P6-16: a smart kassa's receipts go through the provider's virtual kassa bound to it (once it is the store's)
-            'driver' => FiscalSettings::of($store)->driverFor($document->deviceId !== null ? \App\Models\Device::find($document->deviceId) : null, $store),
+            'driver' => $driver ?? FiscalSettings::of($store)->driverFor($document->deviceId !== null ? \App\Models\Device::find($document->deviceId) : null, $store),
             'status' => FiscalReceiptStatus::PENDING,
             'next_attempt_at' => now(),
         ], fn () => $this->validator->validate($document, $store, $original));

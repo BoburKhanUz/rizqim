@@ -33,6 +33,14 @@ Xulosa: **hozir ikkala model ham ishlaydi.** Ovqatxonalarning ko'pchiligi standa
 ishlaydi; faqat o'z hisobini ulagan ovqatxonaning puli o'ziga tushadi. Kassadagi QR uchun esa ovqatxonaning o'z
 Click/Payme hisobi **majburiy**.
 
+### Fiskal chek: OFD marketpleys yo'li (F to'lqini, sukut bo'yicha o'chiq)
+
+Yoqilgan do'konlarda platforma hisobiga tushgan Payme/Click/Paylov to'lovi chekini provayder emas, RIZQIM o'zi OFDga
+yuboradi ([OPERATIONS.md](OPERATIONS.md) 43-bo'lim). Do'konning **o'z merchant hisobiga** tushgan to'lovlarda provayder
+cheki avvalgidek qoladi. Yoqishdan oldin Payme, Click va Paylov'dan **yozma tasdiq** oling: RIZQIM chek satrlarini
+(`items`) yubormaganda ular platforma hisobida o'zining chekini ro'yxatdan o'tkazmaydi (ochiq savol; aks holda bitta
+buyurtmaga ikki chek).
+
 ### Ovqatxona o'z hisobini ulasa nima berishi kerak
 
 Ovqatxona o'zi Click va/yoki Payme bilan shartnoma tuzadi (o'z STIR'i bilan) va hamkor panelidagi to'lov
@@ -233,6 +241,7 @@ Muammo bo'lsa:
 | 12 | O'z hisobli birinchi ovqatxona: kalitlarni o'zi kiritdi, bitta to'lov o'z hisobiga tushdi | Ovqatxona + jamoa | ☐ |
 | 13 | Orqaga qaytish (tizimni o'chirish) bir marta sinab ko'rildi | Jamoa | ☐ |
 | 14 | Paylov: 11-bo'limdagi ro'yxat | Ega + jamoa | ☐ |
+| 15 | OFD marketpleys cheki yoqilsa: OPERATIONS 43.1 qadamlari va Payme/Click/Paylov'dan "platforma hisobida o'zimiz chek chiqarmaymiz" yozma tasdig'i | Ega + jamoa | ☐ |
 
 ---
 

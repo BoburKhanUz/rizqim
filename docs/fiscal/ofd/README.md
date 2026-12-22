@@ -46,3 +46,19 @@ Virtual kassa yo'li qo'shimcha ravishda talab qiladi: Kiberxavfsizlik markazi ek
 Har bir restoran my.soliq.uz'da RIZQIM'ni komissioner sifatida ro'yxatdan o'tkazadi (komitent/komissioner shartnomasi).
 
 Bog'liq: [`../letters/`](../letters/README.md), [`../../PAYMENTS_GO_LIVE.md`](../../PAYMENTS_GO_LIVE.md).
+
+## RIZQIM'da qanday qurilgan
+
+Marketpleys yo'li (2.1-model) `backend/app/Domain/Fiscal/Ofd/` da, emulyatorga qarshi qurilgan va sukut bo'yicha o'chiq
+(OFD bilan hali sinalmagan). Ishga tushirish, bayroqlar, kalit va nosozliklar: [`../../OPERATIONS.md`](../../OPERATIONS.md),
+43-bo'lim. OFDga savollar: [`OFD_SAVOLLAR.md`](OFD_SAVOLLAR.md).
+
+| Buyruq (`php artisan ...`) | Nima qiladi |
+|---|---|
+| `ofd:csr --cn= --uid= [--name=] [--out=]` | Yopiq kalit va sertifikat so'rovi (CSR) |
+| `ofd:cert:install <fayl> --ofd-env=emulator\|test\|production [--key=]` | OFD bergan sertifikatni o'rnatadi (standby) |
+| `ofd:cert:activate <VFM raqami>` | VFMni faol qiladi, eskisini chiqaradi |
+| `ofd:test-receipts --store= [--mxik=] [--package=] [--name=] [--out=]` | Xulosa uchun sinov cheklari (production'da ishlamaydi) |
+| `ofd:komitent-check [--store=] [--force]` | Do'kon RIZQIM komitentimi; `--store` bilan tayyorlik hisoboti |
+| `ofd:daily-report [--date=] [--force]` | Kunlik hisobot (DReportInfo) |
+| `ofd:emulator:issue-cert <csr> [--out=]` | Emulyator sertifikati (production'da rad etiladi) |

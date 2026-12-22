@@ -8,6 +8,7 @@ use App\Domain\Fiscal\FiscalIssueResult;
 use App\Domain\Fiscal\FiscalPayment;
 use App\Domain\Fiscal\FiscalPaymentForm;
 use App\Domain\Fiscal\FiscalReceiptType;
+use App\Domain\Fiscal\Ofd\MarketplaceFiscalRoute;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Support\Money;
@@ -83,12 +84,26 @@ class OnlineFiscalRecorder
 
     /**
      * Records a receipt the provider registered (FiscalIssuer::recordExternal, P3-11), idempotent on $key. Null when
-     * the fiscal core is not installed.
+     * the fiscal core is not installed, or (wave F) when RIZQIM issues the order's receipt itself.
      *
      * @param  array<string, mixed>  $providerData
      */
     public function record(Order $order, Payment $payment, string $provider, FiscalReceiptType $type, string $key, array $providerData, ?string $originalReceiptUuid = null): ?FiscalIssueResult
     {
+        // Wave F: RIZQIM issues this order's receipt itself (orders.fiscal_route, fixed at checkout). A receipt a
+        // payment provider registered for it all the same is never recorded as the order's: one order, one receipt
+        if (MarketplaceFiscalRoute::isOfd($order)) {
+            Log::error('A provider receipt was not recorded: RIZQIM issues the receipt of this order itself (OFD marketplace route)', [
+                'provider' => $provider,
+                'order_id' => $order->id,
+                'store_id' => $order->store_id,
+                'payment_id' => $payment->id,
+                'type' => $type->value,
+            ]);
+
+            return null;
+        }
+
         if (!app()->bound(FiscalIssuer::class)) {
             Log::warning('Online fiscal receipt not recorded: no FiscalIssuer is bound', ['provider' => $provider, 'payment_id' => $payment->id]);
 

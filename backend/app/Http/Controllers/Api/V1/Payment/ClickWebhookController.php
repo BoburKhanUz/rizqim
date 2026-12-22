@@ -346,6 +346,10 @@ class ClickWebhookController extends Controller
     protected function queueFiscalData(Order $order, Payment $payment): void
     {
         try {
+            // Wave F: RIZQIM issues this order's receipt itself (the route fixed at checkout): Click is sent no items
+            if (\App\Domain\Fiscal\Ofd\MarketplaceFiscalRoute::isOfd($order)) {
+                return;
+            }
             if (app(OnlineFiscalReceiptBuilder::class)->isEnabled($order->store)) {
                 SubmitClickFiscalData::dispatch($payment->id);
             }

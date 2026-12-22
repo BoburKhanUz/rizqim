@@ -53,6 +53,10 @@ class RegisterPaylovFiscalReceipt implements ShouldQueueAfterCommit
             || (PaylovPayments::state($payment)['refused'] ?? null) !== null) {
             return;
         }
+        // Wave F: RIZQIM issues this order's receipt itself (orders.fiscal_route): Paylov registers none
+        if (\App\Domain\Fiscal\Ofd\MarketplaceFiscalRoute::isOfd($order)) {
+            return;
+        }
 
         $fiscal = is_array($payment->payload['fiscal'] ?? null) ? $payment->payload['fiscal'] : [];
         if (($fiscal['status'] ?? null) === OnlineFiscalRecorder::STATUS_RECORDED) {

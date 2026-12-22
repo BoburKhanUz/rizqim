@@ -49,6 +49,10 @@ class RefundPaylovFiscalReceipt implements ShouldQueueAfterCommit
             || ($fiscal['status'] ?? null) !== OnlineFiscalRecorder::STATUS_RECORDED || !empty($fiscal['refund_receipt_id'])) {
             return;
         }
+        // Wave F: the refund receipt of an order RIZQIM receipts itself is RIZQIM's too (orders.fiscal_route)
+        if (\App\Domain\Fiscal\Ofd\MarketplaceFiscalRoute::isOfd($order)) {
+            return;
+        }
 
         $account = PaylovAccount::forOrder($order);
         $transactionId = (string) $payment->provider_transaction_id;
