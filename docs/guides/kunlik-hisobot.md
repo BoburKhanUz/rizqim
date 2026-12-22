@@ -36,6 +36,12 @@ filialda standart — bitta umumiy xabar (jami va har filial bir qatorda); «Fil
 
 Hisobotda mijoz ismi va telefoni **bo'lmaydi**.
 
+**Foyda xabarini ham yuborish.** Bu belgi standart holatda **o'chiq**; uni faqat tannarx va foydani ko'rish huquqi bor
+foydalanuvchi yoqa oladi. Yoqilsa, hisobotdan keyin kunning taxminiy foydasi, food cost va retsept qamrovi alohida xabar bo'lib
+**faqat egalarning shaxsiy chatiga** boradi — hisobot guruhga yuborilsa ham, foyda xabari guruhga **hech qachon** yuborilmaydi.
+Qamrov 50 % dan past bo'lsa foyda raqami ko'rsatilmaydi, faqat qamrov pastligi aytiladi. Retsept kiritilmagan do'konga va
+sotuvsiz kunga bu xabar kelmaydi. Retsept va narxlar haqida: [tannarx.md](tannarx.md).
+
 ## 4. Sinov yuborish va qayta yuborish
 
 - **Sinov yuborish** — oxirgi biznes kun hisobotini hozir yuboradi (sozlamalarni tekshirish uchun). Bu oddiy hisobotni
