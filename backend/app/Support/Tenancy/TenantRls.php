@@ -54,6 +54,9 @@ final class TenantRls
         // Wave F (migration 2026_12_26_100000_create_ofd_marketplace_tables): the send journal of RIZQIM's marketplace
         // receipts (one row per receipt and OFD number; holds the signed JSON, which may carry the buyer's phone)
         'ofd_marketplace_receipts',
+        // Wave A1 (migration 2026_12_29_100300_create_order_item_costs_table): what a sold line cost. Written by the
+        // reports queue and the console only (the login role); a tenant request reads its own store's rows
+        'order_item_costs',
     ];
 
     /** The policy's expression, as the migration writes it (setupProblems() compares what the catalog holds with it) */

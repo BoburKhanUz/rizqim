@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Reports;
 
+use App\Domain\Pos\Costing\Reports\ProfitReport;
 use App\Domain\Pos\Menu\BatchYieldReport;
 use App\Domain\Pos\Menu\WriteOffReason;
 use App\Domain\Pos\Setup\PosModule;
@@ -38,6 +39,16 @@ final class AccountingExport
     public const DAY_HEADERS = ['Sana', 'Filial', 'Cheklar', 'Tushum', 'Naqd', 'Karta', 'QR', 'Nasiya', 'Avansdan', 'Sertifikatdan', 'Qaytarish', 'Chegirma', 'Xizmat haqi', 'Onlayn tushum'];
 
     public const SALES_HEADERS = ['Filial', 'Taom', 'Variant', 'MXIK kodi', 'Qadoq kodi', 'Birlik', 'Miqdor', 'Summa', 'QQS stavkasi'];
+
+    /**
+     * Wave A1 (tannarx kartasi): three more columns of "Sotuv", only for a requester who may see costs (costs.view):
+     * the recorded cost of the row's sold lines (order_item_costs), what is left, and cost / amount. They count the
+     * lines with a recorded cost only (ProfitReport); a row with none has empty cells.
+     */
+    public const COST_HEADERS = ['Tannarx', 'Foyda', 'Food cost %'];
+
+    /** The line of "Cheklovlar" that goes with COST_HEADERS. */
+    public const COST_LIMIT = "Tannarx, Foyda va Food cost % — faqat sotuv paytida tannarxi yozilgan qatorlar bo'yicha (retsept kiritilgandan keyingi sotuvlar; chegirmadan oldin): qisman qamralgan qatorda ular Summaning shu qismiga tegishli, retseptsiz sotuvda bo'sh. To'liq hisobot va qamrov foizi: Hisobotlar → Foyda.";
 
     public const MOVEMENT_HEADERS = ['Sana', 'Vaqt', 'Filial', 'Z №', 'Turi', 'Kategoriya', 'Summa', 'Izoh', 'Kim kiritdi', 'Kim tasdiqladi', 'Kimga'];
 
@@ -91,10 +102,13 @@ final class AccountingExport
      *     yield: list<array<string, mixed>>,
      *     write_offs: list<array<string, mixed>>,
      *     has_batches: bool,
+     *     with_costs: bool,
      *     generated_at: string,
      * }
+     *
+     * @param  bool  $withCosts  the requester may see costs (costs.view): "Sotuv" gets COST_HEADERS
      */
-    public function build(Store $store, ?Branch $branch, string $from, string $to): array
+    public function build(Store $store, ?Branch $branch, string $from, string $to, bool $withCosts = false): array
     {
         $zone = StoreTimezone::of($store);
         $branches = Branch::query()->where('store_id', $store->id)
@@ -117,11 +131,12 @@ final class AccountingExport
             'period' => ['from' => $from, 'to' => $to, 'days' => (int) CarbonImmutable::parse($from)->diffInDays(CarbonImmutable::parse($to)) + 1],
             'branches' => $branches->map(fn (Branch $each) => ['id' => (int) $each->id, 'name' => (string) $each->name])->all(),
             'days' => $this->days($store, array_values($branches->all()), $from, $to, $branch === null),
-            'sales' => $this->sales($store, $shiftIds, $names),
+            'sales' => $this->sales($store, $shiftIds, $names, $withCosts),
             'movements' => $this->movements($store, $shifts->keyBy('id')->all(), $names, $zone),
             'yield' => $this->yield($batchBranches->all(), $names, $from, $to),
             'write_offs' => $this->writeOffs($store, $batchBranches->all(), $names, $from, $to),
             'has_batches' => $batchBranches->isNotEmpty(),
+            'with_costs' => $withCosts,
             'generated_at' => CarbonImmutable::now($zone)->format('Y-m-d H:i'),
         ];
     }
@@ -149,11 +164,17 @@ final class AccountingExport
 
         // Sotuv
         $writer->addNewSheetAndMakeItCurrent()->setName('Sotuv');
-        $writer->addRow(self::row(self::SALES_HEADERS, $bold));
+        $withCosts = (bool) ($data['with_costs'] ?? false);
+        $writer->addRow(self::row($withCosts ? [...self::SALES_HEADERS, ...self::COST_HEADERS] : self::SALES_HEADERS, $bold));
         foreach ($data['sales']['rows'] as $row) {
             $writer->addRow(self::row([
                 $row['branch'], $row['product'], $row['variant'], $row['mxik_code'], $row['package_code'], $row['unit'],
                 (float) $row['quantity'], self::number($row['amount']), $row['vat_rate'],
+                ...($withCosts ? [
+                    $row['cost'] !== null ? self::number($row['cost']) : '',
+                    $row['profit'] !== null ? self::number($row['profit']) : '',
+                    $row['food_cost_percent'] !== null ? (float) $row['food_cost_percent'] : '',
+                ] : []),
             ]));
         }
         $writer->addRow(self::row([]));
@@ -203,7 +224,7 @@ final class AccountingExport
         $writer->addRow(self::row(['Yaratilgan', $data['generated_at']]));
         $writer->addRow(self::row([]));
         $writer->addRow(self::row(['Cheklovlar'], $bold));
-        foreach (self::LIMITS as $limit) {
+        foreach (($data['with_costs'] ?? false) ? [...self::LIMITS, self::COST_LIMIT] : self::LIMITS as $limit) {
             $writer->addRow(self::row([$limit]));
         }
 
@@ -260,11 +281,15 @@ final class AccountingExport
      * What was sold: the paid bills' lines by branch, dish, variant and MXIK (as sold: SOLD_MXIK), and the totals block
      * that ends in the bills' total.
      *
+     * With $withCosts each row also has `cost`, `profit` and `food_cost_percent` (strings; null when none of the
+     * row's lines has a recorded cost), from order_item_costs through its primary key: the cost of the lines with
+     * the status `costed`, a line billed in parts by its share; profit = the amount of those lines - their cost.
+     *
      * @param  list<int>  $shiftIds
      * @param  array<int, string>  $names
      * @return array{rows: list<array<string, mixed>>, totals: array<string, mixed>}
      */
-    private function sales(Store $store, array $shiftIds, array $names): array
+    private function sales(Store $store, array $shiftIds, array $names, bool $withCosts = false): array
     {
         $rows = [];
         $lineSum = Money::zero();
@@ -287,6 +312,9 @@ final class AccountingExport
                 ->selectRaw('b.branch_id, oi.product_variant_id, oi.product_name, oi.variant_name, oi.unit, '
                     . self::SOLD_MXIK . ' as mxik_code, ' . self::SOLD_PACKAGE . ' as package_code, ' . self::SOLD_VAT . ' as vat_rate, '
                     . 'sum(bi.quantity) as quantity, sum(bi.amount) as amount')
+                ->when($withCosts, fn ($query) => $query
+                    ->leftJoin('order_item_costs as c', fn ($join) => $join->on('c.order_item_id', '=', 'oi.id')->where('c.store_id', '=', $store->id))
+                    ->selectRaw(sprintf(ProfitReport::COSTED_AMOUNT, 'bi.amount') . ' as costed_amount, ' . sprintf(ProfitReport::COST_SHARE, 'bi.quantity') . " as cost, count(*) filter (where c.status = 'costed') as costed_lines"))
                 ->get();
 
             foreach ($lines as $line) {
@@ -303,6 +331,16 @@ final class AccountingExport
                     'amount' => $amount->toString(),
                     'vat_rate' => $line->vat_rate !== null ? (string) $line->vat_rate : '',
                 ];
+                if ($withCosts) {
+                    $costed = (int) $line->costed_lines > 0;
+                    $sums = ['revenue' => $amount, 'costed_revenue' => Money::of($line->costed_amount), 'cost' => Money::of($line->cost)];
+                    $figures = ProfitReport::figures($sums);
+                    $rows[array_key_last($rows)] += [
+                        'cost' => $costed ? $figures['cost'] : null,
+                        'profit' => $costed ? $figures['profit'] : null,
+                        'food_cost_percent' => $costed ? $figures['food_cost_percent'] : null,
+                    ];
+                }
             }
 
             $bills = DB::table('order_bills')

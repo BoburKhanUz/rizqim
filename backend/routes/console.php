@@ -268,3 +268,12 @@ Schedule::command('analytics:campaigns-refresh')->hourlyAt(23)->timezone('Asia/T
 Schedule::command('analytics:campaigns-refresh --night')->dailyAt('00:53')->timezone('Asia/Tashkent')->withoutOverlapping(30);
 Schedule::command('analytics:campaigns-refresh --full')->weeklyOn(0, '03:23')->timezone('Asia/Tashkent')->withoutOverlapping(30);
 // --- end T4 step 17 ---
+
+// --- Wave A1 (tannarx kartasi, design 3.2): what the sold lines cost (order_item_costs) ---
+// Queues App\Jobs\CostSoldLines on the `reports` queue, one job per store that has a recipe (unique per store). The
+// job reads the lines of paid bills and delivered online orders that have no cost row yet and writes one row each,
+// at the line's own sale instant (App\Domain\Pos\Costing\Sweep\CostSweeper): idempotent, and nothing on the sale,
+// payment, close, receipt or sync path calls or waits for it. Queue down: sales go on, the profit report only shows
+// a lower coverage until the next run. A repair by hand: `php artisan costing:sweep --store= --from=YYYY-MM-DD`
+Schedule::command('costing:sweep')->everyFiveMinutes()->withoutOverlapping(10);
+// --- end wave A1 ---
