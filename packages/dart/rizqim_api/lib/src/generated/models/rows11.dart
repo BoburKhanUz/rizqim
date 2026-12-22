@@ -4,26 +4,24 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'kind3.dart';
-
 part 'rows11.g.dart';
 
 @JsonSerializable()
 class Rows11 {
   const Rows11({
-    required this.kind,
-    required this.dueDate,
+    required this.uuid,
+    required this.tender,
     required this.amount,
-    this.uuid,
+    required this.paidAt,
   });
 
   factory Rows11.fromJson(Map<String, Object?> json) => _$Rows11FromJson(json);
 
-  final String? uuid;
-  final Kind3 kind;
-  @JsonKey(name: 'due_date')
-  final DateTime dueDate;
-  final num amount;
+  final String uuid;
+  final String tender;
+  final String amount;
+  @JsonKey(name: 'paid_at')
+  final String? paidAt;
 
   Map<String, Object?> toJson() => _$Rows11ToJson(this);
 }

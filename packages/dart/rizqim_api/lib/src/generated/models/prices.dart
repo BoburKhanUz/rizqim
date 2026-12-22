@@ -8,21 +8,16 @@ part 'prices.g.dart';
 
 @JsonSerializable()
 class Prices {
-  const Prices({
-    required this.channel,
-    required this.productVariantId,
-    required this.price,
-    required this.isHidden,
-  });
+  const Prices({required this.ingredientId, required this.price, this.note});
 
   factory Prices.fromJson(Map<String, Object?> json) => _$PricesFromJson(json);
 
-  final String channel;
-  @JsonKey(name: 'product_variant_id')
-  final int? productVariantId;
-  final String? price;
-  @JsonKey(name: 'is_hidden')
-  final bool isHidden;
+  @JsonKey(name: 'ingredient_id')
+  final int ingredientId;
+
+  /// So'm per base unit, a decimal string
+  final String price;
+  final String? note;
 
   Map<String, Object?> toJson() => _$PricesToJson(this);
 }

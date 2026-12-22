@@ -7,11 +7,11 @@ part of 'data71.dart';
 // **************************************************************************
 
 Data71 _$Data71FromJson(Map<String, dynamic> json) => Data71(
-  branchId: (json['branch_id'] as num).toInt(),
-  productIds: json['product_ids'] as List<dynamic>,
+  deleted: json['deleted'] as bool,
+  archived: json['archived'] as bool,
 );
 
 Map<String, dynamic> _$Data71ToJson(Data71 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'product_ids': instance.productIds,
+  'deleted': instance.deleted,
+  'archived': instance.archived,
 };

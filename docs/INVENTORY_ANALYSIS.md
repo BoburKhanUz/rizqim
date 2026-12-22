@@ -8,6 +8,8 @@
 - Tannarx va ombor hamma tariflarda bo'ladi (2-savol).
 - Pilot hamma formatlarda o'tadi (4-savol). A2 qozon orqali chiqimni ham, qozonsiz retseptni ham qamrashi kerak.
 
+- A1 (tannarx kartasi) 22.12.2026 da boshlandi (egasi tanlovi, pilotdan oldin). Qarorlar: tannarxni faqat ega ko'radi (menejerga ruxsat bilan); retseptgacha bo'lgan sotuvlar "retseptsiz" va qamrov foizi bilan; Telegram'dagi foyda qatori sukutda o'chiq va faqat egalarning shaxsiy chatiga; osh kalkulyatori qoladi, retseptga nusxa tugmasi.
+
 ## 1. Qisqa xulosa
 
 - **Tavsiya: A varianti, lekin pilotdan keyin va uch bo'lakda.** Avval "tannarx kartasi" (har taom qanchaga tushadi va qancha foyda beradi — ombor yuritmasdan), keyin ombor daftari (kirim va avtomatik chiqim), keyin kam qoldi va sanash. B (to'liq ombor) hozir qilinmaydi; C (buxgalterga Excel) arzon qo'shimcha sifatida pilot davomida qilinadi.
@@ -150,11 +152,13 @@ Egasi "ha" desa, tartib shunday. Har bosqich alohida PR, o'zi mustaqil foyda ber
 | 0 | **999 tuzog'ini tekshirish va yopish** (4-bo'lim oxiri): qozonsiz taom qoldig'i sotuvni to'smasin | Kassa "yetarli emas" deb to'xtab qolmaydi | **Hozir, pilotdan oldin** (kichik tuzatish, M5 yoki P ichida) |
 | 0b | Pilot do'konda 8-bo'limdagi savollar bilan suhbat | — (bizga dalil) | Pilot boshida |
 | 1 | **C: buxgalterga Excel** — sotuv taom va MXIK bo'yicha, bozorlik chiqimlari, qozon hosili | Buxgalter qo'lda termaydi | Pilot davomida (H to'lqini bilan birga qilinsa arzon) |
-| 2 | **A1: tannarx kartasi** — masalliq narxi, retsept (versiyali), taom tannarxi va foydasi; osh kalkulyatori me'yorlari shu yerga ko'chadi | "Qaysi taom foyda beryapti, qaysi biri zararda" — ombor yuritmasdan; go'sht narxi o'zgarsa foyda qanday o'zgarishi | Pilotdan keyin birinchi |
+| 2 | **A1: tannarx kartasi** — masalliq narxi, retsept (versiyali), taom tannarxi va foydasi; osh kalkulyatori me'yorlari shu yerga ko'chadi | "Qaysi taom foyda beryapti, qaysi biri zararda" — ombor yuritmasdan; go'sht narxi o'zgarsa foyda qanday o'zgarishi | Pilotdan keyin birinchi. **Jarayonda** (A1 to'lqini, 22.12.2026) |
 | 3 | **A2: ombor daftari** — filial bo'yicha qoldiq, sodda kirim (bozorlik chiqimidan bir bosishda), sotuvda va qozon ochilganda avtomatik chiqim, bekor qilishda qaytarish, o'rtacha narx | "Omborda nima qoldi"; haqiqiy xarid narxidagi tannarx | A1 ishlatilayotgani ko'ringach |
 | 4 | **A3: nazorat** — kam qoldi xabari (kunlik Telegram hisobotida), sanab to'g'rilash va farq, isrof sabablari, "retseptsiz sotilgan taomlar" ro'yxati | "Guruch tugayapti"; "me'yor bo'yicha 40 kg go'sht ketishi kerak edi, 46 kg ketdi" | A2 dan keyin |
 | — | **Qaror nuqtasi:** pilot va birinchi mijozlar A'ni haqiqatan ishlatyaptimi? Restoran/tarmoq mijozlari B so'rayaptimi? | | |
 | 5+ | **B qismlari talabga qarab, alohida-alohida:** B1 yetkazib beruvchi va kirim hujjati (qarz bilan) → B2 inventarizatsiya hujjati → B3 yarim tayyor va chiqish foizi → B4 filiallararo ko'chirish → B5 qadoq birliklari, e-faktura importi, 1C | Restoran darajasidagi ombor | Faqat to'laydigan mijoz so'rasa |
+
+**A2 uchun eslatma (A1 xavfsizlik tekshiruvi, S4):** `recipes` va `recipe_lines` do'kon sozlamasi bo'lib qoladi (RLS siyosati ostida emas; `ingredient_prices` va `order_item_costs` siyosat ostida). Retseptning `store_id` si u ko'rsatgan taom, variant, modifikator yoki masalliqning do'koni bilan bir xilligini hozir faqat ilova tekshiradi; A2 da buni baza darajasida mahkamlash kerak (kompozit tashqi kalit yoki trigger).
 
 Tarif masalasi ochiq (8-bo'lim): OPOS va Poster eng arzon tarifda beradi, Alipos tex-kartani ikkinchi pog'onadan. Texnik jihatdan yangi `inventory` moduli tarifga mavjud `PosModule` → `PlanFeature` orqali bog'lanadi.
 

@@ -4,7 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'items5.dart';
+import 'modifiers8.dart';
+import 'product_rules3.dart';
 
 part 'data154.g.dart';
 
@@ -14,13 +15,16 @@ class Data154 {
     required this.id,
     required this.uuid,
     required this.name,
-    required this.perPersonPrice,
-    required this.minimumGuests,
-    required this.included,
-    required this.description,
-    required this.isActive,
+    required this.nameI18n,
+    required this.minSelect,
+    required this.maxSelect,
+    required this.isRequired,
+    required this.displayMode,
     required this.sortOrder,
-    required this.items,
+    required this.isActive,
+    required this.modifiers,
+    required this.productIds,
+    required this.productRules,
   });
 
   factory Data154.fromJson(Map<String, Object?> json) =>
@@ -29,17 +33,25 @@ class Data154 {
   final int id;
   final String uuid;
   final String name;
-  @JsonKey(name: 'per_person_price')
-  final String perPersonPrice;
-  @JsonKey(name: 'minimum_guests')
-  final int minimumGuests;
-  final List<String> included;
-  final String? description;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
+  @JsonKey(name: 'name_i18n')
+  final Map<String, String>? nameI18n;
+  @JsonKey(name: 'min_select')
+  final int minSelect;
+  @JsonKey(name: 'max_select')
+  final int? maxSelect;
+  @JsonKey(name: 'is_required')
+  final bool isRequired;
+  @JsonKey(name: 'display_mode')
+  final String displayMode;
   @JsonKey(name: 'sort_order')
   final int sortOrder;
-  final List<Items5> items;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  final List<Modifiers8> modifiers;
+  @JsonKey(name: 'product_ids')
+  final List<int> productIds;
+  @JsonKey(name: 'product_rules')
+  final ProductRules3 productRules;
 
   Map<String, Object?> toJson() => _$Data154ToJson(this);
 }

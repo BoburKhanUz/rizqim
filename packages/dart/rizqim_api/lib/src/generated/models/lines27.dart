@@ -11,11 +11,17 @@ class Lines27 {
   const Lines27({
     required this.uuid,
     required this.kind,
+    required this.kindLabel,
     required this.name,
-    required this.unitPrice,
+    required this.extraId,
+    required this.hallId,
     required this.quantity,
     required this.persons,
+    required this.perPerson,
+    required this.unitPrice,
     required this.amount,
+    required this.frozen,
+    required this.note,
   });
 
   factory Lines27.fromJson(Map<String, Object?> json) =>
@@ -23,12 +29,22 @@ class Lines27 {
 
   final String uuid;
   final String kind;
+  @JsonKey(name: 'kind_label')
+  final String kindLabel;
   final String name;
-  @JsonKey(name: 'unit_price')
-  final String unitPrice;
+  @JsonKey(name: 'extra_id')
+  final int? extraId;
+  @JsonKey(name: 'hall_id')
+  final int? hallId;
   final String quantity;
   final int? persons;
+  @JsonKey(name: 'per_person')
+  final bool perPerson;
+  @JsonKey(name: 'unit_price')
+  final String unitPrice;
   final String amount;
+  final bool frozen;
+  final String? note;
 
   Map<String, Object?> toJson() => _$Lines27ToJson(this);
 }

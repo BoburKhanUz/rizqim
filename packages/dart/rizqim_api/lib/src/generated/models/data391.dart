@@ -4,74 +4,94 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'source.dart';
+import 'shifts7.dart';
+import 'rizqim_breakdown4.dart';
+import 'transactions5.dart';
+import 'unmatched4.dart';
+import 'history4.dart';
+import 'entered_by4.dart';
+
 part 'data391.g.dart';
 
 @JsonSerializable()
 class Data391 {
   const Data391({
     required this.uuid,
+    required this.shiftUuid,
+    required this.zNumber,
     required this.branchId,
     required this.businessDate,
-    required this.guestName,
-    required this.guestPhone,
-    required this.guestPhoneMasked,
-    required this.partySize,
-    required this.quotedWaitMinutes,
+    required this.source,
+    required this.terminalRef,
+    required this.shared,
+    required this.finalValue,
+    required this.shifts,
+    required this.bankTotal,
+    required this.bankCount,
+    required this.rizqimTotal,
+    required this.rizqimCount,
+    required this.rizqimBreakdown,
+    required this.difference,
+    required this.threshold,
+    required this.overThreshold,
+    required this.transactions,
+    required this.unmatched,
+    required this.history,
     required this.note,
-    required this.status,
-    required this.statusLabel,
-    required this.position,
-    required this.waitedMinutes,
-    required this.diningTableId,
-    required this.tableName,
-    required this.orderUuid,
-    required this.notifiedAt,
-    required this.seatedAt,
-    required this.closedAt,
-    required this.version,
+    required this.enteredBy,
+    required this.alertedAt,
     required this.createdAt,
+    required this.updatedAt,
   });
 
   factory Data391.fromJson(Map<String, Object?> json) =>
       _$Data391FromJson(json);
 
   final String uuid;
+  @JsonKey(name: 'shift_uuid')
+  final String? shiftUuid;
+  @JsonKey(name: 'z_number')
+  final int? zNumber;
   @JsonKey(name: 'branch_id')
   final int branchId;
   @JsonKey(name: 'business_date')
   final String businessDate;
-  @JsonKey(name: 'guest_name')
-  final String guestName;
-  @JsonKey(name: 'guest_phone')
-  final String? guestPhone;
-  @JsonKey(name: 'guest_phone_masked')
-  final String? guestPhoneMasked;
-  @JsonKey(name: 'party_size')
-  final int partySize;
-  @JsonKey(name: 'quoted_wait_minutes')
-  final int? quotedWaitMinutes;
+  final Source source;
+  @JsonKey(name: 'terminal_ref')
+  final String? terminalRef;
+  final bool shared;
+
+  /// The name has been replaced because it contains a keyword. Original name: `final`.
+  @JsonKey(name: 'final')
+  final bool finalValue;
+  final List<Shifts7> shifts;
+  @JsonKey(name: 'bank_total')
+  final String bankTotal;
+  @JsonKey(name: 'bank_count')
+  final int? bankCount;
+  @JsonKey(name: 'rizqim_total')
+  final String? rizqimTotal;
+  @JsonKey(name: 'rizqim_count')
+  final int? rizqimCount;
+  @JsonKey(name: 'rizqim_breakdown')
+  final RizqimBreakdown4? rizqimBreakdown;
+  final String? difference;
+  final String? threshold;
+  @JsonKey(name: 'over_threshold')
+  final bool? overThreshold;
+  final List<Transactions5>? transactions;
+  final Unmatched4? unmatched;
+  final List<History4> history;
   final String? note;
-  final String status;
-  @JsonKey(name: 'status_label')
-  final String statusLabel;
-  final int? position;
-  @JsonKey(name: 'waited_minutes')
-  final int waitedMinutes;
-  @JsonKey(name: 'dining_table_id')
-  final int? diningTableId;
-  @JsonKey(name: 'table_name')
-  final String? tableName;
-  @JsonKey(name: 'order_uuid')
-  final String? orderUuid;
-  @JsonKey(name: 'notified_at')
-  final String? notifiedAt;
-  @JsonKey(name: 'seated_at')
-  final String? seatedAt;
-  @JsonKey(name: 'closed_at')
-  final String? closedAt;
-  final int version;
+  @JsonKey(name: 'entered_by')
+  final EnteredBy4? enteredBy;
+  @JsonKey(name: 'alerted_at')
+  final String? alertedAt;
   @JsonKey(name: 'created_at')
   final String? createdAt;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data391ToJson(this);
 }

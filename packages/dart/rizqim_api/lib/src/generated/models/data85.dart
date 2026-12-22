@@ -4,82 +4,40 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user_role.dart';
-import 'courier_type.dart';
-import 'branch7.dart';
+import 'products.dart';
 
 part 'data85.g.dart';
 
 @JsonSerializable()
 class Data85 {
   const Data85({
-    required this.id,
-    required this.uuid,
-    required this.storeId,
-    required this.name,
-    required this.email,
-    required this.telegramId,
-    required this.telegramUsername,
-    required this.telegramPhotoUrl,
-    required this.phone,
-    required this.role,
-    required this.emailVerifiedAt,
-    required this.createdAt,
-    required this.updatedAt,
-    required this.deletedAt,
-    required this.address,
-    required this.phoneVerifiedAt,
     required this.branchId,
-    required this.referredBy,
-    required this.balance,
-    required this.pinSetAt,
-    required this.staffCode,
-    required this.courierType,
-    required this.branch,
-    required this.telegramInviteToken,
+    required this.date,
+    required this.businessDate,
+    required this.enforced,
+    required this.setValue,
+    required this.productIds,
+    required this.previousDate,
+    required this.products,
   });
 
   factory Data85.fromJson(Map<String, Object?> json) => _$Data85FromJson(json);
 
-  final int id;
-  final String uuid;
-  @JsonKey(name: 'store_id')
-  final int? storeId;
-  final String name;
-  final String? email;
-  @JsonKey(name: 'telegram_id')
-  final String? telegramId;
-  @JsonKey(name: 'telegram_username')
-  final String? telegramUsername;
-  @JsonKey(name: 'telegram_photo_url')
-  final String? telegramPhotoUrl;
-  final String? phone;
-  final UserRole role;
-  @JsonKey(name: 'email_verified_at')
-  final String? emailVerifiedAt;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
-  @JsonKey(name: 'deleted_at')
-  final String? deletedAt;
-  final String? address;
-  @JsonKey(name: 'phone_verified_at')
-  final String? phoneVerifiedAt;
   @JsonKey(name: 'branch_id')
-  final int? branchId;
-  @JsonKey(name: 'referred_by')
-  final int? referredBy;
-  final String balance;
-  @JsonKey(name: 'pin_set_at')
-  final String? pinSetAt;
-  @JsonKey(name: 'staff_code')
-  final String? staffCode;
-  @JsonKey(name: 'courier_type')
-  final CourierType courierType;
-  final Branch7? branch;
-  @JsonKey(name: 'telegram_invite_token')
-  final String? telegramInviteToken;
+  final int branchId;
+  final String date;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  final bool enforced;
+
+  /// The name has been replaced because it contains a keyword. Original name: `set`.
+  @JsonKey(name: 'set')
+  final bool setValue;
+  @JsonKey(name: 'product_ids')
+  final Map<String, int> productIds;
+  @JsonKey(name: 'previous_date')
+  final String? previousDate;
+  final List<Products> products;
 
   Map<String, Object?> toJson() => _$Data85ToJson(this);
 }

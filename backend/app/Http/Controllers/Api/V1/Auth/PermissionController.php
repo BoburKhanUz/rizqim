@@ -28,9 +28,12 @@ class PermissionController extends Controller
         $user = $request->user();
         // A TransientToken (session, tests) has no device
         $deviceId = data_get($user->currentAccessToken(), 'device_id');
+        // Null only on an account object whose role was never loaded (the column is NOT NULL with a default): no 500
+        /** @var \App\Enums\UserRole|null $role */
+        $role = $user->role;
 
         return $this->success([
-            'role' => $user->role->value,
+            'role' => $role?->value,
             'store_id' => $user->store_id,
             'branch_id' => $user->branch_id,
             'branch_scoped' => $permissions->isBranchScoped($user),

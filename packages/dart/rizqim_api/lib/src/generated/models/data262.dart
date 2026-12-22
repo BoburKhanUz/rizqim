@@ -4,32 +4,30 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'event5.dart';
-import 'summary10.dart';
-import 'rows10.dart';
-import 'entries6.dart';
-import 'cancellation3.dart';
+import 'subscription.dart';
+import 'terminals.dart';
+import 'next_invoice.dart';
 
 part 'data262.g.dart';
 
 @JsonSerializable()
 class Data262 {
   const Data262({
-    required this.event,
-    required this.summary,
-    required this.rows,
-    required this.entries,
-    required this.cancellation,
+    required this.subscription,
+    required this.commissionRate,
+    required this.terminals,
+    required this.nextInvoice,
   });
 
   factory Data262.fromJson(Map<String, Object?> json) =>
       _$Data262FromJson(json);
 
-  final Event5 event;
-  final Summary10 summary;
-  final List<Rows10> rows;
-  final List<Entries6> entries;
-  final Cancellation3? cancellation;
+  final Subscription? subscription;
+  @JsonKey(name: 'commission_rate')
+  final num commissionRate;
+  final Terminals terminals;
+  @JsonKey(name: 'next_invoice')
+  final NextInvoice? nextInvoice;
 
   Map<String, Object?> toJson() => _$Data262ToJson(this);
 }

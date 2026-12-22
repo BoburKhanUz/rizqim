@@ -4,41 +4,54 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'osh2.dart';
-import 'portion_weights2.dart';
-import 'mxik3.dart';
+import 'modifiers6.dart';
+import 'product_rules.dart';
 
 part 'data152.g.dart';
 
 @JsonSerializable()
 class Data152 {
   const Data152({
-    required this.reservePercent,
-    required this.osh,
-    required this.portionWeights,
-    required this.mxik,
-    required this.contractTemplate,
-    required this.contractTemplateIsDefault,
-    required this.contractPlaceholders,
-    required this.version,
+    required this.id,
+    required this.uuid,
+    required this.name,
+    required this.nameI18n,
+    required this.minSelect,
+    required this.maxSelect,
+    required this.isRequired,
+    required this.displayMode,
+    required this.sortOrder,
+    required this.isActive,
+    required this.modifiers,
+    required this.productIds,
+    required this.productRules,
   });
 
   factory Data152.fromJson(Map<String, Object?> json) =>
       _$Data152FromJson(json);
 
-  @JsonKey(name: 'reserve_percent')
-  final String reservePercent;
-  final Osh2 osh;
-  @JsonKey(name: 'portion_weights')
-  final List<PortionWeights2> portionWeights;
-  final Mxik3 mxik;
-  @JsonKey(name: 'contract_template')
-  final String contractTemplate;
-  @JsonKey(name: 'contract_template_is_default')
-  final bool contractTemplateIsDefault;
-  @JsonKey(name: 'contract_placeholders')
-  final List<String> contractPlaceholders;
-  final int version;
+  final int id;
+  final String uuid;
+  final String name;
+  @JsonKey(name: 'name_i18n')
+  final Map<String, String>? nameI18n;
+  @JsonKey(name: 'min_select')
+  final int minSelect;
+  @JsonKey(name: 'max_select')
+  final int? maxSelect;
+  @JsonKey(name: 'is_required')
+  final bool isRequired;
+  @JsonKey(name: 'display_mode')
+  final String displayMode;
+  @JsonKey(name: 'sort_order')
+  final int sortOrder;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  final List<Modifiers6> modifiers;
+  @JsonKey(name: 'product_ids')
+  final List<int> productIds;
+  @JsonKey(name: 'product_rules')
+  final ProductRules productRules;
 
   Map<String, Object?> toJson() => _$Data152ToJson(this);
 }

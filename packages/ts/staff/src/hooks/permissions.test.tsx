@@ -8,7 +8,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const TABLE: RolePermissionTable = {
   roles: [{ role: 'cashier', label: 'Kassir', editable: true }],
-  permissions: [{ key: 'pos.refund', label: 'Smena ichida pulni qaytarish', grantable: true }],
+  permissions: [{ key: 'pos.refund', label: 'Smena ichida pulni qaytarish', grantable: true, grantable_roles: ['manager', 'cashier'] }],
   matrix: { cashier: { 'pos.refund': false } },
   defaults: { cashier: { 'pos.refund': false } },
 };

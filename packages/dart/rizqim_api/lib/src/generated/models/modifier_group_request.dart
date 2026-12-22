@@ -5,7 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'modifier_display_mode.dart';
-import 'modifiers44.dart';
+import 'modifiers46.dart';
 
 part 'modifier_group_request.g.dart';
 
@@ -46,7 +46,7 @@ class ModifierGroupRequest {
   final int? sortOrder;
   @JsonKey(name: 'is_active')
   final bool? isActive;
-  final List<Modifiers44>? modifiers;
+  final List<Modifiers46>? modifiers;
 
   Map<String, Object?> toJson() => _$ModifierGroupRequestToJson(this);
 }

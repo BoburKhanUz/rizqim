@@ -4,53 +4,48 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'last_run2.dart';
+import 'sold.dart';
+import 'redeemed.dart';
+import 'refunded.dart';
+import 'outstanding.dart';
+import 'blocked2.dart';
+import 'expired.dart';
 
 part 'data202.g.dart';
 
 @JsonSerializable()
 class Data202 {
   const Data202({
-    required this.enabled,
-    required this.sendTime,
-    required this.recipients,
-    required this.branchIds,
-    required this.perBranch,
-    required this.timezone,
-    required this.nextDueAt,
-    required this.sendTimes,
-    required this.storeChatLinked,
-    required this.ownersWithTelegram,
-    required this.paused,
-    required this.lastError,
-    required this.lastRun,
+    required this.from,
+    required this.to,
+    required this.branchId,
+    required this.sold,
+    required this.redeemed,
+    required this.refunded,
+    required this.netChange,
+    required this.outstanding,
+    required this.blocked,
+    required this.expired,
+    required this.asOf,
   });
 
   factory Data202.fromJson(Map<String, Object?> json) =>
       _$Data202FromJson(json);
 
-  final bool enabled;
-  @JsonKey(name: 'send_time')
-  final String sendTime;
-  final String recipients;
-  @JsonKey(name: 'branch_ids')
-  final List<int>? branchIds;
-  @JsonKey(name: 'per_branch')
-  final bool perBranch;
-  final String timezone;
-  @JsonKey(name: 'next_due_at')
-  final String? nextDueAt;
-  @JsonKey(name: 'send_times')
-  final List<String> sendTimes;
-  @JsonKey(name: 'store_chat_linked')
-  final bool storeChatLinked;
-  @JsonKey(name: 'owners_with_telegram')
-  final int ownersWithTelegram;
-  final String? paused;
-  @JsonKey(name: 'last_error')
-  final String? lastError;
-  @JsonKey(name: 'last_run')
-  final LastRun2? lastRun;
+  final String from;
+  final String to;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  final Sold sold;
+  final Redeemed redeemed;
+  final Refunded refunded;
+  @JsonKey(name: 'net_change')
+  final String netChange;
+  final Outstanding outstanding;
+  final Blocked2 blocked;
+  final Expired expired;
+  @JsonKey(name: 'as_of')
+  final String asOf;
 
   Map<String, Object?> toJson() => _$Data202ToJson(this);
 }

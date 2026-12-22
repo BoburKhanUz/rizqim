@@ -7,19 +7,11 @@ part of 'data392.dart';
 // **************************************************************************
 
 Data392 _$Data392FromJson(Map<String, dynamic> json) => Data392(
-  id: (json['id'] as num).toInt(),
-  code: json['code'] as String,
-  type: Type10.fromJson(json['type'] as String),
-  amount: json['amount'] as num,
-  discountAmount: json['discount_amount'] as num?,
-  description: json['description'] as String,
+  movement: Movement.fromJson(json['movement'] as Map<String, dynamic>),
+  shift: Shift4.fromJson(json['shift'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data392ToJson(Data392 instance) => <String, dynamic>{
-  'id': instance.id,
-  'code': instance.code,
-  'type': instance.type,
-  'amount': instance.amount,
-  'discount_amount': instance.discountAmount,
-  'description': instance.description,
+  'movement': instance.movement,
+  'shift': instance.shift,
 };

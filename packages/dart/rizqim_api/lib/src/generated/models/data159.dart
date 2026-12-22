@@ -4,55 +4,49 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'by_status.dart';
-import 'overdue.dart';
-import 'rows.dart';
+import 'status4.dart';
 
 part 'data159.g.dart';
 
 @JsonSerializable()
 class Data159 {
   const Data159({
-    required this.from,
-    required this.to,
-    required this.branchId,
-    required this.events,
-    required this.cancelled,
-    required this.byStatus,
-    required this.guests,
-    required this.total,
-    required this.received,
-    required this.paid,
-    required this.outstanding,
-    required this.overdue,
-    required this.retained,
-    required this.refunded,
-    required this.transferPending,
-    required this.rows,
+    required this.id,
+    required this.amount,
+    required this.card,
+    required this.status,
+    required this.notes,
+    required this.resolutionNotes,
+    required this.processedAt,
+    required this.createdAt,
+    required this.storeId,
+    required this.cardNumber,
+    required this.processedBy,
+    required this.updatedAt,
   });
 
   factory Data159.fromJson(Map<String, Object?> json) =>
       _$Data159FromJson(json);
 
-  final String from;
-  final String to;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final int events;
-  final int cancelled;
-  @JsonKey(name: 'by_status')
-  final List<ByStatus> byStatus;
-  final int guests;
-  final String total;
-  final String received;
-  final String paid;
-  final String outstanding;
-  final Overdue overdue;
-  final String retained;
-  final String refunded;
-  @JsonKey(name: 'transfer_pending')
-  final String transferPending;
-  final List<Rows> rows;
+  final int id;
+  final String amount;
+  final String card;
+  final Status4 status;
+  final String? notes;
+  @JsonKey(name: 'resolution_notes')
+  final String? resolutionNotes;
+  @JsonKey(name: 'processed_at')
+  final String? processedAt;
+  @JsonKey(name: 'created_at')
+  final String createdAt;
+  @JsonKey(name: 'store_id')
+  final int storeId;
+  @JsonKey(name: 'card_number')
+  final String cardNumber;
+  @JsonKey(name: 'processed_by')
+  final int? processedBy;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data159ToJson(this);
 }

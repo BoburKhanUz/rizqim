@@ -4,35 +4,36 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'next_due.dart';
-
 part 'summary8.g.dart';
 
 @JsonSerializable()
 class Summary8 {
   const Summary8({
-    required this.total,
-    required this.paid,
-    required this.outstanding,
-    required this.overdue,
-    required this.overdueAmount,
-    required this.overdueCount,
-    required this.nextDue,
+    required this.ordersCount,
+    required this.deliveredCount,
+    required this.canceledCount,
+    required this.refundedCount,
+    required this.activeCount,
+    required this.revenue,
+    required this.averageCheck,
   });
 
   factory Summary8.fromJson(Map<String, Object?> json) =>
       _$Summary8FromJson(json);
 
-  final String total;
-  final String paid;
-  final String outstanding;
-  final bool overdue;
-  @JsonKey(name: 'overdue_amount')
-  final String overdueAmount;
-  @JsonKey(name: 'overdue_count')
-  final int overdueCount;
-  @JsonKey(name: 'next_due')
-  final NextDue? nextDue;
+  @JsonKey(name: 'orders_count')
+  final int ordersCount;
+  @JsonKey(name: 'delivered_count')
+  final int deliveredCount;
+  @JsonKey(name: 'canceled_count')
+  final int canceledCount;
+  @JsonKey(name: 'refunded_count')
+  final int refundedCount;
+  @JsonKey(name: 'active_count')
+  final int activeCount;
+  final String revenue;
+  @JsonKey(name: 'average_check')
+  final String averageCheck;
 
   Map<String, Object?> toJson() => _$Summary8ToJson(this);
 }

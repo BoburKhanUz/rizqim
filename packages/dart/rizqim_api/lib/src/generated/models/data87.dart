@@ -4,52 +4,40 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'store_status.dart';
-import 'store_transaction.dart';
-import 'store_wallet_transaction.dart';
-import 'payout_requests.dart';
+import 'products3.dart';
 
 part 'data87.g.dart';
 
 @JsonSerializable()
 class Data87 {
   const Data87({
-    required this.debtBalance,
-    required this.walletBalance,
-    required this.creditLimit,
-    required this.minPayoutReserve,
-    required this.paymentAccountType,
-    required this.commissionRate,
-    required this.status,
-    required this.isOrderLocked,
-    required this.ledgerTransactions,
-    required this.walletTransactions,
-    required this.payoutRequests,
+    required this.branchId,
+    required this.date,
+    required this.businessDate,
+    required this.enforced,
+    required this.setValue,
+    required this.productIds,
+    required this.previousDate,
+    required this.products,
   });
 
   factory Data87.fromJson(Map<String, Object?> json) => _$Data87FromJson(json);
 
-  @JsonKey(name: 'debt_balance')
-  final num debtBalance;
-  @JsonKey(name: 'wallet_balance')
-  final num walletBalance;
-  @JsonKey(name: 'credit_limit')
-  final num creditLimit;
-  @JsonKey(name: 'min_payout_reserve')
-  final num minPayoutReserve;
-  @JsonKey(name: 'payment_account_type')
-  final String paymentAccountType;
-  @JsonKey(name: 'commission_rate')
-  final num commissionRate;
-  final StoreStatus status;
-  @JsonKey(name: 'is_order_locked')
-  final bool isOrderLocked;
-  @JsonKey(name: 'ledger_transactions')
-  final List<StoreTransaction> ledgerTransactions;
-  @JsonKey(name: 'wallet_transactions')
-  final List<StoreWalletTransaction> walletTransactions;
-  @JsonKey(name: 'payout_requests')
-  final List<PayoutRequests> payoutRequests;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final String? date;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  final bool enforced;
+
+  /// The name has been replaced because it contains a keyword. Original name: `set`.
+  @JsonKey(name: 'set')
+  final bool setValue;
+  @JsonKey(name: 'product_ids')
+  final Map<String, int> productIds;
+  @JsonKey(name: 'previous_date')
+  final String? previousDate;
+  final List<Products3> products;
 
   Map<String, Object?> toJson() => _$Data87ToJson(this);
 }

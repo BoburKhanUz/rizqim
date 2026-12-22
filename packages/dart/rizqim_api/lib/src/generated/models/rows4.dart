@@ -4,16 +4,45 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'rules.dart';
+
 part 'rows4.g.dart';
 
 @JsonSerializable()
 class Rows4 {
-  const Rows4({required this.weekday, required this.hours});
+  const Rows4({
+    required this.branchId,
+    required this.hallId,
+    required this.hallName,
+    required this.serviceChargePercent,
+    required this.serviceChargeChannels,
+    required this.placeFeeAmount,
+    required this.placeFeeMode,
+    required this.rules,
+    required this.notice,
+    required this.noticePreview,
+  });
 
   factory Rows4.fromJson(Map<String, Object?> json) => _$Rows4FromJson(json);
 
-  final int weekday;
-  final List<int> hours;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  @JsonKey(name: 'hall_id')
+  final int? hallId;
+  @JsonKey(name: 'hall_name')
+  final String? hallName;
+  @JsonKey(name: 'service_charge_percent')
+  final String serviceChargePercent;
+  @JsonKey(name: 'service_charge_channels')
+  final List<String>? serviceChargeChannels;
+  @JsonKey(name: 'place_fee_amount')
+  final String placeFeeAmount;
+  @JsonKey(name: 'place_fee_mode')
+  final String placeFeeMode;
+  final Rules rules;
+  final String? notice;
+  @JsonKey(name: 'notice_preview')
+  final String? noticePreview;
 
   Map<String, Object?> toJson() => _$Rows4ToJson(this);
 }

@@ -7,29 +7,31 @@ part of 'data82.dart';
 // **************************************************************************
 
 Data82 _$Data82FromJson(Map<String, dynamic> json) => Data82(
-  id: (json['id'] as num).toInt(),
-  branchId: (json['branch_id'] as num).toInt(),
-  hallId: (json['hall_id'] as num).toInt(),
+  saved: json['saved'] as bool,
+  target: json['target'] as String,
+  targetId: (json['target_id'] as num).toInt(),
   name: json['name'] as String,
-  kind: json['kind'] as String,
-  seats: (json['seats'] as num?)?.toInt(),
-  layout: Layout4.fromJson(json['layout'] as Map<String, dynamic>),
-  sortOrder: (json['sort_order'] as num).toInt(),
-  isActive: json['is_active'] as bool,
-  minSpend: json['min_spend'] as String?,
-  minSpendMode: json['min_spend_mode'] as String,
+  yieldUnit: json['yield_unit'] as String,
+  yieldInBatchUnits: json['yield_in_batch_units'] as bool,
+  recipe: json['recipe'] == null
+      ? null
+      : Recipe3.fromJson(json['recipe'] as Map<String, dynamic>),
+  inherited: json['inherited'] == null
+      ? null
+      : Inherited3.fromJson(json['inherited'] as Map<String, dynamic>),
+  versions: (json['versions'] as List<dynamic>)
+      .map((e) => Versions3.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data82ToJson(Data82 instance) => <String, dynamic>{
-  'id': instance.id,
-  'branch_id': instance.branchId,
-  'hall_id': instance.hallId,
+  'saved': instance.saved,
+  'target': instance.target,
+  'target_id': instance.targetId,
   'name': instance.name,
-  'kind': instance.kind,
-  'seats': instance.seats,
-  'layout': instance.layout,
-  'sort_order': instance.sortOrder,
-  'is_active': instance.isActive,
-  'min_spend': instance.minSpend,
-  'min_spend_mode': instance.minSpendMode,
+  'yield_unit': instance.yieldUnit,
+  'yield_in_batch_units': instance.yieldInBatchUnits,
+  'recipe': instance.recipe,
+  'inherited': instance.inherited,
+  'versions': instance.versions,
 };

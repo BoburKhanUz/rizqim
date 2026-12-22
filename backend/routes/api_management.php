@@ -55,6 +55,13 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
         Route::get('/owner/reports/accounting-export', [ReportController::class, 'accountingExport'])->middleware('throttle:report-csv');
     });
 
+    // Wave A1 (tannarx kartasi): the profit of a period (sales, their recorded cost, coverage). Cost is the owner's:
+    // costs.view or costs.manage (not in a manager's defaults), never from a staff PIN session on a terminal, and never
+    // the floor roles whatever they were granted (role:owner,manager, as routes/api_costing.php)
+    Route::middleware(['not-staff-session', 'role:owner,manager', 'permission:costs.view,costs.manage'])->group(function () {
+        Route::get('/owner/reports/profit', [ReportController::class, 'profit']);
+    });
+
     // T3 step 21: the store's customer link (s_<uuid>), its QR code and its own campaigns. Store-wide (a branch-bound
     // caller: 403 store_wide_only); counts from the store's own orders only; changes need settings.manage and are audited
     Route::middleware('permission:reports.view')->group(function () {

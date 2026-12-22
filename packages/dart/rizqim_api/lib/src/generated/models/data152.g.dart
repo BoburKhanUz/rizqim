@@ -7,27 +7,41 @@ part of 'data152.dart';
 // **************************************************************************
 
 Data152 _$Data152FromJson(Map<String, dynamic> json) => Data152(
-  reservePercent: json['reserve_percent'] as String,
-  osh: Osh2.fromJson(json['osh'] as Map<String, dynamic>),
-  portionWeights: (json['portion_weights'] as List<dynamic>)
-      .map((e) => PortionWeights2.fromJson(e as Map<String, dynamic>))
+  id: (json['id'] as num).toInt(),
+  uuid: json['uuid'] as String,
+  name: json['name'] as String,
+  nameI18n: (json['name_i18n'] as Map<String, dynamic>?)?.map(
+    (k, e) => MapEntry(k, e as String),
+  ),
+  minSelect: (json['min_select'] as num).toInt(),
+  maxSelect: (json['max_select'] as num?)?.toInt(),
+  isRequired: json['is_required'] as bool,
+  displayMode: json['display_mode'] as String,
+  sortOrder: (json['sort_order'] as num).toInt(),
+  isActive: json['is_active'] as bool,
+  modifiers: (json['modifiers'] as List<dynamic>)
+      .map((e) => Modifiers6.fromJson(e as Map<String, dynamic>))
       .toList(),
-  mxik: Mxik3.fromJson(json['mxik'] as Map<String, dynamic>),
-  contractTemplate: json['contract_template'] as String,
-  contractTemplateIsDefault: json['contract_template_is_default'] as bool,
-  contractPlaceholders: (json['contract_placeholders'] as List<dynamic>)
-      .map((e) => e as String)
+  productIds: (json['product_ids'] as List<dynamic>)
+      .map((e) => (e as num).toInt())
       .toList(),
-  version: (json['version'] as num).toInt(),
+  productRules: ProductRules.fromJson(
+    json['product_rules'] as Map<String, dynamic>,
+  ),
 );
 
 Map<String, dynamic> _$Data152ToJson(Data152 instance) => <String, dynamic>{
-  'reserve_percent': instance.reservePercent,
-  'osh': instance.osh,
-  'portion_weights': instance.portionWeights,
-  'mxik': instance.mxik,
-  'contract_template': instance.contractTemplate,
-  'contract_template_is_default': instance.contractTemplateIsDefault,
-  'contract_placeholders': instance.contractPlaceholders,
-  'version': instance.version,
+  'id': instance.id,
+  'uuid': instance.uuid,
+  'name': instance.name,
+  'name_i18n': instance.nameI18n,
+  'min_select': instance.minSelect,
+  'max_select': instance.maxSelect,
+  'is_required': instance.isRequired,
+  'display_mode': instance.displayMode,
+  'sort_order': instance.sortOrder,
+  'is_active': instance.isActive,
+  'modifiers': instance.modifiers,
+  'product_ids': instance.productIds,
+  'product_rules': instance.productRules,
 };

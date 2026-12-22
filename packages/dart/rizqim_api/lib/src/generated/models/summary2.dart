@@ -4,27 +4,33 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'statement_summary_row.dart';
-
 part 'summary2.g.dart';
 
 @JsonSerializable()
 class Summary2 {
   const Summary2({
-    required this.key,
-    required this.label,
-    required this.amount,
-    required this.netEffect,
+    required this.dishes,
+    required this.withRecipe,
+    required this.noRecipe,
+    required this.priceMissing,
+    required this.lossMaking,
+    required this.avgFoodCostPercent,
   });
 
   factory Summary2.fromJson(Map<String, Object?> json) =>
       _$Summary2FromJson(json);
 
-  final StatementSummaryRow key;
-  final String label;
-  final String amount;
-  @JsonKey(name: 'net_effect')
-  final String netEffect;
+  final int dishes;
+  @JsonKey(name: 'with_recipe')
+  final int withRecipe;
+  @JsonKey(name: 'no_recipe')
+  final int noRecipe;
+  @JsonKey(name: 'price_missing')
+  final int priceMissing;
+  @JsonKey(name: 'loss_making')
+  final int lossMaking;
+  @JsonKey(name: 'avg_food_cost_percent')
+  final String? avgFoodCostPercent;
 
   Map<String, Object?> toJson() => _$Summary2ToJson(this);
 }

@@ -8,14 +8,24 @@ part 'modifiers9.g.dart';
 
 @JsonSerializable()
 class Modifiers9 {
-  const Modifiers9({required this.modifierId, this.quantity});
+  const Modifiers9({
+    required this.id,
+    required this.name,
+    required this.groupName,
+    required this.quantity,
+    required this.priceDelta,
+  });
 
   factory Modifiers9.fromJson(Map<String, Object?> json) =>
       _$Modifiers9FromJson(json);
 
-  @JsonKey(name: 'modifier_id')
-  final int modifierId;
-  final int? quantity;
+  final int id;
+  final String name;
+  @JsonKey(name: 'group_name')
+  final String? groupName;
+  final int quantity;
+  @JsonKey(name: 'price_delta')
+  final String priceDelta;
 
   Map<String, Object?> toJson() => _$Modifiers9ToJson(this);
 }

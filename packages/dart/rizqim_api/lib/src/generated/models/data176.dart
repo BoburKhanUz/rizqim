@@ -4,40 +4,55 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'totals4.dart';
-import 'by_day.dart';
-import 'by_staff2.dart';
-import 'staff.dart';
+import 'by_status.dart';
+import 'overdue.dart';
+import 'rows3.dart';
 
 part 'data176.g.dart';
 
 @JsonSerializable()
 class Data176 {
   const Data176({
-    required this.branchId,
     required this.from,
     required this.to,
-    required this.totals,
-    required this.byDay,
-    required this.byStaff,
-    required this.undistributed,
-    required this.staff,
+    required this.branchId,
+    required this.events,
+    required this.cancelled,
+    required this.byStatus,
+    required this.guests,
+    required this.total,
+    required this.received,
+    required this.paid,
+    required this.outstanding,
+    required this.overdue,
+    required this.retained,
+    required this.refunded,
+    required this.transferPending,
+    required this.rows,
   });
 
   factory Data176.fromJson(Map<String, Object?> json) =>
       _$Data176FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
   final String from;
   final String to;
-  final Totals4 totals;
-  @JsonKey(name: 'by_day')
-  final List<ByDay> byDay;
-  @JsonKey(name: 'by_staff')
-  final List<ByStaff2> byStaff;
-  final String undistributed;
-  final List<Staff> staff;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  final int events;
+  final int cancelled;
+  @JsonKey(name: 'by_status')
+  final List<ByStatus> byStatus;
+  final int guests;
+  final String total;
+  final String received;
+  final String paid;
+  final String outstanding;
+  final Overdue overdue;
+  final String retained;
+  final String refunded;
+  @JsonKey(name: 'transfer_pending')
+  final String transferPending;
+  final List<Rows3> rows;
 
   Map<String, Object?> toJson() => _$Data176ToJson(this);
 }

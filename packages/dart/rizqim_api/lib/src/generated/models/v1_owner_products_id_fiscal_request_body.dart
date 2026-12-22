@@ -5,7 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'kind4.dart';
-import 'variants2.dart';
+import 'variants3.dart';
 
 part 'v1_owner_products_id_fiscal_request_body.g.dart';
 
@@ -30,7 +30,7 @@ class V1OwnerProductsIdFiscalRequestBody {
   final String? packageCode;
   @JsonKey(name: 'vat_rate')
   final num? vatRate;
-  final List<Variants2>? variants;
+  final List<Variants3>? variants;
 
   Map<String, Object?> toJson() =>
       _$V1OwnerProductsIdFiscalRequestBodyToJson(this);

@@ -7,11 +7,23 @@ part of 'data274.dart';
 // **************************************************************************
 
 Data274 _$Data274FromJson(Map<String, dynamic> json) => Data274(
-  warnings: (json['warnings'] as List<dynamic>)
-      .map((e) => Warnings22.fromJson(e as Map<String, dynamic>))
+  event: Event.fromJson(json['event'] as Map<String, dynamic>),
+  summary: Summary10.fromJson(json['summary'] as Map<String, dynamic>),
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows10.fromJson(e as Map<String, dynamic>))
       .toList(),
+  entries: (json['entries'] as List<dynamic>)
+      .map((e) => Entries4.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  cancellation: json['cancellation'] == null
+      ? null
+      : Cancellation.fromJson(json['cancellation'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data274ToJson(Data274 instance) => <String, dynamic>{
-  'warnings': instance.warnings,
+  'event': instance.event,
+  'summary': instance.summary,
+  'rows': instance.rows,
+  'entries': instance.entries,
+  'cancellation': instance.cancellation,
 };

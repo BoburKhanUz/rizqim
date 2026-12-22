@@ -11,9 +11,9 @@ const TABLE = {
     { role: 'cashier', label: 'Kassir', editable: true },
   ],
   permissions: [
-    { key: 'pos.reprint_bill', label: 'Schyotni qayta chiqarish', grantable: true },
-    { key: 'pos.refund', label: 'Smena ichida pulni qaytarish', grantable: true },
-    { key: 'finance.manage', label: "Pul yechish va to'ldirish", grantable: false },
+    { key: 'pos.reprint_bill', label: 'Schyotni qayta chiqarish', grantable: true, grantable_roles: ['manager', 'cashier'] },
+    { key: 'pos.refund', label: 'Smena ichida pulni qaytarish', grantable: true, grantable_roles: ['manager', 'cashier'] },
+    { key: 'finance.manage', label: "Pul yechish va to'ldirish", grantable: false, grantable_roles: [] },
   ],
   matrix: { owner: { 'pos.reprint_bill': true, 'pos.refund': true }, cashier: { 'pos.reprint_bill': true, 'pos.refund': true, 'finance.manage': false } },
   defaults: { owner: { 'pos.reprint_bill': true, 'pos.refund': true }, cashier: { 'pos.reprint_bill': true, 'pos.refund': false, 'finance.manage': false } },
@@ -24,7 +24,7 @@ describe('role permissions', () => {
     mockFetch({ 'GET /api/v1/owner/permissions': () => ok(TABLE) });
     const table = await fetchRolePermissions(testApi());
     expect(table.roles.map((role) => role.role)).toEqual(['owner', 'cashier']);
-    expect(table.permissions[2]).toEqual({ key: 'finance.manage', label: "Pul yechish va to'ldirish", grantable: false });
+    expect(table.permissions[2]).toEqual({ key: 'finance.manage', label: "Pul yechish va to'ldirish", grantable: false, grantable_roles: [] });
     expect(table.matrix.cashier!['pos.refund']).toBe(true);
     expect(table.defaults.cashier!['pos.refund']).toBe(false);
   });

@@ -7,31 +7,49 @@ part of 'data200.dart';
 // **************************************************************************
 
 Data200 _$Data200FromJson(Map<String, dynamic> json) => Data200(
-  period: Period6.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  collecting: json['collecting'] as bool,
-  computedAt: json['computed_at'] as String?,
-  summary: Summary4.fromJson(json['summary'] as Map<String, dynamic>),
-  anonymous: Anonymous.fromJson(json['anonymous'] as Map<String, dynamic>),
-  months: (json['months'] as List<dynamic>)
-      .map((e) => Months.fromJson(e as Map<String, dynamic>))
+  uuid: json['uuid'] as String,
+  method: json['method'] as String,
+  source: json['source'] as String?,
+  amount: json['amount'] as String,
+  originalAmount: json['original_amount'] as String,
+  mode: json['mode'] as String,
+  staff: json['staff'] == null
+      ? null
+      : Staff4.fromJson(json['staff'] as Map<String, dynamic>),
+  holders: (json['holders'] as List<dynamic>)
+      .map((e) => Holders2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  histogram: (json['histogram'] as List<dynamic>)
-      .map((e) => Histogram.fromJson(e as Map<String, dynamic>))
+  businessDate: json['business_date'] as String,
+  orderUuid: json['order_uuid'] as String?,
+  billUuid: json['bill_uuid'] as String?,
+  paymentUuid: json['payment_uuid'] as String?,
+  shiftUuid: json['shift_uuid'] as String?,
+  recordedBy: json['recorded_by'] == null
+      ? null
+      : RecordedBy2.fromJson(json['recorded_by'] as Map<String, dynamic>),
+  closed: json['closed'] as bool,
+  corrections: (json['corrections'] as List<dynamic>)
+      .map((e) => Corrections3.fromJson(e as Map<String, dynamic>))
       .toList(),
-  top: (json['top'] as List<dynamic>?)
-      ?.map((e) => Top.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  createdAt: json['created_at'] as String?,
 );
 
 Map<String, dynamic> _$Data200ToJson(Data200 instance) => <String, dynamic>{
-  'period': instance.period,
-  'branch_id': instance.branchId,
-  'collecting': instance.collecting,
-  'computed_at': instance.computedAt,
-  'summary': instance.summary,
-  'anonymous': instance.anonymous,
-  'months': instance.months,
-  'histogram': instance.histogram,
-  'top': instance.top,
+  'uuid': instance.uuid,
+  'method': instance.method,
+  'source': instance.source,
+  'amount': instance.amount,
+  'original_amount': instance.originalAmount,
+  'mode': instance.mode,
+  'staff': instance.staff,
+  'holders': instance.holders,
+  'business_date': instance.businessDate,
+  'order_uuid': instance.orderUuid,
+  'bill_uuid': instance.billUuid,
+  'payment_uuid': instance.paymentUuid,
+  'shift_uuid': instance.shiftUuid,
+  'recorded_by': instance.recordedBy,
+  'closed': instance.closed,
+  'corrections': instance.corrections,
+  'created_at': instance.createdAt,
 };

@@ -2,6 +2,10 @@
 
 namespace App\Http\Controllers\Api\V1\Management;
 
+use App\Domain\Pos\Costing\CostBooks;
+use App\Domain\Pos\Costing\Reports\ProfitBasis;
+use App\Domain\Pos\Costing\Reports\ProfitGroupBy;
+use App\Domain\Pos\Costing\Reports\ProfitReport;
 use App\Domain\Pos\Reports\AccountingExport;
 use App\Domain\Pos\Reports\HourlySales;
 use App\Enums\Permission;
@@ -20,6 +24,7 @@ use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Http\JsonResponse;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -321,7 +326,9 @@ class ReportController extends ManagementController
      * One .xlsx for the period (`from`, `to`: business days, at most 93): "Kunlar" (the day report per branch and
      * day), "Sotuv" (dishes with MXIK, with the totals block that ends in the bills' total), "Chiqimlar" (cash taken
      * out of the drawers), "Qozon hosili" and "Hisobdan chiqarish" (branches with batches) and "Ma'lumot" (store,
-     * period, limits). Recorded in the audit log. Rate limited (`report-csv`).
+     * period, limits). Recorded in the audit log. Rate limited (`report-csv`). The owner, and a manager with
+     * `costs.view` (or `costs.manage`), also gets "Tannarx", "Foyda" and "Food cost %" on "Sotuv" (the recorded cost of the sold
+     * lines, see GET /owner/reports/profit); for everyone else the workbook has no cost figure.
      */
     #[QueryParameter('from', description: 'Birinchi biznes kun (YYYY-MM-DD).', type: 'string')]
     #[QueryParameter('to', description: 'Oxirgi biznes kun (YYYY-MM-DD), ko\'pi bilan 93 kun.', type: 'string')]
@@ -335,7 +342,14 @@ class ReportController extends ManagementController
         $to = (string) $request->input('to');
 
         $export = app(AccountingExport::class);
-        $data = $export->build($store, $branch, $from, $to);
+        // Wave A1: the cost columns of "Sotuv" only for a requester who may see costs (the export itself is
+        // reports.view): the owner or a manager who holds a cost permission, never a floor role whatever it was
+        // granted; and only in a store that keeps recipes. Everyone else gets the workbook as it always was
+        $user = $request->user();
+        $withCosts = Permission::roleMaySeeCosts($user->role)
+            && ($this->permissions->has($user, Permission::COSTS_VIEW) || $this->permissions->has($user, Permission::COSTS_MANAGE))
+            && app(CostBooks::class)->storeHasRecipes((int) $store->id);
+        $data = $export->build($store, $branch, $from, $to, $withCosts);
 
         $path = tempnam(sys_get_temp_dir(), 'rizqim-accounting-');
         if ($path === false) {
@@ -382,6 +396,56 @@ class ReportController extends ManagementController
         $branch = $this->branchFilter($request, Permission::REPORTS_VIEW);
 
         return $this->success(app(\App\Domain\Pos\Reports\OwnerDailyReports::class)->cachedDay($store, $branch, $request->filled('date') ? (string) $request->input('date') : null));
+    }
+
+    /**
+     * Profit of a period (tannarx kartasi)
+     *
+     * What was sold in the business days `from`..`to` (at most 93), what it cost and what is left. The sales are the
+     * accountant workbook's (the lines on the paid bills of the period's shifts) plus the delivered online orders
+     * that did not pass the till. The owner's, or a manager's with `costs.view` (or `costs.manage`; `reports.view` is not
+     * asked): never a floor role, never from a staff PIN session.
+     *
+     * `basis=recorded` (default): what each line cost when it was sold. Only lines with a recorded cost count:
+     * `profit` = `costed_revenue` - `cost`, `food_cost_percent` = `cost` / `costed_revenue`, and `coverage_percent`
+     * = `costed_revenue` / `revenue`. The revenue of the other lines is `uncosted_revenue` (in `totals.uncosted`:
+     * `no_recipe` sold before the dish had a recipe, `price_missing` an ingredient without a price, `pending` not
+     * costed yet) and is never part of the profit. Always show the coverage beside the profit.
+     * `basis=current`: an estimate (`estimate` true) — the quantities sold x today's recipe and prices; modifiers
+     * are not counted, combos and daily sets are not covered.
+     *
+     * `group_by`: `dish` (default; a row per dish and variant as sold, with `quantity`), `category`, `day` (business
+     * day, `date`). A row's profit is before the bills' discount; `totals.discount` is subtracted once in
+     * `totals.profit_after_discount`. Channel commission is not subtracted (`limits`). Money is a string with two
+     * decimals, percents have one decimal and are null when their base is zero. `branch_id` narrows to a branch (a
+     * branch-bound manager always gets theirs).
+     */
+    #[QueryParameter('from', description: 'Birinchi biznes kun (YYYY-MM-DD).', type: 'string')]
+    #[QueryParameter('to', description: 'Oxirgi biznes kun (YYYY-MM-DD), ko\'pi bilan 93 kun.', type: 'string')]
+    #[QueryParameter('branch_id', description: 'Filial.', type: 'int', required: false)]
+    #[QueryParameter('group_by', description: 'dish | category | day (standart dish).', type: 'string', required: false)]
+    #[QueryParameter('basis', description: 'recorded | current (standart recorded; current — bugungi narxda, taxminiy).', type: 'string', required: false)]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . ProfitReport::SHAPE . '}')]
+    public function profit(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        // costs.manage implies reading; the branch is checked with the cost permission the caller holds, never with
+        // reports.view: the profit needs a cost permission alone, for a caller bound to a branch as for a store-wide one
+        $permission = $this->permissions->has($user, Permission::COSTS_VIEW) ? Permission::COSTS_VIEW : Permission::COSTS_MANAGE;
+        [$store] = $this->scope($request, app(SalesReportService::class), ProfitReport::MAX_DAYS, [
+            'group_by' => ['nullable', 'string', Rule::enum(ProfitGroupBy::class)],
+            'basis' => ['nullable', 'string', Rule::enum(ProfitBasis::class)],
+        ], $permission);
+        $branch = $this->branchFilter($request, $permission);
+
+        return $this->success(app(ProfitReport::class)->build(
+            $store,
+            $branch,
+            (string) $request->input('from'),
+            (string) $request->input('to'),
+            ProfitGroupBy::tryFrom((string) $request->input('group_by')) ?? ProfitGroupBy::DISH,
+            ProfitBasis::tryFrom((string) $request->input('basis')) ?? ProfitBasis::RECORDED,
+        ));
     }
 
     /**
@@ -470,11 +534,12 @@ class ReportController extends ManagementController
 
     /**
      * Validates the period (and the endpoint's own fields) and resolves the store, the branch and the two days.
+     * `$permission`: what the caller must hold on the branch (reports.view; a cost permission for the profit report).
      *
      * @param  array<string, string|list<string>>  $extra
      * @return array{0: Store, 1: int|null, 2: CarbonImmutable, 3: CarbonImmutable}
      */
-    private function scope(Request $request, SalesReportService $reports, int $maxDays, array $extra): array
+    private function scope(Request $request, SalesReportService $reports, int $maxDays, array $extra, Permission $permission = Permission::REPORTS_VIEW): array
     {
         $request->validate([
             'from' => ['bail', 'required', 'string', 'date_format:Y-m-d'],
@@ -516,7 +581,7 @@ class ReportController extends ManagementController
         ]);
 
         $store = $this->currentStore($request);
-        $branch = $this->branchFilter($request, Permission::REPORTS_VIEW);
+        $branch = $this->branchFilter($request, $permission);
         $range = $reports->range($store, (string) $request->input('from'), (string) $request->input('to'));
 
         return [$store, $branch?->id !== null ? (int) $branch->id : null, $range['from'], $range['to']];

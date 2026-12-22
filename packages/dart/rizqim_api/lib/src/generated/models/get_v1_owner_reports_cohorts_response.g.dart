@@ -11,7 +11,7 @@ GetV1OwnerReportsCohortsResponse _$GetV1OwnerReportsCohortsResponseFromJson(
 ) => GetV1OwnerReportsCohortsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data199.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data216.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerReportsCohortsResponseToJson(

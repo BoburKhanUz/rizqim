@@ -7,19 +7,63 @@ part of 'data116.dart';
 // **************************************************************************
 
 Data116 _$Data116FromJson(Map<String, dynamic> json) => Data116(
-  currentPage: (json['current_page'] as num).toInt(),
-  data: (json['data'] as List<dynamic>)
-      .map((e) => Data115.fromJson(e as Map<String, dynamic>))
+  uuid: json['uuid'] as String,
+  type: Type6.fromJson(json['type'] as String),
+  status: Status5.fromJson(json['status'] as String),
+  paymentForm: PaymentForm.fromJson(json['payment_form'] as String),
+  driver: json['driver'] as String,
+  provider: json['provider'] as String?,
+  nonFiscal: json['non_fiscal'] as bool,
+  taxRegime: json['tax_regime'] as String?,
+  total: json['total'] as String,
+  vatTotal: json['vat_total'] as String,
+  fiscalSign: json['fiscal_sign'] as String?,
+  receiptNumber: json['receipt_number'] as String?,
+  qrUrl: json['qr_url'] as String?,
+  terminalId: json['terminal_id'] as String?,
+  error: json['error'] as String?,
+  attempts: (json['attempts'] as num).toInt(),
+  nextAttemptAt: json['next_attempt_at'] as String?,
+  issuedAt: json['issued_at'] as String?,
+  createdAt: json['created_at'] as String,
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  deviceId: (json['device_id'] as num?)?.toInt(),
+  subjectType: json['subject_type'] as String?,
+  subjectId: (json['subject_id'] as num?)?.toInt(),
+  originalReceiptUuid: json['original_receipt_uuid'] as String?,
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines9.fromJson(e as Map<String, dynamic>))
       .toList(),
-  perPage: (json['per_page'] as num).toInt(),
-  total: (json['total'] as num).toInt(),
-  lastPage: (json['last_page'] as num).toInt(),
+  payments: (json['payments'] as List<dynamic>)
+      .map((e) => Payments.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data116ToJson(Data116 instance) => <String, dynamic>{
-  'current_page': instance.currentPage,
-  'data': instance.data,
-  'per_page': instance.perPage,
+  'uuid': instance.uuid,
+  'type': instance.type,
+  'status': instance.status,
+  'payment_form': instance.paymentForm,
+  'driver': instance.driver,
+  'provider': instance.provider,
+  'non_fiscal': instance.nonFiscal,
+  'tax_regime': instance.taxRegime,
   'total': instance.total,
-  'last_page': instance.lastPage,
+  'vat_total': instance.vatTotal,
+  'fiscal_sign': instance.fiscalSign,
+  'receipt_number': instance.receiptNumber,
+  'qr_url': instance.qrUrl,
+  'terminal_id': instance.terminalId,
+  'error': instance.error,
+  'attempts': instance.attempts,
+  'next_attempt_at': instance.nextAttemptAt,
+  'issued_at': instance.issuedAt,
+  'created_at': instance.createdAt,
+  'branch_id': instance.branchId,
+  'device_id': instance.deviceId,
+  'subject_type': instance.subjectType,
+  'subject_id': instance.subjectId,
+  'original_receipt_uuid': instance.originalReceiptUuid,
+  'lines': instance.lines,
+  'payments': instance.payments,
 };

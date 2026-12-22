@@ -7,10 +7,10 @@ part of 'ingredients3.dart';
 // **************************************************************************
 
 Ingredients3 _$Ingredients3FromJson(Map<String, dynamic> json) => Ingredients3(
+  key: json['key'] as String,
   name: json['name'] as String,
-  unit: Unit.fromJson(json['unit'] as String),
-  perKg: json['per_kg'] as num,
-  key: json['key'] as String?,
+  unit: json['unit'] as String,
+  perKg: json['per_kg'] as String,
 );
 
 Map<String, dynamic> _$Ingredients3ToJson(Ingredients3 instance) =>

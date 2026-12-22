@@ -4,85 +4,80 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'items72.dart';
-import 'pickup_status.dart';
-import 'assembly2.dart';
-import 'pickup31.dart';
+import 'staff28.dart';
+import 'device23.dart';
+import 'origin_device2.dart';
+import 'order14.dart';
+import 'resolved_by2.dart';
 
 part 'data397.g.dart';
 
 @JsonSerializable()
 class Data397 {
   const Data397({
-    required this.uuid,
-    required this.shortCode,
-    required this.status,
+    required this.opId,
+    required this.seq,
     required this.type,
-    required this.channel,
-    required this.branchId,
-    required this.hallRef,
-    required this.tableRef,
-    required this.tableLabel,
-    required this.guestsCount,
-    required this.notes,
-    required this.itemsTotal,
-    required this.itemsReady,
-    required this.items,
-    required this.createdAt,
-    required this.acceptedAt,
-    required this.preparingAt,
-    required this.readyAt,
-    required this.canceledAt,
-    required this.waitingSeconds,
-    required this.queueNumber,
-    required this.pickupStatus,
-    required this.assembly,
-    required this.pickup,
+    required this.typeLabel,
+    required this.status,
+    required this.reason,
+    required this.message,
+    required this.sigStatus,
+    required this.staffContinued,
+    required this.staff,
+    required this.device,
+    required this.originDevice,
+    required this.occurredAt,
+    required this.receivedAt,
+    required this.appliedAt,
+    required this.clockSkewSeconds,
+    required this.order,
+    required this.payload,
+    required this.refs,
+    required this.resolvedAt,
+    required this.resolvedBy,
+    required this.resolution,
+    required this.resolutionNote,
   });
 
   factory Data397.fromJson(Map<String, Object?> json) =>
       _$Data397FromJson(json);
 
-  final String uuid;
-  @JsonKey(name: 'short_code')
-  final String? shortCode;
-  final String status;
+  @JsonKey(name: 'op_id')
+  final String opId;
+  final int seq;
   final String type;
-  final String channel;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  @JsonKey(name: 'hall_ref')
-  final String? hallRef;
-  @JsonKey(name: 'table_ref')
-  final String? tableRef;
-  @JsonKey(name: 'table_label')
-  final String? tableLabel;
-  @JsonKey(name: 'guests_count')
-  final int? guestsCount;
-  final String? notes;
-  @JsonKey(name: 'items_total')
-  final int itemsTotal;
-  @JsonKey(name: 'items_ready')
-  final int itemsReady;
-  final List<Items72> items;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
-  @JsonKey(name: 'accepted_at')
-  final String? acceptedAt;
-  @JsonKey(name: 'preparing_at')
-  final String? preparingAt;
-  @JsonKey(name: 'ready_at')
-  final String? readyAt;
-  @JsonKey(name: 'canceled_at')
-  final String? canceledAt;
-  @JsonKey(name: 'waiting_seconds')
-  final int waitingSeconds;
-  @JsonKey(name: 'queue_number')
-  final int? queueNumber;
-  @JsonKey(name: 'pickup_status')
-  final PickupStatus? pickupStatus;
-  final Assembly2? assembly;
-  final Pickup31? pickup;
+  @JsonKey(name: 'type_label')
+  final String typeLabel;
+  final String status;
+  final String? reason;
+  final String? message;
+  @JsonKey(name: 'sig_status')
+  final String? sigStatus;
+  @JsonKey(name: 'staff_continued')
+  final bool staffContinued;
+  final Staff28? staff;
+  final Device23? device;
+  @JsonKey(name: 'origin_device')
+  final OriginDevice2? originDevice;
+  @JsonKey(name: 'occurred_at')
+  final String? occurredAt;
+  @JsonKey(name: 'received_at')
+  final String? receivedAt;
+  @JsonKey(name: 'applied_at')
+  final String? appliedAt;
+  @JsonKey(name: 'clock_skew_seconds')
+  final int? clockSkewSeconds;
+  final Order14? order;
+  final Map<String, dynamic> payload;
+  final Map<String, dynamic> refs;
+  @JsonKey(name: 'resolved_at')
+  final String? resolvedAt;
+  @JsonKey(name: 'resolved_by')
+  final ResolvedBy2? resolvedBy;
+  final String? resolution;
+  @JsonKey(name: 'resolution_note')
+  final String? resolutionNote;
 
   Map<String, Object?> toJson() => _$Data397ToJson(this);
 }

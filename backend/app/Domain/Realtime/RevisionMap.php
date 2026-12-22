@@ -206,6 +206,12 @@ final class RevisionMap
         'menu_batch_plans' => [[self::STORE]],
         'menu_batch_writeoffs' => [[self::STORE]],
         'menu_price_history' => [[self::NONE, 'append-only price log; the product/variant row it records is touched itself']],
+        // Wave A1 (tannarx kartasi): costing is read by the owner's costing pages only, live and not revision-gated; no
+        // till, KDS, waiter, display or customer body holds a cost figure (the A1 leak guard keeps it so)
+        'ingredient_prices' => [[self::NONE, 'append-only ingredient price journal: owner costing pages only, read live']],
+        'recipes' => [[self::NONE, 'recipe versions: owner costing pages only, read live; no POS or customer body']],
+        'recipe_lines' => [[self::NONE, 'lines of a recipe version: owner costing pages only, read live']],
+        'order_item_costs' => [[self::NONE, 'what a sold line cost, written by the reports queue after the sale; only the owner profit report reads it, live']],
         'channel_prices' => [[self::STORE]],
         'brands' => [[self::STORE]],
         'branch_brands' => [[self::STORE]],

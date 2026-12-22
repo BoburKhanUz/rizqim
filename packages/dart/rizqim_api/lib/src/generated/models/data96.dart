@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'kassa_status.dart';
+import 'user13.dart';
 
 part 'data96.g.dart';
 
@@ -12,28 +12,40 @@ part 'data96.g.dart';
 class Data96 {
   const Data96({
     required this.uuid,
+    required this.type,
     required this.name,
+    required this.platform,
+    required this.appVersion,
+    required this.storeId,
     required this.branchId,
-    required this.smartKassa,
-    required this.fiscalKassaId,
-    required this.kassaStatus,
+    required this.user,
+    required this.hasPushToken,
     required this.lastSeenAt,
+    required this.revokedAt,
+    required this.createdAt,
   });
 
   factory Data96.fromJson(Map<String, Object?> json) => _$Data96FromJson(json);
 
   final String uuid;
-  final String? name;
+  final String type;
+  final String name;
+  final String? platform;
+  @JsonKey(name: 'app_version')
+  final String? appVersion;
+  @JsonKey(name: 'store_id')
+  final int? storeId;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  @JsonKey(name: 'smart_kassa')
-  final bool smartKassa;
-  @JsonKey(name: 'fiscal_kassa_id')
-  final String? fiscalKassaId;
-  @JsonKey(name: 'kassa_status')
-  final KassaStatus? kassaStatus;
+  final User13? user;
+  @JsonKey(name: 'has_push_token')
+  final bool hasPushToken;
   @JsonKey(name: 'last_seen_at')
   final String? lastSeenAt;
+  @JsonKey(name: 'revoked_at')
+  final String? revokedAt;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Data96ToJson(this);
 }

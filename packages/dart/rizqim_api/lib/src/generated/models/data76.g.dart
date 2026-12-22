@@ -7,33 +7,23 @@ part of 'data76.dart';
 // **************************************************************************
 
 Data76 _$Data76FromJson(Map<String, dynamic> json) => Data76(
-  uuid: json['uuid'] as String,
-  type: json['type'] as String,
-  name: json['name'] as String,
-  platform: json['platform'] as String?,
-  appVersion: json['app_version'] as String?,
-  storeId: (json['store_id'] as num?)?.toInt(),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  user: json['user'] == null
-      ? null
-      : User11.fromJson(json['user'] as Map<String, dynamic>),
-  hasPushToken: json['has_push_token'] as bool,
-  lastSeenAt: json['last_seen_at'] as String?,
-  revokedAt: json['revoked_at'] as String?,
-  createdAt: json['created_at'] as String?,
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  modifiers: (json['modifiers'] as List<dynamic>)
+      .map((e) => Modifiers4.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  summary: Summary2.fromJson(json['summary'] as Map<String, dynamic>),
+  missingIngredients: (json['missing_ingredients'] as List<dynamic>)
+      .map((e) => MissingIngredients.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  generatedAt: json['generated_at'] as String,
 );
 
 Map<String, dynamic> _$Data76ToJson(Data76 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'type': instance.type,
-  'name': instance.name,
-  'platform': instance.platform,
-  'app_version': instance.appVersion,
-  'store_id': instance.storeId,
-  'branch_id': instance.branchId,
-  'user': instance.user,
-  'has_push_token': instance.hasPushToken,
-  'last_seen_at': instance.lastSeenAt,
-  'revoked_at': instance.revokedAt,
-  'created_at': instance.createdAt,
+  'rows': instance.rows,
+  'modifiers': instance.modifiers,
+  'summary': instance.summary,
+  'missing_ingredients': instance.missingIngredients,
+  'generated_at': instance.generatedAt,
 };

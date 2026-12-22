@@ -7,21 +7,27 @@ part of 'data105.dart';
 // **************************************************************************
 
 Data105 _$Data105FromJson(Map<String, dynamic> json) => Data105(
-  fiscal: Fiscal2.fromJson(json['fiscal'] as Map<String, dynamic>),
-  cardModes: (json['card_modes'] as List<dynamic>)
-      .map((e) => CardModes.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  checklistItems: (json['checklist_items'] as List<dynamic>)
-      .map((e) => ChecklistItems.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  branches: (json['branches'] as List<dynamic>)
-      .map((e) => Branches3.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  id: (json['id'] as num).toInt(),
+  type: json['type'] as String,
+  amount: json['amount'] as String,
+  balanceBefore: json['balance_before'] as String,
+  balanceAfter: json['balance_after'] as String,
+  order: json['order'] == null
+      ? null
+      : Order.fromJson(json['order'] as Map<String, dynamic>),
+  referenceId: json['reference_id'] as String?,
+  notes: json['notes'] as String?,
+  createdAt: json['created_at'] as String,
 );
 
 Map<String, dynamic> _$Data105ToJson(Data105 instance) => <String, dynamic>{
-  'fiscal': instance.fiscal,
-  'card_modes': instance.cardModes,
-  'checklist_items': instance.checklistItems,
-  'branches': instance.branches,
+  'id': instance.id,
+  'type': instance.type,
+  'amount': instance.amount,
+  'balance_before': instance.balanceBefore,
+  'balance_after': instance.balanceAfter,
+  'order': instance.order,
+  'reference_id': instance.referenceId,
+  'notes': instance.notes,
+  'created_at': instance.createdAt,
 };

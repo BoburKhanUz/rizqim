@@ -7,27 +7,23 @@ part of 'data151.dart';
 // **************************************************************************
 
 Data151 _$Data151FromJson(Map<String, dynamic> json) => Data151(
-  reservePercent: json['reserve_percent'] as String,
-  osh: Osh.fromJson(json['osh'] as Map<String, dynamic>),
-  portionWeights: (json['portion_weights'] as List<dynamic>)
-      .map((e) => PortionWeights.fromJson(e as Map<String, dynamic>))
+  id: (json['id'] as num).toInt(),
+  uuid: json['uuid'] as String,
+  productId: (json['product_id'] as num).toInt(),
+  productName: json['product_name'] as String,
+  prices: (json['prices'] as List<dynamic>).map((e) => e as String).toList(),
+  isActive: json['is_active'] as bool,
+  parts: (json['parts'] as List<dynamic>)
+      .map((e) => Parts4.fromJson(e as Map<String, dynamic>))
       .toList(),
-  mxik: Mxik2.fromJson(json['mxik'] as Map<String, dynamic>),
-  contractTemplate: json['contract_template'] as String,
-  contractTemplateIsDefault: json['contract_template_is_default'] as bool,
-  contractPlaceholders: (json['contract_placeholders'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  version: (json['version'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data151ToJson(Data151 instance) => <String, dynamic>{
-  'reserve_percent': instance.reservePercent,
-  'osh': instance.osh,
-  'portion_weights': instance.portionWeights,
-  'mxik': instance.mxik,
-  'contract_template': instance.contractTemplate,
-  'contract_template_is_default': instance.contractTemplateIsDefault,
-  'contract_placeholders': instance.contractPlaceholders,
-  'version': instance.version,
+  'id': instance.id,
+  'uuid': instance.uuid,
+  'product_id': instance.productId,
+  'product_name': instance.productName,
+  'prices': instance.prices,
+  'is_active': instance.isActive,
+  'parts': instance.parts,
 };

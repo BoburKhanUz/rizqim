@@ -7,23 +7,23 @@ part of 'data107.dart';
 // **************************************************************************
 
 Data107 _$Data107FromJson(Map<String, dynamic> json) => Data107(
-  uuid: json['uuid'] as String,
-  name: json['name'] as String?,
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  hasApiKey: json['has_api_key'] as bool,
-  apiKeyLast4: json['api_key_last4'] as String?,
-  apiKeySetAt: json['api_key_set_at'] as String?,
-  ready: json['ready'] as bool,
-  message: json['message'] as String?,
+  store: Store2.fromJson(json['store'] as Map<String, dynamic>),
+  period: Period2.fromJson(json['period'] as Map<String, dynamic>),
+  accounts: Accounts.fromJson(json['accounts'] as Map<String, dynamic>),
+  summary: (json['summary'] as List<dynamic>)
+      .map((e) => Summary4.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  net: Net.fromJson(json['net'] as Map<String, dynamic>),
+  info: Info.fromJson(json['info'] as Map<String, dynamic>),
+  checks: Checks2.fromJson(json['checks'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data107ToJson(Data107 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'name': instance.name,
-  'branch_id': instance.branchId,
-  'has_api_key': instance.hasApiKey,
-  'api_key_last4': instance.apiKeyLast4,
-  'api_key_set_at': instance.apiKeySetAt,
-  'ready': instance.ready,
-  'message': instance.message,
+  'store': instance.store,
+  'period': instance.period,
+  'accounts': instance.accounts,
+  'summary': instance.summary,
+  'net': instance.net,
+  'info': instance.info,
+  'checks': instance.checks,
 };

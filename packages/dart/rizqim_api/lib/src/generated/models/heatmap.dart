@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'rows4.dart';
+import 'rows7.dart';
 
 part 'heatmap.g.dart';
 
@@ -25,7 +25,7 @@ class Heatmap {
   final String basis;
   final int max;
   final int total;
-  final List<Rows4> rows;
+  final List<Rows7> rows;
 
   Map<String, Object?> toJson() => _$HeatmapToJson(this);
 }

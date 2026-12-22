@@ -7,6 +7,7 @@ import { SegmentedControl } from '../components/staff/SegmentedControl';
 import { Award, Bike, ChefHat, FileSpreadsheet, TrendingUp } from 'lucide-react';
 import { useOwnerAnalytics } from '../hooks/useOwnerAnalytics';
 import OwnerInsight from '../components/staff/OwnerInsight';
+import OwnerProfitCard from '../components/staff/OwnerProfitCard';
 
 type AnalyticsTimeframe = 'today' | 'weekly' | 'monthly' | 'yearly';
 
@@ -125,6 +126,9 @@ export default function AdminAnalytics() {
 
       {/* Weekdays, the change against the previous period and the cancellation reasons: asked only when opened */}
       <OwnerInsight period={data ? { from: data.period.from, to: data.period.to } : null} />
+
+      {/* A1: dish margins at today's prices, only with costs.view or costs.manage */}
+      <OwnerProfitCard />
 
       <RankList
         icon={TrendingUp}

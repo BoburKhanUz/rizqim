@@ -12,7 +12,7 @@ Debt _$DebtFromJson(Map<String, dynamic> json) => Debt(
   movement: json['movement'] as String,
   rowsCount: (json['rows_count'] as num).toInt(),
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines2.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines8.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

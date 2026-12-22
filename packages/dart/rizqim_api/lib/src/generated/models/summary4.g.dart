@@ -7,27 +7,15 @@ part of 'summary4.dart';
 // **************************************************************************
 
 Summary4 _$Summary4FromJson(Map<String, dynamic> json) => Summary4(
-  active: (json['active'] as num).toInt(),
-  newValue: (json['new'] as num?)?.toInt(),
-  returning: (json['returning'] as num?)?.toInt(),
-  repeatRate: json['repeat_rate'] as String?,
-  deliveredOrders: (json['delivered_orders'] as num).toInt(),
-  frequency: json['frequency'] as String?,
-  revenue: json['revenue'] as String,
-  newRevenue: json['new_revenue'] as String?,
-  returningRevenue: json['returning_revenue'] as String?,
-  partiallyRefunded: json['partially_refunded'] as String,
+  key: StatementSummaryRow.fromJson(json['key'] as String),
+  label: json['label'] as String,
+  amount: json['amount'] as String,
+  netEffect: json['net_effect'] as String,
 );
 
 Map<String, dynamic> _$Summary4ToJson(Summary4 instance) => <String, dynamic>{
-  'active': instance.active,
-  'new': instance.newValue,
-  'returning': instance.returning,
-  'repeat_rate': instance.repeatRate,
-  'delivered_orders': instance.deliveredOrders,
-  'frequency': instance.frequency,
-  'revenue': instance.revenue,
-  'new_revenue': instance.newRevenue,
-  'returning_revenue': instance.returningRevenue,
-  'partially_refunded': instance.partiallyRefunded,
+  'key': instance.key,
+  'label': instance.label,
+  'amount': instance.amount,
+  'net_effect': instance.netEffect,
 };

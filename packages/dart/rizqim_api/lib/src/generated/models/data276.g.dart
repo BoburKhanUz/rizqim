@@ -7,11 +7,19 @@ part of 'data276.dart';
 // **************************************************************************
 
 Data276 _$Data276FromJson(Map<String, dynamic> json) => Data276(
-  requestId: json['request_id'] as String,
-  claimed: json['claimed'] as bool,
+  contractNo: json['contract_no'] as String?,
+  text: json['text'] as String,
+  lines: (json['lines'] as List<dynamic>).map((e) => e as String).toList(),
+  fields: Map<String, String>.from(json['fields'] as Map),
+  warnings: (json['warnings'] as List<dynamic>)
+      .map((e) => Warnings14.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data276ToJson(Data276 instance) => <String, dynamic>{
-  'request_id': instance.requestId,
-  'claimed': instance.claimed,
+  'contract_no': instance.contractNo,
+  'text': instance.text,
+  'lines': instance.lines,
+  'fields': instance.fields,
+  'warnings': instance.warnings,
 };

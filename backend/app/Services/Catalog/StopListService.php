@@ -37,7 +37,7 @@ class StopListService
             StopListSubject::PRODUCT => Product::where('store_id', $storeId)->find($id),
             StopListSubject::VARIANT => ProductVariant::whereHas('product', fn ($query) => $query->where('store_id', $storeId))->find($id),
             StopListSubject::MODIFIER => Modifier::whereHas('group', fn ($query) => $query->where('store_id', $storeId))->find($id),
-            StopListSubject::INGREDIENT => \App\Models\Ingredient::where('store_id', $storeId)->find($id), // P6-55
+            StopListSubject::INGREDIENT => \App\Models\Ingredient::where('store_id', $storeId)->active()->find($id), // P6-55 (A1: not an archived one)
         };
 
         if (!$subject) {

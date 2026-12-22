@@ -7,23 +7,51 @@ part of 'data251.dart';
 // **************************************************************************
 
 Data251 _$Data251FromJson(Map<String, dynamic> json) => Data251(
-  persons: (json['persons'] as num).toInt(),
-  personsPerKg: json['persons_per_kg'] as String,
-  oshKg: json['osh_kg'] as String,
-  ingredients: (json['ingredients'] as List<dynamic>)
-      .map((e) => Ingredients4.fromJson(e as Map<String, dynamic>))
+  uuid: json['uuid'] as String,
+  branchId: (json['branch_id'] as num).toInt(),
+  period: json['period'] as String,
+  periodLabel: json['period_label'] as String,
+  periodFrom: json['period_from'] as String,
+  periodTo: json['period_to'] as String,
+  status: json['status'] as String,
+  statusLabel: json['status_label'] as String,
+  grossTotal: json['gross_total'] as String,
+  payableTotal: json['payable_total'] as String,
+  paidTotal: json['paid_total'] as String,
+  linesCount: (json['lines_count'] as num).toInt(),
+  warnings: (json['warnings'] as List<dynamic>)
+      .map((e) => Warnings7.fromJson(e as Map<String, dynamic>))
       .toList(),
-  kazans: (json['kazans'] as List<dynamic>)
-      .map((e) => Kazans.fromJson(e as Map<String, dynamic>))
+  computedAt: json['computed_at'] as String?,
+  closedAt: json['closed_at'] as String?,
+  version: (json['version'] as num).toInt(),
+  createdAt: json['created_at'] as String?,
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines20.fromJson(e as Map<String, dynamic>))
       .toList(),
-  kazanCapacityKg: json['kazan_capacity_kg'] as String,
+  openShifts: (json['open_shifts'] as List<dynamic>)
+      .map((e) => OpenShifts5.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data251ToJson(Data251 instance) => <String, dynamic>{
-  'persons': instance.persons,
-  'persons_per_kg': instance.personsPerKg,
-  'osh_kg': instance.oshKg,
-  'ingredients': instance.ingredients,
-  'kazans': instance.kazans,
-  'kazan_capacity_kg': instance.kazanCapacityKg,
+  'uuid': instance.uuid,
+  'branch_id': instance.branchId,
+  'period': instance.period,
+  'period_label': instance.periodLabel,
+  'period_from': instance.periodFrom,
+  'period_to': instance.periodTo,
+  'status': instance.status,
+  'status_label': instance.statusLabel,
+  'gross_total': instance.grossTotal,
+  'payable_total': instance.payableTotal,
+  'paid_total': instance.paidTotal,
+  'lines_count': instance.linesCount,
+  'warnings': instance.warnings,
+  'computed_at': instance.computedAt,
+  'closed_at': instance.closedAt,
+  'version': instance.version,
+  'created_at': instance.createdAt,
+  'lines': instance.lines,
+  'open_shifts': instance.openShifts,
 };

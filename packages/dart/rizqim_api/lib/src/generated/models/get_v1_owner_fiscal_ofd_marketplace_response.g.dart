@@ -11,7 +11,7 @@ _$GetV1OwnerFiscalOfdMarketplaceResponseFromJson(Map<String, dynamic> json) =>
     GetV1OwnerFiscalOfdMarketplaceResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data97.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data114.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$GetV1OwnerFiscalOfdMarketplaceResponseToJson(

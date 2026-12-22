@@ -101,6 +101,31 @@ describe('Kunlik', () => {
     expect(callsTo(calls, 'owner/reports/daily-settings')).toHaveLength(0);
   });
 
+  it('offers the profit message only with a costs permission: off by default, owners private chats only', async () => {
+    const { calls } = mockFetch(
+      routes({ 'PUT /api/v1/owner/reports/daily-settings': () => json(ok({ ...dailySettings, include_profit: true })) }, [...OWNER_PERMISSIONS, 'reports.view', 'settings.manage', 'costs.view']),
+    );
+    renderPage(<ReportsView />);
+    await openTab('Kunlik');
+    const card = within(await screen.findByRole('region', { name: 'Kunlik hisobot Telegramga' }));
+    const toggle = card.getByRole('switch', { name: 'Foyda xabarini ham yuborish' });
+    expect(toggle).not.toBeChecked();
+    expect(card.getByText(/Faqat egalarning shaxsiy chatiga yuboriladi/)).toBeInTheDocument();
+
+    await userEvent.click(toggle);
+    await userEvent.click(card.getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() => expect(callsTo(calls, 'owner/reports/daily-settings', 'PUT')).toHaveLength(1));
+    expect(await callsTo(calls, 'owner/reports/daily-settings', 'PUT')[0]!.json()).toMatchObject({ enabled: true, include_profit: true });
+  });
+
+  it('does not show the profit switch without a costs permission', async () => {
+    mockFetch(routes({}, ['reports.view', 'settings.manage']));
+    renderPage(<ReportsView />);
+    await openTab('Kunlik');
+    const card = within(await screen.findByRole('region', { name: 'Kunlik hisobot Telegramga' }));
+    expect(card.queryByRole('switch', { name: 'Foyda xabarini ham yuborish' })).not.toBeInTheDocument();
+  });
+
   it('shows the settings to the owner and saves them with the right body', async () => {
     const { calls } = mockFetch(
       routes({

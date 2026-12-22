@@ -27,6 +27,10 @@ class TenantRlsMigrationTest extends TestCase
         'store_customer_stats', 'store_cohort_stats', 'analytics_funnel_daily', 'analytics_product_daily',
         // Wave F (2026_12_26_100000)
         'ofd_marketplace_receipts',
+        // Wave A1 (2026_12_29_100300)
+        'order_item_costs',
+        // Wave A1, security review S3 (2026_12_29_100400 puts the policy on the table 2026_12_29_100110 created)
+        'ingredient_prices',
     ];
 
     private function state(): array

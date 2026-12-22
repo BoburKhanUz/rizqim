@@ -6,18 +6,9 @@ part of 'data380.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data380 _$Data380FromJson(Map<String, dynamic> json) => Data380(
-  serverTime: json['server_time'] as String,
-  device: Device24.fromJson(json['device'] as Map<String, dynamic>),
-  errors: (json['errors'] as List<dynamic>)
-      .map((e) => Errors2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  errorsCount: (json['errors_count'] as num).toInt(),
-);
+Data380 _$Data380FromJson(Map<String, dynamic> json) =>
+    Data380(qr: Qr4.fromJson(json['qr'] as Map<String, dynamic>));
 
 Map<String, dynamic> _$Data380ToJson(Data380 instance) => <String, dynamic>{
-  'server_time': instance.serverTime,
-  'device': instance.device,
-  'errors': instance.errors,
-  'errors_count': instance.errorsCount,
+  'qr': instance.qr,
 };

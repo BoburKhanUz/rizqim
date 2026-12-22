@@ -7,43 +7,55 @@ part of 'data228.dart';
 // **************************************************************************
 
 Data228 _$Data228FromJson(Map<String, dynamic> json) => Data228(
-  uuid: json['uuid'] as String,
-  branchId: (json['branch_id'] as num).toInt(),
-  period: json['period'] as String,
-  periodLabel: json['period_label'] as String,
-  periodFrom: json['period_from'] as String,
-  periodTo: json['period_to'] as String,
-  status: json['status'] as String,
-  statusLabel: json['status_label'] as String,
-  grossTotal: json['gross_total'] as String,
-  payableTotal: json['payable_total'] as String,
-  paidTotal: json['paid_total'] as String,
-  linesCount: (json['lines_count'] as num).toInt(),
-  warnings: (json['warnings'] as List<dynamic>)
-      .map((e) => Warnings2.fromJson(e as Map<String, dynamic>))
+  period: Period12.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  summary: Summary8.fromJson(json['summary'] as Map<String, dynamic>),
+  byStatus: Map<String, int>.from(json['by_status'] as Map),
+  series: (json['series'] as List<dynamic>)
+      .map((e) => Series3.fromJson(e as Map<String, dynamic>))
       .toList(),
-  computedAt: json['computed_at'] as String?,
-  closedAt: json['closed_at'] as String?,
-  version: (json['version'] as num).toInt(),
-  createdAt: json['created_at'] as String?,
+  byChannel: (json['by_channel'] as List<dynamic>)
+      .map((e) => ByChannel2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  byBranch: (json['by_branch'] as List<dynamic>)
+      .map((e) => ByBranch.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  byPaymentMethod: (json['by_payment_method'] as List<dynamic>)
+      .map((e) => ByPaymentMethod2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  byOrderType: (json['by_order_type'] as List<dynamic>)
+      .map((e) => ByOrderType2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  weekdays: (json['weekdays'] as List<dynamic>?)
+      ?.map((e) => Weekdays.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  heatmap: json['heatmap'] == null
+      ? null
+      : Heatmap.fromJson(json['heatmap'] as Map<String, dynamic>),
+  hours: json['hours'] == null
+      ? null
+      : Hours3.fromJson(json['hours'] as Map<String, dynamic>),
+  compare: json['compare'] as String?,
+  previous: json['previous'] as Map<String, dynamic>?,
+  delta: json['delta'] == null
+      ? null
+      : Delta3.fromJson(json['delta'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data228ToJson(Data228 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'branch_id': instance.branchId,
   'period': instance.period,
-  'period_label': instance.periodLabel,
-  'period_from': instance.periodFrom,
-  'period_to': instance.periodTo,
-  'status': instance.status,
-  'status_label': instance.statusLabel,
-  'gross_total': instance.grossTotal,
-  'payable_total': instance.payableTotal,
-  'paid_total': instance.paidTotal,
-  'lines_count': instance.linesCount,
-  'warnings': instance.warnings,
-  'computed_at': instance.computedAt,
-  'closed_at': instance.closedAt,
-  'version': instance.version,
-  'created_at': instance.createdAt,
+  'branch_id': instance.branchId,
+  'summary': instance.summary,
+  'by_status': instance.byStatus,
+  'series': instance.series,
+  'by_channel': instance.byChannel,
+  'by_branch': instance.byBranch,
+  'by_payment_method': instance.byPaymentMethod,
+  'by_order_type': instance.byOrderType,
+  'weekdays': instance.weekdays,
+  'heatmap': instance.heatmap,
+  'hours': instance.hours,
+  'compare': instance.compare,
+  'previous': instance.previous,
+  'delta': instance.delta,
 };

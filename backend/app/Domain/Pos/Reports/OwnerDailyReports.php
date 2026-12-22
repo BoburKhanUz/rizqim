@@ -2,6 +2,8 @@
 
 namespace App\Domain\Pos\Reports;
 
+use App\Domain\Pos\Costing\Reports\DailyProfitNote;
+use App\Enums\Permission;
 use App\Enums\StoreStatus;
 use App\Enums\SubscriptionStatus;
 use App\Enums\UserRole;
@@ -14,6 +16,7 @@ use App\Models\StoreSubscription;
 use App\Models\User;
 use App\Domain\Pos\Setup\PosSettings;
 use App\Services\Audit\AuditLogger;
+use App\Services\Auth\PermissionService;
 use App\Services\Finance\Billing\Entitlements;
 use App\Support\StoreTimezone;
 use Carbon\CarbonImmutable;
@@ -48,7 +51,7 @@ final class OwnerDailyReports
     public const RECIPIENTS = [OwnerReportSetting::RECIPIENTS_OWNERS, OwnerReportSetting::RECIPIENTS_STORE_CHAT];
 
     /** GET/PUT /owner/reports/daily-settings */
-    public const SETTINGS = 'array{enabled: bool, send_time: string, recipients: string, branch_ids: list<int>|null, per_branch: bool, timezone: string, next_due_at: string|null, send_times: list<string>, store_chat_linked: bool, owners_with_telegram: int, paused: string|null, last_error: string|null, last_run: array{business_date: string, status: string, due_at: string|null, sent_at: string|null, error: string|null}|null}';
+    public const SETTINGS = 'array{enabled: bool, send_time: string, recipients: string, branch_ids: list<int>|null, per_branch: bool, include_profit: bool, timezone: string, next_due_at: string|null, send_times: list<string>, store_chat_linked: bool, owners_with_telegram: int, paused: string|null, last_error: string|null, last_run: array{business_date: string, status: string, due_at: string|null, sent_at: string|null, error: string|null}|null}';
 
     public function __construct(
         private readonly DayReport $days,
@@ -106,6 +109,7 @@ final class OwnerDailyReports
             'recipients' => self::defaultRecipients(),
             'branch_ids' => null,
             'per_branch' => false,
+            'include_profit' => false,
         ]);
     }
 
@@ -122,6 +126,8 @@ final class OwnerDailyReports
             'recipients' => (string) $setting->recipients,
             'branch_ids' => $setting->branch_ids !== null ? array_map('intval', $setting->branch_ids) : null,
             'per_branch' => (bool) $setting->per_branch,
+            // A1: the profit message, to the owners' private chats only (never the store's group); off by default
+            'include_profit' => (bool) $setting->include_profit,
             'timezone' => StoreTimezone::of($store),
             'next_due_at' => $setting->enabled ? ($setting->next_due_at ?? self::nextDueAt((string) $setting->send_time, StoreTimezone::of($store), now()))->toIso8601String() : null,
             'send_times' => self::sendTimes(),
@@ -144,7 +150,7 @@ final class OwnerDailyReports
     /**
      * Saves the owner's settings; every change is audited (reports.daily_settings.updated, before and after).
      *
-     * @param  array{enabled: bool, send_time: string, recipients: string, branch_ids?: list<int>|null, per_branch?: bool}  $data  validated
+     * @param  array{enabled: bool, send_time: string, recipients: string, branch_ids?: list<int>|null, per_branch?: bool, include_profit?: bool|null}  $data  validated; include_profit absent or null: kept as it is
      */
     public function update(Store $store, array $data, User $actor): OwnerReportSetting
     {
@@ -156,6 +162,7 @@ final class OwnerDailyReports
                 'recipients' => (string) $row->recipients,
                 'branch_ids' => $row->branch_ids,
                 'per_branch' => (bool) $row->per_branch,
+                'include_profit' => (bool) $row->include_profit,
             ];
             $before = $fields($setting);
 
@@ -172,6 +179,7 @@ final class OwnerDailyReports
                 'recipients' => $data['recipients'],
                 'branch_ids' => $branchIds === [] ? null : $branchIds,
                 'per_branch' => (bool) ($data['per_branch'] ?? false),
+                'include_profit' => (bool) ($data['include_profit'] ?? $setting->include_profit),
                 'updated_by' => (int) $actor->id,
             ]);
             // A new time (or a report switched on again) starts from its next occurrence: no day is sent a second
@@ -482,6 +490,54 @@ final class OwnerDailyReports
         }
 
         return $this->ownerChats($store);
+    }
+
+    /**
+     * Wave A1 (owner's decision 3): the chats the profit message goes to — the private chats of the store's owners
+     * who may see costs (costs.view or costs.manage; an owner holds both). Never the store's group, whatever
+     * `recipients` says, and nobody else of the staff: a group's id (negative) and the linked group are left out even
+     * if a user row carried one.
+     *
+     * @return list<string>
+     */
+    public function profitChats(Store $store): array
+    {
+        $permissions = app(PermissionService::class);
+        $group = filled($store->telegram_admin_chat_id) ? (string) $store->telegram_admin_chat_id : null;
+
+        return array_values(User::where('store_id', $store->id)->where('role', UserRole::OWNER->value)->orderBy('id')->get()
+            ->filter(fn (User $owner) => $owner->hasTelegram() && !$owner->isBlocked()
+                && ($permissions->has($owner, Permission::COSTS_VIEW) || $permissions->has($owner, Permission::COSTS_MANAGE)))
+            ->map(fn (User $owner) => (string) $owner->telegram_id)
+            ->filter(fn (string $chat) => $chat !== $group && preg_match('/^[1-9][0-9]*$/', $chat) === 1)
+            ->unique()->all());
+    }
+
+    /**
+     * Wave A1: the profit message of $businessDate (DailyProfitNote), or null — the setting is off (the default), the
+     * store has no recipes, the day has no sales, or it could not be built (logged: the report itself is never held
+     * up by it). The lines sold since the sweeper's last run are costed first. For the branches the report is about.
+     */
+    public function profitNote(Store $store, OwnerReportSetting $setting, string $businessDate): ?string
+    {
+        if (!$setting->include_profit) {
+            return null;
+        }
+
+        try {
+            $note = app(DailyProfitNote::class);
+            $note->sweep($store);
+
+            return $this->reading(function () use ($note, $store, $setting, $businessDate) {
+                [$branches, $wholeStore] = $this->branches($store, $setting);
+
+                return $note->text($store, $branches, $wholeStore, $businessDate);
+            });
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Daily profit note could not be built', ['store_id' => (int) $store->id, 'date' => $businessDate, 'error' => mb_substr($e->getMessage(), 0, 300)]);
+
+            return null;
+        }
     }
 
     /**

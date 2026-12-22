@@ -4,85 +4,64 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'store3.dart';
-import 'sales.dart';
-import 'by_tender2.dart';
-import 'by_waiter.dart';
-import 'discounts.dart';
-import 'voids.dart';
-import 'refunds2.dart';
-import 'cash.dart';
-import 'batch_writeoffs.dart';
-import 'shifts4.dart';
-import 'branches5.dart';
-import 'online.dart';
-import 'unassigned_payments.dart';
-import 'top_products2.dart';
-import 'compare.dart';
+import 'branch11.dart';
+import 'sale3.dart';
+import 'buyer3.dart';
+import 'fiscal6.dart';
+import 'blocked4.dart';
+import 'print3.dart';
 
 part 'data204.g.dart';
 
 @JsonSerializable()
 class Data204 {
   const Data204({
-    required this.businessDate,
-    required this.timezone,
-    required this.generatedAt,
-    required this.basis,
-    required this.finalValue,
-    required this.store,
-    required this.sales,
-    required this.byTender,
-    required this.byWaiter,
-    required this.discounts,
-    required this.voids,
-    required this.refunds,
-    required this.cash,
-    required this.batchWriteoffs,
-    required this.shifts,
-    required this.branches,
-    required this.online,
-    required this.grandTotal,
-    required this.unassignedPayments,
-    required this.topProducts,
-    required this.compare,
+    required this.uuid,
+    required this.code,
+    required this.kind,
+    required this.faceValue,
+    required this.balance,
+    required this.currency,
+    required this.validFrom,
+    required this.validUntil,
+    required this.status,
+    required this.statusLabel,
+    required this.branch,
+    required this.sale,
+    required this.buyer,
+    required this.note,
+    required this.fiscal,
+    required this.blocked,
+    required this.print,
+    required this.createdAt,
   });
 
   factory Data204.fromJson(Map<String, Object?> json) =>
       _$Data204FromJson(json);
 
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  final String timezone;
-  @JsonKey(name: 'generated_at')
-  final String generatedAt;
-  final String basis;
-
-  /// The name has been replaced because it contains a keyword. Original name: `final`.
-  @JsonKey(name: 'final')
-  final bool finalValue;
-  final Store3 store;
-  final Sales sales;
-  @JsonKey(name: 'by_tender')
-  final List<ByTender2> byTender;
-  @JsonKey(name: 'by_waiter')
-  final List<ByWaiter> byWaiter;
-  final Discounts discounts;
-  final Voids voids;
-  final Refunds2 refunds;
-  final Cash cash;
-  @JsonKey(name: 'batch_writeoffs')
-  final BatchWriteoffs batchWriteoffs;
-  final List<Shifts4> shifts;
-  final List<Branches5> branches;
-  final Online online;
-  @JsonKey(name: 'grand_total')
-  final String grandTotal;
-  @JsonKey(name: 'unassigned_payments')
-  final UnassignedPayments unassignedPayments;
-  @JsonKey(name: 'top_products')
-  final List<TopProducts2> topProducts;
-  final Compare compare;
+  final String uuid;
+  final String code;
+  final String kind;
+  @JsonKey(name: 'face_value')
+  final String faceValue;
+  final String balance;
+  final String currency;
+  @JsonKey(name: 'valid_from')
+  final String validFrom;
+  @JsonKey(name: 'valid_until')
+  final String? validUntil;
+  final String status;
+  @JsonKey(name: 'status_label')
+  final String statusLabel;
+  final Branch11? branch;
+  final Sale3 sale;
+  final Buyer3 buyer;
+  final String? note;
+  final Fiscal6 fiscal;
+  final Blocked4? blocked;
+  final Print3? print;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Data204ToJson(this);
 }

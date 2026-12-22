@@ -12,7 +12,7 @@ Wallet _$WalletFromJson(Map<String, dynamic> json) => Wallet(
   movement: json['movement'] as String,
   rowsCount: (json['rows_count'] as num).toInt(),
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines7.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

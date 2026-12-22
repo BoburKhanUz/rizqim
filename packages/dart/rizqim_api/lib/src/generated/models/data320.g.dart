@@ -7,13 +7,11 @@ part of 'data320.dart';
 // **************************************************************************
 
 Data320 _$Data320FromJson(Map<String, dynamic> json) => Data320(
-  account: Account5.fromJson(json['account'] as Map<String, dynamic>),
-  entry: Entry4.fromJson(json['entry'] as Map<String, dynamic>),
-  fiscal: Fiscal32.fromJson(json['fiscal'] as Map<String, dynamic>),
+  accepted: (json['accepted'] as num).toInt(),
+  dropped: (json['dropped'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data320ToJson(Data320 instance) => <String, dynamic>{
-  'account': instance.account,
-  'entry': instance.entry,
-  'fiscal': instance.fiscal,
+  'accepted': instance.accepted,
+  'dropped': instance.dropped,
 };

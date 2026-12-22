@@ -12,6 +12,7 @@ class Permissions {
     required this.key,
     required this.label,
     required this.grantable,
+    required this.grantableRoles,
   });
 
   factory Permissions.fromJson(Map<String, Object?> json) =>
@@ -20,6 +21,8 @@ class Permissions {
   final String key;
   final String label;
   final bool grantable;
+  @JsonKey(name: 'grantable_roles')
+  final List<String> grantableRoles;
 
   Map<String, Object?> toJson() => _$PermissionsToJson(this);
 }

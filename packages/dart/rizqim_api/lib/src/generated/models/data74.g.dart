@@ -7,39 +7,13 @@ part of 'data74.dart';
 // **************************************************************************
 
 Data74 _$Data74FromJson(Map<String, dynamic> json) => Data74(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  branch: json['branch'] == null
-      ? null
-      : Branch5.fromJson(json['branch'] as Map<String, dynamic>),
-  polygon: Polygon3.fromJson(json['polygon'] as Map<String, dynamic>),
-  bbox: Bbox3.fromJson(json['bbox'] as Map<String, dynamic>),
-  areaKm2: json['area_km2'] as String,
-  deliveryPrice: json['delivery_price'] as String,
-  minOrderAmount: json['min_order_amount'] as String,
-  freeDeliveryFrom: json['free_delivery_from'] as String?,
-  etaMinutes: (json['eta_minutes'] as num?)?.toInt(),
-  priority: (json['priority'] as num).toInt(),
-  active: json['active'] as bool,
-  createdAt: json['created_at'] as String?,
-  updatedAt: json['updated_at'] as String?,
+  ingredient: Ingredient2.fromJson(json['ingredient'] as Map<String, dynamic>),
+  prices: (json['prices'] as List<dynamic>)
+      .map((e) => Prices2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data74ToJson(Data74 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'branch_id': instance.branchId,
-  'branch': instance.branch,
-  'polygon': instance.polygon,
-  'bbox': instance.bbox,
-  'area_km2': instance.areaKm2,
-  'delivery_price': instance.deliveryPrice,
-  'min_order_amount': instance.minOrderAmount,
-  'free_delivery_from': instance.freeDeliveryFrom,
-  'eta_minutes': instance.etaMinutes,
-  'priority': instance.priority,
-  'active': instance.active,
-  'created_at': instance.createdAt,
-  'updated_at': instance.updatedAt,
+  'ingredient': instance.ingredient,
+  'prices': instance.prices,
 };

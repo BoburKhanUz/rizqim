@@ -7,21 +7,33 @@ part of 'data206.dart';
 // **************************************************************************
 
 Data206 _$Data206FromJson(Map<String, dynamic> json) => Data206(
-  period: Period8.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  hours: (json['hours'] as List<dynamic>)
-      .map((e) => Hours.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  peak: json['peak'] == null
-      ? null
-      : Peak.fromJson(json['peak'] as Map<String, dynamic>),
-  totals: Totals6.fromJson(json['totals'] as Map<String, dynamic>),
+  id: (json['id'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  name: json['name'] as String,
+  purpose: json['purpose'] as String,
+  connection: json['connection'] as String,
+  address: json['address'] as String?,
+  port: (json['port'] as num?)?.toInt(),
+  paperWidth: (json['paper_width'] as num).toInt(),
+  stationId: (json['station_id'] as num?)?.toInt(),
+  deviceId: json['device_id'] as String?,
+  isActive: json['is_active'] as bool,
+  encoding: json['encoding'] as String?,
+  printAsImage: json['print_as_image'] as bool,
 );
 
 Map<String, dynamic> _$Data206ToJson(Data206 instance) => <String, dynamic>{
-  'period': instance.period,
+  'id': instance.id,
   'branch_id': instance.branchId,
-  'hours': instance.hours,
-  'peak': instance.peak,
-  'totals': instance.totals,
+  'name': instance.name,
+  'purpose': instance.purpose,
+  'connection': instance.connection,
+  'address': instance.address,
+  'port': instance.port,
+  'paper_width': instance.paperWidth,
+  'station_id': instance.stationId,
+  'device_id': instance.deviceId,
+  'is_active': instance.isActive,
+  'encoding': instance.encoding,
+  'print_as_image': instance.printAsImage,
 };

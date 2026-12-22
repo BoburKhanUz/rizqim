@@ -54,6 +54,14 @@ final class TenantRls
         // Wave F (migration 2026_12_26_100000_create_ofd_marketplace_tables): the send journal of RIZQIM's marketplace
         // receipts (one row per receipt and OFD number; holds the signed JSON, which may carry the buyer's phone)
         'ofd_marketplace_receipts',
+        // Wave A1 (migration 2026_12_29_100300_create_order_item_costs_table): what a sold line cost. Written by the
+        // reports queue and the console only (the login role); a tenant request reads its own store's rows
+        'order_item_costs',
+        // Wave A1, security review S3 (migration 2026_12_29_100400_put_ingredient_prices_under_the_tenant_policy):
+        // what the store pays for its ingredients, the journal every cost is computed from. Written by the owner's
+        // costing pages (a tenant request, its own store), read by them and by the sweeper (the login role). The
+        // dictionary (ingredients) and the recipes (recipes, recipe_lines) stay store settings, not under the policy
+        'ingredient_prices',
     ];
 
     /** The policy's expression, as the migration writes it (setupProblems() compares what the catalog holds with it) */

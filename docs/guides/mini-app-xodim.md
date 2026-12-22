@@ -206,6 +206,10 @@ Kartochkada **Hozir ochiq** yoki **Hozir yopiq** ko'rinadi. Manzil, hudud va rad
   oldingi davrda 0 bo'lsa foiz o'rniga **—**), hafta kunlari bo'yicha tushum va eng ko'p bekor qilish sabablari (uchtagacha). Asos —
   buyurtma joylashtirilgan sana (do'kon vaqti). To'liq jadvallar va yuklab olish — hamkor panelining
   [Tahlil bo'limida](hamkor-panel.md#tahlil-band-vaqt-solishtirish-filiallar-bekor-qilishlar-sifat).
+- **Analitika** → **Tannarx kartasi** (faqat tannarxni ko'rish huquqi bor foydalanuvchiga): nechta taomda retsept borligi, nechta
+  taom zararga sotilayotgani, o'rtacha food cost va eng katta beshta zarar. Raqamlar tanlangan davrga bog'liq emas — **bugungi**
+  retsept va narxlar bo'yicha. Karta faqat ko'rish uchun: masalliq narxi va retseptlar hamkor panelining **Tannarx** bo'limida
+  kiritiladi ([tannarx.md](tannarx.md)).
 - **Profil** → **Balans va to'lovlar**: hamyon va qarz hisobi, **Balansni to'ldirish**, pul yechish so'rovi (karta raqami bilan). Batafsil — panelning
   [Moliya bo'limida](hamkor-panel.md#12-moliya).
 - **Profil** → **Tizim va ish vaqti sozlamalari**: **Do'kon sozlamalari** (logo, banner, **Do'kon ochiq**, **Ish vaqti**, **Yetkazib berish**,

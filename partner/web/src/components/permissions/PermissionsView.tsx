@@ -9,7 +9,7 @@ import { useI18n } from '../I18nProvider';
 import { useCan } from '../management/access';
 import { ConfirmDialog } from '../management/ConfirmDialog';
 import { errorText } from '../management/errors';
-import { isRisky, permissionWords, sectionsOf, type ListedPermission } from './catalog';
+import { isOfferedTo, isRisky, permissionWords, sectionsOf, type ListedPermission } from './catalog';
 
 // /permissions (permissions.manage, the owner): what each role may do alone in the store. Every switch is one
 // PUT /owner/permissions that is saved at once and audited by the server; a switch that is back at the default sends null,
@@ -57,7 +57,10 @@ function RoleChecklists({ table }: { table: RolePermissionTable }) {
 
   const current = roles.includes(role) ? role : roles[0]!;
   const roleName = roleLabel(t, current);
-  const sections = sectionsOf(table.permissions, (permission) => permission.grantable || permissionState(table, current, permission.key).allowed);
+  const sections = sectionsOf(
+    table.permissions,
+    (permission) => isOfferedTo(current, permission.key) && (permission.grantable || permissionState(table, current, permission.key).allowed),
+  );
   const rows = sections.flatMap((section) => section.rows);
   const states = rows.map((permission) => permissionState(table, current, permission.key));
   const allowedCount = states.filter((state) => state.allowed).length;

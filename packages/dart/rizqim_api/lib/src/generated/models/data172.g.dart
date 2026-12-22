@@ -6,22 +6,9 @@ part of 'data172.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data172 _$Data172FromJson(Map<String, dynamic> json) => Data172(
-  branchId: (json['branch_id'] as num).toInt(),
-  enabled: json['enabled'] as bool,
-  locked: json['locked'] as bool,
-  orderTypes: (json['order_types'] as List<dynamic>)
-      .map((e) => OrderTypes2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows3.fromJson(e as Map<String, dynamic>))
-      .toList(),
-);
+Data172 _$Data172FromJson(Map<String, dynamic> json) =>
+    Data172(deleted: json['deleted'] as bool);
 
 Map<String, dynamic> _$Data172ToJson(Data172 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'enabled': instance.enabled,
-  'locked': instance.locked,
-  'order_types': instance.orderTypes,
-  'rows': instance.rows,
+  'deleted': instance.deleted,
 };

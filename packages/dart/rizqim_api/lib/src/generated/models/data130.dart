@@ -4,31 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'campaign.dart';
-import 'period3.dart';
-import 'totals.dart';
-import 'series.dart';
-
 part 'data130.g.dart';
 
 @JsonSerializable()
 class Data130 {
   const Data130({
-    required this.campaign,
-    required this.period,
-    required this.collecting,
-    required this.totals,
-    required this.series,
+    required this.entryId,
+    required this.branchId,
+    required this.ingredientId,
+    required this.reason,
+    required this.until,
+    required this.closedProductIds,
   });
 
   factory Data130.fromJson(Map<String, Object?> json) =>
       _$Data130FromJson(json);
 
-  final Campaign campaign;
-  final Period3 period;
-  final bool collecting;
-  final Totals totals;
-  final List<Series> series;
+  @JsonKey(name: 'entry_id')
+  final int entryId;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'ingredient_id')
+  final int ingredientId;
+  final String reason;
+  final String? until;
+  @JsonKey(name: 'closed_product_ids')
+  final Map<String, int> closedProductIds;
 
   Map<String, Object?> toJson() => _$Data130ToJson(this);
 }

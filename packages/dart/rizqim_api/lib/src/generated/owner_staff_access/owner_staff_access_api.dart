@@ -28,7 +28,9 @@ abstract class OwnerStaffAccessApi {
   /// `permissions`: every permission `key` (e.g. `orders.discount`, `pos.reprint_bill`, `pos.cash_in_out`) with its.
   /// Uzbek `label`; `grantable: false` ones (orders.refund, finance.manage, settings.manage, zones.manage,.
   /// staff.manage, audit.view, permissions.manage) stay the owner's and can only be taken away from a role, never.
-  /// granted. `matrix`: this store's effective set, role => permission key => allowed (every role and every key.
+  /// granted. `grantable_roles`: the roles the permission may be granted to (empty for a `grantable: false` one; every.
+  /// editable role for most; `["manager"]` for `costs.view` and `costs.manage`: cost and profit never go to the floor.
+  /// roles, a grant to one of them is refused with 422, so the screen shows those cells as fixed). `matrix`: this store's effective set, role => permission key => allowed (every role and every key.
   /// present). `defaults`: the same shape for the role defaults (RolePermissions; docs/AUTH.md): a cell that differs.
   /// from it is this store's override. 403 `store_required` for an account without a store.
   @GET('/v1/owner/permissions')
@@ -39,7 +41,8 @@ abstract class OwnerStaffAccessApi {
   /// PUT /owner/permissions {role, permission, allowed} (permissions.manage). `role`: manager, cashier, waiter, cook or.
   /// courier (the owner's set is fixed: 422). `permission`: a permission key. `allowed`: true grants it to the role in.
   /// this store, false takes it away, null puts the role's default back (sending the default itself is the same as.
-  /// null). Granting a non-grantable permission: 422. Audited (`permissions.changed`) when the cell changes; takes.
+  /// null). Granting a non-grantable permission, or a permission to a role outside its `grantable_roles` (a cost.
+  /// permission to anybody but a manager): 422. Audited (`permissions.changed`) when the cell changes; takes.
   /// effect at once for every staff member of that role, terminal PIN sessions included. Answers the cell as it is.
   /// now (`allowed`: the effective value).
   @PUT('/v1/owner/permissions')

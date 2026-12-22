@@ -9,7 +9,7 @@ part of 'osh3.dart';
 Osh3 _$Osh3FromJson(Map<String, dynamic> json) => Osh3(
   personsPerKg: json['persons_per_kg'] as num?,
   ingredients: (json['ingredients'] as List<dynamic>?)
-      ?.map((e) => Ingredients3.fromJson(e as Map<String, dynamic>))
+      ?.map((e) => Ingredients4.fromJson(e as Map<String, dynamic>))
       .toList(),
   kazans: (json['kazans'] as List<dynamic>?)
       ?.map((e) => (e as num).toInt())

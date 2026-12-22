@@ -11,7 +11,7 @@ Osh5 _$Osh5FromJson(Map<String, dynamic> json) => Osh5(
   personsPerKg: json['persons_per_kg'] as String,
   oshKg: json['osh_kg'] as String,
   ingredients: (json['ingredients'] as List<dynamic>)
-      .map((e) => Ingredients6.fromJson(e as Map<String, dynamic>))
+      .map((e) => Ingredients7.fromJson(e as Map<String, dynamic>))
       .toList(),
   kazans: (json['kazans'] as List<dynamic>)
       .map((e) => Kazans2.fromJson(e as Map<String, dynamic>))

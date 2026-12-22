@@ -118,6 +118,13 @@ class RevisionMapCoverageTest extends TestCase
             // Wave F: the send journal of an OFD marketplace receipt (what was signed, the OFD's answer). Written by
             // the fiscal gateway next to the fiscal_receipts row, which is BRANCH-tracked and is what screens show
             'ofd_marketplace_receipts',
+            // Wave A1 (tannarx kartasi): ingredient prices and recipe versions. Only the owner's costing pages read
+            // them, when they open (plain GET, no ETag, no poll, no live channel); no till, KDS, waiter, display or
+            // customer body holds a cost figure. A new screen that polls them must classify them first
+            'ingredient_prices', 'recipes', 'recipe_lines',
+            // Wave A1: what a sold line cost. Written by the reports queue minutes after the sale (never by a
+            // request), read by the owner's profit report when it opens (plain GET, no poll, no live channel)
+            'order_item_costs',
         ];
         foreach (RevisionMap::TABLES as $table => $rules) {
             if ($rules[0][0] !== RevisionMap::NONE) {

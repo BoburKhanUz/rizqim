@@ -7,31 +7,23 @@ part of 'data175.dart';
 // **************************************************************************
 
 Data175 _$Data175FromJson(Map<String, dynamic> json) => Data175(
-  serverTime: json['server_time'] as String,
-  complete: json['complete'] as bool,
-  stoppedReason: json['stopped_reason'] as String?,
-  file: File.fromJson(json['file'] as Map<String, dynamic>),
-  device: Device10.fromJson(json['device'] as Map<String, dynamic>),
-  totals: Totals3.fromJson(json['totals'] as Map<String, dynamic>),
-  results: (json['results'] as List<dynamic>)
-      .map((e) => Results.fromJson(e as Map<String, dynamic>))
+  scheduleTemplate: (json['schedule_template'] as List<dynamic>)
+      .map((e) => ScheduleTemplate2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  skipped: (json['skipped'] as List<dynamic>)
-      .map((e) => Skipped.fromJson(e as Map<String, dynamic>))
+  cancellationRules: (json['cancellation_rules'] as List<dynamic>)
+      .map((e) => CancellationRules2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  warnings: (json['warnings'] as List<dynamic>)
-      .map((e) => Warnings.fromJson(e as Map<String, dynamic>))
+  reminderDays: (json['reminder_days'] as List<dynamic>)
+      .map((e) => (e as num).toInt())
       .toList(),
+  overdueReminders: json['overdue_reminders'] as bool,
+  version: (json['version'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data175ToJson(Data175 instance) => <String, dynamic>{
-  'server_time': instance.serverTime,
-  'complete': instance.complete,
-  'stopped_reason': instance.stoppedReason,
-  'file': instance.file,
-  'device': instance.device,
-  'totals': instance.totals,
-  'results': instance.results,
-  'skipped': instance.skipped,
-  'warnings': instance.warnings,
+  'schedule_template': instance.scheduleTemplate,
+  'cancellation_rules': instance.cancellationRules,
+  'reminder_days': instance.reminderDays,
+  'overdue_reminders': instance.overdueReminders,
+  'version': instance.version,
 };

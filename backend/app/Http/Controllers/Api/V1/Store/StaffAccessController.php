@@ -118,11 +118,13 @@ class StaffAccessController extends Controller
      * `permissions`: every permission `key` (e.g. `orders.discount`, `pos.reprint_bill`, `pos.cash_in_out`) with its
      * Uzbek `label`; `grantable: false` ones (orders.refund, finance.manage, settings.manage, zones.manage,
      * staff.manage, audit.view, permissions.manage) stay the owner's and can only be taken away from a role, never
-     * granted. `matrix`: this store's effective set, role => permission key => allowed (every role and every key
+     * granted. `grantable_roles`: the roles the permission may be granted to (empty for a `grantable: false` one; every
+     * editable role for most; `["manager"]` for `costs.view` and `costs.manage`: cost and profit never go to the floor
+     * roles, a grant to one of them is refused with 422, so the screen shows those cells as fixed). `matrix`: this store's effective set, role => permission key => allowed (every role and every key
      * present). `defaults`: the same shape for the role defaults (RolePermissions; docs/AUTH.md): a cell that differs
      * from it is this store's override. 403 `store_required` for an account without a store.
      */
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{roles: list<array{role: \'owner\'|\'manager\'|\'cashier\'|\'waiter\'|\'cook\'|\'courier\', label: string, editable: bool}>, permissions: list<array{key: string, label: string, grantable: bool}>, matrix: array<string, array<string, bool>>, defaults: array<string, array<string, bool>>}}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{roles: list<array{role: \'owner\'|\'manager\'|\'cashier\'|\'waiter\'|\'cook\'|\'courier\', label: string, editable: bool}>, permissions: list<array{key: string, label: string, grantable: bool, grantable_roles: list<string>}>, matrix: array<string, array<string, bool>>, defaults: array<string, array<string, bool>>}}')]
     public function permissions(Request $request): JsonResponse
     {
         /** @var User $actor */
@@ -141,6 +143,10 @@ class StaffAccessController extends Controller
                 'key' => $permission->value,
                 'label' => $permission->label(),
                 'grantable' => $permission->isGrantable(),
+                'grantable_roles' => array_values(array_map(
+                    fn (UserRole $role) => $role->value,
+                    array_filter(RolePermissions::overridableRoles(), fn (UserRole $role) => $permission->isGrantableTo($role)),
+                )),
             ], Permission::cases()),
             'matrix' => $this->permissions->matrix((int) $actor->store_id),
             'defaults' => $this->permissions->matrix(null),
@@ -153,7 +159,8 @@ class StaffAccessController extends Controller
      * PUT /owner/permissions {role, permission, allowed} (permissions.manage). `role`: manager, cashier, waiter, cook or
      * courier (the owner's set is fixed: 422). `permission`: a permission key. `allowed`: true grants it to the role in
      * this store, false takes it away, null puts the role's default back (sending the default itself is the same as
-     * null). Granting a non-grantable permission: 422. Audited (`permissions.changed`) when the cell changes; takes
+     * null). Granting a non-grantable permission, or a permission to a role outside its `grantable_roles` (a cost
+     * permission to anybody but a manager): 422. Audited (`permissions.changed`) when the cell changes; takes
      * effect at once for every staff member of that role, terminal PIN sessions included. Answers the cell as it is
      * now (`allowed`: the effective value).
      */
@@ -177,8 +184,9 @@ class StaffAccessController extends Controller
         $permission = Permission::from($data['permission']);
         $allowed = $data['allowed'] === null ? null : (bool) $data['allowed'];
 
-        if ($allowed === true && !$permission->isGrantable()) {
-            return $this->error("Bu ruxsatni faqat do'kon egasi bajaradi.", [], 422);
+        // An owner-only permission, or a cost permission for anybody but a manager (A1)
+        if ($allowed === true && !$permission->isGrantableTo($role)) {
+            return $this->error($permission->notGrantableMessage(), [], 422);
         }
 
         $change = $this->permissions->setOverride($store, $role, $permission, $allowed, $actor);

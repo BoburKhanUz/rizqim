@@ -18,6 +18,7 @@ import '../models/get_v1_owner_reports_funnel_response.dart';
 import '../models/get_v1_owner_reports_hourly_response.dart';
 import '../models/get_v1_owner_reports_kitchen_times_response.dart';
 import '../models/get_v1_owner_reports_menu_conversion_response.dart';
+import '../models/get_v1_owner_reports_profit_response.dart';
 import '../models/get_v1_owner_reports_quality_response.dart';
 import '../models/get_v1_owner_reports_sales_response.dart';
 import '../models/get_v1_owner_reports_top_products_response.dart';
@@ -37,7 +38,9 @@ abstract class OwnerReportsApi {
   /// One .xlsx for the period (`from`, `to`: business days, at most 93): "Kunlar" (the day report per branch and.
   /// day), "Sotuv" (dishes with MXIK, with the totals block that ends in the bills' total), "Chiqimlar" (cash taken.
   /// out of the drawers), "Qozon hosili" and "Hisobdan chiqarish" (branches with batches) and "Ma'lumot" (store,.
-  /// period, limits). Recorded in the audit log. Rate limited (`report-csv`).
+  /// period, limits). Recorded in the audit log. Rate limited (`report-csv`). The owner, and a manager with.
+  /// `costs.view` (or `costs.manage`), also gets "Tannarx", "Foyda" and "Food cost %" on "Sotuv" (the recorded cost of the sold.
+  /// lines, see GET /owner/reports/profit); for everyone else the workbook has no cost figure.
   ///
   /// [from] - Birinchi biznes kun (YYYY-MM-DD).
   ///
@@ -174,6 +177,11 @@ abstract class OwnerReportsApi {
   /// it is about the business day twelve hours earlier (23:30: today, 06:00: yesterday). `per_branch`: one message.
   /// per branch instead of one for the store. Works with a locked subscription too. Audited.
   /// (`reports.daily_settings.updated`).
+  ///
+  /// `include_profit` (A1, off by default): after the report, a profit message of the day (recorded profit, food.
+  /// cost %, recipe coverage %; with a low coverage it says so and gives no profit figure). It goes ONLY to the.
+  /// owners' private chats, never to the store's group, whatever `recipients` is. Absent or null: kept as it is.
+  /// Switching it on needs `costs.view` or `costs.manage` (403 `costs_permission_required`).
   @PUT('/v1/owner/reports/daily-settings')
   Future<PutV1OwnerReportsDailySettingsResponse> dailyReportSettingsUpdate({
     @Body() required V1OwnerReportsDailySettingsRequestBody body,
@@ -378,6 +386,45 @@ abstract class OwnerReportsApi {
     @Query('from') String? from,
     @Query('to') String? to,
     @Query('limit') int? limit,
+  });
+
+  /// Profit of a period (tannarx kartasi).
+  ///
+  /// What was sold in the business days `from`..`to` (at most 93), what it cost and what is left. The sales are the.
+  /// accountant workbook's (the lines on the paid bills of the period's shifts) plus the delivered online orders.
+  /// that did not pass the till. The owner's, or a manager's with `costs.view` (or `costs.manage`; `reports.view` is not.
+  /// asked): never a floor role, never from a staff PIN session.
+  ///
+  /// `basis=recorded` (default): what each line cost when it was sold. Only lines with a recorded cost count:.
+  /// `profit` = `costed_revenue` - `cost`, `food_cost_percent` = `cost` / `costed_revenue`, and `coverage_percent`.
+  /// = `costed_revenue` / `revenue`. The revenue of the other lines is `uncosted_revenue` (in `totals.uncosted`:.
+  /// `no_recipe` sold before the dish had a recipe, `price_missing` an ingredient without a price, `pending` not.
+  /// costed yet) and is never part of the profit. Always show the coverage beside the profit.
+  /// `basis=current`: an estimate (`estimate` true) — the quantities sold x today's recipe and prices; modifiers.
+  /// are not counted, combos and daily sets are not covered.
+  ///
+  /// `group_by`: `dish` (default; a row per dish and variant as sold, with `quantity`), `category`, `day` (business.
+  /// day, `date`). A row's profit is before the bills' discount; `totals.discount` is subtracted once in.
+  /// `totals.profit_after_discount`. Channel commission is not subtracted (`limits`). Money is a string with two.
+  /// decimals, percents have one decimal and are null when their base is zero. `branch_id` narrows to a branch (a.
+  /// branch-bound manager always gets theirs).
+  ///
+  /// [from] - Birinchi biznes kun (YYYY-MM-DD).
+  ///
+  /// [to] - Oxirgi biznes kun (YYYY-MM-DD), ko'pi bilan 93 kun.
+  ///
+  /// [branchId] - Filial.
+  ///
+  /// [groupBy] - dish | category | day (standart dish).
+  ///
+  /// [basis] - recorded | current (standart recorded; current — bugungi narxda, taxminiy).
+  @GET('/v1/owner/reports/profit')
+  Future<GetV1OwnerReportsProfitResponse> reportProfit({
+    @Query('from') String? from,
+    @Query('to') String? to,
+    @Query('branch_id') int? branchId,
+    @Query('group_by') String? groupBy,
+    @Query('basis') String? basis,
   });
 
   /// Service quality.

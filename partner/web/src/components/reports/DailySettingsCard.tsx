@@ -43,16 +43,18 @@ export function DailySettingsCard({ resendDate }: { resendDate: string }) {
     );
   }
   if (!settings.data) return <Skeleton className="h-64 w-full" />;
-  return <SettingsForm settings={settings.data} resendDate={resendDate} />;
+  // A1: the profit message is offered only to somebody who may see costs (the server refuses anybody else)
+  return <SettingsForm settings={settings.data} resendDate={resendDate} canProfit={access.can('costs.view') || access.can('costs.manage')} />;
 }
 
-function SettingsForm({ settings, resendDate }: { settings: DailySettings; resendDate: string }) {
+function SettingsForm({ settings, resendDate, canProfit }: { settings: DailySettings; resendDate: string; canProfit: boolean }) {
   const { t, language } = useI18n();
   const { branches } = useBranchScope();
   const [enabled, setEnabled] = useState(settings.enabled);
   const [time, setTime] = useState(settings.send_time);
   const [recipients, setRecipients] = useState<DailyRecipients>(settings.recipients === 'store_chat' ? 'store_chat' : 'owners');
   const [chosen, setChosen] = useState<number[]>(settings.branch_ids ?? []);
+  const [profit, setProfit] = useState(settings.include_profit === true);
   const [date, setDate] = useState(resendDate);
   const [notice, setNotice] = useState<string | null>(null);
   const save = useSaveDailySettings();
@@ -62,13 +64,14 @@ function SettingsForm({ settings, resendDate }: { settings: DailySettings; resen
   const times = [...new Set([...(settings.send_times.length > 0 ? settings.send_times : FALLBACK_TIMES), settings.send_time])];
   const error = save.error;
   const field = (name: string) => getApiFieldError(error, name);
-  const general = error && !['enabled', 'send_time', 'recipients', 'branch_ids'].some((name) => field(name)) ? (getApiErrorMessage(error) ?? t('dr_set_saveFailed')) : null;
+  const general = error && !['enabled', 'send_time', 'recipients', 'branch_ids', 'include_profit'].some((name) => field(name)) ? (getApiErrorMessage(error) ?? t('dr_set_saveFailed')) : null;
   const noChat = recipients === 'store_chat' ? !settings.store_chat_linked && t('dr_set_noStoreChat') : settings.owners_with_telegram === 0 && t('dr_set_noOwnersTg');
 
   const submit = () => {
     setNotice(null);
     save.mutate(
-      { enabled, send_time: time as DailySettingsInput['send_time'], recipients, branch_ids: chosen.length > 0 ? chosen : null, per_branch: settings.per_branch },
+      // include_profit is sent only by somebody who may change it: absent, the server keeps it as it is
+      { enabled, send_time: time as DailySettingsInput['send_time'], recipients, branch_ids: chosen.length > 0 ? chosen : null, per_branch: settings.per_branch, ...(canProfit ? { include_profit: profit } : {}) },
       { onSuccess: () => setNotice(t('dr_set_saved')) },
     );
   };
@@ -138,6 +141,18 @@ function SettingsForm({ settings, resendDate }: { settings: DailySettings; resen
             {field('branch_ids') ?? t('dr_set_branchesHint')}
           </p>
         </fieldset>
+      )}
+
+      {canProfit && (
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-body font-medium text-fg">{t('dr_set_profit')}</span>
+            <Switch checked={profit} onChange={setProfit} label={t('dr_set_profit')} />
+          </div>
+          <p className={cx('text-footnote', field('include_profit') ? 'font-bold text-danger-soft-fg' : 'text-fg-muted')} role={field('include_profit') ? 'alert' : undefined}>
+            {field('include_profit') ?? t('dr_set_profitHint')}
+          </p>
+        </div>
       )}
 
       <div className="flex flex-col gap-0.5 text-footnote text-fg-muted">

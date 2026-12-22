@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'ingredients.dart';
+import 'ingredients2.dart';
 
 part 'osh.g.dart';
 
@@ -23,7 +23,7 @@ class Osh {
   final String personsPerKg;
   @JsonKey(name: 'product_ids')
   final List<int> productIds;
-  final List<Ingredients> ingredients;
+  final List<Ingredients2> ingredients;
   final List<int> kazans;
 
   Map<String, Object?> toJson() => _$OshToJson(this);

@@ -7,23 +7,19 @@ part of 'data133.dart';
 // **************************************************************************
 
 Data133 _$Data133FromJson(Map<String, dynamic> json) => Data133(
-  id: (json['id'] as num).toInt(),
-  uuid: json['uuid'] as String,
-  productId: (json['product_id'] as num).toInt(),
-  productName: json['product_name'] as String,
-  prices: (json['prices'] as List<dynamic>).map((e) => e as String).toList(),
-  isActive: json['is_active'] as bool,
-  parts: (json['parts'] as List<dynamic>)
-      .map((e) => Parts3.fromJson(e as Map<String, dynamic>))
+  currentPage: (json['current_page'] as num).toInt(),
+  data: (json['data'] as List<dynamic>)
+      .map((e) => Data132.fromJson(e as Map<String, dynamic>))
       .toList(),
+  perPage: (json['per_page'] as num).toInt(),
+  total: (json['total'] as num).toInt(),
+  lastPage: (json['last_page'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data133ToJson(Data133 instance) => <String, dynamic>{
-  'id': instance.id,
-  'uuid': instance.uuid,
-  'product_id': instance.productId,
-  'product_name': instance.productName,
-  'prices': instance.prices,
-  'is_active': instance.isActive,
-  'parts': instance.parts,
+  'current_page': instance.currentPage,
+  'data': instance.data,
+  'per_page': instance.perPage,
+  'total': instance.total,
+  'last_page': instance.lastPage,
 };

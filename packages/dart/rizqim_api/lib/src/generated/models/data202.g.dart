@@ -7,39 +7,31 @@ part of 'data202.dart';
 // **************************************************************************
 
 Data202 _$Data202FromJson(Map<String, dynamic> json) => Data202(
-  enabled: json['enabled'] as bool,
-  sendTime: json['send_time'] as String,
-  recipients: json['recipients'] as String,
-  branchIds: (json['branch_ids'] as List<dynamic>?)
-      ?.map((e) => (e as num).toInt())
-      .toList(),
-  perBranch: json['per_branch'] as bool,
-  timezone: json['timezone'] as String,
-  nextDueAt: json['next_due_at'] as String?,
-  sendTimes: (json['send_times'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  storeChatLinked: json['store_chat_linked'] as bool,
-  ownersWithTelegram: (json['owners_with_telegram'] as num).toInt(),
-  paused: json['paused'] as String?,
-  lastError: json['last_error'] as String?,
-  lastRun: json['last_run'] == null
-      ? null
-      : LastRun2.fromJson(json['last_run'] as Map<String, dynamic>),
+  from: json['from'] as String,
+  to: json['to'] as String,
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  sold: Sold.fromJson(json['sold'] as Map<String, dynamic>),
+  redeemed: Redeemed.fromJson(json['redeemed'] as Map<String, dynamic>),
+  refunded: Refunded.fromJson(json['refunded'] as Map<String, dynamic>),
+  netChange: json['net_change'] as String,
+  outstanding: Outstanding.fromJson(
+    json['outstanding'] as Map<String, dynamic>,
+  ),
+  blocked: Blocked2.fromJson(json['blocked'] as Map<String, dynamic>),
+  expired: Expired.fromJson(json['expired'] as Map<String, dynamic>),
+  asOf: json['as_of'] as String,
 );
 
 Map<String, dynamic> _$Data202ToJson(Data202 instance) => <String, dynamic>{
-  'enabled': instance.enabled,
-  'send_time': instance.sendTime,
-  'recipients': instance.recipients,
-  'branch_ids': instance.branchIds,
-  'per_branch': instance.perBranch,
-  'timezone': instance.timezone,
-  'next_due_at': instance.nextDueAt,
-  'send_times': instance.sendTimes,
-  'store_chat_linked': instance.storeChatLinked,
-  'owners_with_telegram': instance.ownersWithTelegram,
-  'paused': instance.paused,
-  'last_error': instance.lastError,
-  'last_run': instance.lastRun,
+  'from': instance.from,
+  'to': instance.to,
+  'branch_id': instance.branchId,
+  'sold': instance.sold,
+  'redeemed': instance.redeemed,
+  'refunded': instance.refunded,
+  'net_change': instance.netChange,
+  'outstanding': instance.outstanding,
+  'blocked': instance.blocked,
+  'expired': instance.expired,
+  'as_of': instance.asOf,
 };

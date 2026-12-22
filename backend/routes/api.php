@@ -266,6 +266,9 @@ Route::prefix('v1')->group(function () {
     // P6-55: brands in one kitchen, the ingredient stop-list, the channel net revenue report (docs/API.md)
     require __DIR__ . '/api_pos_brands.php';
 
+    // Wave A1: the cost card: ingredients and prices, recipes, the menu's margin table (docs/COSTING.md)
+    require __DIR__ . '/api_costing.php';
+
     // P4-11: the Boshqaruv markazi's admin API (/admin/*: own admin token with 2FA, team permissions, audit;
     // docs/API.md "Admin API")
     require __DIR__ . '/api_admin.php';

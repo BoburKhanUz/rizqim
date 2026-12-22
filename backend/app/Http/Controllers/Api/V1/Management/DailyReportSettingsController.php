@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Api\V1\Management;
 
 use App\Domain\Pos\Reports\OwnerDailyReports;
+use App\Enums\Permission;
 use App\Jobs\SendOwnerDailyReport;
 use App\Models\Branch;
+use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Telegram\TelegramBotApi;
 use App\Support\StoreTimezone;
@@ -55,8 +57,14 @@ class DailyReportSettingsController extends ManagementController
      * it is about the business day twelve hours earlier (23:30: today, 06:00: yesterday). `per_branch`: one message
      * per branch instead of one for the store. Works with a locked subscription too. Audited
      * (`reports.daily_settings.updated`).
+     *
+     * `include_profit` (A1, off by default): after the report, a profit message of the day (recorded profit, food
+     * cost %, recipe coverage %; with a low coverage it says so and gives no profit figure). It goes ONLY to the
+     * owners' private chats, never to the store's group, whatever `recipients` is. Absent or null: kept as it is.
+     * Switching it on needs `costs.view` or `costs.manage` (403 `costs_permission_required`).
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . OwnerDailyReports::SETTINGS . '}')]
+    #[ApiDocResponse(403, type: 'array{success: false, message: string, data: array{reason: string}}', description: "Foyda xabarini yoqish uchun `costs.view` yoki `costs.manage` kerak (`costs_permission_required`)")]
     public function update(Request $request): JsonResponse
     {
         $this->assertStoreWide($request, self::STORE_WIDE);
@@ -69,6 +77,7 @@ class DailyReportSettingsController extends ManagementController
             'branch_ids' => 'nullable|array|max:200',
             'branch_ids.*' => UzValidation::rowId(true),
             'per_branch' => 'nullable|boolean',
+            'include_profit' => 'nullable|boolean',
         ], UzValidation::messages([
             'send_time.in' => 'Yuborish vaqti 20:00 dan 11:00 gacha, yarim soatlik qadam bilan tanlanadi.',
             'recipients.in' => "Qabul qiluvchi noto'g'ri (owners yoki store_chat).",
@@ -79,6 +88,7 @@ class DailyReportSettingsController extends ManagementController
             'branch_ids' => 'Filiallar',
             'branch_ids.*' => 'Filial',
             'per_branch' => "Filial bo'yicha alohida",
+            'include_profit' => 'Foyda xabari',
         ]);
 
         $branchIds = isset($data['branch_ids']) ? array_values(array_unique(array_map('intval', $data['branch_ids']))) : null;
@@ -87,12 +97,22 @@ class DailyReportSettingsController extends ManagementController
         }
 
         $reports = app(OwnerDailyReports::class);
+        // A1: the profit message is switched ON only by somebody who may see costs (switching it off needs nothing
+        // more than these settings do); absent or null keeps it as it is
+        $includeProfit = isset($data['include_profit']) ? (bool) $data['include_profit'] : null;
+        $user = $request->user();
+        if ($includeProfit === true && !$reports->settings($store)->include_profit
+            && !($user instanceof User && ($this->permissions->has($user, Permission::COSTS_VIEW) || $this->permissions->has($user, Permission::COSTS_MANAGE)))) {
+            return $this->error("Foyda xabarini faqat tannarx va foydani ko'rish huquqi bor foydalanuvchi yoqa oladi.", ['reason' => 'costs_permission_required'], 403);
+        }
+
         $setting = $reports->update($store, [
             'enabled' => (bool) $data['enabled'],
             'send_time' => (string) $data['send_time'],
             'recipients' => (string) $data['recipients'],
             'branch_ids' => $branchIds,
             'per_branch' => (bool) ($data['per_branch'] ?? false),
+            'include_profit' => $includeProfit,
         ], $request->user());
 
         return $this->success($reports->present($store, $setting), 'Kunlik hisobot sozlamalari saqlandi.');

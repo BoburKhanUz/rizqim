@@ -10,6 +10,7 @@ import {
   CookingPot,
   ClipboardList,
   Coins,
+  Calculator,
   Gift,
   HandCoins,
   History,
@@ -97,6 +98,7 @@ export type NavKey =
   | 'fiscal'
   | 'reports'
   | 'marketing'
+  | 'costing'
   | 'finance'
   | 'billing';
 
@@ -106,6 +108,10 @@ export interface NavItem {
   label: MessageKey;
   anyOf: readonly string[];
   icon: LucideIcon;
+  // The path the section owns when `href` is only its first page
+  base?: string;
+  // Pages of the section, listed under it in the sidebar
+  children?: ReadonlyArray<{ href: string; label: MessageKey }>;
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -146,6 +152,22 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: 'reports', href: '/reports', label: 'nav_reports', anyOf: ['reports.view'], icon: ChartColumn },
   // T3 step 21: the store's own customer link, its QR code and campaigns (read: reports.view, change: settings.manage)
   { key: 'marketing', href: '/marketing', label: 'mk_nav', anyOf: ['reports.view'], icon: Megaphone },
+  // A1 "Tannarx": ingredients and their prices, recipes, dish margins and profit (costs.manage implies reading)
+  {
+    key: 'costing',
+    href: '/costing/menu',
+    base: '/costing',
+    label: 'cost_nav',
+    anyOf: ['costs.view', 'costs.manage'],
+    icon: Calculator,
+    children: [
+      { href: '/costing/menu', label: 'cost_navMenu' },
+      { href: '/costing/ingredients', label: 'cost_navIngredients' },
+      { href: '/costing/prices', label: 'cost_navPrices' },
+      { href: '/costing/recipes', label: 'cost_navRecipes' },
+      { href: '/costing/profit', label: 'cost_navProfit' },
+    ],
+  },
   { key: 'finance', href: '/finance', label: 'nav_finance', anyOf: ['finance.view'], icon: Wallet },
   { key: 'billing', href: '/billing', label: 'nav_billing', anyOf: ['finance.view'], icon: BadgeCheck },
 ];
@@ -158,7 +180,8 @@ export const canOpen = (item: NavItem, permissions: readonly string[]): boolean 
 // The sections `permissions` opens, in menu order
 export const visibleNav = (permissions: readonly string[]): NavItem[] => NAV_ITEMS.filter((item) => canOpen(item, permissions));
 
-const inSection = (pathname: string, item: NavItem) => pathname === item.href || pathname.startsWith(`${item.href}/`);
+const inPath = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
+const inSection = (pathname: string, item: NavItem) => inPath(pathname, item.base ?? item.href);
 
 // The section a path belongs to, the most specific one (`/orders/abc` → orders, `/stoplist/batches` → batches)
 export const sectionOf = (pathname: string): NavItem | undefined =>

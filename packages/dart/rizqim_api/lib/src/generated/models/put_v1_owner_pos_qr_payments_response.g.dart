@@ -11,7 +11,7 @@ PutV1OwnerPosQrPaymentsResponse _$PutV1OwnerPosQrPaymentsResponseFromJson(
 ) => PutV1OwnerPosQrPaymentsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data169.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data186.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PutV1OwnerPosQrPaymentsResponseToJson(

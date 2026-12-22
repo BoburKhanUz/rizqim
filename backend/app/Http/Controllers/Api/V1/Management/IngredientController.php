@@ -38,7 +38,8 @@ class IngredientController extends ManagementController
         $request->validate(['branch_id' => 'nullable|integer|min:1']);
         $branch = $this->branchFilter($request, $this->permissions->allows($request->user(), Permission::STOPLIST_MANAGE) ? Permission::STOPLIST_MANAGE : Permission::MENU_VIEW);
         $service = app(IngredientService::class);
-        $ingredients = Ingredient::where('store_id', $this->storeId($request))->orderBy('name')->get();
+        // A1: an archived ingredient (kept for recipes and price history) is gone for the stop-list
+        $ingredients = Ingredient::where('store_id', $this->storeId($request))->active()->orderBy('name')->get();
         // A caller bound to one branch sees where the ingredient is stopped on their branch only
         $visible = $this->permissions->actingBranchId($request->user());
 
@@ -197,7 +198,7 @@ class IngredientController extends ManagementController
 
     private function ingredient(Request $request, int $id): Ingredient
     {
-        $ingredient = Ingredient::where('store_id', $this->storeId($request))->find($id);
+        $ingredient = Ingredient::where('store_id', $this->storeId($request))->active()->find($id);
         if (!$ingredient instanceof Ingredient) {
             throw new HttpResponseException($this->error('Ingredient topilmadi.', [], 404));
         }

@@ -14,7 +14,7 @@ V1OwnerProductsIdFiscalRequestBody _$V1OwnerProductsIdFiscalRequestBodyFromJson(
   packageCode: json['package_code'] as String?,
   vatRate: json['vat_rate'] as num?,
   variants: (json['variants'] as List<dynamic>?)
-      ?.map((e) => Variants2.fromJson(e as Map<String, dynamic>))
+      ?.map((e) => Variants3.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

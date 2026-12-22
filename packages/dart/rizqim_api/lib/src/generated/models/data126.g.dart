@@ -7,17 +7,25 @@ part of 'data126.dart';
 // **************************************************************************
 
 Data126 _$Data126FromJson(Map<String, dynamic> json) => Data126(
-  data: (json['data'] as List<dynamic>)
-      .map((e) => Data125.fromJson(e as Map<String, dynamic>))
+  id: (json['id'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  name: json['name'] as String,
+  sortOrder: (json['sort_order'] as num).toInt(),
+  isActive: json['is_active'] as bool,
+  serviceFee: json['service_fee'] == null
+      ? null
+      : ServiceFee2.fromJson(json['service_fee'] as Map<String, dynamic>),
+  tables: (json['tables'] as List<dynamic>)
+      .map((e) => Tables3.fromJson(e as Map<String, dynamic>))
       .toList(),
-  limit: (json['limit'] as num).toInt(),
-  totalLimit: (json['total_limit'] as num).toInt(),
-  collecting: json['collecting'] as bool,
 );
 
 Map<String, dynamic> _$Data126ToJson(Data126 instance) => <String, dynamic>{
-  'data': instance.data,
-  'limit': instance.limit,
-  'total_limit': instance.totalLimit,
-  'collecting': instance.collecting,
+  'id': instance.id,
+  'branch_id': instance.branchId,
+  'name': instance.name,
+  'sort_order': instance.sortOrder,
+  'is_active': instance.isActive,
+  'service_fee': instance.serviceFee,
+  'tables': instance.tables,
 };

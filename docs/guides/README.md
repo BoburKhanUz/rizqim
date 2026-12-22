@@ -22,6 +22,7 @@ Restoran xodimlari uchun oddiy tilda yozilgan qo'llanmalar (o'zbekcha, lotin). T
 | [dark-kitchen.md](dark-kitchen.md) | Ega, menejer, kassir, oshpaz | **Dark kitchen**: bir oshxonada bir nechta brend (qisqa kod va rang, kanal narxi va ko'rinishi), brend kassada, oshxona ekranida, stikerda va yorliqda; ingredient bo'yicha stop-list ("Tovuq tugadi"); kanal tushumi hisoboti va komissiyalar |
 | [mini-app-xodim.md](mini-app-xodim.md) | Ega, menejer, kuryer | Telegram Mini App: buyurtmalar, stop-list va qozon, xodimlar va PIN, filial ish vaqti, kuryer qadamlari |
 | [kunlik-hisobot.md](kunlik-hisobot.md) | Ega (va buxgalter) | **Kunlik hisobot Telegramga**: yoqish va o'chirish, yuborish vaqti (23:30), qayerga boradi (egalar yoki do'kon guruhi), sinov va qayta yuborish, raqamlarni o'qish (smenalar asosi, tuzatish xabari), buxgalter uchun Excel (varaqlar va cheklovlar) |
+| [tannarx.md](tannarx.md) | Ega (va ruxsat berilgan menejer) | **Tannarx kartasi**: masalliqlar va kundalik bozor narxlari, retsept (kg'li taom, qozon, yarim tayyor), nusxalash (o'xshash taomdan, osh me'yorlaridan), taomlar foydasi jadvali, "Nima bo'lsa", foyda hisoboti va qamrov ("retseptsiz"), tannarxni kim ko'radi |
 | [boshqaruv-markazi.md](boshqaruv-markazi.md) | RIZQIM jamoasi (superadmin, operator, yordam, moliya, savdo) | Birinchi ishga tushirish (birinchi superadmin, 2FA, jamoa), kirish va 2FA, `Ctrl+K` qidiruv; Bugun, Ko'rsatkichlar, Buyurtmalar (aralashish, pul qaytarish), Ovqatxonalar (karta, ulash jarayoni, CRM), POS va obunalar, Moliya (payout, ikki kishilik qoida, tuzatish), Mijozlar va yordam (bloklash, shikoyatlar), Marketing, Monitoring, Integratsiyalar, Tizim sozlamalari, jamoa, rollar, jurnal, Excel eksport; kundalik ishlar qadamma-qadam; qaysi amal kod va sabab so'rashi; telefonlarni kim ko'rishi |
 
 ## Qaysi qo'llanmadan boshlash kerak
@@ -32,6 +33,7 @@ Restoran xodimlari uchun oddiy tilda yozilgan qo'llanmalar (o'zbekcha, lotin). T
   uning boshidagi "Ikki marta hisoblamaslik" qutisini o'qing.
 - **Menejer**: [hamkor-panel.md](hamkor-panel.md) (4–6, 9-bo'limlar) yoki telefonda [mini-app-xodim.md](mini-app-xodim.md) (4–5, 8-bo'limlar).
   Kassada menejer tasdig'ini berish: [kassa.md](kassa.md#menejer-tasdigi). Smena va Z hisobot: [ega-pos-sozlash.md](ega-pos-sozlash.md#11-smenalar-va-z-hisobotlarni-korish).
+- **Taom qanchaga tushishini va foydasini bilmoqchi ega**: [tannarx.md](tannarx.md).
 - **Oshpaz**: [oshxona-ekrani.md](oshxona-ekrani.md) (2–4-bo'limlar). Choyxonada qo'shimcha: sexlar, mangal, oldindan buyurtmalar, qozon (8–12-bo'limlar).
 - **Kassir**: [kassa.md](kassa.md) (butun qo'llanma; avval 1–4-bo'limlar). Internet uzilganda: [internet-uzilsa.md](internet-uzilsa.md) (bosib chiqarib osib qo'ying) va [kassa.md, 20-bo'lim](kassa.md#20-internet-uzilsa). Tez kassa (osh markazi, somsaxona, stolovaya) yoki
   telefonda ishlasangiz: [tez-kassa.md](tez-kassa.md).
