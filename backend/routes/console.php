@@ -276,4 +276,8 @@ Schedule::command('analytics:campaigns-refresh --full')->weeklyOn(0, '03:23')->t
 // payment, close, receipt or sync path calls or waits for it. Queue down: sales go on, the profit report only shows
 // a lower coverage until the next run. A repair by hand: `php artisan costing:sweep --store= --from=YYYY-MM-DD`
 Schedule::command('costing:sweep')->everyFiveMinutes()->withoutOverlapping(10);
+// Once a day, at night: the same with a window of 35 days (CostSweeper::CATCH_UP_DAYS), for the lines the five-minute
+// runs passed: the queue was down longer than their lookback, a bill was paid late in an old shift, an online order
+// was delivered more than a week after it was placed. Its jobs have their own uniqueness lock (store + window)
+Schedule::command('costing:sweep --catch-up')->dailyAt('04:17')->timezone('Asia/Tashkent')->withoutOverlapping(30);
 // --- end wave A1 ---

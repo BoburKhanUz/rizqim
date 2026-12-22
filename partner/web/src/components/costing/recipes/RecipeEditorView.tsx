@@ -95,13 +95,18 @@ function Recipe({ target, canManage }: { target: RecipeRef; canManage: boolean }
   );
 }
 
+// A dish sold by the batch (a qozon, or a variant that takes a part of a batch unit): the server says the recipe's
+// yield is counted in batch units, not in what the till sells (TODO(A1): in the generated schema after regeneration)
+const inBatchUnits = (data: RecipeShow) => (data as RecipeShow & { yield_in_batch_units?: boolean }).yield_in_batch_units === true;
+
 function Summary({ data, target }: { data: RecipeShow; target: RecipeRef }) {
   const { t, language } = useI18n();
   const choices = useRecipeChoices();
   const product = target.target === 'product' ? choices.products.find((item) => item.id === target.id) : undefined;
   // One recipe for variants priced differently is usually a mistake (the costs would be the same)
   const shared = data.recipe !== null && new Set((product?.variants ?? []).map((variant) => String(variant.price))).size > 1;
-  const unit = t(`cost_unit_${data.yield_unit}`);
+  const batch = inBatchUnits(data);
+  const unit = batch ? t('cost_unit_batch') : t(`cost_unit_${data.yield_unit}`);
 
   return (
     <div className="flex flex-col gap-2">
@@ -123,6 +128,7 @@ function Summary({ data, target }: { data: RecipeShow; target: RecipeRef }) {
         </p>
       )}
       {shared && <p className="text-footnote font-bold text-warning-soft-fg">{t('cost_recipeShared')}</p>}
+      {batch && <p className="text-footnote font-bold text-warning-soft-fg">{t('cost_recipeBatchWarning')}</p>}
     </div>
   );
 }
@@ -230,7 +236,7 @@ function RecipeForm({
             )}
           </div>
         )}
-        <Field label={t('cost_recipeYield', { unit: t(`cost_unit_${data.yield_unit}`) })} hint={t('cost_recipeYieldHint')} error={error?.fields.yield_quantity} className="max-w-sm">
+        <Field label={t('cost_recipeYield', { unit: inBatchUnits(data) ? t('cost_unit_batch') : t(`cost_unit_${data.yield_unit}`) })} hint={t(inBatchUnits(data) ? 'cost_recipeYieldBatchHint' : 'cost_recipeYieldHint')} error={error?.fields.yield_quantity} className="max-w-sm">
           {(control) => <input {...control} inputMode="decimal" className={fieldClass} value={yieldQuantity} disabled={!canManage} onChange={(event) => setYield(event.target.value)} />}
         </Field>
         {negative && <p className="text-footnote text-fg-muted">{t('cost_recipeNegativeHint')}</p>}

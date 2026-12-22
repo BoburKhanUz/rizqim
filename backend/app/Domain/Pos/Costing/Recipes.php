@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Support\Quantity;
 use Brick\Math\BigDecimal;
+use Brick\Math\BigRational;
 use Brick\Math\Exception\MathException;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -49,6 +50,13 @@ final class Recipes
     public const MAX_LINES = 100;
 
     public const MAX_LOSS_PERCENT = '95';
+
+    /**
+     * The most one line may take, in the ingredient's BASE unit (kg, l, piece), whatever unit it is typed in: ten
+     * tonnes (a qozon takes hundreds of kg, nobody cooks more). Catches "kg" chosen for "g" on large figures; the
+     * sweeper has its own guard for a cost that does not fit its columns (CostSweeper::fitted()).
+     */
+    public const MAX_BASE_QUANTITY = '10000';
 
     /** The most targets of one copy */
     public const MAX_COPY_TARGETS = 50;
@@ -369,6 +377,9 @@ final class Recipes
             $quantity = Quantity::tryOf($line['quantity'] ?? null);
             if ($quantity === null || $quantity->isZero() || $quantity->isGreaterThan('999999999') || $quantity->isLessThan('-999999999')) {
                 throw ValidationException::withMessages(["lines.{$i}.quantity" => "{$ingredient->name}: miqdor 0 bo'lmagan son bo'lsin (ko'pi bilan 3 xona kasr)."]);
+            }
+            if (BigRational::of($quantity->toString())->multipliedBy($unit->toBase())->abs()->isGreaterThan(self::MAX_BASE_QUANTITY)) {
+                throw ValidationException::withMessages(["lines.{$i}.quantity" => "{$ingredient->name}: miqdor juda katta ({$quantity->toString()} {$unit->label()}). Bir qatorda ko'pi bilan " . self::MAX_BASE_QUANTITY . " {$ingredient->base_unit->label()} bo'ladi: birlikni tekshiring (kg o'rniga g emasmi?)."]);
             }
             if (!$quantity->isPositive() && $target !== RecipeTarget::MODIFIER) {
                 throw ValidationException::withMessages(["lines.{$i}.quantity" => "{$ingredient->name}: manfiy miqdor faqat qo'shimcha (modifikator) retseptida bo'ladi."]);

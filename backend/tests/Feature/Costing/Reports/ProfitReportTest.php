@@ -54,6 +54,8 @@ class ProfitReportTest extends TestCase
         $this->at('2026-12-15 12:00:00');
         [$first] = $this->sold($this->shiftOn('2026-12-14'), [['Cheeseburger', '2', '100000', $this->variant->id], ['Choy', '3', '15000']], '2026-12-14 08:00:00');
         OrderBill::whereKey($first->id)->update(['discount' => '5000', 'total' => '110000']);
+        // As BillSplitter writes it: the bill's discount is the sum of its lines' (here all of it on the burgers)
+        OrderBillItem::where('bill_id', $first->id)->orderBy('id')->firstOrFail()->update(['discount_amount' => '5000']);
         $this->sold($this->shiftOn('2026-12-14', $this->otherBranch->id), [['Cheeseburger', '1', '50000', $this->variant->id]], '2026-12-14 09:00:00');
         $second = $this->shiftOn('2026-12-15');
         $this->sold($second, [['Cheeseburger', '1', '50000', $this->variant->id], ['Mastava', '1', '30000', $this->soup->id, ['variant_name' => 'Katta']]], '2026-12-15 08:00:00');
@@ -94,8 +96,9 @@ class ProfitReportTest extends TestCase
             // 300 000 / 395 000
             'coverage_percent' => '75.9',
             'uncosted' => ['no_recipe' => '15000.00', 'price_missing' => '30000.00', 'pending' => '50000.00'],
-            // Bill discounts are not spread over dishes: subtracted once, here
+            // Discounts are not shown per dish: the part on the costed lines (here all of it) is subtracted once, here
             'discount' => '15000.00',
+            'costed_discount' => '15000.00',
             'profit_after_discount' => '183000.00',
         ], $data['totals']);
         $this->assertNotEmpty($data['limits']);

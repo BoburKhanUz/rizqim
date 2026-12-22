@@ -106,6 +106,20 @@ describe('Recipe editor', () => {
     expect(sent[0]).toEqual({ expected_version: 2, yield_quantity: '1', note: null, lines: [{ ingredient_id: 1, quantity: '200', unit: 'g', loss_percent: '0' }] });
   });
 
+  it('labels the yield as batch units and warns when the dish is sold by the batch', async () => {
+    mockFetch(editorRoutes());
+    const { unmount } = renderPage(<RecipeEditorView target="product" id="5" />);
+    expect(await screen.findByRole('textbox', { name: 'Chiqishi (dona)' })).toBeInTheDocument();
+    expect(screen.queryByText(/partiya birligida sanaladi/)).not.toBeInTheDocument();
+    unmount();
+
+    mockFetch({ ...editorRoutes(), 'GET /api/v1/owner/costing/recipes/product/5': () => ok(show({ yield_in_batch_units: true })) });
+    renderPage(<RecipeEditorView target="product" id="5" />);
+    expect(await screen.findByRole('textbox', { name: 'Chiqishi (partiya birligi)' })).toBeInTheDocument();
+    expect(screen.getByText(/partiya birligida sanaladi/)).toBeInTheDocument();
+    expect(screen.getByText('1 partiya birligi tannarxi:')).toBeInTheDocument();
+  });
+
   it('offers a reload after a version conflict', async () => {
     mockFetch({ ...editorRoutes(), 'PUT /api/v1/owner/costing/recipes/product/5': () => json({ message: "Retsept boshqa joyda o'zgartirilgan", data: { reason: 'version_conflict', version: 3 } }, 409) });
     renderPage(<RecipeEditorView target="product" id="5" />);

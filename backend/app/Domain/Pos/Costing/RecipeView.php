@@ -25,6 +25,9 @@ final class RecipeView
 
     /**
      * - `yield_unit`: the unit a recipe of this target is counted in (set by the server).
+     * - `yield_in_batch_units`: true for a dish sold by the batch (batch_tracked, or a variant whose batch_consumption
+     *   is not 1): the yield is then how many BATCH units ("partiya birligi") the recipe gives, and each variant costs
+     *   its batch_consumption of one; the editor must not label it with the sale unit (RecipeTargets).
      * - `recipe`: null when the target has no recipe now; else the version in force (version()).
      * - `inherited`: only for a VARIANT without a recipe of its own whose dish has one: what the variant costs through
      *   the dish's recipe x batch_consumption ({product_id, version_no, batch_consumption, unit_cost, status,
@@ -32,7 +35,7 @@ final class RecipeView
      * - `versions`: newest first, {version_no, valid_from, valid_to, source, note, author, unit_cost_then,
      *   status_then}: the cost at the prices in force when the version started.
      *
-     * @return array{target: string, target_id: int, name: string, yield_unit: string, recipe: array<string, mixed>|null, inherited: array<string, mixed>|null, versions: list<array<string, mixed>>}
+     * @return array{target: string, target_id: int, name: string, yield_unit: string, yield_in_batch_units: bool, recipe: array<string, mixed>|null, inherited: array<string, mixed>|null, versions: list<array<string, mixed>>}
      *
      * @throws PosActionException 404 `target_not_found`
      */
@@ -66,6 +69,7 @@ final class RecipeView
             'target_id' => $targetId,
             'name' => $this->targets->name($model),
             'yield_unit' => $this->targets->yieldUnit($model)->value,
+            'yield_in_batch_units' => $this->targets->yieldInBatchUnits($model),
             'recipe' => $current === null ? null : $this->version($current, $calculator),
             'inherited' => $inherited,
             'versions' => $this->versions($storeId, $target, $targetId, $versions),

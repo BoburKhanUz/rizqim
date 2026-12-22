@@ -71,6 +71,18 @@ describe('MarginView', () => {
     expect(screen.getByRole('link', { name: 'Choy' })).toBeInTheDocument();
   });
 
+  it('says which variants are costed through the dish recipe and its batch units', async () => {
+    const lavash = (variantId: number, name: string) => ({ ...dish(variantId, 'Lavash', { recipe_target: 'product', recipe_target_id: 300 }), product_id: 300, variant_name: name });
+    mockFetch({ ...routes(), 'GET /api/v1/owner/costing/menu': () => ok({ ...menu, rows: [...menu.rows, lavash(7, 'Kichik'), lavash(8, 'Katta')] }) });
+    renderPage(<MarginView />);
+
+    await screen.findByRole('link', { name: 'Shashlik' });
+    // Two variants of one dish share the dish's recipe: each costs its share of a batch unit
+    expect(screen.getAllByText(/partiya birligi × variant sarfi/)).toHaveLength(2);
+    // One variant with the dish's recipe (Osh), or a recipe of its own (Shashlik): nothing to say
+    expect(within(rowOf('Osh')).queryByText(/partiya birligi/)).not.toBeInTheDocument();
+  });
+
   it('sends the new prices as strings and shows the "if" columns', async () => {
     const { calls } = mockFetch(routes());
     const user = userEvent.setup();

@@ -179,7 +179,7 @@ class CostBooksTest extends TestCase
     {
         $view = app(\App\Domain\Pos\Costing\RecipeView::class);
         $empty = $view->show($this->store->id, RecipeTarget::VARIANT, $this->variant->id);
-        $this->assertSame(['variant', $this->variant->id, 'Cheeseburger (Regular)', 'piece', null, null, []], array_values($empty));
+        $this->assertSame(['variant', $this->variant->id, 'Cheeseburger (Regular)', 'piece', false, null, null, []], array_values($empty));
 
         $this->travelTo(Carbon::parse('2026-12-01 08:00:00'));
         $meat = $this->ingredient("Go'sht", 'kg', '90000');

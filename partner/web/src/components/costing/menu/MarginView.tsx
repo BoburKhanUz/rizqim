@@ -82,6 +82,12 @@ function MarginBody({ menu }: { menu: CostingMenu }) {
     .sort(COMPARE[sort]);
 
   const ifRows = new Map((result?.rows ?? []).map((item) => [item.variant_id, item]));
+  // Dishes whose several variants are costed through the dish's own recipe: its yield is in batch units and each
+  // variant costs its consumption of one (the place where a yield typed in sold pieces gives a cost that is too low)
+  const dishRecipeCount = new Map<number, number>();
+  for (const item of menu.rows) {
+    if (item.recipe_target === 'product') dishRecipeCount.set(item.product_id, (dishRecipeCount.get(item.product_id) ?? 0) + 1);
+  }
   const ifModifiers = new Map((result?.modifiers ?? []).map((item) => [item.modifier_id, item]));
   const { summary } = menu;
   const missingNames = new Map(menu.missing_ingredients.map((ingredient) => [ingredient.id, ingredient.name]));
@@ -161,7 +167,7 @@ function MarginBody({ menu }: { menu: CostingMenu }) {
             </thead>
             <tbody>
               {rows.map((item) => (
-                <Line key={item.variant_id} item={item} withIf={result !== null} after={ifRows.get(item.variant_id)} missing={item.missing.flatMap((id) => missingNames.get(id) ?? [])} />
+                <Line key={item.variant_id} item={item} withIf={result !== null} after={ifRows.get(item.variant_id)} missing={item.missing.flatMap((id) => missingNames.get(id) ?? [])} viaDish={item.recipe_target === 'product' && (dishRecipeCount.get(item.product_id) ?? 0) > 1} />
               ))}
             </tbody>
           </DataTable>
@@ -219,7 +225,7 @@ function Modifiers({ modifiers, after }: { modifiers: CostingMenuModifier[]; aft
   );
 }
 
-function Line({ item, withIf, after, missing }: { item: CostingMenuRow; withIf: boolean; after: WhatIfRow | undefined; missing: string[] }) {
+function Line({ item, withIf, after, missing, viaDish }: { item: CostingMenuRow; withIf: boolean; after: WhatIfRow | undefined; missing: string[]; viaDish: boolean }) {
   const { t, language } = useI18n();
   const loss = item.loss_making;
   const lossIf = isNegative(after?.margin_if);
@@ -231,6 +237,7 @@ function Line({ item, withIf, after, missing }: { item: CostingMenuRow; withIf: 
           {itemName(item)}
         </Link>
         {item.shared_recipe_warning && <span className="block text-caption text-warning-soft-fg">{t('cr_sharedRecipe')}</span>}
+        {viaDish && <span className="block text-caption text-fg-muted">{t('cr_dishRecipe')}</span>}
       </Td>
       <Td numeric>{money(item.price, language)}</Td>
       <Td numeric>{money(item.unit_cost, language)}</Td>

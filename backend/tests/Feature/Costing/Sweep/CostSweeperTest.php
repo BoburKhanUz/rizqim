@@ -417,7 +417,7 @@ class CostSweeperTest extends TestCase
         (new CostSoldLines($this->store->id))->handle(app(CostSweeper::class));
         $this->assertSame(['costed', '17000.0000', '0.00', '17000.00'], $this->costOf($line));
 
-        $events = array_values(array_filter(app(Schedule::class)->events(), fn ($event) => str_contains((string) $event->command, 'costing:sweep')));
+        $events = array_values(array_filter(app(Schedule::class)->events(), fn ($event) => str_ends_with((string) $event->command, 'costing:sweep')));
         $this->assertCount(1, $events);
         $this->assertSame('*/5 * * * *', $events[0]->expression);
         $this->assertTrue($events[0]->withoutOverlapping);

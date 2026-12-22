@@ -5,9 +5,11 @@ namespace App\Domain\Pos\Costing\Reports;
 use App\Domain\Pos\Billing\BillStatus;
 use App\Domain\Pos\Costing\CostBooks;
 use App\Domain\Pos\Costing\CostCalculator;
+use App\Domain\Pos\Costing\Sweep\CostSweeper;
 use App\Domain\Pos\Reports\AccountingExport;
 use App\Domain\Pos\Reports\DayReport;
 use App\Domain\Pos\Setup\PosSettings;
+use App\Domain\Pos\Shifts\ShiftStatus;
 use App\Enums\CostStatus;
 use App\Models\Branch;
 use App\Models\Store;
@@ -31,15 +33,25 @@ use Illuminate\Support\Facades\DB;
  * - recorded (default): order_item_costs, what each line cost WHEN IT WAS SOLD (CostSweeper). Only a line with the
  *   status `costed` has a cost. Everything else is "not covered": sold before the dish had a recipe (`no_recipe`),
  *   an ingredient without a price (`price_missing`), or not costed yet (`pending`: the sweeper runs every five
- *   minutes; a store without any recipe is never swept). The revenue of lines that are not covered is shown apart
- *   and is NEVER part of the profit or of a percent: profit = costed revenue - cost; coverage % = costed revenue /
- *   revenue. Nothing is costed backwards.
+ *   minutes). `pending` is only what a run of the sweeper will still cost: a line without a cost row that lies
+ *   outside the sweeper's catch-up window (CostSweeper::CATCH_UP_DAYS), that is deleted, or that belongs to a store
+ *   without any recipe (never swept) is counted as `no_recipe`, never "pending" for ever. The revenue of lines that
+ *   are not covered is shown apart and is NEVER part of the profit or of a percent: profit = costed revenue - cost;
+ *   coverage % = costed revenue / revenue. Nothing is costed backwards.
  * - current: an ESTIMATE, labelled so (`estimate` true): the quantity sold x what a unit of the variant costs by
  *   today's recipe and prices (CostCalculator::variant). Modifiers are not counted, and a combo or a daily set
  *   (which has no recipe of its own) is not covered.
  *
- * Bill discounts are not spread over dishes (as in the workbook): a row's profit is before the bills' discount; the
- * totals give the discount and `profit_after_discount` once. Channel commission is not subtracted.
+ * Discounts are not shown per dish (as in the workbook): a row's profit is before discount. The totals give
+ * `discount` (every discount of the period's sales), `costed_discount` (the part that fell on the covered lines: the
+ * bill items' own discount_amount, which BillSplitter fills; an online order's discount by the share of its covered
+ * lines) and `profit_after_discount` = profit - costed_discount. The discount of lines that are not covered is not
+ * taken from the profit of those that are (their revenue is not in it either).
+ *
+ * A line voided after its bill was paid (a refunded order that was then cancelled while still cooking) is not a
+ * sale here: it was not served and the sweeper never costs it. Refunds themselves are not subtracted (LIMITS), nor
+ * is channel commission; charges of a bill that are not lines (service charge, room and place fees, packaging,
+ * banquet packages) are not revenue here.
  *
  * Money and quantities are decimal strings; percents have one decimal and are null when their base is zero. Reads
  * only.
@@ -48,8 +60,11 @@ final class ProfitReport
 {
     public const MAX_DAYS = AccountingExport::MAX_DAYS;
 
-    /** SQL (aliases c = order_item_costs, %s = the quantity of the line this row bills): the line's cost share. */
-    public const COST_SHARE = "coalesce(sum(case when c.status = 'costed' then round(c.cost_total * %s / nullif(c.quantity, 0), 2) end), 0)";
+    /**
+     * SQL (aliases c = order_item_costs, %s = the quantity of the line this row bills): the lines' cost shares,
+     * summed exactly and rounded once (a line billed in thirds costs what it cost, not a tiyin more).
+     */
+    public const COST_SHARE = "round(coalesce(sum(case when c.status = 'costed' then c.cost_total * %s / nullif(c.quantity, 0) end), 0), 2)";
 
     /** SQL (%s = the amount this row bills): the amount whose line has a recorded cost. */
     public const COSTED_AMOUNT = "coalesce(sum(case when c.status = 'costed' then %s end), 0)";
@@ -58,16 +73,18 @@ final class ProfitReport
 
     public const ROW = 'array{key: string, date: string|null, product_variant_id: int|null, name: string, variant_name: string|null, category_id: int|null, category_name: string|null, unit: string|null, quantity: string|null, ' . self::FIGURES . '}';
 
-    public const SHAPE = 'array{period: array{from: string, to: string, days: int, timezone: string, basis: string}, branch_id: int|null, group_by: string, basis: string, basis_label: string, estimate: bool, has_recipes: bool, totals: array{' . self::FIGURES . ', uncosted: array{no_recipe: string, price_missing: string, pending: string}, discount: string, profit_after_discount: string}, rows: list<' . self::ROW . '>, limits: list<string>, generated_at: string}';
+    public const SHAPE = 'array{period: array{from: string, to: string, days: int, timezone: string, basis: string}, branch_id: int|null, group_by: string, basis: string, basis_label: string, estimate: bool, has_recipes: bool, totals: array{' . self::FIGURES . ', uncosted: array{no_recipe: string, price_missing: string, pending: string}, discount: string, costed_discount: string, profit_after_discount: string}, rows: list<' . self::ROW . '>, limits: list<string>, generated_at: string}';
 
     public const LIMITS = [
         "Foyda faqat tannarxi ma'lum sotuvlar bo'yicha hisoblanadi: retseptsiz yoki narxi kiritilmagan sotuvlarning tushumi alohida ko'rsatiladi va foydaga qo'shilmaydi. Qamrov % — tushumning tannarxi ma'lum qismi.",
         "Retsept kiritilishidan oldingi sotuvlar \"retseptsiz\" bo'lib qoladi: eski sotuvlarga orqaga qarab tannarx yozilmaydi. Ular uchun \"bugungi narxda\" ko'rinishi bor — u taxminiy.",
         "\"Bugungi narxda\" (taxminiy): sotilgan miqdor × bugungi retsept va bugungi narxdagi tannarx; qo'shimchalar (modifikator) hisobga olinmaydi, kombo va komplekslar qamrovga kirmaydi.",
-        "Chegirma schyot darajasida: taomlarga taqsimlanmagan. Qatordagi foyda — chegirmadan oldin; jami blokida chegirma bir marta ayiriladi.",
+        "Chegirma taomlar bo'yicha ko'rsatilmaydi: qatordagi foyda — chegirmadan oldin. Jami blokida foydadan faqat tannarxi ma'lum sotuvlarga to'g'ri kelgan chegirma bir marta ayiriladi; tannarxi noma'lum sotuvlarning chegirmasi foydaga ta'sir qilmaydi.",
         "Kanal (agregator) komissiyasi, ish haqi, ijara va boshqa xarajatlar ayirilmagan: bu taom tannarxidan keyingi foyda.",
+        "Qaytarilgan to'lovlar (vozvrat) ayirilmagan: to'langan schyot sotuv bo'lib qoladi, chunki taom berilgan. Qaytarilgan summani kunlik hisobot va buxgalteriya faylidan ko'ring. To'lovdan keyin bekor qilinib o'chirilgan taomlar bu hisobotga kirmaydi.",
+        "Xizmat haqi, xona va joy haqi, qadoq hamda banket paketlari tushumga kirmaydi: bu yerda faqat taom qatorlari.",
         "Kun — biznes kun (filialning kun boshi bo'yicha): kassadagi sotuv to'langan smena kuniga, onlayn buyurtma berilgan kuniga yoziladi.",
-        "Tannarx sotuvdan keyin bir necha daqiqa ichida yoziladi: eng so'nggi sotuvlar qisqa vaqt \"kutilmoqda\" bo'lib turishi mumkin.",
+        "Tannarx sotuvdan keyin bir necha daqiqa ichida yoziladi: eng so'nggi sotuvlar qisqa vaqt \"kutilmoqda\" bo'lib turishi mumkin. " . CostSweeper::CATCH_UP_DAYS . " kundan eski, tannarxi yozilmagan sotuvlar \"retseptsiz\" deb ko'rsatiladi.",
     ];
 
     public function __construct(
@@ -86,7 +103,11 @@ final class ProfitReport
             ->orderBy('id')->get();
         $byDay = $groupBy === ProfitGroupBy::DAY;
 
-        $lines = [...$this->billed($store, $branches->all(), $from, $to, $byDay), ...$this->online($store, $branches->all(), $from, $to, $branch === null, $zone, $byDay)];
+        $hasRecipes = $this->books->storeHasRecipes((int) $store->id);
+        // Since when a line without a cost row is still "pending" (a run of the sweeper will take it); null: never
+        $pendingSince = $hasRecipes ? CostSweeper::catchUpSince() : null;
+
+        $lines = [...$this->billed($store, $branches->all(), $from, $to, $byDay, $pendingSince), ...$this->online($store, $branches->all(), $from, $to, $branch === null, $zone, $byDay, $pendingSince)];
         if ($basis === ProfitBasis::CURRENT) {
             $lines = $this->atCurrentCost((int) $store->id, $lines);
         }
@@ -146,7 +167,7 @@ final class ProfitReport
             'basis' => $basis->value,
             'basis_label' => $basis->label(),
             'estimate' => $basis === ProfitBasis::CURRENT,
-            'has_recipes' => $this->books->storeHasRecipes((int) $store->id),
+            'has_recipes' => $hasRecipes,
             'totals' => $figures + [
                 'uncosted' => [
                     'no_recipe' => $total['no_recipe']->toString(),
@@ -154,7 +175,8 @@ final class ProfitReport
                     'pending' => $total['pending']->toString(),
                 ],
                 'discount' => $discount->toString(),
-                'profit_after_discount' => Money::of($figures['profit'])->minus($discount)->toString(),
+                'costed_discount' => $total['costed_discount']->toString(),
+                'profit_after_discount' => Money::of($figures['profit'])->minus($total['costed_discount'])->toString(),
             ],
             'rows' => $rows,
             'limits' => self::LIMITS,
@@ -201,19 +223,30 @@ final class ProfitReport
      * @param  list<Branch>  $branches
      * @return list<array<string, mixed>>
      */
-    private function billed(Store $store, array $branches, string $from, string $to, bool $byDay): array
+    private function billed(Store $store, array $branches, string $from, string $to, bool $byDay, ?CarbonImmutable $pendingSince): array
     {
         if ($branches === []) {
             return [];
         }
-        $shifts = DB::table('pos_shifts')
+        $shifts = [];
+        // The shifts the sweeper still looks at: a business day inside its catch-up window, or still open
+        $recent = [];
+        $rows = DB::table('pos_shifts')
             ->where('store_id', $store->id)
             ->whereIn('branch_id', array_map(fn (Branch $branch) => (int) $branch->id, $branches))
             ->whereBetween('business_date', [$from, $to])
-            ->pluck('business_date', 'id')->all();
+            ->get(['id', 'business_date', 'status']);
+        foreach ($rows as $row) {
+            $shifts[(int) $row->id] = (string) $row->business_date;
+            if ($pendingSince !== null && ((string) $row->status === ShiftStatus::OPEN->value || substr((string) $row->business_date, 0, 10) >= $pendingSince->toDateString())) {
+                $recent[] = (int) $row->id;
+            }
+        }
         if ($shifts === []) {
             return [];
         }
+        // Integers of our own query, written into the statement (SELECT's bindings would have to be ordered by hand)
+        $pending = $recent === [] ? 'false' : 'oi.deleted_at is null and b.shift_id in (' . implode(',', $recent) . ')';
 
         $rows = DB::table('order_bill_items as bi')
             ->join('order_bills as b', 'b.id', '=', 'bi.bill_id')
@@ -225,14 +258,16 @@ final class ProfitReport
             ->whereIn('b.shift_id', array_keys($shifts))
             // The parts of a combo are zero-priced kitchen lines: the combo line carries the money and the cost
             ->whereNull('oi.combo_parent_id')
+            // Voided after its bill was paid (a refunded order cancelled while cooking): not served, not a sale
+            ->whereNull('oi.voided_at')
             ->groupBy('oi.product_variant_id', 'oi.product_name', 'oi.variant_name', 'oi.unit')
             ->groupByRaw('(oi.combo_parts is not null or oi.set_parts is not null)')
             ->when($byDay, fn ($query) => $query->groupBy('b.shift_id')->addSelect('b.shift_id'))
             ->selectRaw('oi.product_variant_id, oi.product_name, oi.variant_name, oi.unit, (oi.combo_parts is not null or oi.set_parts is not null) as composite, '
-                . self::sums('bi.quantity', 'bi.amount'))
+                . self::sums('bi.quantity', 'bi.amount', 'coalesce(bi.discount_amount, 0)', $pending))
             ->get();
 
-        return $rows->map(fn (object $row) => self::lineOf($row, $byDay ? (string) $shifts[(int) $row->shift_id] : null))->all();
+        return $rows->map(fn (object $row) => self::lineOf($row, $byDay ? $shifts[(int) $row->shift_id] : null))->all();
     }
 
     /**
@@ -241,8 +276,14 @@ final class ProfitReport
      * @param  list<Branch>  $branches
      * @return list<array<string, mixed>>
      */
-    private function online(Store $store, array $branches, string $from, string $to, bool $wholeStore, string $zone, bool $byDay): array
+    private function online(Store $store, array $branches, string $from, string $to, bool $wholeStore, string $zone, bool $byDay, ?CarbonImmutable $pendingSince): array
     {
+        // A moment of our own making (Y-m-d H:i:s), written into the statement
+        $pending = $pendingSince === null ? 'false' : "orders.created_at >= '" . $pendingSince->format('Y-m-d H:i:s') . "'";
+        // The order's discount by the line's share of the order's live lines
+        $discount = 'coalesce(orders.discount, 0) * oi.total_price / nullif((select sum(x.total_price) from order_items x'
+            . ' where x.order_id = orders.id and x.deleted_at is null and x.voided_at is null and x.combo_parent_id is null), 0)';
+
         $starts = [0 => PosSettings::timeOf(null)];
         foreach ($branches as $branch) {
             $starts[(int) $branch->id] = PosSettings::timeOf($branch->getAttribute('business_day_starts_at'));
@@ -259,7 +300,7 @@ final class ProfitReport
                 ->groupBy('oi.product_variant_id', 'oi.product_name', 'oi.variant_name', 'oi.unit')
                 ->groupByRaw('(oi.combo_parts is not null or oi.set_parts is not null)')
                 ->selectRaw('oi.product_variant_id, oi.product_name, oi.variant_name, oi.unit, (oi.combo_parts is not null or oi.set_parts is not null) as composite, '
-                    . self::sums('oi.quantity', 'oi.total_price'));
+                    . self::sums('oi.quantity', 'oi.total_price', $discount, $pending));
             if ($byDay) {
                 // The business day an order was placed on: its local moment minus the branch's day start. The zone
                 // is one PHP knows (StoreTimezone) and the start is HH:MM (PosSettings::timeOf): written into the
@@ -275,15 +316,21 @@ final class ProfitReport
         return $lines;
     }
 
-    /** The select list of the sums of one line set: $quantity and $amount are what the row bills of its line. */
-    private static function sums(string $quantity, string $amount): string
+    /**
+     * The select list of the sums of one line set: $quantity, $amount and $discount are what the row bills of its
+     * line; $pending is the SQL condition under which a line without a cost row will still be costed by the sweeper
+     * (otherwise it is counted as without a recipe).
+     */
+    private static function sums(string $quantity, string $amount, string $discount, string $pending): string
     {
         return "sum({$quantity}) as quantity, coalesce(sum({$amount}), 0) as revenue, "
             . sprintf(self::COSTED_AMOUNT, $amount) . ' as costed_revenue, '
             . sprintf(self::COST_SHARE, $quantity) . ' as cost, '
-            . "coalesce(sum(case when c.status = 'no_recipe' then {$amount} end), 0) as no_recipe, "
+            . "round(coalesce(sum({$discount}), 0), 2) as discount, "
+            . "round(coalesce(sum(case when c.status = 'costed' then {$discount} end), 0), 2) as costed_discount, "
+            . "coalesce(sum(case when c.status = 'no_recipe' or (c.order_item_id is null and not ({$pending})) then {$amount} end), 0) as no_recipe, "
             . "coalesce(sum(case when c.status = 'partial' then {$amount} end), 0) as price_missing, "
-            . "coalesce(sum(case when c.order_item_id is null then {$amount} end), 0) as pending";
+            . "coalesce(sum(case when c.order_item_id is null and ({$pending}) then {$amount} end), 0) as pending";
     }
 
     /**
@@ -302,6 +349,8 @@ final class ProfitReport
             'revenue' => Money::of($row->revenue),
             'costed_revenue' => Money::of($row->costed_revenue),
             'cost' => Money::of($row->cost),
+            'discount' => Money::of($row->discount),
+            'costed_discount' => Money::of($row->costed_discount),
             'no_recipe' => Money::of($row->no_recipe),
             'price_missing' => Money::of($row->price_missing),
             'pending' => Money::of($row->pending),
@@ -321,7 +370,7 @@ final class ProfitReport
         $calculator = new CostCalculator($this->books->current($storeId));
         $costs = [];
         foreach ($lines as $k => $line) {
-            foreach (['costed_revenue', 'cost', 'no_recipe', 'price_missing', 'pending'] as $key) {
+            foreach (['costed_revenue', 'cost', 'costed_discount', 'no_recipe', 'price_missing', 'pending'] as $key) {
                 $line[$key] = Money::zero();
             }
             $variantId = $line['product_variant_id'];
@@ -333,6 +382,7 @@ final class ProfitReport
             } else {
                 $amount = BigDecimal::of((string) $cost->total($line['quantity']));
                 $line['costed_revenue'] = $line['revenue'];
+                $line['costed_discount'] = $line['discount'];
                 $line['cost'] = Money::of($amount->isNegative() ? '0' : $amount->__toString());
             }
             $lines[$k] = $line;
@@ -370,7 +420,8 @@ final class ProfitReport
     }
 
     /**
-     * The discounts of the same sales: of the paid bills of the period's shifts, and of the online orders.
+     * Every discount of the same sales (`discount` of the totals; the part on the covered lines comes with the
+     * lines: sums()): of the paid bills of the period's shifts, and of the online orders.
      *
      * @param  list<Branch>  $branches
      */
@@ -395,24 +446,24 @@ final class ProfitReport
     }
 
     /**
-     * @return array{quantity: BigDecimal, revenue: Money, costed_revenue: Money, cost: Money, no_recipe: Money, price_missing: Money, pending: Money}
+     * @return array{quantity: BigDecimal, revenue: Money, costed_revenue: Money, cost: Money, costed_discount: Money, no_recipe: Money, price_missing: Money, pending: Money}
      */
     private static function blank(): array
     {
         $zero = Money::zero();
 
-        return ['quantity' => BigDecimal::zero(), 'revenue' => $zero, 'costed_revenue' => $zero, 'cost' => $zero, 'no_recipe' => $zero, 'price_missing' => $zero, 'pending' => $zero];
+        return ['quantity' => BigDecimal::zero(), 'revenue' => $zero, 'costed_revenue' => $zero, 'cost' => $zero, 'costed_discount' => $zero, 'no_recipe' => $zero, 'price_missing' => $zero, 'pending' => $zero];
     }
 
     /**
-     * @param  array{quantity: BigDecimal, revenue: Money, costed_revenue: Money, cost: Money, no_recipe: Money, price_missing: Money, pending: Money}  $sums
+     * @param  array{quantity: BigDecimal, revenue: Money, costed_revenue: Money, cost: Money, costed_discount: Money, no_recipe: Money, price_missing: Money, pending: Money}  $sums
      * @param  array<string, mixed>  $line
-     * @return array{quantity: BigDecimal, revenue: Money, costed_revenue: Money, cost: Money, no_recipe: Money, price_missing: Money, pending: Money}
+     * @return array{quantity: BigDecimal, revenue: Money, costed_revenue: Money, cost: Money, costed_discount: Money, no_recipe: Money, price_missing: Money, pending: Money}
      */
     private static function add(array $sums, array $line): array
     {
         $sums['quantity'] = $sums['quantity']->plus($line['quantity']);
-        foreach (['revenue', 'costed_revenue', 'cost', 'no_recipe', 'price_missing', 'pending'] as $key) {
+        foreach (['revenue', 'costed_revenue', 'cost', 'costed_discount', 'no_recipe', 'price_missing', 'pending'] as $key) {
             $sums[$key] = $sums[$key]->plus($line[$key]);
         }
 

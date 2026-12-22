@@ -19,6 +19,14 @@ use Illuminate\Support\Facades\DB;
  *   force in the window with their lines, the store's variants.
  *
  * current() / at() answer one instant; history() a window (the sweeper costs each sold line at its own instant).
+ *
+ * What "at an instant" covers (money review S5): the RECIPE VERSIONS and the PRICES in force then. The rest is read
+ * as it is now and has no history: a variant's batch_consumption, unit and dish, an ingredient's kind and base unit.
+ * A book of a past instant therefore answers with today's values of those; a late sweep or a repair after such a
+ * change may differ from what an on-time sweep wrote.
+ *
+ * Ties (N2): instants are whole seconds. A price whose effective_from, or a version whose valid_from, is the very
+ * second asked for is in force; of two price rows of one ingredient in the same second the later row (id) wins.
  * current() is remembered for the life of this object and the store's CostingRevision: resolve the service once per
  * request and reuse it.
  */
