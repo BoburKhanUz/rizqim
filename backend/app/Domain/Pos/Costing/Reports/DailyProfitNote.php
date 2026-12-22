@@ -1,0 +1,117 @@
+<?php
+
+namespace App\Domain\Pos\Costing\Reports;
+
+use App\Domain\Pos\Costing\CostBooks;
+use App\Domain\Pos\Costing\Sweep\CostSweeper;
+use App\Domain\Pos\Reports\DayReportText;
+use App\Models\Branch;
+use App\Models\Store;
+use App\Support\Money;
+use Brick\Math\BigDecimal;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * Wave A1 (tannarx kartasi, design 3.3, owner's decision 3): the profit message of the nightly Telegram report — the
+ * recorded profit of one business day, its food cost % and the recipe coverage %, from ProfitReport (basis
+ * `recorded`: what each line cost when it was sold).
+ *
+ * Sent only when the owner switched it on (owner_report_settings.include_profit, off by default) and only to the
+ * owners' private chats (OwnerDailyReports::profitChats), never to the store's group. Built by the worker of the
+ * `reports` queue, like the report itself: nothing on the till's path calls this.
+ *
+ * Says nothing (null) for a store without recipes or a day without sales. With a coverage under
+ * config('reports.daily.profit_min_coverage_percent') it gives NO profit figure: a profit of a small part of the
+ * day's sales would be read as the day's profit; it says that the coverage is low instead.
+ */
+final class DailyProfitNote
+{
+    public function __construct(
+        private readonly ProfitReport $profit,
+        private readonly CostBooks $books,
+        private readonly CostSweeper $sweeper,
+    ) {}
+
+    /**
+     * Costs the store's sold lines that have no cost row yet (the sweeper runs every five minutes; the day's last
+     * sales may still wait). Its own short statements, idempotent; a failure only lowers the coverage shown.
+     */
+    public function sweep(Store $store): void
+    {
+        try {
+            $this->sweeper->sweep((int) $store->id);
+        } catch (Throwable $e) {
+            Log::warning('Cost sweep before the daily profit note failed', ['store_id' => (int) $store->id, 'error' => mb_substr($e->getMessage(), 0, 300)]);
+        }
+    }
+
+    /**
+     * The figures of the day for the branches the report is about (the whole store: the online orders without a
+     * branch too), or null when the store has no recipe.
+     *
+     * @param  list<Branch>  $branches
+     * @return array{revenue: string, costed_revenue: string, uncosted_revenue: string, cost: string, profit: string, food_cost_percent: string|null, margin_percent: string|null, coverage_percent: string|null}|null
+     */
+    public function figures(Store $store, array $branches, bool $wholeStore, string $businessDate): ?array
+    {
+        if (!$this->books->storeHasRecipes((int) $store->id)) {
+            return null;
+        }
+
+        $sums = ['revenue' => Money::zero(), 'costed_revenue' => Money::zero(), 'cost' => Money::zero()];
+        foreach ($wholeStore ? [null] : $branches as $branch) {
+            $totals = $this->profit->build($store, $branch, $businessDate, $businessDate, ProfitGroupBy::DAY)['totals'];
+            foreach ($sums as $key => $sum) {
+                $sums[$key] = $sum->plus($totals[$key]);
+            }
+        }
+
+        return ProfitReport::figures($sums);
+    }
+
+    /**
+     * The message, or null when there is nothing to say (no recipes, no sales).
+     *
+     * @param  list<Branch>  $branches
+     */
+    public function text(Store $store, array $branches, bool $wholeStore, string $businessDate): ?string
+    {
+        $figures = $this->figures($store, $branches, $wholeStore, $businessDate);
+        if ($figures === null || $figures['coverage_percent'] === null) {
+            return null;
+        }
+
+        $lines = [
+            'Foyda — ' . CarbonImmutable::parse($businessDate, 'UTC')->format('d.m.Y'),
+            (string) $store->name,
+        ];
+        $coverage = self::percent($figures['coverage_percent']);
+        $minimum = max(0, min(100, (int) config('reports.daily.profit_min_coverage_percent', 50)));
+        if (BigDecimal::of($figures['coverage_percent'])->isLessThan($minimum)) {
+            $lines[] = "Foyda ko'rsatilmadi: qamrov past — tushumning atigi {$coverage} qismida tannarx ma'lum.";
+            $lines[] = "Qolgan sotuvlar retseptsiz yoki masalliq narxi kiritilmagan. Retsept va narxlarni to'ldiring — shunda kunlik foyda ko'rinadi.";
+
+            return implode("\n", $lines);
+        }
+
+        $lines[] = 'Taxminiy foyda: ' . DayReportText::som($figures['profit']) . ' · food cost ' . self::percent($figures['food_cost_percent']) . ' · qamrov ' . $coverage;
+        if (Money::of($figures['uncosted_revenue'])->isPositive()) {
+            $lines[] = 'Tannarxi noma\'lum sotuvlar: ' . DayReportText::som($figures['uncosted_revenue']) . " — foydaga qo'shilmagan.";
+        }
+        $lines[] = "Faqat taom tannarxi ayirilgan: chegirma, ish haqi, ijara va boshqa xarajatlar hisobga olinmagan.";
+
+        return implode("\n", $lines);
+    }
+
+    /** "36.4" as "36,4 %", "82.0" as "82 %"; no base: "—". */
+    private static function percent(?string $percent): string
+    {
+        if ($percent === null) {
+            return '—';
+        }
+
+        return str_replace('.', ',', str_ends_with($percent, '.0') ? substr($percent, 0, -2) : $percent) . ' %';
+    }
+}

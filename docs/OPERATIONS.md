@@ -1943,6 +1943,17 @@ CSV hisobotlar ham shu navbatda. Yangi xizmat kerak emas; faqat `queue-reports` 
 | `retry_after_error_minutes` | 10 | Dispatch xato bergan do'kon shuncha keyin qayta olinadi |
 | `correction_after_minutes` | 60 | Tuzatish xabari keyingi biznes kunning shuncha daqiqasida tekshiriladi |
 | `statement_timeout_ms` | 10000 | Hisobot o'qish so'rovlarining chegarasi |
+| `profit_min_coverage_percent` | 50 | A1: foyda xabarida qamrov shundan past bo'lsa foyda raqami ko'rsatilmaydi, «qamrov past» deyiladi |
+
+**Foyda xabari (A1, tannarx kartasi).** `owner_report_settings.include_profit` — **sukut bo'yicha o'chiq**. Egasi paneldagi
+«Kunlik hisobot Telegramga» kartasida «Foyda xabarini ham yuborish» ni yoqadi (yoqish uchun `costs.view` yoki `costs.manage`
+kerak, aks holda 403 `costs_permission_required`; o'zgarish `reports.daily_settings.updated` auditiga yoziladi). Yoqilganda
+hisobotdan keyin alohida xabar boradi: kunning yozilgan foydasi, food cost % va retsept qamrovi %. U **faqat egalarning shaxsiy
+chatiga** boradi — hisobot do'kon guruhiga (`store_chat`) yuborilsa ham guruhga va xodimlarga hech qachon bormaydi. Retsepti
+yo'q do'kon yoki savdosiz kun uchun xabar yo'q. Yuborishdan oldin ishchi shu do'kon uchun `costing:sweep` ishini o'zi bajaradi
+(kunning oxirgi sotuvlari ham tannarxlansin). Xabar qo'shimcha: u yetib bormasa hisobot holati (`sent`) o'zgarmaydi, faqat logga
+yoziladi («Daily profit note not delivered»); ketgan xabar `owner_report_runs.totals.delivered.profit` da saqlanadi va qayta
+yuborilmaydi. Tuzatish xabarida foyda yo'q.
 
 **Kesh umumiy bo'lishi shart (Redis).** Har hisobot qatori uchun ishchi `Cache::lock("owner-report-run:...")` oladi: bir qator ikki
 marta navbatga tushsa ham, bitta ishchi yuboradi. Bu faqat kesh barcha ishchilar uchun **umumiy** bo'lsa ishlaydi: productionda
