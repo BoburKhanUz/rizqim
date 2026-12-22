@@ -611,6 +611,22 @@ class _PaymentPageState extends State<PaymentPage> {
     await _afterPayment(r, openDrawer: false);
   }
 
+  /// Review wave U (S3): leaves with [outcome] from this page's own route. A plain `Navigator.pop` takes the top
+  /// route, which may be a dialog opened from the page (manager approval, "QR hali kutilmoqda", the key list) when a
+  /// QR confirmation arrives: the dialog would get the outcome and the page would stay. Whatever stands over the
+  /// page is dismissed first (its caller gets `null`).
+  void _close(PaymentOutcome outcome) {
+    final ModalRoute<Object?>? route = ModalRoute.of(context);
+    final NavigatorState navigator = Navigator.of(context);
+    if (route == null || !route.isActive) {
+      // No route of its own (or already leaving): nothing above it can be told apart
+      navigator.pop(outcome);
+      return;
+    }
+    navigator.popUntil((Route<Object?> r) => identical(r, route));
+    navigator.pop(outcome);
+  }
+
   Future<void> _afterPayment(
     PosBillResult r, {
     required bool openDrawer,
@@ -619,13 +635,11 @@ class _PaymentPageState extends State<PaymentPage> {
     if (_finished) return;
     final ReceiptPrinter printer = ReceiptPrinter.of(context);
     if (r.bill.fiscal.status == 'issued') {
-      _finished = true;
+      // Rebuilt: the back arrow is held too while the receipt is read ([_settling])
+      setState(() => _finished = true);
       await printSale(context, r.bill, widget.order, openDrawer: openDrawer);
       if (!mounted) return;
-      Navigator.pop(
-        context,
-        PaymentOutcome(bill: r.bill, orderClosed: r.order.isClosed),
-      );
+      _close(PaymentOutcome(bill: r.bill, orderClosed: r.order.isClosed));
       return;
     }
     if (r.bill.fiscal.status == 'offline') {
@@ -636,10 +650,7 @@ class _PaymentPageState extends State<PaymentPage> {
         context,
         "To'lov olindi (internetsiz). Fiskal chek internet tiklangach chiqadi va chop etiladi.",
       );
-      Navigator.pop(
-        context,
-        PaymentOutcome(bill: r.bill, orderClosed: r.order.isClosed),
-      );
+      _close(PaymentOutcome(bill: r.bill, orderClosed: r.order.isClosed));
       return;
     }
     if (r.bill.dueAmount.isPositive) {
@@ -670,10 +681,7 @@ class _PaymentPageState extends State<PaymentPage> {
       if (r.bill.fiscal.status == 'issued') {
         await printSale(context, r.bill, widget.order);
         if (!mounted) return;
-        Navigator.pop(
-          context,
-          PaymentOutcome(bill: r.bill, orderClosed: r.order.isClosed),
-        );
+        _close(PaymentOutcome(bill: r.bill, orderClosed: r.order.isClosed));
       } else {
         setState(() => _pending = r);
         showPosMessage(
@@ -722,12 +730,17 @@ class _PaymentPageState extends State<PaymentPage> {
   /// Something of this payment would be lost by leaving.
   bool get _started => _parts.isNotEmpty;
 
-  /// A dialog must not be open when a request in flight or a QR confirmation closes this page with its result.
-  bool get _inFlight => _busy || _qrActive;
+  /// The payment's result is known and the page is on its way out (the sale receipt is being read and printed): not
+  /// the "chek kutilmoqda" screen, which waits for the cashier.
+  bool get _settling => _finished && _pending == null;
+
+  /// A dialog must not be open when a request in flight or a QR confirmation closes this page with its result, and
+  /// nothing may leave the page with no result once the payment is known.
+  bool get _inFlight => _busy || _qrActive || _settling;
 
   Future<void> _escape() async {
     if (_pending != null) {
-      Navigator.pop(context, PaymentOutcome(bill: _bill, orderClosed: false));
+      _close(PaymentOutcome(bill: _bill, orderClosed: false));
       return;
     }
     if (_started) {
@@ -763,16 +776,19 @@ class _PaymentPageState extends State<PaymentPage> {
       (_) => unawaited(showShortcutHelp(context)),
       enabled: () => !_inFlight,
     ),
-    // Locking closes the page: never under a payment request
+    // Locking closes the page: never under a payment request or while a known payment is closing the page
     PosLockIntent: PosShortcutAction<PosLockIntent>(
       (_) => unawaited(_scope.session.lock()),
-      enabled: () => !_busy,
+      enabled: () => !_busy && !_settling,
     ),
   };
 
   @override
-  Widget build(BuildContext context) =>
-      PosShortcutPage(actions: _pageActions, child: _page(context));
+  Widget build(BuildContext context) => PopScope<Object?>(
+    // The back arrow and the system back: the same rule as Esc once the payment is known ([_close] still leaves)
+    canPop: !_settling,
+    child: PosShortcutPage(actions: _pageActions, child: _page(context)),
+  );
 
   Widget _page(BuildContext context) {
     final RzColors c = context.rz;
@@ -832,10 +848,8 @@ class _PaymentPageState extends State<PaymentPage> {
             RzButton(
               label: 'Keyinroq (Navbatda kuzatish)',
               variant: RzButtonVariant.ghost,
-              onPressed: () => Navigator.pop(
-                context,
-                PaymentOutcome(bill: _bill, orderClosed: false),
-              ),
+              onPressed: () =>
+                  _close(PaymentOutcome(bill: _bill, orderClosed: false)),
             ),
           ],
         ),
