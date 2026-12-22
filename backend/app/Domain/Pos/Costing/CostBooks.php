@@ -1,0 +1,130 @@
+<?php
+
+namespace App\Domain\Pos\Costing;
+
+use App\Enums\IngredientKind;
+use App\Enums\MenuUnit;
+use App\Models\Recipe;
+use Brick\Math\BigDecimal;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * A1: loads a store's recipes and prices for the cost calculator. Reads only, always with the store named in the
+ * query (it runs in tenant requests and in queue workers alike), a handful of queries per store whatever the size of
+ * the menu:
+ *
+ *   ingredients, the price rows (one per ingredient at the window's start + those inside it), the recipe versions in
+ *   force in the window with their lines, the store's variants.
+ *
+ * current() / at() answer one instant; history() a window (the sweeper costs each sold line at its own instant).
+ * current() is remembered for the life of this object and the store's CostingRevision: resolve the service once per
+ * request and reuse it.
+ */
+final class CostBooks
+{
+    /** @var array<string, CostBook> */
+    private array $current = [];
+
+    /** The book in force now. */
+    public function current(int $storeId): CostBook
+    {
+        $key = $storeId . ':' . CostingRevision::of($storeId);
+
+        return $this->current[$key] ??= $this->at($storeId, now());
+    }
+
+    /** The book in force at $instant (the recipe versions and prices valid then). */
+    public function at(int $storeId, CarbonInterface $instant): CostBook
+    {
+        return $this->history($storeId, $instant, $instant)->at($instant);
+    }
+
+    public function calculator(int $storeId, ?CarbonInterface $instant = null): CostCalculator
+    {
+        return new CostCalculator($instant === null ? $this->current($storeId) : $this->at($storeId, $instant));
+    }
+
+    /**
+     * Everything in force anywhere between $from and $to (both included).
+     */
+    public function history(int $storeId, CarbonInterface $from, CarbonInterface $to): CostHistory
+    {
+        $from = Carbon::instance($from)->startOfSecond();
+        $to = Carbon::instance($to)->startOfSecond();
+
+        $ingredients = [];
+        foreach (DB::table('ingredients')->where('store_id', $storeId)->get(['id', 'kind', 'base_unit']) as $row) {
+            $ingredients[(int) $row->id] = [
+                'kind' => IngredientKind::from((string) $row->kind),
+                'base_unit' => $row->base_unit === null ? null : MenuUnit::from((string) $row->base_unit),
+            ];
+        }
+
+        $prices = [];
+        // The price each ingredient had when the window starts: its latest row up to then
+        $opening = DB::table('ingredient_prices')->where('store_id', $storeId)->where('effective_from', '<=', $from)
+            ->selectRaw('DISTINCT ON (ingredient_id) ingredient_id, price, effective_from')
+            ->orderBy('ingredient_id')->orderByDesc('effective_from')->orderByDesc('id')
+            ->get();
+        foreach ($opening as $row) {
+            $prices[(int) $row->ingredient_id][] = ['at' => Carbon::parse($row->effective_from)->getTimestamp(), 'price' => BigDecimal::of((string) $row->price)];
+        }
+        if ($to->gt($from)) {
+            $later = DB::table('ingredient_prices')->where('store_id', $storeId)
+                ->where('effective_from', '>', $from)->where('effective_from', '<=', $to)
+                ->orderBy('effective_from')->orderBy('id')
+                ->get(['ingredient_id', 'price', 'effective_from']);
+            foreach ($later as $row) {
+                $prices[(int) $row->ingredient_id][] = ['at' => Carbon::parse($row->effective_from)->getTimestamp(), 'price' => BigDecimal::of((string) $row->price)];
+            }
+        }
+
+        $recipes = [];
+        $versions = Recipe::query()->where('store_id', $storeId)
+            ->where('valid_from', '<=', $to)
+            ->where(fn ($open) => $open->whereNull('valid_to')->orWhere('valid_to', '>', $from))
+            ->with('lines')
+            ->orderBy('id')
+            ->get();
+        foreach ($versions as $version) {
+            $recipes[] = [
+                'from' => $version->valid_from->getTimestamp(),
+                'to' => $version->valid_to?->getTimestamp(),
+                'recipe' => RecipeData::fromModel($version),
+            ];
+        }
+
+        $variants = [];
+        // Deleted variants and dishes too: a line sold last week may name one
+        $rows = DB::table('product_variants')->join('products', 'products.id', '=', 'product_variants.product_id')
+            ->where('products.store_id', $storeId)
+            ->get(['product_variants.id', 'product_variants.product_id', 'product_variants.batch_consumption', 'product_variants.unit']);
+        foreach ($rows as $row) {
+            $variants[(int) $row->id] = [
+                'product_id' => (int) $row->product_id,
+                'batch_consumption' => BigDecimal::of((string) ($row->batch_consumption ?? '1')),
+                'unit' => MenuUnit::tryFrom((string) $row->unit) ?? MenuUnit::PIECE,
+            ];
+        }
+
+        return new CostHistory($storeId, $from->getTimestamp(), $to->getTimestamp(), $ingredients, $prices, $recipes, $variants);
+    }
+
+    /** Whether the store has written any recipe at all (the sweeper skips the stores that have none). */
+    public function storeHasRecipes(int $storeId): bool
+    {
+        return DB::table('recipes')->where('store_id', $storeId)->exists();
+    }
+
+    /**
+     * The stores that have at least one recipe.
+     *
+     * @return list<int>
+     */
+    public function storesWithRecipes(): array
+    {
+        return DB::table('recipes')->distinct()->orderBy('store_id')->pluck('store_id')->map(fn ($id) => (int) $id)->all();
+    }
+}

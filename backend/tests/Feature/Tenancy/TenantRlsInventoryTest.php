@@ -69,6 +69,8 @@ class TenantRlsInventoryTest extends TestCase
         'finance_adjustments' => self::PLATFORM,
         'fiscal_receipt_keys' => self::REGISTRY,
         'halls' => self::CONFIG,
+        // Wave A1: the price journal of the ingredients (so'm per unit, a setting the owner types; no money movement)
+        'ingredient_prices' => self::CONFIG,
         'ingredients' => self::CONFIG,
         'integration_connections' => self::CONFIG,
         'kitchen_station_routes' => self::CONFIG,
@@ -95,6 +97,10 @@ class TenantRlsInventoryTest extends TestCase
         'pos_waitlist_entries' => self::WORK,
         'printers' => self::CONFIG,
         'products' => self::PUBLIC,
+        // Wave A1: the lines of a recipe version (ingredient, quantity, loss %)
+        'recipe_lines' => self::CONFIG,
+        // Wave A1: recipe versions of the store's dishes
+        'recipes' => self::CONFIG,
         'role_permission_overrides' => self::CONFIG,
         'room_tariff_calendars' => self::CONFIG,
         'room_tariffs' => self::CONFIG,

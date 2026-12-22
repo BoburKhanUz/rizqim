@@ -374,6 +374,8 @@ trait TenancyWorld
         $w['stop_entry'] = $latest(\App\Models\StopListEntry::class);
         $this->own($o, 'POST', '/owner/ingredients', ['name' => $p . 'Piyoz', 'unit' => 'kg']);
         $w['ingredient'] = $latest(\App\Models\Ingredient::class);
+        // Wave A1: with a base unit, so that the costing routes can price it and write it into a recipe
+        $w['ingredient']->forceFill(['base_unit' => 'kg'])->save();
         $this->own($o, 'PUT', "/owner/ingredients/{$w['ingredient']->id}/products", ['links' => [['product_id' => $w['product']->id]]]);
         $this->own($o, 'POST', '/owner/brands', ['name' => $p . 'Brend', 'short_code' => $p === 'A-' ? 'AB' : 'ZB']);
         $w['brand'] = $latest(\App\Models\Brand::class);
@@ -530,6 +532,15 @@ trait TenancyWorld
         return [
             'banquet_cancellations' => $second,
             'banquet_settlements' => $second,
+            // Wave A1: a recipe version names exactly ONE target (CHECK recipes_one_target_check): this side's dish
+            'recipes' => fn (array $w, string $p) => ['product_id' => $w['tea']->product_id, 'product_variant_id' => null, 'modifier_id' => null, 'ingredient_id' => null, 'version_no' => 1],
+            // Wave A1: a cost row is keyed by the sold line it belongs to (no id of its own): a line of this side's order
+            'order_item_costs' => function (array $w, string $p) {
+                $line = DB::table('order_items')->join('orders', 'orders.id', '=', 'order_items.order_id')->where('orders.store_id', $w['store']->id)
+                    ->orderBy('order_items.id')->first(['order_items.id', 'order_items.order_id']);
+
+                return ['order_item_id' => $line->id, 'order_id' => $line->order_id];
+            },
             // T2: a debt ledger row as a writer books it — dated, starting at the store's debt and (a platform referral
             // bonus) leaving it there. A filler row with no date and balances of its own does not prove itself, and the
             // period statement (GET /owner/finance/statement) would refuse the store (pre_ledger_balance, chronology)

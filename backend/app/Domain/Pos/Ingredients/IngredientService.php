@@ -28,11 +28,35 @@ final class IngredientService
      */
     public function create(int $storeId, array $data): Ingredient
     {
+        // A1: an ingredient that was archived (it is named by a recipe or a price) comes back under its name
+        $archived = Ingredient::where('store_id', $storeId)->whereNotNull('archived_at')
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower(trim($data['name']))])->first();
+        if ($archived instanceof Ingredient) {
+            return $this->restore($archived, array_key_exists('unit', $data) ? ['unit' => $data['unit']] : []);
+        }
+
         $name = $this->name($storeId, $data['name']);
 
         return DB::transaction(function () use ($storeId, $name, $data) {
             $ingredient = Ingredient::create(['store_id' => $storeId, 'name' => $name, 'unit' => $data['unit'] ?? null]);
             $this->audit->record('ingredient.created', $ingredient, [], $ingredient->only(['name', 'unit']), ['ingredient' => $name]);
+
+            return $ingredient;
+        });
+    }
+
+    /**
+     * A1: brings an archived ingredient back (its prices and recipe lines were kept), with the fields given.
+     *
+     * @param  array<string, mixed>  $fill
+     */
+    public function restore(Ingredient $ingredient, array $fill = []): Ingredient
+    {
+        return DB::transaction(function () use ($ingredient, $fill) {
+            $ingredient->fill($fill);
+            $ingredient->archived_at = null;
+            $ingredient->save();
+            $this->audit->record('ingredient.restored', $ingredient, [], $ingredient->only(['name', 'unit']), ['ingredient' => $ingredient->name]);
 
             return $ingredient;
         });
@@ -61,17 +85,39 @@ final class IngredientService
 
     /**
      * Deletes the ingredient, its links and its stop-list entries (the dishes reopen where it was stopped).
+     *
+     * A1: an ingredient that a price row or a recipe (a line of any version, or its own recipe) names is ARCHIVED
+     * instead: history keeps its name and unit, the foreign keys of the costing tables refuse the delete. For the stop-list
+     * it is gone all the same (links and stops removed, hidden from the list). Returns true when the row was really
+     * deleted, false when it was archived.
      */
-    public function delete(Ingredient $ingredient, ?User $actor): void
+    public function delete(Ingredient $ingredient, ?User $actor): bool
     {
         $stopList = app(StopListService::class);
-        DB::transaction(function () use ($ingredient, $actor, $stopList) {
+
+        return DB::transaction(function () use ($ingredient, $actor, $stopList) {
+            // The row lock: a price or a recipe line written at the same moment waits for it (or we wait for them)
+            $ingredient = Ingredient::whereKey($ingredient->id)->lockForUpdate()->firstOrFail();
             foreach ($this->entries($ingredient) as $entry) {
                 $stopList->remove($entry, $actor);
             }
-            $this->audit->record('ingredient.deleted', $ingredient, $ingredient->only(['name', 'unit']), [], ['ingredient' => $ingredient->name, 'links' => $ingredient->products()->count()]);
+            $links = $ingredient->products()->count();
             $ingredient->products()->detach();
+
+            if ($ingredient->isReferenced()) {
+                if (!$ingredient->isArchived()) {
+                    $ingredient->archived_at = now();
+                    $ingredient->save();
+                    $this->audit->record('ingredient.archived', $ingredient, $ingredient->only(['name', 'unit']), [], ['ingredient' => $ingredient->name, 'links' => $links]);
+                }
+
+                return false;
+            }
+
+            $this->audit->record('ingredient.deleted', $ingredient, $ingredient->only(['name', 'unit']), [], ['ingredient' => $ingredient->name, 'links' => $links]);
             $ingredient->delete();
+
+            return true;
         });
     }
 

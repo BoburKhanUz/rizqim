@@ -65,6 +65,10 @@ enum Permission: string
     // P6-51..P6-54: banquet events, packages and the payment schedule (taking a scheduled payment at the till is
     // pos.take_payment, the reports reports.view)
     case BANQUETS_MANAGE = 'banquets.manage';
+    // A1 (tannarx kartasi): see cost, margin and profit; set ingredient prices and write recipes (manage implies view).
+    // Cost is sensitive: the owner has both; nobody else by default (RolePermissions), an owner may grant either one
+    case COSTS_VIEW = 'costs.view';
+    case COSTS_MANAGE = 'costs.manage';
 
     public function label(): string
     {
@@ -111,6 +115,8 @@ enum Permission: string
             self::TIPS_MANAGE => "Choy pulini tuzatish va umumiy qozonni bo'lish", // P6-22
             self::VOUCHERS_MANAGE => "Sovg'a sertifikatlari va vaucherlar", // P6-43
             self::BANQUETS_MANAGE => "Tadbirlar, banket paketlari va to'lov jadvali", // P6-51
+            self::COSTS_VIEW => "Tannarx va foydani ko'rish", // A1
+            self::COSTS_MANAGE => 'Masalliq narxi va retseptlar', // A1
         };
     }
 
@@ -129,6 +135,16 @@ enum Permission: string
             self::AUDIT_VIEW,
             self::PERMISSIONS_MANAGE,
         ], true);
+    }
+
+    /**
+     * A1: the permissions that let somebody read cost figures (costs.manage implies reading).
+     *
+     * @return list<self>
+     */
+    public static function costReaders(): array
+    {
+        return [self::COSTS_VIEW, self::COSTS_MANAGE];
     }
 
     /**
