@@ -8,7 +8,7 @@
 - Tannarx va ombor hamma tariflarda bo'ladi (2-savol).
 - Pilot hamma formatlarda o'tadi (4-savol). A2 qozon orqali chiqimni ham, qozonsiz retseptni ham qamrashi kerak.
 
-- A1 (tannarx kartasi) 22.12.2026 da boshlandi (egasi tanlovi, pilotdan oldin). Qarorlar: tannarxni faqat ega ko'radi (menejerga ruxsat bilan); retseptgacha bo'lgan sotuvlar "retseptsiz" va qamrov foizi bilan; Telegram'dagi foyda qatori sukutda o'chiq va faqat egalarning shaxsiy chatiga; osh kalkulyatori qoladi, retseptga nusxa tugmasi.
+- A1 (tannarx kartasi) 22.12.2026 da boshlandi va shu kuni bajarildi (PR 81) (egasi tanlovi, pilotdan oldin). Qarorlar: tannarxni faqat ega ko'radi (menejerga ruxsat bilan); retseptgacha bo'lgan sotuvlar "retseptsiz" va qamrov foizi bilan; Telegram'dagi foyda qatori sukutda o'chiq va faqat egalarning shaxsiy chatiga; osh kalkulyatori qoladi, retseptga nusxa tugmasi.
 
 ## 1. Qisqa xulosa
 
