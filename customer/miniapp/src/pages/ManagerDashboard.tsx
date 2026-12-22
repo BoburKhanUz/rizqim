@@ -9,6 +9,7 @@ import {
   someOrderLeft,
   staffText,
   useBoardAction,
+  isPosOrderRefusal,
   useBranchList,
   useCouriers,
   useStaffOrderPages,
@@ -172,7 +173,7 @@ export default function ManagerDashboard() {
     onError: (err, variables) => {
       logApiError('Failed to update status:', err);
       notificationOccurred('error');
-      const message = getApiFieldError(err, 'reason') ?? getApiErrorMessage(err);
+      const message = isPosOrderRefusal(err) ? staffText('posOrderRefused', language) : (getApiFieldError(err, 'reason') ?? getApiErrorMessage(err));
       if (variables.action.to === 'canceled' || variables.action.to === 'rejected') {
         // Shown in the reason picker, which stays open
         setCancelError(message ?? staffText('cancelFailed', language));

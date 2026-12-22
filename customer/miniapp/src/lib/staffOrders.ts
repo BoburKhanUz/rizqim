@@ -3,9 +3,9 @@ import { formatLineQuantity, getItemModifiers, formatModifiers, waitingSecondsOf
 // How an order of GET /staff/orders is read on the phone. The API decides everything (status, kitchen state, totals); these
 // only turn what it sent into what a screen prints.
 
-// The two fields getOrderActions() and the cancel reasons read, from the staff shape (`type` there, `order_type` in Order).
-export function toOrderRef(order: Pick<StaffOrder, 'status' | 'type' | 'short_code'>): { status: OrderStatus; order_type: OrderType; short_code: string | null } {
-  return { status: order.status as OrderStatus, order_type: order.type as OrderType, short_code: order.short_code };
+// The fields getOrderActions() and the cancel reasons read, from the staff shape (`type` there, `order_type` in Order).
+export function toOrderRef(order: Pick<StaffOrder, 'status' | 'type' | 'short_code' | 'channel'>): { status: OrderStatus; order_type: OrderType; short_code: string | null; channel: string } {
+  return { status: order.status as OrderStatus, order_type: order.type as OrderType, short_code: order.short_code, channel: order.channel };
 }
 
 // "x2" for pieces, "1,5 kg" for an item sold by weight (the same words in every list)

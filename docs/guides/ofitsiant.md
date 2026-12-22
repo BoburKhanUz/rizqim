@@ -22,6 +22,7 @@ bo'yicha schyot, stolni boshqa ofitsiantga berish, choy puli) — [restoran.md](
 10. [Aloqa yo'qolganda](#10-aloqa-yoqolganda)
 11. [Restoran va kafe: kurslar, mehmon, choy puli](#11-restoran-va-kafe-kurslar-mehmon-choy-puli)
 12. [Muammolar va yechimlar](#12-muammolar-va-yechimlar)
+13. [Brauzerda ishlash (ilovasiz)](#13-brauzerda-ishlash-ilovasiz)
 
 ## 1. Telefonni ulash va kirish
 
@@ -315,3 +316,31 @@ bo'lsa, tugma yo'q va ish yuqoridagidek ketadi. Batafsil — [restoran.md](resto
 | Tepada sariq yoki qizil lenta (**To'lov muddati o'tdi**, **Sozlamalar yopiq**) | Do'kon hisob-fakturasi to'lanmagan. Ishlashda davom eting, egaga ayting ([lenta haqida](#tarif-va-tolov-lentasi)) |
 | **Kurs**, **Mehmon** yoki **Mening choy pulim** yo'q | Filialda tegishli modul o'chiq (kurslar, mehmon bo'yicha bo'lish, choy puli). Egaga ayting ([restoran.md](restoran.md#1-qaysi-tugma-qaysi-modulga-bogliq)) |
 | "2-kurs tayyor" xabari kelmadi | Buyurtma sizniki emas yoki aloqa uzilgan; **Kurslar** blokida holat yangilanadi ([restoran.md](restoran.md#10-muammolar-va-yechimlar)) |
+
+## 13. Brauzerda ishlash (ilovasiz)
+
+Ilova o'rnatmasdan, o'z telefoningiz brauzerida ham buyurtma olishingiz mumkin. Planshet ulash va PIN kerak emas.
+
+**Kirish.** Telefon brauzerida Hamkor panelini oching, kirish raqamingizni yozing, SMS kodni tering. Ofitsiant o'zi
+**Mening stollarim** sahifasiga tushadi. Kirish 30 kun saqlanadi. Umumiy telefon yoki planshetda ishlatmang: unda
+ilova va PIN ([1-bo'lim](#1-telefonni-ulash-va-kirish)).
+
+**Nima qilish mumkin:**
+
+- **Mening / Hammasi / Bo'sh** yorliqlari; bo'sh stol yoki xonada **Ochish** (mehmonlar soni). Stol yoki tapchanda **Yana buyurtma** bor.
+- **Taom qo'shish**: kategoriya, qidirish, turi va qo'shimchalar, kg miqdori, izoh. **Savat** da **Hozir yuborish** yoki **Ushlab turish**.
+- Buyurtma ekrani: **Yuborish (N)** yuborilmaganlarni jo'natadi (ushlab turilganlar kirmaydi, ularning har birida o'z **Yuborish** tugmasi bor);
+  **Berildi** yoki **Hammasini berdim**; yuborilmagan qatorni **Olib tashlash**; mehmonlar soni (kishi soni tugmasi).
+- **Schyot so'rash** va **Schyotni ko'rish** (faqat ko'rish).
+- Boshqa ofitsiantning buyurtmasini faqat ko'rasiz.
+
+**Brauzerda yo'q:** to'lov, chek va schyot chiqarish, chegirma, promo-kod, yuborilgan taomni o'chirish, ko'chirish,
+birlashtirish, menejer PIN'i, kurslar, mehmon raqami, kombo, og'irligi keyin tortiladigan taom, ish vaqti va choy puli.
+Bular kerak bo'lsa kassaga ayting yoki ilovani ishlating.
+
+**Aloqa yo'qolsa** qizil **Aloqa yo'q** lentasi chiqadi: faqat ko'rish mumkin, hech narsa navbatga saqlanmaydi.
+Agar yuborish paytida aloqa uzilsa, savat qulflanadi va **Qayta urinish** tugmasi chiqadi. Aloqa qaytgach aynan shu
+tugmani bosing: amal ikki marta bajarilmaydi. Javob kelmasdan sahifadan chiqsangiz yoki sahifani yangilasangiz,
+savat yo'qoladi: avval buyurtmani tekshiring, takror kiritib yubormang.
+
+Brauzerda ovozli xabar yo'q: tayyor taomni ekrandagi yashil yozuvdan kuzating.

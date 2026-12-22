@@ -5,6 +5,7 @@ import {
   actionLabel,
   getOrderActions,
   getStageDurations,
+  isPosOrderRefusal,
   localize,
   orderTypeLabel,
   paymentMethodLabel,
@@ -63,7 +64,7 @@ function OrderDetailBody({ order }: { order: StaffOrderDetailData }) {
     onError: (err) => {
       logApiError('Failed to update status:', err);
       notificationOccurred('error');
-      void showAlert(getApiErrorMessage(err) || staffText('statusUpdateFailed', language));
+      void showAlert((isPosOrderRefusal(err) ? staffText('posOrderRefused', language) : getApiErrorMessage(err)) || staffText('statusUpdateFailed', language));
     },
   });
 

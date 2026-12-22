@@ -22,6 +22,9 @@ PosSettings _$PosSettingsFromJson(Map<String, dynamic> json) => PosSettings(
   ),
   autoPrintBill: json['auto_print_bill'] as bool,
   billPrinter: (json['bill_printer'] as num?)?.toInt(),
+  debtReminders: DebtReminders.fromJson(
+    json['debt_reminders'] as Map<String, dynamic>,
+  ),
 );
 
 Map<String, dynamic> _$PosSettingsToJson(PosSettings instance) =>
@@ -37,4 +40,5 @@ Map<String, dynamic> _$PosSettingsToJson(PosSettings instance) =>
       'booking_confirmation': instance.bookingConfirmation,
       'auto_print_bill': instance.autoPrintBill,
       'bill_printer': instance.billPrinter,
+      'debt_reminders': instance.debtReminders,
     };

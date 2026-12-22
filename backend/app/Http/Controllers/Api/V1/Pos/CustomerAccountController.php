@@ -6,6 +6,7 @@ use App\Domain\Pos\Accounts\CustomerAccountEntryType;
 use App\Domain\Pos\Accounts\CustomerAccountKind;
 use App\Domain\Pos\Accounts\TalonMode;
 use App\Domain\Pos\Accounts\CustomerAccountService;
+use App\Domain\Pos\Accounts\DebtReminderService;
 use App\Domain\Pos\Billing\PosFiscalReceipt;
 use App\Domain\Pos\Booking\ApprovalGate;
 use App\Domain\Pos\Booking\UzPhone;
@@ -45,11 +46,14 @@ use Illuminate\Validation\ValidationException;
  * whether a charge at the till needs a manager's approval; members and the monthly statement in
  * CorporateAccountController). Making an account corporate needs the `corporate_accounts` module. In lists the INN
  * is masked.
+ *
+ * Wave U-1: the debt reminder to the customer on Telegram (`reminder`, `sendReminder`; DebtReminderService) needs
+ * customer_accounts.manage and never touches the debt.
  */
 #[Group('POS: customer accounts', "Nasiya hisoblari: limit, qarz, qarzdorlar, ko'chirma va qarz to'lovi kredit cheki bilan (P3-17).")]
 class CustomerAccountController extends MenuStaffController
 {
-    public const ACCOUNT = 'array{uuid: string, name: string, phone: string|null, group_name: string|null, branch_id: int|null, credit_limit: string|null, balance: string, available_credit: string|null, is_blocked: bool, note: string|null, kind: \\App\\Domain\\Pos\\Accounts\\CustomerAccountKind, kind_label: string, company_name: string|null, inn: string|null, contact_name: string|null, contact_phone: string|null, invoice_email: string|null, monthly_limit: string|null, charge_approval: bool, talon_mode: \\App\\Domain\\Pos\\Accounts\\TalonMode, members_count: int, created_at: string|null, updated_at: string|null}';
+    public const ACCOUNT = 'array{uuid: string, name: string, phone: string|null, group_name: string|null, branch_id: int|null, credit_limit: string|null, balance: string, available_credit: string|null, is_blocked: bool, note: string|null, kind: \\App\\Domain\\Pos\\Accounts\\CustomerAccountKind, kind_label: string, company_name: string|null, inn: string|null, contact_name: string|null, contact_phone: string|null, invoice_email: string|null, monthly_limit: string|null, charge_approval: bool, talon_mode: \\App\\Domain\\Pos\\Accounts\\TalonMode, members_count: int, last_reminded_at: string|null, created_at: string|null, updated_at: string|null}';
 
     public const ENTRY = 'array{uuid: string, type: string, type_label: string, amount: string, balance_after: string, bill_uuid: string|null, tender: string|null, card_type: string|null, transaction_id: string|null, fiscal_receipt_uuid: string|null, fiscal_status: string|null, branch_id: int|null, user: array{id: int, name: string|null}|null, approved_by: array{id: int, name: string|null}|null, note: string|null, created_at: string|null}';
 
@@ -378,6 +382,75 @@ class CustomerAccountController extends MenuStaffController
     }
 
     /**
+     * Debt reminder: preview
+     *
+     * Wave U-1. The reminder of the nasiya debt as the customer would get it on Telegram, for the apps to show and
+     * copy ("Nusxa olish"), and whether it can be sent now. `text`: plain text with the store, the debt in whole so'm
+     * and the branch's phone — never the customer's name, phone or purchases; null only for a corporate account or one
+     * without a debt. `channels.telegram`: the account's phone belongs to a customer of the bot who takes reminders.
+     * `enabled` and `cooldown_days`: the branch's `pos_settings.debt_reminders`. `can_send` with `reason` (and
+     * `reason_text` for the screen): `debt_reminders_disabled`, `corporate_account`, `no_debt`, `no_phone`,
+     * `no_telegram`, `reminder_cooldown` (see `next_allowed_at`), `quiet_hours` (only 09:00-21:00 on the store's
+     * clock), `reminder_daily_limit`. `branch_id`: whose switch and phone apply when the account is store-wide and the
+     * caller is not bound to a branch (default: the first branch with reminders on). Needs customer_accounts.manage.
+     */
+    #[QueryParameter('branch_id', 'The branch whose reminder setting and phone apply (a store-wide account, a store-wide caller).', type: 'int')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . DebtReminderService::PREVIEW . '}')]
+    public function reminder(Request $request, string $uuid): JsonResponse
+    {
+        $request->validate(['branch_id' => UzValidation::rowId()], UzValidation::messages());
+        // The route asks for customer_accounts.manage; which accounts: the ones the caller sees (the store-wide ones
+        // and those of the branch they act in), as for reading them and taking a repayment
+        $account = $this->account($request, $uuid);
+        $reminders = app(DebtReminderService::class);
+
+        return $this->success($reminders->preview($account, $this->reminderBranch($request, $account, $reminders)));
+    }
+
+    /**
+     * Debt reminder: send
+     *
+     * Wave U-1. Sends the customer the reminder on Telegram (only there: no SMS), with a button that lets them switch
+     * reminders off. By hand only, one account at a time. Refused, with `data.reason`: 403 `debt_reminders_disabled`
+     * (the branch's `pos_settings.debt_reminders.enabled` is off); 422 `corporate_account`, `no_debt`, `no_phone`,
+     * `no_telegram`, `quiet_hours` (outside 09:00-21:00 on the store's clock; nothing is kept for later),
+     * `reminder_cooldown` (one per account in `cooldown_days`; `data.next_allowed_at`), `reminder_daily_limit` (50 per
+     * store per day). Audited as `customer_account.reminder_sent`. Never touches the debt or a payment. Needs
+     * customer_accounts.manage. The `Idempotency-Key` header is required.
+     */
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{channel: string, last_reminded_at: string, next_allowed_at: string}}')]
+    public function sendReminder(Request $request, string $uuid): JsonResponse
+    {
+        $key = $request->headers->get('Idempotency-Key');
+        if ($key === null || trim($key) === '') {
+            throw new HttpResponseException($this->error("Idempotency-Key sarlavhasi majburiy: so'rov qayta yuborilganda eslatma ikki marta ketmasligi uchun.", ['reason' => 'idempotency_key_required'], 400));
+        }
+        $request->validate(['branch_id' => UzValidation::rowId()], UzValidation::messages());
+
+        // The route asks for customer_accounts.manage; which accounts: the ones the caller sees (the store-wide ones
+        // and those of the branch they act in), as for reading them and taking a repayment
+        $account = $this->account($request, $uuid);
+        $reminders = app(DebtReminderService::class);
+        $sent = $reminders->send($account, $this->reminderBranch($request, $account, $reminders), $request->user());
+
+        return $this->success($sent, 'Eslatma yuborildi.');
+    }
+
+    /**
+     * Wave U-1: the branch whose reminder setting and phone apply (DebtReminderService::branchFor). A `branch_id` the
+     * caller names must be one of the store they may manage accounts in (404 otherwise).
+     */
+    private function reminderBranch(Request $request, CustomerAccount $account, DebtReminderService $reminders): ?\App\Models\Branch
+    {
+        $requested = null;
+        if ($account->branch_id === null && $this->actingBranch($request->user()) === null && $request->filled('branch_id')) {
+            $requested = (int) $this->branch($request, Permission::CUSTOMER_ACCOUNTS_MANAGE)->id;
+        }
+
+        return $reminders->branchFor($account, $this->actingBranch($request->user()), $requested);
+    }
+
+    /**
      * The store's accounts the caller sees: store-wide ones and those of the branch they act in.
      *
      * @return Builder<CustomerAccount>
@@ -543,6 +616,8 @@ class CustomerAccountController extends MenuStaffController
             'charge_approval' => !$account->isCorporate() || (bool) $account->charge_approval,
             'talon_mode' => $account->talon_mode->value,
             'members_count' => $account->isCorporate() ? (int) ($account->getAttribute('members_count') ?? $account->members()->where('is_active', true)->count()) : 0,
+            // Wave U-1: when the debtor was last sent a debt reminder (null: never)
+            'last_reminded_at' => $account->last_reminded_at?->toJSON(),
             'created_at' => $account->created_at?->toJSON(),
             'updated_at' => $account->updated_at?->toJSON(),
         ];

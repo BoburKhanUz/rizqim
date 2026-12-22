@@ -11,7 +11,7 @@ GetV1PosQrUuidResponse _$GetV1PosQrUuidResponseFromJson(
 ) => GetV1PosQrUuidResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data360.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data362.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1PosQrUuidResponseToJson(

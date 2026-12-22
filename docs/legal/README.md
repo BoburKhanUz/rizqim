@@ -120,6 +120,12 @@ yozilmaydi: birinchi ochilish belgisi faqat qurilmada saqlanadi.
   yuborish yoki ilovadan foydalanish = rozilik; yuqoridagi "Rozilik qayerda ko'rsatiladi" bo'limi). Yurist bilan
   aniqlang: O'RQ-547 21-moddasidagi "tasdiqlanadigan shakl" va transchegaraviy uzatish (15-modda, Telegram) uchun shu
   yetarlimi yoki aniq belgi (checkbox) yoki "Roziman" tugmasi va rozilik vaqtini serverda yozib qo'yish kerakmi.
+- **Nasiya (qarz) eslatmasi Telegram orqali (U-1).** Ovqatxona egasi yoki menejeri qarzdor mijozga botdan qo'lda
+  eslatma yuboradi (`docs/API.md`, "Nasiya eslatmasi"): faqat botni o'zi ishga tushirib, raqamini yuborgan odamga,
+  matnda ism va telefon yo'q, har xabarda "Eslatmalarni o'chirish" tugmasi bor, standart holatda o'chiq. Muhandislik
+  asosi: xabar mijoz o'zi tuzgan shartnoma (nasiya) bo'yicha (O'RQ-547 18-modda) — **bu yuridik xulosa emas**. Yurist
+  tasdiqlasin: shu asos yetarlimi yoki alohida rozilik kerakmi; kassir yozgan raqam bo'yicha botdagi akkauntni topish
+  maqbulmi; Siyosatga "ovqatxona qarz haqida eslatma yuborishi mumkin" degan gap qo'shilsinmi.
 - **Statistika (siyosatning 1.1-bo'limi) uchun alohida rozilik kerakmi?** Foydalanish statistikasidan foydalanuvchi
   bo'yicha voz kechish imkoni yo'q va bo'lmaydi (egasi qarori). Yurist bilan aniqlang: statistika umumiy rozilikka
   (yuqoridagi qator) kiradimi yoki alohida rozilik so'ralishi kerakmi; voz kechish imkonisiz bu O'RQ-547 30-moddasidagi

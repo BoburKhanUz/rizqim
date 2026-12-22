@@ -124,7 +124,8 @@ trait TenancyWorld
         foreach (PosModule::cases() as $module) {
             $modules[$module->value] = true;
         }
-        Branch::whereKey($branch->id)->update(['pos_settings' => json_encode(['profile' => 'choyxona', 'modules' => $modules])]);
+        // Wave U-1: debt reminders on, so the send route gets past the branch's switch to the account itself
+        Branch::whereKey($branch->id)->update(['pos_settings' => json_encode(['profile' => 'choyxona', 'modules' => $modules, 'debt_reminders' => ['enabled' => true]])]);
         $branch->refresh();
         app()->forgetScopedInstances();
 

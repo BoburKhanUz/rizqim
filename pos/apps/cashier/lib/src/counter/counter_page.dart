@@ -17,6 +17,7 @@ import '../features/order/line_dialogs.dart';
 import '../features/order/menu_panel.dart';
 import '../features/order/order_controller.dart' show OrderNotice;
 import '../features/order/order_draft.dart';
+import '../features/order/order_dialogs.dart' show confirmDialog;
 import '../features/order/order_format.dart';
 import '../features/order/quick_modifiers.dart';
 import '../features/order/takeaway_widgets.dart';
@@ -67,6 +68,11 @@ class _CounterPageState extends State<CounterPage> {
 
   /// P6-25: "Stol raqami" maydoni (savat bilan tozalanadi).
   final TextEditingController _plate = TextEditingController();
+
+  /// F2: the dish search. The cart takes the arrow and Ctrl keys only while [_cartFocus] holds the focus.
+  final FocusNode _searchFocus = FocusNode();
+  final FocusNode _cartFocus = FocusNode(debugLabel: 'cart');
+  int? _selectedLine;
 
   PosScope get _scope => PosScope.of(context);
 
@@ -208,6 +214,8 @@ class _CounterPageState extends State<CounterPage> {
     _ctl?.removeListener(_syncPaying);
     _awaiting?.release();
     _plate.dispose();
+    _searchFocus.dispose();
+    _cartFocus.dispose();
     unawaited(_noticeSub?.cancel());
     unawaited(_boardErrors?.cancel());
     unawaited(_menuSub?.cancel());
@@ -486,11 +494,104 @@ class _CounterPageState extends State<CounterPage> {
     });
   }
 
+  // --- klaviatura -----------------------------------------------------------------------------------------------------
+
+  Map<Type, Action<Intent>> _pageActions(CounterController ctl) =>
+      <Type, Action<Intent>>{
+        PosSearchIntent: PosShortcutAction<PosSearchIntent>(
+          (_) => _searchFocus.requestFocus(),
+          enabled: () => _searchFocus.context != null,
+        ),
+        PosNewSaleIntent: PosShortcutAction<PosNewSaleIntent>(
+          (_) => ctl.nextCustomer(),
+          enabled: () => ctl.stage == CounterStage.done,
+        ),
+        PosOpenPaymentIntent: PosShortcutAction<PosOpenPaymentIntent>(
+          (_) => unawaited(_pay()),
+          enabled: () => _canPay(ctl),
+        ),
+        PosClearCartIntent: PosShortcutAction<PosClearCartIntent>(
+          (_) => unawaited(_confirmClear()),
+          enabled: () => _canClear(ctl),
+        ),
+      };
+
+  bool _canClear(CounterController ctl) =>
+      ctl.stage == CounterStage.cart &&
+      !ctl.isEmpty &&
+      (ctl.editable || ctl.openUnknown);
+
+  Future<void> _confirmClear() async {
+    final bool ok = await confirmDialog(
+      context,
+      title: 'Savat tozalansinmi?',
+      message: "Savatdagi hamma taom o'chiriladi.",
+      confirmLabel: 'Tozalash',
+      danger: true,
+    );
+    if (ok && mounted && _canClear(_ctl!)) _ctl!.clear();
+  }
+
+  DraftLine? _selected(CounterController ctl) =>
+      ctl.lines.where((DraftLine l) => l.key == _selectedLine).firstOrNull;
+
+  void _selectLine(CounterController ctl, int delta) {
+    final List<DraftLine> lines = ctl.lines;
+    final int at = lines.indexWhere((DraftLine l) => l.key == _selectedLine);
+    final int next = at < 0 ? 0 : (at + delta).clamp(0, lines.length - 1);
+    setState(() => _selectedLine = lines[next].key);
+  }
+
+  /// The picked line is outlined for keyboard and mouse users only: a touch screen looks as before.
+  bool get _showSelected =>
+      _cartFocus.hasFocus &&
+      FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+
+  /// The lines of the cart: a tap (or Tab) focuses them, then arrows pick a line and Ctrl keys change it.
+  Widget _cartKeys(CounterController ctl, Widget list) => Actions(
+    actions: <Type, Action<Intent>>{
+      PosCartSelectIntent: PosShortcutAction<PosCartSelectIntent>(
+        (PosCartSelectIntent i) => _selectLine(ctl, i.delta),
+        enabled: () => _cartFocus.hasFocus && !ctl.isEmpty,
+      ),
+      PosCartStepIntent: PosShortcutAction<PosCartStepIntent>(
+        (PosCartStepIntent i) => ctl.step(_selectedLine!, i.delta),
+        enabled: () {
+          final DraftLine? l = _selected(ctl);
+          return ctl.editable && l != null && !l.variant.unit.isMeasured;
+        },
+      ),
+      PosCartRemoveIntent: PosShortcutAction<PosCartRemoveIntent>((_) {
+        ctl.remove(_selectedLine!);
+      }, enabled: () => ctl.editable && _selected(ctl) != null),
+    },
+    child: Focus(
+      key: const ValueKey<String>('cart-focus'),
+      focusNode: _cartFocus,
+      onFocusChange: (bool focused) {
+        if (!mounted) return;
+        setState(() {
+          if (focused && _selected(ctl) == null && !ctl.isEmpty) {
+            _selectedLine = ctl.lines.first.key;
+          }
+        });
+      },
+      child: Listener(
+        onPointerDown: (_) => _cartFocus.requestFocus(),
+        child: list,
+      ),
+    ),
+  );
+
   // --- ko'rinish ------------------------------------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
     final CounterController ctl = _ctl!;
+    return PosShortcutPage(actions: _pageActions(ctl), child: _page(ctl));
+  }
+
+  Widget _page(CounterController ctl) {
     final RzColors c = context.rz;
     return Material(
       color: c.page,
@@ -634,6 +735,7 @@ class _CounterPageState extends State<CounterPage> {
         ),
         Expanded(
           child: MenuPanel(
+            searchFocus: _searchFocus,
             catalog: cat,
             enabled: ctl.stage != CounterStage.awaitingPayment && !ctl.busy,
             columns: phone ? 1 : null,
@@ -860,11 +962,16 @@ class _CounterPageState extends State<CounterPage> {
                 ),
               ),
               if (!waiting && !ctl.isEmpty)
-                TextButton.icon(
-                  key: const ValueKey<String>('counter-clear'),
-                  onPressed: ctl.editable || ctl.openUnknown ? ctl.clear : null,
-                  icon: const Icon(Icons.delete_sweep_outlined),
-                  label: const Text('Tozalash'),
+                Tooltip(
+                  message: 'Tozalash (Ctrl+N)',
+                  child: TextButton.icon(
+                    key: const ValueKey<String>('counter-clear'),
+                    onPressed: ctl.editable || ctl.openUnknown
+                        ? ctl.clear
+                        : null,
+                    icon: const Icon(Icons.delete_sweep_outlined),
+                    label: const Text('Tozalash'),
+                  ),
                 ),
             ],
           ),
@@ -915,12 +1022,28 @@ class _CounterPageState extends State<CounterPage> {
                   title: "Savat bo'sh",
                   message: phone ? "Taomni bosing: har bosish +1." : "Menyudan taomni bosing: har bosish +1. Ko'proq bo'lsa — avval ×2…×10.",
                 )
-              : ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  children: <Widget>[
-                    for (final DraftLine l in ctl.lines) _lineTile(ctl, l),
-                    ..._takeawayRows(ctl, waiting: false),
-                  ],
+              : _cartKeys(
+                  ctl,
+                  ListView(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    children: <Widget>[
+                      for (final DraftLine l in ctl.lines)
+                        _showSelected && l.key == _selectedLine
+                            ? DecoratedBox(
+                                key: ValueKey<String>('cart-selected-${l.key}'),
+                                position: DecorationPosition.foreground,
+                                decoration: BoxDecoration(
+                                  border: Border.all(color: c.brand, width: 2),
+                                  borderRadius: BorderRadius.circular(
+                                    RzRadius.control,
+                                  ),
+                                ),
+                                child: _lineTile(ctl, l),
+                              )
+                            : _lineTile(ctl, l),
+                      ..._takeawayRows(ctl, waiting: false),
+                    ],
+                  ),
                 ),
         ),
         Container(
@@ -980,18 +1103,21 @@ class _CounterPageState extends State<CounterPage> {
                 bold: true,
               ),
               const SizedBox(height: 12),
-              RzButton(
-                key: ValueKey<String>(
-                  phone ? 'counter-pay-sheet' : 'counter-pay',
+              Tooltip(
+                message: "To'lash (F8)",
+                child: RzButton(
+                  key: ValueKey<String>(
+                    phone ? 'counter-pay-sheet' : 'counter-pay',
+                  ),
+                  label: "To'lash",
+                  icon: Icons.payments_outlined,
+                  size: RzButtonSize.lg,
+                  fullWidth: true,
+                  loading: ctl.busy,
+                  onPressed: _canPay(ctl)
+                      ? (onPay ?? () => unawaited(_pay()))
+                      : null,
                 ),
-                label: "To'lash",
-                icon: Icons.payments_outlined,
-                size: RzButtonSize.lg,
-                fullWidth: true,
-                loading: ctl.busy,
-                onPressed: _canPay(ctl)
-                    ? (onPay ?? () => unawaited(_pay()))
-                    : null,
               ),
               if (waiting) ...<Widget>[
                 const SizedBox(height: 8),
@@ -1095,7 +1221,7 @@ class _CounterPageState extends State<CounterPage> {
             children: <Widget>[
               IconButton(
                 key: ValueKey<String>('cart-minus-${l.key}'),
-                tooltip: 'Kamaytirish',
+                tooltip: 'Kamaytirish (Ctrl+Minus)',
                 onPressed: () => ctl.step(l.key, -1),
                 icon: Icon(
                   l.quantity <= PosQuantity.one
@@ -1105,7 +1231,7 @@ class _CounterPageState extends State<CounterPage> {
               ),
               IconButton(
                 key: ValueKey<String>('cart-plus-${l.key}'),
-                tooltip: "Ko'paytirish",
+                tooltip: "Ko'paytirish (Ctrl+Plus)",
                 onPressed: () => ctl.step(l.key, 1),
                 icon: const Icon(Icons.add),
               ),
@@ -1149,13 +1275,16 @@ class _CounterPageState extends State<CounterPage> {
                       "Buyurtma tayyor bo'lganda raqam chaqiriladi.",
           ),
         const SizedBox(height: 16),
-        RzButton(
-          key: const ValueKey<String>('counter-next'),
-          label: 'Keyingi mijoz',
-          icon: Icons.arrow_forward_rounded,
-          size: RzButtonSize.lg,
-          fullWidth: true,
-          onPressed: ctl.nextCustomer,
+        Tooltip(
+          message: 'Keyingi mijoz (F4)',
+          child: RzButton(
+            key: const ValueKey<String>('counter-next'),
+            label: 'Keyingi mijoz',
+            icon: Icons.arrow_forward_rounded,
+            size: RzButtonSize.lg,
+            fullWidth: true,
+            onPressed: ctl.nextCustomer,
+          ),
         ),
         const SizedBox(height: 8),
         Wrap(

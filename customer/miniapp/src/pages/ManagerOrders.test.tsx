@@ -144,6 +144,15 @@ describe('ManagerDashboard: an order card', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/manager/orders/abc-123');
   });
 
+  it('offers no hand-over or cancel for a hall (POS) order', async () => {
+    orders = [makeStaffOrder({ uuid: 'o1', short_code: 'P1', status: 'ready', type: 'dine_in', channel: 'pos_hall', customer: null })];
+    renderManager();
+    await settle();
+
+    const card = screen.getByRole('article', { name: 'Buyurtma #P1' });
+    expect(within(card).queryByRole('button', { name: /topshirish|Bekor qilish/ })).not.toBeInTheDocument();
+  });
+
   it('shows the table of a hall order and no address', async () => {
     orders = [makeStaffOrder({ uuid: 'o1', short_code: 'H1', status: 'preparing', type: 'dine_in', hall_ref: 'A', table_ref: '12', customer: null, accepted_at: minutesAgo(1) })];
     renderManager();

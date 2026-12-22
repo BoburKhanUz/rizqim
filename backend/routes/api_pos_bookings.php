@@ -59,6 +59,10 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->pr
 
     Route::middleware('permission:customer_accounts.manage')->group(function () {
         Route::post('/customer-accounts/{uuid}/adjustments', [CustomerAccountController::class, 'adjust'])->whereUuid('uuid')->middleware(EnsureIdempotency::class);
+        // Wave U-1: the nasiya debt reminder to the customer on Telegram (DebtReminderService): the preview with the
+        // text to copy, and the send by hand. Owner and manager (a cashier only when the store granted the permission)
+        Route::get('/customer-accounts/{uuid}/reminder', [CustomerAccountController::class, 'reminder'])->whereUuid('uuid');
+        Route::post('/customer-accounts/{uuid}/reminder', [CustomerAccountController::class, 'sendReminder'])->whereUuid('uuid')->middleware(EnsureIdempotency::class . ':pos.accounts.reminder');
     });
 
     // P6-44: corporate accounts. The till finds a member by the talon (the lookup and the charge, the bill's `account`

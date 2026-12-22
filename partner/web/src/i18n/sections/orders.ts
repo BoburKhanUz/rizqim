@@ -99,6 +99,7 @@ export const orders = defineSection({
     board_err_notFound: "Buyurtma topilmadi yoki boshqa filialga tegishli. Ro'yxat yangilandi.",
     board_err_transition: "Buyurtma holati allaqachon o'zgargan. Ro'yxat yangilandi, qayta urinib ko'ring.",
     board_err_conflict: "Buyurtma boshqa joyda o'zgartirildi. Ro'yxat yangilandi.",
+    board_err_posOrder: 'Kassa buyurtmasi faqat kassada yopiladi yoki bekor qilinadi.',
 
     // Boshqaruv paneli: hozirgi holat
     board_summaryTitle: 'Hozir',
@@ -195,6 +196,7 @@ export const orders = defineSection({
     board_err_notFound: 'Заказ не найден или относится к другому филиалу. Список обновлён.',
     board_err_transition: 'Статус заказа уже изменился. Список обновлён, попробуйте ещё раз.',
     board_err_conflict: 'Заказ изменили в другом месте. Список обновлён.',
+    board_err_posOrder: 'Кассовый заказ закрывается или отменяется только на кассе.',
 
     board_summaryTitle: 'Сейчас',
     board_summaryOpen: 'Открыть доску',
@@ -290,6 +292,7 @@ export const orders = defineSection({
     board_err_notFound: 'The order was not found or belongs to another branch. The list was refreshed.',
     board_err_transition: 'The order status has already changed. The list was refreshed, try again.',
     board_err_conflict: 'The order was changed elsewhere. The list was refreshed.',
+    board_err_posOrder: 'A POS order can only be closed or canceled at the till.',
 
     board_summaryTitle: 'Now',
     board_summaryOpen: 'Open the board',

@@ -32,6 +32,19 @@ class TelegramMessenger
     }
 
     /**
+     * Review U-S5: sendMessage that is not delivered at or after the unix time $notAfter. A worker that reaches the
+     * call late drops it and no retry is scheduled past it (SendTelegramRequest::$notAfter). The limit: the deadline
+     * is checked when a worker starts the call, so a call started just before it can still arrive up to the HTTP
+     * timeout of the Bot API client later.
+     *
+     * @param array|null $notification NotificationLog fields (user_id, order_id, type) recorded with the outcome
+     */
+    public function sendMessageBefore(int $notAfter, int|string $chatId, string $text, array $options = [], ?array $notification = null): void
+    {
+        $this->queue((new SendTelegramRequest('sendMessage', $this->message($chatId, $text, $options), $notification))->notAfter($notAfter));
+    }
+
+    /**
      * Wave M1: sendMessage, made by a worker no sooner than $delaySeconds from now (a mass send spread over time).
      *
      * Review R1-3: unlike the other calls, a failure to hand the message to the queue (or a bot no longer configured)

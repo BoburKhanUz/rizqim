@@ -160,6 +160,7 @@ ga aylantiradi; boshqa klientlar (Dart) ham shunday qilishi kerak.
 | `too_many_rows` | 422 | `/owner/reports/export` | davrda CSV uchun buyurtmalar juda ko'p (`data.limit`), qisqaroq davr tanlang (P2-12) |
 | `kitchen_status` | 422 | `/staff/orders/{uuid}/items/{id}/ready`, `.../recall` | buyurtma oshxonada emas (P2-11): yangi, yo'lda, topshirilgan yoki bekor qilingan (P2-33: kuryer biriktirilgan buyurtmada qatorlar bilan ishlash mumkin) |
 | `courier_required` | 422 | `POST /staff/orders/{uuid}/status` (`on_the_way`) | buyurtmaga hali kuryer biriktirilmagan (P2-30) |
+| `pos_order` | 422 | `POST /staff/orders/{uuid}/status`, `POST /orders/{uuid}/status`, `/orders/{uuid}/assign-courier`, `/orders/{uuid}/complete` | POS buyurtmasi (`pos_hall`, `pos_takeaway`) bu yerda faqat oshxona bo'ylab siljiydi (`accepted`, `preparing`, `ready`); u faqat kassada tugaydi: `POST /pos/orders/{uuid}/close` yoki `/cancel` (U to'lqini) |
 | `validation` | 422 | `/api/*` dagi har qanday so'rov | P3-26: maydon xatosi; `data.errors` (va yuqoridagi `errors`) — maydon → xabarlar |
 
 `outside_zone` va boshqa hudud sabablari `POST /orders` da ham qaytadi (P1-32), narx taklifi bilan bir xil.
@@ -411,7 +412,7 @@ Barchasi `/api/v1` ostida. To'liq ro'yxat, parametrlar va javob shakllari — Op
 | Ega: boshqaruv (P2-12) | `/owner/branches`, `/owner/delivery-zones`, `/owner/staff`, `/owner/reports/sales`, `/owner/reports/top-products`, `/owner/reports/export`, `/owner/finance/ledger`, `/owner/finance/wallet`, `GET /owner/payouts`, `GET /owner/payments` | web panel uchun filiallar, hududlar, xodimlar, hisobotlar, moliya tarixi (12-bo'lim) |
 | POS sozlamalari (P3-13) | `GET /pos/bootstrap`, `GET /catalog?channel=pos_hall\|pos_takeaway`, `/owner/kitchen-stations`, `/owner/kitchen-station-routes`, `/owner/printers`, `/owner/branches/{id}/pos-settings` | terminal ishga tushishi, POS menyusi, sexlar va yo'naltirish, printerlar, filial POS sozlamalari ("POS sozlamalari (P3-13)" bo'limi) |
 | Ega: fiskal (P3-11) | `/owner/fiscal/settings`, `GET /owner/fiscal/readiness`, `GET /owner/fiscal/receipts`, `/owner/fiscal/receipts/{uuid}` (+ `retry`) | STIR, soliq rejimi, fiskal drayver, MXIK tayyorligi, cheklar va qayta yuborish ("Fiskal cheklar" bo'limi) |
-| POS: bron va nasiya (P3-17) | `/pos/bookings` (+ `calendar`, `{uuid}/confirm`, `/cancel`, `/no-show`, `/arrive`, `/items`, `/deposits`, `.../refund`, `.../retain`), `/pos/customer-accounts` (+ `debtors`, `{uuid}/statement`, `/repayments`, `/adjustments`) | bron taqvimi va to'qnashuv, oldindan buyurtma, avans (bo'nak cheki), "Keldi", nasiya hisoblari va qarz to'lovi (kredit cheki) ("Bron, avans va nasiya (P3-17)" bo'limi) |
+| POS: bron va nasiya (P3-17) | `/pos/bookings` (+ `calendar`, `{uuid}/confirm`, `/cancel`, `/no-show`, `/arrive`, `/items`, `/deposits`, `.../refund`, `.../retain`), `/pos/customer-accounts` (+ `debtors`, `{uuid}/statement`, `/repayments`, `/adjustments`, `/reminder`) | bron taqvimi va to'qnashuv, oldindan buyurtma, avans (bo'nak cheki), "Keldi", nasiya hisoblari va qarz to'lovi (kredit cheki) ("Bron, avans va nasiya (P3-17)" bo'limi) |
 | POS: schyot, to'lov va smena (P3-18) | `/pos/orders/{uuid}/bills`, `/pos/bills/{uuid}/print`, `/pos/bills/{uuid}/payments`, `/pos/bills/{uuid}/fiscal-retry`, `POST /pos/orders/{uuid}/close`, `POST /pos/refunds`, `/pos/shifts` (+ `current`, `{uuid}`, `/x-report`, `/cash-movements`, `/close`), `POST /pos/approvals` | schyot va bo'lish, aralash to'lov, sotuv cheki, smena ichida qaytarish, smena, X va Z, menejer PIN tasdig'i ("Schyot, to'lov va smena (P3-18)" bo'limi) |
 | Feature flag'lar | `GET /features` | do'kon bo'yicha yoqilgan imkoniyatlar |
 | Webhooklar | `POST /payments/click/webhook`, `/payments/payme/webhook`, `/payments/paylov/webhook`, `/telegram/webhook` | serverdan serverga, imzo bilan (Paylov: faqat Basic Auth, "Paylov webhook'i" bo'limi). Payme xatosida `message` — `{uz, ru, en}` obyekti (SetFiscalData xatolari bundan mustasno), tizim xatosi `-32400`, JSON emas `-32700`, noma'lum metod `-32601` (`data` = metod nomi); Click'da majburiy maydon yo'q bo'lsa `-8`. Ishga tushirish: [PAYMENTS_GO_LIVE.md](PAYMENTS_GO_LIVE.md) |
@@ -460,6 +461,9 @@ hozirgacha, keyin tayyor bo'lgunicha, tayyor bo'lmay yopilgan bo'lsa yopilgunich
 **`POST /staff/orders/{uuid}/status`** `{status, reason?, note?}` — `status`: `accepted`, `preparing`, `ready`,
 `on_the_way` (P2-30), `delivered`, `canceled`, `rejected`. Yangi holat qo'shilmagan, mavjud `OrderStatus` va uning o'tish
 qoidalari ishlatiladi.
+POS buyurtmasi (`channel`: `pos_hall`, `pos_takeaway`) uchun faqat `accepted`, `preparing`, `ready` qabul qilinadi:
+`delivered`, `canceled`, `rejected`, `on_the_way` — 422 `pos_order` (to'lanmagan buyurtma kassadan yo'qolib, stol
+bo'shab qolmasligi uchun). POS buyurtmasi `POST /pos/orders/{uuid}/close` yoki `/cancel` bilan tugaydi.
 Kim nima qila oladi:
 
 | Kim | O'tishlar |
@@ -1020,6 +1024,9 @@ Chop etishni server emas, terminalning o'zi bajaradi ([POS_SPEC.md](POS_SPEC.md)
   `POST /pos/orders/{uuid}/request-bill` va `bill.print_requested`, "POS: zal va buyurtmalar" bo'limi). `bill_printer` —
   shu filialning faol `receipt` printeri, aks holda 422; `null` — chop etuvchi kassaning chek printeri. `GET /pos/bootstrap`
   da ham shu kalitlar.
+- `pos_settings.debt_reminders` (U-1) — qarzdorga Telegram orqali nasiya eslatmasi ("Nasiya eslatmasi" bo'limi), kalit
+  bo'yicha qo'shiladi: `enabled` (standart `false`: ega yoqadi), `cooldown_days` (bitta hisobga necha kunda bir marta,
+  1–30, standart 3). Boshqa kalit — 422. `GET /pos/bootstrap` da ham shu blok.
 Noma'lum kalit — 422 (saqlanmaydi). Javob: `branch_id`, `timezone`, `business_day_starts_at`, to'liq `pos_settings`
 (saqlanmaganlari standart qiymat bilan).
 
@@ -1527,6 +1534,8 @@ Testlar: `tests/Feature/PosBooking/PosBookingConfirmationTest.php`.
 | `POST /pos/customer-accounts` | `customer_accounts.manage` (ega, menejer); P3-26: kassir (`pos.take_payment`) menejerning bir martalik `approval_token` i bilan (tasdiqsiz — 403 `approval_required`) | ochish: `name`, `phone` (do'konda yagona), `group_name`, `credit_limit` (`null` — cheksiz, `0` — nasiya yo'q), `note`, `branch_id` |
 | `PATCH /pos/customer-accounts/{uuid}` | xuddi shu (tasdiq bilan kassir ham) | o'zgartirish, `is_blocked` (yangi nasiya to'xtaydi, to'lov qabul qilinaveradi) |
 | `POST /pos/customer-accounts/{uuid}/adjustments` | xuddi shu | tuzatish: `amount` (+ qarzga qo'shadi, − kechadi), `note` majburiy; qarz manfiy bo'lmaydi |
+| `GET /pos/customer-accounts/{uuid}/reminder?branch_id` | `customer_accounts.manage` (ega, menejer; kassir — faqat ega "Huquqlar" sahifasida bergan bo'lsa) | U-1: qarz eslatmasi matni va uni hozir yuborish mumkinligi — "Nasiya eslatmasi" bo'limi |
+| `POST /pos/customer-accounts/{uuid}/reminder` | xuddi shu | U-1: eslatmani mijozning Telegramiga yuborish; `Idempotency-Key` majburiy |
 
 P3-26: avans va qarz to'lovi javobidagi `fiscal.receipt` — chop etish uchun to'liq chek ("Fiskal cheklar" bo'limi);
 schyotlar ro'yxati (`GET /pos/orders/{uuid}/bills`) buyurtmasida `booking_uuid` va `deposit_available` — kassa bron
@@ -1543,6 +1552,64 @@ boshqa filial hisobi, limitdan oshish — rad etiladi; bitta schyot bitta marta 
 sotuv cheki** chiqadi (P3-18), har bir qarz to'loviga esa **kredit (CREDIT) cheki** (QR va fiskal belgisiz; do'konning
 `credit` xizmati qatori, to'lov shakli to'lov usuli bo'yicha). Egaga Telegram xabari: chegaradan
 (`POS_CREDIT_ALERT_THRESHOLD`, standart 500 000 so'm) katta har bir yangi nasiya va har bir qarz to'lovi.
+
+### Nasiya eslatmasi (U-1)
+
+Ega yoki menejer qarzdor mijozga **qo'lda**, bittalab, Telegram orqali eslatma yuboradi ("Eslatma yuborish").
+Avtomatik yuborish, SMS va muddat (due date) yo'q. `DebtReminderService`, navbat ishi `SendDebtReminder`.
+
+**Kimga boradi.** Faqat `kind: customer` hisob, qarzi bor (`balance > 0`), telefoni bor va shu raqam botga kirgan
+mijozniki bo'lsa (bron tasdig'i bilan bir xil qoida, `CustomerTelegramLookup`: shu do'konning yoki hali do'konsiz
+mijozi, haqiqiy Telegram, bloklanmagan, `debt_reminders` turini o'chirmagan). Korxona hisobiga yuborilmaydi. Telegrami
+topilmagan qarzdorga **hech narsa yuborilmaydi**: `text` nusxalanadi va ega o'zi yuboradi.
+
+**Matn** (oddiy matn, Markdown yo'q): do'kon nomi, qarz (butun so'm), filial telefoni (bo'lmasa do'konniki; u ham
+bo'lmasa shu gap tushib qoladi). **Mijozning ismi, telefoni va xaridlari matnda yo'q** — kassir raqamda adashsa ham
+begona odam hech kimning ismini ko'rmaydi.
+
+```
+🧾 {Do'kon nomi}
+Hurmatli mijoz, nasiya hisobingizda 12 500 so'm qarz bor.
+To'lovni kassada qilishingiz mumkin. Savollar uchun: {filial telefoni}.
+Rahmat!
+```
+
+**Sozlama.** `pos_settings.debt_reminders = {enabled: false, cooldown_days: 3}` filial bo'yicha, mavjud
+`PUT /owner/branches/{id}/pos-settings` orqali (kalitma-kalit birlashadi, `cooldown_days` 1-30; o'zgarish
+`settings.pos_settings_changed` bilan auditga yoziladi). **Standart holatda o'chiq.** Kassa uni bootstrap'dagi
+`pos_settings` dan o'qiydi. Qaysi filial sozlamasi: hisobning o'z filiali; hisob do'kon bo'yicha bo'lsa — so'rovchi
+ishlayotgan filial (filial menejeri, kassa); ega do'kon bo'yicha so'rasa — `branch_id`, berilmasa eslatma yoqilgan
+birinchi filial.
+
+**`GET .../reminder`** → `{text, channels: {telegram}, enabled, cooldown_days, can_send, reason, reason_text,
+last_reminded_at, next_allowed_at}`. `text` — nusxa olish uchun (faqat korxona hisobi yoki qarzsiz hisobda `null`).
+`reason` (`DebtReminderRefusal`) — hozir yuborishga nima to'sqinlik qilayotgani, `reason_text` — ekranga chiqadigan
+gap. Mijoz eslatmani o'zi o'chirgan bo'lsa ham `no_telegram` qaytadi: do'konga sababi aytilmaydi.
+
+**`POST .../reminder`** → `{channel: "telegram", last_reminded_at, next_allowed_at}`. Rad etish (`data.reason`):
+
+| Kod | Holat | Sabab |
+|---|---|---|
+| `debt_reminders_disabled` | 403 | filialda yoqilmagan |
+| `corporate_account`, `no_debt`, `no_phone` | 422 | korxona hisobi, qarz yo'q, telefon yo'q |
+| `no_telegram` | 422 | bu raqam bilan botda mijoz yo'q yoki u eslatmalarni o'chirgan |
+| `quiet_hours` | 422 | do'kon vaqti bilan 09:00-21:00 dan tashqari. So'rov **navbatga qo'yilmaydi**, keyinroq o'zi ketmaydi |
+| `reminder_cooldown` | 422 | shu hisobga `cooldown_days` ichida yuborilgan; `data.next_allowed_at` |
+| `reminder_daily_limit` | 422 | do'kon bir kalendar kunda (do'kon vaqti) 50 tadan ko'p yubora olmaydi |
+
+Oraliq `customer_accounts.last_reminded_at` ustunida bitta shartli `UPDATE` bilan band qilinadi: bir vaqtdagi ikki
+bosish bitta xabar yuboradi. Kunlik chegara audit yozuvlaridan, do'konning advisory lock'i ostida sanaladi. Audit:
+`customer_account.reminder_sent` (kim, qaysi hisob, `channel`, `amount`; telefon, chat va matn yozilmaydi).
+`last_reminded_at` hisob javoblarida ham bor. Xabar commit'dan keyin navbatga qo'yiladi, bir marta uriniladi, xato
+faqat logga yoziladi.
+
+**Mijozning o'z ixtiyori.** Yangi xabar turi `debt_reminders` (`NotificationType::DEBT_REMINDERS`, faqat mijozlar,
+faqat Telegram, standart yoqiq) `GET/PUT /me/notification-preferences` da ko'rinadi. Har bir eslatma ostida
+"🔕 Eslatmalarni o'chirish" tugmasi bor: bosgan odamning (shu Telegram akkauntining barcha mijoz yozuvlari uchun)
+turini o'chiradi va "🔔 Eslatmalarni qayta yoqish" tugmasiga almashadi.
+
+**To'lovga tegmaydi.** Nasiyaga yozish, qarz to'lovi, tuzatish va schyot to'lovi yo'llari o'zgarmagan va eslatmaga
+qaramaydi; eslatma qarzni o'zgartirmaydi.
 
 ### Korxona hisobi va talon (P6-44)
 

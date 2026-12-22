@@ -292,6 +292,22 @@ describe('Kassa sozlamalari (filial)', () => {
     expect(await last(calls, 'PUT').json()).toEqual({ pos_settings: { alerts: { void_amount: 150000 } } });
   });
 
+  it('switches the nasiya reminder on with its cooldown, and checks the range (U-1)', async () => {
+    const { calls, typing } = await open('Kassa sozlamalari', { 'PUT /api/v1/owner/branches/1/pos-settings': () => ok(posSettings()) });
+    const days = await screen.findByLabelText("Eslatmalar oralig'i (kun)");
+    expect(days).toHaveValue('3');
+    await typing.click(screen.getByRole('checkbox', { name: /Nasiya eslatmasi yoqilgan/ }));
+    await typing.clear(days);
+    await typing.type(days, '31');
+    await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
+    expect(await screen.findByText('1 dan 30 gacha butun son kiriting.')).toBeInTheDocument();
+    await typing.clear(days);
+    await typing.type(days, '7');
+    await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true));
+    expect(await last(calls, 'PUT').json()).toEqual({ pos_settings: { debt_reminders: { enabled: true, cooldown_days: 7 } } });
+  });
+
   it('shows the settings as read again, not the cached ones, and does not send the cached holidays back', async () => {
     let holidays = ['2026-12-31'];
     const current = () => posSettings({ pos_settings: { ...posSettings().pos_settings, holidays } });

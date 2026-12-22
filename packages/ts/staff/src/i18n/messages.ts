@@ -106,6 +106,7 @@ export const STAFF_MESSAGES = {
     ru: 'Активных заказов очень много: показаны только 200 самых новых.',
   },
   statusUpdateFailed: { uz: 'Holatni yangilashda xatolik yuz berdi!', ru: 'Ошибка при обновлении статуса!' },
+  posOrderRefused: { uz: 'Kassa buyurtmasi faqat kassada yopiladi yoki bekor qilinadi.', ru: 'Кассовый заказ закрывается или отменяется только на кассе.' },
 
   // Manager
   managerSubtitle: { uz: 'Menejer boshqaruvi', ru: 'Панель менеджера' },

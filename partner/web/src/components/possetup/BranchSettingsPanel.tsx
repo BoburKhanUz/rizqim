@@ -39,6 +39,9 @@ interface Draft {
   confirmAuto: boolean;
   confirmSms: boolean;
   confirmPolicy: string;
+  // Nasiya reminder (U-1): the manual Telegram reminder to debtors, off by default, and the days between two per account
+  remindOn: boolean;
+  remindDays: string;
 }
 
 const textOf = (value: string | number | null | undefined, fallback: string) => (value === null || value === undefined ? fallback : String(Number(value)));
@@ -63,6 +66,8 @@ function draftOf(settings: BranchPosSettings): Draft {
     confirmAuto: pos.booking_confirmation?.auto_send ?? true,
     confirmSms: pos.booking_confirmation?.sms ?? false,
     confirmPolicy: pos.booking_confirmation?.cancel_policy ?? '',
+    remindOn: pos.debt_reminders?.enabled ?? false,
+    remindDays: String(pos.debt_reminders?.cooldown_days ?? 3),
   };
 }
 
@@ -80,6 +85,8 @@ const SERVER_FIELDS = [
   'pos_settings.booking_confirmation.auto_send',
   'pos_settings.booking_confirmation.sms',
   'pos_settings.booking_confirmation.cancel_policy',
+  'pos_settings.debt_reminders.enabled',
+  'pos_settings.debt_reminders.cooldown_days',
   ...ALERT_KEYS.map((key) => `pos_settings.alerts.${key}`),
 ];
 
@@ -137,6 +144,8 @@ function SettingsForm({ branchId, data }: { branchId: number; data: BranchPosSet
       else alerts[key] = value;
     }
     if (draft.confirmPolicy.trim().length > CANCEL_POLICY_MAX) problems.confirmPolicy = t('pos_set_confirmPolicyRange', { max: CANCEL_POLICY_MAX });
+    const remindDays = Number(draft.remindDays);
+    if (draft.remindDays.trim() === '' || !Number.isInteger(remindDays) || remindDays < 1 || remindDays > 30) problems.remindDays = t('pos_set_remindDaysRange');
     setLocal(problems);
     setErrors(NO_ERRORS);
     if (Object.keys(problems).length > 0) return;
@@ -157,6 +166,10 @@ function SettingsForm({ branchId, data }: { branchId: number; data: BranchPosSet
     if (changed.has('confirmSms')) confirmation.sms = draft.confirmSms;
     if (changed.has('confirmPolicy')) confirmation.cancel_policy = draft.confirmPolicy.trim() === '' ? null : draft.confirmPolicy.trim();
     if (Object.keys(confirmation).length > 0) settings.booking_confirmation = confirmation;
+    const reminders: NonNullable<typeof settings.debt_reminders> = {};
+    if (changed.has('remindOn')) reminders.enabled = draft.remindOn;
+    if (changed.has('remindDays')) reminders.cooldown_days = remindDays;
+    if (Object.keys(reminders).length > 0) settings.debt_reminders = reminders;
     const alertChanges = Object.fromEntries(changedKeys(draft.alerts, base.alerts).map((key) => [key, alerts[key] ?? null]));
     if (Object.keys(alertChanges).length > 0) settings.alerts = alertChanges;
     const body: BranchPosSettingsPatch = {
@@ -303,6 +316,17 @@ function SettingsForm({ branchId, data }: { branchId: number; data: BranchPosSet
             />
           )}
         </Field>
+      </Card>
+
+      <Card className="flex flex-col gap-3">
+        <div>
+          <h2 className="text-headline font-bold text-fg">{t('pos_set_remind')}</h2>
+          <p className="text-footnote text-fg-muted">{t('pos_set_remindHint')}</p>
+        </div>
+        <Check checked={draft.remindOn} onChange={(remindOn) => patch({ remindOn })} label={t('pos_set_remindOn')} hint={serverError('pos_settings.debt_reminders.enabled')} />
+        <div className="max-w-xs">
+          <NumberField label={t('pos_set_remindDays')} value={draft.remindDays} onChange={(remindDays) => patch({ remindDays })} inputMode="numeric" error={local.remindDays ?? serverError('pos_settings.debt_reminders.cooldown_days')} />
+        </div>
       </Card>
 
       <FormError message={errors.form} />

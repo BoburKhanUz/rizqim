@@ -202,6 +202,9 @@ class FakePosState {
   /// Filial POS sozlamasi: bayram kunlari (`YYYY-MM-DD`; xona puli bayram tarifi bilan).
   List<String> holidays = <String>[];
 
+  /// U-1: `pos_settings.debt_reminders.enabled`.
+  bool debtReminders = false;
+
   /// Filial POS sozlamasi (P3-38): mehmonga bron tasdig'i — avtomatik yuborish, SMS (pullik), bekor qilish qoidasi.
   final Map<String, Object?> bookingConfirmation = <String, Object?>{
     'auto_send': true,
@@ -1298,6 +1301,10 @@ class FakePosState {
             'auto_print_bill': autoPrintBill,
             'bill_printer': billPrinter,
             'booking_confirmation': <String, Object?>{...bookingConfirmation},
+            'debt_reminders': <String, Object?>{
+              'enabled': debtReminders,
+              'cooldown_days': 3,
+            },
           },
         },
         'device': <String, Object?>{

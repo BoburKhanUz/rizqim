@@ -68,6 +68,9 @@ class _OrderPageState extends State<OrderPage> {
   bool _opening = false;
   bool _showMenu = true;
 
+  /// F2: the dish search.
+  final FocusNode _searchFocus = FocusNode();
+
   PosScope get _scope => PosScope.of(context);
 
   @override
@@ -141,6 +144,7 @@ class _OrderPageState extends State<OrderPage> {
     unawaited(_noticeSub?.cancel());
     unawaited(_menuSub?.cancel());
     _ctl?.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -665,9 +669,47 @@ class _OrderPageState extends State<OrderPage> {
             nav.pop();
           }
         },
-        child: Scaffold(appBar: _appBar(ctl), body: _body(ctl)),
+        child: PosShortcutPage(
+          actions: _pageActions(ctl),
+          child: Scaffold(appBar: _appBar(ctl), body: _body(ctl)),
+        ),
       ),
     );
+  }
+
+  // --- klaviatura -----------------------------------------------------------------------------------------------------
+
+  Map<Type, Action<Intent>> _pageActions(
+    OrderController ctl,
+  ) => <Type, Action<Intent>>{
+    PosSearchIntent: PosShortcutAction<PosSearchIntent>(
+      (_) => _focusSearch(),
+      enabled: () => ctl.catalog != null,
+    ),
+    PosSendHeldIntent: PosShortcutAction<PosSendHeldIntent>(
+      (_) => unawaited(_sendHeld()),
+      enabled: () => ctl.isOpen && ctl.held.isNotEmpty && !ctl.busy,
+    ),
+    // The same button as on screen: "Schyot", or "Yakuniy hisob" for an event's order
+    PosOpenPaymentIntent: PosShortcutAction<PosOpenPaymentIntent>(
+      (_) => unawaited(widget.banquetEvent == null ? _bill() : _settlement()),
+      enabled: () {
+        final PosOrder? o = ctl.order;
+        return o != null &&
+            !ctl.busy &&
+            (widget.banquetEvent != null || o.weightPending == 0 || !o.isOpen);
+      },
+    ),
+  };
+
+  /// On a narrow screen the menu may be behind the order: shown first, then focused.
+  void _focusSearch() {
+    if (!_showMenu) setState(() => _showMenu = true);
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) _searchFocus.requestFocus();
+      })
+      ..ensureVisualUpdate();
   }
 
   PreferredSizeWidget _appBar(OrderController ctl) {
@@ -836,6 +878,7 @@ class _OrderPageState extends State<OrderPage> {
     final List<PosQuickItem> quickItems = quickItemsFor(_scope.session);
     final bool guestItems = _scope.session.hasModule(PosModule.guestItems);
     final Widget menu = MenuPanel(
+      searchFocus: _searchFocus,
       catalog: cat,
       enabled: open && !ctl.busy,
       frequent: FrequentItems.of(_scope.data).top(

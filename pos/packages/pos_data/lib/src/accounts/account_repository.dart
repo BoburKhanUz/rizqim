@@ -77,6 +77,22 @@ class CustomerAccountRepository {
     query: <String, Object?>{'from': from, 'to': to},
   );
 
+  /// U-1: nasiya eslatmasining matni va yuborib bo'lish-bo'lmasligi (`customer_accounts.manage`).
+  Future<PosAccountReminder> reminder(String uuid) => _http.get(
+    '/v1/pos/customer-accounts/$uuid/reminder',
+    (Object? data) => PosAccountReminder.fromJson(dataObject(data)),
+  );
+
+  /// U-1: eslatmani Telegram orqali yuborish (qo'lda). `Idempotency-Key` majburiy: javob kelmasa o'sha kalit bilan.
+  Future<void> sendReminder(String uuid, {String? idempotencyKey}) =>
+      _http.mutate(
+        'POST',
+        '/v1/pos/customer-accounts/$uuid/reminder',
+        (Object? _) {},
+        idempotencyKey: idempotencyKey,
+        body: const <String, Object?>{},
+      );
+
   /// Qarz to'lovi (kredit cheki chiqadi). `Idempotency-Key` majburiy.
   Future<PosAccountWithEntries> repay(
     String uuid, {

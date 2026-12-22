@@ -4,17 +4,33 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'device26.dart';
+import 'store6.dart';
+import 'branch22.dart';
+import 'branches6.dart';
+import 'app_release.dart';
+
 part 'data405.g.dart';
 
 @JsonSerializable()
 class Data405 {
-  const Data405({required this.key, required this.kid});
+  const Data405({
+    required this.device,
+    required this.store,
+    required this.branch,
+    required this.branches,
+    required this.appRelease,
+  });
 
   factory Data405.fromJson(Map<String, Object?> json) =>
       _$Data405FromJson(json);
 
-  final String key;
-  final int kid;
+  final Device26 device;
+  final Store6? store;
+  final Branch22? branch;
+  final List<Branches6> branches;
+  @JsonKey(name: 'app_release')
+  final AppRelease? appRelease;
 
   Map<String, Object?> toJson() => _$Data405ToJson(this);
 }

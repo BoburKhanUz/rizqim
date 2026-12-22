@@ -59392,7 +59392,7 @@
         "/v1/owner/branches/{id}/pos-settings": {
             "get": {
                 "operationId": "branchPosSettings.show",
-                "description": "`business_day_starts_at`: \"HH:MM\", the local time (`timezone` of the store) the business day starts, 05:00 unless\nchanged. `pos_settings`: every key, stored values over the defaults: `mode` counter|table|hybrid,\n`printing_device_id` (uuid of the \"chop etuvchi\" kassa), `screen_lock_minutes` (0: never), `queue_numbers`,\n`cashier_discount_max_percent` (P3-37: the discount percent a cashier gives alone, \"10.00\" by default; null or\n\"0.00\": always a manager's PIN), `alerts` (`open_room_hours`, `void_amount`, `discount_percent`,\n`unaccepted_online_minutes`, `cash_out_amount` — one cash out of the drawer of at least this, \"500000.00\" by\ndefault; null: off), `holidays` (YYYY-MM-DD), `booking_slot_minutes` (null: the server default),\n`booking_confirmation` (P3-38: `auto_send` true by default — the guest is sent the confirmation when a booking is\nconfirmed; `sms` false by default — SMS costs money; `cancel_policy` the cancellation rule in it, or null),\n`auto_print_bill` (true by default — the waiter's \"Schyot so'rash\" makes the bill and the till prints the pre-check\nby itself), `bill_printer` (id of a receipt printer of the branch it is printed on; null: the receipt printer of the\nprinting till).",
+                "description": "`business_day_starts_at`: \"HH:MM\", the local time (`timezone` of the store) the business day starts, 05:00 unless\nchanged. `pos_settings`: every key, stored values over the defaults: `mode` counter|table|hybrid,\n`printing_device_id` (uuid of the \"chop etuvchi\" kassa), `screen_lock_minutes` (0: never), `queue_numbers`,\n`cashier_discount_max_percent` (P3-37: the discount percent a cashier gives alone, \"10.00\" by default; null or\n\"0.00\": always a manager's PIN), `alerts` (`open_room_hours`, `void_amount`, `discount_percent`,\n`unaccepted_online_minutes`, `cash_out_amount` — one cash out of the drawer of at least this, \"500000.00\" by\ndefault; null: off), `holidays` (YYYY-MM-DD), `booking_slot_minutes` (null: the server default),\n`booking_confirmation` (P3-38: `auto_send` true by default — the guest is sent the confirmation when a booking is\nconfirmed; `sms` false by default — SMS costs money; `cancel_policy` the cancellation rule in it, or null),\n`auto_print_bill` (true by default — the waiter's \"Schyot so'rash\" makes the bill and the till prints the pre-check\nby itself), `bill_printer` (id of a receipt printer of the branch it is printed on; null: the receipt printer of the\nprinting till), `debt_reminders` (wave U-1: `enabled` false by default — a manager may send a debtor the nasiya\nreminder on Telegram; `cooldown_days` 3 by default — one reminder per account in this many days).",
                 "summary": "The branch's POS settings",
                 "tags": [
                     "Owner: POS settings"
@@ -59541,6 +59541,21 @@
                                                                 "integer",
                                                                 "null"
                                                             ]
+                                                        },
+                                                        "debt_reminders": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "enabled": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "cooldown_days": {
+                                                                    "type": "integer"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "enabled",
+                                                                "cooldown_days"
+                                                            ]
                                                         }
                                                     },
                                                     "required": [
@@ -59554,7 +59569,8 @@
                                                         "booking_slot_minutes",
                                                         "booking_confirmation",
                                                         "auto_print_bill",
-                                                        "bill_printer"
+                                                        "bill_printer",
+                                                        "debt_reminders"
                                                     ]
                                                 }
                                             },
@@ -59582,7 +59598,7 @@
             },
             "put": {
                 "operationId": "branchPosSettings.update",
-                "description": "Send only what changes. `business_day_starts_at`: \"HH:MM\" from 00:00 to 11:59 (an early opener may set 04:00).\n`pos_settings`: `mode`; `printing_device_id` (uuid of a POS terminal of this branch, or null for none);\n`screen_lock_minutes` 0-240; `queue_numbers`; `cashier_discount_max_percent` 0-100 (2 decimals) or null;\n`alerts` merges key by key (`open_room_hours` 1-72, `void_amount` 0-100000000, `discount_percent` 0-100,\n`unaccepted_online_minutes` 1-120, `cash_out_amount` 0-100000000; null switches that alert off); `holidays` replaces the whole list (up to 400 dates); `booking_slot_minutes` 30-1440 (how long a booking without an end\ntime holds its room; null: the server default); `booking_confirmation` merges key by key (`auto_send`, `sms`\nbooleans, `cancel_policy` text up to 300 characters or null); `auto_print_bill` boolean; `bill_printer` (id of an\nactive receipt printer of this branch, or null). An unknown key is 422.",
+                "description": "Send only what changes. `business_day_starts_at`: \"HH:MM\" from 00:00 to 11:59 (an early opener may set 04:00).\n`pos_settings`: `mode`; `printing_device_id` (uuid of a POS terminal of this branch, or null for none);\n`screen_lock_minutes` 0-240; `queue_numbers`; `cashier_discount_max_percent` 0-100 (2 decimals) or null;\n`alerts` merges key by key (`open_room_hours` 1-72, `void_amount` 0-100000000, `discount_percent` 0-100,\n`unaccepted_online_minutes` 1-120, `cash_out_amount` 0-100000000; null switches that alert off); `holidays` replaces the whole list (up to 400 dates); `booking_slot_minutes` 30-1440 (how long a booking without an end\ntime holds its room; null: the server default); `booking_confirmation` merges key by key (`auto_send`, `sms`\nbooleans, `cancel_policy` text up to 300 characters or null); `auto_print_bill` boolean; `bill_printer` (id of an\nactive receipt printer of this branch, or null); `debt_reminders` merges key by key (`enabled` boolean,\n`cooldown_days` 1-30). An unknown key is 422.",
                 "summary": "Change the branch's POS settings",
                 "tags": [
                     "Owner: POS settings"
@@ -59719,6 +59735,19 @@
                                                             "null"
                                                         ],
                                                         "maxLength": 300
+                                                    }
+                                                }
+                                            },
+                                            "debt_reminders": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "enabled": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "cooldown_days": {
+                                                        "type": "integer",
+                                                        "minimum": 1,
+                                                        "maximum": 30
                                                     }
                                                 }
                                             }
@@ -59863,6 +59892,21 @@
                                                                 "integer",
                                                                 "null"
                                                             ]
+                                                        },
+                                                        "debt_reminders": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "enabled": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "cooldown_days": {
+                                                                    "type": "integer"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "enabled",
+                                                                "cooldown_days"
+                                                            ]
                                                         }
                                                     },
                                                     "required": [
@@ -59876,7 +59920,8 @@
                                                         "booking_slot_minutes",
                                                         "booking_confirmation",
                                                         "auto_print_bill",
-                                                        "bill_printer"
+                                                        "bill_printer",
+                                                        "debt_reminders"
                                                     ]
                                                 }
                                             },
@@ -129491,6 +129536,21 @@
                                                                         "integer",
                                                                         "null"
                                                                     ]
+                                                                },
+                                                                "debt_reminders": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "enabled": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "cooldown_days": {
+                                                                            "type": "integer"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "enabled",
+                                                                        "cooldown_days"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -129504,7 +129564,8 @@
                                                                 "booking_slot_minutes",
                                                                 "booking_confirmation",
                                                                 "auto_print_bill",
-                                                                "bill_printer"
+                                                                "bill_printer",
+                                                                "debt_reminders"
                                                             ]
                                                         }
                                                     },
@@ -132211,6 +132272,12 @@
                                                             "members_count": {
                                                                 "type": "integer"
                                                             },
+                                                            "last_reminded_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "created_at": {
                                                                 "type": [
                                                                     "string",
@@ -132246,6 +132313,7 @@
                                                             "charge_approval",
                                                             "talon_mode",
                                                             "members_count",
+                                                            "last_reminded_at",
                                                             "created_at",
                                                             "updated_at"
                                                         ]
@@ -132546,6 +132614,12 @@
                                                 "members_count": {
                                                     "type": "integer"
                                                 },
+                                                "last_reminded_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "created_at": {
                                                     "type": [
                                                         "string",
@@ -132581,6 +132655,7 @@
                                                 "charge_approval",
                                                 "talon_mode",
                                                 "members_count",
+                                                "last_reminded_at",
                                                 "created_at",
                                                 "updated_at"
                                             ]
@@ -132739,6 +132814,12 @@
                                                             "members_count": {
                                                                 "type": "integer"
                                                             },
+                                                            "last_reminded_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "created_at": {
                                                                 "type": [
                                                                     "string",
@@ -132774,6 +132855,7 @@
                                                             "charge_approval",
                                                             "talon_mode",
                                                             "members_count",
+                                                            "last_reminded_at",
                                                             "created_at",
                                                             "updated_at"
                                                         ]
@@ -133187,6 +133269,12 @@
                                                         "members_count": {
                                                             "type": "integer"
                                                         },
+                                                        "last_reminded_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
                                                         "created_at": {
                                                             "type": [
                                                                 "string",
@@ -133222,6 +133310,7 @@
                                                         "charge_approval",
                                                         "talon_mode",
                                                         "members_count",
+                                                        "last_reminded_at",
                                                         "created_at",
                                                         "updated_at"
                                                     ]
@@ -133636,6 +133725,12 @@
                                                 "members_count": {
                                                     "type": "integer"
                                                 },
+                                                "last_reminded_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "created_at": {
                                                     "type": [
                                                         "string",
@@ -133671,6 +133766,7 @@
                                                 "charge_approval",
                                                 "talon_mode",
                                                 "members_count",
+                                                "last_reminded_at",
                                                 "created_at",
                                                 "updated_at"
                                             ]
@@ -133862,6 +133958,12 @@
                                                         "members_count": {
                                                             "type": "integer"
                                                         },
+                                                        "last_reminded_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
                                                         "created_at": {
                                                             "type": [
                                                                 "string",
@@ -133897,6 +133999,7 @@
                                                         "charge_approval",
                                                         "talon_mode",
                                                         "members_count",
+                                                        "last_reminded_at",
                                                         "created_at",
                                                         "updated_at"
                                                     ]
@@ -135086,6 +135189,231 @@
                 }
             }
         },
+        "/v1/pos/customer-accounts/{uuid}/reminder": {
+            "get": {
+                "operationId": "customerAccount.reminder",
+                "description": "Wave U-1. The reminder of the nasiya debt as the customer would get it on Telegram, for the apps to show and\ncopy (\"Nusxa olish\"), and whether it can be sent now. `text`: plain text with the store, the debt in whole so'm\nand the branch's phone — never the customer's name, phone or purchases; null only for a corporate account or one\nwithout a debt. `channels.telegram`: the account's phone belongs to a customer of the bot who takes reminders.\n`enabled` and `cooldown_days`: the branch's `pos_settings.debt_reminders`. `can_send` with `reason` (and\n`reason_text` for the screen): `debt_reminders_disabled`, `corporate_account`, `no_debt`, `no_phone`,\n`no_telegram`, `reminder_cooldown` (see `next_allowed_at`), `quiet_hours` (only 09:00-21:00 on the store's\nclock), `reminder_daily_limit`. `branch_id`: whose switch and phone apply when the account is store-wide and the\ncaller is not bound to a branch (default: the first branch with reminders on). Needs customer_accounts.manage.",
+                "summary": "Debt reminder: preview",
+                "tags": [
+                    "POS: customer accounts"
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "branch_id",
+                        "in": "query",
+                        "description": "The branch whose reminder setting and phone apply (a store-wide account, a store-wide caller).",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "text": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "channels": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "telegram": {
+                                                            "type": "boolean"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "telegram"
+                                                    ]
+                                                },
+                                                "enabled": {
+                                                    "type": "boolean"
+                                                },
+                                                "cooldown_days": {
+                                                    "type": "integer"
+                                                },
+                                                "can_send": {
+                                                    "type": "boolean"
+                                                },
+                                                "reason": {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/DebtReminderRefusal"
+                                                        },
+                                                        {
+                                                            "type": "null"
+                                                        }
+                                                    ]
+                                                },
+                                                "reason_text": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_reminded_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next_allowed_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "text",
+                                                "channels",
+                                                "enabled",
+                                                "cooldown_days",
+                                                "can_send",
+                                                "reason",
+                                                "reason_text",
+                                                "last_reminded_at",
+                                                "next_allowed_at"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "customerAccount.sendReminder",
+                "description": "Wave U-1. Sends the customer the reminder on Telegram (only there: no SMS), with a button that lets them switch\nreminders off. By hand only, one account at a time. Refused, with `data.reason`: 403 `debt_reminders_disabled`\n(the branch's `pos_settings.debt_reminders.enabled` is off); 422 `corporate_account`, `no_debt`, `no_phone`,\n`no_telegram`, `quiet_hours` (outside 09:00-21:00 on the store's clock; nothing is kept for later),\n`reminder_cooldown` (one per account in `cooldown_days`; `data.next_allowed_at`), `reminder_daily_limit` (50 per\nstore per day). Audited as `customer_account.reminder_sent`. Never touches the debt or a payment. Needs\ncustomer_accounts.manage. The `Idempotency-Key` header is required.",
+                "summary": "Debt reminder: send",
+                "tags": [
+                    "POS: customer accounts"
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Required: a new UUID per action, the same one when retrying it (428 or 400 without).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "branch_id": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "minimum": 1,
+                                        "maximum": 1.0e+18
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "channel": {
+                                                    "type": "string"
+                                                },
+                                                "last_reminded_at": {
+                                                    "type": "string"
+                                                },
+                                                "next_allowed_at": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "channel",
+                                                "last_reminded_at",
+                                                "next_allowed_at"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/v1/pos/customer-accounts/{uuid}/repayments": {
             "post": {
                 "operationId": "customerAccount.repay",
@@ -135280,6 +135608,12 @@
                                                         "members_count": {
                                                             "type": "integer"
                                                         },
+                                                        "last_reminded_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
                                                         "created_at": {
                                                             "type": [
                                                                 "string",
@@ -135315,6 +135649,7 @@
                                                         "charge_approval",
                                                         "talon_mode",
                                                         "members_count",
+                                                        "last_reminded_at",
                                                         "created_at",
                                                         "updated_at"
                                                     ]
@@ -135900,6 +136235,12 @@
                                                         "members_count": {
                                                             "type": "integer"
                                                         },
+                                                        "last_reminded_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
                                                         "created_at": {
                                                             "type": [
                                                                 "string",
@@ -135935,6 +136276,7 @@
                                                         "charge_approval",
                                                         "talon_mode",
                                                         "members_count",
+                                                        "last_reminded_at",
                                                         "created_at",
                                                         "updated_at"
                                                     ]
@@ -187844,7 +188186,7 @@
         "/v1/staff/orders/{uuid}/status": {
             "post": {
                 "operationId": "staffOrder.updateStatus",
-                "description": "By permission (docs/AUTH.md §6): orders.manage (owner, manager, cashier, waiter) accepts, starts, marks ready and\nhands over (pickup, hall: delivered); a cook (kitchen.manage) only starts cooking (accepted → preparing) and marks\nready (preparing → ready); cancelling or rejecting needs orders.cancel and a `reason`. The order's state machine\ndecides what can follow what (422 otherwise). Couriers are assigned with POST /orders/{uuid}/assign-courier.\nMarking an order ready marks all its lines ready in the kitchen. The same status again answers 200 unchanged.\nP2-30: `on_the_way` (the assigned courier picked the order up: courier_assigned → on_the_way) with\norders.assign_courier; an order without an assigned courier is a 422 (assign one first).",
+                "description": "By permission (docs/AUTH.md §6): orders.manage (owner, manager, cashier, waiter) accepts, starts, marks ready and\nhands over (pickup, hall: delivered); a cook (kitchen.manage) only starts cooking (accepted → preparing) and marks\nready (preparing → ready); cancelling or rejecting needs orders.cancel and a `reason`. The order's state machine\ndecides what can follow what (422 otherwise). Couriers are assigned with POST /orders/{uuid}/assign-courier.\nMarking an order ready marks all its lines ready in the kitchen. The same status again answers 200 unchanged.\nP2-30: `on_the_way` (the assigned courier picked the order up: courier_assigned → on_the_way) with\norders.assign_courier; an order without an assigned courier is a 422 (assign one first).\nA POS order (pos_hall, pos_takeaway) is only moved through the kitchen here (accepted, preparing, ready): it ends\nat the till (POST /pos/orders/{uuid}/close or /cancel), so `delivered`, `canceled`, `rejected` and `on_the_way`\nare a 422 with `data.reason` `pos_order`.",
                 "summary": "Change an order's status (staff)",
                 "tags": [
                     "Staff orders"
@@ -189239,6 +189581,38 @@
                                                         "message": {
                                                             "type": "string",
                                                             "const": "Already used"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "status",
+                                                        "message"
+                                                    ]
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "status": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "debt_reminders_on",
+                                                                "debt_reminders_off"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "status"
+                                                    ]
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "status": {
+                                                            "type": "string",
+                                                            "const": "error"
+                                                        },
+                                                        "message": {
+                                                            "type": "string",
+                                                            "const": "Unknown user"
                                                         }
                                                     },
                                                     "required": [
@@ -191750,6 +192124,21 @@
                     "10+"
                 ],
                 "title": "CustomerOrdersBucket"
+            },
+            "DebtReminderRefusal": {
+                "type": "string",
+                "description": "Wave U-1: why a debt reminder cannot be sent right now (DebtReminderService). The preview carries the first one that applies so the apps can disable the button and say why; the send refuses with the same code as `reason`.\n",
+                "enum": [
+                    "debt_reminders_disabled",
+                    "corporate_account",
+                    "no_debt",
+                    "no_phone",
+                    "no_telegram",
+                    "reminder_cooldown",
+                    "quiet_hours",
+                    "reminder_daily_limit"
+                ],
+                "title": "DebtReminderRefusal"
             },
             "DeliveryZone": {
                 "type": "object",

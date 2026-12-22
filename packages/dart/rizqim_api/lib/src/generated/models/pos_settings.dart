@@ -6,6 +6,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 import 'alerts.dart';
 import 'booking_confirmation.dart';
+import 'debt_reminders.dart';
 
 part 'pos_settings.g.dart';
 
@@ -23,6 +24,7 @@ class PosSettings {
     required this.bookingConfirmation,
     required this.autoPrintBill,
     required this.billPrinter,
+    required this.debtReminders,
   });
 
   factory PosSettings.fromJson(Map<String, Object?> json) =>
@@ -47,6 +49,8 @@ class PosSettings {
   final bool autoPrintBill;
   @JsonKey(name: 'bill_printer')
   final int? billPrinter;
+  @JsonKey(name: 'debt_reminders')
+  final DebtReminders debtReminders;
 
   Map<String, Object?> toJson() => _$PosSettingsToJson(this);
 }

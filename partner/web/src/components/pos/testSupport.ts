@@ -143,6 +143,7 @@ export const account = (over: Partial<CustomerAccount> = {}): CustomerAccount =>
   charge_approval: true,
   talon_mode: 'none',
   members_count: 0,
+  last_reminded_at: null,
   created_at: null,
   updated_at: null,
   ...over,

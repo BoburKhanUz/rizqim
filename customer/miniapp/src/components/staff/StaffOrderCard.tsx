@@ -175,7 +175,7 @@ export function StaffOrderCard({ order, now, showBranch, couriers, courierId, on
         <div className="flex flex-wrap gap-2">{actions.map((action) => actionButton(action))}</div>
       )}
 
-      {order.status === 'ready' && (
+      {order.status === 'ready' && (isDelivery || actions.length > 0) && (
         <div className="flex flex-col gap-2">
           {isDelivery && (
             <>

@@ -8,14 +8,17 @@ import 'package:retrofit/retrofit.dart';
 import '../models/customer_account_kind.dart';
 import '../models/get_v1_pos_customer_accounts_debtors_response.dart';
 import '../models/get_v1_pos_customer_accounts_response.dart';
+import '../models/get_v1_pos_customer_accounts_uuid_reminder_response.dart';
 import '../models/get_v1_pos_customer_accounts_uuid_response.dart';
 import '../models/get_v1_pos_customer_accounts_uuid_statement_response.dart';
 import '../models/patch_v1_pos_customer_accounts_uuid_response.dart';
 import '../models/post_v1_pos_customer_accounts_response.dart';
 import '../models/post_v1_pos_customer_accounts_uuid_adjustments_response.dart';
+import '../models/post_v1_pos_customer_accounts_uuid_reminder_response.dart';
 import '../models/post_v1_pos_customer_accounts_uuid_repayments_response.dart';
 import '../models/v1_pos_customer_accounts_request_body.dart';
 import '../models/v1_pos_customer_accounts_uuid_adjustments_request_body.dart';
+import '../models/v1_pos_customer_accounts_uuid_reminder_request_body.dart';
 import '../models/v1_pos_customer_accounts_uuid_repayments_request_body.dart';
 import '../models/v1_pos_customer_accounts_uuid_request_body.dart';
 
@@ -100,6 +103,44 @@ abstract class PosCustomerAccountsApi {
     @Path('uuid') required String uuid,
     @Body() required V1PosCustomerAccountsUuidAdjustmentsRequestBody body,
     @Header('Idempotency-Key') String? idempotencyKey,
+  });
+
+  /// Debt reminder: preview.
+  ///
+  /// Wave U-1. The reminder of the nasiya debt as the customer would get it on Telegram, for the apps to show and.
+  /// copy ("Nusxa olish"), and whether it can be sent now. `text`: plain text with the store, the debt in whole so'm.
+  /// and the branch's phone — never the customer's name, phone or purchases; null only for a corporate account or one.
+  /// without a debt. `channels.telegram`: the account's phone belongs to a customer of the bot who takes reminders.
+  /// `enabled` and `cooldown_days`: the branch's `pos_settings.debt_reminders`. `can_send` with `reason` (and.
+  /// `reason_text` for the screen): `debt_reminders_disabled`, `corporate_account`, `no_debt`, `no_phone`,.
+  /// `no_telegram`, `reminder_cooldown` (see `next_allowed_at`), `quiet_hours` (only 09:00-21:00 on the store's.
+  /// clock), `reminder_daily_limit`. `branch_id`: whose switch and phone apply when the account is store-wide and the.
+  /// caller is not bound to a branch (default: the first branch with reminders on). Needs customer_accounts.manage.
+  ///
+  /// [branchId] - The branch whose reminder setting and phone apply (a store-wide account, a store-wide caller).
+  @GET('/v1/pos/customer-accounts/{uuid}/reminder')
+  Future<GetV1PosCustomerAccountsUuidReminderResponse> customerAccountReminder({
+    @Path('uuid') required String uuid,
+    @Query('branch_id') int? branchId,
+  });
+
+  /// Debt reminder: send.
+  ///
+  /// Wave U-1. Sends the customer the reminder on Telegram (only there: no SMS), with a button that lets them switch.
+  /// reminders off. By hand only, one account at a time. Refused, with `data.reason`: 403 `debt_reminders_disabled`.
+  /// (the branch's `pos_settings.debt_reminders.enabled` is off); 422 `corporate_account`, `no_debt`, `no_phone`,.
+  /// `no_telegram`, `quiet_hours` (outside 09:00-21:00 on the store's clock; nothing is kept for later),.
+  /// `reminder_cooldown` (one per account in `cooldown_days`; `data.next_allowed_at`), `reminder_daily_limit` (50 per.
+  /// store per day). Audited as `customer_account.reminder_sent`. Never touches the debt or a payment. Needs.
+  /// customer_accounts.manage. The `Idempotency-Key` header is required.
+  ///
+  /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
+  @POST('/v1/pos/customer-accounts/{uuid}/reminder')
+  Future<PostV1PosCustomerAccountsUuidReminderResponse>
+  customerAccountSendReminder({
+    @Path('uuid') required String uuid,
+    @Header('Idempotency-Key') required String idempotencyKey,
+    @Body() V1PosCustomerAccountsUuidReminderRequestBody? body,
   });
 
   /// Take a repayment.

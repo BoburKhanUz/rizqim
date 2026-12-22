@@ -77,7 +77,7 @@ class PosTopBar extends StatelessWidget implements PreferredSizeWidget {
           compact: compact,
         ),
         IconButton(
-          tooltip: 'Ekranni qulflash',
+          tooltip: 'Ekranni qulflash (Ctrl+L)',
           icon: const Icon(Icons.lock_outline_rounded),
           onPressed: () => unawaited(session.lock()),
         ),

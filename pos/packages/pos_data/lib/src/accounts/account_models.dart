@@ -24,6 +24,7 @@ class PosCustomerAccount {
     this.chargeApproval = true,
     this.talonMode = 'none',
     this.membersCount = 0,
+    this.lastRemindedAt,
   });
 
   factory PosCustomerAccount.fromJson(PosJson j) => PosCustomerAccount(
@@ -45,6 +46,7 @@ class PosCustomerAccount {
     chargeApproval: j.boolean('charge_approval', fallback: true),
     talonMode: j.strOrNull('talon_mode') ?? 'none',
     membersCount: j.intOrNull('members_count') ?? 0,
+    lastRemindedAt: j.dateOrNull('last_reminded_at'),
   );
 
   final String uuid;
@@ -84,7 +86,50 @@ class PosCustomerAccount {
   final String talonMode;
   final int membersCount;
 
+  /// U-1: qarz eslatmasi oxirgi marta qachon yuborilgan.
+  final DateTime? lastRemindedAt;
+
   bool get isCorporate => kind == 'corporate';
+}
+
+/// U-1: nasiya eslatmasining ko'rinishi (`GET /pos/customer-accounts/{uuid}/reminder`).
+class PosAccountReminder {
+  const PosAccountReminder({
+    this.text,
+    this.telegram = false,
+    this.enabled = false,
+    this.canSend = false,
+    this.reason,
+    this.reasonText,
+    this.lastRemindedAt,
+  });
+
+  factory PosAccountReminder.fromJson(PosJson j) => PosAccountReminder(
+    text: j.strOrNull('text'),
+    telegram: j.obj('channels').boolean('telegram'),
+    enabled: j.boolean('enabled'),
+    canSend: j.boolean('can_send'),
+    reason: j.strOrNull('reason'),
+    reasonText: j.strOrNull('reason_text'),
+    lastRemindedAt: j.dateOrNull('last_reminded_at'),
+  );
+
+  /// Xabar matni (serverniki); eslatadigan narsa bo'lmasa (korxona, qarzsiz) `null`.
+  final String? text;
+
+  /// Qarzdorga Telegram orqali yozsa bo'ladi.
+  final bool telegram;
+
+  /// Filialda eslatma yoqilgan.
+  final bool enabled;
+  final bool canSend;
+
+  /// `no_telegram`, `quiet_hours`, ...
+  final String? reason;
+
+  /// Sababning tayyor matni.
+  final String? reasonText;
+  final DateTime? lastRemindedAt;
 }
 
 /// P6-44: korxona hisobining xodimi (`GET /pos/customer-accounts/{uuid}/members`): talon kodi, kunlik limit, kuniga

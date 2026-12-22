@@ -3,6 +3,7 @@ import 'package:pos_data/pos_data.dart';
 
 import '../features/billing/billing_page.dart';
 import '../features/order/order_page.dart';
+import 'cashier_shortcuts.dart';
 import 'pos_scope.dart';
 
 /// Bo'limlar ustidan ochiladigan sahifalar (buyurtma muharriri, schyot va to'lov).
@@ -46,7 +47,7 @@ abstract final class CashierRoutes {
           services: scope.services,
           realtime: scope.realtime,
           navigate: scope.navigate,
-          child: page,
+          child: CashierShortcuts(child: page),
         ),
       ),
     );

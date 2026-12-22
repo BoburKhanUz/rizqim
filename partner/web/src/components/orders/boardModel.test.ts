@@ -82,6 +82,7 @@ describe('refusals in words', () => {
     expect(actionErrorMessage(new StaffApiError(422, { success: false, message: "Tayyor buyurtmani qabul qilib bo'lmaydi" }), t)).toBe("Tayyor buyurtmani qabul qilib bo'lmaydi");
     expect(actionErrorMessage(new StaffApiError(422, { message: 'The given data was invalid.', errors: { reason: ['Bekor qilish sababini tanlang.'] } }), t)).toBe('Bekor qilish sababini tanlang.');
     expect(actionErrorMessage(new StaffApiError(422, null), t)).toMatch(/allaqachon/);
+    expect(actionErrorMessage(new StaffApiError(422, { success: false, message: 'POS', data: { reason: 'pos_order' } }), t)).toBe('Kassa buyurtmasi faqat kassada yopiladi yoki bekor qilinadi.');
   });
 
   it('tells a network failure from anything else', () => {

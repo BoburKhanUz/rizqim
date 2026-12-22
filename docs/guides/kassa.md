@@ -33,6 +33,7 @@ To'yxona va banketda (tadbirlar: zaklad, oraliq to'lov, yakuniy hisob) — [toyx
 19. [Printer sozlamalari](#19-printer-sozlamalari)
 20. [Internet uzilsa](#20-internet-uzilsa)
 21. [Muammolar va yechimlar](#21-muammolar-va-yechimlar)
+22. [Klaviatura tugmalari](#22-klaviatura-tugmalari)
 
 ## 1. Kassani ulash (bir marta)
 
@@ -791,6 +792,14 @@ yozilmaydi".
 Hisob ochish va limitni o'zgartirish (**Yangi hisob**, **Tahrirlash**) — menejer va ega uchun. Hisobni to'xtatsa, yangi nasiya
 berilmaydi, lekin qarz to'lovi qabul qilinaveradi.
 
+### Nasiya eslatmasi
+
+Qarzdorga Telegram orqali eslatma faqat **qo'lda** yuboriladi. Tugma filialda nasiya eslatmasi yoqilgan bo'lsa va sizda
+**Nasiya hisoblari** huquqi bo'lsa (ega, menejer yoki ega ruxsat bergan kassir) chiqadi. **Nasiya** bo'limida qarzdorni tanlab
+**Eslatma yuborish** ni bosing: xabar matni ko'rinadi, **Telegramga yuborish** uni yuboradi. Telegrami yo'q mijozga
+**Matndan nusxa olish** bilan matnni olib, o'zingiz yuboring. Bitta mijozga eslatma bir necha kunda bir marta, faqat
+09:00-21:00 oralig'ida va do'konga kuniga 50 tadan ko'p emas; yuborib bo'lmasa, sababi oynada yoziladi.
+
 ## 17. Onlayn buyurtmalarni qabul qilish
 
 Telegram yoki ilovadan kelgan buyurtmalar **Navbat** bo'limida **Yangi onlayn buyurtmalar (N)** ro'yxatida chiqadi. Yangi
@@ -1141,3 +1150,33 @@ qayta bosing** — u ikki marta yozilmaydi va menejer PIN'i qayta so'ralmaydi.
 | Chegirma berishda menejer PIN'i so'raldi | Chegirma sizning chegarangizdan (masalan 10%) ko'p yoki schyot allaqachon chiqarilgan. Menejerni chaqiring yoki kamroq bering ([Chegirma](#chegirma)) |
 | **Chegirma** tugmasi o'chiq | Internetsiz rejim yoki buyurtma yopilgan. Schyotga to'lov olingan bo'lsa, chegirma bo'lmaydi |
 | Yopilgan buyurtmani bekor qilib bo'lmayapti | Faqat hamma to'lovi to'liq qaytarilgan buyurtma bekor qilinadi ([14-bo'lim](#14-pulni-qaytarish)) |
+
+## 22. Klaviatura tugmalari
+
+Klaviaturasi bor kassada (Windows, Linux monoblok) ko'p ishni sichqonchasiz bajarish mumkin. Ro'yxatni istalgan ish
+ekranida **F1** (yoki **Ctrl+/**) ko'rsatadi.
+
+| Tugma | Nima qiladi | Qayerda |
+|---|---|---|
+| F1, Ctrl+/ | Tugmalar ro'yxati | hamma ish ekranida |
+| F2 | **Taom qidirish** maydoniga o'tish | tez kassa, buyurtma |
+| F3 | **Zal** (tez kassa formatida zal bo'lmasa — tez kassaga qaytadi) | bo'limlar |
+| F4 | **Keyingi mijoz** | tez kassa (to'lovdan keyin) |
+| F5 | **Hozir yuborish**: ushlab turilgan taomlarni oshxonaga | buyurtma |
+| F6 / F7 | Naqd / Karta ni tanlaydi (pul olinmaydi) | to'lov |
+| F8 | To'lov oynasini ochadi (**To'lash** yoki **Schyot**); pul olinmaydi | tez kassa, buyurtma, schyot |
+| F9 | Schyotni (pre-chek) yoki to'langan chek nusxasini chop etadi | schyot |
+| **Ctrl+Enter** | **To'lash** — pul faqat shu tugma bilan olinadi | to'lov |
+| Ctrl+1…9 | Chapdagi bo'limlar (tartib bo'yicha) | bo'limlar |
+| ↑ / ↓ | Savat qatorini tanlash (avval savatni bosing) | savat |
+| Ctrl+Plus / Ctrl+Minus | Tanlangan qator miqdori +1 / −1 (kg taomda ishlamaydi) | savat |
+| Ctrl+Delete | Tanlangan qatorni olib tashlash | savat |
+| Ctrl+N | Savatni tozalash (avval so'raydi) | tez kassa |
+| Ctrl+L | Ekranni qulflash | hamma ish ekranida |
+| Esc | Orqaga yoki oynani yopish; to'lovga qism qo'shilgan bo'lsa so'raydi | hamma ish ekranida |
+
+- Oddiy **Enter** hech qachon to'lamaydi: shtrix-kod skaneri ham pul ololmaydi.
+- Skaner kod yuborayotgan paytda tugmalar ishlamaydi.
+- Oyna (dialog) ochiq bo'lsa faqat **Esc** ishlaydi.
+- Smenani yopish (Z), pulni qaytarish, buyurtmani bekor qilish va kassani uzish uchun tugma yo'q.
+- To'lov so'rovi ketayotganda yoki QR kutilayotganda **Esc** va **F1** ishlamaydi.

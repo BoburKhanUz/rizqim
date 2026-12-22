@@ -2,7 +2,7 @@ import type { operations } from '@rizqim/api-client';
 import { getOrderActions, type OrderAction, type OrderActionId } from '../orders/status';
 import type { OrderStatus, OrderType, StaffCancelReason } from '../types';
 import type { StaffApi } from './client';
-import { unwrap } from './errors';
+import { isStaffApiError, unwrap } from './errors';
 import { assignCourier, performOrderAction } from './orders';
 import type { JsonRequest, OkData } from './types';
 
@@ -117,10 +117,13 @@ export const BOARD_ACTION_PERMISSIONS: Record<OrderActionId, readonly string[]> 
 
 // The next actions of a board card for someone holding `permissions`: the staff screens' actions (orders/status.ts) less
 // the ones their permissions do not open.
-export function getBoardActions(order: { status: string; type: string }, permissions: readonly string[]): OrderAction[] {
-  const actions = getOrderActions({ status: order.status as OrderStatus, order_type: order.type as OrderType }, 'manager');
+export function getBoardActions(order: { status: string; type: string; channel?: string | null }, permissions: readonly string[]): OrderAction[] {
+  const actions = getOrderActions({ status: order.status as OrderStatus, order_type: order.type as OrderType, channel: order.channel }, 'manager');
   return actions.filter((action) => BOARD_ACTION_PERMISSIONS[action.id].some((permission) => permissions.includes(permission)));
 }
+
+// The refusal of a request that would end a POS order (a screen that was open before this rule, or a stale one)
+export const isPosOrderRefusal = (err: unknown): boolean => isStaffApiError(err) && err.reason === 'pos_order';
 
 export interface BoardActionRequest {
   uuid: string;

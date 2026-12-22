@@ -185,6 +185,7 @@ class OrderController extends Controller
         try {
             $result = $this->orderStatus->transition($order, OrderStatus::DELIVERED, $user, [
                 'notes' => "Order completed/delivered by Courier: {$user->name}",
+                'staff_request' => true,
             ]);
         } catch (OrderTransitionException $e) {
             return $this->error($e->getMessage(), [], $e->status);
@@ -366,6 +367,7 @@ class OrderController extends Controller
                 'cancel_reason' => $status->isCancellation() ? $request->input('reason') : null,
                 'cancel_note' => $status->isCancellation() ? $request->input('note') : null,
                 'notes' => "Order status updated via Manager App to: {$status->value} by {$user->name}",
+                'staff_request' => true,
             ]);
         } catch (OrderTransitionException $e) {
             // A reason the order does not allow (no_show before the store accepted it) is a 422 on the reason field
@@ -492,6 +494,7 @@ class OrderController extends Controller
             $result = $this->orderStatus->transition($order, OrderStatus::COURIER_ASSIGNED, $user, [
                 'courier_id' => $request->input('courier_id'),
                 'notes' => "Courier assigned by {$user->name}",
+                'staff_request' => true,
             ]);
         } catch (OrderTransitionException $e) {
             return $this->error($e->getMessage(), [], $e->status);

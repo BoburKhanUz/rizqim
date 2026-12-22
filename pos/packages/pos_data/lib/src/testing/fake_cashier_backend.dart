@@ -3581,6 +3581,36 @@ class FakeCashierBackend {
 
   // --- nasiya ----------------------------------------------------------------------------------------------------------
 
+  /// U-1: the accounts a nasiya reminder was sent to.
+  final List<String> sentReminders = <String>[];
+
+  /// U-1: the preview; [telegramPhones] decide who can be written to, one reminder per account.
+  Map<String, Object?> _reminderOf(Map<String, Object?> a) {
+    final bool telegram = telegramPhones.contains(a['phone']);
+    final (String, String)? refusal = !state.debtReminders
+        ? ('debt_reminders_disabled', "Nasiya eslatmasi o'chirilgan.")
+        : !telegram
+        ? (
+            'no_telegram',
+            "Mijozga Telegram orqali yozib bo'lmaydi. Matnni nusxalab o'zingiz yuboring.",
+          )
+        : a['last_reminded_at'] != null
+        ? ('reminder_cooldown', 'Bu mijozga yaqinda eslatma yuborilgan.')
+        : null;
+    return <String, Object?>{
+      'text':
+          "Hurmatli mijoz, nasiya hisobingizda ${a['balance']} so'm qarz bor.",
+      'channels': <String, Object?>{'telegram': telegram},
+      'enabled': state.debtReminders,
+      'cooldown_days': 3,
+      'can_send': refusal == null,
+      'reason': refusal?.$1,
+      'reason_text': refusal?.$2,
+      'last_reminded_at': a['last_reminded_at'],
+      'next_allowed_at': null,
+    };
+  }
+
   FakeResponse? _accounts(FakeRequest r) {
     final String p = r.path;
     final String m = r.method;
@@ -3663,6 +3693,25 @@ class FakeCashierBackend {
         return _ok(<String, Object?>{
           'account': a,
           'entries': list.reversed.take(20).toList(),
+        });
+      case ('GET', 'reminder'):
+        if (!manage) return _fail(403, null, "Bu amal uchun ruxsat yo'q.");
+        return _ok(_reminderOf(a));
+      case ('POST', 'reminder'):
+        if (!manage) return _fail(403, null, "Bu amal uchun ruxsat yo'q.");
+        final Map<String, Object?> preview = _reminderOf(a);
+        if (preview['can_send'] != true) {
+          return _fail(
+            422,
+            '${preview['reason']}',
+            '${preview['reason_text']}',
+          );
+        }
+        a['last_reminded_at'] = _iso(state.now());
+        sentReminders.add('${a['uuid']}');
+        return _ok(<String, Object?>{
+          'channel': 'telegram',
+          'last_reminded_at': a['last_reminded_at'],
         });
       case ('PATCH', null):
         final FakeResponse? denied = state.authorize(

@@ -35,7 +35,11 @@ class MenuPanel extends StatefulWidget {
     this.enabled = true,
     this.columns,
     this.onQuickPick,
+    this.searchFocus,
   });
+
+  /// F2 focuses the dish search through it.
+  final FocusNode? searchFocus;
 
   final PosCatalog catalog;
   final ValueChanged<PosProduct> onTap;
@@ -251,6 +255,7 @@ class _MenuPanelState extends State<MenuPanel> {
     );
     final Widget searchField = TextField(
       controller: _search,
+      focusNode: widget.searchFocus,
       decoration: InputDecoration(
         hintText: 'Taom qidirish',
         prefixIcon: const Icon(Icons.search),

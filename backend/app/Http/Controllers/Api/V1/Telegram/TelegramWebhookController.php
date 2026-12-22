@@ -27,8 +27,9 @@ class TelegramWebhookController extends Controller
     {
         $update = $request->all();
 
-        // Log incoming update for debug
-        Log::info('Telegram Webhook Update Received', ['update' => $update]);
+        // Review U-S2: which update came, never what a person typed or shared (names, usernames, message text,
+        // contact phones stay out of the log)
+        Log::info('Telegram Webhook Update Received', self::summary($update));
 
         // Handle incoming text messages (e.g. /start) and shared contacts
         if (isset($update['message'])) {
@@ -41,5 +42,34 @@ class TelegramWebhookController extends Controller
         }
 
         return response()->json($this->callbacks->handle((array) $update['callback_query']));
+    }
+
+    /**
+     * What the log keeps of an update: its id, its kind (`message`, `callback_query`, ...), the Telegram id of who
+     * sent it and, for a button press, the button's callback data (Telegram allows 64 bytes). A value of another
+     * type than Telegram sends is left out, not echoed.
+     *
+     * @param  array<array-key, mixed>  $update
+     * @return array{update_id: int|null, kind: string|null, from_id: int|null, callback_data: string|null}
+     */
+    private static function summary(array $update): array
+    {
+        $kind = null;
+        foreach ($update as $key => $value) {
+            if ($key !== 'update_id' && is_string($key) && is_array($value)) {
+                $kind = mb_substr($key, 0, 40);
+                break;
+            }
+        }
+        $body = $kind !== null ? $update[$kind] : [];
+        $fromId = $body['from']['id'] ?? null;
+        $data = $kind === 'callback_query' ? ($body['data'] ?? null) : null;
+
+        return [
+            'update_id' => is_int($update['update_id'] ?? null) ? $update['update_id'] : null,
+            'kind' => $kind,
+            'from_id' => is_int($fromId) ? $fromId : null,
+            'callback_data' => is_string($data) ? mb_substr($data, 0, 64) : null,
+        ];
     }
 }

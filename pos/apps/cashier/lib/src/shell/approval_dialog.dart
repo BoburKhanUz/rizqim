@@ -193,7 +193,10 @@ class _ManagerApprovalDialogState extends State<ManagerApprovalDialog> {
         userId: member.id,
         pin: pin,
       );
-      if (mounted) Navigator.of(context).pop(token);
+      // Pop only while this dialog is on top: a payment result may already have closed it.
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+        Navigator.of(context).pop(token);
+      }
       return true;
     } on ApiException catch (e) {
       final PinFailure failure = approvalFailure(e);

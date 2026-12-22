@@ -11,7 +11,7 @@ _$PostV1PosOrdersUuidRequestBillResponseFromJson(Map<String, dynamic> json) =>
     PostV1PosOrdersUuidRequestBillResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data354.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data356.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PostV1PosOrdersUuidRequestBillResponseToJson(

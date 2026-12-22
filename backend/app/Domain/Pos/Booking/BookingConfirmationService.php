@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Booking;
 
+use App\Domain\Customers\CustomerTelegramLookup;
 use App\Domain\Pos\Billing\ServiceChargeRule;
 use App\Domain\Pos\Billing\ServiceChargeRules;
 use App\Domain\Pos\Billing\ServiceOrderType;
@@ -11,11 +12,9 @@ use App\Domain\Pos\Setup\PosModule;
 use App\Domain\Pos\Setup\PosModules;
 use App\Domain\Pos\Setup\PosSettings;
 use App\Enums\DayType;
-use App\Enums\NotificationChannel;
 use App\Enums\NotificationType;
 use App\Enums\OrderChannel;
 use App\Enums\PlaceFeeMode;
-use App\Enums\UserRole;
 use App\Jobs\SendBookingConfirmation;
 use App\Models\Booking;
 use App\Models\BookingItem;
@@ -294,28 +293,8 @@ class BookingConfirmationService
      */
     public function telegramChat(Booking $booking): ?string
     {
-        $phone = UzPhone::normalize($booking->contact_phone);
-        if ($phone === null || !$this->telegram->isConfigured()) {
-            return null;
-        }
-
-        $customers = User::query()
-            ->where('role', UserRole::CUSTOMER->value)
-            ->whereIn('phone', [$phone, ltrim($phone, '+')])
-            ->where(fn ($query) => $query->where('store_id', $booking->store_id)->orWhereNull('store_id'))
-            ->whereNotNull('telegram_id')
-            ->orderByRaw('store_id IS NULL')
-            ->orderByRaw('phone_verified_at IS NULL')
-            ->orderByDesc('id')
-            ->get();
-
-        foreach ($customers as $customer) {
-            if ($customer->hasTelegram() && $this->preferences->allows($customer, NotificationType::ORDER_UPDATES, NotificationChannel::TELEGRAM)) {
-                return (string) $customer->telegram_id;
-            }
-        }
-
-        return null;
+        // Wave U-1: the lookup is shared with the debt reminder (one rule for whose number it is)
+        return (new CustomerTelegramLookup($this->telegram, $this->preferences))->chat((int) $booking->store_id, $booking->contact_phone, NotificationType::ORDER_UPDATES);
     }
 
     /**
