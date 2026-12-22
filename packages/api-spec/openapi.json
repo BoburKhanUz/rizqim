@@ -29545,7 +29545,7 @@
         "/v1/admin/pos/ofd/overview": {
             "get": {
                 "operationId": "admin.pos.ofd_overview",
-                "description": "`enabled` is the master switch (OFD_MARKETPLACE_ENABLED), `environment` emulator | test | production, `ready`\nwhether a receipt could be sent right now. `problems` is what stops it (terminal_missing, certificate_expired,\ncertificate_not_yet_valid, key_mismatch, base_url_missing, numbers_exhausted), each with an Uzbek text.\n`terminals`: every VFM, the active ones first — `current` is the one new receipts are signed with, `days_left`\nof its certificate (negative: expired), `open_receipts` numbers not answered yet (a retired VFM's key file\nstays until this is 0). `receipts`: pending and failed OFD receipts, journal rows that may be registered at the\nOFD without an answer (`uncertain`), paid sales whose receipt could not be built in the last 30 days\n(`blocked`). `commissioner_tin` is what a restaurant registers on my.soliq.uz.",
+                "description": "`enabled` is the master switch (OFD_MARKETPLACE_ENABLED), `environment` emulator | test | production, `ready`\nwhether a receipt could be sent right now. `problems` is what stops it (terminal_missing, certificate_expired,\ncertificate_not_yet_valid, key_mismatch, base_url_missing, numbers_exhausted), each with an Uzbek text.\n`terminals`: every VFM, the active ones first — `current` is the one new receipts are signed with, `days_left`\nof its certificate (negative: expired), `open_receipts` numbers not answered yet (a retired VFM's key file\nstays until this is 0). `receipts`: pending and failed OFD receipts, journal rows that may be registered at the\nOFD without an answer (`uncertain`: unanswered now, or refused after an unanswered send), paid sales whose receipt could not be built in the last 30 days\n(`blocked`). `commissioner_tin` is what a restaurant registers on my.soliq.uz.",
                 "summary": "OFD marketplace: overview",
                 "tags": [
                     "Admin"
@@ -29699,6 +29699,9 @@
                                                         "blocked": {
                                                             "type": "integer"
                                                         },
+                                                        "manual_refunds": {
+                                                            "type": "integer"
+                                                        },
                                                         "last_accepted_at": {
                                                             "type": [
                                                                 "string",
@@ -29711,6 +29714,7 @@
                                                         "failed",
                                                         "uncertain",
                                                         "blocked",
+                                                        "manual_refunds",
                                                         "last_accepted_at"
                                                     ]
                                                 },
@@ -29795,7 +29799,7 @@
         "/v1/admin/pos/ofd/receipts": {
             "get": {
                 "operationId": "admin.pos.ofd_receipts",
-                "description": "One row per receipt and OFD number (VFM + ReceiptSeq), newest first, pages. Filters: `store_id`, `status`\n(allocated: has a number, not accepted yet; accepted; rejected: the OFD refused it for good; replaced),\n`uncertain` (1: a send got no answer, the OFD may hold the number), `q` (a VFM number, a receipt number or the\nreceipt's uuid). `kind` 0 sale / refund, 1 advance, 2 credit. `receipt_status` is the fiscal receipt's (pending,\nfailed, issued), `error` its reason, `ofd_code` / `ofd_message` the OFD's last answer. `last_sent_at` is the\nlast send or the answer to it. `fiscal_sign` and `qr_url` once accepted (`non_fiscal`: an emulator or test\nreceipt, never shown to a customer). `retryable`: \"Qayta yuborish\" may be asked; `rebuildable`: \"Qayta tuzib\n     * yuborish\" may be asked (`rebuild_refusal` says why not); `superseded`: a later receipt was built instead. The\nsigned document and the buyer's phone are never part of the answer.",
+                "description": "One row per receipt and OFD number (VFM + ReceiptSeq), newest first, pages. Filters: `store_id`, `status`\n(allocated: has a number, not accepted yet; accepted; rejected: the OFD refused it for good; replaced),\n`uncertain` (1: the last send got no answer), `may_be_registered` (1: the OFD may hold the number — the last\nsend is unanswered, or an earlier one was and the OFD then refused the number: such a sale is never built again,\nonly sent again as it is), `q` (a VFM number, a receipt number or the\nreceipt's uuid). `kind` 0 sale / refund, 1 advance, 2 credit. `receipt_status` is the fiscal receipt's (pending,\nfailed, issued), `error` its reason, `ofd_code` / `ofd_message` the OFD's last answer. `last_sent_at` is the\nlast send or the answer to it. `fiscal_sign` and `qr_url` once accepted (`non_fiscal`: an emulator or test\nreceipt, never shown to a customer). `retryable`: \"Qayta yuborish\" may be asked; `rebuildable`: \"Qayta tuzib\n     * yuborish\" may be asked (`rebuild_refusal` says why not); `superseded`: a later receipt was built instead. The\nsigned document and the buyer's phone are never part of the answer.",
                 "summary": "OFD marketplace: the send journal",
                 "tags": [
                     "Admin"
@@ -29832,6 +29836,16 @@
                     },
                     {
                         "name": "uncertain",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "may_be_registered",
                         "in": "query",
                         "schema": {
                             "type": [
@@ -29973,6 +29987,9 @@
                                                             "uncertain": {
                                                                 "type": "boolean"
                                                             },
+                                                            "may_be_registered": {
+                                                                "type": "boolean"
+                                                            },
                                                             "sends": {
                                                                 "type": "integer"
                                                             },
@@ -30077,6 +30094,7 @@
                                                             "vat",
                                                             "status",
                                                             "uncertain",
+                                                            "may_be_registered",
                                                             "sends",
                                                             "receipt_status",
                                                             "error",
@@ -30294,6 +30312,9 @@
                                                             "uncertain": {
                                                                 "type": "boolean"
                                                             },
+                                                            "may_be_registered": {
+                                                                "type": "boolean"
+                                                            },
                                                             "sends": {
                                                                 "type": "integer"
                                                             },
@@ -30398,6 +30419,7 @@
                                                             "vat",
                                                             "status",
                                                             "uncertain",
+                                                            "may_be_registered",
                                                             "sends",
                                                             "receipt_status",
                                                             "error",
@@ -30470,7 +30492,7 @@
         "/v1/admin/pos/ofd/sales": {
             "get": {
                 "operationId": "admin.pos.ofd_sales",
-                "description": "Paid payments of OFD-route orders whose sale receipt could not be written (`blocked`: the store's data is\nincomplete — `problems`) or was refused (`failed`), newest first, pages. `status`: open (both, the default),\nblocked, failed; `store_id`; `days` back (1-180, default 30). `rebuildable`: \"Qayta tuzib yuborish\" may be\nasked, `rebuild_refusal` says why not. No customer data.",
+                "description": "Paid payments of OFD-route orders whose sale receipt could not be written (`blocked`: the store's data is\nincomplete — `problems`) or was refused (`failed`), newest first, pages. `status`: open (both, the default),\nblocked, failed; `store_id`; `days` back (1-180, default 30). `rebuildable`: \"Qayta tuzib yuborish\" may be\nasked, `rebuild_refusal` says why not. No customer data.\n\n`status=manual_refund` lists another kind of open sale instead: the order was cancelled, rejected or refunded,\nits payment stays paid because the money goes back by hand in the provider's cabinet (Click, Payme), the sale\nreceipt is registered at the OFD and no refund receipt exists yet. Once the money is back the team issues it\nwith \"Qaytarish chekini chiqarish\" (POST …/manual-refund).",
                 "summary": "OFD marketplace: sales whose receipt is stuck",
                 "tags": [
                     "Admin"
@@ -30488,6 +30510,7 @@
                                 "open",
                                 "blocked",
                                 "failed",
+                                "manual_refund",
                                 null
                             ]
                         }
@@ -30620,7 +30643,8 @@
                                                                 "type": "string",
                                                                 "enum": [
                                                                     "blocked",
-                                                                    "failed"
+                                                                    "failed",
+                                                                    "manual_refund"
                                                                 ]
                                                             },
                                                             "problems": {
@@ -30717,10 +30741,343 @@
                 ]
             }
         },
+        "/v1/admin/pos/ofd/sales/{paymentId}/manual-refund": {
+            "post": {
+                "operationId": "admin.pos.ofd_manual_refund_receipted",
+                "description": "`reason`. \"Qaytarish chekini chiqarish\": for a payment of a cancelled, rejected or refunded order that stays\npaid because its money is given back by hand in the provider's cabinet (Click, Payme). After the money went\nback, this issues the refund receipt for the whole payment against the registered sale receipt. Asked twice it\nissues nothing new (one receipt per sale and amount). 422 `not_ofd_order`, `not_manual_refund` (the order is not\nclosed, the payment is not flagged for a manual refund or is refunded already), `sale_not_issued` (the sale\nreceipt is not registered at the OFD: there is nothing to refund there). The answer is the refund receipt with\nits journal rows.",
+                "summary": "OFD marketplace: issue the refund receipt of a manual refund",
+                "tags": [
+                    "Admin"
+                ],
+                "parameters": [
+                    {
+                        "name": "paymentId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "reason": {
+                                        "type": "string",
+                                        "minLength": 3,
+                                        "maxLength": 500
+                                    }
+                                },
+                                "required": [
+                                    "reason"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "receipt_uuid": {
+                                                    "type": "string"
+                                                },
+                                                "status": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "pending",
+                                                        "failed",
+                                                        "issued"
+                                                    ]
+                                                },
+                                                "error": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "amount": {
+                                                    "type": "string"
+                                                },
+                                                "rows": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "receipt_uuid": {
+                                                                "type": "string"
+                                                            },
+                                                            "store": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "id",
+                                                                    "name"
+                                                                ]
+                                                            },
+                                                            "order": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "short_code": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "id",
+                                                                    "short_code"
+                                                                ]
+                                                            },
+                                                            "terminal_id": {
+                                                                "type": "string"
+                                                            },
+                                                            "receipt_seq": {
+                                                                "type": "integer"
+                                                            },
+                                                            "kind": {
+                                                                "type": "integer"
+                                                            },
+                                                            "is_refund": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "amount": {
+                                                                "type": "string"
+                                                            },
+                                                            "vat": {
+                                                                "type": "string"
+                                                            },
+                                                            "status": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "allocated",
+                                                                    "accepted",
+                                                                    "rejected",
+                                                                    "replaced"
+                                                                ]
+                                                            },
+                                                            "uncertain": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "may_be_registered": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "sends": {
+                                                                "type": "integer"
+                                                            },
+                                                            "receipt_status": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ],
+                                                                "enum": [
+                                                                    "pending",
+                                                                    "failed",
+                                                                    "issued",
+                                                                    null
+                                                                ]
+                                                            },
+                                                            "error": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "ofd_code": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "ofd_message": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "receipt_time": {
+                                                                "type": "string"
+                                                            },
+                                                            "created_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "last_sent_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "accepted_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "fiscal_sign": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "qr_url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "non_fiscal": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "retryable": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "superseded": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "payment_id": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "rebuildable": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "rebuild_refusal": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "receipt_uuid",
+                                                            "store",
+                                                            "order",
+                                                            "terminal_id",
+                                                            "receipt_seq",
+                                                            "kind",
+                                                            "is_refund",
+                                                            "amount",
+                                                            "vat",
+                                                            "status",
+                                                            "uncertain",
+                                                            "may_be_registered",
+                                                            "sends",
+                                                            "receipt_status",
+                                                            "error",
+                                                            "ofd_code",
+                                                            "ofd_message",
+                                                            "receipt_time",
+                                                            "created_at",
+                                                            "last_sent_at",
+                                                            "accepted_at",
+                                                            "fiscal_sign",
+                                                            "qr_url",
+                                                            "non_fiscal",
+                                                            "retryable",
+                                                            "superseded",
+                                                            "payment_id",
+                                                            "rebuildable",
+                                                            "rebuild_refusal"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "receipt_uuid",
+                                                "status",
+                                                "error",
+                                                "amount",
+                                                "rows"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Refused (see the description)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such payment (not_found)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "security": [
+                    {
+                        "admin": []
+                    }
+                ]
+            }
+        },
         "/v1/admin/pos/ofd/sales/{paymentId}/rebuild": {
             "post": {
                 "operationId": "admin.pos.ofd_sale_rebuilt",
-                "description": "`reason`. \"Qayta tuzib yuborish\": after the store fixed its data (an MXIK code, a package code, the TIN) the\nsale receipt of the payment is built again from the order and sent. Allowed ONLY when the OFD cannot hold a\nnumber of an earlier receipt: nothing was written yet, or every earlier receipt failed and each of its journal\nrows was refused for good and is not `uncertain`. Refused with 422 otherwise: `already_issued` (a receipt or a\njournal row was accepted), `may_be_registered` (an uncertain row: check at the OFD first), `number_open` (a\nnumber not refused for good: use the retry), `in_progress` (a receipt is pending), `not_paid`, `not_ofd_order`,\n`still_blocked` (`data.problems` lists what is still missing), `not_written`. On success the answer is the new\nreceipt (`rebuilt`: the number of this rebuild, 0 when it is the payment's first receipt) with its journal rows.",
+                "description": "`reason`. \"Qayta tuzib yuborish\": after the store fixed its data (an MXIK code, a package code, the TIN) the\nsale receipt of the payment is built again from the order and sent. Allowed ONLY when the OFD cannot hold a\nnumber of an earlier receipt: nothing was written yet, or every earlier receipt failed and each of its journal\nrows was refused for good and is not `uncertain`. Refused with 422 otherwise: `already_issued` (a receipt or a\njournal row was accepted), `may_be_registered` (a row the OFD may hold, also after a refusal: check at the OFD first), `number_open` (a\nnumber not refused for good: use the retry), `in_progress` (a receipt is pending), `not_paid`, `not_ofd_order`,\n`still_blocked` (`data.problems` lists what is still missing), `not_written`. On success the answer is the new\nreceipt (`rebuilt`: the number of this rebuild, 0 when it is the payment's first receipt) with its journal rows.",
                 "summary": "OFD marketplace: build a sale receipt again",
                 "tags": [
                     "Admin"
@@ -30872,6 +31229,9 @@
                                                             "uncertain": {
                                                                 "type": "boolean"
                                                             },
+                                                            "may_be_registered": {
+                                                                "type": "boolean"
+                                                            },
                                                             "sends": {
                                                                 "type": "integer"
                                                             },
@@ -30976,6 +31336,7 @@
                                                             "vat",
                                                             "status",
                                                             "uncertain",
+                                                            "may_be_registered",
                                                             "sends",
                                                             "receipt_status",
                                                             "error",

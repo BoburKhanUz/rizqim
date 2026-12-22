@@ -204,8 +204,9 @@ final class CustomerOrderReceipts
      */
     private function forOrder(Collection $receipts, Collection $payments): array
     {
-        // Wave F: a receipt RIZQIM sends to the OFD emulator or the OFD's test server has no legal force. Once
-        // registered it is non_fiscal and left out by the query; while it is still pending or failed it is left out here
+        // Wave F: a receipt RIZQIM sends to the OFD emulator or the OFD's test server has no legal force. It is
+        // non_fiscal from the moment it is written (FiscalService) and left out by the query in every state; this is
+        // the second lock for rows written before that
         if (!$this->marketplaceReceiptsAreFiscal()) {
             $receipts = $receipts->reject(fn (FiscalReceipt $receipt) => $receipt->driver === OfdMarketplace::DRIVER)->values();
         }
@@ -226,6 +227,10 @@ final class CustomerOrderReceipts
             if ($provider === OfdMarketplace::DRIVER) {
                 // Wave F: RIZQIM's own receipt; outside production it has no legal force and is never shown
                 if (!$this->marketplaceReceiptsAreFiscal()) {
+                    continue;
+                }
+                // Its state was written for an emulator or test receipt (before the environment became production)
+                if (!empty($fiscal['non_fiscal'])) {
                     continue;
                 }
                 $provider = self::PROVIDER_RIZQIM;

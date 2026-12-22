@@ -4,10 +4,12 @@ namespace App\Services\Admin\Pos;
 
 use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Fiscal\FiscalReceiptType;
+use App\Domain\Fiscal\Ofd\OfdAnswer;
 use App\Domain\Fiscal\Ofd\OfdCatalogClient;
 use App\Domain\Fiscal\Ofd\OfdMarketplace;
 use App\Domain\Fiscal\Ofd\OfdMarketplaceOrders;
 use App\Domain\Fiscal\Ofd\OfdReadiness;
+use App\Domain\Fiscal\Ofd\OfdReconciliation;
 use App\Domain\Fiscal\Ofd\OfdSaleRebuild;
 use App\Enums\PaymentStatus;
 use App\Models\FiscalReceipt;
@@ -37,15 +39,15 @@ class PosOfd
 {
     public const TERMINAL = 'array{terminal_id: string, environment: string, status: \'standby\'|\'active\'|\'retired\', current: bool, not_before: string, not_after: string, days_left: int, valid: bool, last_receipt_seq: int, key_name: string, fingerprint: string, activated_at: string|null, retired_at: string|null, signature_rejected_at: string|null, open_receipts: int}';
 
-    public const OVERVIEW = 'array{enabled: bool, environment: string, ready: bool, problems: list<array{code: string, text: string}>, commissioner_tin: string|null, terminals: list<' . self::TERMINAL . '>, receipts: array{pending: int, failed: int, uncertain: int, blocked: int, last_accepted_at: string|null}, stores: array{enabled: int, komitent_missing: int}, daily_report: array{terminal_id: string, report_date: string, status: string, sent_at: string|null}|null}';
+    public const OVERVIEW = 'array{enabled: bool, environment: string, ready: bool, problems: list<array{code: string, text: string}>, commissioner_tin: string|null, terminals: list<' . self::TERMINAL . '>, receipts: array{pending: int, failed: int, uncertain: int, blocked: int, manual_refunds: int, last_accepted_at: string|null}, stores: array{enabled: int, komitent_missing: int}, daily_report: array{terminal_id: string, report_date: string, status: string, sent_at: string|null}|null}';
 
     public const STORE_ROW = 'array{id: int, name: string, enabled: bool, ready: bool, fiscal_enabled: bool, komitent_id_kind: string|null, komitent_id: string|null, komitent: ' . OfdStoreCard::KOMITENT . '}';
 
     public const STORE = 'array{store: array{id: int, name: string}, enabled: bool, ready: bool, can_enable: bool, commissioner_tin: string|null, komitent: ' . OfdStoreCard::KOMITENT . ', local: ' . OfdStoreCard::LOCAL . ', last_check: ' . OfdStoreCard::CHECK . '|null}';
 
-    public const RECEIPT = 'array{id: int, receipt_uuid: string, store: array{id: int, name: string}|null, order: array{id: int, short_code: string|null}|null, terminal_id: string, receipt_seq: int, kind: int, is_refund: bool, amount: string, vat: string, status: \'allocated\'|\'accepted\'|\'rejected\'|\'replaced\', uncertain: bool, sends: int, receipt_status: \'pending\'|\'failed\'|\'issued\'|null, error: string|null, ofd_code: int|null, ofd_message: string|null, receipt_time: string, created_at: string|null, last_sent_at: string|null, accepted_at: string|null, fiscal_sign: string|null, qr_url: string|null, non_fiscal: bool, retryable: bool, superseded: bool, payment_id: int|null, rebuildable: bool, rebuild_refusal: string|null}';
+    public const RECEIPT = 'array{id: int, receipt_uuid: string, store: array{id: int, name: string}|null, order: array{id: int, short_code: string|null}|null, terminal_id: string, receipt_seq: int, kind: int, is_refund: bool, amount: string, vat: string, status: \'allocated\'|\'accepted\'|\'rejected\'|\'replaced\', uncertain: bool, may_be_registered: bool, sends: int, receipt_status: \'pending\'|\'failed\'|\'issued\'|null, error: string|null, ofd_code: int|null, ofd_message: string|null, receipt_time: string, created_at: string|null, last_sent_at: string|null, accepted_at: string|null, fiscal_sign: string|null, qr_url: string|null, non_fiscal: bool, retryable: bool, superseded: bool, payment_id: int|null, rebuildable: bool, rebuild_refusal: string|null}';
 
-    public const SALE = 'array{payment_id: int, store: array{id: int, name: string}|null, order: array{id: int, short_code: string|null}|null, provider: string, amount: string, paid_at: string|null, status: \'blocked\'|\'failed\', problems: list<array{code: string, text: string}>, receipt_uuid: string|null, rebuildable: bool, rebuild_refusal: string|null}';
+    public const SALE = 'array{payment_id: int, store: array{id: int, name: string}|null, order: array{id: int, short_code: string|null}|null, provider: string, amount: string, paid_at: string|null, status: \'blocked\'|\'failed\'|\'manual_refund\', problems: list<array{code: string, text: string}>, receipt_uuid: string|null, rebuildable: bool, rebuild_refusal: string|null}';
 
     public const DAILY_REPORT = 'array{id: int, terminal_id: string, report_date: string, status: \'pending\'|\'accepted\'|\'failed\', attempts: int, sent_at: string|null, receipts: int, sales: string, refunds: string, vat: string, ofd_code: int|null, ofd_message: string|null}';
 
@@ -61,13 +63,22 @@ class PosOfd
         'sum_mismatch' => "Buyurtma summasi qatorlar yig'indisiga teng emas.",
         OfdMarketplaceOrders::PROBLEM_REJECTED => 'OFD chekni rad etdi yoki urinishlar tugadi.',
         OfdMarketplaceOrders::PROBLEM_INVALID => "Chek hujjati fiskal tekshiruvdan o'tmadi.",
+        OfdMarketplaceOrders::PROBLEM_PROVIDER_RECEIPT => "To'lov provayderi o'z chekini xabar qildi: ikkita chek chiqmasligi uchun RIZQIM cheki ushlab turibdi (RIZQIM jamoasi hal qiladi).",
     ];
+
+    /**
+     * rebuildable / rebuild_refusal of a payment, asked once per page however many journal rows name it (review N1)
+     *
+     * @var array<string, mixed>
+     */
+    private array $rebuildMemo = [];
 
     public function __construct(
         private readonly OfdReadiness $readiness,
         private readonly OfdCatalogClient $catalog,
         private readonly OfdStoreCard $card,
         private readonly OfdSaleRebuild $rebuild,
+        private readonly OfdReconciliation $reconciliation,
     ) {}
 
     // --- the platform -------------------------------------------------------------------------------------------
@@ -82,7 +93,10 @@ class PosOfd
         $current = OfdTerminal::where('environment', $environment)->where('status', OfdTerminal::ACTIVE)->value('terminal_id');
 
         // The numbers still open per VFM (a retired one must keep its key file until they are through)
-        $open = OfdMarketplaceReceipt::query()->toBase()->where('status', OfdMarketplaceReceipt::ALLOCATED)
+        $open = OfdMarketplaceReceipt::query()->toBase()
+            ->where(fn ($query) => $query->where('status', OfdMarketplaceReceipt::ALLOCATED)
+                // A number refused after an unanswered send is finished on its own VFM too
+                ->orWhere(fn ($refused) => $refused->where('status', OfdMarketplaceReceipt::REJECTED)->where('may_be_registered', true)))
             ->selectRaw('terminal_id, COUNT(*) AS n')->groupBy('terminal_id')->pluck('n', 'terminal_id');
 
         $terminals = OfdTerminal::query()
@@ -125,8 +139,10 @@ class PosOfd
             'receipts' => [
                 'pending' => (int) ($counts[FiscalReceiptStatus::PENDING->value] ?? 0),
                 'failed' => (int) ($counts[FiscalReceiptStatus::FAILED->value] ?? 0),
-                'uncertain' => OfdMarketplaceReceipt::where('uncertain', true)->count(),
+                'uncertain' => OfdMarketplaceReceipt::where(fn (Builder $doubt) => $doubt->where('uncertain', true)->orWhere('may_be_registered', true))->count(),
                 'blocked' => $this->salesQuery(['status' => 'blocked'])->count(),
+                // Review S2: cancelled orders whose money goes back by hand and whose refund receipt is still owed
+                'manual_refunds' => $this->salesQuery(['status' => 'manual_refund', 'days' => 60])->count(),
                 'last_accepted_at' => $lastAccepted?->updated_at?->toIso8601String(),
             ],
             'stores' => [
@@ -230,6 +246,12 @@ class PosOfd
             ->when(filled($filters['store_id'] ?? null), fn (Builder $query) => $query->where('store_id', (int) $filters['store_id']))
             ->when(filled($filters['status'] ?? null), fn (Builder $query) => $query->where('status', $filters['status']))
             ->when(($filters['uncertain'] ?? null) !== null && $filters['uncertain'] !== '', fn (Builder $query) => $query->where('uncertain', filter_var($filters['uncertain'], FILTER_VALIDATE_BOOLEAN)))
+            ->when(($filters['may_be_registered'] ?? null) !== null && $filters['may_be_registered'] !== '', function (Builder $query) use ($filters) {
+                // Every row the OFD may hold the number of: unanswered right now, or refused after an unanswered send
+                filter_var($filters['may_be_registered'], FILTER_VALIDATE_BOOLEAN)
+                    ? $query->where(fn (Builder $doubt) => $doubt->where('uncertain', true)->orWhere('may_be_registered', true))
+                    : $query->where('uncertain', false)->where('may_be_registered', false);
+            })
             ->when(filled($filters['q'] ?? null), function (Builder $query) use ($filters) {
                 $term = trim((string) $filters['q']);
                 $query->where(fn (Builder $inner) => $inner
@@ -238,7 +260,7 @@ class PosOfd
                     ->when(preg_match('/^[0-9a-f-]{36}$/i', $term) === 1, fn (Builder $uuid) => $uuid->orWhere('fiscal_receipt_uuid', strtolower($term))));
             })
             // Never the signed document: it is not even read
-            ->select(['id', 'store_id', 'fiscal_receipt_uuid', 'terminal_id', 'receipt_seq', 'receipt_time', 'kind', 'is_refund', 'cash', 'card', 'vat', 'response', 'status', 'sends', 'uncertain', 'created_at', 'updated_at']);
+            ->select(['id', 'store_id', 'fiscal_receipt_uuid', 'terminal_id', 'receipt_seq', 'receipt_time', 'kind', 'is_refund', 'cash', 'card', 'vat', 'response', 'status', 'sends', 'uncertain', 'may_be_registered', 'created_at', 'updated_at']);
     }
 
     /**
@@ -253,6 +275,7 @@ class PosOfd
         if ($rows->isEmpty()) {
             return [];
         }
+        $this->rebuildMemo = [];
 
         $stores = Store::withTrashed()->whereIn('id', $rows->pluck('store_id')->unique()->all())->get(['id', 'name'])->keyBy('id');
         $oldest = $rows->min('created_at');
@@ -289,16 +312,23 @@ class PosOfd
         $accepted = $row->status === OfdMarketplaceReceipt::ACCEPTED;
         $order = $receipt !== null && $receipt->subject_type === 'order' ? $orders->get((int) $receipt->subject_id) : null;
 
-        $superseded = $receipt !== null && $receipt->status === FiscalReceiptStatus::FAILED && OfdSaleRebuild::supersededBy($receipt) !== null;
         $paymentId = $receipt !== null && $receipt->type === FiscalReceiptType::SALE ? OfdMarketplaceOrders::paymentIdOf((string) $receipt->idempotency_key) : null;
-        // Only a failed sale may be built again; why not is told on the row
+        // Only a failed sale may be built again; why not is told on the row. Asked once per receipt and once per
+        // payment of the page (review N1): a receipt has a row per number, a payment a receipt per rebuild
+        $superseded = false;
         $refusal = null;
         $rebuildable = false;
-        if ($paymentId !== null && $receipt->status === FiscalReceiptStatus::FAILED && !$superseded) {
-            $payment = Payment::with('order')->where('store_id', $row->store_id)->whereKey($paymentId)->first();
-            $refused = $payment !== null ? $this->rebuild->refusal($payment) : [OfdSaleRebuild::REFUSED_NOT_PAID, "To'lov topilmadi."];
-            $rebuildable = $refused === null;
-            $refusal = $refused[1] ?? null;
+        if ($receipt !== null && $receipt->status === FiscalReceiptStatus::FAILED && $paymentId !== null) {
+            $superseded = $this->rebuildMemo['superseded:' . $receipt->uuid] ??= OfdSaleRebuild::supersededBy($receipt) !== null;
+            if (!$superseded) {
+                $refused = $this->rebuildMemo["refusal:{$row->store_id}:{$paymentId}"] ??= (function () use ($row, $paymentId) {
+                    $payment = Payment::with('order')->where('store_id', $row->store_id)->whereKey($paymentId)->first();
+
+                    return $payment !== null ? ($this->rebuild->refusal($payment) ?? true) : [OfdSaleRebuild::REFUSED_NOT_PAID, "To'lov topilmadi."];
+                })();
+                $rebuildable = $refused === true;
+                $refusal = is_array($refused) ? $refused[1] : null;
+            }
         }
 
         return [
@@ -314,11 +344,14 @@ class PosOfd
             'vat' => Money::fromTiyin((int) $row->vat)->toString(),
             'status' => $row->status,
             'uncertain' => (bool) $row->uncertain,
+            // The OFD may hold this number: unanswered now, or refused after an unanswered send (never built again)
+            'may_be_registered' => $row->mayHoldNumber(),
             'sends' => (int) $row->sends,
             'receipt_status' => $receipt?->status->value,
             'error' => $receipt?->error !== null && !$accepted ? mb_substr((string) $receipt->error, 0, 500) : null,
             'ofd_code' => is_numeric($code) ? (int) $code : null,
-            'ofd_message' => is_string($message) && $message !== '' ? mb_substr($message, 0, 300) : null,
+            // The OFD's free text may repeat a phone number of the document: long digit runs are masked (review N3)
+            'ofd_message' => is_string($message) && $message !== '' ? mb_substr(OfdAnswer::maskDigits($message), 0, 300) : null,
             'receipt_time' => $row->receipt_time->toIso8601String(),
             'created_at' => $row->created_at?->toIso8601String(),
             // The last send or the answer to it
@@ -348,6 +381,12 @@ class PosOfd
     {
         $status = (string) ($filters['status'] ?? 'open');
         $days = max(1, min(180, (int) ($filters['days'] ?? 30)));
+        if ($status === 'manual_refund') {
+            // Review S2: the sale is registered, the order was cancelled, the money goes back by hand and no refund
+            // receipt exists yet ("Qaytarish chekini chiqarish")
+            return $this->reconciliation->manualRefunds($days)
+                ->when(filled($filters['store_id'] ?? null), fn (Builder $query) => $query->where('payments.store_id', (int) $filters['store_id']));
+        }
         $statuses = $status === 'open' ? [OnlineFiscalRecorder::STATUS_BLOCKED, OnlineFiscalRecorder::STATUS_FAILED] : [$status];
 
         return Payment::query()
@@ -378,6 +417,8 @@ class PosOfd
             $store = $stores->get($payment->store_id);
             $payment->setRelation('order', $order);
             $refused = $this->rebuild->refusal($payment);
+            $manual = $order !== null && OfdMarketplaceOrders::manualRefundOwed($order, $payment)
+                && ($fiscal['status'] ?? null) === OnlineFiscalRecorder::STATUS_RECORDED && empty($fiscal['refund_receipt_uuid']);
 
             return [
                 'payment_id' => (int) $payment->id,
@@ -386,7 +427,7 @@ class PosOfd
                 'provider' => (string) $payment->provider,
                 'amount' => Money::of($payment->amount)->toString(),
                 'paid_at' => $payment->paid_at?->toIso8601String(),
-                'status' => (string) ($fiscal['status'] ?? ''),
+                'status' => $manual ? 'manual_refund' : (string) ($fiscal['status'] ?? ''),
                 'problems' => self::problems((array) ($fiscal['problems'] ?? [])),
                 'receipt_uuid' => is_string($fiscal['receipt_uuid'] ?? null) ? $fiscal['receipt_uuid'] : null,
                 'rebuildable' => $refused === null,
@@ -441,7 +482,7 @@ class PosOfd
             'refunds' => Money::fromTiyin($sum('Refund', ['Cash', 'Card']))->toString(),
             'vat' => Money::fromTiyin($sum('Sale', ['VAT']) - $sum('Refund', ['VAT']))->toString(),
             'ofd_code' => is_numeric($response['Code'] ?? null) ? (int) $response['Code'] : null,
-            'ofd_message' => is_string($response['Message'] ?? null) && $response['Message'] !== '' ? mb_substr((string) $response['Message'], 0, 300) : null,
+            'ofd_message' => is_string($response['Message'] ?? null) && $response['Message'] !== '' ? mb_substr(OfdAnswer::maskDigits((string) $response['Message']), 0, 300) : null,
         ];
     }
 

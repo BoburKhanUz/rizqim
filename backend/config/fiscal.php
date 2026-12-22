@@ -84,6 +84,13 @@ return [
         'methods' => array_values(array_filter(array_map('trim', explode(',', (string) env('OFD_MARKETPLACE_METHODS', 'click,payme,paylov'))))),
         'key_dir' => env('OFD_MARKETPLACE_KEY_DIR', '/run/secrets/ofd'),
         'daily_report' => filter_var(env('OFD_MARKETPLACE_DAILY_REPORT', true), FILTER_VALIDATE_BOOLEAN),
+        // How many ended days each run of ofd:daily-report looks back for a report that is missing or not accepted
+        'daily_report_days' => (int) env('OFD_MARKETPLACE_DAILY_REPORT_DAYS', 7),
+        // ofd:reconcile (hourly): paid payments of OFD-route orders of the last `days` days without a sale receipt
+        // get their receipt job queued again
+        'reconcile' => [
+            'days' => (int) env('OFD_MARKETPLACE_RECONCILE_DAYS', 7),
+        ],
         // The receipt's `Time` and the report day are Tashkent time (UTC+5)
         'timezone' => 'Asia/Tashkent',
         // The OFD refuses a `Time` more than 24 h old (code 100): a receipt still unsent after this many hours is

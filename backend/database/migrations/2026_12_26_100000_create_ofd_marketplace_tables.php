@@ -88,6 +88,10 @@ return new class extends Migration
                     // A send whose outcome is unknown (set when the request leaves, cleared by its answer): the OFD may
                     // hold this number already
                     $table->boolean('uncertain')->default(false);
+                    // Sticky: a send of this number once got no usable answer and no acceptance followed. Stays
+                    // through a later refusal (status `rejected`, `uncertain` false): the OFD may hold the number, so
+                    // the row is only ever sent again as it is and its sale is never built again
+                    $table->boolean('may_be_registered')->default(false);
                     $table->timestamps();
 
                     $table->unique(['terminal_id', 'receipt_seq']);

@@ -49,6 +49,12 @@ class OfdReadiness
     /** At most this many distinct MXIK codes are looked up for one report */
     private const MXIK_LIMIT = 300;
 
+    /** The komitent API answered with an empty list while stores were known to be registered */
+    public const EMPTY_LIST_TEXT = "Soliq qo'mitasi komitentlar ro'yxatini bo'sh qaytardi, holbuki ovqatxonalar ro'yxatda edi: javob hisobga olinmadi, holat o'zgartirilmadi.";
+
+    /** How long the route decision trusts its last look at the VFM's key file (canRegister()) */
+    private const KEY_CHECK_SECONDS = 60;
+
     public function __construct(
         private readonly OfdCatalogClient $catalog,
         private readonly OfdTerminals $terminals,
@@ -151,8 +157,17 @@ class OfdReadiness
             return self::state($store)['komitent_status'];
         }
 
-        [$status, $detail] = $this->komitentVerdict($store, $commitents);
         $before = self::state($store)['komitent_status'];
+        // Review: an answer with no komitent at all (HTTP 200, an empty list) while this store was found registered or
+        // was confirmed by hand is an API that did not really answer, not every store dropping out at once: nothing is
+        // written, the store keeps RIZQIM's receipt, and the caller is told
+        if ($commitents === [] && in_array($before, [self::KOMITENT_REGISTERED, self::KOMITENT_MANUAL], true)) {
+            $error = self::EMPTY_LIST_TEXT;
+
+            return $before;
+        }
+
+        [$status, $detail] = $this->komitentVerdict($store, $commitents);
         $this->write($store, [
             'komitent_status' => $status,
             'komitent_checked_at' => now()->toIso8601String(),
@@ -170,7 +185,8 @@ class OfdReadiness
 
     /**
      * The nightly check (ofd:komitent-check): one question to the tax committee, then every store that is switched on
-     * or was checked before gets its state renewed. An API that cannot be asked changes nothing.
+     * or was checked before gets its state renewed. An API that cannot be asked changes nothing, and neither does an
+     * empty list while stores are registered or confirmed by hand.
      *
      * @return array{asked: bool, error: string|null, checked: int, registered: int, missing: int, dropped: list<int>}
      */
@@ -181,6 +197,13 @@ class OfdReadiness
             $commitents = $this->catalog->commitents();
         } catch (OfdCatalogException $e) {
             $result['error'] = $e->getMessage();
+
+            return $result;
+        }
+        // An empty list while stores of the rollout are registered (or confirmed by hand): not asked, nothing written
+        if ($commitents === [] && Store::query()->whereIn('fiscal_settings->' . self::SETTINGS_KEY . '->komitent_status', [self::KOMITENT_REGISTERED, self::KOMITENT_MANUAL])->exists()) {
+            $result['error'] = self::EMPTY_LIST_TEXT;
+            Log::warning('OFD marketplace: the komitent list came back empty while stores are registered; nothing was changed');
 
             return $result;
         }
@@ -386,8 +409,15 @@ class OfdReadiness
                 $problems['certificate_not_yet_valid'] = "OFD marketpleys: VFM {$terminal->terminal_id} sertifikati hali kuchga kirmagan ({$terminal->not_before->toDateString()}).";
             }
             if (!$this->signer->keyMatches($terminal->certificate_pem, $terminal->key_name)) {
-                $problems['key_mismatch'] = "OFD marketpleys: VFM {$terminal->terminal_id} yopiq kaliti ({$terminal->key_name}" . OfdSigner::KEY_EXTENSION . ') '
-                    . OfdMarketplace::keyDir() . " papkasida topilmadi, o'qilmadi yoki sertifikatga mos emas.";
+                // The file's name only: where the keys are mounted is the server's business (this text is shown on
+                // the admin screens and in alerts). The directory goes to the log, at most every ten minutes
+                $problems['key_mismatch'] = "OFD marketpleys: VFM {$terminal->terminal_id} yopiq kaliti ({$terminal->key_name}" . OfdSigner::KEY_EXTENSION
+                    . ") kalitlar papkasida topilmadi, o'qilmadi yoki sertifikatga mos emas (papka: server sozlamasi OFD_MARKETPLACE_KEY_DIR).";
+                if (Cache::add('ofd-marketplace:key-mismatch-logged:' . $terminal->fingerprint, true, 600)) {
+                    Log::error('OFD marketplace: the VFM private key is missing, unreadable or does not match the certificate', [
+                        'terminal_id' => $terminal->terminal_id, 'key_file' => $terminal->key_name . OfdSigner::KEY_EXTENSION, 'key_dir' => OfdMarketplace::keyDir(),
+                    ]);
+                }
             }
             if ((int) $terminal->last_receipt_seq >= OfdMarketplace::MAX_RECEIPT_SEQ) {
                 $problems['numbers_exhausted'] = "OFD marketpleys: VFM {$terminal->terminal_id} chek raqamlari tugadi: yangi sertifikat kerak.";
@@ -401,6 +431,31 @@ class OfdReadiness
         }
 
         return $problems;
+    }
+
+    /**
+     * Review S4, for the route decision at checkout (MarketplaceFiscalRoute): whether a receipt written now could be
+     * registered — an active VFM of the configured environment with a valid certificate and numbers left, whose
+     * signature the OFD has not refused (code 5) since its last acceptance, a usable OFD address, and a key file that
+     * is readable and belongs to the certificate. The key is asked at most once a minute per VFM (the answer is
+     * cached: reading and matching a key on every checkout is not free); everything else is read now. Does not look
+     * at the master switch.
+     */
+    public function canRegister(): bool
+    {
+        $environment = OfdMarketplace::environment();
+        $terminal = $this->terminals->active($environment);
+        if ($terminal === null || !$terminal->isValidAt() || $terminal->signature_rejected_at !== null
+            || (int) $terminal->last_receipt_seq >= OfdMarketplace::MAX_RECEIPT_SEQ
+            || $this->client->baseUrlProblem($environment) !== null) {
+            return false;
+        }
+
+        return (bool) Cache::remember(
+            'ofd-marketplace:key-ok:' . $terminal->fingerprint . ':' . sha1(OfdMarketplace::keyDir() . '|' . $terminal->key_name),
+            self::KEY_CHECK_SECONDS,
+            fn () => $this->signer->keyMatches($terminal->certificate_pem, $terminal->key_name),
+        );
     }
 
     /**

@@ -25,7 +25,10 @@ use Throwable;
  *  - the money goes to the platform's account (payment_owner PLATFORM: RIZQIM really collects it as komissioner);
  *  - the store has fiscal receipts on and was switched on for the marketplace receipts by the RIZQIM team
  *    (stores.fiscal_settings.ofd_marketplace.enabled, set once its komitent registration is confirmed);
- *  - a VFM is active and its certificate valid.
+ *  - the platform can register a receipt right now (OfdReadiness::canRegister): a VFM is active, its certificate
+ *    valid, its key file readable and its own, the OFD has not refused its signature, and there is an OFD address.
+ *    An order routed here while none of that holds would only wait without a receipt; the provider's path gives it
+ *    one today.
  * Anything else, and any error while deciding, is `payment_provider`: today's path. NULL on an order (placed before
  * the column, or by the till) reads as the provider path too.
  */
@@ -35,7 +38,7 @@ class MarketplaceFiscalRoute
 
     public const PAYMENT_PROVIDER = 'payment_provider';
 
-    public function __construct(private readonly OfdTerminals $terminals) {}
+    public function __construct(private readonly OfdReadiness $platform) {}
 
     /**
      * The route of an order being placed. Never throws: a checkout is never refused over a receipt setting.
@@ -54,7 +57,7 @@ class MarketplaceFiscalRoute
 
         try {
             // In a savepoint of its own: a failed read never aborts the checkout's transaction
-            return DB::transaction(fn () => $this->terminals->ready()) ? self::OFD_MARKETPLACE : self::PAYMENT_PROVIDER;
+            return DB::transaction(fn () => $this->platform->canRegister()) ? self::OFD_MARKETPLACE : self::PAYMENT_PROVIDER;
         } catch (Throwable $e) {
             Log::error('OFD marketplace route could not be decided, the provider path is used: ' . $e->getMessage(), ['store_id' => $store->id]);
 

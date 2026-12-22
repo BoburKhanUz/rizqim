@@ -24,18 +24,25 @@ use Illuminate\Support\Facades\Log;
  *  - a day `accepted` with other figures (a receipt of that day was accepted after the report went out) is sent
  *    again with the new figures;
  *  - anything else (no answer, an error code) stays `pending` (retryable) or `failed` and is sent again by the next
- *    hourly run, at most MAX_ATTEMPTS times; after that it waits for `ofd:daily-report --force` and the alert
- *    `ofd_marketplace` names it.
+ *    hourly run, at most MAX_ATTEMPTS times with the same figures (new figures start a new round); after that it
+ *    waits for `ofd:daily-report --force` and the alert `ofd_marketplace` names it.
  *
  * Nothing here touches a payment, an order or a receipt.
  */
 class OfdDailyReportSender
 {
-    /** Automatic sends of one (VFM, day): the hourly runs of one day */
+    /** Automatic sends of one (VFM, day) with the same figures: the hourly runs of one day. New figures start anew */
     public const MAX_ATTEMPTS = 24;
 
-    /** The scheduled run looks this many days back (late-accepted receipts, reports that did not go through) */
-    public const LOOKBACK_DAYS = 3;
+    /**
+     * How many ended days the scheduled run looks back (late-accepted receipts, reports that did not go through):
+     * config fiscal.ofd_marketplace.daily_report_days, 7 by default (a receipt may be accepted days after its `Time`:
+     * the fiscal retries run for hours, a failed one is sent again by hand).
+     */
+    public static function lookbackDays(): int
+    {
+        return max(1, min(31, (int) config('fiscal.ofd_marketplace.daily_report_days', 7)));
+    }
 
     private const KINDS = [
         OfdReceiptMapper::RECEIPT_TYPE_SALE => 'PurchaseReceipt',
@@ -58,7 +65,7 @@ class OfdDailyReportSender
     }
 
     /**
-     * The scheduled run: every day of the last LOOKBACK_DAYS that has ended (Tashkent time), every VFM of the
+     * The scheduled run: every day of the last lookbackDays() that has ended (Tashkent time), every VFM of the
      * configured environment.
      *
      * @return list<array{terminal_id: string, date: string, outcome: string, detail: string|null}>
@@ -67,7 +74,7 @@ class OfdDailyReportSender
     {
         $today = CarbonImmutable::now(OfdMarketplace::timezone())->startOfDay();
         $results = [];
-        for ($back = self::LOOKBACK_DAYS; $back >= 1; $back--) {
+        for ($back = self::lookbackDays(); $back >= 1; $back--) {
             array_push($results, ...$this->sendDay($today->subDays($back)->toDateString(), $force));
         }
 
@@ -124,7 +131,10 @@ class OfdDailyReportSender
         if ($report->status === OfdDailyReport::ACCEPTED && $report->totals == $totals) {
             return $result('unchanged');
         }
-        if (!$force && (int) $report->attempts >= self::MAX_ATTEMPTS) {
+        // The limit is per figures: a day whose figures changed (a receipt of it was accepted later) is a new report
+        // and gets its own round of attempts, however many the earlier figures used up
+        $changed = $report->totals != $totals;
+        if (!$force && !$changed && (int) $report->attempts >= self::MAX_ATTEMPTS) {
             return $result('gave_up', "{$report->attempts} marta yuborildi: php artisan ofd:daily-report --date={$date} --force");
         }
 
@@ -138,6 +148,9 @@ class OfdDailyReportSender
         }
 
         // Counted before the send, atomically: a run that dies mid-call still shows
+        if ($changed) {
+            OfdDailyReport::whereKey($report->id)->update(['attempts' => 0, 'updated_at' => now()]);
+        }
         OfdDailyReport::whereKey($report->id)->increment('attempts', 1, ['totals' => json_encode($totals), 'status' => OfdDailyReport::PENDING, 'sent_at' => now()]);
 
         try {

@@ -10,6 +10,7 @@ use App\Domain\Fiscal\FiscalReceiptLock;
 use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Fiscal\FiscalReceiptType;
 use App\Domain\Fiscal\FiscalService;
+use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\FiscalReceipt;
 use App\Models\Order;
@@ -37,7 +38,8 @@ use Illuminate\Support\Facades\Log;
  *    or another receipt of ours for a payment that is still paid.
  *
  * Refunds are cumulative: what was given back of the sale's payment so far (the whole payment once it is `refunded`,
- * else the approved refund requests' shares on it: RefundRequestService::balanceOf) minus what the refund receipts
+ * or once the RIZQIM team confirmed a refund made by hand in the provider's cabinet: confirmManualRefund(); else the
+ * approved refund requests' shares on it: RefundRequestService::balanceOf) minus what the refund receipts
  * of the sale already cover is issued as one refund receipt under `ofd:{saleUuid}:refund:{cumulativeRefundedTiyin}`.
  * A trigger that comes twice, or late, finds nothing left; the amount never exceeds the sale. Every refund receipt
  * already written counts as covered, whatever its status: a failed one is sent again by hand ("Qayta yuborish"),
@@ -46,7 +48,8 @@ use Illuminate\Support\Facades\Log;
  *
  * Where the receipt stands is kept on the payment as payload.fiscal, like the providers' receipts
  * (OnlineFiscalRecorder): provider `ofd_marketplace`, status blocked | pending | failed | recorded, problems,
- * receipt_uuid; refund_status and refund_receipt_uuid for the latest refund receipt.
+ * receipt_uuid, non_fiscal (an emulator or test receipt: never shown to a customer); refund_status and
+ * refund_receipt_uuid for the latest refund receipt.
  */
 class OfdMarketplaceOrders
 {
@@ -59,8 +62,27 @@ class OfdMarketplaceOrders
     /** The receipt could not be written at all (it does not pass the fiscal core's checks) */
     public const PROBLEM_INVALID = 'ofd_document_invalid';
 
+    /**
+     * Review S3: the payment provider reported a receipt of its own for this payment before RIZQIM's was registered.
+     * Ours is held (not sent) until the RIZQIM team decides (`php artisan ofd:provider-receipt:resolve`): two receipts
+     * for one sale at the tax service are worse than one that waits
+     */
+    public const PROBLEM_PROVIDER_RECEIPT = 'provider_receipt_reported';
+
+    public const HOLD_TEXT = "To'lov provayderi bu to'lov uchun o'z chekini yuborganini xabar qildi: ikkita chek chiqmasligi uchun RIZQIM cheki to'xtatildi. "
+        . "RIZQIM jamoasi provayder bilan aniqlashtirsin (OPERATIONS 43-bo'lim), so'ng: php artisan ofd:provider-receipt:resolve.";
+
     /** Online payment methods a marketplace receipt is ever issued for; never the customer's balance, never cash */
-    private const NEVER = ['keshbek', 'cash'];
+    public const NEVER = ['keshbek', 'cash'];
+
+    /** Order statuses in which a payment flagged `manual_refund_required` is money that goes back by hand */
+    public const CLOSED_ORDER_STATUSES = [OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::REFUNDED];
+
+    public const MANUAL_REFUSED_NOT_OFD = 'not_ofd_order';
+
+    public const MANUAL_REFUSED_NOT_FLAGGED = 'not_manual_refund';
+
+    public const MANUAL_REFUSED_SALE = 'sale_not_issued';
 
     public function __construct(
         private readonly FiscalService $fiscal,
@@ -113,10 +135,28 @@ class OfdMarketplaceOrders
             return null;
         }
 
+        // A receipt already written under this key is what stands for the payment: this call can only find it again
+        // (FiscalService, by the key). Nothing below may write over its state on the payment
+        $written = $this->saleReceipts($order)->where('idempotency_key', $key)->exists();
+
+        // Review S3: the provider says it registered a receipt of its own and ours is not written yet: held for the
+        // team (a receipt that is written is held, or finished, by the gateway)
+        if (!$written && self::providerReceiptHolds($payment)) {
+            Log::error('OFD marketplace receipt held: the payment provider reported a receipt of its own for this payment', [
+                'order_id' => $order->id, 'store_id' => $order->store_id, 'payment_id' => $payment->id,
+            ]);
+            $this->recorder->mark($payment, ['provider' => self::PROVIDER, 'status' => OnlineFiscalRecorder::STATUS_BLOCKED, 'problems' => [self::PROBLEM_PROVIDER_RECEIPT]] + self::forceMark());
+
+            return null;
+        }
+
         // The route says RIZQIM issues it: the store's own switch going off after checkout changes nothing
         $receipt = $this->receipts->build($order, true, true);
         if (!$receipt->isIssuable()) {
-            $this->recorder->blocked($order, self::PROVIDER, $receipt, $payment);
+            if (!$written) {
+                $this->recorder->blocked($order, self::PROVIDER, $receipt, $payment);
+                $this->recorder->mark($payment, self::forceMark());
+            }
 
             return null;
         }
@@ -219,9 +259,106 @@ class OfdMarketplaceOrders
             : [
                 'provider' => self::PROVIDER,
                 'status' => $status,
-                'problems' => $status === OnlineFiscalRecorder::STATUS_FAILED ? [self::PROBLEM_REJECTED] : [],
+                'non_fiscal' => (bool) $receipt->non_fiscal,
+                'problems' => match (true) {
+                    $status !== OnlineFiscalRecorder::STATUS_FAILED => [],
+                    self::providerReceiptHolds($payment) => [self::PROBLEM_PROVIDER_RECEIPT],
+                    default => [self::PROBLEM_REJECTED],
+                },
                 'receipt_uuid' => $receipt->uuid,
             ]);
+    }
+
+    /**
+     * For the reconciliation (OfdReconciliation), a read only: whether issueSale() would write a sale receipt for this
+     * paid payment now — it is of this route, has none under its key, and the order's sale is not on another receipt
+     * already (a provider's, or ours for another payment that is still paid: one sale — one receipt).
+     */
+    public function owesSale(Payment $payment, Order $order): bool
+    {
+        if (!MarketplaceFiscalRoute::isOfd($order) || (int) $payment->store_id !== (int) $order->store_id || (int) $payment->order_id !== (int) $order->id
+            || in_array($payment->provider, self::NEVER, true) || $payment->paid_at === null || $payment->status !== PaymentStatus::PAID) {
+            return false;
+        }
+        $key = self::saleKey((int) $payment->id);
+        $receipts = $this->saleReceipts($order)->get();
+
+        return !$receipts->contains(fn (FiscalReceipt $receipt) => $receipt->idempotency_key === $key)
+            && !$this->alreadyReceipted($order, $payment, $receipts, quiet: true);
+    }
+
+    /**
+     * Review S3: whether the payment's provider reported a receipt of its own (PaymeWebhookController, SetFiscalData
+     * for an order of this route) and the RIZQIM team has not decided yet what that means for ours.
+     */
+    public static function providerReceiptHolds(Payment $payment): bool
+    {
+        $fiscal = is_array(($payment->payload ?? [])['fiscal'] ?? null) ? $payment->payload['fiscal'] : [];
+
+        return !empty($fiscal['provider_receipt_reported']) && empty($fiscal['provider_receipt_resolved_at']);
+    }
+
+    /**
+     * The same question for a sale receipt of ours that is about to be sent (OfdMarketplaceGateway).
+     */
+    public static function providerReceiptHoldsReceipt(FiscalReceipt $receipt): bool
+    {
+        if ($receipt->type !== FiscalReceiptType::SALE || $receipt->subject_type !== 'order' || $receipt->subject_id === null) {
+            return false;
+        }
+        $paymentId = self::paymentIdOf((string) $receipt->idempotency_key);
+        $payment = $paymentId !== null
+            ? Payment::where('store_id', $receipt->store_id)->where('order_id', $receipt->subject_id)->whereKey($paymentId)->first(['id', 'store_id', 'order_id', 'payload'])
+            : null;
+
+        return $payment !== null && self::providerReceiptHolds($payment);
+    }
+
+    /**
+     * Review S2: a payment of a cancelled, rejected or refunded order that stays `paid` because its money goes back
+     * by hand in the provider's cabinet (payload.manual_refund_required: Click, Payme). Whether such a payment is
+     * given back cannot be seen from here, so its refund receipt is issued only when the RIZQIM team says the money
+     * went back ("Qaytarish chekini chiqarish"): the confirmation is kept on the payment and the ordinary refund
+     * path issues the receipt for the whole payment (cumulative key: asked twice, one receipt).
+     *
+     * @return array{receipts: list<FiscalReceipt>, refused: array{0: string, 1: string}|null}
+     */
+    public function confirmManualRefund(Payment $payment): array
+    {
+        $order = $payment->order;
+        if (!$order instanceof Order || !MarketplaceFiscalRoute::isOfd($order) || (int) $order->store_id !== (int) $payment->store_id) {
+            return ['receipts' => [], 'refused' => [self::MANUAL_REFUSED_NOT_OFD, "Bu buyurtmaning chekini RIZQIM chiqarmaydi (yo'li OFD marketpleys emas)."]];
+        }
+        if (!self::manualRefundOwed($order, $payment)) {
+            return ['receipts' => [], 'refused' => [self::MANUAL_REFUSED_NOT_FLAGGED, "Bu to'lov qo'lda qaytariladigan to'lov emas (buyurtma bekor qilinmagan yoki to'lov allaqachon qaytarilgan)."]];
+        }
+        $sale = $this->saleReceipts($order)->where('driver', OfdMarketplace::DRIVER)->where('status', FiscalReceiptStatus::ISSUED->value)->orderBy('id')->get()
+            ->first(fn (FiscalReceipt $receipt) => self::paymentIdOf((string) $receipt->idempotency_key) === (int) $payment->id);
+        if ($sale === null) {
+            return ['receipts' => [], 'refused' => [self::MANUAL_REFUSED_SALE, "Bu to'lovning sotuv cheki OFD'da ro'yxatdan o'tmagan: qaytarish cheki chiqarilmaydi."]];
+        }
+
+        if (empty($payment->payload['fiscal']['manual_refund_confirmed_at'])) {
+            $this->recorder->mark($payment, ['manual_refund_confirmed_at' => now()->toIso8601String()]);
+        }
+        $this->issueRefunds($order);
+
+        return [
+            'receipts' => FiscalReceipt::where('store_id', $sale->store_id)->where('original_receipt_id', $sale->id)->where('type', FiscalReceiptType::REFUND->value)
+                ->when($sale->created_at !== null, fn (Builder $query) => $query->where('created_at', '>=', $sale->created_at->copy()->subDay()))
+                ->orderBy('id')->get()->all(),
+            'refused' => null,
+        ];
+    }
+
+    /**
+     * Whether $payment is money of a closed order that goes back by hand (see confirmManualRefund()).
+     */
+    public static function manualRefundOwed(Order $order, Payment $payment): bool
+    {
+        return $payment->status === PaymentStatus::PAID
+            && !empty(($payment->payload ?? [])['manual_refund_required'])
+            && in_array($order->status, self::CLOSED_ORDER_STATUSES, true);
     }
 
     private function issueRefundOf(Order $order, FiscalReceipt $sale, int $paymentId): ?FiscalReceipt
@@ -299,6 +436,10 @@ class OfdMarketplaceOrders
         if ($payment->status !== PaymentStatus::PAID) {
             return Money::zero();
         }
+        // Review S2: given back by hand in the provider's cabinet, as the RIZQIM team confirmed: all of it
+        if (self::manualRefundOwed($order, $payment) && !empty($payment->payload['fiscal']['manual_refund_confirmed_at'])) {
+            return Money::of($payment->amount);
+        }
 
         $balance = RefundRequestService::balanceOf($payments, RefundRequestService::approvedRequests([(int) $order->id])->where('store_id', $order->store_id)->get());
 
@@ -311,11 +452,11 @@ class OfdMarketplaceOrders
      *
      * @param  Collection<int, FiscalReceipt>  $others  the order's sale receipts under any other key
      */
-    private function alreadyReceipted(Order $order, Payment $payment, Collection $others): bool
+    private function alreadyReceipted(Order $order, Payment $payment, Collection $others, bool $quiet = false): bool
     {
         foreach ($others as $other) {
             if ($other->driver === 'external') {
-                Log::error('OFD marketplace receipt not issued: a payment provider already registered a receipt for this order', [
+                $quiet || Log::error('OFD marketplace receipt not issued: a payment provider already registered a receipt for this order', [
                     'order_id' => $order->id, 'store_id' => $order->store_id, 'payment_id' => $payment->id, 'receipt' => $other->uuid, 'provider' => $other->provider,
                 ]);
 
@@ -332,7 +473,7 @@ class OfdMarketplaceOrders
             $stillPaid = $otherPaymentId !== null && Payment::where('store_id', $order->store_id)->where('order_id', $order->id)
                 ->whereKey($otherPaymentId)->where('status', PaymentStatus::PAID->value)->exists();
             if ($stillPaid) {
-                Log::error('OFD marketplace receipt not issued: the order already has a sale receipt for another payment that is still paid', [
+                $quiet || Log::error('OFD marketplace receipt not issued: the order already has a sale receipt for another payment that is still paid', [
                     'order_id' => $order->id, 'store_id' => $order->store_id, 'payment_id' => $payment->id, 'receipt' => $other->uuid,
                 ]);
 
@@ -366,6 +507,18 @@ class OfdMarketplaceOrders
         Log::error('OFD marketplace receipt could not be written: ' . $e->getMessage(), [
             'order_id' => $payment->order_id, 'store_id' => $payment->store_id, 'payment_id' => $payment->id,
         ]);
-        $this->recorder->mark($payment, ['provider' => self::PROVIDER] + $marks);
+        $this->recorder->mark($payment, ['provider' => self::PROVIDER] + $marks + self::forceMark());
+    }
+
+    /**
+     * payload.fiscal.non_fiscal of a receipt state written before any receipt row exists: whether a receipt issued in
+     * the configured environment would have legal force. The customer's view never shows the state of one that would
+     * not (an emulator or test receipt), also after the environment is switched to production.
+     *
+     * @return array{non_fiscal: bool}
+     */
+    private static function forceMark(): array
+    {
+        return ['non_fiscal' => !OfdMarketplace::isFiscal(OfdMarketplace::environment())];
     }
 }

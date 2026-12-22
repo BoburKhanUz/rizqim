@@ -1,7 +1,7 @@
 'use client';
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { call } from './client';
+import { ApiError, call } from './client';
 import { POS_KEYS, POS_POLL_MS, type Named, type Page } from './pos';
 
 // OFD marketpleys (F to'lqini, D qadami; docs/API.md "OFD marketpleys", docs/OPERATIONS.md 43-bo'lim): RIZQIM's own receipts of
@@ -35,7 +35,7 @@ export interface OfdOverview {
   problems: { code: string; text: string }[];
   commissioner_tin: string | null;
   terminals: OfdTerminal[];
-  receipts: { pending: number; failed: number; uncertain: number; blocked: number; last_accepted_at: string | null };
+  receipts: { pending: number; failed: number; uncertain: number; blocked: number; manual_refunds: number; last_accepted_at: string | null };
   stores: { enabled: number; komitent_missing: number };
   daily_report: { terminal_id: string; report_date: string; status: string; sent_at: string | null } | null;
 }
@@ -108,6 +108,8 @@ export interface OfdReceiptRow {
   vat: string;
   status: OfdRowStatus;
   uncertain: boolean;
+  // The OFD may hold this number: unanswered now, or refused after an unanswered send. Such a sale is never built again
+  may_be_registered: boolean;
   sends: number;
   receipt_status: 'pending' | 'failed' | 'issued' | null;
   error: string | null;
@@ -134,7 +136,8 @@ export interface OfdSaleRow {
   provider: string;
   amount: string;
   paid_at: string | null;
-  status: 'blocked' | 'failed';
+  // manual_refund: the order was cancelled, the money goes back by hand (Click, Payme) and the refund receipt is still owed
+  status: 'blocked' | 'failed' | 'manual_refund';
   problems: { code: string; text: string }[];
   receipt_uuid: string | null;
   rebuildable: boolean;
@@ -162,6 +165,7 @@ export interface OfdSendResult {
   status: 'pending' | 'failed' | 'issued';
   error: string | null;
   rebuilt?: number;
+  amount?: string;
   rows: OfdReceiptRow[];
   message: string;
 }
@@ -176,14 +180,15 @@ export const DEFAULT_OFD_STORE_FILTERS: OfdStoreFilters = { scope: 'rollout', q:
 export interface OfdReceiptFilters {
   status: OfdRowStatus | '';
   uncertain: boolean;
+  may_be_registered: boolean;
   store_id: string;
   q: string;
   page: number;
 }
-export const DEFAULT_OFD_RECEIPT_FILTERS: OfdReceiptFilters = { status: '', uncertain: false, store_id: '', q: '', page: 1 };
+export const DEFAULT_OFD_RECEIPT_FILTERS: OfdReceiptFilters = { status: '', uncertain: false, may_be_registered: false, store_id: '', q: '', page: 1 };
 
 export interface OfdSaleFilters {
-  status: 'open' | 'blocked' | 'failed';
+  status: 'open' | 'blocked' | 'failed' | 'manual_refund';
   store_id: string;
   page: number;
 }
@@ -213,6 +218,7 @@ export const listOfdReceipts = (filters: OfdReceiptFilters, signal?: AbortSignal
 export const retryOfdReceipt = (uuid: string, reason: string) => withMessage<Omit<OfdSendResult, 'message'>>(call('POST', `/pos/ofd/receipts/${encodeURIComponent(uuid)}/retry`, { body: { reason } }));
 export const listOfdSales = (filters: OfdSaleFilters, signal?: AbortSignal) => data<Page<OfdSaleRow>>(call('GET', '/pos/ofd/sales', { query: { ...compact(filters), per_page: 30 }, signal }));
 export const rebuildOfdSale = (paymentId: number, reason: string) => withMessage<Omit<OfdSendResult, 'message'>>(call('POST', `/pos/ofd/sales/${paymentId}/rebuild`, { body: { reason } }));
+export const manualRefundOfdSale = (paymentId: number, reason: string) => withMessage<Omit<OfdSendResult, 'message'>>(call('POST', `/pos/ofd/sales/${paymentId}/manual-refund`, { body: { reason } }));
 export const listOfdDailyReports = (page: number, signal?: AbortSignal) => data<Page<OfdDailyReportRow>>(call('GET', '/pos/ofd/daily-reports', { query: { page, per_page: 30 }, signal }));
 
 // Under the section's key, so every POS write refreshes these too
@@ -239,7 +245,8 @@ export const useOfdDailyReports = (page: number, enabled = true) =>
 
 function useOfdWrite<I, R>(fn: (input: I) => Promise<R>) {
   const client = useQueryClient();
-  return useMutation({ mutationFn: fn, onSuccess: () => client.invalidateQueries({ queryKey: POS_KEYS.all }) });
+  // Also after a refusal: what the server refused for (a receipt accepted meanwhile, a rebuild by someone else) is on the lists
+  return useMutation({ mutationFn: fn, onSettled: () => client.invalidateQueries({ queryKey: POS_KEYS.all }) });
 }
 
 export const useCheckOfdStore = () => useOfdWrite((id: number) => checkOfdStore(id));
@@ -247,3 +254,11 @@ export const useSwitchOfdStore = () => useOfdWrite(({ id, ...input }: { id: numb
 export const useConfirmOfdKomitent = () => useOfdWrite(({ id, ...input }: { id: number; registered: boolean; detail?: string; reason: string }) => confirmOfdKomitent(id, input));
 export const useRetryOfdReceipt = () => useOfdWrite(({ uuid, reason }: { uuid: string; reason: string }) => retryOfdReceipt(uuid, reason));
 export const useRebuildOfdSale = () => useOfdWrite(({ paymentId, reason }: { paymentId: number; reason: string }) => rebuildOfdSale(paymentId, reason));
+export const useManualRefundOfdSale = () => useOfdWrite(({ paymentId, reason }: { paymentId: number; reason: string }) => manualRefundOfdSale(paymentId, reason));
+
+// `data.problems` of a refused rebuild (422 still_blocked): what the store still has to fix
+export function refusalProblems(error: unknown): { code: string; text: string }[] {
+  const problems = error instanceof ApiError ? error.data.problems : null;
+  if (!Array.isArray(problems)) return [];
+  return problems.filter((problem): problem is { code: string; text: string } => typeof problem === 'object' && problem !== null && typeof (problem as { text?: unknown }).text === 'string' && typeof (problem as { code?: unknown }).code === 'string');
+}

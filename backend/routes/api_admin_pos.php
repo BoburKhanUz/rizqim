@@ -73,5 +73,7 @@ Route::prefix('pos')->name('pos.')->group(function () {
         Route::post('/ofd/stores/{id}/komitent', [AdminPosOfdController::class, 'komitent'])->where('id', RowId::ROUTE_PATTERN)->name('ofd_komitent_confirmed');
         Route::post('/ofd/receipts/{uuid}/retry', [AdminPosOfdController::class, 'retry'])->whereUuid('uuid')->name('ofd_receipt_retried');
         Route::post('/ofd/sales/{paymentId}/rebuild', [AdminPosOfdController::class, 'rebuild'])->where('paymentId', RowId::ROUTE_PATTERN)->name('ofd_sale_rebuilt');
+        // Review S2: the refund receipt of a cancelled order whose money went back by hand (Click, Payme)
+        Route::post('/ofd/sales/{paymentId}/manual-refund', [AdminPosOfdController::class, 'manualRefund'])->where('paymentId', RowId::ROUTE_PATTERN)->name('ofd_manual_refund_receipted');
     });
 });

@@ -58,7 +58,9 @@ Marketpleys yo'li (2.1-model) `backend/app/Domain/Fiscal/Ofd/` da, emulyatorga q
 | `ofd:csr --cn= --uid= [--name=] [--out=]` | Yopiq kalit va sertifikat so'rovi (CSR) |
 | `ofd:cert:install <fayl> --ofd-env=emulator\|test\|production [--key=]` | OFD bergan sertifikatni o'rnatadi (standby) |
 | `ofd:cert:activate <VFM raqami>` | VFMni faol qiladi, eskisini chiqaradi |
-| `ofd:test-receipts --store= [--mxik=] [--package=] [--name=] [--out=]` | Xulosa uchun sinov cheklari (production'da ishlamaydi) |
+| `ofd:test-receipts --store= --force [--mxik=] [--package=] [--name=] [--out=]` | Xulosa uchun sinov cheklari (faqat demo do'kon; production'da ishlamaydi) |
 | `ofd:komitent-check [--store=] [--force]` | Do'kon RIZQIM komitentimi; `--store` bilan tayyorlik hisoboti |
 | `ofd:daily-report [--date=] [--force]` | Kunlik hisobot (DReportInfo) |
+| `ofd:reconcile [--dry-run] [--force]` | To'langan, lekin sotuv cheki yozilmagan to'lovlarni qayta navbatga qo'yadi (har soat) |
+| `ofd:provider-receipt:resolve <to'lov id> [--keep-held] [--note=]` | Provayder o'z chekini xabar qilgan to'lov bo'yicha qaror |
 | `ofd:emulator:issue-cert <csr> [--out=]` | Emulyator sertifikati (production'da rad etiladi) |

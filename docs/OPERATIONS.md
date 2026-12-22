@@ -2566,7 +2566,9 @@ izohlari bilan `backend/.env.example` da. O'zgartirgach: `docker compose up -d -
 **Qaysi buyurtma RIZQIM chekini oladi.** Yo'l buyurtma berilayotgan paytda bir marta tanlanadi va `orders.fiscal_route`
 ga yoziladi (`ofd_marketplace` yoki `payment_provider`). `ofd_marketplace` faqat hammasi bajarilsa:
 
-- bosh kalit yoqiq, faol va muddati tugamagan VFM bor;
+- bosh kalit yoqiq va platforma **hozir chek ro'yxatdan o'tkaza oladi**: faol va muddati tugamagan VFM, OFD imzoni rad
+  etmagan (`signature` ogohlantirishi yo'q), OFD manzili yaroqli, kalit fayli o'qiladi va sertifikatga mos (kalit
+  holati 60 soniyagacha keshlanadi). Birortasi yo'q bo'lsa yangi buyurtma provayder chekida qoladi;
 - kanal Mini App yoki mobil ilova;
 - to'lov click / payme / paylov (`OFD_MARKETPLACE_METHODS`) va pul **platforma hisobiga** tushadi (`payment_owner = PLATFORM`);
 - do'konda fiskal chek yoqiq, do'kon kaliti yoqiq, STIR yoki JShShIR bor, komitent tekshiruvi `missing` demagan.
@@ -2577,7 +2579,23 @@ v1 da **naqd va keshbek kirmaydi**; do'konning o'z merchant hisobiga tushgan to'
 Payme `detail` yubormaydi, Click va Paylov fiskal ishlari ishlamaydi, provayder cheki yozilmaydi. Sotuv cheki to'lov
 tasdiqlanganda navbat orqali chiqadi (kalit `ofd:{paymentId}:sale`, do'kon ichida yagona), qayta urinish o'sha chek raqami
 bilan ketadi. Qaytarish (to'liq yoki qisman) sotuv cheki ro'yxatdan o'tgach alohida qaytarish cheki bo'ladi. Bayroqni
-keyin o'zgartirish berilgan buyurtmalarga ta'sir qilmaydi.
+keyin o'zgartirish berilgan buyurtmalarga ta'sir qilmaydi; berilgan buyurtmaning `fiscal_route` qiymati keyin
+o'zgartirilmaydi (model saqlashda ham).
+
+**Provayder baribir chek chiqarsa (Payme `SetFiscalData`).** OFD yo'lidagi buyurtma uchun Payme o'z chekini xabar qilsa,
+bu bitta sotuvga ikki chek xavfi: to'lovga belgi qo'yiladi, `provider_receipt` (kritik) ogohlantirishi chiqadi va RIZQIM
+cheki **hali OFDga qabul qilinmagan va javobsiz urinishi bo'lmasa** ushlab turiladi (yuborilmaydi). Javobsiz qolgan
+(OFD'da bo'lishi mumkin) chek ushlanmaydi: u o'sha baytlar bilan yakunlanadi. Payme kabinetida chekni tekshirib, qaror
+qiling:
+
+```
+docker compose exec -u www-data backend php artisan ofd:provider-receipt:resolve <to'lov id> --note="kim, nega"
+docker compose exec -u www-data backend php artisan ofd:provider-receipt:resolve <to'lov id> --keep-held --note="..."
+```
+
+Birinchisi (xabar xato edi, provayder cheki yo'q) RIZQIM chekini qo'yib yuboradi; `--keep-held` (provayder cheki haqiqiy)
+RIZQIM chekini umuman yubormaydi. Ikkalasi ham ogohlantirishni yopadi. **Pilotdan oldin Click, Payme va Paylov bilan
+kelishing**: platforma hisobida `items` yuborilmagan to'lovga ular o'z chekini chiqarmasligi kerak.
 
 ### 43.1. Ishga tushirish tartibi (ega va jamoa)
 
@@ -2601,14 +2619,17 @@ keyin o'zgartirish berilgan buyurtmalarga ta'sir qilmaydi.
    VFM raqami — sertifikatdagi CN, o'rnatish buyrug'i uni chop etadi.
 6. Sinov cheklari (sotuv, qaytarish, avans, avans qaytarish, kredit, kredit qaytarish va boshqalar):
    ```
-   docker compose exec -u www-data backend php artisan ofd:test-receipts --store=<demo do'kon id>
+   docker compose exec -u www-data backend php artisan ofd:test-receipts --store=<demo do'kon id> --force
    docker compose cp backend:/var/www/html/storage/app/ofd/test-receipts ./ofd-namunalar
    ```
-   (`--mxik=`, `--package=`, `--name=`, `--out=` ixtiyoriy; `production` muhitida ishlamaydi.) Har JSON, OFD javobi va
-   chek havolasi saqlanadi. Chiqishdagi "QQS qoidasi"ni OFD bilan tasdiqlang (43.6).
+   (`--mxik=`, `--package=`, `--name=`, `--out=` ixtiyoriy; `production` muhitida ishlamaydi.) `--force` — "bu demo
+   do'kon" degan tasdiq: usiz buyruq ishlamaydi, chunki namunalar shu do'kon nomidan chiqadi. Haqiqiy restoranni
+   bermang. Namuna cheklar yozilgan paytdanoq "fiskal emas" deb belgilanadi (mijozga hech qachon ko'rsatilmaydi, muhit
+   keyin production bo'lsa ham). Har JSON, OFD javobi va chek havolasi saqlanadi. Chiqishdagi "QQS qoidasi"ni OFD bilan tasdiqlang (43.6).
 7. OFD xulosasi (har VFM uchun yillik to'lov) → Soliq qo'mitasi reyestriga ariza.
 8. Production: yangi CSR (yangi `--name`) → OFD/reyestr bergan production sertifikati → `ofd:cert:install <fayl> --ofd-env=production`
-   → `ofd:cert:activate`. `backend/.env`: `OFD_MARKETPLACE_ENV=production`, `OFD_MARKETPLACE_BASE_URL` (https, OFD beradi),
+   → `ofd:cert:activate`. `backend/.env`: `OFD_MARKETPLACE_ENV=production`, `OFD_MARKETPLACE_BASE_URL` (https, OFD beradi;
+   `OFD_TXKM_URL` va `OFD_TASNIF_URL` ham faqat https — aks holda so'rov yuborilmaydi va `app:check-production` o'tmaydi),
    `OFD_MARKETPLACE_CA_FILE` (masalan `/run/secrets/ofd/ofd-root.pem`), `OFD_TXKM_LOGIN/PASSWORD`, `OFD_COMMISSIONER_TIN`,
    so'ng `OFD_MARKETPLACE_ENABLED=true`.
 9. `docker compose exec -u www-data backend php artisan app:check-production`. Bosh kalit yoqiq bo'lsa u faol VFM, unga mos
@@ -2631,7 +2652,7 @@ kunlik hisobot ham jim — qolgan kunlarni `ofd:daily-report --date=<kun> --forc
 
 - Yopiq kalit faqat serverda, `OFD_MARKETPLACE_KEY_DIR` (sukut `/run/secrets/ofd`) da: repozitoriyda, image'da,
   `storage/app` da, bazada, logda va zaxira arxivlarida **yo'q**. Bazada faqat sertifikat va kalit fayli nomi.
-- Compose fayllarida bu papka ulanmagan: serverda o'zingiz qo'shing.
+- Compose fayllarida bu papka ulanmagan (`docker-compose.yml` da faqat izohga olingan namuna bor): serverda o'zingiz qo'shing.
   ```
   sudo install -d -m 0700 -o 82 -g 82 /etc/rizqim/ofd      # 82 — konteynerdagi www-data
   ```
@@ -2645,6 +2666,9 @@ kunlik hisobot ham jim — qolgan kunlarni `ofd:daily-report --date=<kun> --forc
   ```
   Yozish huquqi bilan faqat `ofd:csr` uchun bir martalik `docker compose run -v ...` (43.1, 4-qadam).
 - `ofd:csr` faylni `0600` bilan yaratadi va mavjud faylni hech qachon qayta yozmaydi.
+- Kalit papkasining serverdagi yo'li boshqaruv markazi, API javobi va ogohlantirish matnida **ko'rsatilmaydi** (faqat fayl
+  nomi va "server sozlamasi `OFD_MARKETPLACE_KEY_DIR`"). To'liq yo'l faqat backend logida: `OFD marketplace: the VFM
+  private key is missing` (10 daqiqada ko'pi bilan bir marta).
 - Kalitning alohida nusxasini egasi xavfsiz (oflayn, shifrlangan) joyda saqlaydi: u ilova zaxirasiga tushmaydi.
   Yo'qolsa — yangi CSR va sertifikat; oshkor bo'lsa — darhol OFDga xabar bering.
 
@@ -2655,24 +2679,33 @@ o'chirmang**. Eski sertifikat muddati undan oldin tugasa, ular `failed` bo'ladi 
 
 ### 43.3. Kuzatuv: `ofd_marketplace` ogohlantirishi
 
-Monitoring → «OFD marketpleys: sertifikat va tayyorgarlik». Bosh kalit o'chiq bo'lsa jim. Buyurtma va to'lovlarni
+Monitoring → «OFD marketpleys: sertifikat, tayyorgarlik va cheklar». Bosh kalit o'chiq bo'lsa jim. Buyurtma va to'lovlarni
 to'xtatmaydi.
 
 | Mavzu | Ma'nosi | Nima qilinadi |
 |---|---|---|
 | `certificate` | Sertifikat 30 kundan (ogohlantirish) yoki 7 kundan (kritik) kam qoldi yoki tugagan | Almashtirish (43.2). Tugagan bo'lsa yangi buyurtmalar provayder chekida |
-| `terminal` | Muhit uchun faol VFM yoki OFD manzili yo'q (manzil https emas) | `ofd:cert:install`/`activate`; `OFD_MARKETPLACE_ENV`, `_BASE_URL` |
-| `key` | Kalit fayli yo'q, o'qilmaydi yoki sertifikatga mos emas | Volume, egalik (uid 82), ruxsat, fayl nomi. Cheklar kutib turadi |
-| `signature` | OFD imzoni rad etdi (kod 5), keyin birorta chek o'tmagan | Sertifikat muddati/bekor qilinganini OFDdan so'rang; kerak bo'lsa yangi sertifikat |
+| `terminal` | Muhit uchun faol VFM yoki OFD manzili yo'q (manzil https emas) | `ofd:cert:install`/`activate`; `OFD_MARKETPLACE_ENV`, `_BASE_URL`. Tuzatilguncha **yangi buyurtmalar provayder chekida** |
+| `key` | Kalit fayli yo'q, o'qilmaydi yoki sertifikatga mos emas | Volume, egalik (uid 82), ruxsat, fayl nomi (yo'l backend logida). Yangi buyurtmalar provayder chekida; berilganlarining cheki kutib turadi |
+| `signature` | OFD imzoni rad etdi (kod 5), keyin birorta chek o'tmagan | Sertifikat muddati/bekor qilinganini OFDdan so'rang; kerak bo'lsa yangi sertifikat. Birinchi chek o'tguncha yangi buyurtmalar provayder chekida |
+| `missing_receipts` | To'langan OFD buyurtmasining sotuv cheki yo'q yoki tuzib bo'lmagan (oxirgi 7 kun) | `ofd:reconcile` ularni har soatda qayta navbatga qo'yadi. Qolganlari: OFD marketpleys → To'xtab qolgan sotuvlar → kamchilikni tuzatib «Qayta tuzib yuborish» |
+| `manual_refund` | Bekor qilingan Click/Payme buyurtmasi: pul qo'lda qaytariladi, qaytarish cheki chiqmagan | Pulni provayder kabinetida qaytaring, so'ng OFD marketpleys → To'xtab qolgan sotuvlar → «Qo'lda qaytarilgan» → «Qaytarish chekini chiqarish» (43.4) |
+| `provider_receipt` | Kritik. Provayder (Payme) OFD yo'lidagi to'lovga o'z chekini xabar qildi: ikki chek xavfi | Provayder kabinetida tekshirib `ofd:provider-receipt:resolve` (43-bo'lim boshi); provayder bilan sozlamani tuzating |
 | `komitent` | Yoqilgan do'kon komitentlar ro'yxatidan chiqib qolgan | Restoran my.soliq.uz da qayta ro'yxatdan o'tsin; yangi buyurtmalari provayder chekida |
 | `daily_report` | Kunlik hisobot 6 soatdan ortiq qabul qilinmagan | Xatoni ko'ring, tuzating, `ofd:daily-report --date=<kun> --force` |
 
 `scheduler` ishlari (Toshkent vaqti):
 
-- `ofd:daily-report` — har soat :20 da. 00:20 dagisi tugagan kunni yuboradi, keyingilari qabul qilinmaganini (oxirgi 3 kun,
-  bir kunga ko'pi bilan 24 urinish) va raqamlari o'zgargan kunni qayta yuboradi. Cheksiz kun yuborilmaydi.
+- `ofd:daily-report` — har soat :20 da. 00:20 dagisi tugagan kunni yuboradi, keyingilari qabul qilinmaganini (oxirgi 7 kun:
+  `OFD_MARKETPLACE_DAILY_REPORT_DAYS`, 1..31; bir xil raqamlar bilan ko'pi bilan 24 urinish) va raqamlari o'zgargan kunni
+  qayta yuboradi (raqamlar o'zgarsa urinishlar hisobi yangidan boshlanadi). Cheksiz kun yuborilmaydi.
   `OFD_MARKETPLACE_DAILY_REPORT=false` — o'chirish.
-- `ofd:komitent-check` — har kecha 03:40. `txkm` javob bermasa holat o'zgarmaydi.
+- `ofd:komitent-check` — har kecha 03:40. `txkm` javob bermasa holat o'zgarmaydi. Do'konlar ro'yxatdan o'tgan paytda
+  `txkm` **bo'sh ro'yxat** qaytarsa, bu javob deb olinmaydi (hech kim `missing` bo'lmaydi), xato sifatida ko'rsatiladi.
+- `ofd:reconcile` — har soat :50 da. Oxirgi 7 kunda (`OFD_MARKETPLACE_RECONCILE_DAYS`) to'langan, yo'li `ofd_marketplace`
+  bo'lgan, lekin sotuv cheki umuman yozilmagan to'lovlarni topadi (navbat ishi yo'qolgan, worker o'chgan) va chek ishini
+  qayta navbatga qo'yadi; `blocked` bo'lganlarini qayta tekshiradi. Kalit `ofd:{paymentId}:sale` bir xil, shuning uchun
+  ikki marta chek chiqmaydi. Bosh kalit o'chiq bo'lsa hech narsa qilmaydi. Qo'lda: `ofd:reconcile [--dry-run] [--force]`.
 
 ### 43.4. Xatolar va qayta urinish
 
@@ -2691,7 +2724,22 @@ fiskal belgi) — POS va obunalar → **OFD marketpleys** → Cheklar jurnali; �
 - **«Qayta tuzib yuborish»** (OFD marketpleys → To'xtab qolgan sotuvlar yoki jurnal): ma'lumot tuzatilgach chek
   buyurtmadan qaytadan tuziladi va yangi chek sifatida yuboriladi. Faqat chek umuman tuzilmagan (`blocked`) yoki OFD uni
   uzil-kesil rad etgan (masalan kod 30) bo'lsa ishlaydi; qabul qilingan yoki javobsiz qolgan chek uchun server rad etadi.
-  Qayta tuzilgandan keyin eski chek qayta yuborilmaydi.
+  Qayta tuzilgandan keyin eski chek qayta yuborilmaydi (yuborish paytida ham tekshiriladi), qaytarish cheki esa yangi
+  chekka bog'lanadi.
+  - **Bir marta javobsiz qolgan raqam abadiy "OFD'da bo'lishi mumkin"**: keyingi urinishda OFD uni rad etsa ham
+    (jurnalda «Javobsiz urinishdan so'ng rad etilgan»), bunday sotuv qayta tuzilmaydi — faqat «Qayta yuborish»
+    (o'sha baytlar). Jurnalda «OFD'da bo'lishi mumkin (rad etilganlar ham)» filtri shularni ko'rsatadi.
+  - To'lov `refunded` holatiga o'tgan bo'lsa (to'liq qaytarilgan) sotuv cheki qayta tuzilmaydi: sotuv ham, qaytarish
+    ham OFDda yo'q, bu holat qo'lda (OFD/soliq kabineti orqali) hal qilinadi.
+  - Chek ayni paytda yuborilayotgan bo'lsa server `in_progress` deb rad etadi: bir daqiqadan keyin qayta urining.
+  - Rad etilgan urinishlar ham auditga yoziladi (rad sababi kodi bilan).
+- **Bekor qilingan Click/Payme buyurtmasi (qo'lda qaytarish).** Bu provayderlarda pul avtomatik qaytmaydi: to'lov
+  `paid` holatida qoladi (`manual_refund_required`), OFD'da esa sotuv cheki turadi. `manual_refund` ogohlantirishi
+  chiqadi. Tartib: (1) pulni provayder kabinetida mijozga qaytaring; (2) OFD marketpleys → To'xtab qolgan sotuvlar →
+  «Qo'lda qaytarilgan» → **«Qaytarish chekini chiqarish»** (`stores.manage`, qayta tasdiqlash, sabab; auditga
+  yoziladi). To'liq summaga bitta qaytarish cheki chiqadi (kalit bir xil: ikki marta bosilsa ham bitta chek). Sotuv
+  cheki hali ro'yxatdan o'tmagan bo'lsa server rad etadi — avval sotuv chekini yakunlang.
+- OFD javobidagi matnda (Message) 9–12 xonali raqamlar (telefon, STIR) saqlashdan oldin `•••` bilan yopiladi.
 
 **"OFD'da ro'yxatdan o'tgan bo'lishi mumkin".** So'rov ketgan, javob kelmagan. **Hech narsa qilishdan oldin** OFD/soliq
 kabinetida shu VFM va chek raqamini qo'lda tekshiring (ikkalasi xato matnida yoki jurnalda). Ro'yxatda bo'lsa, qayta chek

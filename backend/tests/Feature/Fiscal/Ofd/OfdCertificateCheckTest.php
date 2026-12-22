@@ -273,6 +273,15 @@ class OfdCertificateCheckTest extends TestCase
         config(['fiscal.ofd_marketplace.ca_file' => $ca]);
         $this->artisan('app:check-production')->assertSuccessful();
 
+        // The tax committee's helper API over plain http: the login and the TINs would travel in the clear
+        foreach (['txkm.url' => 'OFD_TXKM_URL', 'tasnif_url' => 'OFD_TASNIF_URL'] as $key => $name) {
+            $url = config("fiscal.ofd_marketplace.{$key}");
+            config(["fiscal.ofd_marketplace.{$key}" => 'http://helper.example.test/api']);
+            $this->artisan('app:check-production')->expectsOutputToContain($name)->assertFailed();
+            config(["fiscal.ofd_marketplace.{$key}" => $url]);
+        }
+        $this->artisan('app:check-production')->assertSuccessful();
+
         // An emulator VFM that became the active production one (it cannot be installed as such; a row edited by hand)
         $active = app(OfdTerminals::class)->active('production');
         $real = $active->terminal_id;

@@ -137,7 +137,7 @@ class OfdTestReceiptsTest extends TestCase
         // The master switch may still be off while the conclusion is being obtained
         config(['fiscal.ofd_marketplace.enabled' => false]);
 
-        $this->artisan('ofd:test-receipts', ['--store' => $this->store->id, '--out' => $this->out])
+        $this->artisan('ofd:test-receipts', ['--store' => $this->store->id, '--out' => $this->out, '--force' => true])
             ->expectsOutputToContain('Muhit: emulator')
             ->expectsOutputToContain('QQS qoidasi: gross/floor')
             ->expectsOutputToContain('Sotuv cheki (4.2.1): issued')
@@ -206,7 +206,7 @@ class OfdTestReceiptsTest extends TestCase
         $terminal = $this->installTerminal();
         $this->emulator->rejectMxik(self::DISH_MXIK);
 
-        $this->artisan('ofd:test-receipts', ['--store' => $this->store->id, '--out' => $this->out])
+        $this->artisan('ofd:test-receipts', ['--store' => $this->store->id, '--out' => $this->out, '--force' => true])
             ->expectsOutputToContain('Qolgan namunalar chiqarilmadi')
             ->assertFailed();
 
@@ -217,22 +217,67 @@ class OfdTestReceiptsTest extends TestCase
 
     public function test_never_in_production_and_never_without_a_terminal_or_a_store(): void
     {
-        $this->artisan('ofd:test-receipts', ['--store' => $this->store->id, '--out' => $this->out])->expectsOutputToContain('faol VFM')->assertFailed();
-        $this->artisan('ofd:test-receipts', ['--out' => $this->out])->expectsOutputToContain('--store')->assertFailed();
+        $run = fn () => $this->artisan('ofd:test-receipts', ['--store' => $this->store->id, '--out' => $this->out, '--force' => true]);
+        $run()->expectsOutputToContain('faol VFM')->assertFailed();
+        $this->artisan('ofd:test-receipts', ['--out' => $this->out, '--force' => true])->expectsOutputToContain('--store')->assertFailed();
 
         $terminal = $this->installTerminal();
         $this->switchOn($this->store, null);
-        $this->artisan('ofd:test-receipts', ['--store' => $this->store->id, '--out' => $this->out])->expectsOutputToContain('STIR')->assertFailed();
+        $run()->expectsOutputToContain('STIR')->assertFailed();
         $this->switchOn($this->store);
 
         $terminal->forceFill(['not_after' => now()->subHour()])->save();
-        $this->artisan('ofd:test-receipts', ['--store' => $this->store->id, '--out' => $this->out])->expectsOutputToContain('faol VFM')->assertFailed();
+        $run()->expectsOutputToContain('faol VFM')->assertFailed();
+        $terminal->forceFill(['not_after' => now()->addYear()])->save();
 
+        // Review S5: everything is in place (a valid active VFM, a store with a TIN) and only the environment says no.
+        // A production VFM cannot be the emulator's, so the terminal is relabelled the way a real one would be
         config(['fiscal.ofd_marketplace.environment' => 'production']);
-        $this->artisan('ofd:test-receipts', ['--store' => $this->store->id, '--out' => $this->out])->expectsOutputToContain('production')->assertFailed();
+        \App\Models\OfdTerminal::whereKey($terminal->id)->update(['environment' => 'production']);
+        $this->assertTrue(app(\App\Domain\Fiscal\Ofd\OfdTerminals::class)->active('production')?->isValidAt());
+        $run()->expectsOutputToContain("Sinov cheklari production muhitida chiqarilmaydi")->assertFailed();
+        try {
+            $this->samples()->run($this->store->fresh());
+            $this->fail('the samples ran in the production environment');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('production muhitida chiqarilmaydi', $e->getMessage());
+        }
 
         $this->assertSame(0, FiscalReceipt::count());
+        $this->assertSame(0, OfdMarketplaceReceipt::count());
+        $this->assertSame(0, (int) $terminal->fresh()->last_receipt_seq);
         $this->assertSame(0, Http::recorded(fn ($request) => str_contains($request->url(), '/emp/v3/receipt'))->count());
         $this->assertDirectoryDoesNotExist($this->out);
+    }
+
+    public function test_the_operator_must_confirm_that_the_store_is_a_demo_store(): void
+    {
+        $terminal = $this->installTerminal();
+
+        $this->artisan('ofd:test-receipts', ['--store' => $this->store->id, '--out' => $this->out])
+            ->expectsOutputToContain('--force')->assertFailed();
+
+        $this->assertSame(0, FiscalReceipt::count());
+        $this->assertSame(0, (int) $terminal->fresh()->last_receipt_seq);
+        $this->assertDirectoryDoesNotExist($this->out);
+
+        // Confirmed: issued, and every row says from the start that it is no fiscal receipt
+        $this->artisan('ofd:test-receipts', ['--store' => $this->store->id, '--out' => $this->out, '--force' => true])
+            ->expectsOutputToContain('--force')->assertSuccessful();
+        $this->assertSame(6, FiscalReceipt::count());
+        $this->assertSame(0, FiscalReceipt::where('non_fiscal', false)->count());
+    }
+
+    public function test_a_sample_is_no_fiscal_receipt_from_the_moment_it_is_written(): void
+    {
+        $this->installTerminal();
+        // The OFD answers "later" for the first sample: it stays pending
+        $this->emulator->fail(11);
+
+        $results = $this->samples()->run($this->store);
+
+        $this->assertSame(['pending'], array_column($results, 'status'));
+        $pending = FiscalReceipt::sole();
+        $this->assertSame([FiscalReceiptStatus::PENDING, true], [$pending->status, $pending->non_fiscal]);
     }
 }

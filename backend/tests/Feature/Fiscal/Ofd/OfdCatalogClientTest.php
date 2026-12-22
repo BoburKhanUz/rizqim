@@ -197,8 +197,44 @@ class OfdCatalogClientTest extends TestCase
             } catch (OfdCatalogException $e) {
                 $this->assertStringNotContainsString('not-a-real-password', $e->getMessage());
                 $this->assertStringNotContainsString('down.test', $e->getMessage());
+                // Nothing is chained either: whoever logs the exception with its causes gets no address and no secret
+                $this->assertNull($e->getPrevious());
+                $this->assertStringNotContainsString('not-a-real-password', (string) $e);
             }
         }
+    }
+
+    public function test_outside_the_emulator_the_helper_api_is_asked_over_https_only(): void
+    {
+        config([
+            'fiscal.ofd_marketplace.environment' => 'test',
+            'fiscal.ofd_marketplace.txkm.url' => 'http://txkm.plain.test/api',
+            'fiscal.ofd_marketplace.tasnif_url' => 'http://tasnif.plain.test/api',
+            'fiscal.ofd_marketplace.txkm.login' => 'rizqim-login',
+            'fiscal.ofd_marketplace.txkm.password' => 'not-a-real-password',
+        ]);
+        Http::fake(['*' => Http::response(['success' => true, 'data' => [], 'access_token' => 'abc'])]);
+
+        $this->assertSame([null, null], [$this->client()->txkmUrl(), $this->client()->tasnifUrl()]);
+        $this->assertCount(2, $this->client()->urlProblems());
+        foreach ([fn () => $this->client()->commitents(), fn () => $this->client()->isVatPayer(self::STORE_TIN), fn () => $this->client()->mxik(self::DISH_MXIK), fn () => $this->client()->currentMxik(self::DISH_MXIK)] as $ask) {
+            try {
+                $ask();
+                $this->fail('expected OfdCatalogException');
+            } catch (OfdCatalogException $e) {
+                $this->assertStringContainsString('https://', $e->getMessage());
+            }
+        }
+        // Nothing left the server: no login, no token, no TIN
+        Http::assertNothingSent();
+
+        config(['fiscal.ofd_marketplace.txkm.url' => 'HTTPS://txkm.soliq.uz/api/txkm-api', 'fiscal.ofd_marketplace.tasnif_url' => 'https://tasnif.soliq.uz/api/cl-api']);
+        $this->assertSame([], $this->client()->urlProblems());
+        $this->assertSame('HTTPS://txkm.soliq.uz/api/txkm-api', $this->client()->txkmUrl());
+        // The emulator's own routes are whatever the application's address is
+        config(['fiscal.ofd_marketplace.environment' => 'emulator', 'fiscal.ofd_marketplace.txkm.url' => 'http://txkm.plain.test/api']);
+        $this->assertSame([], $this->client()->urlProblems());
+        $this->assertNotNull($this->client()->txkmUrl());
     }
 
     public function test_an_answer_of_another_shape_is_not_taken_for_a_result(): void

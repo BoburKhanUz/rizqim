@@ -34,7 +34,8 @@ use RuntimeException;
  * uncertain: the very same bytes are sent again (never re-mapped, never re-timed: only the OFD's code 100 gives it a
  * new time); it is never replaced by a number on another VFM: after a rotation it is finished on its own (retired) VFM
  * while that certificate is valid, and fails for manual resolution when it is not; a refusal that follows is reported
- * as "may already be registered".
+ * as "may already be registered" and remembered on the row (`may_be_registered`, cleared only by an acceptance): the
+ * row keeps all of the above after the refusal, and the sale is never built again (OfdSaleRebuild).
  *
  * Answers (6.4): 0 accepted (a sale without a FiscalSign, or a wrong TerminalID / ReceiptSeq, is no acceptance);
  * 1, 4, 11, 20, 21 and unknown codes, no answer: retried; 5 (signature / certificate): retried and remembered on
@@ -90,6 +91,13 @@ class OfdMarketplaceGateway implements FiscalGateway
 
         // A number the OFD may already hold on another VFM (a rotation, a changed environment) is finished there
         $held = $this->unansweredRow($receipt);
+
+        // Review S3: the payment provider reported a receipt of its own for this sale. While the OFD cannot hold a
+        // number of ours (none taken, or none that was ever left unanswered) ours is not sent: it fails with the
+        // reason and waits for the RIZQIM team's decision. A number the OFD may hold is finished as always
+        if ($held === null && OfdMarketplaceOrders::providerReceiptHoldsReceipt($receipt)) {
+            throw FiscalGatewayException::rejected(OfdMarketplaceOrders::HOLD_TEXT);
+        }
         if ($held !== null && $held->terminal_id !== $terminal?->terminal_id) {
             $own = OfdTerminal::where('terminal_id', $held->terminal_id)->first();
             if ($own === null || !$own->isValidAt()) {
@@ -111,7 +119,7 @@ class OfdMarketplaceGateway implements FiscalGateway
 
         $row = $this->row($receipt, $document, $store, $terminal);
 
-        return $this->send($row, $receipt, $document, $store, $terminal, retimed: false, mayBeRegistered: (bool) $row->uncertain);
+        return $this->send($row, $receipt, $document, $store, $terminal, retimed: false, mayBeRegistered: $row->mayHoldNumber());
     }
 
     public function status(FiscalReceipt $receipt, Store $store): ?FiscalProviderResponse
@@ -130,13 +138,17 @@ class OfdMarketplaceGateway implements FiscalGateway
             ->first();
     }
 
-    /** The receipt's open row whose last send got no answer: the OFD may hold its number */
+    /**
+     * The receipt's row the OFD may hold the number of: an open row whose last send got no answer, or a row refused
+     * after such a send (may_be_registered).
+     */
     private function unansweredRow(FiscalReceipt $receipt): ?OfdMarketplaceReceipt
     {
         return OfdMarketplaceReceipt::where('store_id', $receipt->store_id)
             ->where('fiscal_receipt_uuid', $receipt->uuid)
-            ->where('status', OfdMarketplaceReceipt::ALLOCATED)
-            ->where('uncertain', true)
+            ->where(fn ($query) => $query
+                ->where(fn ($open) => $open->where('status', OfdMarketplaceReceipt::ALLOCATED)->where('uncertain', true))
+                ->orWhere(fn ($refused) => $refused->whereIn('status', [OfdMarketplaceReceipt::ALLOCATED, OfdMarketplaceReceipt::REJECTED])->where('may_be_registered', true)))
             ->orderByDesc('id')
             ->first();
     }
@@ -157,7 +169,7 @@ class OfdMarketplaceGateway implements FiscalGateway
         foreach ($open as $candidate) {
             if ($row === null && $candidate->terminal_id === $terminal->terminal_id) {
                 $row = $candidate;
-            } elseif ($candidate->terminal_id !== $terminal->terminal_id && !($candidate->status === OfdMarketplaceReceipt::ALLOCATED && $candidate->uncertain)) {
+            } elseif ($candidate->terminal_id !== $terminal->terminal_id && !$candidate->mayHoldNumber()) {
                 $candidate->forceFill(['status' => OfdMarketplaceReceipt::REPLACED])->save();
             }
         }
@@ -177,10 +189,11 @@ class OfdMarketplaceGateway implements FiscalGateway
             }
         }
 
-        // A row whose last send got no answer is sent byte for byte again (the OFD may hold it, and only the same
-        // document can bring its answer back), however old it is: the OFD's code 100 re-times it. Any other row is
-        // mapped afresh (a fixed setting or a fixed mapper applies), with a new time when its own grew too old
-        if (!$row->uncertain) {
+        // A row the OFD may hold (its last send got no answer, or one did and a refusal followed: may_be_registered) is
+        // sent byte for byte again (only the same document can bring its answer back, and other bytes under a number
+        // the OFD holds would be another receipt), however old it is: the OFD's code 100 re-times it. Any other row
+        // is mapped afresh (a fixed setting or a fixed mapper applies), with a new time when its own grew too old
+        if (!$row->mayHoldNumber()) {
             $time = CarbonImmutable::instance($row->receipt_time);
             $time = $this->isStale($time) ? CarbonImmutable::now() : $time;
             $row->forceFill($this->columns($this->mapper->map($receipt, $document, (int) $row->receipt_seq, $time, $phone), $time));
@@ -210,8 +223,18 @@ class OfdMarketplaceGateway implements FiscalGateway
             throw FiscalGatewayException::unavailable('OFD marketpleys: ' . $problem);
         }
 
-        // Before the request leaves, in one write: a worker killed from here on leaves "the OFD may hold this number"
-        $row->forceFill(['sends' => (int) $row->sends + 1, 'uncertain' => true])->save();
+        // Step D review S1: asked again here, right before anything leaves. An attempt that stalled after the check in
+        // registerRow() (past its lease, swept to `failed`, the sale built again meanwhile) must not send the old receipt
+        $later = OfdSaleRebuild::supersededBy($receipt);
+        if ($later !== null) {
+            // The number goes back to "refused for good" (it was opened for this send); a doubt it carries stays on it
+            $row->forceFill(['status' => OfdMarketplaceReceipt::REJECTED])->save();
+            throw FiscalGatewayException::rejected("Bu chek o'rniga qayta tuzilgan chek bor ({$later->uuid}): eski chek qayta yuborilmaydi.");
+        }
+
+        // Before the request leaves, in one write: a worker killed from here on leaves "the OFD may hold this number".
+        // The doubt of an earlier send is written with it and stays on the row until an acceptance (may_be_registered)
+        $row->forceFill(['status' => OfdMarketplaceReceipt::ALLOCATED, 'sends' => (int) $row->sends + 1, 'uncertain' => true, 'may_be_registered' => $mayBeRegistered || $row->may_be_registered])->save();
 
         try {
             $answer = $this->client->sendReceipt($der, $terminal->environment);
@@ -230,8 +253,8 @@ class OfdMarketplaceGateway implements FiscalGateway
                 default => null,
             };
             if ($problem !== null) {
-                // Not an answer this receipt can be closed with: the number stays "may be registered"
-                $row->forceFill(['uncertain' => true, 'response' => $answer->raw])->save();
+                // Not an answer this receipt can be closed with: the number stays "may be registered", for good
+                $row->forceFill(['uncertain' => true, 'may_be_registered' => true, 'response' => $answer->raw])->save();
                 Log::error('OFD marketplace: an "accepted" answer that cannot be this receipt\'s', [
                     'store_id' => $row->store_id, 'receipt' => $receipt->uuid, 'sent' => [$row->terminal_id, (int) $row->receipt_seq],
                     'answered' => [$answer->terminalId, $answer->receiptSeq], 'fiscal_sign' => $answer->fiscalSign !== null,
@@ -239,7 +262,7 @@ class OfdMarketplaceGateway implements FiscalGateway
                 throw FiscalGatewayException::unavailable($problem);
             }
 
-            $row->forceFill(['status' => OfdMarketplaceReceipt::ACCEPTED, 'uncertain' => false, 'response' => $answer->raw])->save();
+            $row->forceFill(['status' => OfdMarketplaceReceipt::ACCEPTED, 'uncertain' => false, 'may_be_registered' => false, 'response' => $answer->raw])->save();
             $this->terminals->clearSignatureRejected($terminal);
 
             return $this->response($row);
@@ -247,8 +270,9 @@ class OfdMarketplaceGateway implements FiscalGateway
 
         if ($answer->code === OfdErrorCode::TIME_TOO_OLD->value && !$retimed) {
             $time = CarbonImmutable::now();
-            // New bytes that were never sent: nothing uncertain about them yet
-            $row->forceFill(['uncertain' => false, 'response' => $answer->raw]
+            // New bytes that were never sent: nothing uncertain about them yet (what an earlier send left stays in
+            // may_be_registered, whatever happens to this attempt from here on)
+            $row->forceFill(['uncertain' => false, 'may_be_registered' => $mayBeRegistered || $row->may_be_registered, 'response' => $answer->raw]
                 + $this->columns($this->mapper->map($receipt, $document, (int) $row->receipt_seq, $time, $this->buyers->phoneFor($receipt, $store)), $time))->save();
 
             return $this->send($row, $receipt, $document, $store, $terminal, retimed: true, mayBeRegistered: $mayBeRegistered);
@@ -268,8 +292,10 @@ class OfdMarketplaceGateway implements FiscalGateway
             throw FiscalGatewayException::unavailable('OFD: ' . $answer->describe());
         }
 
-        // Refused for good: the row no longer waits for an answer (the doubt of an earlier send goes into the text)
-        $row->forceFill(['status' => OfdMarketplaceReceipt::REJECTED, 'uncertain' => false, 'response' => $answer->raw])->save();
+        // Refused for good: the row no longer waits for an answer. The doubt of an earlier send stays on the row
+        // (may_be_registered): the refusal of this send says nothing about what the OFD did with that one
+        $mayBeRegistered = $mayBeRegistered || $row->may_be_registered;
+        $row->forceFill(['status' => OfdMarketplaceReceipt::REJECTED, 'uncertain' => false, 'may_be_registered' => $mayBeRegistered, 'response' => $answer->raw])->save();
         if (OfdErrorCode::tryFrom($answer->code)?->isContainerFault()) {
             Log::critical('OFD marketplace: the signed container was refused (a code or configuration fault)', ['terminal_id' => $terminal->terminal_id, 'code' => $answer->code, 'message' => $answer->message]);
         }

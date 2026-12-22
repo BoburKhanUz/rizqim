@@ -18,8 +18,8 @@ use Throwable;
 /**
  * Wave F (design 5.2): what queues RIZQIM's own receipts for an order whose route is `ofd_marketplace`. Hooks only:
  * each one filters, then queues a job after the commit, inside its own try/catch — a hook can never fail or delay a
- * payment, a cancellation or a refund (a push that fails, Redis down, is logged; the provider's replay of the payment,
- * the next refund event and the admin panel bring the receipt back).
+ * payment, a cancellation or a refund (a push that fails, Redis down, is logged; the hourly reconciliation
+ * `ofd:reconcile` queues a missing sale receipt again, the next refund event and the admin panel bring the rest back).
  *
  *  - PaymentPaid (Click, Payme, Paylov; replays too) → IssueOfdMarketplaceReceipt for the payment;
  *  - a payment becoming `refunded` (a provider's cancel, the order's refund, a refund request spread over it) and a
@@ -112,7 +112,7 @@ class OfdMarketplaceOrdersServiceProvider extends ServiceProvider
         try {
             $step();
         } catch (Throwable $e) {
-            // Money first: the receipt is brought back by a replay, the next event or the team; never thrown onward
+            // Money first: the receipt is brought back by ofd:reconcile, the next event or the team; never thrown onward
             Log::error("OFD marketplace {$what} could not be queued: " . mb_substr($e->getMessage(), 0, 300), $context);
         }
     }

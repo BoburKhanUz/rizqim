@@ -39,7 +39,13 @@ Yoqilgan do'konlarda platforma hisobiga tushgan Payme/Click/Paylov to'lovi cheki
 yuboradi ([OPERATIONS.md](OPERATIONS.md) 43-bo'lim). Do'konning **o'z merchant hisobiga** tushgan to'lovlarda provayder
 cheki avvalgidek qoladi. Yoqishdan oldin Payme, Click va Paylov'dan **yozma tasdiq** oling: RIZQIM chek satrlarini
 (`items`) yubormaganda ular platforma hisobida o'zining chekini ro'yxatdan o'tkazmaydi (ochiq savol; aks holda bitta
-buyurtmaga ikki chek).
+buyurtmaga ikki chek). **Pilotdan oldin Click va Payme bilan tasdiqlang.** Himoya: Payme OFD yo'lidagi to'lovga baribir
+chek xabar qilsa (`SetFiscalData`), `provider_receipt` (kritik) ogohlantirishi chiqadi va RIZQIM cheki hali yuborilmagan
+bo'lsa ushlab turiladi (OPERATIONS 43-bo'lim, `ofd:provider-receipt:resolve`). Click va Paylov bunday xabar yubormaydi:
+ularda faqat yozma tasdiq va kabinetdagi tekshiruv himoya qiladi.
+
+Bekor qilingan Click/Payme buyurtmasida pul qo'lda qaytariladi; shundan so'ng jamoa boshqaruv markazida **«Qaytarish
+chekini chiqarish»**ni bosadi (OPERATIONS 43.4), aks holda OFD'da sotuv cheki qaytarishsiz qoladi.
 
 ### Ovqatxona o'z hisobini ulasa nima berishi kerak
 

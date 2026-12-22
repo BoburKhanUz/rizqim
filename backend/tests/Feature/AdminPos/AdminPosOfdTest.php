@@ -16,6 +16,7 @@ use App\Models\OfdTerminal;
 use App\Models\Order;
 use App\Models\Store;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\AdminFixtures;
 use Tests\Feature\Fiscal\Ofd\OfdFlowFixtures;
@@ -63,6 +64,26 @@ class AdminPosOfdTest extends TestCase
         $this->assertStringNotContainsString(substr($this->buyerPhone(), -9), $body);
         $this->assertStringNotContainsString('certificate_pem', $body);
         $this->assertStringNotContainsString('BEGIN CERTIFICATE', $body);
+        // Step D review S2: where the keys are mounted is the server's business
+        $this->assertStringNotContainsString($this->ofdKeyDir, $body);
+        $this->assertStringNotContainsString(str_replace('/', '\\/', $this->ofdKeyDir), $body);
+    }
+
+    private function replay(\App\Models\Payment $payment): void
+    {
+        // What a redelivered PaymentPaid, a retried queue job or ofd:reconcile do
+        app(\App\Domain\Fiscal\Ofd\IssueOfdMarketplaceReceipt::class, ['paymentId' => (int) $payment->id])->handle(app(\App\Domain\Fiscal\Ofd\OfdMarketplaceOrders::class));
+        event(new \App\Events\PaymentPaid($payment->fresh()));
+    }
+
+    private function approveRefund(Order $order, string $amount): void
+    {
+        static $sequence = 0;
+        $sequence++;
+        \Illuminate\Support\Facades\DB::table('orders')->where('id', $order->id)->update(['status' => \App\Enums\OrderStatus::CANCELED->value]);
+        $service = app(\App\Services\Admin\Orders\RefundRequestService::class);
+        $request = $service->request($order->fresh(), $this->platformMember("RAsker{$sequence}"), $amount, 'Qisman qaytarish');
+        $service->approve($request, $this->platformMember("RApprover{$sequence}"), null);
     }
 
     private function paidOrder(string $clickTransId = '1946296773'): Order
@@ -100,6 +121,7 @@ class AdminPosOfdTest extends TestCase
             ["/pos/ofd/stores/{$this->store->id}/check", []],
             ["/pos/ofd/receipts/{$receipt->uuid}/retry", ['reason' => 'Sinov']],
             ["/pos/ofd/sales/{$payment->id}/rebuild", ['reason' => 'Sinov']],
+            ["/pos/ofd/sales/{$payment->id}/manual-refund", ['reason' => 'Sinov']],
         ];
         // Operators read only
         $operatorConfirmed = $this->confirmedSession($this->makeMember(PlatformRole::OPERATOR));
@@ -140,7 +162,7 @@ class AdminPosOfdTest extends TestCase
         $this->assertSame([[$first->terminal_id, 'active', true, true, 1], [$issued['terminal_id'], 'standby', false, true, 0]],
             array_map(fn (array $row) => [$row['terminal_id'], $row['status'], $row['current'], $row['valid'], $row['last_receipt_seq']], $data['terminals']));
         $this->assertGreaterThan(300, $data['terminals'][0]['days_left']);
-        $this->assertSame(['pending' => 0, 'failed' => 0, 'uncertain' => 0, 'blocked' => 0], array_diff_key($data['receipts'], ['last_accepted_at' => 1]));
+        $this->assertSame(['pending' => 0, 'failed' => 0, 'uncertain' => 0, 'blocked' => 0, 'manual_refunds' => 0], array_diff_key($data['receipts'], ['last_accepted_at' => 1]));
         $this->assertNotNull($data['receipts']['last_accepted_at']);
         $this->assertSame(['enabled' => 1, 'komitent_missing' => 0], $data['stores']);
         $this->assertNull($data['daily_report']);
@@ -266,7 +288,7 @@ class AdminPosOfdTest extends TestCase
         $this->assertNotNull($row['accepted_at']);
         $this->assertNotNull($row['last_sent_at']);
         $this->assertEqualsCanonicalizing(
-            ['id', 'receipt_uuid', 'store', 'order', 'terminal_id', 'receipt_seq', 'kind', 'is_refund', 'amount', 'vat', 'status', 'uncertain', 'sends', 'receipt_status', 'error', 'ofd_code', 'ofd_message',
+            ['id', 'receipt_uuid', 'store', 'order', 'terminal_id', 'receipt_seq', 'kind', 'is_refund', 'amount', 'vat', 'status', 'uncertain', 'may_be_registered', 'sends', 'receipt_status', 'error', 'ofd_code', 'ofd_message',
                 'receipt_time', 'created_at', 'last_sent_at', 'accepted_at', 'fiscal_sign', 'qr_url', 'non_fiscal', 'retryable', 'superseded', 'payment_id', 'rebuildable', 'rebuild_refusal'],
             array_keys($row),
         );
@@ -420,7 +442,9 @@ class AdminPosOfdTest extends TestCase
         $this->adminJson('POST', "/pos/ofd/sales/{$payment->id}/rebuild", $token, ['reason' => 'Sinov'])->assertStatus(422)
             ->assertJsonPath('code', 'still_blocked')->assertJsonPath('data.problems.0.code', 'package_code_missing');
         $this->assertCount(0, $this->receiptsOf($order));
-        $this->assertSame(0, AuditLog::where('action', 'admin.pos.ofd_sale_rebuilt')->count());
+        // Review N8: the refused attempt is on record with its code
+        $refused = AuditLog::where('action', 'admin.pos.ofd_sale_rebuilt')->sole();
+        $this->assertSame(['still_blocked', 422, $payment->id, 'Sinov', $this->store->id], [$refused->payload_json['refused'], $refused->payload_json['status'], $refused->payload_json['payment_id'], $refused->payload_json['reason'], $refused->store_id]);
 
         $this->product->forceFill(['package_code' => '1503985'])->save();
         $this->adminJson('POST', "/pos/ofd/sales/{$payment->id}/rebuild", $token, ['reason' => "Qadoq kodi to'ldirildi"])->assertOk()
@@ -436,8 +460,11 @@ class AdminPosOfdTest extends TestCase
 
     public function test_rebuild_is_refused_while_the_ofd_holds_or_may_hold_a_number_of_the_sale(): void
     {
-        $token = $this->admin();
-        $rebuild = fn (int $paymentId) => $this->adminJson('POST', "/pos/ofd/sales/{$paymentId}/rebuild", $token, ['reason' => 'Qayta tuzish']);
+        $member = $this->makeMember(PlatformRole::SUPERADMIN);
+        $token = $this->confirmedSession($member);
+        $rebuild = function (int $paymentId) use (&$token) {
+            return $this->adminJson('POST', "/pos/ofd/sales/{$paymentId}/rebuild", $token, ['reason' => 'Qayta tuzish']);
+        };
 
         // Accepted: never a second receipt
         $order = $this->paidOrder('1946296773');
@@ -447,28 +474,48 @@ class AdminPosOfdTest extends TestCase
         FiscalReceipt::where('uuid', $this->receiptsOf($order)->sole()->uuid)->update(['status' => 'failed']);
         $rebuild($accepted->id)->assertStatus(422)->assertJsonPath('code', 'already_issued');
 
-        // Uncertain: a send without an answer, then given up on
+        // Uncertain: a send without an answer. While the retries run it is in progress
         $this->emulator->loseNextAnswer();
         $second = $this->ofdOrder('click');
         $this->completeClick($second, '1946296774')->assertJsonPath('error', 0);
         $uncertain = $this->clickPayment('1946296774');
         $pending = $this->receiptsOf($second)->sole();
+        $this->assertSame(FiscalReceiptStatus::PENDING, $pending->status);
         $rebuild($uncertain->id)->assertStatus(422)->assertJsonPath('code', 'in_progress');
-        FiscalReceipt::where('uuid', $pending->uuid)->update(['status' => 'failed', 'error' => "Chek OFD'da ro'yxatdan o'tgan bo'lishi mumkin"]);
+        // The retries run out without an answer (the fiscal core gives up after its last attempt): failed, the number
+        // still unanswered
+        config(['fiscal.retry.max_attempts' => 2]);
+        $this->emulator->loseNextAnswer();
+        $this->sweepAfter(30);
+        $token = $this->confirmedSession($member);
+        $this->assertSame(FiscalReceiptStatus::FAILED, $pending->fresh()->status);
+        $this->assertTrue(OfdMarketplaceReceipt::where('fiscal_receipt_uuid', $pending->uuid)->sole()->uncertain);
         $refusal = $rebuild($uncertain->id)->assertStatus(422)->assertJsonPath('code', 'may_be_registered');
         $this->assertStringContainsString('chek raqami 2', $refusal->json('message'));
         $row = collect($this->adminJson('GET', '/pos/ofd/receipts?uncertain=1', $token)->assertOk()->json('data.data'))->sole();
         $this->assertSame([false, true, $uncertain->id], [$row['rebuildable'], $row['retryable'], $row['payment_id']]);
         $this->assertStringContainsString("ro'yxatdan o'tgan bo'lishi mumkin", $row['rebuild_refusal']);
 
-        // A number the OFD has not refused for good (it only said "later"): the retry is the way, not a new receipt
-        OfdMarketplaceReceipt::where('fiscal_receipt_uuid', $pending->uuid)->update(['uncertain' => false]);
-        $rebuild($uncertain->id)->assertStatus(422)->assertJsonPath('code', 'number_open');
+        // A number the OFD has not refused for good (it only said "later" until the retries ran out): the retry is the
+        // way, not a new receipt
+        config(['fiscal.retry.max_attempts' => 1]);
+        $this->emulator->fail(11);
+        $third = $this->ofdOrder('click');
+        $this->completeClick($third, '1946296776')->assertJsonPath('error', 0);
+        $later = $this->clickPayment('1946296776');
+        $open = OfdMarketplaceReceipt::where('fiscal_receipt_uuid', $this->receiptsOf($third)->sole()->uuid)->sole();
+        $this->assertSame([FiscalReceiptStatus::FAILED, 'allocated', false, false], [$this->receiptsOf($third)->sole()->status, $open->status, $open->uncertain, $open->may_be_registered]);
+        $rebuild($later->id)->assertStatus(422)->assertJsonPath('code', 'number_open');
+        config(['fiscal.retry.max_attempts' => 12]);
 
         // Nothing was written or sent by any refusal
-        $this->assertCount(2, FiscalReceipt::where('driver', OfdMarketplace::DRIVER)->get());
-        $this->assertCount(2, $this->journal());
-        $this->assertSame(0, AuditLog::where('action', 'admin.pos.ofd_sale_rebuilt')->count());
+        $this->assertCount(3, FiscalReceipt::where('driver', OfdMarketplace::DRIVER)->get());
+        $this->assertCount(3, $this->journal());
+        $this->assertSame(3, (int) $this->terminal->fresh()->last_receipt_seq);
+        // Review N8: every refused attempt is on record with its code, none as a rebuild that happened
+        $this->assertSame(['already_issued', 'already_issued', 'in_progress', 'may_be_registered', 'number_open'],
+            AuditLog::where('action', 'admin.pos.ofd_sale_rebuilt')->orderBy('id')->get()->map(fn (AuditLog $log) => $log->payload_json['refused'] ?? 'done')->all());
+        $this->assertSame([422], AuditLog::where('action', 'admin.pos.ofd_sale_rebuilt')->get()->map(fn (AuditLog $log) => $log->payload_json['status'] ?? 200)->unique()->values()->all());
 
         // Not an OFD order, not paid
         $this->store->forceFill(['fiscal_settings' => ['enabled' => true, 'driver' => 'sandbox']])->save();
@@ -478,6 +525,371 @@ class AdminPosOfdTest extends TestCase
         $rebuild($this->clickPayment('1946296775')->id)->assertStatus(422)->assertJsonPath('code', 'not_ofd_order');
         \App\Models\Payment::whereKey($accepted->id)->update(['status' => 'refunded']);
         $rebuild($accepted->id)->assertStatus(422)->assertJsonPath('code', 'not_paid');
+    }
+
+    /**
+     * Step D review B1 (reproduced there): the answer to the first send is lost (the OFD holds number 1), the team's
+     * retry is then refused for good. The number stays "may be registered": no rebuild, whoever asks and however the
+     * row looks otherwise, so the OFD never holds two receipts of one payment.
+     */
+    public function test_a_number_refused_after_a_lost_answer_is_never_rebuilt(): void
+    {
+        $this->emulator->loseNextAnswer();
+        $order = $this->paidOrder();
+        $payment = $this->clickPayment();
+        $receipt = $this->receiptsOf($order)->sole();
+        $this->assertSame(FiscalReceiptStatus::PENDING, $receipt->status);
+        $this->assertNotNull($this->emulator->accepted($this->terminal->terminal_id, 1));
+        $member = $this->makeMember(PlatformRole::SUPERADMIN);
+        $token = $this->confirmedSession($member);
+
+        $this->emulator->fail(10);
+        $retried = $this->adminJson('POST', "/pos/ofd/receipts/{$receipt->uuid}/retry", $token, ['reason' => 'Javob kelmagan'])->assertOk()
+            ->assertJsonPath('data.status', 'failed')->assertJsonPath('data.rows.0.status', 'rejected')
+            ->assertJsonPath('data.rows.0.uncertain', false)->assertJsonPath('data.rows.0.may_be_registered', true)
+            ->assertJsonPath('data.rows.0.rebuildable', false);
+        $this->assertStringContainsString("ro'yxatdan o'tgan bo'lishi mumkin", (string) $retried->json('data.error'));
+        $this->assertStringContainsString("ro'yxatdan o'tgan bo'lishi mumkin", (string) $retried->json('data.rows.0.rebuild_refusal'));
+
+        $refusal = $this->adminJson('POST', "/pos/ofd/sales/{$payment->id}/rebuild", $token, ['reason' => 'Qayta tuzish'])->assertStatus(422)->assertJsonPath('code', 'may_be_registered');
+        $this->assertStringContainsString('chek raqami 1', $refusal->json('message'));
+        app(\App\Domain\Fiscal\Ofd\IssueOfdMarketplaceReceipt::class, ['paymentId' => (int) $payment->id])->handle(app(\App\Domain\Fiscal\Ofd\OfdMarketplaceOrders::class));
+
+        // One receipt, one number, one document at the OFD
+        $this->assertSame($receipt->uuid, $this->receiptsOf($order)->sole()->uuid);
+        $this->assertCount(1, $this->journal());
+        $this->assertSame(1, $this->registeredAtOfd());
+        $this->assertSame(1, (int) $this->terminal->fresh()->last_receipt_seq);
+        $sale = $this->adminJson('GET', '/pos/ofd/sales', $token)->assertOk()->json('data.data.0');
+        $this->assertSame([$payment->id, false], [$sale['payment_id'], $sale['rebuildable']]);
+
+        // The journal names such rows and finds them
+        $ids = fn (string $query) => array_column($this->adminJson('GET', '/pos/ofd/receipts' . $query, $token)->assertOk()->json('data.data'), 'receipt_uuid');
+        $this->assertSame([$receipt->uuid], $ids('?may_be_registered=1'));
+        $this->assertSame([], $ids('?may_be_registered=0'));
+        $this->assertSame(1, $this->adminJson('GET', '/pos/ofd/overview', $token)->assertOk()->json('data.receipts.uncertain'));
+
+        // The way out is the same number: the stored document again, accepted, and the doubt is over
+        $stored = OfdMarketplaceReceipt::where('fiscal_receipt_uuid', $receipt->uuid)->sole()->request_json;
+        $this->travel(3)->hours();
+        $this->adminJson('POST', "/pos/ofd/receipts/{$receipt->uuid}/retry", $this->confirmedSession($member), ['reason' => 'OFD tuzaldi'])->assertOk()
+            ->assertJsonPath('data.status', 'issued')->assertJsonPath('data.rows.0.may_be_registered', false)->assertJsonPath('data.rows.0.receipt_seq', 1);
+        $this->assertSame($stored, OfdMarketplaceReceipt::where('fiscal_receipt_uuid', $receipt->uuid)->sole()->request_json);
+        $this->assertSame(1, $this->registeredAtOfd());
+        $this->assertSame('recorded', $payment->fresh()->payload['fiscal']['status']);
+    }
+
+    public function test_after_a_rebuild_refunds_and_replays_follow_the_new_receipt_only(): void
+    {
+        $this->emulator->rejectMxik('10202001001000001');
+        $order = $this->paidOrder();
+        $payment = $this->clickPayment();
+        $old = $this->receiptsOf($order)->sole();
+        $token = $this->admin();
+        $this->product->forceFill(['mxik_code' => self::FIXED_MXIK])->save();
+        $this->adminJson('POST', "/pos/ofd/sales/{$payment->id}/rebuild", $token, ['reason' => 'MXIK tuzatildi'])->assertOk()->assertJsonPath('data.status', 'issued');
+        $new = $this->receiptsOf($order, 'sale')->last();
+        $this->assertSame(["ofd:{$payment->id}:sale:r1", FiscalReceiptStatus::ISSUED], [$new->idempotency_key, $new->status]);
+
+        // The payment's events and jobs come again: the rebuilt receipt stands, nothing is written or sent
+        $this->replay($payment);
+        $this->assertCount(2, $this->receiptsOf($order));
+        $this->assertCount(2, $this->journal());
+        $this->assertSame([2, 1], [(int) $this->terminal->fresh()->last_receipt_seq, $this->emulator->accepted($this->terminal->terminal_id, 1) === null ? 1 : 0]);
+        $this->assertSame(['recorded', $new->uuid], [$payment->fresh()->payload['fiscal']['status'], $payment->fresh()->payload['fiscal']['receipt_uuid']]);
+
+        // A refund is against the receipt the OFD holds, never against the one built over
+        $this->approveRefund($order, '30000');
+        $refund = $this->receiptsOf($order, 'refund')->sole();
+        $this->assertSame([$new->id, "ofd:{$new->uuid}:refund:3000000", FiscalReceiptStatus::ISSUED, '30000.00'], [$refund->original_receipt_id, $refund->idempotency_key, $refund->status, $refund->total]);
+        $this->assertSame(0, FiscalReceipt::where('original_receipt_id', $old->id)->count());
+        $info = $this->registered(3);
+        $this->assertSame([1, '2', $new->fiscal_sign], [$info['IsRefund'], (string) $info['RefundInfo']['ReceiptSeq'], $info['RefundInfo']['FiscalSign']]);
+        \App\Domain\Fiscal\Ofd\IssueOfdMarketplaceRefund::dispatchSync((int) $order->id);
+        $this->assertCount(3, $this->receiptsOf($order));
+    }
+
+    public function test_a_rebuilt_receipt_that_failed_too_is_followed_by_a_second_rebuild_and_the_old_ones_are_never_sent(): void
+    {
+        $this->emulator->rejectMxik('10202001001000001');
+        $order = $this->paidOrder();
+        $payment = $this->clickPayment();
+        $first = $this->receiptsOf($order)->sole();
+        $member = $this->makeMember(PlatformRole::SUPERADMIN);
+        $token = $this->confirmedSession($member);
+
+        // Built again before the code was fixed: refused again
+        $this->adminJson('POST', "/pos/ofd/sales/{$payment->id}/rebuild", $token, ['reason' => 'Shoshildik'])->assertOk()
+            ->assertJsonPath('data.status', 'failed')->assertJsonPath('data.rebuilt', 1)->assertJsonPath('data.rows.0.status', 'rejected');
+        $second = $this->receiptsOf($order)->last();
+        $this->assertSame(["ofd:{$payment->id}:sale:r1", FiscalReceiptStatus::FAILED], [$second->idempotency_key, $second->status]);
+
+        // A replay while :r1 is failed writes nothing and sends nothing
+        $sends = (int) OfdMarketplaceReceipt::sum('sends');
+        $this->replay($payment);
+        $this->assertCount(2, $this->receiptsOf($order));
+        $this->assertSame([2, $sends], [$this->journal()->count(), (int) OfdMarketplaceReceipt::sum('sends')]);
+        $this->assertSame(['failed', $second->uuid], [$payment->fresh()->payload['fiscal']['status'], $payment->fresh()->payload['fiscal']['receipt_uuid']]);
+
+        // The receipt built over is not sent by any "Qayta yuborish": the OFD screen's, the fiscal journal's, the owner's
+        $this->adminJson('POST', "/pos/ofd/receipts/{$first->uuid}/retry", $token, ['reason' => 'Eski'])->assertStatus(422)->assertJsonPath('code', 'superseded');
+        $this->assertSame('superseded', AuditLog::where('action', 'admin.pos.ofd_receipt_retried')->sole()->payload_json['refused']);
+        $generic = $this->adminJson('POST', "/pos/fiscal-receipts/{$first->uuid}/retry", $token, ['reason' => 'Eski'])->assertOk()->assertJsonPath('data.status', 'failed');
+        $this->assertStringContainsString('qayta tuzilgan', (string) $generic->json('message'));
+        $owner = $this->as($this->owner, 'POST', "/api/v1/owner/fiscal/receipts/{$first->uuid}/retry")->assertOk()->assertJsonPath('data.status', 'failed');
+        $this->assertStringContainsString('qayta tuzilgan', (string) $owner->json('message'));
+        $this->assertSame([2, $sends, 0], [$this->journal()->count(), (int) OfdMarketplaceReceipt::sum('sends'), $this->registeredAtOfd()]);
+        $this->assertSame($second->uuid, $payment->fresh()->payload['fiscal']['receipt_uuid'], 'the old receipt no longer speaks for the payment');
+
+        // Fixed: the second rebuild follows the first
+        $this->product->forceFill(['mxik_code' => self::FIXED_MXIK])->save();
+        $this->adminJson('POST', "/pos/ofd/sales/{$payment->id}/rebuild", $token, ['reason' => 'MXIK tuzatildi'])->assertOk()
+            ->assertJsonPath('data.status', 'issued')->assertJsonPath('data.rebuilt', 2)->assertJsonPath('data.rows.0.receipt_seq', 3);
+        $this->assertSame(["ofd:{$payment->id}:sale", "ofd:{$payment->id}:sale:r1", "ofd:{$payment->id}:sale:r2"], $this->receiptsOf($order)->pluck('idempotency_key')->all());
+        $this->assertSame([null, null, true], [$this->emulator->accepted($this->terminal->terminal_id, 1), $this->emulator->accepted($this->terminal->terminal_id, 2), $this->emulator->accepted($this->terminal->terminal_id, 3) !== null]);
+        // Now :r1 is built over as well
+        $this->adminJson('POST', "/pos/ofd/receipts/{$second->uuid}/retry", $token, ['reason' => 'Eski'])->assertStatus(422)->assertJsonPath('code', 'superseded');
+        $this->adminJson('POST', "/pos/ofd/sales/{$payment->id}/rebuild", $token, ['reason' => 'Yana'])->assertStatus(422)->assertJsonPath('code', 'already_issued');
+        $this->assertSame(3, (int) $this->terminal->fresh()->last_receipt_seq);
+    }
+
+    public function test_rebuild_after_a_number_replaced_on_a_new_vfm_and_of_a_receipt_that_never_got_a_number(): void
+    {
+        $member = $this->makeMember(PlatformRole::SUPERADMIN);
+        $token = $this->confirmedSession($member);
+        config(['fiscal.retry.max_attempts' => 1]);
+
+        // (a) The receipt never got a number: no VFM was active when it was sent, and the retries ran out
+        $order = $this->ofdOrder('click');
+        OfdTerminal::whereKey($this->terminal->id)->update(['status' => OfdTerminal::RETIRED]);
+        $this->completeClick($order, '1946296773')->assertJsonPath('error', 0);
+        $payment = $this->clickPayment('1946296773');
+        $numberless = $this->receiptsOf($order)->sole();
+        $this->assertSame([FiscalReceiptStatus::FAILED, 0], [$numberless->status, $this->journal()->count()]);
+        OfdTerminal::whereKey($this->terminal->id)->update(['status' => OfdTerminal::ACTIVE]);
+        $sale = $this->adminJson('GET', '/pos/ofd/sales', $token)->assertOk()->json('data.data.0');
+        $this->assertSame([$payment->id, 'failed', true], [$sale['payment_id'], $sale['status'], $sale['rebuildable']]);
+        $this->adminJson('POST', "/pos/ofd/sales/{$payment->id}/rebuild", $token, ['reason' => 'VFM yoqildi'])->assertOk()
+            ->assertJsonPath('data.status', 'issued')->assertJsonPath('data.rebuilt', 1)->assertJsonPath('data.rows.0.receipt_seq', 1);
+        $this->assertSame(1, $this->registeredAtOfd());
+
+        // (b) A number the OFD only postponed (code 11) on a VFM that was then replaced: the next send takes a number
+        // of the new VFM and the old row is `replaced`; refused there for good, the sale may be built again
+        $this->emulator->fail(11);
+        $second = $this->ofdOrder('click');
+        $this->completeClick($second, '1946296774')->assertJsonPath('error', 0);
+        $later = $this->clickPayment('1946296774');
+        $receipt = $this->receiptsOf($second)->sole();
+        $this->assertSame([FiscalReceiptStatus::FAILED, 'allocated', false], [$receipt->status, $this->journal()->last()->status, $this->journal()->last()->uncertain]);
+        $newVfm = $this->installTerminal();
+        $this->assertSame([OfdTerminal::RETIRED, OfdTerminal::ACTIVE], [$this->terminal->fresh()->status, $newVfm->fresh()->status]);
+        $this->emulator->fail(10);
+        $this->adminJson('POST', "/pos/ofd/receipts/{$receipt->uuid}/retry", $token, ['reason' => 'Yangi VFM'])->assertOk()->assertJsonPath('data.status', 'failed');
+        $rows = OfdMarketplaceReceipt::where('fiscal_receipt_uuid', $receipt->uuid)->orderBy('id')->get();
+        $this->assertSame([[$this->terminal->terminal_id, 'replaced'], [$newVfm->terminal_id, 'rejected']], $rows->map(fn (OfdMarketplaceReceipt $row) => [$row->terminal_id, $row->status])->all());
+        $this->assertFalse($rows->contains(fn (OfdMarketplaceReceipt $row) => $row->mayHoldNumber()));
+
+        $this->adminJson('POST', "/pos/ofd/sales/{$later->id}/rebuild", $token, ['reason' => 'Qayta tuzish'])->assertOk()
+            ->assertJsonPath('data.status', 'issued')->assertJsonPath('data.rebuilt', 1)->assertJsonPath('data.rows.0.terminal_id', $newVfm->terminal_id)->assertJsonPath('data.rows.0.receipt_seq', 2);
+        $this->assertNotNull($this->emulator->accepted($newVfm->terminal_id, 2));
+        $this->assertNull($this->emulator->accepted($newVfm->terminal_id, 1));
+        $this->assertNull($this->emulator->accepted($this->terminal->terminal_id, 2));
+    }
+
+    public function test_a_rebuild_that_meets_a_locked_receipt_is_answered_as_in_progress(): void
+    {
+        $this->emulator->rejectMxik('10202001001000001');
+        $this->paidOrder();
+        $payment = $this->clickPayment();
+        $token = $this->admin();
+        // Another rebuild or a retry holds the receipt's rows: PostgreSQL answers lock_not_available (55P03)
+        $locked = new \Illuminate\Database\QueryException('pgsql', 'select * from "fiscal_receipts" for update', [], new \PDOException('SQLSTATE[55P03]: Lock not available', 0));
+        (function () { $this->code = '55P03'; })->call($locked);
+        $this->mock(\App\Domain\Fiscal\Ofd\OfdSaleRebuild::class, function ($mock) use ($locked) {
+            $mock->shouldReceive('rebuild')->once()->andThrow($locked);
+            $mock->shouldReceive('refusal')->andReturn(null);
+        });
+
+        $response = $this->adminJson('POST', "/pos/ofd/sales/{$payment->id}/rebuild", $token, ['reason' => 'Qayta tuzish'])->assertStatus(422)->assertJsonPath('code', 'in_progress');
+        $this->assertStringNotContainsString('fiscal_receipts', (string) $response->getContent());
+        $this->assertSame('in_progress', AuditLog::where('action', 'admin.pos.ofd_sale_rebuilt')->sole()->payload_json['refused']);
+    }
+
+    public function test_a_receipt_built_over_while_its_send_was_under_way_is_not_sent(): void
+    {
+        $this->emulator->rejectMxik('10202001001000001');
+        $order = $this->paidOrder();
+        $payment = $this->clickPayment();
+        $old = $this->receiptsOf($order)->sole();
+        $this->emulator->rejectMxik('00000000000000000');
+
+        // The send of the old receipt is past the first check when the sale is built again (a stalled worker past its
+        // lease): the signer is the last step before the request, so the rebuild is made to land right there
+        $signer = new class extends \App\Domain\Fiscal\Ofd\OfdSigner {
+            public ?\Closure $before = null;
+
+            public function sign(string $json, OfdTerminal $terminal): string
+            {
+                $before = $this->before;
+                $this->before = null;
+                $before !== null && $before();
+
+                return parent::sign($json, $terminal);
+            }
+        };
+        $signer->before = function () use ($old, $payment) {
+            $later = $old->replicate(['id']);
+            \App\Domain\Fiscal\FiscalReceiptLock::outsideIssuerForTests(fn () => $later->forceFill(['uuid' => (string) \Illuminate\Support\Str::uuid(), 'idempotency_key' => "ofd:{$payment->id}:sale:r1", 'status' => FiscalReceiptStatus::PENDING])->save());
+        };
+        $this->app->instance(\App\Domain\Fiscal\Ofd\OfdSigner::class, $signer);
+        foreach ([\App\Domain\Fiscal\Gateways\FiscalGatewayManager::class, FiscalService::class, \App\Domain\Fiscal\FiscalIssuer::class, \App\Domain\Fiscal\Ofd\OfdMarketplaceGateway::class] as $resolved) {
+            $this->app->forgetInstance($resolved);
+        }
+
+        $sends = (int) OfdMarketplaceReceipt::sum('sends');
+        $posts = Http::recorded(fn ($request) => str_contains($request->url(), '/emp/v3/receipt'))->count();
+        $again = app(FiscalService::class)->retryNow($old->fresh());
+
+        $this->assertNull($signer->before, 'the old receipt reached the signer');
+        $this->assertSame(FiscalReceiptStatus::FAILED, $again->status, (string) $again->error);
+        $this->assertStringContainsString('qayta tuzilgan', (string) $again->error);
+        $this->assertSame($sends, (int) OfdMarketplaceReceipt::sum('sends'));
+        $this->assertSame($posts, Http::recorded(fn ($request) => str_contains($request->url(), '/emp/v3/receipt'))->count());
+        $this->assertSame(0, $this->registeredAtOfd());
+        $row = OfdMarketplaceReceipt::where('fiscal_receipt_uuid', $old->uuid)->sole();
+        $this->assertSame(['rejected', false, false], [$row->status, $row->uncertain, $row->may_be_registered]);
+    }
+
+    public function test_no_screen_shows_the_buyers_data_or_where_the_keys_are_kept(): void
+    {
+        \Illuminate\Support\Facades\Log::spy();
+        $this->paidOrder();
+        app(\App\Domain\Fiscal\Ofd\OfdDailyReportSender::class)->send($this->terminal, now()->setTimezone('Asia/Tashkent')->toDateString());
+        // The key file is gone: the screens and the alert name the file, never the directory
+        unlink("{$this->ofdKeyDir}/{$this->terminal->key_name}" . \App\Domain\Fiscal\Ofd\OfdSigner::KEY_EXTENSION);
+        $token = $this->admin();
+
+        $overview = $this->adminJson('GET', '/pos/ofd/overview', $token)->assertOk();
+        $problem = collect($overview->json('data.problems'))->firstWhere('code', 'key_mismatch');
+        $this->assertStringContainsString($this->terminal->key_name . '.key', $problem['text']);
+        $this->assertSame($this->terminal->key_name, $overview->json('data.terminals.0.key_name'));
+        $responses = [
+            $overview,
+            $this->adminJson('GET', '/pos/ofd/stores', $token)->assertOk(),
+            $this->adminJson('GET', "/pos/ofd/stores/{$this->store->id}", $token)->assertOk(),
+            $this->adminJson('POST', "/pos/ofd/stores/{$this->store->id}/check", $token)->assertOk(),
+            $this->adminJson('GET', '/pos/ofd/receipts', $token)->assertOk(),
+            $this->adminJson('GET', '/pos/ofd/sales', $token)->assertOk(),
+            $this->adminJson('GET', '/pos/ofd/daily-reports', $token)->assertOk()->assertJsonPath('data.total', 1),
+            $this->as($this->owner, 'GET', '/api/v1/owner/fiscal/ofd-marketplace')->assertOk()->assertJsonPath('data.available', true),
+        ];
+        foreach ($responses as $response) {
+            $this->assertNoBuyerData($response);
+        }
+
+        // The alert the team reads in the control centre: the same rule
+        $rule = \App\Models\AlertRule::ensureAll()['ofd_marketplace'];
+        $findings = collect(app(\App\Services\Admin\Monitoring\Checks\OfdCertificateCheck::class)->findings($rule))->keyBy(fn ($finding) => $finding->subjectKey);
+        $this->assertStringContainsString($this->terminal->key_name . '.key', $findings['key']->title);
+        $this->assertStringNotContainsString($this->ofdKeyDir, json_encode([$findings['key']->title, $findings['key']->details], JSON_UNESCAPED_SLASHES));
+        // The server's log is where the directory is named (for whoever fixes the mount), once in a while
+        \Illuminate\Support\Facades\Log::shouldHaveReceived('error')->withArgs(fn (string $message, array $context = []) => str_contains($message, 'VFM private key') && ($context['key_dir'] ?? null) === $this->ofdKeyDir)->once();
+    }
+
+    /**
+     * Review S2 (C1): a Click or Payme payment of a cancelled order stays `paid` (the money goes back by hand in the
+     * provider's cabinet), so no refund event ever comes: the OFD keeps the sale without a refund. The alert names it
+     * and the team issues the refund receipt once the money is back.
+     */
+    public function test_a_cancelled_order_refunded_by_hand_gets_its_refund_receipt_from_the_team(): void
+    {
+        $order = $this->paidOrder();
+        $payment = $this->clickPayment();
+        $sale = $this->receiptsOf($order, 'sale')->sole();
+        $member = $this->makeMember(PlatformRole::SUPERADMIN);
+        $token = $this->confirmedSession($member);
+        $manual = fn (int $paymentId, string $reason = "Click kabinetida qaytarildi") => $this->adminJson('POST', "/pos/ofd/sales/{$paymentId}/manual-refund", $token, ['reason' => $reason]);
+        $alert = function (): array {
+            app(\App\Domain\Fiscal\Ofd\OfdReconciliation::class)->summary(true);
+
+            return collect(app(\App\Services\Admin\Monitoring\Checks\OfdCertificateCheck::class)->findings(\App\Models\AlertRule::ensureAll()['ofd_marketplace']))
+                ->keyBy(fn ($finding) => $finding->subjectKey)->all();
+        };
+
+        // Not cancelled: nothing to refund, nothing listed
+        $manual($payment->id)->assertStatus(422)->assertJsonPath('code', 'not_manual_refund');
+        $this->assertSame([], $alert());
+
+        app(\App\Services\Order\OrderStatusService::class)->transition($order->fresh(), \App\Enums\OrderStatus::CANCELED, $this->owner, ['cancel_reason' => \App\Enums\CancelReason::OUT_OF_STOCK]);
+        $this->assertSame([\App\Enums\PaymentStatus::PAID, true], [$payment->fresh()->status, $payment->fresh()->payload['manual_refund_required']]);
+        $this->assertCount(0, $this->receiptsOf($order, 'refund'), 'no refund event came: the payment is still paid');
+
+        // The alert and the screen name it
+        $finding = $alert()['manual_refund'];
+        $this->assertSame(['warning', 1, [['payment_id' => $payment->id, 'order_id' => $order->id, 'store_id' => $this->store->id]]], [$finding->severity, $finding->details['count'], $finding->details['payments']]);
+        $this->assertSame(1, $this->adminJson('GET', '/pos/ofd/overview', $token)->assertOk()->json('data.receipts.manual_refunds'));
+        $list = $this->adminJson('GET', '/pos/ofd/sales?status=manual_refund', $token)->assertOk();
+        $this->assertNoBuyerData($list);
+        $row = $list->json('data.data.0');
+        $this->assertSame([$payment->id, 'manual_refund', $sale->uuid, false, 'click', '100000.00', $order->short_code],
+            [$row['payment_id'], $row['status'], $row['receipt_uuid'], $row['rebuildable'], $row['provider'], $row['amount'], $row['order']['short_code']]);
+        $this->assertSame(0, $this->adminJson('GET', '/pos/ofd/sales', $token)->assertOk()->json('data.total'), 'not a stuck sale');
+        $this->assertSame(0, $this->adminJson('GET', '/pos/ofd/sales?status=manual_refund&store_id=' . $this->foreignStore->id, $token)->assertOk()->json('data.total'));
+
+        // A reason is required; then the refund receipt of the whole payment, against the sale
+        $this->adminJson('POST', "/pos/ofd/sales/{$payment->id}/manual-refund", $token, [])->assertStatus(422);
+        $this->assertCount(0, $this->receiptsOf($order, 'refund'));
+        $response = $manual($payment->id)->assertOk()->assertJsonPath('data.status', 'issued')->assertJsonPath('data.amount', '100000.00')
+            ->assertJsonPath('data.rows.0.is_refund', true)->assertJsonPath('data.rows.0.receipt_seq', 2);
+        $this->assertNoBuyerData($response);
+        $refund = $this->receiptsOf($order, 'refund')->sole();
+        $this->assertSame([$refund->uuid, $sale->id, "ofd:{$sale->uuid}:refund:10000000", FiscalReceiptStatus::ISSUED, '100000.00'],
+            [$response->json('data.receipt_uuid'), $refund->original_receipt_id, $refund->idempotency_key, $refund->status, $refund->total]);
+        $info = $this->registered(2);
+        $this->assertSame([1, 10000000, '1'], [$info['IsRefund'], $info['ReceivedCard'], (string) $info['RefundInfo']['ReceiptSeq']]);
+        $fiscal = $payment->fresh()->payload['fiscal'];
+        $this->assertSame(['recorded', $refund->uuid], [$fiscal['refund_status'], $fiscal['refund_receipt_uuid']]);
+        $this->assertNotEmpty($fiscal['manual_refund_confirmed_at']);
+        $audit = AuditLog::where('action', 'admin.pos.ofd_manual_refund_receipted')->whereNull('payload_json->refused')->sole();
+        $this->assertSame([$member->id, $this->store->id, 'issued', $payment->id, $order->id, '100000.00', 'Click kabinetida qaytarildi'],
+            [$audit->user_id, $audit->store_id, $audit->after['status'], $audit->payload_json['payment_id'], $audit->payload_json['order_id'], $audit->payload_json['amount'], $audit->payload_json['reason']]);
+        $this->assertSame('not_manual_refund', AuditLog::where('action', 'admin.pos.ofd_manual_refund_receipted')->orderBy('id')->first()->payload_json['refused']);
+
+        // Off the list, the alert closes; asked again (a double click, a second member): the same receipt, nothing new
+        $this->assertSame(0, $this->adminJson('GET', '/pos/ofd/sales?status=manual_refund', $token)->assertOk()->json('data.total'));
+        $this->assertSame([], $alert());
+        $manual($payment->id, 'Yana bosildi')->assertOk()->assertJsonPath('data.receipt_uuid', $refund->uuid);
+        // The payment is marked refunded later (the provider's own cancel arrives, a refund request is approved): no second receipt
+        \App\Models\Payment::whereKey($payment->id)->update(['status' => 'refunded']);
+        \App\Domain\Fiscal\Ofd\IssueOfdMarketplaceRefund::dispatchSync((int) $order->id);
+        $this->assertCount(1, $this->receiptsOf($order, 'refund'));
+        $this->assertSame([2, 2], [$this->registeredAtOfd(), (int) $this->terminal->fresh()->last_receipt_seq]);
+    }
+
+    public function test_the_manual_refund_receipt_is_refused_without_a_registered_sale_or_for_another_route(): void
+    {
+        $token = $this->admin();
+        $cancel = fn (Order $order) => app(\App\Services\Order\OrderStatusService::class)->transition($order->fresh(), \App\Enums\OrderStatus::CANCELED, $this->owner, ['cancel_reason' => \App\Enums\CancelReason::OUT_OF_STOCK]);
+
+        // The sale was refused by the OFD: there is nothing to refund there
+        $this->emulator->fail(10);
+        $refusedOrder = $this->paidOrder('1946296773');
+        $refused = $this->clickPayment('1946296773');
+        $cancel($refusedOrder);
+        $this->adminJson('POST', "/pos/ofd/sales/{$refused->id}/manual-refund", $token, ['reason' => 'Qaytarildi'])->assertStatus(422)->assertJsonPath('code', 'sale_not_issued');
+        $this->assertSame(0, $this->adminJson('GET', '/pos/ofd/sales?status=manual_refund', $token)->assertOk()->json('data.total'));
+        $this->assertArrayNotHasKey('manual_refund_confirmed_at', $refused->fresh()->payload['fiscal']);
+
+        // An order of the provider's route is not ours to receipt
+        $this->store->forceFill(['fiscal_settings' => ['enabled' => true, 'driver' => 'sandbox']])->save();
+        $plain = $this->checkout($this->customer, 1, 'click');
+        $this->completeClick($plain, '1946296775');
+        $cancel($plain);
+        $this->adminJson('POST', "/pos/ofd/sales/{$this->clickPayment('1946296775')->id}/manual-refund", $token, ['reason' => 'Qaytarildi'])->assertStatus(422)->assertJsonPath('code', 'not_ofd_order');
+        $this->adminJson('POST', '/pos/ofd/sales/999999999/manual-refund', $token, ['reason' => "Yo'q"])->assertNotFound();
+
+        $this->assertSame(0, FiscalReceipt::where('type', 'refund')->count());
+        $this->assertSame(0, $this->registeredAtOfd());
     }
 
     public function test_the_daily_reports_list(): void
@@ -543,6 +955,48 @@ class AdminPosOfdTest extends TestCase
         // Master switch off: the page shows nothing
         config(['fiscal.ofd_marketplace.enabled' => false]);
         $this->assertSame(['available' => false, 'card' => null], $this->as($this->owner, 'GET', $uri)->assertOk()->json('data'));
+    }
+
+    public function test_the_owners_settings_save_never_writes_over_what_the_team_or_the_nightly_check_stored_meanwhile(): void
+    {
+        app(OfdReadiness::class)->confirmKomitent($this->store, true, 'Tasdiqlandi');
+        $this->assertSame('manual', OfdReadiness::state(Store::findOrFail($this->store->id))['komitent_status']);
+
+        // The nightly check lands right after the owner's request read the store (the request works on a stale copy)
+        $landed = 0;
+        $land = function (Store $store) use (&$landed): void {
+            if ($landed === 0 && (int) $store->id === (int) $this->store->id) {
+                $landed++;
+                app(OfdReadiness::class)->confirmKomitent(Store::findOrFail($store->id), false, "Ro'yxatda yo'q");
+                app(OfdReadiness::class)->setEnabled(Store::findOrFail($store->id), false);
+            }
+        };
+        Store::retrieved($land);
+
+        $this->as($this->owner, 'PUT', '/api/v1/owner/fiscal/settings', ['fiscal_settings' => ['charges' => ['delivery' => ['mxik' => '10202002001000005']]]])->assertOk();
+
+        $this->assertSame(1, $landed);
+        $stored = Store::findOrFail($this->store->id);
+        $this->assertSame(['missing', false, "Ro'yxatda yo'q"], [OfdReadiness::state($stored)['komitent_status'], OfdReadiness::state($stored)['enabled'], $stored->fiscal_settings['ofd_marketplace']['komitent_detail']]);
+        $this->assertSame('10202002001000005', \App\Domain\Fiscal\FiscalSettings::of($stored)->charge('delivery')['mxik'], "the owner's own change is saved");
+
+        // The same through the store's general settings form
+        $landed = 0;
+        app(OfdReadiness::class)->confirmKomitent(Store::findOrFail($this->store->id), true);
+        $landed = 0;
+        $current = $this->as($this->owner, 'GET', '/api/v1/owner/settings')->assertOk()->json('data');
+        $landed = 0;
+        $this->as($this->owner, 'POST', '/api/v1/owner/settings', [
+            'name' => $stored->name, 'is_open' => true, 'min_order_amount' => 0, 'payment_settings' => $current['payment_settings'] ?? [],
+            'fiscal_settings' => ['charges' => ['delivery' => ['mxik' => '10202002001000006']]],
+        ])->assertOk();
+        $this->assertSame(1, $landed);
+        $stored = Store::findOrFail($this->store->id);
+        $this->assertSame(['missing', '10202002001000006'], [OfdReadiness::state($stored)['komitent_status'], \App\Domain\Fiscal\FiscalSettings::of($stored)->charge('delivery')['mxik']]);
+
+        // And the owner cannot put the team's keys in at all
+        $this->as($this->owner, 'PUT', '/api/v1/owner/fiscal/settings', ['fiscal_settings' => ['ofd_marketplace' => ['enabled' => true, 'komitent_status' => 'registered']]]);
+        $this->assertSame(['missing', false], [OfdReadiness::state(Store::findOrFail($this->store->id))['komitent_status'], OfdReadiness::state(Store::findOrFail($this->store->id))['enabled']]);
     }
 
     private function dish(string $name, ?string $mxik, ?string $package): \App\Models\Product

@@ -264,7 +264,7 @@ class OfdCatalogClient
             return $base !== null ? $base . self::TXKM_PATH : null;
         }
 
-        return $this->url(config('fiscal.ofd_marketplace.txkm.url'));
+        return $this->secureUrl(config('fiscal.ofd_marketplace.txkm.url'));
     }
 
     /** The tasnif base URL in use, without a trailing slash; null when none */
@@ -276,7 +276,7 @@ class OfdCatalogClient
             return $base !== null ? $base . self::TASNIF_PATH : null;
         }
 
-        return $this->url(config('fiscal.ofd_marketplace.tasnif_url'));
+        return $this->secureUrl(config('fiscal.ofd_marketplace.tasnif_url'));
     }
 
     private function emulated(): bool
@@ -293,7 +293,7 @@ class OfdCatalogClient
     {
         $base = $this->txkmUrl();
         if ($base === null || !$this->configured()) {
-            throw new OfdCatalogException('OFD yordamchi API sozlanmagan (OFD_TXKM_LOGIN, OFD_TXKM_PASSWORD).');
+            throw new OfdCatalogException($this->urlProblems()[0] ?? 'OFD yordamchi API sozlanmagan (OFD_TXKM_LOGIN, OFD_TXKM_PASSWORD).');
         }
 
         $response = $this->send(fn () => $this->request()->withToken($this->token($base))->get($base . $path));
@@ -334,7 +334,7 @@ class OfdCatalogClient
     private function get(?string $url, array $query, bool $allowNotFound = false): ?array
     {
         if ($url === null || str_starts_with($url, '/')) {
-            throw new OfdCatalogException('MXIK katalogi manzili sozlanmagan (OFD_TASNIF_URL).');
+            throw new OfdCatalogException(collect($this->urlProblems())->first(fn (string $text) => str_starts_with($text, 'OFD_TASNIF_URL')) ?? 'MXIK katalogi manzili sozlanmagan (OFD_TASNIF_URL).');
         }
 
         $response = $this->send(fn () => $this->request()->get($url, $query));
@@ -370,8 +370,9 @@ class OfdCatalogClient
         } catch (OfdCatalogException $e) {
             throw $e;
         } catch (Throwable $e) {
-            // The exception's own text may name the proxy or the address: only its class goes into the message
-            throw new OfdCatalogException("OFD yordamchi API bilan bog'lanib bo'lmadi (" . class_basename($e) . ').', 0, $e);
+            // The exception's own text may name the proxy or the address, and what an HTTP client attaches to it may
+            // hold the request (the login body, the token): only its class goes on, and nothing is chained to it
+            throw new OfdCatalogException("OFD yordamchi API bilan bog'lanib bo'lmadi (" . class_basename($e) . ').');
         }
     }
 
@@ -404,6 +405,39 @@ class OfdCatalogClient
     private function url(mixed $value): ?string
     {
         return is_string($value) && trim($value) !== '' ? rtrim(trim($value), '/') : null;
+    }
+
+    /**
+     * A configured address of the tax committee's helper API: https:// only (the login and password, the token and the
+     * stores' TINs never travel in the clear). Anything else counts as not configured; urlProblems() says why.
+     */
+    private function secureUrl(mixed $value): ?string
+    {
+        $url = $this->url($value);
+
+        return $url !== null && stripos($url, 'https://') === 0 ? $url : null;
+    }
+
+    /**
+     * What is wrong with the configured helper API addresses, in Uzbek, for app:check-production and the operator
+     * (empty in the emulator environment, where the emulator's own routes answer).
+     *
+     * @return list<string>
+     */
+    public function urlProblems(): array
+    {
+        if ($this->emulated()) {
+            return [];
+        }
+        $problems = [];
+        foreach (['OFD_TXKM_URL' => config('fiscal.ofd_marketplace.txkm.url'), 'OFD_TASNIF_URL' => config('fiscal.ofd_marketplace.tasnif_url')] as $name => $value) {
+            $url = $this->url($value);
+            if ($url !== null && stripos($url, 'https://') !== 0) {
+                $problems[] = "{$name} https:// bilan boshlanishi kerak (login, parol va STIRlar ochiq kanalda yuborilmaydi).";
+            }
+        }
+
+        return $problems;
     }
 
     private function digits(mixed $value): ?string

@@ -27,8 +27,9 @@ use Illuminate\Support\Facades\DB;
  *
  * One sale — one receipt. A new receipt is built ONLY when the OFD cannot hold any number of the earlier ones:
  * every earlier receipt of the payment is `failed`, and each of its journal rows is closed (`rejected` by the OFD
- * for good, or `replaced` before anything was sent) and not `uncertain`. An accepted row, an uncertain row ("the OFD
- * may hold this number") or a row still open refuses the rebuild, whoever asks. The earlier receipts are read under
+ * for good, or `replaced` before anything was sent) and the OFD cannot hold its number (neither `uncertain` nor
+ * `may_be_registered`: a refusal that followed an unanswered send does not clear the doubt). An accepted row, a row
+ * the OFD may hold or a row still open refuses the rebuild, whoever asks. The earlier receipts are read under
  * their row locks, so a "Qayta yuborish" of one of them at the same moment waits and then finds itself superseded.
  *
  * Once a later receipt exists, an earlier one is never sent again (supersededBy(), asked by the gateway before every
@@ -168,13 +169,13 @@ class OfdSaleRebuild
         $rows = OfdMarketplaceReceipt::where('store_id', $payment->store_id)
             ->whereIn('fiscal_receipt_uuid', $earlier->pluck('uuid')->all())
             ->orderBy('id')
-            ->get(['id', 'terminal_id', 'receipt_seq', 'status', 'uncertain']);
+            ->get(['id', 'terminal_id', 'receipt_seq', 'status', 'uncertain', 'may_be_registered']);
         foreach ($rows as $row) {
             $number = "VFM {$row->terminal_id}, chek raqami {$row->receipt_seq}";
             if ($row->status === OfdMarketplaceReceipt::ACCEPTED) {
                 return [self::REFUSED_ISSUED, "OFD bu chekni qabul qilgan ({$number}): ikkinchi chek chiqarilmaydi."];
             }
-            if ($row->uncertain) {
+            if ($row->mayHoldNumber()) {
                 return [self::REFUSED_MAY_BE_REGISTERED, "Chek OFD'da ro'yxatdan o'tgan bo'lishi mumkin ({$number}): avval OFD/soliq kabinetida tekshiring. Yangi chek tuzilmaydi (ikki marta chek xavfi)."];
             }
             if (!in_array($row->status, [OfdMarketplaceReceipt::REJECTED, OfdMarketplaceReceipt::REPLACED], true)) {

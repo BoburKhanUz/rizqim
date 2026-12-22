@@ -221,22 +221,48 @@ class OfdDailyReportTest extends TestCase
 
         $this->assertSame('accepted', $this->sender()->run()[0]['outcome']);
         $this->assertSame([2, 140_000_00], [$this->emulator->reportFor($terminal->terminal_id, $date)['TotalCount'], $this->emulator->reportFor($terminal->terminal_id, $date)['PurchaseReceipt']['Sale']['Card']]);
-        $this->assertSame([1, 2, 2], [OfdDailyReport::count(), OfdDailyReport::sole()->attempts, OfdDailyReport::sole()->totals['TotalCount']]);
+        // New figures are a new report: its attempts are counted from one again
+        $this->assertSame([1, 1, 2], [OfdDailyReport::count(), OfdDailyReport::sole()->attempts, OfdDailyReport::sole()->totals['TotalCount']]);
     }
 
-    public function test_the_run_covers_the_last_three_ended_days_oldest_first(): void
+    public function test_the_attempt_limit_is_per_figures_a_day_whose_figures_changed_is_sent_again(): void
     {
         $terminal = $this->installTerminal();
-        $this->journal($terminal, ['receipt_time' => $this->tashkent(3)]);
-        $this->journal($terminal, ['receipt_time' => $this->tashkent(1)]);
-        $this->journal($terminal, ['receipt_time' => $this->tashkent(4)]);
+        $this->journal($terminal);
+        $date = $this->tashkentDate();
+        // A day of refusals used the limit up (the hourly runs of a day the OFD was wrong about)
+        $this->emulator->fail(10);
+        $this->sender()->send($terminal, $date);
+        OfdDailyReport::query()->update(['attempts' => OfdDailyReportSender::MAX_ATTEMPTS]);
+        $this->assertSame('gave_up', $this->sender()->run()[0]['outcome']);
 
+        // A receipt of that day is accepted later: other figures, a new round, without --force
+        $this->journal($terminal, ['card' => 40_000_00, 'vat' => 4_285_71]);
+        $this->assertSame('accepted', $this->sender()->run()[0]['outcome']);
+        $this->assertSame([OfdDailyReport::ACCEPTED, 1, 2], [OfdDailyReport::sole()->status, OfdDailyReport::sole()->attempts, OfdDailyReport::sole()->totals['TotalCount']]);
+        $this->assertSame(2, $this->emulator->reportFor($terminal->terminal_id, $date)['TotalCount']);
+    }
+
+    public function test_the_run_covers_the_last_seven_ended_days_oldest_first_and_the_window_is_configurable(): void
+    {
+        $terminal = $this->installTerminal();
+        $this->journal($terminal, ['receipt_time' => $this->tashkent(7)]);
+        $this->journal($terminal, ['receipt_time' => $this->tashkent(1)]);
+        $this->journal($terminal, ['receipt_time' => $this->tashkent(8)]);
+        $this->journal($terminal, ['receipt_time' => $this->tashkent(4)]);
+        $this->assertSame(7, OfdDailyReportSender::lookbackDays());
+
+        // A shorter window by configuration
+        config(['fiscal.ofd_marketplace.daily_report_days' => 3]);
+        $this->assertSame([[$this->tashkentDate(1), 'accepted']], array_map(fn (array $r) => [$r['date'], $r['outcome']], $this->sender()->run()));
+
+        config(['fiscal.ofd_marketplace.daily_report_days' => 7]);
         $results = $this->sender()->run();
 
-        $this->assertSame([[$this->tashkentDate(3), 'accepted'], [$this->tashkentDate(1), 'accepted']], array_map(fn (array $r) => [$r['date'], $r['outcome']], $results));
+        $this->assertSame([[$this->tashkentDate(7), 'accepted'], [$this->tashkentDate(4), 'accepted'], [$this->tashkentDate(1), 'unchanged']], array_map(fn (array $r) => [$r['date'], $r['outcome']], $results));
         // An older day is sent by hand
-        $this->artisan('ofd:daily-report', ['--date' => $this->tashkentDate(4)])->assertSuccessful();
-        $this->assertSame(3, OfdDailyReport::where('status', OfdDailyReport::ACCEPTED)->count());
+        $this->artisan('ofd:daily-report', ['--date' => $this->tashkentDate(8)])->assertSuccessful();
+        $this->assertSame(4, OfdDailyReport::where('status', OfdDailyReport::ACCEPTED)->count());
     }
 
     public function test_the_switches_keep_the_scheduled_run_quiet(): void

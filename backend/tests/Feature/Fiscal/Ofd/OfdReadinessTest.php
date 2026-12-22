@@ -146,7 +146,14 @@ class OfdReadinessTest extends TestCase
         $this->assertTrue(OfdReadiness::storeReady($this->fresh()));
         $this->assertSame('10202002001000005', FiscalSettings::of($this->fresh())->charge('delivery')['mxik']);
 
-        // The tax committee's answer replaces the hand-made one
+        // An empty list is no answer: the hand-made confirmation stays
+        $error = null;
+        $this->assertSame('manual', $this->readiness()->checkKomitent($this->fresh(), null, $error));
+        $this->assertSame(OfdReadiness::EMPTY_LIST_TEXT, $error);
+        $this->assertTrue(OfdReadiness::storeReady($this->fresh()));
+
+        // The tax committee's answer (a list that names others, not this store) replaces the hand-made one
+        $this->directory->addCommitent(self::COMMISSIONER_TIN, '309999999');
         $this->assertSame('missing', $this->readiness()->checkKomitent($this->fresh()));
         $this->assertFalse(OfdReadiness::storeReady($this->fresh()));
 
@@ -185,6 +192,36 @@ class OfdReadinessTest extends TestCase
         $this->artisan('ofd:komitent-check')->assertSuccessful();
         $this->assertTrue(OfdReadiness::storeReady($this->fresh($dropped)));
         $this->assertSame([], $this->readiness()->droppedStores());
+    }
+
+    public function test_an_empty_list_while_stores_are_registered_is_not_an_answer(): void
+    {
+        $this->switchOn($this->store, self::STORE_TIN, 'vat', ['enabled' => true, 'komitent_status' => 'registered', 'komitent_checked_at' => '2026-12-01T00:00:00+05:00']);
+        $manual = $this->switchOn($this->foreignStore, '301111111', 'vat', ['enabled' => true, 'komitent_status' => 'manual']);
+        $never = $this->switchOn($this->makeStore('Never checked'), '302222222', 'vat', ['enabled' => true]);
+        // The directory has no komitent of RIZQIM at all: HTTP 200, success, an empty list
+
+        $result = $this->readiness()->checkAllKomitents();
+
+        $this->assertSame([false, 0, [], OfdReadiness::EMPTY_LIST_TEXT], [$result['asked'], $result['checked'], $result['dropped'], $result['error']]);
+        $this->assertCount(1, array_filter($this->askedUrls(), fn (string $url) => str_contains($url, '/commitent/list/')), 'the list was asked for');
+        $this->artisan('ofd:komitent-check')->expectsOutputToContain('tekshirilmadi')->assertSuccessful();
+        $this->assertSame(['registered', '2026-12-01T00:00:00+05:00'], [OfdReadiness::state($this->fresh())['komitent_status'], OfdReadiness::state($this->fresh())['komitent_checked_at']]);
+        $this->assertSame('manual', OfdReadiness::state($this->fresh($manual))['komitent_status']);
+        $this->assertNull(OfdReadiness::state($this->fresh($never))['komitent_status']);
+        $this->assertTrue(OfdReadiness::storeReady($this->fresh()));
+        $this->assertSame([], $this->readiness()->droppedStores());
+
+        // One store checked alone (the admin's "check" button): the same
+        $error = null;
+        $this->assertSame('registered', $this->readiness()->checkKomitent($this->fresh(), null, $error));
+        $this->assertSame(OfdReadiness::EMPTY_LIST_TEXT, $error);
+
+        // A list that names somebody is an answer: the stores that are not on it drop out
+        $this->directory->addCommitent(self::COMMISSIONER_TIN, '301111111');
+        $result = $this->readiness()->checkAllKomitents();
+        $this->assertSame([true, 3, [$this->store->id, $never->id]], [$result['asked'], $result['checked'], $result['dropped']]);
+        $this->assertSame('registered', OfdReadiness::state($this->fresh($manual))['komitent_status']);
     }
 
     public function test_the_nightly_check_is_quiet_while_the_master_switch_is_off(): void

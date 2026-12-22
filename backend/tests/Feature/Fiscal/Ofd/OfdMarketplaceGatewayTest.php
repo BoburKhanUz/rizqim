@@ -19,6 +19,7 @@ use App\Support\Money;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Tests\Feature\FiscalFixtures;
 use Tests\TestCase;
@@ -607,6 +608,130 @@ class OfdMarketplaceGatewayTest extends TestCase
         $this->assertCount(3, $this->ofdRequests);
         $this->assertSame([['EZ000000000001', 2, 'allocated', true]], $this->journal($stuck->uuid)->map(fn ($row) => [$row->terminal_id, $row->receipt_seq, $row->status, $row->uncertain])->all());
         $this->assertSame(0, $new->fresh()->last_receipt_seq);
+    }
+
+    /**
+     * Step D review B1: a number whose send once got no usable answer stays "may be registered" after the OFD refuses
+     * a later send for good (journal column may_be_registered, cleared only by an acceptance). Such a row is sent
+     * again byte for byte (never mapped afresh) and never replaced by a number on another VFM.
+     *
+     * @return array<string, array{0: list<array<string, mixed>|int|\Throwable>, 1: bool}>
+     */
+    public static function doubtfulThenRefused(): array
+    {
+        return [
+            'no answer, then refused' => [[new ConnectionException('timed out'), 10], false],
+            'an "accepted" that is not this receipt\'s, then refused' => [[['FiscalSign' => ''], 10], false],
+            'no answer, then code 100 and a refusal of the re-timed document' => [[new ConnectionException('timed out'), 100, 10], false],
+            'no answer on a VFM retired since, then refused there' => [[new ConnectionException('timed out'), 10], true],
+        ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>|int|\Throwable>  $answers
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('doubtfulThenRefused')]
+    public function test_a_number_refused_after_a_doubtful_send_stays_may_be_registered(array $answers, bool $rotate): void
+    {
+        $this->ofdTerminal('EZ000000000001');
+        $this->fakeOfd($answers);
+        $result = $this->issue($this->sale());
+        $this->assertSame('pending', $result->status);
+        $this->assertSame(['allocated', true], [$this->journal($result->receiptUuid)[0]->status, $this->journal($result->receiptUuid)[0]->uncertain]);
+        $new = $rotate ? $this->ofdTerminal('EZ000000000002') : null;
+
+        $this->service()->attempt((int) $this->receipt($result->receiptUuid)->id, force: true);
+
+        $failed = $this->receipt($result->receiptUuid);
+        $this->assertSame(FiscalReceiptStatus::FAILED, $failed->status);
+        $this->assertStringContainsString("ro'yxatdan o'tgan bo'lishi mumkin", (string) $failed->error);
+        $row = $this->journal($failed->uuid)->sole();
+        $this->assertSame(['EZ000000000001', 1, 'rejected', false, true], [$row->terminal_id, $row->receipt_seq, $row->status, $row->uncertain, $row->may_be_registered]);
+        $stored = $row->request_json;
+        $sent = count($this->ofdRequests);
+
+        // "Qayta yuborish" a day later (the row would be re-timed if it were mapped again): the stored bytes
+        $this->travel(30)->hours();
+        $this->fakeOfd([10]);
+        $failed = $this->service()->retryNow($failed);
+        $this->assertSame(FiscalReceiptStatus::FAILED, $failed->status);
+        $this->assertSame([$stored, 'EZ000000000001'], [$this->ofdRequests[$sent]['raw'], $this->ofdRequests[$sent]['terminal']]);
+        $sent++;
+
+        // And (in every case now) after a rotation: still the same number on its own VFM, never a second number
+        $new ??= $this->ofdTerminal('EZ000000000002');
+        $this->fakeOfd([10]);
+        $again = $this->service()->retryNow($failed);
+        $this->assertSame(FiscalReceiptStatus::FAILED, $again->status);
+        $this->assertStringContainsString("ro'yxatdan o'tgan bo'lishi mumkin", (string) $again->error);
+        $this->assertCount($sent + 1, $this->ofdRequests);
+        $this->assertSame([$stored, 'EZ000000000001'], [$this->ofdRequests[$sent]['raw'], $this->ofdRequests[$sent]['terminal']]);
+        $row = $this->journal($failed->uuid)->sole();
+        $this->assertSame(['rejected', true, $stored], [$row->status, $row->may_be_registered, $row->request_json]);
+        $this->assertSame(0, $new->fresh()->last_receipt_seq);
+
+        // An acceptance of this very number is what ends the doubt
+        $this->fakeOfd();
+        $issued = $this->service()->retryNow($again);
+        $this->assertSame([FiscalReceiptStatus::ISSUED, 'EZ000000000001', '1'], [$issued->status, $issued->terminal_id, $issued->receipt_number]);
+        $row = $this->journal($failed->uuid)->sole();
+        $this->assertSame(['accepted', false, false], [$row->status, $row->uncertain, $row->may_be_registered]);
+        $this->assertSame(0, $new->fresh()->last_receipt_seq);
+    }
+
+    public function test_a_doubtful_number_whose_certificate_ran_out_is_never_replaced(): void
+    {
+        $this->ofdTerminal('EZ000000000001');
+        $this->fakeOfd([new ConnectionException('timed out'), 10]);
+        $result = $this->issue($this->sale());
+        $this->service()->attempt((int) $this->receipt($result->receiptUuid)->id, force: true);
+        $new = $this->ofdTerminal('EZ000000000002');
+        OfdTerminal::where('terminal_id', 'EZ000000000001')->update(['not_after' => now()->subMinute()]);
+
+        $failed = $this->service()->retryNow($this->receipt($result->receiptUuid));
+
+        $this->assertSame(FiscalReceiptStatus::FAILED, $failed->status);
+        $this->assertStringContainsString("OFD'da ro'yxatdan o'tgan bo'lishi mumkin", (string) $failed->error);
+        $this->assertCount(2, $this->ofdRequests);
+        $this->assertSame([['EZ000000000001', 1, 'rejected', true]], $this->journal($failed->uuid)->map(fn ($row) => [$row->terminal_id, $row->receipt_seq, $row->status, $row->may_be_registered])->all());
+        $this->assertSame(0, $new->fresh()->last_receipt_seq);
+    }
+
+    /** A refusal with no doubtful send before it leaves nothing behind: the row may be mapped afresh and replaced */
+    public function test_a_plain_refusal_is_not_may_be_registered(): void
+    {
+        $this->ofdTerminal('EZ000000000001');
+        $this->fakeOfd([10]);
+        $result = $this->issue($this->sale());
+
+        $row = $this->journal($result->receiptUuid)->sole();
+        $this->assertSame(['rejected', false, false], [$row->status, $row->uncertain, $row->may_be_registered]);
+        $this->assertStringNotContainsString("ro'yxatdan o'tgan bo'lishi mumkin", (string) $this->receipt($result->receiptUuid)->error);
+    }
+
+    /** Step D review N3: the OFD's free text may repeat the buyer's phone; it is masked before anything keeps it */
+    public function test_a_phone_number_in_the_ofds_message_is_masked_before_it_is_stored_or_logged(): void
+    {
+        Log::spy();
+        $this->ofdTerminal('EZ000000000001');
+        $this->fakeOfd([['Code' => 10, 'Message' => 'ExtraInfo.PhoneNumber 998901234567 (901234567) invalid; Items[0].SPIC 10202001001000001; EZ000000000001; +998 90 123 45 67 / 12345678'], ['Code' => 5, 'Message' => 'bad signature for 998901234567']]);
+
+        $result = $this->issue($this->sale());
+
+        $receipt = $this->receipt($result->receiptUuid);
+        $row = $this->journal($result->receiptUuid)->sole();
+        foreach ([(string) $receipt->error, (string) $row->response['Message'], json_encode($row->response)] as $kept) {
+            $this->assertStringNotContainsString('998901234567', $kept);
+            $this->assertStringNotContainsString('901234567', $kept);
+        }
+        // What the operator needs stays readable: the field, the MXIK code (17 digits), the VFM, short numbers
+        $this->assertStringContainsString('ExtraInfo.PhoneNumber ••• (•••) invalid; Items[0].SPIC 10202001001000001; EZ000000000001', (string) $receipt->error);
+        $this->assertStringContainsString('12345678', (string) $receipt->error);
+        $this->assertSame('kod 10', mb_substr(\App\Domain\Fiscal\Ofd\OfdAnswer::fromArray(['Code' => 10, 'Message' => 'x'])->describe(), 0, 6));
+
+        // A log line that quotes the message (the signature refusal) is masked too
+        $this->issue($this->sale());
+        Log::shouldHaveReceived('error')->withArgs(fn (string $message, array $context = []) => str_contains($message, 'signature was refused') && $context['message'] === 'bad signature for •••')->once();
     }
 
     /** Review S5: a production VFM alone does not make a receipt fiscal: the link must be the tax service's */

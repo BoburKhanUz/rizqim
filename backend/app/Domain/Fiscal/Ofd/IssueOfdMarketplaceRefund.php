@@ -36,7 +36,7 @@ class IssueOfdMarketplaceRefund implements ShouldQueueAfterCommit
 
     public function handle(OfdMarketplaceOrders $orders): void
     {
-        $order = Order::find($this->orderId);
+        $order = Order::withTrashed()->find($this->orderId);
         if ($order === null) {
             return;
         }

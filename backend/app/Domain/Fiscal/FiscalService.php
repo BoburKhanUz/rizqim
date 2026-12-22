@@ -74,7 +74,11 @@ class FiscalService implements FiscalIssuer
             'driver' => $driver ?? FiscalSettings::of($store)->driverFor($document->deviceId !== null ? \App\Models\Device::find($document->deviceId) : null, $store),
             'status' => FiscalReceiptStatus::PENDING,
             'next_attempt_at' => now(),
-        ], fn () => $this->validator->validate($document, $store, $original));
+            // Wave F: a receipt RIZQIM sends to the OFD emulator or the OFD's test server has no legal force, and says
+            // so from the moment it is written (pending and failed too): it is never shown or sent to a customer,
+            // whatever the environment is switched to later. The gateway's answer decides for a production receipt
+        ] + ($driver === \App\Domain\Fiscal\Ofd\OfdMarketplace::DRIVER && !\App\Domain\Fiscal\Ofd\OfdMarketplace::isFiscal(\App\Domain\Fiscal\Ofd\OfdMarketplace::environment()) ? ['non_fiscal' => true] : []),
+            fn () => $this->validator->validate($document, $store, $original));
         if (!$receipt->wasRecentlyCreated) {
             return $this->repeat($receipt, $document);
         }

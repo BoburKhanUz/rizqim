@@ -22,7 +22,8 @@ class OfdTestReceiptsCommand extends Command
         {--mxik= : MXIK code of the sale line (default: the store\'s first dish that has a code and a package code)}
         {--package= : package code of the sale line}
         {--name= : name of the sale line}
-        {--out= : directory for the files (default: storage/app/ofd/test-receipts/<time>)}';
+        {--out= : directory for the files (default: storage/app/ofd/test-receipts/<time>)}
+        {--force : confirm that --store is a demo / test store (stores carry no such mark of their own)}';
 
     protected $description = 'OFD marketplace: issue the conclusion test set of receipts on the test VFM';
 
@@ -35,6 +36,16 @@ class OfdTestReceiptsCommand extends Command
 
             return self::FAILURE;
         }
+
+        // Review S5: the samples name the store as the komitent and count in the daily report. Stores have no
+        // demo / test mark to check, so the operator confirms it; a real restaurant must never be named on a sample
+        if (!$this->option('force')) {
+            $this->error("Sinov cheklari «{$store->name}» (#{$store->id}) nomidan, uning STIRi komitent sifatida ko'rsatilib chiqadi va kunlik hisobotga kiradi. "
+                . "Bu haqiqiy ovqatxona emas, demo / sinov do'koni ekaniga ishonch hosil qiling va buyruqni --force bilan qayta ishga tushiring.");
+
+            return self::FAILURE;
+        }
+        $this->warn("Diqqat: sinov cheklari «{$store->name}» (#{$store->id}) nomidan chiqariladi (--force). Ular fiskal chek emas (non_fiscal) va mijozga ko'rsatilmaydi.");
 
         foreach (['deposit', 'credit'] as $charge) {
             if (OfdTestReceipts::chargeBorrowsPackage($store, $charge)) {

@@ -39,7 +39,9 @@ use Throwable;
  * report, as it does at the OFD) and no fiscal_receipts row. Nothing in the tills' validation is loosened and nothing
  * outside this class can issue such a receipt.
  *
- * Refused in the `production` environment: these are samples, not sales.
+ * Refused in the `production` environment: these are samples, not sales. Every row they write is non_fiscal from the
+ * moment it is written (FiscalService marks a receipt of a non-production environment so), and the command asks the
+ * operator to confirm that the store is a demo store (--force): stores carry no such mark of their own.
  */
 class OfdTestReceipts
 {

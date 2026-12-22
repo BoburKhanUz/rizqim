@@ -49,6 +49,13 @@ class OfdRoutePaylovTest extends TestCase
         Queue::assertNotPushed(RegisterPaylovFiscalReceipt::class);
         Queue::assertPushed(IssueOfdMarketplaceReceipt::class, fn (IssueOfdMarketplaceReceipt $job) => $job->paymentId === $payment->id);
 
+        // A register job queued before the deploy (the payment is paid, nothing recorded yet) runs now: it asks Paylov
+        // for nothing and writes no state of Paylov's on the payment
+        app()->call([new RegisterPaylovFiscalReceipt((int) $payment->id), 'handle']);
+        $this->assertSame([], $this->sentTo('/merchant/fiscalization/register/'));
+        $this->assertSame([], $this->issuer->recorded);
+        $this->assertArrayNotHasKey('fiscal', $payment->fresh()->payload ?? []);
+
         // Even a payment whose state says Paylov recorded a receipt (it cannot for this route) queues no Paylov refund job
         app(OnlineFiscalRecorder::class)->mark($payment, ['provider' => 'paylov', 'status' => OnlineFiscalRecorder::STATUS_RECORDED, 'receipt_id' => 1]);
         $this->paylovStatus = 'cancel';

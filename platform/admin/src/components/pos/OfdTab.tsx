@@ -14,6 +14,8 @@ import {
   useOfdDailyReports,
   useOfdOverview,
   useOfdReceipts,
+  refusalProblems,
+  useManualRefundOfdSale,
   useOfdSales,
   useOfdStore,
   useOfdStores,
@@ -171,6 +173,7 @@ function OverviewView() {
               ['ofd_countFailed', data.receipts.failed, 'danger'],
               ['ofd_countUncertain', data.receipts.uncertain, 'danger'],
               ['ofd_countBlocked', data.receipts.blocked, 'warning'],
+              ['ofd_countManualRefunds', data.receipts.manual_refunds, 'warning'],
             ] as const
           ).map(([label, count, tone]) => (
             <Card key={label} className="flex flex-col gap-1">
@@ -541,35 +544,50 @@ function LocalProblems({ card }: { card: OfdStoreCard }) {
 
 // --- Cheklar jurnali ----------------------------------------------------------------------------------------------------------
 
-type SendAction = { kind: 'retry'; row: OfdReceiptRow } | { kind: 'rebuild'; paymentId: number; store: string };
+type SendAction = { kind: 'retry'; row: OfdReceiptRow } | { kind: 'rebuild'; paymentId: number; store: string } | { kind: 'manualRefund'; paymentId: number; store: string; amount: string };
 
 function useSendDialog() {
   const retry = useRetryOfdReceipt();
   const rebuild = useRebuildOfdSale();
+  const manualRefund = useManualRefundOfdSale();
   const [action, setAction] = useState<SendAction | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  return { retry, rebuild, action, setAction, notice, setNotice };
+  return { retry, rebuild, manualRefund, action, setAction, notice, setNotice };
 }
 
 function SendDialog({ state }: { state: ReturnType<typeof useSendDialog> }) {
   const t = useT();
-  const { action, retry, rebuild, setAction, setNotice } = state;
+  const { action, retry, rebuild, manualRefund, setAction, setNotice } = state;
   if (!action) return null;
-  const write = action.kind === 'retry' ? retry : rebuild;
+  const write = action.kind === 'retry' ? retry : action.kind === 'rebuild' ? rebuild : manualRefund;
   const close = () => {
     setAction(null);
     retry.reset();
     rebuild.reset();
+    manualRefund.reset();
   };
   const done = (result: { message: string }) => {
     close();
     setNotice(result.message);
   };
+  // A rebuild refused as still_blocked says what the store still has to fix
+  const problems = refusalProblems(write.error);
+  const copy = {
+    retry: ['ofd_retryTitle', 'ofd_retryConfirm'],
+    rebuild: ['ofd_rebuildTitle', 'ofd_rebuildConfirm'],
+    manualRefund: ['ofd_manualRefundTitle', 'ofd_manualRefundConfirm'],
+  } as const;
   return (
     <ReasonDialog
-      title={t(action.kind === 'retry' ? 'ofd_retryTitle' : 'ofd_rebuildTitle')}
-      text={action.kind === 'retry' ? t(action.row.uncertain ? 'ofd_retryUncertainText' : 'ofd_retryText') : t('ofd_rebuildText')}
-      submitLabel={t(action.kind === 'retry' ? 'ofd_retryConfirm' : 'ofd_rebuildConfirm')}
+      title={t(copy[action.kind][0])}
+      text={
+        action.kind === 'retry'
+          ? t(action.row.uncertain || action.row.may_be_registered ? 'ofd_retryUncertainText' : 'ofd_retryText')
+          : action.kind === 'rebuild'
+            ? t('ofd_rebuildText')
+            : t('ofd_manualRefundText', { store: action.store, amount: money(action.amount) })
+      }
+      submitLabel={t(copy[action.kind][1])}
       busy={write.isPending}
       error={write.error ? errorText(write.error, t) : null}
       reasonError={fieldError(write.error, 'reason')}
@@ -577,9 +595,20 @@ function SendDialog({ state }: { state: ReturnType<typeof useSendDialog> }) {
       onSubmit={(reason) => {
         setNotice(null);
         if (action.kind === 'retry') retry.mutate({ uuid: action.row.receipt_uuid, reason }, { onSuccess: done });
-        else rebuild.mutate({ paymentId: action.paymentId, reason }, { onSuccess: done });
+        else if (action.kind === 'rebuild') rebuild.mutate({ paymentId: action.paymentId, reason }, { onSuccess: done });
+        else manualRefund.mutate({ paymentId: action.paymentId, reason }, { onSuccess: done });
       }}
-    />
+    >
+      {problems.length > 0 && (
+        <ul aria-label={t('ofd_refusalProblems')} className="flex flex-col gap-1">
+          {problems.map((problem) => (
+            <li key={problem.code} className="break-words text-footnote font-bold text-danger">
+              {problem.text}
+            </li>
+          ))}
+        </ul>
+      )}
+    </ReasonDialog>
   );
 }
 
@@ -608,6 +637,9 @@ function ReceiptsView({ storeId }: { storeId: string }) {
         ))}
         <Chip on={filters.uncertain} onClick={() => set('uncertain', !filters.uncertain)}>
           {t('ofd_uncertainOnly')}
+        </Chip>
+        <Chip on={filters.may_be_registered} onClick={() => set('may_be_registered', !filters.may_be_registered)}>
+          {t('ofd_mayBeRegisteredOnly')}
         </Chip>
       </ChipRow>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -663,6 +695,7 @@ function ReceiptCard({ row, manage, onRetry, onRebuild }: { row: OfdReceiptRow; 
           <Pill tone="neutral">{t(kindLabel(row))}</Pill>
           <Pill tone={ROW_TONE[row.status] ?? 'neutral'}>{t(ROW_LABEL[row.status] ?? 'ofd_row_allocated')}</Pill>
           {row.uncertain && <Pill tone="danger">{t('ofd_uncertain')}</Pill>}
+          {!row.uncertain && row.may_be_registered && <Pill tone="danger">{t('ofd_mayBeRegistered')}</Pill>}
           {row.superseded && <Pill tone="neutral">{t('ofd_superseded')}</Pill>}
           {row.status === 'accepted' && row.non_fiscal && <Pill tone="info">{t('ofd_nonFiscal')}</Pill>}
         </div>
@@ -724,9 +757,9 @@ function SalesView() {
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-footnote text-fg-muted">{t('ofd_salesIntro')}</p>
+      <p className="text-footnote text-fg-muted">{t(filters.status === 'manual_refund' ? 'ofd_manualRefundIntro' : 'ofd_salesIntro')}</p>
       <ChipRow label={t('ofd_saleStatus')}>
-        {(['open', 'blocked', 'failed'] as const).map((status) => (
+        {(['open', 'blocked', 'failed', 'manual_refund'] as const).map((status) => (
           <Chip key={status} on={filters.status === status} onClick={() => setFilters((previous) => ({ ...previous, status, page: 1 }))}>
             {t(`ofd_sale_${status}`)}
           </Chip>
@@ -748,7 +781,15 @@ function SalesView() {
           {t('pos_total', { count: page?.total ?? 0 })}
         </p>
         <ul aria-label={t('ofd_salesList')} className="flex flex-col gap-2">
-          {page?.data.map((row) => <SaleCard key={row.payment_id} row={row} manage={manage} onRebuild={() => send.setAction({ kind: 'rebuild', paymentId: row.payment_id, store: row.store?.name ?? '' })} />)}
+          {page?.data.map((row) => (
+            <SaleCard
+              key={row.payment_id}
+              row={row}
+              manage={manage}
+              onRebuild={() => send.setAction({ kind: 'rebuild', paymentId: row.payment_id, store: row.store?.name ?? '' })}
+              onManualRefund={() => send.setAction({ kind: 'manualRefund', paymentId: row.payment_id, store: row.store?.name ?? '', amount: row.amount })}
+            />
+          ))}
         </ul>
         {page && <Pager page={page.current_page} lastPage={page.last_page} onPage={(next) => setFilters((previous) => ({ ...previous, page: next }))} />}
       </ListState>
@@ -757,14 +798,15 @@ function SalesView() {
   );
 }
 
-function SaleCard({ row, manage, onRebuild }: { row: OfdSaleRow; manage: boolean; onRebuild: () => void }) {
+function SaleCard({ row, manage, onRebuild, onManualRefund }: { row: OfdSaleRow; manage: boolean; onRebuild: () => void; onManualRefund: () => void }) {
   const t = useT();
+  const manual = row.status === 'manual_refund';
   return (
     <li>
       <Card className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="break-words text-body font-bold text-fg">{t('ofd_receiptTitle', { store: row.store?.name ?? '—', amount: money(row.amount) })}</h3>
-          <Pill tone={row.status === 'blocked' ? 'warning' : 'danger'}>{t(row.status === 'blocked' ? 'ofd_sale_blocked' : 'ofd_sale_failed')}</Pill>
+          <Pill tone={row.status === 'failed' ? 'danger' : 'warning'}>{t(manual ? 'ofd_sale_manual_refund' : row.status === 'blocked' ? 'ofd_sale_blocked' : 'ofd_sale_failed')}</Pill>
         </div>
         <p className="flex flex-wrap gap-x-3 gap-y-1 text-footnote text-fg-muted">
           {row.order && <span>{t('ofd_order', { code: row.order.short_code ?? `#${row.order.id}` })}</span>}
@@ -780,8 +822,16 @@ function SaleCard({ row, manage, onRebuild }: { row: OfdSaleRow; manage: boolean
             ))}
           </ul>
         )}
-        {!row.rebuildable && row.rebuild_refusal && <p className="break-words text-footnote text-fg-muted">{t('ofd_rebuildWhyNot', { reason: row.rebuild_refusal })}</p>}
-        {manage && row.rebuildable && (
+        {manual && <p className="break-words text-footnote text-fg">{t('ofd_manualRefundHint')}</p>}
+        {manage && manual && (
+          <div role="group" aria-label={t('pos_actions')} className="flex flex-wrap gap-2">
+            <Button variant="secondary" aria-label={t('ofd_manualRefundFor', { store: row.store?.name ?? '' })} onClick={onManualRefund}>
+              {t('ofd_manualRefund')}
+            </Button>
+          </div>
+        )}
+        {!manual && !row.rebuildable && row.rebuild_refusal && <p className="break-words text-footnote text-fg-muted">{t('ofd_rebuildWhyNot', { reason: row.rebuild_refusal })}</p>}
+        {manage && !manual && row.rebuildable && (
           <div role="group" aria-label={t('pos_actions')} className="flex flex-wrap gap-2">
             <Button variant="secondary" aria-label={t('ofd_rebuildFor', { store: row.store?.name ?? '' })} onClick={onRebuild}>
               {t('ofd_rebuild')}

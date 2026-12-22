@@ -166,8 +166,12 @@ class OfdTerminals
     public function openReceipts(OfdTerminal $terminal): array
     {
         $open = OfdMarketplaceReceipt::where('terminal_id', $terminal->terminal_id)->where('status', OfdMarketplaceReceipt::ALLOCATED);
+        // Also a number refused after an unanswered send (may_be_registered): it too is only ever finished here
+        $doubtful = OfdMarketplaceReceipt::where('terminal_id', $terminal->terminal_id)
+            ->whereIn('status', [OfdMarketplaceReceipt::ALLOCATED, OfdMarketplaceReceipt::REJECTED])
+            ->where(fn ($query) => $query->where('uncertain', true)->orWhere('may_be_registered', true));
 
-        return ['open' => (clone $open)->count(), 'uncertain' => (clone $open)->where('uncertain', true)->count()];
+        return ['open' => (clone $open)->count(), 'uncertain' => $doubtful->count()];
     }
 
     /**

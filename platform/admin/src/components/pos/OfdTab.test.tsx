@@ -51,7 +51,7 @@ const overview = (overrides: Partial<OfdOverview> = {}): OfdOverview => ({
       open_receipts: 2,
     },
   ],
-  receipts: { pending: 1, failed: 2, uncertain: 1, blocked: 3, last_accepted_at: '2026-12-22T09:00:00+00:00' },
+  receipts: { pending: 1, failed: 2, uncertain: 1, blocked: 3, manual_refunds: 1, last_accepted_at: '2026-12-22T09:00:00+00:00' },
   stores: { enabled: 4, komitent_missing: 1 },
   daily_report: { terminal_id: 'VG123456789012', report_date: '2026-12-21', status: 'accepted', sent_at: '2026-12-22T00:20:00+05:00' },
   ...overrides,
@@ -106,6 +106,7 @@ const receiptRow = (overrides: Partial<OfdReceiptRow> = {}): OfdReceiptRow => ({
   vat: '9214.29',
   status: 'rejected',
   uncertain: false,
+  may_be_registered: false,
   sends: 1,
   receipt_status: 'failed',
   error: "OFD chekni rad etdi, kod 30: MXIK kodi noto'g'ri",
@@ -274,7 +275,7 @@ describe('OfdTab', () => {
       'POST /pos/ofd/sales/91/rebuild': () => {
         if (refused) {
           refused = false;
-          return refusal(422, "Chekni hali ham tuzib bo'lmaydi: ovqatxona ma'lumotlari to'liq emas.", { reason: 'still_blocked' }, { code: 'still_blocked' });
+          return refusal(422, "Chekni hali ham tuzib bo'lmaydi: ovqatxona ma'lumotlari to'liq emas.", { reason: 'still_blocked', problems: [{ code: 'mxik_missing', text: "Buyurtmadagi taomda MXIK kodi yo'q." }] }, { code: 'still_blocked' });
         }
         return ok({ receipt_uuid: RECEIPT, status: 'issued', error: null, rebuilt: 0, rows: [] }, { message: "Chek qayta tuzildi va ro'yxatdan o'tdi." });
       },
@@ -294,10 +295,80 @@ describe('OfdTab', () => {
     expect(within(dialog).getByText(/ikki marta chek xavfi/)).toBeInTheDocument();
     await reasonDialog(user, 'Chekni qayta tuzib yuborish', "Qadoq kodi to'ldirildi", 'Qayta tuzish va yuborish');
     expect(await within(dialog).findByText(/Chekni hali ham tuzib bo'lmaydi/)).toBeInTheDocument();
+    // What the store still has to fix is named in the dialog, and the lists are read again after the refusal too
+    expect(within(within(dialog).getByRole('list', { name: 'Tuzatilishi kerak' })).getByText("Buyurtmadagi taomda MXIK kodi yo'q.")).toBeInTheDocument();
+    await waitFor(() => expect(callsTo('GET', '/pos/ofd/sales').length).toBeGreaterThan(1));
     await user.click(within(dialog).getByRole('button', { name: 'Qayta tuzish va yuborish' }));
     await waitFor(() => expect(callsTo('POST', '/pos/ofd/sales/91/rebuild')).toHaveLength(2));
     expect(callsTo('POST', '/pos/ofd/sales/91/rebuild').at(-1)?.body).toEqual({ reason: "Qadoq kodi to'ldirildi" });
     expect(await screen.findByText("Chek qayta tuzildi va ro'yxatdan o'tdi.")).toBeInTheDocument();
+  });
+
+  it('marks a number refused after an unanswered send, filters by it and offers only the retry with the same bytes', async () => {
+    const { callsTo } = mockFetch({
+      ...ME(['devices.view', 'stores.manage']),
+      'GET /pos/ofd/overview': () => ok(overview()),
+      'GET /pos/ofd/receipts': () =>
+        ok(page([receiptRow({ status: 'rejected', uncertain: false, may_be_registered: true, receipt_status: 'failed', retryable: true, rebuildable: false, rebuild_refusal: "Chek OFD'da ro'yxatdan o'tgan bo'lishi mumkin (VFM VG123456789012, chek raqami 41)" })])),
+    });
+    const user = userEvent.setup();
+    renderPage(<OfdTab />);
+
+    await user.click(await screen.findByRole('button', { name: 'Cheklar jurnali' }));
+    const list = await screen.findByRole('list', { name: 'OFD cheklari jurnali' });
+    expect(within(list).getByText("Javobsiz urinishdan so'ng rad etilgan: OFD'da bo'lishi mumkin, qayta tuzilmaydi")).toBeInTheDocument();
+    expect(within(list).getByText(/Qayta tuzib bo'lmaydi: Chek OFD'da ro'yxatdan o'tgan bo'lishi mumkin/)).toBeInTheDocument();
+    expect(within(list).queryByRole('button', { name: /qayta tuzib yuborish/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: "OFD'da bo'lishi mumkin (rad etilganlar ham)" }));
+    await waitFor(() => expect(callsTo('GET', '/pos/ofd/receipts').at(-1)?.query.get('may_be_registered')).toBe('1'));
+
+    await user.click(await screen.findByRole('button', { name: 'VG123456789012 № 41 chekini qayta yuborish' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Chekni qayta yuborish' });
+    expect(within(dialog).getByText(/avvalgi hujjat o'zgarishsiz \(bayt-bayt\) qayta yuboriladi/)).toBeInTheDocument();
+  });
+
+  it('issues the refund receipt of a cancelled order whose money went back by hand', async () => {
+    const { callsTo } = mockFetch({
+      ...ME(['devices.view', 'stores.manage']),
+      'GET /pos/ofd/overview': () => ok(overview()),
+      'GET /pos/ofd/sales': () => ok(page([saleRow({ payment_id: 95, status: 'manual_refund', problems: [], receipt_uuid: RECEIPT, rebuildable: false, rebuild_refusal: "Bu to'lovning cheki allaqachon ro'yxatdan o'tgan.", provider: 'click' })])),
+      'POST /pos/ofd/sales/95/manual-refund': () => ok({ receipt_uuid: RECEIPT, status: 'issued', error: null, amount: '86000.00', rows: [] }, { message: "Qaytarish cheki ro'yxatdan o'tdi." }),
+    });
+    const user = userEvent.setup();
+    renderPage(<OfdTab />);
+
+    // The overview counts them
+    expect(await screen.findByText('Qaytarish cheki kutilmoqda')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: "To'xtab qolgan sotuvlar" }));
+    await user.click(await screen.findByRole('button', { name: "Qo'lda qaytarilgan" }));
+    await waitFor(() => expect(callsTo('GET', '/pos/ofd/sales').at(-1)?.query.get('status')).toBe('manual_refund'));
+    expect(await screen.findByText(/Pul mijozga qaytarilgach «Qaytarish chekini chiqarish»ni bosing/)).toBeInTheDocument();
+    const list = await screen.findByRole('list', { name: "Cheki to'xtab qolgan sotuvlar" });
+    // Not a stuck sale: no rebuild and no "cannot be rebuilt" line, only the refund receipt
+    expect(within(list).queryByRole('button', { name: /qayta tuzib yuborish/ })).not.toBeInTheDocument();
+    expect(within(list).queryByText(/Qayta tuzib bo'lmaydi/)).not.toBeInTheDocument();
+
+    await user.click(within(list).getByRole('button', { name: 'Lazzat Oshxona sotuvi uchun qaytarish chekini chiqarish' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Qaytarish chekini chiqarish' });
+    expect(within(dialog).getByText(/provayder \(Click\/Payme\) kabinetida tekshiring/)).toBeInTheDocument();
+    await reasonDialog(user, 'Qaytarish chekini chiqarish', 'Click kabinetida qaytarildi', 'Chekni chiqarish');
+    await waitFor(() => expect(callsTo('POST', '/pos/ofd/sales/95/manual-refund').at(-1)?.body).toEqual({ reason: 'Click kabinetida qaytarildi' }));
+    expect(await screen.findByText("Qaytarish cheki ro'yxatdan o'tdi.")).toBeInTheDocument();
+  });
+
+  it('hides the refund receipt button from a member who may only read', async () => {
+    mockFetch({
+      ...ME(['devices.view']),
+      'GET /pos/ofd/overview': () => ok(overview()),
+      'GET /pos/ofd/sales': () => ok(page([saleRow({ payment_id: 95, status: 'manual_refund', problems: [], rebuildable: false, rebuild_refusal: null })])),
+    });
+    const user = userEvent.setup();
+    renderPage(<OfdTab />);
+    await user.click(await screen.findByRole('button', { name: "To'xtab qolgan sotuvlar" }));
+    const list = await screen.findByRole('list', { name: "Cheki to'xtab qolgan sotuvlar" });
+    expect(within(list).getByText(/OFD'da qaytarish cheki hali yo'q/)).toBeInTheDocument();
+    expect(within(list).queryByRole('button', { name: /qaytarish chekini chiqarish/ })).not.toBeInTheDocument();
   });
 
   it('lists the daily reports with the answer of the OFD for a refused one', async () => {

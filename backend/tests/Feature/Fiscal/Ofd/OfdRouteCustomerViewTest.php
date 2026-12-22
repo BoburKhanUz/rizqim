@@ -6,6 +6,7 @@ use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Integrations\FiscalizedBy;
 use App\Models\FiscalReceipt;
 use App\Models\Order;
+use App\Models\Payment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -114,5 +115,20 @@ class OfdRouteCustomerViewTest extends TestCase
             $this->assertSame([], $this->receiptsShown($order));
             $this->assertNull($order->fresh()->fiscalized_by);
         }
+
+        // Review: every one of them says "no fiscal receipt" from the moment it was written, so the day the
+        // environment becomes production (the pilot's go-live) none of the rehearsal's rows or states is shown
+        $this->assertSame([true, true, true], [$this->receiptsOf($issued)->sole()->non_fiscal, $this->receiptsOf($waiting)->sole()->non_fiscal, $this->receiptsOf($refused)->sole()->non_fiscal]);
+        $this->assertTrue(Payment::where('order_id', $blocked->id)->where('status', 'paid')->sole()->payload['fiscal']['non_fiscal']);
+        $this->production();
+        foreach ([$issued, $waiting, $refused, $blocked] as $order) {
+            $this->assertSame([], $this->receiptsShown($order));
+        }
+        // While a production order's own state is shown as before
+        $this->product->forceFill(['mxik_code' => null])->save();
+        $real = $this->ofdOrder('click');
+        $this->completeClick($real, '1946296777')->assertJsonPath('error', 0);
+        $this->assertFalse(Payment::where('order_id', $real->id)->where('status', 'paid')->sole()->payload['fiscal']['non_fiscal']);
+        $this->assertSame(['sale', 'unavailable', 'rizqim'], array_values(array_intersect_key($this->receiptsShown($real)[0], ['type' => 1, 'status' => 1, 'provider' => 1])));
     }
 }

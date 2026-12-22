@@ -124,6 +124,50 @@ class OfdRouteDecisionTest extends TestCase
         $this->assertSame('payment_provider', $this->checkout($this->customer, 1, 'click')->fresh()->fiscal_route);
     }
 
+    public function test_a_platform_that_could_not_register_a_receipt_right_now_keeps_the_provider_path(): void
+    {
+        $this->assertSame('ofd_marketplace', $this->decide());
+
+        // The OFD refused the VFM's signature (code 5) and accepted nothing since
+        app(OfdTerminals::class)->flagSignatureRejected($this->terminal);
+        $this->assertSame('payment_provider', $this->decide());
+        $this->assertSame('payment_provider', $this->checkout($this->customer, 1, 'click')->fresh()->fiscal_route);
+        app(OfdTerminals::class)->clearSignatureRejected($this->terminal->fresh());
+        $this->assertSame('ofd_marketplace', $this->decide());
+
+        // No OFD address for the environment
+        $urls = [config('fiscal.ofd_marketplace.base_url'), config('fiscal.ofd_marketplace.default_base_urls.emulator')];
+        config(['fiscal.ofd_marketplace.base_url' => null, 'fiscal.ofd_marketplace.default_base_urls.emulator' => null]);
+        $this->assertNotNull(app(\App\Domain\Fiscal\Ofd\OfdClient::class)->baseUrlProblem('emulator'));
+        $this->assertSame('payment_provider', $this->decide());
+        config(['fiscal.ofd_marketplace.base_url' => $urls[0], 'fiscal.ofd_marketplace.default_base_urls.emulator' => $urls[1]]);
+        $this->assertSame('ofd_marketplace', $this->decide());
+
+        // The key file is gone: seen at most a minute later (the look at the file is cached)
+        $key = "{$this->ofdKeyDir}/{$this->terminal->key_name}" . \App\Domain\Fiscal\Ofd\OfdSigner::KEY_EXTENSION;
+        $pem = file_get_contents($key);
+        unlink($key);
+        $this->assertSame('ofd_marketplace', $this->decide(), 'the last look is trusted for a minute');
+        $this->travel(61)->seconds();
+        $this->assertSame('payment_provider', $this->decide());
+        $this->assertSame('payment_provider', $this->checkout($this->customer, 1, 'click')->fresh()->fiscal_route);
+
+        // A key of another certificate is no better
+        $this->travel(61)->seconds();
+        file_put_contents($key, $this->pki->issue()['key']);
+        $this->assertSame('payment_provider', $this->decide());
+
+        // The right key is back
+        $this->travel(61)->seconds();
+        file_put_contents($key, $pem);
+        $this->assertSame('ofd_marketplace', $this->decide());
+        $this->assertSame('ofd_marketplace', $this->checkout($this->customer, 1, 'click')->fresh()->fiscal_route);
+
+        // The numbers of the VFM ran out
+        OfdTerminal::whereKey($this->terminal->id)->update(['last_receipt_seq' => \App\Domain\Fiscal\Ofd\OfdMarketplace::MAX_RECEIPT_SEQ]);
+        $this->assertSame('payment_provider', $this->decide());
+    }
+
     public function test_a_store_the_komitent_check_found_missing_or_one_without_a_tin_keeps_the_provider_path(): void
     {
         $komitent = function (?string $status): void {
@@ -159,7 +203,7 @@ class OfdRouteDecisionTest extends TestCase
     public function test_a_failure_while_deciding_never_fails_the_checkout(): void
     {
         Log::spy();
-        $this->mock(OfdTerminals::class, fn ($mock) => $mock->shouldReceive('ready')->andThrow(new \RuntimeException('the terminals table is away')));
+        $this->mock(\App\Domain\Fiscal\Ofd\OfdReadiness::class, fn ($mock) => $mock->shouldReceive('canRegister')->andThrow(new \RuntimeException('the terminals table is away')));
 
         $order = DB::transaction(fn () => $this->checkout($this->customer, 1, 'click'));
 

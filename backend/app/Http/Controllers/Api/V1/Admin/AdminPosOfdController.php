@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Fiscal\FiscalService;
 use App\Domain\Fiscal\Ofd\OfdMarketplace;
+use App\Domain\Fiscal\Ofd\OfdMarketplaceOrders;
 use App\Domain\Fiscal\Ofd\OfdReadiness;
 use App\Domain\Fiscal\Ofd\OfdSaleRebuild;
 use App\Http\Requests\Admin\AdminRules;
@@ -16,9 +17,12 @@ use App\Models\Store;
 use App\Services\Admin\AdminAudit;
 use App\Services\Admin\Pos\PosOfd;
 use App\Services\Admin\Pos\PosPage;
+use App\Support\Money;
 use App\Support\UzValidation;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -49,7 +53,7 @@ class AdminPosOfdController extends AdminController
      * `terminals`: every VFM, the active ones first — `current` is the one new receipts are signed with, `days_left`
      * of its certificate (negative: expired), `open_receipts` numbers not answered yet (a retired VFM's key file
      * stays until this is 0). `receipts`: pending and failed OFD receipts, journal rows that may be registered at the
-     * OFD without an answer (`uncertain`), paid sales whose receipt could not be built in the last 30 days
+     * OFD without an answer (`uncertain`: unanswered now, or refused after an unanswered send), paid sales whose receipt could not be built in the last 30 days
      * (`blocked`). `commissioner_tin` is what a restaurant registers on my.soliq.uz.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . PosOfd::OVERVIEW . '}')]
@@ -200,7 +204,9 @@ class AdminPosOfdController extends AdminController
      *
      * One row per receipt and OFD number (VFM + ReceiptSeq), newest first, pages. Filters: `store_id`, `status`
      * (allocated: has a number, not accepted yet; accepted; rejected: the OFD refused it for good; replaced),
-     * `uncertain` (1: a send got no answer, the OFD may hold the number), `q` (a VFM number, a receipt number or the
+     * `uncertain` (1: the last send got no answer), `may_be_registered` (1: the OFD may hold the number — the last
+     * send is unanswered, or an earlier one was and the OFD then refused the number: such a sale is never built again,
+     * only sent again as it is), `q` (a VFM number, a receipt number or the
      * receipt's uuid). `kind` 0 sale / refund, 1 advance, 2 credit. `receipt_status` is the fiscal receipt's (pending,
      * failed, issued), `error` its reason, `ofd_code` / `ofd_message` the OFD's last answer. `last_sent_at` is the
      * last send or the answer to it. `fiscal_sign` and `qr_url` once accepted (`non_fiscal`: an emulator or test
@@ -215,6 +221,7 @@ class AdminPosOfdController extends AdminController
             'store_id' => 'nullable|integer|min:1|max:999999999999999999',
             'status' => ['nullable', Rule::in([OfdMarketplaceReceipt::ALLOCATED, OfdMarketplaceReceipt::ACCEPTED, OfdMarketplaceReceipt::REJECTED, OfdMarketplaceReceipt::REPLACED])],
             'uncertain' => 'nullable|boolean',
+            'may_be_registered' => 'nullable|boolean',
             'q' => 'nullable|string|min:1|max:64',
             'per_page' => 'nullable|integer|min:1|max:100',
             'page' => 'nullable|integer|min:1',
@@ -245,14 +252,15 @@ class AdminPosOfdController extends AdminController
             return $this->refuse('OFD cheki topilmadi.', 'not_found', 404);
         }
         if ($receipt->status === FiscalReceiptStatus::ISSUED) {
-            return $this->refuse("Chek allaqachon ro'yxatdan o'tgan.", 'already_issued', 422);
+            return $this->refused($request, $receipt, (int) $receipt->store_id, 'already_issued', "Chek allaqachon ro'yxatdan o'tgan.");
         }
         if (OfdSaleRebuild::supersededBy($receipt) !== null) {
-            return $this->refuse("Bu chek o'rniga qayta tuzilgan chek bor: eski chek qayta yuborilmaydi.", 'superseded', 422);
+            return $this->refused($request, $receipt, (int) $receipt->store_id, 'superseded', "Bu chek o'rniga qayta tuzilgan chek bor: eski chek qayta yuborilmaydi.");
         }
 
         $uncertain = OfdMarketplaceReceipt::where('store_id', $receipt->store_id)->where('fiscal_receipt_uuid', $receipt->uuid)
-            ->where('status', OfdMarketplaceReceipt::ALLOCATED)->where('uncertain', true)->exists();
+            ->whereIn('status', [OfdMarketplaceReceipt::ALLOCATED, OfdMarketplaceReceipt::REJECTED])
+            ->where(fn ($query) => $query->where('uncertain', true)->orWhere('may_be_registered', true))->exists();
         $before = ['status' => $receipt->status->value, 'attempts' => (int) $receipt->attempts];
         $receipt = $service->retryNow($receipt);
         $after = ['status' => $receipt->status->value, 'attempts' => (int) $receipt->attempts];
@@ -277,12 +285,17 @@ class AdminPosOfdController extends AdminController
      * incomplete — `problems`) or was refused (`failed`), newest first, pages. `status`: open (both, the default),
      * blocked, failed; `store_id`; `days` back (1-180, default 30). `rebuildable`: "Qayta tuzib yuborish" may be
      * asked, `rebuild_refusal` says why not. No customer data.
+     *
+     * `status=manual_refund` lists another kind of open sale instead: the order was cancelled, rejected or refunded,
+     * its payment stays paid because the money goes back by hand in the provider's cabinet (Click, Payme), the sale
+     * receipt is registered at the OFD and no refund receipt exists yet. Once the money is back the team issues it
+     * with "Qaytarish chekini chiqarish" (POST …/manual-refund).
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{data: list<' . PosOfd::SALE . '>, ' . PosPage::SHAPE . '}}')]
     public function sales(Request $request): JsonResponse
     {
         $filters = $request->validate([
-            'status' => ['nullable', Rule::in(['open', 'blocked', 'failed'])],
+            'status' => ['nullable', Rule::in(['open', 'blocked', 'failed', 'manual_refund'])],
             'store_id' => 'nullable|integer|min:1|max:999999999999999999',
             'days' => 'nullable|integer|min:1|max:180',
             'per_page' => 'nullable|integer|min:1|max:100',
@@ -301,7 +314,7 @@ class AdminPosOfdController extends AdminController
      * sale receipt of the payment is built again from the order and sent. Allowed ONLY when the OFD cannot hold a
      * number of an earlier receipt: nothing was written yet, or every earlier receipt failed and each of its journal
      * rows was refused for good and is not `uncertain`. Refused with 422 otherwise: `already_issued` (a receipt or a
-     * journal row was accepted), `may_be_registered` (an uncertain row: check at the OFD first), `number_open` (a
+     * journal row was accepted), `may_be_registered` (a row the OFD may hold, also after a refusal: check at the OFD first), `number_open` (a
      * number not refused for good: use the retry), `in_progress` (a receipt is pending), `not_paid`, `not_ofd_order`,
      * `still_blocked` (`data.problems` lists what is still missing), `not_written`. On success the answer is the new
      * receipt (`rebuilt`: the number of this rebuild, 0 when it is the payment's first receipt) with its journal rows.
@@ -317,9 +330,23 @@ class AdminPosOfdController extends AdminController
             return $this->refuse("To'lov topilmadi.", 'not_found', 404);
         }
 
-        $result = $rebuild->rebuild($payment);
+        try {
+            $result = $rebuild->rebuild($payment);
+        } catch (QueryException $e) {
+            // Review S4: another rebuild or a retry of the same receipt holds the rows (lock_timeout, SQLSTATE 55P03):
+            // not a fault, the other one is at work
+            if (!in_array((string) $e->getCode(), ['55P03', '40P01'], true)) {
+                throw $e;
+            }
+
+            return $this->refused($request, $payment, (int) $payment->store_id, OfdSaleRebuild::REFUSED_IN_PROGRESS,
+                'Bu chek ustida hozir boshqa amal bajarilmoqda (qayta yuborish yoki qayta tuzish): bir ozdan keyin qayta urinib ko\'ring.',
+                ['payment_id' => (int) $payment->id, 'order_id' => (int) $payment->order_id]);
+        }
         if ($result['refused'] !== null) {
-            return $this->refuse($result['refused'][1], $result['refused'][0], 422, $result['problems'] !== [] ? ['problems' => PosOfd::problems($result['problems'])] : []);
+            return $this->refused($request, $payment, (int) $payment->store_id, $result['refused'][0], $result['refused'][1],
+                ['payment_id' => (int) $payment->id, 'order_id' => (int) $payment->order_id],
+                $result['problems'] !== [] ? ['problems' => PosOfd::problems($result['problems'])] : []);
         }
 
         /** @var FiscalReceipt $receipt */
@@ -339,6 +366,55 @@ class AdminPosOfdController extends AdminController
         ], $receipt->status === FiscalReceiptStatus::ISSUED
             ? "Chek qayta tuzildi va ro'yxatdan o'tdi."
             : 'Chek qayta tuzildi, lekin hali ro\'yxatdan o\'tmadi: ' . ($receipt->error ?? 'OFD javobi kutilmoqda.'));
+    }
+
+    /**
+     * OFD marketplace: issue the refund receipt of a manual refund
+     *
+     * `reason`. "Qaytarish chekini chiqarish": for a payment of a cancelled, rejected or refunded order that stays
+     * paid because its money is given back by hand in the provider's cabinet (Click, Payme). After the money went
+     * back, this issues the refund receipt for the whole payment against the registered sale receipt. Asked twice it
+     * issues nothing new (one receipt per sale and amount). 422 `not_ofd_order`, `not_manual_refund` (the order is not
+     * closed, the payment is not flagged for a manual refund or is refunded already), `sale_not_issued` (the sale
+     * receipt is not registered at the OFD: there is nothing to refund there). The answer is the refund receipt with
+     * its journal rows.
+     */
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{receipt_uuid: string, status: \'pending\'|\'failed\'|\'issued\', error: string|null, amount: string, rows: list<' . PosOfd::RECEIPT . '>}}')]
+    #[ApiDocResponse(404, 'No such payment (not_found)', type: self::ERROR)]
+    #[ApiDocResponse(422, 'Refused (see the description)', type: self::ERROR)]
+    public function manualRefund(Request $request, int $paymentId, OfdMarketplaceOrders $orders): JsonResponse
+    {
+        $request->validate(['reason' => AdminRules::reason()], UzValidation::messages());
+        $payment = Payment::with(['order' => fn ($query) => $query->withTrashed()])->find($paymentId);
+        if ($payment === null || $payment->order_id === null) {
+            return $this->refuse("To'lov topilmadi.", 'not_found', 404);
+        }
+        $context = ['payment_id' => (int) $payment->id, 'order_id' => (int) $payment->order_id];
+
+        $result = $orders->confirmManualRefund($payment);
+        if ($result['refused'] !== null) {
+            return $this->refused($request, $payment, (int) $payment->store_id, $result['refused'][0], $result['refused'][1], $context);
+        }
+        $receipt = collect($result['receipts'])->last();
+        if (!$receipt instanceof FiscalReceipt) {
+            // Confirmed, but the receipt could not be written (the fiscal core refused the document): logged there
+            return $this->refused($request, $payment, (int) $payment->store_id, 'not_written', "Qaytarish cheki yozilmadi: jurnalga qarang va qayta urinib ko'ring.", $context);
+        }
+
+        $receipt = $receipt->fresh() ?? $receipt;
+        AdminAudit::for($request)->subject($receipt)->store((int) $receipt->store_id)
+            ->changes([], ['status' => $receipt->status->value])
+            ->meta($context + ['amount' => Money::of($receipt->total)->toString(), 'provider' => (string) $payment->provider]);
+
+        return $this->success([
+            'receipt_uuid' => $receipt->uuid,
+            'status' => $receipt->status->value,
+            'error' => $receipt->status === FiscalReceiptStatus::ISSUED ? null : ($receipt->error !== null ? mb_substr((string) $receipt->error, 0, 500) : null),
+            'amount' => Money::of($receipt->total)->toString(),
+            'rows' => $this->ofd->rowsOfReceipt($receipt),
+        ], $receipt->status === FiscalReceiptStatus::ISSUED
+            ? "Qaytarish cheki ro'yxatdan o'tdi."
+            : "Qaytarish cheki yozildi, lekin hali ro'yxatdan o'tmadi: " . ($receipt->error ?? 'OFD javobi kutilmoqda.'));
     }
 
     /**
@@ -364,6 +440,20 @@ class AdminPosOfdController extends AdminController
             ->paginate(PosPage::perPage($filters['per_page'] ?? null));
 
         return $this->success(PosPage::of($page, collect($page->items())->map(fn (OfdDailyReport $report) => $this->ofd->dailyReportRow($report))->all()));
+    }
+
+    /**
+     * A write the rules refused (422): answered like every refusal, and recorded in the audit log all the same with
+     * its code (review N8: who tried to send or build a receipt again, and why it was not done).
+     *
+     * @param  array<string, mixed>  $meta
+     * @param  array<string, mixed>  $data
+     */
+    private function refused(Request $request, Model $subject, int $storeId, string $code, string $message, array $meta = [], array $data = []): JsonResponse
+    {
+        AdminAudit::for($request)->subject($subject)->store($storeId)->meta(['refused' => $code] + $meta)->recordAlways();
+
+        return $this->refuse($message, $code, 422, $data);
     }
 
     private function storeNotFound(): JsonResponse

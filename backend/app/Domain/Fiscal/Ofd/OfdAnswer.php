@@ -36,6 +36,12 @@ final readonly class OfdAnswer
             return null;
         }
 
+        // Review N3: the free text may repeat a value of the document (the buyer's phone). It is masked here, once,
+        // before anything keeps it: the receipt's error, the journal's copy of the answer, a log line
+        if (is_string($raw['Message'] ?? null)) {
+            $raw['Message'] = self::maskDigits($raw['Message']);
+        }
+
         $text = fn (string $key): ?string => is_scalar($raw[$key] ?? null) && (string) $raw[$key] !== '' ? (string) $raw[$key] : null;
         $seq = $raw['ReceiptSeq'] ?? null;
 
@@ -50,6 +56,16 @@ final readonly class OfdAnswer
             reportDate: $text('ReportDate'),
             raw: array_filter($raw, 'is_string', ARRAY_FILTER_USE_KEY),
         );
+    }
+
+    /**
+     * Free text of the OFD with every run of 9 to 12 digits masked (a phone number, with or without the country
+     * code). Longer runs (an MXIK code, a PINFL) and a VFM number (letters before its digits) stay: they are what the
+     * operator needs to read in a refusal.
+     */
+    public static function maskDigits(string $text): string
+    {
+        return (string) preg_replace('/(?<![A-Za-z0-9])\d{9,12}(?!\d)/', '•••', $text);
     }
 
     public function accepted(): bool

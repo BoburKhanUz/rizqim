@@ -118,6 +118,20 @@ class Order extends Model
     protected static function boot()
     {
         parent::boot();
+
+        // Wave F (review): who issues the order's receipt is decided once, when the order is placed. The column stays
+        // fillable (ModelFillableTest: every column of this table is), so the rule is kept here instead: no later save
+        // of the model — an update() with request data, a fill(), a careless forceFill() — can move an order to the
+        // other route (and so to a second receipt). The change is dropped and logged, never thrown: a save of an
+        // order is a payment, a cancellation, a status change
+        static::updating(function (Order $order) {
+            if ($order->isDirty('fiscal_route')) {
+                \Illuminate\Support\Facades\Log::error('An attempt to change orders.fiscal_route after checkout was dropped', [
+                    'order_id' => $order->id, 'store_id' => $order->store_id,
+                ]);
+                $order->setAttribute('fiscal_route', $order->getOriginal('fiscal_route'));
+            }
+        });
         
         static::creating(function ($order) {
             if (empty($order->short_code)) {

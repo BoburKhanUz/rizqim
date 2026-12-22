@@ -163,6 +163,10 @@ class CheckProductionConfigCommand extends Command
             if ($active !== null && \App\Domain\Fiscal\Ofd\OfdTerminals::isEmulatorTerminal((string) $active->terminal_id)) {
                 $problems[] = "OFD_MARKETPLACE_ENABLED=true, lekin faol VFM ({$active->terminal_id}) emulyator terminali — productionda OFD bergan sertifikatni o'rnating (ofd:cert:install, ofd:cert:activate)";
             }
+            // The tax committee's helper API (komitent check, MXIK catalogue): https:// only
+            foreach (app(\App\Domain\Fiscal\Ofd\OfdCatalogClient::class)->urlProblems() as $text) {
+                $problems[] = "OFD_MARKETPLACE_ENABLED=true — {$text}";
+            }
             $ca = (string) config('fiscal.ofd_marketplace.ca_file');
             if (trim($ca) === '') {
                 $problems[] = 'OFD_MARKETPLACE_ENABLED=true, lekin OFD_MARKETPLACE_CA_FILE bo\'sh — OFD ildiz sertifikati (PEM) fayli yo\'lini yozing';

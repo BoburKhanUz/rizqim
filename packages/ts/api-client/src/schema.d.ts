@@ -3174,7 +3174,7 @@ export interface paths {
          *     `terminals`: every VFM, the active ones first — `current` is the one new receipts are signed with, `days_left`
          *     of its certificate (negative: expired), `open_receipts` numbers not answered yet (a retired VFM's key file
          *     stays until this is 0). `receipts`: pending and failed OFD receipts, journal rows that may be registered at the
-         *     OFD without an answer (`uncertain`), paid sales whose receipt could not be built in the last 30 days
+         *     OFD without an answer (`uncertain`: unanswered now, or refused after an unanswered send), paid sales whose receipt could not be built in the last 30 days
          *     (`blocked`). `commissioner_tin` is what a restaurant registers on my.soliq.uz.
          */
         get: operations["admin.pos.ofd_overview"];
@@ -3197,7 +3197,9 @@ export interface paths {
          * OFD marketplace: the send journal
          * @description One row per receipt and OFD number (VFM + ReceiptSeq), newest first, pages. Filters: `store_id`, `status`
          *     (allocated: has a number, not accepted yet; accepted; rejected: the OFD refused it for good; replaced),
-         *     `uncertain` (1: a send got no answer, the OFD may hold the number), `q` (a VFM number, a receipt number or the
+         *     `uncertain` (1: the last send got no answer), `may_be_registered` (1: the OFD may hold the number — the last
+         *     send is unanswered, or an earlier one was and the OFD then refused the number: such a sale is never built again,
+         *     only sent again as it is), `q` (a VFM number, a receipt number or the
          *     receipt's uuid). `kind` 0 sale / refund, 1 advance, 2 credit. `receipt_status` is the fiscal receipt's (pending,
          *     failed, issued), `error` its reason, `ofd_code` / `ofd_message` the OFD's last answer. `last_sent_at` is the
          *     last send or the answer to it. `fiscal_sign` and `qr_url` once accepted (`non_fiscal`: an emulator or test
@@ -3251,10 +3253,41 @@ export interface paths {
          *     incomplete — `problems`) or was refused (`failed`), newest first, pages. `status`: open (both, the default),
          *     blocked, failed; `store_id`; `days` back (1-180, default 30). `rebuildable`: "Qayta tuzib yuborish" may be
          *     asked, `rebuild_refusal` says why not. No customer data.
+         *
+         *     `status=manual_refund` lists another kind of open sale instead: the order was cancelled, rejected or refunded,
+         *     its payment stays paid because the money goes back by hand in the provider's cabinet (Click, Payme), the sale
+         *     receipt is registered at the OFD and no refund receipt exists yet. Once the money is back the team issues it
+         *     with "Qaytarish chekini chiqarish" (POST …/manual-refund).
          */
         get: operations["admin.pos.ofd_sales"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/pos/ofd/sales/{paymentId}/manual-refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * OFD marketplace: issue the refund receipt of a manual refund
+         * @description `reason`. "Qaytarish chekini chiqarish": for a payment of a cancelled, rejected or refunded order that stays
+         *     paid because its money is given back by hand in the provider's cabinet (Click, Payme). After the money went
+         *     back, this issues the refund receipt for the whole payment against the registered sale receipt. Asked twice it
+         *     issues nothing new (one receipt per sale and amount). 422 `not_ofd_order`, `not_manual_refund` (the order is not
+         *     closed, the payment is not flagged for a manual refund or is refunded already), `sale_not_issued` (the sale
+         *     receipt is not registered at the OFD: there is nothing to refund there). The answer is the refund receipt with
+         *     its journal rows.
+         */
+        post: operations["admin.pos.ofd_manual_refund_receipted"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3276,7 +3309,7 @@ export interface paths {
          *     sale receipt of the payment is built again from the order and sent. Allowed ONLY when the OFD cannot hold a
          *     number of an earlier receipt: nothing was written yet, or every earlier receipt failed and each of its journal
          *     rows was refused for good and is not `uncertain`. Refused with 422 otherwise: `already_issued` (a receipt or a
-         *     journal row was accepted), `may_be_registered` (an uncertain row: check at the OFD first), `number_open` (a
+         *     journal row was accepted), `may_be_registered` (a row the OFD may hold, also after a refusal: check at the OFD first), `number_open` (a
          *     number not refused for good: use the retry), `in_progress` (a receipt is pending), `not_paid`, `not_ofd_order`,
          *     `still_blocked` (`data.problems` lists what is still missing), `not_written`. On success the answer is the new
          *     receipt (`rebuilt`: the number of this rebuild, 0 when it is the payment's first receipt) with its journal rows.
@@ -25627,6 +25660,7 @@ export interface operations {
                                 failed: number;
                                 uncertain: number;
                                 blocked: number;
+                                manual_refunds: number;
                                 last_accepted_at: string | null;
                             };
                             stores: {
@@ -25652,6 +25686,7 @@ export interface operations {
                 store_id?: number | null;
                 status?: "allocated" | "accepted" | "rejected" | "replaced" | null;
                 uncertain?: boolean | null;
+                may_be_registered?: boolean | null;
                 q?: string | null;
                 per_page?: number | null;
                 page?: number | null;
@@ -25691,6 +25726,7 @@ export interface operations {
                                 /** @enum {string} */
                                 status: "allocated" | "accepted" | "rejected" | "replaced";
                                 uncertain: boolean;
+                                may_be_registered: boolean;
                                 sends: number;
                                 /** @enum {string|null} */
                                 receipt_status: "pending" | "failed" | "issued" | null;
@@ -25772,6 +25808,7 @@ export interface operations {
                                 /** @enum {string} */
                                 status: "allocated" | "accepted" | "rejected" | "replaced";
                                 uncertain: boolean;
+                                may_be_registered: boolean;
                                 sends: number;
                                 /** @enum {string|null} */
                                 receipt_status: "pending" | "failed" | "issued" | null;
@@ -25819,7 +25856,7 @@ export interface operations {
     "admin.pos.ofd_sales": {
         parameters: {
             query?: {
-                status?: "open" | "blocked" | "failed" | null;
+                status?: "open" | "blocked" | "failed" | "manual_refund" | null;
                 store_id?: number | null;
                 days?: number | null;
                 per_page?: number | null;
@@ -25854,7 +25891,7 @@ export interface operations {
                                 amount: string;
                                 paid_at: string | null;
                                 /** @enum {string} */
-                                status: "blocked" | "failed";
+                                status: "blocked" | "failed" | "manual_refund";
                                 problems: {
                                     code: string;
                                     text: string;
@@ -25873,6 +25910,102 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.pos.ofd_manual_refund_receipted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paymentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            receipt_uuid: string;
+                            /** @enum {string} */
+                            status: "pending" | "failed" | "issued";
+                            error: string | null;
+                            amount: string;
+                            rows: {
+                                id: number;
+                                receipt_uuid: string;
+                                store: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                order: {
+                                    id: number;
+                                    short_code: string | null;
+                                } | null;
+                                terminal_id: string;
+                                receipt_seq: number;
+                                kind: number;
+                                is_refund: boolean;
+                                amount: string;
+                                vat: string;
+                                /** @enum {string} */
+                                status: "allocated" | "accepted" | "rejected" | "replaced";
+                                uncertain: boolean;
+                                may_be_registered: boolean;
+                                sends: number;
+                                /** @enum {string|null} */
+                                receipt_status: "pending" | "failed" | "issued" | null;
+                                error: string | null;
+                                ofd_code: number | null;
+                                ofd_message: string | null;
+                                receipt_time: string;
+                                created_at: string | null;
+                                last_sent_at: string | null;
+                                accepted_at: string | null;
+                                fiscal_sign: string | null;
+                                qr_url: string | null;
+                                non_fiscal: boolean;
+                                retryable: boolean;
+                                superseded: boolean;
+                                payment_id: number | null;
+                                rebuildable: boolean;
+                                rebuild_refusal: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such payment (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Refused (see the description) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     "admin.pos.ofd_sale_rebuilt": {
@@ -25926,6 +26059,7 @@ export interface operations {
                                 /** @enum {string} */
                                 status: "allocated" | "accepted" | "rejected" | "replaced";
                                 uncertain: boolean;
+                                may_be_registered: boolean;
                                 sends: number;
                                 /** @enum {string|null} */
                                 receipt_status: "pending" | "failed" | "issued" | null;
