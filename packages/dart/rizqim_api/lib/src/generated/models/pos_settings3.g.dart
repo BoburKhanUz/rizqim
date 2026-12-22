@@ -26,6 +26,9 @@ PosSettings3 _$PosSettings3FromJson(Map<String, dynamic> json) => PosSettings3(
       : BookingConfirmation3.fromJson(
           json['booking_confirmation'] as Map<String, dynamic>,
         ),
+  debtReminders: json['debt_reminders'] == null
+      ? null
+      : DebtReminders3.fromJson(json['debt_reminders'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PosSettings3ToJson(PosSettings3 instance) =>
@@ -41,4 +44,5 @@ Map<String, dynamic> _$PosSettings3ToJson(PosSettings3 instance) =>
       'auto_print_bill': instance.autoPrintBill,
       'bill_printer': instance.billPrinter,
       'booking_confirmation': instance.bookingConfirmation,
+      'debt_reminders': instance.debtReminders,
     };

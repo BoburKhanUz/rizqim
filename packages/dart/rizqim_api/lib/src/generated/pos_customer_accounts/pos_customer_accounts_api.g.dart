@@ -223,6 +223,82 @@ class _PosCustomerAccountsApi implements PosCustomerAccountsApi {
   }
 
   @override
+  Future<GetV1PosCustomerAccountsUuidReminderResponse> customerAccountReminder({
+    required String uuid,
+    int? branchId,
+  }) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{r'branch_id': branchId};
+    queryParameters.removeWhere((k, v) => v == null);
+    final _headers = <String, dynamic>{};
+    const Map<String, dynamic>? _data = null;
+    final _options =
+        _setStreamType<GetV1PosCustomerAccountsUuidReminderResponse>(
+          Options(method: 'GET', headers: _headers, extra: _extra)
+              .compose(
+                _dio.options,
+                '/v1/pos/customer-accounts/${uuid}/reminder',
+                queryParameters: queryParameters,
+                data: _data,
+              )
+              .copyWith(
+                baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl),
+              ),
+        );
+    final _result = await _dio.fetch<Map<String, Object?>>(_options);
+    late GetV1PosCustomerAccountsUuidReminderResponse _value;
+    try {
+      _value = GetV1PosCustomerAccountsUuidReminderResponse.fromJson(
+        _result.data!,
+      );
+    } on Object catch (e, s) {
+      errorLogger?.logError(e, s, _options, response: _result);
+      rethrow;
+    }
+    return _value;
+  }
+
+  @override
+  Future<PostV1PosCustomerAccountsUuidReminderResponse>
+  customerAccountSendReminder({
+    required String uuid,
+    required String idempotencyKey,
+    V1PosCustomerAccountsUuidReminderRequestBody? body,
+  }) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    queryParameters.removeWhere((k, v) => v == null);
+    final _headers = <String, dynamic>{r'Idempotency-Key': idempotencyKey};
+    _headers.removeWhere((k, v) => v == null);
+    final _data = <String, dynamic>{};
+    _data.addAll(body?.toJson() ?? <String, dynamic>{});
+    final _options =
+        _setStreamType<PostV1PosCustomerAccountsUuidReminderResponse>(
+          Options(method: 'POST', headers: _headers, extra: _extra)
+              .compose(
+                _dio.options,
+                '/v1/pos/customer-accounts/${uuid}/reminder',
+                queryParameters: queryParameters,
+                data: _data,
+              )
+              .copyWith(
+                baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl),
+              ),
+        );
+    final _result = await _dio.fetch<Map<String, Object?>>(_options);
+    late PostV1PosCustomerAccountsUuidReminderResponse _value;
+    try {
+      _value = PostV1PosCustomerAccountsUuidReminderResponse.fromJson(
+        _result.data!,
+      );
+    } on Object catch (e, s) {
+      errorLogger?.logError(e, s, _options, response: _result);
+      rethrow;
+    }
+    return _value;
+  }
+
+  @override
   Future<PostV1PosCustomerAccountsUuidRepaymentsResponse> customerAccountRepay({
     required String uuid,
     required String idempotencyKey,

@@ -28,6 +28,7 @@ Account5 _$Account5FromJson(Map<String, dynamic> json) => Account5(
   chargeApproval: json['charge_approval'] as bool,
   talonMode: TalonMode.fromJson(json['talon_mode'] as String),
   membersCount: (json['members_count'] as num).toInt(),
+  lastRemindedAt: json['last_reminded_at'] as String?,
   createdAt: json['created_at'] as String?,
   updatedAt: json['updated_at'] as String?,
 );
@@ -54,6 +55,7 @@ Map<String, dynamic> _$Account5ToJson(Account5 instance) => <String, dynamic>{
   'charge_approval': instance.chargeApproval,
   'talon_mode': instance.talonMode,
   'members_count': instance.membersCount,
+  'last_reminded_at': instance.lastRemindedAt,
   'created_at': instance.createdAt,
   'updated_at': instance.updatedAt,
 };

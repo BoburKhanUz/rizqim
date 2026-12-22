@@ -33,6 +33,7 @@ class Data311 {
     required this.chargeApproval,
     required this.talonMode,
     required this.membersCount,
+    required this.lastRemindedAt,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -75,6 +76,8 @@ class Data311 {
   final TalonMode talonMode;
   @JsonKey(name: 'members_count')
   final int membersCount;
+  @JsonKey(name: 'last_reminded_at')
+  final String? lastRemindedAt;
   @JsonKey(name: 'created_at')
   final String? createdAt;
   @JsonKey(name: 'updated_at')

@@ -6598,7 +6598,8 @@ export interface paths {
          *     confirmed; `sms` false by default — SMS costs money; `cancel_policy` the cancellation rule in it, or null),
          *     `auto_print_bill` (true by default — the waiter's "Schyot so'rash" makes the bill and the till prints the pre-check
          *     by itself), `bill_printer` (id of a receipt printer of the branch it is printed on; null: the receipt printer of the
-         *     printing till).
+         *     printing till), `debt_reminders` (wave U-1: `enabled` false by default — a manager may send a debtor the nasiya
+         *     reminder on Telegram; `cooldown_days` 3 by default — one reminder per account in this many days).
          */
         get: operations["branchPosSettings.show"];
         /**
@@ -6610,7 +6611,8 @@ export interface paths {
          *     `unaccepted_online_minutes` 1-120, `cash_out_amount` 0-100000000; null switches that alert off); `holidays` replaces the whole list (up to 400 dates); `booking_slot_minutes` 30-1440 (how long a booking without an end
          *     time holds its room; null: the server default); `booking_confirmation` merges key by key (`auto_send`, `sms`
          *     booleans, `cancel_policy` text up to 300 characters or null); `auto_print_bill` boolean; `bill_printer` (id of an
-         *     active receipt printer of this branch, or null). An unknown key is 422.
+         *     active receipt printer of this branch, or null); `debt_reminders` merges key by key (`enabled` boolean,
+         *     `cooldown_days` 1-30). An unknown key is 422.
          */
         put: operations["branchPosSettings.update"];
         post?: never;
@@ -12227,6 +12229,44 @@ export interface paths {
         patch: operations["corporateAccount.updateMember"];
         trace?: never;
     };
+    "/v1/pos/customer-accounts/{uuid}/reminder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Debt reminder: preview
+         * @description Wave U-1. The reminder of the nasiya debt as the customer would get it on Telegram, for the apps to show and
+         *     copy ("Nusxa olish"), and whether it can be sent now. `text`: plain text with the store, the debt in whole so'm
+         *     and the branch's phone — never the customer's name, phone or purchases; null only for a corporate account or one
+         *     without a debt. `channels.telegram`: the account's phone belongs to a customer of the bot who takes reminders.
+         *     `enabled` and `cooldown_days`: the branch's `pos_settings.debt_reminders`. `can_send` with `reason` (and
+         *     `reason_text` for the screen): `debt_reminders_disabled`, `corporate_account`, `no_debt`, `no_phone`,
+         *     `no_telegram`, `reminder_cooldown` (see `next_allowed_at`), `quiet_hours` (only 09:00-21:00 on the store's
+         *     clock), `reminder_daily_limit`. `branch_id`: whose switch and phone apply when the account is store-wide and the
+         *     caller is not bound to a branch (default: the first branch with reminders on). Needs customer_accounts.manage.
+         */
+        get: operations["customerAccount.reminder"];
+        put?: never;
+        /**
+         * Debt reminder: send
+         * @description Wave U-1. Sends the customer the reminder on Telegram (only there: no SMS), with a button that lets them switch
+         *     reminders off. By hand only, one account at a time. Refused, with `data.reason`: 403 `debt_reminders_disabled`
+         *     (the branch's `pos_settings.debt_reminders.enabled` is off); 422 `corporate_account`, `no_debt`, `no_phone`,
+         *     `no_telegram`, `quiet_hours` (outside 09:00-21:00 on the store's clock; nothing is kept for later),
+         *     `reminder_cooldown` (one per account in `cooldown_days`; `data.next_allowed_at`), `reminder_daily_limit` (50 per
+         *     store per day). Audited as `customer_account.reminder_sent`. Never touches the debt or a payment. Needs
+         *     customer_accounts.manage. The `Idempotency-Key` header is required.
+         */
+        post: operations["customerAccount.sendReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/pos/customer-accounts/{uuid}/repayments": {
         parameters: {
             query?: never;
@@ -14975,6 +15015,12 @@ export interface components {
          * @enum {string}
          */
         CustomerOrdersBucket: "1" | "2" | "3-4" | "5-9" | "10+";
+        /**
+         * DebtReminderRefusal
+         * @description Wave U-1: why a debt reminder cannot be sent right now (DebtReminderService). The preview carries the first one that applies so the apps can disable the button and say why; the send refuses with the same code as `reason`.
+         * @enum {string}
+         */
+        DebtReminderRefusal: "debt_reminders_disabled" | "corporate_account" | "no_debt" | "no_phone" | "no_telegram" | "reminder_cooldown" | "quiet_hours" | "reminder_daily_limit";
         /** DeliveryZone */
         DeliveryZone: {
             id: number;
@@ -35811,6 +35857,10 @@ export interface operations {
                                 };
                                 auto_print_bill: boolean;
                                 bill_printer: number | null;
+                                debt_reminders: {
+                                    enabled: boolean;
+                                    cooldown_days: number;
+                                };
                             };
                         };
                     };
@@ -35856,6 +35906,10 @@ export interface operations {
                             sms?: boolean;
                             cancel_policy?: string | null;
                         };
+                        debt_reminders?: {
+                            enabled?: boolean;
+                            cooldown_days?: number;
+                        };
                     };
                 };
             };
@@ -35895,6 +35949,10 @@ export interface operations {
                                 };
                                 auto_print_bill: boolean;
                                 bill_printer: number | null;
+                                debt_reminders: {
+                                    enabled: boolean;
+                                    cooldown_days: number;
+                                };
                             };
                         };
                     };
@@ -55468,6 +55526,10 @@ export interface operations {
                                     };
                                     auto_print_bill: boolean;
                                     bill_printer: number | null;
+                                    debt_reminders: {
+                                        enabled: boolean;
+                                        cooldown_days: number;
+                                    };
                                 };
                             };
                             device: {
@@ -56141,6 +56203,7 @@ export interface operations {
                                 charge_approval: boolean;
                                 talon_mode: components["schemas"]["TalonMode"];
                                 members_count: number;
+                                last_reminded_at: string | null;
                                 created_at: string | null;
                                 updated_at: string | null;
                             }[];
@@ -56223,6 +56286,7 @@ export interface operations {
                             charge_approval: boolean;
                             talon_mode: components["schemas"]["TalonMode"];
                             members_count: number;
+                            last_reminded_at: string | null;
                             created_at: string | null;
                             updated_at: string | null;
                         };
@@ -56275,6 +56339,7 @@ export interface operations {
                                 charge_approval: boolean;
                                 talon_mode: components["schemas"]["TalonMode"];
                                 members_count: number;
+                                last_reminded_at: string | null;
                                 created_at: string | null;
                                 updated_at: string | null;
                             }[];
@@ -56394,6 +56459,7 @@ export interface operations {
                                 charge_approval: boolean;
                                 talon_mode: components["schemas"]["TalonMode"];
                                 members_count: number;
+                                last_reminded_at: string | null;
                                 created_at: string | null;
                                 updated_at: string | null;
                             };
@@ -56495,6 +56561,7 @@ export interface operations {
                             charge_approval: boolean;
                             talon_mode: components["schemas"]["TalonMode"];
                             members_count: number;
+                            last_reminded_at: string | null;
                             created_at: string | null;
                             updated_at: string | null;
                         };
@@ -56557,6 +56624,7 @@ export interface operations {
                                 charge_approval: boolean;
                                 talon_mode: components["schemas"]["TalonMode"];
                                 members_count: number;
+                                last_reminded_at: string | null;
                                 created_at: string | null;
                                 updated_at: string | null;
                             };
@@ -56912,6 +56980,88 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "customerAccount.reminder": {
+        parameters: {
+            query?: {
+                /** @description The branch whose reminder setting and phone apply (a store-wide account, a store-wide caller). */
+                branch_id?: number;
+            };
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            text: string | null;
+                            channels: {
+                                telegram: boolean;
+                            };
+                            enabled: boolean;
+                            cooldown_days: number;
+                            can_send: boolean;
+                            reason: components["schemas"]["DebtReminderRefusal"] | null;
+                            reason_text: string | null;
+                            last_reminded_at: string | null;
+                            next_allowed_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "customerAccount.sendReminder": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    branch_id?: number | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            channel: string;
+                            last_reminded_at: string;
+                            next_allowed_at: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "customerAccount.repay": {
         parameters: {
             query?: never;
@@ -56968,6 +57118,7 @@ export interface operations {
                                 charge_approval: boolean;
                                 talon_mode: components["schemas"]["TalonMode"];
                                 members_count: number;
+                                last_reminded_at: string | null;
                                 created_at: string | null;
                                 updated_at: string | null;
                             };
@@ -57100,6 +57251,7 @@ export interface operations {
                                 charge_approval: boolean;
                                 talon_mode: components["schemas"]["TalonMode"];
                                 members_count: number;
+                                last_reminded_at: string | null;
                                 created_at: string | null;
                                 updated_at: string | null;
                             };
@@ -69393,6 +69545,14 @@ export interface operations {
                         status: "error";
                         /** @constant */
                         message: "Already used";
+                    } | {
+                        /** @enum {string} */
+                        status: "debt_reminders_on" | "debt_reminders_off";
+                    } | {
+                        /** @constant */
+                        status: "error";
+                        /** @constant */
+                        message: "Unknown user";
                     }) | {
                         /** @constant */
                         status: "ignored";
