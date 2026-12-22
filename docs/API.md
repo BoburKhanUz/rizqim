@@ -6809,3 +6809,34 @@ Token yo'q, tenant route emas. `rizqim.uz` sahifasi ochilganda brauzer bitta `na
 - Sayt tomoni (`infra/landing/site/js/app.js`): `site.config.js` da `visits: true` bo'lsagina yuboradi; `utm_campaign`
   `^[a-z0-9_]{3,32}$` bo'lsa botga olib boradigan tugmalar `?start=c_<kod>` bilan ochiladi (bayroqqa bog'liq emas); `utm_*`
   saytning boshqa sahifalariga havolalarda saqlanadi; ariza formasi `utm_*` ni yuboradi. Cookie va brauzer xotirasi ishlatilmaydi.
+
+## Tannarx kartasi (A1)
+
+Hammasi `/api/v1` ostida, faqat panel (Sanctum foydalanuvchi tokeni; kassa PIN sessiyasi — 403). O'qish: `costs.view` yoki
+`costs.manage`; yozish: `costs.manage`. Ega ikkalasiga ega, menejer faqat ega bergach, boshqa rollar — 403. Modul, tarif va
+to'lov qulfi yo'q. Pul, narx va miqdorlar — o'nlik satr; hisob faqat serverda. Qo'llanma: [guides/tannarx.md](guides/tannarx.md).
+
+| Endpoint | Ruxsat | Vazifasi |
+|---|---|---|
+| `GET /owner/costing/ingredients?archived=&kind=` | o'qish | Masalliqlar va joriy narxi |
+| `POST /owner/costing/ingredients`, `PATCH .../{id}` | yozish | Qo'shish, tahrirlash (narx yoki retseptda ishlatilgach `base_unit` va `kind` qulflanadi) |
+| `DELETE .../ingredients/{id}`, `POST .../{id}/restore` | yozish | O'chirish (ishlatilgan bo'lsa arxiv), qaytarish |
+| `PUT .../ingredients/{id}/price {price, note?}` | yozish | Yangi narx; o'sha narx — hech narsa yozilmaydi |
+| `POST /owner/costing/ingredients/prices {prices[]}` | yozish | 1–200 narx, hammasi yoki hech biri |
+| `GET .../ingredients/{id}/prices?limit=` | o'qish | Narxlar tarixi (yozuvlar o'zgarmaydi va o'chmaydi) |
+| `GET /owner/costing/targets?type=&search=&limit=` | o'qish | Retsept yoziladigan taom, variant, qo'shimcha, yarim tayyor (menyu ruxsati shart emas) |
+| `GET /owner/costing/recipes/{target}/{id}?versions=` | o'qish | Joriy retsept, qatorlar narxi va versiyalar; `target`: `product`, `variant`, `modifier`, `ingredient` |
+| `PUT /owner/costing/recipes/{target}/{id}` | yozish | Yangi versiya; `expected_version` mos kelmasa 409 `version_conflict` |
+| `DELETE /owner/costing/recipes/{target}/{id}?expected_version=` | yozish | Retseptni yopish (versiyalar qoladi) |
+| `POST /owner/costing/recipes/copy` | yozish | Bitta retseptni 1–50 ta nishonga nusxalash (`replace`) |
+| `POST /owner/costing/recipes/import-osh/preview`, `POST .../import-osh` | o'qish / yozish | Osh kalkulyatori me'yorlaridan retsept |
+| `GET /owner/costing/menu?category_id=&status=&sort=&direction=` | o'qish | Taomlar tannarxi va foydasi; `summary` doim butun do'kon bo'yicha; 60 s kesh, narx yoki retsept o'zgarsa darhol yangilanadi |
+| `POST /owner/costing/menu/what-if {prices[]}` | o'qish | 1–20 xom masalliq narxi bilan hisob; hech narsa saqlanmaydi |
+| `GET /owner/reports/profit?from=&to=&branch_id=&group_by=&basis=` | o'qish | Davr foydasi (≤ 93 kun), `basis=recorded\|current`, qamrov; menejer faqat o'z filiali |
+
+`GET /owner/reports/accounting-export` ("Sotuv" varag'i) so'rovchida tannarx ruxsati va do'konda retsept bo'lsa `Tannarx`,
+`Foyda`, `Food cost %` ustunlarini qo'shadi (ruxsati `reports.view`, avvalgidek).
+
+Sotilgan qatorlar tannarxini `costing:sweep` (har 5 daqiqada, `reports` navbati) yozadi; sotuv, to'lov va smena yo'lida
+hisob yo'q. Yozilgan qator keyingi retsept, narx yoki qaytarishdan o'zgarmaydi. Qo'lda tiklash:
+`php artisan costing:sweep --store=<id> --from=YYYY-MM-DD [--sync]`.

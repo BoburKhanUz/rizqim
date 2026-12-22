@@ -18,7 +18,8 @@ vi.mock('../lib/telegram', () => ({ hapticFeedback: vi.fn(), tg: { initDataUnsaf
 let fakeCalls: FakeCall[];
 let answer: (call: FakeCall) => unknown;
 const CUSTOMERS = '/owner/reports/customers';
-const calls = () => fakeCalls.filter((call) => call.path !== CUSTOMERS).map((call) => ({ url: call.path, params: call.query }));
+// The margin card asks who is signed in (OwnerProfitCard.test.tsx); these tests are about the reports' requests
+const calls = () => fakeCalls.filter((call) => call.path !== CUSTOMERS && call.path !== '/me/permissions').map((call) => ({ url: call.path, params: call.query }));
 const customerCalls = () => fakeCalls.filter((call) => call.path === CUSTOMERS).map((call) => call.query);
 // The customers block of the reports page: the server's answer (a `top` is always ignored by the screen)
 let customersAnswer: unknown;
@@ -180,7 +181,7 @@ describe('AdminAnalytics', () => {
 
     await settle(5 * 60_000);
 
-    expect(fakeCalls).toHaveLength(6);
+    expect(fakeCalls.filter((call) => call.path !== '/me/permissions')).toHaveLength(6);
   });
 });
 
