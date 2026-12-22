@@ -229,6 +229,7 @@ class PosSettings {
     this.bookingConfirmation = const PosBookingConfirmationSettings(),
     this.autoPrintBill = true,
     this.billPrinter,
+    this.debtReminders = false,
   });
 
   factory PosSettings.fromJson(PosJson j) => PosSettings(
@@ -247,6 +248,8 @@ class PosSettings {
         : const PosBookingConfirmationSettings(),
     autoPrintBill: j.boolean('auto_print_bill', fallback: true),
     billPrinter: j.intOrNull('bill_printer'),
+    debtReminders:
+        j.has('debt_reminders') && j.obj('debt_reminders').boolean('enabled'),
   );
 
   final PosMode mode;
@@ -270,6 +273,9 @@ class PosSettings {
 
   /// P6 (A bosqichi): ofitsiant "Schyot so'rash"ni bosganda schyot avtomatik chiqadi (standart: ha).
   final bool autoPrintBill;
+
+  /// U-1: `pos_settings.debt_reminders.enabled` — qarzdorga qo'lda nasiya eslatmasi yuborish (standart: o'chiq).
+  final bool debtReminders;
 
   /// Schyot chiqadigan printerning serverdagi id'si; `null` — chop etuvchi kassaning chek printeri.
   final int? billPrinter;

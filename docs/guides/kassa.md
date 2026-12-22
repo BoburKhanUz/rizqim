@@ -792,6 +792,14 @@ yozilmaydi".
 Hisob ochish va limitni o'zgartirish (**Yangi hisob**, **Tahrirlash**) — menejer va ega uchun. Hisobni to'xtatsa, yangi nasiya
 berilmaydi, lekin qarz to'lovi qabul qilinaveradi.
 
+### Nasiya eslatmasi
+
+Qarzdorga Telegram orqali eslatma faqat **qo'lda** yuboriladi. Tugma filialda nasiya eslatmasi yoqilgan bo'lsa va sizda
+**Nasiya hisoblari** huquqi bo'lsa (ega, menejer yoki ega ruxsat bergan kassir) chiqadi. **Nasiya** bo'limida qarzdorni tanlab
+**Eslatma yuborish** ni bosing: xabar matni ko'rinadi, **Telegramga yuborish** uni yuboradi. Telegrami yo'q mijozga
+**Matndan nusxa olish** bilan matnni olib, o'zingiz yuboring. Bitta mijozga eslatma bir necha kunda bir marta, faqat
+09:00-21:00 oralig'ida va do'konga kuniga 50 tadan ko'p emas; yuborib bo'lmasa, sababi oynada yoziladi.
+
 ## 17. Onlayn buyurtmalarni qabul qilish
 
 Telegram yoki ilovadan kelgan buyurtmalar **Navbat** bo'limida **Yangi onlayn buyurtmalar (N)** ro'yxatida chiqadi. Yangi

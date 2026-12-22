@@ -6,10 +6,12 @@ import 'package:pos_data/pos_data.dart';
 import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
+import '../../shell/approval_dialog.dart';
 import '../../shell/plan_gate.dart';
 import '../../shell/pos_scope.dart';
 import '../billing/cashier_ui.dart';
 import 'account_form.dart';
+import 'reminder_dialog.dart';
 import 'repayment_dialog.dart';
 import 'talon_dialog.dart';
 
@@ -35,6 +37,9 @@ class _AccountsPageState extends State<AccountsPage> {
   bool _statementLoading = false;
   int _days = 30;
   bool _started = false;
+
+  // U-1: a reminder whose answer was lost goes again with the same Idempotency-Key
+  final LostRequest _lostReminder = LostRequest();
 
   PosScope get _scope => PosScope.of(context);
 
@@ -123,6 +128,12 @@ class _AccountsPageState extends State<AccountsPage> {
     );
     if (r == null || !mounted) return;
     setState(() => _selected = r.account);
+    await Future.wait(<Future<void>>[_load(), _loadStatement()]);
+  }
+
+  Future<void> _remind(PosCustomerAccount a) async {
+    await showReminderDialog(context, a, _lostReminder);
+    if (!mounted) return;
     await Future.wait(<Future<void>>[_load(), _loadStatement()]);
   }
 
@@ -377,6 +388,12 @@ class _AccountsPageState extends State<AccountsPage> {
 
   Widget _detail(RzColors c, PosCustomerAccount a, bool manage) {
     final PosAccountStatement? s = _statement;
+    // U-1: only with the permission itself (no manager PIN) and the branch's switch; only a person who owes
+    final bool remind =
+        _scope.session.can(PosPermissions.customerAccountsManage) &&
+        (_scope.session.bootstrap?.branch.settings.debtReminders ?? false) &&
+        !a.isCorporate &&
+        a.balance.isPositive;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: <Widget>[
@@ -426,6 +443,13 @@ class _AccountsPageState extends State<AccountsPage> {
                   ),
                 ],
               ),
+              if (a.lastRemindedAt != null) ...<Widget>[
+                const SizedBox(height: 12),
+                Text(
+                  'Oxirgi eslatma: ${dm(a.lastRemindedAt!)}, ${hm(a.lastRemindedAt!)}',
+                  style: RzType.footnote.copyWith(color: c.fgMuted),
+                ),
+              ],
               if (a.note != null && a.note!.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 12),
                 Text(a.note!, style: RzType.body.copyWith(color: c.fgMuted)),
@@ -441,6 +465,15 @@ class _AccountsPageState extends State<AccountsPage> {
                     size: RzButtonSize.lg,
                     onPressed: a.balance.isPositive ? _repay : null,
                   ),
+                  if (remind)
+                    RzButton(
+                      key: const ValueKey<String>('account-remind'),
+                      label: 'Eslatma yuborish',
+                      icon: Icons.notifications_active_outlined,
+                      size: RzButtonSize.lg,
+                      variant: RzButtonVariant.secondary,
+                      onPressed: () => unawaited(_remind(a)),
+                    ),
                   if (manage)
                     RzButton(
                       label: 'Tahrirlash',

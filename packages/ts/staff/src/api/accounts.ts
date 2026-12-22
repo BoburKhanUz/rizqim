@@ -1,6 +1,6 @@
 import type { StaffApi } from './client';
 import { unwrap } from './errors';
-import { newIdempotencyKey, withIdempotency } from './idempotency';
+import { IDEMPOTENCY_HEADER, newIdempotencyKey, withIdempotency } from './idempotency';
 import type { JsonRequest, OkData } from './types';
 
 // Customer accounts (nasiya) of P3-17 (docs/API.md "Nasiya hisoblari"): the people and groups that eat on credit. The routes
@@ -60,4 +60,27 @@ export async function createCustomerAccount(api: StaffApi, input: CustomerAccoun
 // PATCH: the credit limit, the block (new credit stops, repayments are still taken), the name, the group, the note
 export async function updateCustomerAccount(api: StaffApi, uuid: string, patch: CustomerAccountPatch, key: string = newIdempotencyKey()): Promise<CustomerAccount> {
   return unwrap(await api.client.PATCH('/v1/pos/customer-accounts/{uuid}', { params: { path: { uuid } }, body: patch as never, ...withIdempotency(key) })).data as CustomerAccount;
+}
+
+// --- Nasiya reminder (U-1; docs/API.md "Nasiya eslatmasi") -----------------------------------------------------------------
+// The manual Telegram reminder to a debtor. Both routes need `customer_accounts.manage`. The message is the server's:
+// the preview also returns it as plain text for a debtor who cannot be written to on Telegram.
+export type AccountReminder = OkData<'customerAccount.reminder'>;
+export type ReminderSent = OkData<'customerAccount.sendReminder'>;
+export type ReminderRefusal = NonNullable<AccountReminder['reason']>;
+
+// `branchId`: the branch chosen in the panel; the server uses it only for a store-wide account read by a store-wide caller
+export async function fetchAccountReminder(api: StaffApi, uuid: string, branchId?: number | null): Promise<AccountReminder> {
+  const query = branchId == null ? {} : { branch_id: branchId };
+  return unwrap(await api.client.GET('/v1/pos/customer-accounts/{uuid}/reminder', { params: { path: { uuid }, query } })).data;
+}
+
+// POST: `Idempotency-Key` is required; the same key again after a lost answer replays the first one (one message)
+export async function sendAccountReminder(api: StaffApi, uuid: string, branchId: number | null | undefined, key: string = newIdempotencyKey()): Promise<ReminderSent> {
+  return unwrap(
+    await api.client.POST('/v1/pos/customer-accounts/{uuid}/reminder', {
+      params: { path: { uuid }, header: { [IDEMPOTENCY_HEADER]: key } },
+      body: branchId == null ? {} : { branch_id: branchId },
+    }),
+  ).data;
 }

@@ -462,6 +462,16 @@ Fast food va qahvaxona formatida **Kassa sozlamalari** da qo'shimcha yorliqlar b
 Hammasi qadamma-qadam: [fast-food.md](fast-food.md). Modullarni **Format** sahifasida yoqasiz
 ([ega-pos-sozlash.md](ega-pos-sozlash.md#filial-formati-birinchi-qadam)).
 
+### Nasiya eslatmasi
+
+Ega **Kassa sozlamalari** da filialni tanlab, **Nasiya eslatmasi (Telegram)** ni yoqadi (standart: o'chiq) va
+**Eslatmalar oralig'i (kun)** ni belgilaydi (1 dan 30 gacha, standart 3). Keyin **Nasiya** sahifasida qarzdor qatorida
+**Eslatma yuborish** ni bosing (ega va menejer; kassirga **Huquqlar** sahifasida ruxsat beriladi): matn ko'rinadi,
+**Telegramga yuborish** yuboradi. Telegrami yo'q yoki faqat telefoni bor qarzdorga **Matndan nusxa olish** bilan matnni
+o'zingiz yuborasiz; pullik SMS yuborilmaydi. Eslatma faqat qo'lda, 09:00-21:00 da yuboriladi, do'konga kuniga 50 tagacha.
+Filialda o'chirilgan bo'lsa, yuborish tugmasi chiqmaydi, nusxa olish qoladi. Mijoz xabardagi tugma bilan eslatmalarni
+o'zi o'chirishi mumkin.
+
 ## 9. Filiallar va ish vaqti
 
 **Filiallar** bo'limida har bir filial kartochkasi ko'rinadi: nomi, **Hozir ochiq** / **Hozir yopiq**, ish vaqti, manzil, telefon va **Yetkazish radiusi**.

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { BookUser, Building2, Pencil, Plus, ScrollText, Search } from 'lucide-react';
+import { BellRing, BookUser, Building2, Pencil, Plus, ScrollText, Search } from 'lucide-react';
 import { Button, Card, EmptyState, Field, InlineError, Skeleton, cx, fieldClass, formatMoney, PageHeader, Notice, Pill } from '@rizqim/ui';
 import { useCustomerAccounts, useDebtors, type CustomerAccount, type CustomerAccountKind } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
@@ -11,6 +11,7 @@ import { useCan } from '../management/access';
 import { errorText } from '../management/errors';
 import { DataTable, Pager, Td, Th } from '../reports/ui';
 import { AccountDialog } from './AccountDialog';
+import { ReminderDialog, reminderTime } from './ReminderDialog';
 import { StatementDialog } from './StatementDialog';
 
 const PER_PAGE = 30;
@@ -34,6 +35,7 @@ export function AccountsView() {
   const [dialog, setDialog] = useState<{ account: CustomerAccount | null } | null>(null);
   const [statement, setStatement] = useState<CustomerAccount | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [reminder, setReminder] = useState<CustomerAccount | null>(null);
   const debtors = useDebtors();
   const q = search.trim();
   const list = useCustomerAccounts({ ...(q ? { q } : {}), ...(tab === 'debtors' ? { debtors: true } : {}), ...(kind !== 'all' ? { kind } : {}), per_page: PER_PAGE, page });
@@ -186,6 +188,7 @@ export function AccountsView() {
                       </Td>
                       <Td>
                         {account.is_blocked ? <Pill tone="danger">{t('acct_blocked')}</Pill> : owes ? <Pill tone="warning">{t('acct_owes')}</Pill> : <Pill tone="success">{t('acct_clear')}</Pill>}
+                        {account.last_reminded_at && <span className="mt-1 block whitespace-nowrap text-footnote text-fg-muted">{t('rem_last', { time: reminderTime(account.last_reminded_at) })}</span>}
                       </Td>
                       <Td>
                         <div className="flex flex-wrap gap-1">
@@ -202,6 +205,12 @@ export function AccountsView() {
                           <Button variant="secondary" icon={ScrollText} aria-label={t('acct_statementAria', { name: account.name })} onClick={() => setStatement(account)}>
                             {t('acct_statement')}
                           </Button>
+                          {/* U-1: the manual Telegram reminder to a person who owes */}
+                          {account.kind !== 'corporate' && owes && access.can('customer_accounts.manage') && (
+                            <Button variant="secondary" icon={BellRing} aria-label={t('rem_actionAria', { name: account.name })} onClick={() => setReminder(account)}>
+                              {t('rem_action')}
+                            </Button>
+                          )}
                           <Button variant="secondary" icon={Pencil} aria-label={t('acct_editAria', { name: account.name })} onClick={() => setDialog({ account })}>
                             {t('acct_edit')}
                           </Button>
@@ -229,6 +238,7 @@ export function AccountsView() {
         />
       )}
       {statement && <StatementDialog account={statement} onClose={() => setStatement(null)} />}
+      {reminder && <ReminderDialog account={reminder} onClose={() => setReminder(null)} />}
     </>
   );
 }
