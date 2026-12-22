@@ -33,3 +33,7 @@ yozilgan: javob boshqacha bo'lsa, shu joy o'zgaradi. Asos: `marketplace/technica
     kerak? **Hozir:** qaytarish chekida kod 12 qayta urinish deb olinadi.
 17. Ishchi serverning tashqi IP manzilini ruxsat ro'yxatiga qanday tartibda qo'shasiz (ariza, muddat, test va ishchi
     server, `txkm` uchun ham)? **Hozir:** server O'zbekistonda, to'g'ridan-to'g'ri ulanadi.
+18. Javobi kelmay qolgan chekni (VFM, ReceiptSeq) qayta yuborganda kod 100 (vaqt farqi) kelsa: OFD avvalgi yuborishni
+    qabul qilgan-qilmaganini qanday bilamiz (tekshirish so'rovi bormi), va o'sha raqamni yangi `Time` bilan qayta
+    imzolab yuborish xavfsizmi (OFD bir raqamni ikki marta ro'yxatga olmaydimi)? **Hozir:** bunday chek qo'lda hal
+    qilishga qoldiriladi, yangi vaqt bilan yuborilmaydi (OPERATIONS 43.4).

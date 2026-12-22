@@ -246,7 +246,7 @@ class OfdMarketplaceGatewayTest extends TestCase
         $receipt = $this->retry($result->receiptUuid);
         $this->assertSame([FiscalReceiptStatus::ISSUED, '1'], [$receipt->status, $receipt->receipt_number]);
         $this->assertSame([1], array_values(array_unique(array_map(fn (array $sent) => $sent['json']['ReceiptSeq'], $this->ofdRequests))));
-        // An error answer is an answer: the number is known not to be taken
+        // The acceptance ended the doubt the unknown code (77: no answer about the number) had left
         $this->assertFalse($this->journal($receipt->uuid)[0]->uncertain);
     }
 
@@ -556,10 +556,12 @@ class OfdMarketplaceGatewayTest extends TestCase
     }
 
     /**
-     * Review S2: an unanswered receipt that grew older than a day is first sent again as it was (only that can bring
-     * the first answer back); the OFD's code 100 is what re-times it.
+     * Review S2: an unanswered receipt that grew older than a day is sent again as it was (only that can bring the
+     * first answer back), never with a new time before the OFD was asked. Re-review N1: nor after it: the OFD's code
+     * 100 for a number it may hold fails the receipt for the team's check (OfdGatewayOverlapTest); a new time is only
+     * given to a number the OFD cannot hold (test_code_100_is_answered_with_a_new_time_and_the_same_number_at_once).
      */
-    public function test_a_stale_unanswered_receipt_is_sent_again_as_it_was_before_it_is_given_a_new_time(): void
+    public function test_a_stale_unanswered_receipt_is_sent_again_as_it_was_and_never_given_a_new_time(): void
     {
         $this->ofdTerminal();
         $this->fakeOfd([new ConnectionException('timed out'), 100]);
@@ -570,10 +572,10 @@ class OfdMarketplaceGatewayTest extends TestCase
         $this->service()->sweep();
 
         $receipt = $this->receipt($result->receiptUuid);
-        $this->assertSame(FiscalReceiptStatus::ISSUED, $receipt->status);
-        $this->assertSame(['2026-12-15 11:30:15', '2026-12-15 11:30:15', '2026-12-16 13:30:15'], array_map(fn (array $sent) => $sent['json']['Time'], $this->ofdRequests));
+        $this->assertSame(FiscalReceiptStatus::FAILED, $receipt->status);
+        $this->assertSame(['2026-12-15 11:30:15', '2026-12-15 11:30:15'], array_map(fn (array $sent) => $sent['json']['Time'], $this->ofdRequests));
         $this->assertSame($this->ofdRequests[0]['raw'], $this->ofdRequests[1]['raw']);
-        $this->assertSame([1, 1, 1], array_map(fn (array $sent) => $sent['json']['ReceiptSeq'], $this->ofdRequests));
+        $this->assertSame([1, 1], array_map(fn (array $sent) => $sent['json']['ReceiptSeq'], $this->ofdRequests));
     }
 
     /**
@@ -622,7 +624,7 @@ class OfdMarketplaceGatewayTest extends TestCase
         return [
             'no answer, then refused' => [[new ConnectionException('timed out'), 10], false],
             'an "accepted" that is not this receipt\'s, then refused' => [[['FiscalSign' => ''], 10], false],
-            'no answer, then code 100 and a refusal of the re-timed document' => [[new ConnectionException('timed out'), 100, 10], false],
+            'no answer, then code 100 (no new time under a number the OFD may hold)' => [[new ConnectionException('timed out'), 100], false],
             'no answer on a VFM retired since, then refused there' => [[new ConnectionException('timed out'), 10], true],
         ];
     }

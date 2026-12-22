@@ -4,7 +4,8 @@ namespace App\Domain\Fiscal\Ofd;
 
 /**
  * The `Code` of an OFD answer (technical instruction v6.5, 6.4). A code this list does not know is treated as
- * retryable (isRetryable()).
+ * retryable (isRetryable()) and as no answer about the receipt's number (OfdMarketplaceGateway: the send stays
+ * `uncertain`).
  */
 enum OfdErrorCode: int
 {

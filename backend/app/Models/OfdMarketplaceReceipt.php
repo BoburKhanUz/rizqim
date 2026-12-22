@@ -31,7 +31,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property array<string, mixed>|null $response
  * @property string $status
  * @property int $sends
- * @property bool $uncertain set when a send leaves, cleared by its answer: while true the OFD may already hold this number
+ * @property bool $uncertain set when a send leaves, cleared by its answer (a code the OFD's specification names): while true the OFD may already hold this number
  * @property bool $may_be_registered sticky: an earlier send of this number got no usable answer and none accepted it since (kept through a refusal)
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at

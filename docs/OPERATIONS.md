@@ -2715,7 +2715,17 @@ cheklar ro'yxatida; sababini tuzatib «Qayta yuborish». OFD cheklarining o'z ju
 fiskal belgi) — POS va obunalar → **OFD marketpleys** → Cheklar jurnali; «Qayta yuborish» u yerda ham bor.
 
 - Qayta uriniladi: javob yo'q, kod 1, 4, 11, 20, 21, noma'lum kod, 5 (imzo/sertifikat), qaytarish chekida 12.
-- Kod 100 (`Time` 24 soatdan eski): vaqt yangilanadi, qayta imzolanib o'sha raqam bilan ketadi.
+  Yo'riqnomada yo'q (noma'lum) kod chek raqami haqida hech narsa demaydi: bunday urinish **javobsiz** hisoblanadi
+  (jurnalda «OFD'da bo'lishi mumkin»), keyin kelgan rad javobi ham shu belgini qoldiradi.
+- Kod 100 (`Time` 24 soatdan eski): raqam OFD'da bo'lishi mumkin **bo'lmasa** vaqt yangilanadi, qayta imzolanib o'sha
+  raqam bilan ketadi. Raqam OFD'da bo'lishi mumkin bo'lsa (oldingi urinish javobsiz qolgan) vaqt **yangilanmaydi**:
+  yangi vaqtli hujjat boshqa hujjat, OFD esa shu raqamni eski hujjat bilan ushlab turgan bo'lishi mumkin. Chek `failed`
+  bo'ladi («...OFD chek vaqtini 24 soatdan eski deb qaytardi (kod 100)...»), jurnalda «Javobsiz urinishdan so'ng rad
+  etilgan». Tartib: OFD/soliq kabinetida shu VFM va chek raqamini tekshiring. Ro'yxatda bo'lsa — chek bor, qayta
+  chiqarmang. Bo'lmasa «Qayta yuborish» baribir o'sha (eski vaqtli) baytlarni yuboradi va yana kod 100 qaytadi: bunday
+  sotuv tizim orqali yakunlanmaydi, OFD bilan kelishib qo'lda hal qilinadi (ishlab chiquvchiga murojaat). 24 soatdan
+  uzoq, javobsiz (timeout) OFD uzilishidan keyin shunday cheklar ko'payishi mumkin — uzilish paytida `ofd_marketplace`
+  ogohlantirishini kuzating.
 - Rad etiladi (`failed`): 2, 3 (imzolangan konteyner — kod/sozlama xatosi, jamoaga), 6, 10 (maydon qiymati), 30 (MXIK
   kodi), 101, sotuv chekida 12.
 - Chek umuman tuzilmasa (MXIK, qadoq kodi, STIR yo'q) to'lovda `blocked` va kamchilik kodi turadi. Bunday buyurtmaga
@@ -2732,6 +2742,13 @@ fiskal belgi) — POS va obunalar → **OFD marketpleys** → Cheklar jurnali; �
   - To'lov `refunded` holatiga o'tgan bo'lsa (to'liq qaytarilgan) sotuv cheki qayta tuzilmaydi: sotuv ham, qaytarish
     ham OFDda yo'q, bu holat qo'lda (OFD/soliq kabineti orqali) hal qilinadi.
   - Chek ayni paytda yuborilayotgan bo'lsa server `in_progress` deb rad etadi: bir daqiqadan keyin qayta urining.
+  - «Qayta tuzib yuborish» va eski chekning yuborilishi bir-birini kutadi (chek qatori qulfi ostida): qayta tuzish
+    oldin ulgursa eski chek yuborilmaydi, yuborish oldin ulgursa raqam «OFD'da bo'lishi mumkin» bo'ladi va qayta
+    tuzish rad etiladi. Eski chek o'rniga yangisi tuzilgan paytda uning raqamida javobsiz urinish qolgan bo'lsa, raqam
+    «rad etilgan», lekin «OFD'da bo'lishi mumkin» belgisi bilan qoladi.
+  - «bu chek ustida boshqa urinish ishlamoqda» xatosi: bitta chekka ikki urinish to'qnashdi (biri ijara muddatidan
+    o'tib qotib qolgan). To'qnashgan urinish hech narsa yubormaydi va jurnalni o'zgartirmaydi; chek o'zi qayta
+    uriniladi, qo'lda hech narsa qilish shart emas.
   - Rad etilgan urinishlar ham auditga yoziladi (rad sababi kodi bilan).
 - **Bekor qilingan Click/Payme buyurtmasi (qo'lda qaytarish).** Bu provayderlarda pul avtomatik qaytmaydi: to'lov
   `paid` holatida qoladi (`manual_refund_required`), OFD'da esa sotuv cheki turadi. `manual_refund` ogohlantirishi

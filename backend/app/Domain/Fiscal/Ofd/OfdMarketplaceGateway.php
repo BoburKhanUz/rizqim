@@ -11,7 +11,9 @@ use App\Models\OfdMarketplaceReceipt;
 use App\Models\OfdTerminal;
 use App\Models\Store;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
@@ -30,19 +32,30 @@ use RuntimeException;
  * `uncertain`. The row is marked uncertain in the same write that counts the send, before the request leaves: a
  * worker killed while it waits leaves the row saying "the OFD may hold this number". It stays so until an answer for
  * this very receipt says otherwise (accepted, or refused for good) or the request is known never to have left (no
- * address, connection refused, TLS failure). A "send later" answer only undoes this send's own doubt. While a row is
- * uncertain: the very same bytes are sent again (never re-mapped, never re-timed: only the OFD's code 100 gives it a
- * new time); it is never replaced by a number on another VFM: after a rotation it is finished on its own (retired) VFM
- * while that certificate is valid, and fails for manual resolution when it is not; a refusal that follows is reported
- * as "may already be registered" and remembered on the row (`may_be_registered`, cleared only by an acceptance): the
- * row keeps all of the above after the refusal, and the sale is never built again (OfdSaleRebuild).
+ * address, connection refused, TLS failure). A "send later" answer only undoes this send's own doubt; a code the
+ * specification does not name undoes nothing. While a row is uncertain: the very same bytes are sent again (never
+ * re-mapped, never re-timed, not even when the OFD answers code 100: that fails the receipt for the team's check); it
+ * is never replaced by a number on another VFM: after a rotation it is finished on its own (retired) VFM while that
+ * certificate is valid, and fails for manual resolution when it is not; a refusal that follows is reported as "may
+ * already be registered" and remembered on the row (`may_be_registered`, cleared only by an acceptance): the row
+ * keeps all of the above after the refusal, and the sale is never built again (OfdSaleRebuild).
+ *
+ * Overlapping attempts. FiscalService's lease keeps two attempts apart, but one that stalls past it (a frozen worker)
+ * wakes up beside the attempt that took over. So the journal row is never written as an attempt read it: every write
+ * locks the row and reads it again (write()), and the doubt is only ever lowered from what the row says then. Right
+ * before the request (claim()) an attempt whose row changed since it read it steps aside without sending, and the
+ * question "was the sale built again?" is asked under a lock on the receipt, in the transaction that marks the row
+ * uncertain: a rebuild (which holds the receipt FOR UPDATE) either comes first and stops the send, or comes after and
+ * finds a number the OFD may hold. An answer never reopens or refuses a row another attempt got accepted.
  *
  * Answers (6.4): 0 accepted (a sale without a FiscalSign, or a wrong TerminalID / ReceiptSeq, is no acceptance);
- * 1, 4, 11, 20, 21 and unknown codes, no answer: retried; 5 (signature / certificate): retried and remembered on
- * the terminal for the certificate alert; 100 (`Time` older than 24 h): re-timed, re-signed with the same number and
- * sent again at once (also done before sending when the time is older than config retime_after_hours and the row is
- * not uncertain); 12 for a receipt that names another one (a refund, a credit receipt): retried, the named receipt
- * may not be through at the OFD yet; 2, 3, 6, 10, 12, 30, 101: the receipt fails with the OFD's text.
+ * 1, 4, 11, 20, 21, no answer: retried; a code the specification does not name: retried, the send counts as
+ * unanswered; 5 (signature / certificate): retried and remembered on the terminal for the certificate alert; 100
+ * (`Time` older than 24 h): for a number the OFD cannot hold, re-timed, re-signed with the same number and sent again
+ * at once (also done before sending when the time is older than config retime_after_hours); for a number it may hold
+ * the receipt fails ("may be registered"): a document with a new time is another document; 12 for a receipt that
+ * names another one (a refund, a credit receipt): retried, the named receipt may not be through at the OFD yet; 2, 3,
+ * 6, 10, 12, 30, 101: the receipt fails with the OFD's text.
  *
  * Only a receipt of a production VFM whose link points at the tax service (config qr_https_hosts) is fiscal; every
  * other one is answered as non_fiscal: never shown or sent to a customer.
@@ -170,7 +183,14 @@ class OfdMarketplaceGateway implements FiscalGateway
             if ($row === null && $candidate->terminal_id === $terminal->terminal_id) {
                 $row = $candidate;
             } elseif ($candidate->terminal_id !== $terminal->terminal_id && !$candidate->mayHoldNumber()) {
-                $candidate->forceFill(['status' => OfdMarketplaceReceipt::REPLACED])->save();
+                // Closed only as it was read (in one statement): a send of another attempt since then keeps the number
+                $closed = OfdMarketplaceReceipt::where('store_id', $candidate->store_id)->whereKey($candidate->id)
+                    ->whereIn('status', [OfdMarketplaceReceipt::ALLOCATED, OfdMarketplaceReceipt::REJECTED])
+                    ->where('uncertain', false)->where('may_be_registered', false)
+                    ->update(['status' => OfdMarketplaceReceipt::REPLACED, 'updated_at' => now()]);
+                if ($closed === 0) {
+                    throw self::overlap();
+                }
             }
         }
 
@@ -191,20 +211,122 @@ class OfdMarketplaceGateway implements FiscalGateway
 
         // A row the OFD may hold (its last send got no answer, or one did and a refusal followed: may_be_registered) is
         // sent byte for byte again (only the same document can bring its answer back, and other bytes under a number
-        // the OFD holds would be another receipt), however old it is: the OFD's code 100 re-times it. Any other row
-        // is mapped afresh (a fixed setting or a fixed mapper applies), with a new time when its own grew too old
-        if (!$row->mayHoldNumber()) {
-            $time = CarbonImmutable::instance($row->receipt_time);
+        // the OFD holds would be another receipt), however old it is. Any other row is mapped afresh (a fixed setting
+        // or a fixed mapper applies), with a new time when its own grew too old. Decided on the row as it is now, under
+        // its lock: another attempt may have sent it since it was read
+        $opened = $this->write($row, function (OfdMarketplaceReceipt $now) use ($receipt, $document, $phone): ?array {
+            if (!in_array($now->status, [OfdMarketplaceReceipt::ALLOCATED, OfdMarketplaceReceipt::REJECTED], true)) {
+                return null;
+            }
+            if ($now->mayHoldNumber()) {
+                return ['status' => OfdMarketplaceReceipt::ALLOCATED];
+            }
+            $time = CarbonImmutable::instance($now->receipt_time);
             $time = $this->isStale($time) ? CarbonImmutable::now() : $time;
-            $row->forceFill($this->columns($this->mapper->map($receipt, $document, (int) $row->receipt_seq, $time, $phone), $time));
-        }
-        $row->forceFill(['status' => OfdMarketplaceReceipt::ALLOCATED]);
-        if ($row->isDirty()) {
-            $row->save();
+
+            return ['status' => OfdMarketplaceReceipt::ALLOCATED] + $this->columns($this->mapper->map($receipt, $document, (int) $now->receipt_seq, $time, $phone), $time);
+        });
+        if (!$opened) {
+            // Accepted or replaced by another attempt meanwhile: the next attempt reads it as it is
+            throw self::overlap();
         }
 
         return $row;
     }
+
+    /**
+     * Changes the journal row as it is in the database now, never as this attempt read it: the row is locked and read
+     * again, $change gets that row and returns the columns to write (null: nothing is written), and $row takes the
+     * result. Two attempts can overlap (one stalled past its lease, the next one claimed the receipt): what one of
+     * them learned must never undo what the other wrote, the doubt above all. False when $change wrote nothing.
+     *
+     * @param  Closure(OfdMarketplaceReceipt): (array<string, mixed>|null)  $change
+     */
+    private function write(OfdMarketplaceReceipt $row, Closure $change): bool
+    {
+        return DB::transaction(function () use ($row, $change): bool {
+            $now = OfdMarketplaceReceipt::where('store_id', $row->store_id)->whereKey($row->id)->lockForUpdate()->first();
+            if ($now === null) {
+                throw self::overlap();
+            }
+            $columns = $change($now);
+            if ($columns !== null) {
+                $now->forceFill($columns)->save();
+            }
+            $row->setRawAttributes($now->getAttributes(), true);
+
+            return $columns !== null;
+        });
+    }
+
+    /** Another attempt is working on the same receipt: this one steps aside (retried; the journal says what happened) */
+    private static function overlap(): FiscalGatewayException
+    {
+        return FiscalGatewayException::unavailable("OFD marketpleys: bu chek ustida boshqa urinish ishlamoqda, keyinroq qayta uriniladi.");
+    }
+
+    /**
+     * Whether the OFD may hold the number of $now (the locked row) apart from the send this attempt got an answer for:
+     * an earlier send of this attempt's row got no answer ($mayBeRegistered), the row says so, or another attempt
+     * sent it after this one ($sends: the row's count when this attempt's request left).
+     */
+    private static function doubt(OfdMarketplaceReceipt $now, bool $mayBeRegistered, int $sends): bool
+    {
+        return $mayBeRegistered || (bool) $now->may_be_registered || (int) $now->sends !== $sends;
+    }
+
+    /**
+     * The last step before the request: under a lock on the receipt (shared: the rebuild of the sale holds it FOR
+     * UPDATE while it decides, OfdSaleRebuild) and then on the journal row, both read again.
+     *  - a later receipt was built for the sale: this one is not sent, its number goes back to "refused";
+     *  - the row is not as this attempt read it (another attempt sent it, re-mapped it, closed it): not sent either;
+     *  - else the send is counted and the row marked uncertain, in the same transaction: once it commits a rebuild
+     *    sees a number the OFD may hold and refuses, and a worker killed from here on leaves exactly that behind.
+     * The locks are released before the request leaves. Order: fiscal_receipts, then the journal row (the rebuild
+     * takes fiscal_receipts only).
+     *
+     * @return array{0: 'send'|'accepted'|'overlap'|'superseded', 1: FiscalReceipt|null}
+     */
+    private function claim(OfdMarketplaceReceipt $row, FiscalReceipt $receipt, bool $mayBeRegistered): array
+    {
+        $read = $row->only(self::READ);
+
+        return DB::transaction(function () use ($row, $receipt, $mayBeRegistered, $read): array {
+            FiscalReceipt::where('store_id', $receipt->store_id)->whereKey($receipt->id)->sharedLock()->first(['id']);
+            $later = OfdSaleRebuild::supersededBy($receipt);
+
+            $outcome = 'send';
+            $this->write($row, function (OfdMarketplaceReceipt $now) use ($later, $mayBeRegistered, $read, &$outcome): ?array {
+                if ($now->status === OfdMarketplaceReceipt::ACCEPTED) {
+                    $outcome = 'accepted';
+
+                    return null;
+                }
+                if ($later !== null) {
+                    $outcome = 'superseded';
+
+                    // The number goes back to "refused for good" (it was opened for this send); a send that is still
+                    // unanswered stays on it as may_be_registered. A row another attempt closed is left alone
+                    return $now->status === OfdMarketplaceReceipt::ALLOCATED
+                        ? ['status' => OfdMarketplaceReceipt::REJECTED, 'uncertain' => false, 'may_be_registered' => $mayBeRegistered || $now->mayHoldNumber()]
+                        : null;
+                }
+                if ($now->only(self::READ) !== $read) {
+                    $outcome = 'overlap';
+
+                    return null;
+                }
+
+                // The doubt of an earlier send is written with it and stays on the row until an acceptance
+                return ['status' => OfdMarketplaceReceipt::ALLOCATED, 'sends' => (int) $now->sends + 1, 'uncertain' => true, 'may_be_registered' => $mayBeRegistered || $now->mayHoldNumber()];
+            });
+
+            return [$outcome, $later];
+        });
+    }
+
+    /** What an attempt read of its row and signed: a difference at the send means another attempt was there */
+    private const READ = ['status', 'sends', 'uncertain', 'may_be_registered', 'request_json', 'terminal_id', 'receipt_seq'];
 
     /**
      * @param  bool  $mayBeRegistered  an earlier send of this number got no answer
@@ -223,24 +345,32 @@ class OfdMarketplaceGateway implements FiscalGateway
             throw FiscalGatewayException::unavailable('OFD marketpleys: ' . $problem);
         }
 
-        // Step D review S1: asked again here, right before anything leaves. An attempt that stalled after the check in
-        // registerRow() (past its lease, swept to `failed`, the sale built again meanwhile) must not send the old receipt
-        $later = OfdSaleRebuild::supersededBy($receipt);
-        if ($later !== null) {
-            // The number goes back to "refused for good" (it was opened for this send); a doubt it carries stays on it
-            $row->forceFill(['status' => OfdMarketplaceReceipt::REJECTED])->save();
-            throw FiscalGatewayException::rejected("Bu chek o'rniga qayta tuzilgan chek bor ({$later->uuid}): eski chek qayta yuborilmaydi.");
+        // Step D review S1: the rebuild is asked about again here, right before anything leaves. An attempt that
+        // stalled after the check in registerRow() (past its lease, swept to `failed`, the sale built again meanwhile,
+        // or the row sent by the attempt that took over) must not send
+        [$outcome, $later] = $this->claim($row, $receipt, $mayBeRegistered);
+        if ($outcome === 'accepted') {
+            return $this->response($row);
         }
-
-        // Before the request leaves, in one write: a worker killed from here on leaves "the OFD may hold this number".
-        // The doubt of an earlier send is written with it and stays on the row until an acceptance (may_be_registered)
-        $row->forceFill(['status' => OfdMarketplaceReceipt::ALLOCATED, 'sends' => (int) $row->sends + 1, 'uncertain' => true, 'may_be_registered' => $mayBeRegistered || $row->may_be_registered])->save();
+        if ($outcome === 'superseded') {
+            throw FiscalGatewayException::rejected("Bu chek o'rniga qayta tuzilgan chek bor ({$later?->uuid}): eski chek qayta yuborilmaydi.");
+        }
+        if ($outcome === 'overlap') {
+            throw self::overlap();
+        }
+        // Every write from here on is made on the row as it is then (write()): an answer for this send says nothing
+        // about a send of another attempt
+        $sends = (int) $row->sends;
 
         try {
             $answer = $this->client->sendReceipt($der, $terminal->environment);
         } catch (OfdTransportException $e) {
             if (!$e->sent) {
-                $row->forceFill(['uncertain' => $mayBeRegistered])->save();
+                $this->write($row, function (OfdMarketplaceReceipt $now) use ($mayBeRegistered, $sends): ?array {
+                    $doubt = self::doubt($now, $mayBeRegistered, $sends);
+
+                    return $now->status === OfdMarketplaceReceipt::ALLOCATED ? ['uncertain' => $doubt, 'may_be_registered' => $doubt] : null;
+                });
             }
             throw FiscalGatewayException::unavailable($e->getMessage(), $e);
         }
@@ -254,7 +384,9 @@ class OfdMarketplaceGateway implements FiscalGateway
             };
             if ($problem !== null) {
                 // Not an answer this receipt can be closed with: the number stays "may be registered", for good
-                $row->forceFill(['uncertain' => true, 'may_be_registered' => true, 'response' => $answer->raw])->save();
+                if (!$this->write($row, fn (OfdMarketplaceReceipt $now): ?array => $now->status === OfdMarketplaceReceipt::ACCEPTED ? null : ['uncertain' => true, 'may_be_registered' => true, 'response' => $answer->raw])) {
+                    return $this->response($row);
+                }
                 Log::error('OFD marketplace: an "accepted" answer that cannot be this receipt\'s', [
                     'store_id' => $row->store_id, 'receipt' => $receipt->uuid, 'sent' => [$row->terminal_id, (int) $row->receipt_seq],
                     'answered' => [$answer->terminalId, $answer->receiptSeq], 'fiscal_sign' => $answer->fiscalSign !== null,
@@ -262,46 +394,82 @@ class OfdMarketplaceGateway implements FiscalGateway
                 throw FiscalGatewayException::unavailable($problem);
             }
 
-            $row->forceFill(['status' => OfdMarketplaceReceipt::ACCEPTED, 'uncertain' => false, 'may_be_registered' => false, 'response' => $answer->raw])->save();
+            // The OFD holds this very number: that ends every doubt about it, whoever sent it
+            $this->write($row, fn (): array => ['status' => OfdMarketplaceReceipt::ACCEPTED, 'uncertain' => false, 'may_be_registered' => false, 'response' => $answer->raw]);
             $this->terminals->clearSignatureRejected($terminal);
 
             return $this->response($row);
         }
 
-        if ($answer->code === OfdErrorCode::TIME_TOO_OLD->value && !$retimed) {
-            $time = CarbonImmutable::now();
-            // New bytes that were never sent: nothing uncertain about them yet (what an earlier send left stays in
-            // may_be_registered, whatever happens to this attempt from here on)
-            $row->forceFill(['uncertain' => false, 'may_be_registered' => $mayBeRegistered || $row->may_be_registered, 'response' => $answer->raw]
-                + $this->columns($this->mapper->map($receipt, $document, (int) $row->receipt_seq, $time, $this->buyers->phoneFor($receipt, $store)), $time))->save();
+        $known = OfdErrorCode::tryFrom($answer->code);
+        // "Not found" for a refund or a credit receipt: the receipt it names may not be through at the OFD yet
+        $namesAnotherReceipt = $row->is_refund || (int) $row->kind === OfdReceiptMapper::RECEIPT_TYPE_CREDIT;
+        $retryable = OfdErrorCode::isRetryableFor($answer->code, $namesAnotherReceipt);
+        $retime = $known === OfdErrorCode::TIME_TOO_OLD && !$retimed;
+        $phone = $retime ? $this->buyers->phoneFor($receipt, $store) : null;
+        $doubt = false;
 
-            return $this->send($row, $receipt, $document, $store, $terminal, retimed: true, mayBeRegistered: $mayBeRegistered);
+        // One write for every answer that is not an acceptance, decided on the row as it is now. A row another
+        // attempt got accepted meanwhile stays accepted, whatever this send was told
+        $written = $this->write($row, function (OfdMarketplaceReceipt $now) use ($answer, $known, $retryable, $retime, $phone, $receipt, $document, $mayBeRegistered, $sends, &$doubt): ?array {
+            if ($now->status === OfdMarketplaceReceipt::ACCEPTED) {
+                return null;
+            }
+            $doubt = self::doubt($now, $mayBeRegistered, $sends);
+
+            // A code the specification does not name is no answer about this number: the send stays unanswered
+            if ($known === null) {
+                return ['uncertain' => true, 'response' => $answer->raw];
+            }
+            if ($retime && !$doubt) {
+                // New bytes that were never sent, under a number the OFD cannot hold: nothing uncertain about them
+                $time = CarbonImmutable::now();
+
+                return ['uncertain' => false, 'response' => $answer->raw] + $this->columns($this->mapper->map($receipt, $document, (int) $now->receipt_seq, $time, $phone), $time);
+            }
+            if ($retryable && !$retime) {
+                // An answer for this send: it added no doubt of its own. An earlier unanswered send (or another
+                // attempt's) keeps its doubt: "send later" says nothing about what the OFD did with that one
+                return ['uncertain' => $doubt, 'may_be_registered' => $doubt, 'response' => $answer->raw];
+            }
+
+            // Refused for good, or "too old" for a number the OFD may hold: the row no longer waits for an answer. The
+            // doubt of an earlier send stays on the row (may_be_registered)
+            return ['status' => OfdMarketplaceReceipt::REJECTED, 'uncertain' => false, 'may_be_registered' => $doubt, 'response' => $answer->raw];
+        });
+        if (!$written) {
+            return $this->response($row);
         }
 
-        if ($answer->code === OfdErrorCode::SIGNATURE->value) {
+        if ($known === null) {
+            throw FiscalGatewayException::unavailable('OFD: ' . $answer->describe());
+        }
+        if ($retime && !$doubt) {
+            return $this->send($row, $receipt, $document, $store, $terminal, retimed: true, mayBeRegistered: false);
+        }
+        if ($retime) {
+            // Review N1: the OFD asks for a new time, but a document with a new time is another document, and the OFD
+            // may hold this number with the old one. Never re-mapped: the number waits for the team's check at the OFD
+            throw FiscalGatewayException::rejected(
+                "Chek OFD'da ro'yxatdan o'tgan bo'lishi mumkin (VFM {$row->terminal_id}, chek raqami {$row->receipt_seq}): oldingi urinish javobsiz qolgan, "
+                . "endi esa OFD chek vaqtini 24 soatdan eski deb qaytardi (kod 100). Shu raqam ostida yangi vaqtli boshqa hujjat yuborilmadi: RIZQIM jamoasi OFD'da tekshirsin.",
+            );
+        }
+
+        if ($known === OfdErrorCode::SIGNATURE) {
             $this->terminals->flagSignatureRejected($terminal);
             Log::error('OFD marketplace: the signature was refused (code 5)', ['terminal_id' => $terminal->terminal_id, 'message' => $answer->message]);
         }
-
-        // "Not found" for a refund or a credit receipt: the receipt it names may not be through at the OFD yet
-        $namesAnotherReceipt = $row->is_refund || (int) $row->kind === OfdReceiptMapper::RECEIPT_TYPE_CREDIT;
-        if (OfdErrorCode::isRetryableFor($answer->code, $namesAnotherReceipt)) {
-            // An answer for this send: it added no doubt of its own. An earlier unanswered send keeps its doubt:
-            // "send later" says nothing about what the OFD did with that one
-            $row->forceFill(['uncertain' => $mayBeRegistered, 'response' => $answer->raw])->save();
+        if ($retryable) {
             throw FiscalGatewayException::unavailable('OFD: ' . $answer->describe());
         }
 
-        // Refused for good: the row no longer waits for an answer. The doubt of an earlier send stays on the row
-        // (may_be_registered): the refusal of this send says nothing about what the OFD did with that one
-        $mayBeRegistered = $mayBeRegistered || $row->may_be_registered;
-        $row->forceFill(['status' => OfdMarketplaceReceipt::REJECTED, 'uncertain' => false, 'may_be_registered' => $mayBeRegistered, 'response' => $answer->raw])->save();
-        if (OfdErrorCode::tryFrom($answer->code)?->isContainerFault()) {
+        if ($known->isContainerFault()) {
             Log::critical('OFD marketplace: the signed container was refused (a code or configuration fault)', ['terminal_id' => $terminal->terminal_id, 'code' => $answer->code, 'message' => $answer->message]);
         }
 
         throw FiscalGatewayException::rejected(
-            ($mayBeRegistered ? "Chek OFD'da ro'yxatdan o'tgan bo'lishi mumkin (oldingi urinish javobsiz qolgan): RIZQIM jamoasi tekshirsin. " : '')
+            ($doubt ? "Chek OFD'da ro'yxatdan o'tgan bo'lishi mumkin (oldingi urinish javobsiz qolgan): RIZQIM jamoasi tekshirsin. " : '')
             . 'OFD chekni rad etdi, ' . $answer->describe(),
         );
     }
