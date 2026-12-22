@@ -21,11 +21,16 @@ import type { OkData } from './types';
 // --- Types (the generated spec's) -----------------------------------------------------------------------------------
 
 export type PosBootstrap = OkData<'posBootstrap.show'>;
-export type PosCatalog = OkData<'posCatalog.index'>;
-export type PosProduct = PosCatalog['products'][number];
-export type PosVariant = PosProduct['variants'][number];
-export type PosModifierGroup = PosProduct['modifier_groups'][number];
-export type PosModifier = PosModifierGroup['modifiers'][number];
+// The spec writes a catalog product as the model AND its POS fields, so its arrays come out as an intersection of two
+// array types: `.map`/`.find` would then see the model's elements only. Each element is named here once instead.
+type CatalogData = OkData<'posCatalog.index'>;
+type CatalogProduct = CatalogData['products'][number];
+type CatalogGroup = NonNullable<CatalogProduct['modifier_groups']>[number];
+export type PosVariant = NonNullable<CatalogProduct['variants']>[number];
+export type PosModifier = NonNullable<CatalogGroup['modifiers']>[number];
+export type PosModifierGroup = Omit<CatalogGroup, 'modifiers'> & { modifiers: PosModifier[] };
+export type PosProduct = Omit<CatalogProduct, 'variants' | 'modifier_groups'> & { variants: PosVariant[]; modifier_groups: PosModifierGroup[] };
+export type PosCatalog = Omit<CatalogData, 'products'> & { products: PosProduct[] };
 
 export type PosFloor = OkData<'posFloor.show'>;
 export type PosFloorHall = PosFloor['halls'][number];
@@ -340,16 +345,6 @@ export async function markPosItemServed(api: StaffApi, uuid: string, input: { ve
       api.client.POST('/v1/pos/orders/{uuid}/items/{item}/served', { params: { path: { uuid, item: String(input.itemId) }, header: keyHeader(key) }, body: sent }),
     options,
   );
-}
-
-// "Hammasini berdim": every line the kitchen has sent or finished, one after another (each answer carries the next
-// version). Stops at the first refusal; the lines before it stay served.
-export async function markPosOrderServed(api: StaffApi, order: PosOrder, options?: PosWriteOptions): Promise<PosOrder> {
-  let current = order;
-  for (const item of order.items.filter(isServablePosItem)) {
-    current = await markPosItemServed(api, order.uuid, { version: current.version, itemId: item.id }, options);
-  }
-  return current;
 }
 
 // POST /pos/orders/{uuid}/items/{item}/void for a line that has NOT gone to the kitchen. A sent line needs a manager

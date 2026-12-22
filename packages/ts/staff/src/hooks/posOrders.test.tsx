@@ -1,5 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PosOrder } from '../api/posOrders';
 import { json, makeQueryClient, mockFetch, ok, testApi, wrapperFor } from '../test/helpers';
@@ -23,6 +23,8 @@ import {
 } from './posOrders';
 
 afterEach(() => {
+  // No vitest globals here, so nothing unmounts by itself: a render left scheduled would run after jsdom is gone
+  cleanup();
   vi.unstubAllGlobals();
   onlineManager.setOnline(true);
 });
@@ -211,8 +213,9 @@ describe('POS hall changes', () => {
     await act(async () => {
       await result.current.mutateAsync({ uuid: UUID, version: 2 }).catch(() => undefined);
     });
+    // The state reaches the hook on the query client's next tick
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.isPaused).toBe(false);
-    expect(result.current.isError).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(onError.mock.calls[0]![0]).toBeInstanceOf(TypeError);
   });

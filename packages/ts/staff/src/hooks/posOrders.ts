@@ -8,7 +8,6 @@ import {
   fetchPosOrderBills,
   fetchPosOrders,
   markPosItemServed,
-  markPosOrderServed,
   openPosOrder,
   posProblemOf,
   removeUnsentPosItem,
@@ -189,12 +188,6 @@ export interface PosItemChange {
 export function useMarkPosItemServed(options: MutationExtras<PosOrder, PosItemChange> = {}) {
   const api = useStaffApi();
   return usePosMutation(({ uuid, ...input }: PosItemChange) => markPosItemServed(api, uuid, input), (change) => change.uuid, options);
-}
-
-// "Hammasini berdim": the variable is the order as the screen holds it
-export function useMarkPosOrderServed(options: MutationExtras<PosOrder, PosOrder> = {}) {
-  const api = useStaffApi();
-  return usePosMutation((order: PosOrder) => markPosOrderServed(api, order), (order) => order.uuid, options);
 }
 
 // Take off a line that has not gone to the kitchen

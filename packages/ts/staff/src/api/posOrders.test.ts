@@ -18,7 +18,6 @@ import {
   hasPendingPosAttempt,
   isUnknownPosOutcome,
   markPosItemServed,
-  markPosOrderServed,
   openPosOrder,
   posFloorTabs,
   posProblemOf,
@@ -149,24 +148,6 @@ describe('POS changes', () => {
     ]);
     expect(new Set(calls.map(keyOf)).size).toBe(calls.length);
     expect(calls.every((call) => keyOf(call) !== null)).toBe(true);
-  });
-
-  it('marks everything the kitchen sent or finished as served, each call with the version of the last answer', async () => {
-    let version = 5;
-    const { calls } = mockFetch({
-      [`POST ${ORDER}/items/1/served`]: () => ok(order({ version: ++version })),
-      [`POST ${ORDER}/items/3/served`]: () => ok(order({ version: ++version })),
-    });
-    const items = [
-      { id: 1, kitchen_status: 'ready' },
-      { id: 2, kitchen_status: 'pending' },
-      { id: 3, kitchen_status: 'sent' },
-      { id: 4, kitchen_status: 'served' },
-      { id: 5, kitchen_status: 'void' },
-    ];
-    const served = await markPosOrderServed(testApi(), order({ version: 5, items }));
-    expect(served.version).toBe(7);
-    expect(await Promise.all(calls.map((call) => call.json()))).toEqual([{ version: 5 }, { version: 6 }]);
   });
 
   it('offers nothing that takes money, closes, refunds, discounts or approves', () => {

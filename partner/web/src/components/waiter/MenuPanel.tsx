@@ -13,8 +13,6 @@ import {
   usePosCatalog,
   type PosCatalog,
   type PosLineInput,
-  type PosModifier,
-  type PosModifierGroup,
   type PosModifierPick,
   type PosOrder,
   type PosProduct,
@@ -26,14 +24,9 @@ import { ActionNotice, Stepper } from './parts';
 import type { WaiterAction } from './useWaiterAction';
 import { useWaiter } from './WaiterShell';
 
-// The generated type intersects the arrays of a product, which loses the POS fields in callbacks: one view of them
-type Group = Omit<PosModifierGroup, 'modifiers'> & { modifiers: Array<PosModifier & { is_available: boolean }> };
-type Dish = Omit<PosProduct, 'variants' | 'modifier_groups'> & { variants: PosVariant[]; modifier_groups: Group[] };
-const dishesOf = (catalog: PosCatalog) => catalog.products as unknown as Dish[];
-
 export interface CartLine {
   key: number;
-  product: Dish;
+  product: PosProduct;
   variant: PosVariant;
   quantity: number;
   picks: PosModifierPick[];
@@ -45,7 +38,7 @@ const round3 = (value: number) => Math.round(value * 1000) / 1000;
 const unitLabel = (variant: PosVariant) => (variant.unit === 'piece' ? '' : variant.unit);
 
 // The browser has no screen for a combo's slots or for weighing later; those dishes go in at the till or in the app
-const unsupported = (product: Dish): 'waiter_combo' | 'waiter_weightLater' | null => {
+const unsupported = (product: PosProduct): 'waiter_combo' | 'waiter_weightLater' | null => {
   if ((product as { combo?: unknown }).combo) return 'waiter_combo';
   return product.weight_mode ? 'waiter_weightLater' : null;
 };
@@ -72,12 +65,12 @@ export function MenuPanel({
   const catalog = usePosCatalog({}, { refetchInterval: pollMs, refetchOnMount: 'always' });
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<number | null>(null);
-  const [picking, setPicking] = useState<{ product: Dish; variant?: PosVariant } | null>(null);
+  const [picking, setPicking] = useState<{ product: PosProduct; variant?: PosVariant } | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const locked = action.locked;
 
   // A plain dish goes into the cart at one tap; anything with a choice opens its dialog
-  const tap = (product: Dish, variant?: PosVariant) => {
+  const tap = (product: PosProduct, variant?: PosVariant) => {
     const variants = variant ? [variant] : product.variants;
     const only = variants.length === 1 ? variants[0] : undefined;
     if (only && only.unit === 'piece' && product.modifier_groups.length === 0) {
@@ -154,14 +147,14 @@ function Menu({
   category: number | null;
   setCategory: (id: number | null) => void;
   disabled: boolean;
-  onTap: (product: Dish, variant?: PosVariant) => void;
+  onTap: (product: PosProduct, variant?: PosVariant) => void;
 }) {
   const t = useT();
   const { language } = useI18n();
   const needle = search.trim().toLocaleLowerCase();
-  const inCategory = (product: Dish) =>
+  const inCategory = (product: PosProduct) =>
     category === null || product.category_id === category || catalog.categories.find((c) => c.id === product.category_id)?.parent_id === category;
-  const dishes = dishesOf(catalog);
+  const dishes = catalog.products;
   const products = dishes.filter((product) => (needle ? product.name.toLocaleLowerCase().includes(needle) : inCategory(product)));
   const top = catalog.categories.filter((c) => c.parent_id === null || !catalog.categories.some((p) => p.id === c.parent_id));
   const quick = quickItems.flatMap((item) => {
@@ -241,7 +234,7 @@ function ProductDialog({
   onClose,
   onAdd,
 }: {
-  product: Dish;
+  product: PosProduct;
   initialVariant?: PosVariant;
   onClose: () => void;
   onAdd: (line: Omit<CartLine, 'key'>) => void;
