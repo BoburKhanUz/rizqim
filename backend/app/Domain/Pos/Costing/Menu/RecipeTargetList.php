@@ -58,24 +58,34 @@ final class RecipeTargetList
         }
         $own = DB::table('recipes')->where('store_id', $storeId)->whereNull('valid_to')->whereNotNull('product_variant_id')->pluck('product_variant_id')
             ->mapWithKeys(fn ($id) => [(int) $id => true])->all();
-        $variants = DB::table('product_variants')->whereIn('product_id', $products->pluck('id')->all())->whereNull('deleted_at')
-            ->orderBy('price')->orderBy('id')->get(['id', 'product_id', 'name', 'price', 'unit', 'is_active'])->groupBy('product_id');
-
-        return $products->map(fn (object $product) => self::row(RecipeTarget::PRODUCT, (int) $product->id, (string) $product->name, [
-            'category_id' => $product->category_id === null ? null : (int) $product->category_id,
-            'category_name' => $product->category_name,
-            'unit' => (string) (($variants[$product->id] ?? collect())->first()->unit ?? 'piece'),
-            'is_active' => $product->status === 'active',
-            'has_recipe' => isset($has[(int) $product->id]),
-            'variants' => ($variants[$product->id] ?? collect())->map(fn (object $variant) => [
+        /** @var array<int, list<array{id: int, name: string|null, price: string, unit: string, is_active: bool, has_recipe: bool}>> $variants */
+        $variants = [];
+        foreach (DB::table('product_variants')->whereIn('product_id', $products->pluck('id')->all())->whereNull('deleted_at')
+            ->orderBy('price')->orderBy('id')->get(['id', 'product_id', 'name', 'price', 'unit', 'is_active']) as $variant) {
+            $variants[(int) $variant->product_id][] = [
                 'id' => (int) $variant->id,
-                'name' => $variant->name,
+                'name' => $variant->name === null ? null : (string) $variant->name,
                 'price' => (string) $variant->price,
                 'unit' => (string) $variant->unit,
                 'is_active' => (bool) $variant->is_active,
                 'has_recipe' => isset($own[(int) $variant->id]),
-            ])->values()->all(),
-        ]))->all();
+            ];
+        }
+
+        $rows = [];
+        foreach ($products as $product) {
+            $of = $variants[(int) $product->id] ?? [];
+            $rows[] = self::row(RecipeTarget::PRODUCT, (int) $product->id, (string) $product->name, [
+                'category_id' => $product->category_id === null ? null : (int) $product->category_id,
+                'category_name' => $product->category_name,
+                'unit' => $of[0]['unit'] ?? 'piece',
+                'is_active' => $product->status === 'active',
+                'has_recipe' => isset($has[(int) $product->id]),
+                'variants' => $of,
+            ]);
+        }
+
+        return $rows;
     }
 
     /**
