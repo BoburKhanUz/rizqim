@@ -56,8 +56,9 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
     });
 
     // Wave A1 (tannarx kartasi): the profit of a period (sales, their recorded cost, coverage). Cost is the owner's:
-    // costs.view or costs.manage (not in a manager's defaults), never from a staff PIN session on a terminal
-    Route::middleware(['not-staff-session', 'permission:costs.view,costs.manage'])->group(function () {
+    // costs.view or costs.manage (not in a manager's defaults), never from a staff PIN session on a terminal, and never
+    // the floor roles whatever they were granted (role:owner,manager, as routes/api_costing.php)
+    Route::middleware(['not-staff-session', 'role:owner,manager', 'permission:costs.view,costs.manage'])->group(function () {
         Route::get('/owner/reports/profit', [ReportController::class, 'profit']);
     });
 

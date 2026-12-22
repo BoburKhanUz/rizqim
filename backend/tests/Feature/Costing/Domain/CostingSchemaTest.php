@@ -25,6 +25,8 @@ class CostingSchemaTest extends TestCase
 
     private const RECIPES = 'migrations/2026_12_29_100120_create_recipes_tables.php';
 
+    private const PRICES_POLICY = 'migrations/2026_12_29_100400_put_ingredient_prices_under_the_tenant_policy.php';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -47,13 +49,16 @@ class CostingSchemaTest extends TestCase
         $id = fn (?string $unit) => DB::table('ingredients')->insertGetId(['uuid' => (string) \Illuminate\Support\Str::uuid(), 'store_id' => $this->store->id, 'name' => 'I ' . uniqid(), 'unit' => $unit, 'created_at' => now(), 'updated_at' => now()]);
         $rows = ['kg' => $id('kg'), 'KG.' => $id(' KG. '), 'litr' => $id('litr'), 'l' => $id('l'), 'dona' => $id('Dona'), 'ta' => $id('ta'), 'quti' => $id('quti'), 'g' => $id('g'), 'none' => $id(null)];
 
+        $policy = require database_path(self::PRICES_POLICY);
         $ingredients->up();
         $prices->up();
         $recipes->up();
+        $policy->up();
         // Again: nothing to do, no error
         $ingredients->up();
         $prices->up();
         $recipes->up();
+        $policy->up();
 
         $mapped = DB::table('ingredients')->whereIn('id', $rows)->pluck('base_unit', 'id');
         $this->assertSame(
@@ -80,6 +85,39 @@ class CostingSchemaTest extends TestCase
         }
     }
 
+    /**
+     * Security review S3: the migration that puts the price journal under the tenant policy. Down and up again, and
+     * up twice; the keys that would delete or blank a row of the journal become NO ACTION with it.
+     */
+    #[AsSchemaOwner]
+    public function test_the_price_journal_goes_under_the_tenant_policy_and_back(): void
+    {
+        $state = fn (): array => [
+            (bool) DB::scalar("SELECT relrowsecurity AND NOT relforcerowsecurity FROM pg_class WHERE oid = 'ingredient_prices'::regclass"),
+            collect(DB::select("SELECT polname, polpermissive, polcmd, polroles::text AS roles, polwithcheck IS NULL AS no_check, pg_get_expr(polqual, polrelid) AS expr FROM pg_policy WHERE polrelid = 'ingredient_prices'::regclass"))
+                ->map(fn (object $p) => [$p->polname, $p->polpermissive, $p->polcmd, $p->roles, $p->no_check, preg_replace('/\\s|\\(|\\)|::text/', '', strtolower($p->expr))])->all(),
+            collect(DB::select("SELECT conname, confdeltype, convalidated FROM pg_constraint WHERE conrelid = 'ingredient_prices'::regclass AND contype = 'f' ORDER BY conname"))
+                ->mapWithKeys(fn (object $c) => [$c->conname => $c->confdeltype . ($c->convalidated ? '' : ' (not validated)')])->all(),
+        ];
+        $expression = preg_replace('/\\s|\\(|\\)|::text/', '', strtolower(\App\Support\Tenancy\TenantRls::POLICY));
+        $under = [true, [['tenant', true, '*', '{0}', true, $expression]], ['ingredient_prices_created_by_foreign' => 'a', 'ingredient_prices_ingredient_id_foreign' => 'a', 'ingredient_prices_store_id_foreign' => 'a']];
+        $this->assertContains('ingredient_prices', \App\Support\Tenancy\TenantRls::TABLES);
+        $this->assertSame($under, $state(), 'as migrated');
+
+        $meat = $this->ingredient("Go'sht", 'kg', '95000');
+        $migration = require database_path(self::PRICES_POLICY);
+
+        $migration->down();
+        $migration->down(); // and again
+        $this->assertSame([false, [], ['ingredient_prices_created_by_foreign' => 'n', 'ingredient_prices_ingredient_id_foreign' => 'a', 'ingredient_prices_store_id_foreign' => 'c']], $state(), 'as 2026_12_29_100110 created it');
+
+        $migration->up();
+        $migration->up(); // and again: nothing to do, no error
+        $this->assertSame($under, $state());
+        // The rows are as they were
+        $this->assertSame('95000.0000', $this->prices()->current($meat)->price);
+    }
+
     #[AsSchemaOwner]
     public function test_deleting_a_store_takes_its_costing_with_it(): void
     {
@@ -98,9 +136,20 @@ class CostingSchemaTest extends TestCase
         $mine = $this->ingredient('Meniki', 'kg', '1');
         $this->assertSame(0, DB::table('audit_logs')->where('store_id', $doomed->id)->count());
 
-        // The keys between the costing tables (NO ACTION) do not stand in the way of the store's own cascade (the store's
-        // availability journal, a table under the tenant policy, holds on to it: not this test's subject)
+        // The price journal is under the tenant policy (security review S3): like every such table it holds on to its
+        // store, so a store with a price is not deleted from under it
         DB::table('store_availability_events')->where('store_id', $doomed->id)->delete();
+        try {
+            DB::transaction(fn () => DB::table('stores')->where('id', $doomed->id)->delete());
+            $this->fail('a store with prices was deleted');
+        } catch (\Illuminate\Database\QueryException $e) {
+            $this->assertSame('23503', (string) $e->getCode());
+            $this->assertStringContainsString('ingredient_prices_store_id_foreign', $e->getMessage());
+        }
+
+        // The keys between the costing tables (NO ACTION) do not stand in the way of the store's own cascade (the store's
+        // availability journal and its price journal, tables under the tenant policy, hold on to it: cleared first)
+        DB::table('ingredient_prices')->where('store_id', $doomed->id)->delete();
         DB::table('stores')->where('id', $doomed->id)->delete();
 
         $this->assertSame(0, DB::table('recipes')->where('store_id', $doomed->id)->count());

@@ -40,6 +40,7 @@ final class OshRecipeImport
         private readonly Recipes $recipes,
         private readonly IngredientService $ingredients,
         private readonly RecipeTargets $targets,
+        private readonly CostingIngredients $costingIngredients,
     ) {}
 
     /**
@@ -147,8 +148,9 @@ final class OshRecipeImport
                     $ingredient = $this->ingredients->restore($ingredient);
                 }
                 if ($ingredient->base_unit === null) {
-                    $ingredient->base_unit = $base;
-                    $ingredient->save();
+                    // Through the costing service, as the costing screen sets it: the lock check (a unit that a
+                    // price or a recipe already uses does not change) and the audit line ingredient.updated
+                    $ingredient = $this->costingIngredients->update($ingredient, ['base_unit' => $base]);
                 }
                 $lines[] = ['ingredient_id' => (int) $ingredient->id, 'quantity' => $line['quantity'], 'unit' => $line['unit']];
             }

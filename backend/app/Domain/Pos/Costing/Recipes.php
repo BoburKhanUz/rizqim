@@ -413,7 +413,7 @@ final class Recipes
         $text = $text === '' ? '0' : $text;
 
         try {
-            if (preg_match('/^\d{1,3}(\.\d{1,2})?$/', $text) !== 1) {
+            if (preg_match('/^\d{1,3}(\.\d{1,2})?\z/', $text) !== 1) {
                 throw new \InvalidArgumentException();
             }
             $loss = BigDecimal::of($text);

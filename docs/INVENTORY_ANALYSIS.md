@@ -158,6 +158,8 @@ Egasi "ha" desa, tartib shunday. Har bosqich alohida PR, o'zi mustaqil foyda ber
 | — | **Qaror nuqtasi:** pilot va birinchi mijozlar A'ni haqiqatan ishlatyaptimi? Restoran/tarmoq mijozlari B so'rayaptimi? | | |
 | 5+ | **B qismlari talabga qarab, alohida-alohida:** B1 yetkazib beruvchi va kirim hujjati (qarz bilan) → B2 inventarizatsiya hujjati → B3 yarim tayyor va chiqish foizi → B4 filiallararo ko'chirish → B5 qadoq birliklari, e-faktura importi, 1C | Restoran darajasidagi ombor | Faqat to'laydigan mijoz so'rasa |
 
+**A2 uchun eslatma (A1 xavfsizlik tekshiruvi, S4):** `recipes` va `recipe_lines` do'kon sozlamasi bo'lib qoladi (RLS siyosati ostida emas; `ingredient_prices` va `order_item_costs` siyosat ostida). Retseptning `store_id` si u ko'rsatgan taom, variant, modifikator yoki masalliqning do'koni bilan bir xilligini hozir faqat ilova tekshiradi; A2 da buni baza darajasida mahkamlash kerak (kompozit tashqi kalit yoki trigger).
+
 Tarif masalasi ochiq (8-bo'lim): OPOS va Poster eng arzon tarifda beradi, Alipos tex-kartani ikkinchi pog'onadan. Texnik jihatdan yangi `inventory` moduli tarifga mavjud `PosModule` → `PlanFeature` orqali bog'lanadi.
 
 ## 8. Savollar

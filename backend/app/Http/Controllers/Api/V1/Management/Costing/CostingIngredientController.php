@@ -21,7 +21,8 @@ use Illuminate\Validation\Rule;
  * A1 (tannarx kartasi, docs/COSTING.md): masalliqlar, the store's ingredients as the costing screens see them (base
  * unit, raw or prepared, the price now and its journal). The same dictionary as the stop-list's /owner/ingredients,
  * which never shows a price. On every plan and in every format (no module). Reading: costs.view or costs.manage;
- * writing: costs.manage (the owner; a manager only when the owner granted it). The web panel only (no PIN session of a
+ * writing: costs.manage (the owner; a manager only when the owner granted it), and store-wide only: a manager bound
+ * to one branch reads but every write answers 403 `store_wide_only`. The web panel only (no PIN session of a
  * till). Prices are decimal STRINGS, so'm per base unit, up to 4 decimals. Another store's ingredient: 404. Every
  * write is audited.
  */
@@ -66,6 +67,7 @@ class CostingIngredientController extends ManagementController
     #[ApiDocResponse(201, type: 'array{success: true, message: string, data: ' . CostingShapes::INGREDIENT . '}')]
     public function store(Request $request): JsonResponse
     {
+        $this->assertStoreWide($request, CostingShapes::STORE_WIDE);
         $data = $request->validate([
             'name' => 'required|string|max:120',
             'base_unit' => ['required', 'string', Rule::enum(MenuUnit::class)],
@@ -87,6 +89,7 @@ class CostingIngredientController extends ManagementController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CostingShapes::INGREDIENT . '}')]
     public function update(Request $request, int $id): JsonResponse
     {
+        $this->assertStoreWide($request, CostingShapes::STORE_WIDE);
         $ingredient = $this->ingredient($request, $id);
         $data = $request->validate([
             'name' => 'sometimes|required|string|max:120',
@@ -109,6 +112,7 @@ class CostingIngredientController extends ManagementController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . 'array{deleted: bool, archived: bool}' . '}')]
     public function destroy(Request $request, int $id): JsonResponse
     {
+        $this->assertStoreWide($request, CostingShapes::STORE_WIDE);
         $deleted = app(CostingIngredients::class)->remove($this->ingredient($request, $id), $request->user());
 
         return $this->success(['deleted' => $deleted, 'archived' => !$deleted], $deleted ? "Masalliq o'chirildi." : 'Masalliq arxivga olindi.');
@@ -120,6 +124,7 @@ class CostingIngredientController extends ManagementController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CostingShapes::INGREDIENT . '}')]
     public function restore(Request $request, int $id): JsonResponse
     {
+        $this->assertStoreWide($request, CostingShapes::STORE_WIDE);
         $service = app(CostingIngredients::class);
 
         return $this->success($service->present($service->restore($this->ingredient($request, $id))), 'Masalliq qaytarildi.');
@@ -135,10 +140,11 @@ class CostingIngredientController extends ManagementController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . 'array{changed: bool, ingredient: ' . CostingShapes::INGREDIENT . '}' . '}')]
     public function setPrice(Request $request, int $id): JsonResponse
     {
+        $this->assertStoreWide($request, CostingShapes::STORE_WIDE);
         $ingredient = $this->ingredient($request, $id);
         $data = $request->validate([
             // So'm per base unit, a decimal string: "95000" or "14000.5"
-            'price' => ['required', 'regex:/^\d{1,10}(\.\d{1,4})?$/'],
+            'price' => ['required', 'regex:/^\d{1,10}(\.\d{1,4})?\z/'],
             'note' => 'nullable|string|max:255',
         ], ['price.regex' => "Narx 0 yoki undan katta son bo'lsin (ko'pi bilan 4 xona kasr)."]);
 
@@ -159,11 +165,12 @@ class CostingIngredientController extends ManagementController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . 'array{changed: list<int>, unchanged: list<int>}' . '}')]
     public function setPrices(Request $request): JsonResponse
     {
+        $this->assertStoreWide($request, CostingShapes::STORE_WIDE);
         $data = $request->validate([
             'prices' => 'required|array|min:1|max:200',
             'prices.*.ingredient_id' => 'required|integer|min:1|distinct',
             // So'm per base unit, a decimal string
-            'prices.*.price' => ['required', 'regex:/^\d{1,10}(\.\d{1,4})?$/'],
+            'prices.*.price' => ['required', 'regex:/^\d{1,10}(\.\d{1,4})?\z/'],
             'prices.*.note' => 'nullable|string|max:255',
         ], ['prices.*.price.regex' => "Narx 0 yoki undan katta son bo'lsin (ko'pi bilan 4 xona kasr)."]);
 

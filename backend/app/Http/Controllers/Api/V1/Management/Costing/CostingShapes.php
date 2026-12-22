@@ -8,6 +8,12 @@ namespace App\Http\Controllers\Api\V1\Management\Costing;
  */
 final class CostingShapes
 {
+    /**
+     * Prices, ingredients and recipes are the whole store's (every branch sells from them): a caller bound to one
+     * branch reads them when granted, but every costing write refuses them (403 `store_wide_only`, assertStoreWide)
+     */
+    public const STORE_WIDE = "Masalliq narxi va retseptlar butun do'kon uchun: ularni faqat egasi yoki butun do'kon menejeri o'zgartiradi.";
+
     public const INGREDIENT = 'array{id: int, uuid: string, name: string, base_unit: string|null, kind: string, supplier_note: string|null, archived: bool, price: string|null, price_since: string|null, price_missing: bool, has_recipe: bool, used_in: int, locked: bool}';
 
     public const PRICE = 'array{id: int, price: string, effective_from: string, source: string, note: string|null, author: string|null}';

@@ -70,7 +70,6 @@ class TenantRlsInventoryTest extends TestCase
         'fiscal_receipt_keys' => self::REGISTRY,
         'halls' => self::CONFIG,
         // Wave A1: the price journal of the ingredients (so'm per unit, a setting the owner types; no money movement)
-        'ingredient_prices' => self::CONFIG,
         'ingredients' => self::CONFIG,
         'integration_connections' => self::CONFIG,
         'kitchen_station_routes' => self::CONFIG,

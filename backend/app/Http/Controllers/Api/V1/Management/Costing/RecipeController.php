@@ -26,7 +26,8 @@ use Illuminate\Validation\ValidationException;
  * (one take; the only one whose lines may be negative) or a prepared `ingredient` (raw ingredients only). Every save
  * is a new VERSION; what was sold keeps the cost of the version in force then. Optimistic: the caller sends the
  * `version_no` it edited as `expected_version` (0: no recipe), another value is a 409 `version_conflict`
- * (`data.version`: the current one). Reading: costs.view or costs.manage; writing: costs.manage. The web panel only.
+ * (`data.version`: the current one). Reading: costs.view or costs.manage; writing: costs.manage, and store-wide only
+ * (a recipe serves every branch: a manager bound to one branch reads, every write answers 403 `store_wide_only`). The web panel only.
  * Another store's dish or ingredient: 404 `target_not_found`. Every write is audited.
  */
 #[Group('Owner: costing', "Tannarx kartasi: masalliqlar va narxlari, retseptlar, taomlar foydasi (A1).")]
@@ -100,6 +101,7 @@ class RecipeController extends ManagementController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CostingShapes::RECIPE_SAVED . '}')]
     public function save(Request $request, string $target, int $id): JsonResponse
     {
+        $this->assertStoreWide($request, CostingShapes::STORE_WIDE);
         $target = $this->target($target);
         $data = $request->validate([
             // The version_no this form was loaded with; 0: the target had no recipe
@@ -136,6 +138,7 @@ class RecipeController extends ManagementController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CostingShapes::RECIPE . '}')]
     public function destroy(Request $request, string $target, int $id): JsonResponse
     {
+        $this->assertStoreWide($request, CostingShapes::STORE_WIDE);
         $target = $this->target($target);
         $data = $request->validate(['expected_version' => 'required|integer|min:1']);
 
@@ -156,6 +159,7 @@ class RecipeController extends ManagementController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CostingShapes::COPY . '}')]
     public function copy(Request $request): JsonResponse
     {
+        $this->assertStoreWide($request, CostingShapes::STORE_WIDE);
         $data = $request->validate([
             'from' => 'required|array',
             'from.target' => ['required', 'string', Rule::enum(RecipeTarget::class)],
@@ -217,6 +221,7 @@ class RecipeController extends ManagementController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CostingShapes::RECIPE_SAVED . '}')]
     public function oshImport(Request $request): JsonResponse
     {
+        $this->assertStoreWide($request, CostingShapes::STORE_WIDE);
         $data = $request->validate([
             'product_id' => 'required|integer|min:1',
             'expected_version' => 'required|integer|min:0',

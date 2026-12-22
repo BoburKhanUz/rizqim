@@ -202,7 +202,8 @@ class PermissionService
 
     /**
      * Grant (true), take away (false) or reset to the default (null) a permission for a role in a store. Returns
-     * the role's previous and new state of that permission.
+     * the role's previous and new state of that permission. A grant the permission does not allow for the role
+     * (Permission::isGrantable, isGrantableTo) throws an InvalidArgumentException.
      *
      * @return array{before: bool, after: bool}
      */
@@ -213,6 +214,10 @@ class PermissionService
         }
         if ($allowed === true && !$permission->isGrantable()) {
             throw new \InvalidArgumentException("{$permission->value} cannot be granted to other roles.");
+        }
+        // A1: a cost permission goes to a manager only. Taking it away or resetting it is never refused
+        if ($allowed === true && !$permission->isGrantableTo($role)) {
+            throw new \InvalidArgumentException("{$permission->value} cannot be granted to the {$role->value} role.");
         }
 
         $before = in_array($permission, $this->forRole($role, (int) $store->id), true);

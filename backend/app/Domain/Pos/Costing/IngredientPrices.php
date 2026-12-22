@@ -107,6 +107,11 @@ final class IngredientPrices
         }
         $ingredients = Ingredient::where('store_id', $storeId)->whereIn('id', $ids)->get()->keyBy('id');
 
+        // The row locks (set() locks its ingredient) are taken in id order, whatever order the rows came in: two
+        // saves of the same list in different orders wait for each other instead of deadlocking. A refused row is
+        // still named by its place in the request ($i)
+        uasort($prices, fn (array $a, array $b) => (int) $a['ingredient_id'] <=> (int) $b['ingredient_id']);
+
         return DB::transaction(function () use ($prices, $ingredients, $actor) {
             $result = ['changed' => [], 'unchanged' => []];
             foreach ($prices as $i => $row) {
@@ -157,7 +162,7 @@ final class IngredientPrices
     public static function parse(int|string $price, string $field = 'price'): BigDecimal
     {
         $text = is_int($price) ? (string) $price : trim($price);
-        if (preg_match('/^\d{1,10}(\.\d{1,4})?$/', $text) !== 1) {
+        if (preg_match('/^\d{1,10}(\.\d{1,4})?\z/', $text) !== 1) {
             throw ValidationException::withMessages([$field => "Narx 0 yoki undan katta son bo'lsin (ko'pi bilan 4 xona kasr)."]);
         }
 

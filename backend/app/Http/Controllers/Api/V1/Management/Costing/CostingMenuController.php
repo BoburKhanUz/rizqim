@@ -104,7 +104,7 @@ class CostingMenuController extends ManagementController
             'prices' => 'required|array|min:1|max:20',
             'prices.*.ingredient_id' => 'required|integer|min:1',
             // So'm per base unit, a decimal string
-            'prices.*.price' => ['required', 'regex:/^\d{1,10}(\.\d{1,4})?$/'],
+            'prices.*.price' => ['required', 'regex:/^\d{1,10}(\.\d{1,4})?\z/'],
         ], ['prices.*.price.regex' => "Narx 0 yoki undan katta son bo'lsin (ko'pi bilan 4 xona kasr)."]);
 
         $prices = array_map(fn (array $row) => ['ingredient_id' => (int) $row['ingredient_id'], 'price' => (string) $row['price']], $data['prices']);

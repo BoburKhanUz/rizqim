@@ -326,8 +326,8 @@ class ReportController extends ManagementController
      * One .xlsx for the period (`from`, `to`: business days, at most 93): "Kunlar" (the day report per branch and
      * day), "Sotuv" (dishes with MXIK, with the totals block that ends in the bills' total), "Chiqimlar" (cash taken
      * out of the drawers), "Qozon hosili" and "Hisobdan chiqarish" (branches with batches) and "Ma'lumot" (store,
-     * period, limits). Recorded in the audit log. Rate limited (`report-csv`). A requester with `costs.view` (or
-     * `costs.manage`) also gets "Tannarx", "Foyda" and "Food cost %" on "Sotuv" (the recorded cost of the sold
+     * period, limits). Recorded in the audit log. Rate limited (`report-csv`). The owner, and a manager with
+     * `costs.view` (or `costs.manage`), also gets "Tannarx", "Foyda" and "Food cost %" on "Sotuv" (the recorded cost of the sold
      * lines, see GET /owner/reports/profit); for everyone else the workbook has no cost figure.
      */
     #[QueryParameter('from', description: 'Birinchi biznes kun (YYYY-MM-DD).', type: 'string')]
@@ -343,9 +343,11 @@ class ReportController extends ManagementController
 
         $export = app(AccountingExport::class);
         // Wave A1: the cost columns of "Sotuv" only for a requester who may see costs (the export itself is
-        // reports.view), and only in a store that keeps recipes: everyone else gets the workbook as it always was
+        // reports.view): the owner or a manager who holds a cost permission, never a floor role whatever it was
+        // granted; and only in a store that keeps recipes. Everyone else gets the workbook as it always was
         $user = $request->user();
-        $withCosts = ($this->permissions->has($user, Permission::COSTS_VIEW) || $this->permissions->has($user, Permission::COSTS_MANAGE))
+        $withCosts = Permission::roleMaySeeCosts($user->role)
+            && ($this->permissions->has($user, Permission::COSTS_VIEW) || $this->permissions->has($user, Permission::COSTS_MANAGE))
             && app(CostBooks::class)->storeHasRecipes((int) $store->id);
         $data = $export->build($store, $branch, $from, $to, $withCosts);
 
@@ -401,7 +403,8 @@ class ReportController extends ManagementController
      *
      * What was sold in the business days `from`..`to` (at most 93), what it cost and what is left. The sales are the
      * accountant workbook's (the lines on the paid bills of the period's shifts) plus the delivered online orders
-     * that did not pass the till. Needs `costs.view` (or `costs.manage`); never from a staff PIN session.
+     * that did not pass the till. The owner's, or a manager's with `costs.view` (or `costs.manage`; `reports.view` is not
+     * asked): never a floor role, never from a staff PIN session.
      *
      * `basis=recorded` (default): what each line cost when it was sold. Only lines with a recorded cost count:
      * `profit` = `costed_revenue` - `cost`, `food_cost_percent` = `cost` / `costed_revenue`, and `coverage_percent`
@@ -425,13 +428,15 @@ class ReportController extends ManagementController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . ProfitReport::SHAPE . '}')]
     public function profit(Request $request): JsonResponse
     {
+        $user = $request->user();
+        // costs.manage implies reading; the branch is checked with the cost permission the caller holds, never with
+        // reports.view: the profit needs a cost permission alone, for a caller bound to a branch as for a store-wide one
+        $permission = $this->permissions->has($user, Permission::COSTS_VIEW) ? Permission::COSTS_VIEW : Permission::COSTS_MANAGE;
         [$store] = $this->scope($request, app(SalesReportService::class), ProfitReport::MAX_DAYS, [
             'group_by' => ['nullable', 'string', Rule::enum(ProfitGroupBy::class)],
             'basis' => ['nullable', 'string', Rule::enum(ProfitBasis::class)],
-        ]);
-        $user = $request->user();
-        // costs.manage implies reading; the branch is checked with the permission the caller holds
-        $branch = $this->branchFilter($request, $this->permissions->has($user, Permission::COSTS_VIEW) ? Permission::COSTS_VIEW : Permission::COSTS_MANAGE);
+        ], $permission);
+        $branch = $this->branchFilter($request, $permission);
 
         return $this->success(app(ProfitReport::class)->build(
             $store,
@@ -529,11 +534,12 @@ class ReportController extends ManagementController
 
     /**
      * Validates the period (and the endpoint's own fields) and resolves the store, the branch and the two days.
+     * `$permission`: what the caller must hold on the branch (reports.view; a cost permission for the profit report).
      *
      * @param  array<string, string|list<string>>  $extra
      * @return array{0: Store, 1: int|null, 2: CarbonImmutable, 3: CarbonImmutable}
      */
-    private function scope(Request $request, SalesReportService $reports, int $maxDays, array $extra): array
+    private function scope(Request $request, SalesReportService $reports, int $maxDays, array $extra, Permission $permission = Permission::REPORTS_VIEW): array
     {
         $request->validate([
             'from' => ['bail', 'required', 'string', 'date_format:Y-m-d'],
@@ -575,7 +581,7 @@ class ReportController extends ManagementController
         ]);
 
         $store = $this->currentStore($request);
-        $branch = $this->branchFilter($request, Permission::REPORTS_VIEW);
+        $branch = $this->branchFilter($request, $permission);
         $range = $reports->range($store, (string) $request->input('from'), (string) $request->input('to'));
 
         return [$store, $branch?->id !== null ? (int) $branch->id : null, $range['from'], $range['to']];

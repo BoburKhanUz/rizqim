@@ -23,8 +23,9 @@ return new class extends Migration
      * (ties by id). A row is never updated or deleted: a wrong price is corrected by a new row. `source` is `manual`
      * in A1; the warehouse (A2) adds `receipt` and `average`. A prepared ingredient has no rows here.
      *
-     * A store's settings, no money movement: not under the tenant policy (TenantRlsInventoryTest::NOT_UNDER_RLS,
-     * CONFIG), guarded by the store scope like its parent `ingredients`. It goes with its store (CASCADE), but an
+     * As created here: not under the tenant policy, going with its store (CASCADE). Since the security review of the
+     * wave (2026_12_29_100400_put_ingredient_prices_under_the_tenant_policy) the journal IS under the policy and its
+     * keys to stores and users are NO ACTION; what follows describes this migration's own shape. An
      * ingredient that has a price cannot be deleted from under it: the application archives it. That key is ON DELETE
      * NO ACTION, not RESTRICT: both refuse the delete, but RESTRICT is checked at once and would also refuse the
      * store's own cascade (stores -> ingredients is deleted before stores -> ingredient_prices), NO ACTION is checked

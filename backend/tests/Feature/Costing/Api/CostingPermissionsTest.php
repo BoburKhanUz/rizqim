@@ -2,16 +2,19 @@
 
 namespace Tests\Feature\Costing\Api;
 
+use App\Domain\Pos\Reports\AccountingExport;
 use App\Enums\Permission;
 use App\Enums\RecipeTarget;
 use App\Enums\UserRole;
 use App\Models\Ingredient;
 use App\Models\IngredientPrice;
 use App\Models\Recipe;
+use App\Models\RolePermissionOverride;
 use App\Models\User;
 use App\Services\Auth\RolePermissions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
+use OpenSpout\Reader\XLSX\Reader;
 use Tests\Feature\AccessFixtures;
 use Tests\TestCase;
 
@@ -164,35 +167,86 @@ class CostingPermissionsTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->assertStringContainsString('costs.view', (string) $this->actingAs($this->manager, 'sanctum')->getJson('/api/v1/me/permissions')->getContent());
 
-        // costs.manage alone: writing, and reading with it
+        // costs.manage alone: writing, and reading with it. The books are the whole store's: the manager bound to
+        // one branch still only reads (403 store_wide_only, CostingSecurityFixesTest)
         $this->grant(UserRole::MANAGER, Permission::COSTS_VIEW, false);
         $this->grant(UserRole::MANAGER, Permission::COSTS_MANAGE);
-        foreach ($this->statuses($this->manager) as $key => $status) {
+        foreach ($this->statuses($storeWide) as $key => $status) {
             $this->assertContains($status, [200, 201], $key);
         }
+        $this->assertSame($this->expect(200, 403), $this->statuses($this->manager));
 
         // Taken away again
         $this->grant(UserRole::MANAGER, Permission::COSTS_MANAGE, false);
         $this->assertSame($this->expect(403, 403), $this->statuses($this->manager));
     }
 
+    /** The header row of "Sotuv" in the accountant's workbook as $user downloads it. */
+    private function exportHeader(User $user): array
+    {
+        $this->app['auth']->forgetGuards();
+        $this->flushHeaders();
+        $response = $this->actingAs($user, 'sanctum')->get('/api/v1/owner/reports/accounting-export?from=2026-12-14&to=2026-12-14')->assertOk();
+        $reader = new Reader();
+        $reader->open($response->baseResponse->getFile()->getPathname());
+        $header = [];
+        foreach ($reader->getSheetIterator() as $sheet) {
+            if ($sheet->getName() === 'Sotuv') {
+                foreach ($sheet->getRowIterator() as $row) {
+                    $header = $row->toArray();
+                    break;
+                }
+            }
+        }
+        $reader->close();
+
+        return $header;
+    }
+
+    private function profitStatus(User $user): int
+    {
+        $this->app['auth']->forgetGuards();
+        $this->flushHeaders();
+
+        return $this->actingAs($user, 'sanctum')->getJson('/api/v1/owner/reports/profit?from=2026-12-14&to=2026-12-15')->getStatusCode();
+    }
+
     public function test_the_floor_staff_never_see_costs_even_with_a_grant(): void
     {
         $staff = [];
         foreach ([UserRole::CASHIER, UserRole::WAITER, UserRole::COOK, UserRole::HOSTESS, UserRole::COURIER] as $role) {
-            $staff[$role->value] = $this->makeStaff($role, $this->branch);
-            $this->assertSame($this->expect(403, 403), $this->statuses($staff[$role->value]), $role->value);
+            // One bound to a branch and one store-wide of every role
+            $staff["{$role->value} (branch)"] = $this->makeStaff($role, $this->branch);
+            $staff["{$role->value} (store-wide)"] = $this->makeStaff($role);
+        }
+        foreach ($staff as $who => $user) {
+            $this->assertSame($this->expect(403, 403), $this->statuses($user), $who);
+            $this->assertSame(403, $this->profitStatus($user), "{$who}: profit");
         }
 
-        // An override that should never have been made changes nothing for them
+        // An override that should never have been made (the service refuses it now: a row left by an older build, or
+        // written past the service) changes nothing for them. reports.view is a grant the owner may really make: it
+        // opens the accountant's workbook, without the cost columns
         foreach (RolePermissions::overridableRoles() as $role) {
             if ($role !== UserRole::MANAGER) {
-                $this->grant($role, Permission::COSTS_VIEW);
-                $this->grant($role, Permission::COSTS_MANAGE);
+                foreach ([Permission::COSTS_VIEW, Permission::COSTS_MANAGE] as $permission) {
+                    RolePermissionOverride::create(['store_id' => $this->store->id, 'role' => $role->value, 'permission' => $permission->value, 'allowed' => true]);
+                }
+                $this->grant($role, Permission::REPORTS_VIEW);
             }
         }
-        foreach ($staff as $role => $user) {
-            $this->assertSame($this->expect(403, 403), $this->statuses($user), "{$role} with a grant");
+        foreach ($staff as $who => $user) {
+            $this->assertSame($this->expect(403, 403), $this->statuses($user), "{$who} with a grant");
+            // B1: the profit report and the workbook's cost columns are the owner's and a granted manager's only
+            $this->assertSame(403, $this->profitStatus($user), "{$who} with a grant: profit");
+            $this->assertSame(AccountingExport::SALES_HEADERS, $this->exportHeader($user), "{$who} with a grant: the workbook");
+        }
+
+        // The control: the same store, the same day, the owner and a granted manager get the cost columns and the report
+        $this->grant(UserRole::MANAGER, Permission::COSTS_VIEW);
+        foreach ([$this->owner, $this->manager, $this->makeStaff(UserRole::MANAGER)] as $user) {
+            $this->assertSame(200, $this->profitStatus($user));
+            $this->assertSame([...AccountingExport::SALES_HEADERS, ...AccountingExport::COST_HEADERS], $this->exportHeader($user));
         }
     }
 

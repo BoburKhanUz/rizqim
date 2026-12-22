@@ -94,9 +94,11 @@ class CostingTenancyTest extends TestCase
         $this->assertSame(3, IngredientPrice::where('store_id', $this->store->id)->count());
         $this->assertSame(5, Recipe::where('store_id', $this->store->id)->count());
         $this->assertSame(1, Recipe::where('store_id', $this->other->id)->count());
-        // The audit lines went into the bound store (audit_logs is under the policy: another store_id would be refused)
+        // The audit lines went into the bound store (audit_logs is under the policy: another store_id would be refused).
+        // ingredient.updated: the osh import gives each of the seven ingredients it made its base unit through the
+        // costing service, which audits it (security review S5)
         $this->assertSame(
-            ['ingredient.archived' => 1, 'ingredient.created' => 10, 'ingredient.price_changed' => 3, 'ingredient.updated' => 4, 'recipe.copied' => 1, 'recipe.removed' => 1, 'recipe.saved' => 5],
+            ['ingredient.archived' => 1, 'ingredient.created' => 10, 'ingredient.price_changed' => 3, 'ingredient.updated' => 11, 'recipe.copied' => 1, 'recipe.removed' => 1, 'recipe.saved' => 5],
             AuditLog::where('store_id', $this->store->id)->where(fn ($query) => $query->where('action', 'like', 'ingredient.%')->orWhere('action', 'like', 'recipe.%'))
                 ->selectRaw('action, count(*) AS n')->groupBy('action')->orderBy('action')->pluck('n', 'action')->all(),
         );
@@ -171,8 +173,9 @@ class CostingTenancyTest extends TestCase
 
     public function test_the_costing_tables_go_with_their_store_and_hold_on_to_what_they_name(): void
     {
-        // From the migrated schema: a recipe and a price go with their store (c), and nothing a version or a price names
-        // can be deleted from under it (a: NO ACTION, checked after the store's own cascade has run)
+        // From the migrated schema: a recipe goes with its store (c), and nothing a version or a price names can be
+        // deleted from under it (a: NO ACTION, checked after the store's own cascade has run). The price journal is
+        // under the tenant policy (security review S3): none of its keys deletes or changes a row (TenantFkActionsTest)
         $actions = collect(DB::select(
             "SELECT t.relname AS child, a.attname AS col, f.relname AS parent, c.confdeltype AS del
                FROM pg_constraint c
@@ -184,9 +187,9 @@ class CostingTenancyTest extends TestCase
         ))->mapWithKeys(fn (object $key) => ["{$key->child}.{$key->col}" => "{$key->parent}:{$key->del}"])->sortKeys()->all();
 
         $this->assertSame([
-            'ingredient_prices.created_by' => 'users:n',
+            'ingredient_prices.created_by' => 'users:a',
             'ingredient_prices.ingredient_id' => 'ingredients:a',
-            'ingredient_prices.store_id' => 'stores:c',
+            'ingredient_prices.store_id' => 'stores:a',
             'recipe_lines.ingredient_id' => 'ingredients:a',
             'recipe_lines.recipe_id' => 'recipes:c',
             'recipe_lines.store_id' => 'stores:c',
@@ -198,7 +201,8 @@ class CostingTenancyTest extends TestCase
             'recipes.store_id' => 'stores:c',
         ], $actions);
 
-        // None of them is under the tenant policy (store settings: TenantRlsInventoryTest::NOT_UNDER_RLS)
-        $this->assertSame([], array_values(array_intersect(['ingredients', 'ingredient_prices', 'recipes', 'recipe_lines'], TenantRls::TABLES)));
+        // The price journal is under the tenant policy; the dictionary and the recipes are store settings
+        // (TenantRlsInventoryTest::NOT_UNDER_RLS)
+        $this->assertSame(['ingredient_prices'], array_values(array_intersect(['ingredients', 'ingredient_prices', 'recipes', 'recipe_lines'], TenantRls::TABLES)));
     }
 }

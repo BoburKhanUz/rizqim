@@ -33,6 +33,7 @@ Kundalik bozor narxlari uchun **Bozor narxlari** sahifasi qulay: faqat o'zgargan
 - Xato narx o'chirilmaydi: to'g'ri narxni qayta yozing. Xato narx bilan hisoblab bo'lingan sotuvlar o'zgarmaydi.
 - Har masalliqning **Narxlar tarixi** bor: sana, narx, kim yozgan.
 - O'chirilgan masalliq narxi yoki retseptda ishlatilgan bo'lsa **Arxiv** ga o'tadi va qaytarish mumkin.
+- Stop-list sahifasining **Ingredientlar** bo'limidan o'chirilgan masalliq ham, retseptda ishlatilgan yoki narxi bo'lsa, butunlay o'chmaydi: arxivga o'tadi. Uni **Tannarx** → **Masalliqlar** → **Arxiv** dan qaytarasiz.
 
 ## 3. Retsept yozish
 

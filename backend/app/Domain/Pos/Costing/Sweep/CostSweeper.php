@@ -507,7 +507,7 @@ final class CostSweeper
             $previous = (string) DB::selectOne("SELECT current_setting('statement_timeout') AS v")->v;
             DB::statement('SET LOCAL statement_timeout = ' . self::STATEMENT_TIMEOUT_MS);
             $result = $read();
-            DB::statement("SET LOCAL statement_timeout = '" . (preg_match('/^\d+\s*(us|ms|s|min|h|d)?$/', $previous) === 1 ? $previous : '0') . "'");
+            DB::statement("SET LOCAL statement_timeout = '" . (preg_match('/^\d+\s*(us|ms|s|min|h|d)?\z/', $previous) === 1 ? $previous : '0') . "'");
 
             return $result;
         });
