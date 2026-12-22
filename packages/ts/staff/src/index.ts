@@ -162,6 +162,9 @@ export * from './hooks/shifts';
 // P6-16: fiscal terminal flows (card mode, installation checklist, smart kassa tills, bank terminal vs Z)
 export * from './api/fiscalTerminal';
 export * from './hooks/fiscalTerminal';
+// Wave U-2: a waiter in the browser (the floor, the POS menu, hall orders with a normal staff sign-in; no payments)
+export * from './api/posOrders';
+export * from './hooks/posOrders';
 
 // P3-37: the role permission table of the partner web's "Huquqlar" page (GET/PUT /owner/permissions)
 export * from './api/permissions';
