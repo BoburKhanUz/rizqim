@@ -7,57 +7,39 @@ part of 'data224.dart';
 // **************************************************************************
 
 Data224 _$Data224FromJson(Map<String, dynamic> json) => Data224(
-  branch: Branch15.fromJson(json['branch'] as Map<String, dynamic>),
-  period: json['period'] as String,
-  periodLabel: json['period_label'] as String,
-  periods: (json['periods'] as List<dynamic>)
-      .map((e) => Periods.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  from: json['from'] as String,
+  to: json['to'] as String,
+  timezone: json['timezone'] as String,
+  dayStartsAt: json['day_starts_at'] as String,
+  stationId: (json['station_id'] as num?)?.toInt(),
+  summary: Summary7.fromJson(json['summary'] as Map<String, dynamic>),
+  orders: Orders.fromJson(json['orders'] as Map<String, dynamic>),
+  stations: (json['stations'] as List<dynamic>)
+      .map((e) => Stations8.fromJson(e as Map<String, dynamic>))
       .toList(),
-  salesAttribution: json['sales_attribution'] as String,
-  salesAttributionLabel: json['sales_attribution_label'] as String,
-  salesAttributions: (json['sales_attributions'] as List<dynamic>)
-      .map((e) => SalesAttributions.fromJson(e as Map<String, dynamic>))
+  products: (json['products'] as List<dynamic>)
+      .map((e) => Products8.fromJson(e as Map<String, dynamic>))
       .toList(),
-  componentTypes: (json['component_types'] as List<dynamic>)
-      .map((e) => ComponentTypes.fromJson(e as Map<String, dynamic>))
+  hours: (json['hours'] as List<dynamic>)
+      .map((e) => Hours2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  guaranteeModes: (json['guarantee_modes'] as List<dynamic>)
-      .map((e) => GuaranteeModes.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  guaranteePer: (json['guarantee_per'] as List<dynamic>)
-      .map((e) => GuaranteePer.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  percentBases: (json['percent_bases'] as List<dynamic>)
-      .map((e) => PercentBases.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  eventTypes: (json['event_types'] as List<dynamic>)
-      .map((e) => EventTypes.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  roles: (json['roles'] as List<dynamic>)
-      .map((e) => Roles4.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  staff: (json['staff'] as List<dynamic>)
-      .map((e) => Staff7.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  rules: (json['rules'] as List<dynamic>)
-      .map((e) => Rules3.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  expo: json['expo'] == null
+      ? null
+      : Expo.fromJson(json['expo'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data224ToJson(Data224 instance) => <String, dynamic>{
-  'branch': instance.branch,
-  'period': instance.period,
-  'period_label': instance.periodLabel,
-  'periods': instance.periods,
-  'sales_attribution': instance.salesAttribution,
-  'sales_attribution_label': instance.salesAttributionLabel,
-  'sales_attributions': instance.salesAttributions,
-  'component_types': instance.componentTypes,
-  'guarantee_modes': instance.guaranteeModes,
-  'guarantee_per': instance.guaranteePer,
-  'percent_bases': instance.percentBases,
-  'event_types': instance.eventTypes,
-  'roles': instance.roles,
-  'staff': instance.staff,
-  'rules': instance.rules,
+  'branch_id': instance.branchId,
+  'from': instance.from,
+  'to': instance.to,
+  'timezone': instance.timezone,
+  'day_starts_at': instance.dayStartsAt,
+  'station_id': instance.stationId,
+  'summary': instance.summary,
+  'orders': instance.orders,
+  'stations': instance.stations,
+  'products': instance.products,
+  'hours': instance.hours,
+  'expo': instance.expo,
 };

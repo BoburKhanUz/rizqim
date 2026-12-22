@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'modifiers11.dart';
+import 'modifiers13.dart';
 import 'added_by2.dart';
 import 'voided_by2.dart';
 import 'weighed_by2.dart';
@@ -64,7 +64,7 @@ class Items32 {
   final String quantityLabel;
   @JsonKey(name: 'unit_price')
   final String unitPrice;
-  final List<Modifiers11> modifiers;
+  final List<Modifiers13> modifiers;
   @JsonKey(name: 'modifiers_total')
   final String modifiersTotal;
   @JsonKey(name: 'total_price')

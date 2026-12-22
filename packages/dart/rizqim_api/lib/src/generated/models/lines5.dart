@@ -4,47 +4,31 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'recipe_unit.dart';
+
 part 'lines5.g.dart';
 
 @JsonSerializable()
 class Lines5 {
   const Lines5({
-    required this.name,
-    required this.mxikCode,
-    required this.packageCode,
-    required this.unit,
+    required this.ingredientId,
     required this.quantity,
-    required this.unitPrice,
-    required this.amount,
-    required this.vatRate,
-    required this.vatAmount,
-    required this.noVat,
-    required this.commissionerTin,
-    required this.markingCode,
+    required this.unit,
+    this.lossPercent,
   });
 
   factory Lines5.fromJson(Map<String, Object?> json) => _$Lines5FromJson(json);
 
-  final String name;
-  @JsonKey(name: 'mxik_code')
-  final String mxikCode;
-  @JsonKey(name: 'package_code')
-  final String? packageCode;
-  final String unit;
-  final String quantity;
-  @JsonKey(name: 'unit_price')
-  final String unitPrice;
-  final String amount;
-  @JsonKey(name: 'vat_rate')
-  final String vatRate;
-  @JsonKey(name: 'vat_amount')
-  final String vatAmount;
-  @JsonKey(name: 'no_vat')
-  final bool noVat;
-  @JsonKey(name: 'commissioner_tin')
-  final String? commissionerTin;
-  @JsonKey(name: 'marking_code')
-  final String? markingCode;
+  @JsonKey(name: 'ingredient_id')
+  final int ingredientId;
+
+  /// As the cook says it: 150 (g); up to 3 decimals; negative only in a modifier's recipe
+  final num quantity;
+  final RecipeUnit unit;
+
+  /// Cleaning and cooking loss, 0..95 %
+  @JsonKey(name: 'loss_percent')
+  final num? lossPercent;
 
   Map<String, Object?> toJson() => _$Lines5ToJson(this);
 }

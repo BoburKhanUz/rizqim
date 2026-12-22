@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'lines.dart';
+import 'lines7.dart';
 
 part 'wallet.g.dart';
 
@@ -25,7 +25,7 @@ class Wallet {
   final String movement;
   @JsonKey(name: 'rows_count')
   final int rowsCount;
-  final List<Lines> lines;
+  final List<Lines7> lines;
 
   Map<String, Object?> toJson() => _$WalletToJson(this);
 }

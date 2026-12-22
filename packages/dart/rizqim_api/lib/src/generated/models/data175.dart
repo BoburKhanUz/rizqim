@@ -2,47 +2,35 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, unused_import, invalid_annotation_target, unnecessary_import
 
-import 'dart:io';
-
 import 'package:json_annotation/json_annotation.dart';
 
-import 'file.dart';
-import 'device10.dart';
-import 'totals3.dart';
-import 'results.dart';
-import 'skipped.dart';
-import 'warnings.dart';
+import 'schedule_template2.dart';
+import 'cancellation_rules2.dart';
 
 part 'data175.g.dart';
 
 @JsonSerializable()
 class Data175 {
   const Data175({
-    required this.serverTime,
-    required this.complete,
-    required this.stoppedReason,
-    required this.file,
-    required this.device,
-    required this.totals,
-    required this.results,
-    required this.skipped,
-    required this.warnings,
+    required this.scheduleTemplate,
+    required this.cancellationRules,
+    required this.reminderDays,
+    required this.overdueReminders,
+    required this.version,
   });
 
   factory Data175.fromJson(Map<String, Object?> json) =>
       _$Data175FromJson(json);
 
-  @JsonKey(name: 'server_time')
-  final String serverTime;
-  final bool complete;
-  @JsonKey(name: 'stopped_reason')
-  final String? stoppedReason;
-  final File file;
-  final Device10 device;
-  final Totals3 totals;
-  final List<Results> results;
-  final List<Skipped> skipped;
-  final List<Warnings> warnings;
+  @JsonKey(name: 'schedule_template')
+  final List<ScheduleTemplate2> scheduleTemplate;
+  @JsonKey(name: 'cancellation_rules')
+  final List<CancellationRules2> cancellationRules;
+  @JsonKey(name: 'reminder_days')
+  final List<int> reminderDays;
+  @JsonKey(name: 'overdue_reminders')
+  final bool overdueReminders;
+  final int version;
 
   Map<String, Object?> toJson() => _$Data175ToJson(this);
 }

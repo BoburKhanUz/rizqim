@@ -14,7 +14,6 @@ class Period11 {
     required this.days,
     required this.timezone,
     required this.basis,
-    required this.groupBy,
   });
 
   factory Period11.fromJson(Map<String, Object?> json) =>
@@ -25,8 +24,6 @@ class Period11 {
   final int days;
   final String timezone;
   final String basis;
-  @JsonKey(name: 'group_by')
-  final String groupBy;
 
   Map<String, Object?> toJson() => _$Period11ToJson(this);
 }

@@ -7,49 +7,23 @@ part of 'data183.dart';
 // **************************************************************************
 
 Data183 _$Data183FromJson(Map<String, dynamic> json) => Data183(
-  uuid: json['uuid'] as String,
-  method: json['method'] as String,
-  source: json['source'] as String?,
-  amount: json['amount'] as String,
-  originalAmount: json['original_amount'] as String,
-  mode: json['mode'] as String,
-  staff: json['staff'] == null
+  branchId: (json['branch_id'] as num).toInt(),
+  keyId: (json['key_id'] as num).toInt(),
+  rotatedAt: json['rotated_at'] as String?,
+  port: (json['port'] as num).toInt(),
+  hub: json['hub'] == null
       ? null
-      : Staff4.fromJson(json['staff'] as Map<String, dynamic>),
-  holders: (json['holders'] as List<dynamic>)
-      .map((e) => Holders2.fromJson(e as Map<String, dynamic>))
+      : Hub2.fromJson(json['hub'] as Map<String, dynamic>),
+  candidates: (json['candidates'] as List<dynamic>)
+      .map((e) => Candidates2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  businessDate: json['business_date'] as String,
-  orderUuid: json['order_uuid'] as String?,
-  billUuid: json['bill_uuid'] as String?,
-  paymentUuid: json['payment_uuid'] as String?,
-  shiftUuid: json['shift_uuid'] as String?,
-  recordedBy: json['recorded_by'] == null
-      ? null
-      : RecordedBy2.fromJson(json['recorded_by'] as Map<String, dynamic>),
-  closed: json['closed'] as bool,
-  corrections: (json['corrections'] as List<dynamic>)
-      .map((e) => Corrections3.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  createdAt: json['created_at'] as String?,
 );
 
 Map<String, dynamic> _$Data183ToJson(Data183 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'method': instance.method,
-  'source': instance.source,
-  'amount': instance.amount,
-  'original_amount': instance.originalAmount,
-  'mode': instance.mode,
-  'staff': instance.staff,
-  'holders': instance.holders,
-  'business_date': instance.businessDate,
-  'order_uuid': instance.orderUuid,
-  'bill_uuid': instance.billUuid,
-  'payment_uuid': instance.paymentUuid,
-  'shift_uuid': instance.shiftUuid,
-  'recorded_by': instance.recordedBy,
-  'closed': instance.closed,
-  'corrections': instance.corrections,
-  'created_at': instance.createdAt,
+  'branch_id': instance.branchId,
+  'key_id': instance.keyId,
+  'rotated_at': instance.rotatedAt,
+  'port': instance.port,
+  'hub': instance.hub,
+  'candidates': instance.candidates,
 };

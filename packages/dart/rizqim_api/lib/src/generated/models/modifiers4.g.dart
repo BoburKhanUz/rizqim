@@ -7,30 +7,30 @@ part of 'modifiers4.dart';
 // **************************************************************************
 
 Modifiers4 _$Modifiers4FromJson(Map<String, dynamic> json) => Modifiers4(
-  id: (json['id'] as num).toInt(),
-  uuid: json['uuid'] as String,
+  modifierId: (json['modifier_id'] as num).toInt(),
   name: json['name'] as String,
-  nameI18n: (json['name_i18n'] as Map<String, dynamic>?)?.map(
-    (k, e) => MapEntry(k, e as String),
-  ),
+  groupId: (json['group_id'] as num).toInt(),
+  groupName: json['group_name'] as String,
   priceDelta: json['price_delta'] as String,
-  maxQuantity: (json['max_quantity'] as num).toInt(),
-  isDefault: json['is_default'] as bool,
-  productVariantId: (json['product_variant_id'] as num?)?.toInt(),
-  sortOrder: (json['sort_order'] as num).toInt(),
-  isActive: json['is_active'] as bool,
+  status: json['status'] as String,
+  unitCost: json['unit_cost'] as String?,
+  margin: json['margin'] as String?,
+  missing: (json['missing'] as List<dynamic>)
+      .map((e) => (e as num).toInt())
+      .toList(),
+  versionNo: (json['version_no'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Modifiers4ToJson(Modifiers4 instance) =>
     <String, dynamic>{
-      'id': instance.id,
-      'uuid': instance.uuid,
+      'modifier_id': instance.modifierId,
       'name': instance.name,
-      'name_i18n': instance.nameI18n,
+      'group_id': instance.groupId,
+      'group_name': instance.groupName,
       'price_delta': instance.priceDelta,
-      'max_quantity': instance.maxQuantity,
-      'is_default': instance.isDefault,
-      'product_variant_id': instance.productVariantId,
-      'sort_order': instance.sortOrder,
-      'is_active': instance.isActive,
+      'status': instance.status,
+      'unit_cost': instance.unitCost,
+      'margin': instance.margin,
+      'missing': instance.missing,
+      'version_no': instance.versionNo,
     };

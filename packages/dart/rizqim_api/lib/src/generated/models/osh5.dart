@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'ingredients6.dart';
+import 'ingredients7.dart';
 import 'kazans2.dart';
 
 part 'osh5.g.dart';
@@ -27,7 +27,7 @@ class Osh5 {
   final String personsPerKg;
   @JsonKey(name: 'osh_kg')
   final String oshKg;
-  final List<Ingredients6> ingredients;
+  final List<Ingredients7> ingredients;
   final List<Kazans2> kazans;
   @JsonKey(name: 'kazan_capacity_kg')
   final String kazanCapacityKg;

@@ -7,19 +7,15 @@ part of 'skipped.dart';
 // **************************************************************************
 
 Skipped _$SkippedFromJson(Map<String, dynamic> json) => Skipped(
-  line: (json['line'] as num).toInt(),
-  opId: json['op_id'] as String?,
-  seq: (json['seq'] as num?)?.toInt(),
-  device: json['device'] as String?,
+  target: json['target'] as String,
+  id: (json['id'] as num).toInt(),
   reason: json['reason'] as String,
   message: json['message'] as String,
 );
 
 Map<String, dynamic> _$SkippedToJson(Skipped instance) => <String, dynamic>{
-  'line': instance.line,
-  'op_id': instance.opId,
-  'seq': instance.seq,
-  'device': instance.device,
+  'target': instance.target,
+  'id': instance.id,
   'reason': instance.reason,
   'message': instance.message,
 };

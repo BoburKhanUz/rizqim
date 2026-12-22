@@ -4,72 +4,34 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'halls3.dart';
-import 'quote.dart';
-import 'lines18.dart';
-import 'payments4.dart';
-import 'warnings10.dart';
+import 'warnings4.dart';
+import 'lines17.dart';
+import 'open_shifts2.dart';
 
 part 'data248.g.dart';
 
 @JsonSerializable()
 class Data248 {
   const Data248({
-    required this.guestsGuaranteed,
+    required this.uuid,
     required this.branchId,
-    required this.eventDate,
-    required this.slot,
-    required this.slotLabel,
-    required this.startTime,
-    required this.endTime,
-    required this.startsAt,
-    required this.endsAt,
-    required this.hallIds,
-    required this.halls,
-    required this.eventType,
-    required this.eventTypeLabel,
+    required this.period,
+    required this.periodLabel,
+    required this.periodFrom,
+    required this.periodTo,
     required this.status,
     required this.statusLabel,
-    required this.title,
-    required this.customerName,
-    required this.customerPhone,
-    required this.uuid,
-    required this.guestsMinimum,
-    required this.guestsActual,
-    required this.guestsBilled,
-    required this.packageId,
-    required this.packageName,
-    required this.total,
+    required this.grossTotal,
+    required this.payableTotal,
     required this.paidTotal,
-    required this.paid,
-    required this.refunded,
-    required this.outstanding,
-    required this.holdExpiresAt,
-    required this.frozen,
-    required this.contractNo,
-    required this.version,
-    required this.overdue,
-    required this.packageSnapshot,
-    required this.packageTotal,
+    required this.linesCount,
     required this.warnings,
-    required this.extrasTotal,
-    required this.ordersTotal,
-    required this.quote,
-    required this.frozenAt,
-    required this.note,
-    required this.orderUuid,
-    required this.cancelReason,
-    required this.createdBy,
-    required this.confirmedAt,
-    required this.startedAt,
-    required this.settledAt,
-    required this.cancelledAt,
-    required this.releasedAt,
+    required this.computedAt,
+    required this.closedAt,
+    required this.version,
     required this.createdAt,
-    required this.updatedAt,
     required this.lines,
-    required this.payments,
-    required this.hallTotal,
+    required this.openShifts,
   });
 
   factory Data248.fromJson(Map<String, Object?> json) =>
@@ -78,96 +40,35 @@ class Data248 {
   final String uuid;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  @JsonKey(name: 'event_date')
-  final String eventDate;
-  final String slot;
-  @JsonKey(name: 'slot_label')
-  final String slotLabel;
-  @JsonKey(name: 'start_time')
-  final String startTime;
-  @JsonKey(name: 'end_time')
-  final String endTime;
-  @JsonKey(name: 'starts_at')
-  final String startsAt;
-  @JsonKey(name: 'ends_at')
-  final String endsAt;
-  @JsonKey(name: 'hall_ids')
-  final List<int> hallIds;
-  final List<Halls3> halls;
-  @JsonKey(name: 'event_type')
-  final String eventType;
-  @JsonKey(name: 'event_type_label')
-  final String eventTypeLabel;
+  final String period;
+  @JsonKey(name: 'period_label')
+  final String periodLabel;
+  @JsonKey(name: 'period_from')
+  final String periodFrom;
+  @JsonKey(name: 'period_to')
+  final String periodTo;
   final String status;
   @JsonKey(name: 'status_label')
   final String statusLabel;
-  final String? title;
-  @JsonKey(name: 'customer_name')
-  final String customerName;
-  @JsonKey(name: 'customer_phone')
-  final String? customerPhone;
-  @JsonKey(name: 'guests_guaranteed')
-  final int guestsGuaranteed;
-  @JsonKey(name: 'guests_minimum')
-  final int guestsMinimum;
-  @JsonKey(name: 'guests_actual')
-  final int? guestsActual;
-  @JsonKey(name: 'guests_billed')
-  final int guestsBilled;
-  @JsonKey(name: 'package_id')
-  final int? packageId;
-  @JsonKey(name: 'package_name')
-  final String? packageName;
-  final String total;
+  @JsonKey(name: 'gross_total')
+  final String grossTotal;
+  @JsonKey(name: 'payable_total')
+  final String payableTotal;
   @JsonKey(name: 'paid_total')
   final String paidTotal;
-  final String paid;
-  final String refunded;
-  final String outstanding;
-  @JsonKey(name: 'hold_expires_at')
-  final String? holdExpiresAt;
-  final bool frozen;
-  @JsonKey(name: 'contract_no')
-  final String? contractNo;
+  @JsonKey(name: 'lines_count')
+  final int linesCount;
+  final List<Warnings4> warnings;
+  @JsonKey(name: 'computed_at')
+  final String? computedAt;
+  @JsonKey(name: 'closed_at')
+  final String? closedAt;
   final int version;
-  final bool overdue;
-  @JsonKey(name: 'package_snapshot')
-  final Map<String, dynamic>? packageSnapshot;
-  @JsonKey(name: 'package_total')
-  final String packageTotal;
-  @JsonKey(name: 'hall_total')
-  final String hallTotal;
-  @JsonKey(name: 'extras_total')
-  final String extrasTotal;
-  @JsonKey(name: 'orders_total')
-  final String ordersTotal;
-  final Quote? quote;
-  @JsonKey(name: 'frozen_at')
-  final String? frozenAt;
-  final String? note;
-  @JsonKey(name: 'order_uuid')
-  final String? orderUuid;
-  @JsonKey(name: 'cancel_reason')
-  final String? cancelReason;
-  @JsonKey(name: 'created_by')
-  final int? createdBy;
-  @JsonKey(name: 'confirmed_at')
-  final String? confirmedAt;
-  @JsonKey(name: 'started_at')
-  final String? startedAt;
-  @JsonKey(name: 'settled_at')
-  final String? settledAt;
-  @JsonKey(name: 'cancelled_at')
-  final String? cancelledAt;
-  @JsonKey(name: 'released_at')
-  final String? releasedAt;
   @JsonKey(name: 'created_at')
   final String? createdAt;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
-  final List<Lines18> lines;
-  final List<Payments4> payments;
-  final List<Warnings10> warnings;
+  final List<Lines17> lines;
+  @JsonKey(name: 'open_shifts')
+  final List<OpenShifts2> openShifts;
 
   Map<String, Object?> toJson() => _$Data248ToJson(this);
 }

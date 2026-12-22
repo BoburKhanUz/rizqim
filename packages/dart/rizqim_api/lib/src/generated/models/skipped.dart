@@ -9,10 +9,8 @@ part 'skipped.g.dart';
 @JsonSerializable()
 class Skipped {
   const Skipped({
-    required this.line,
-    required this.opId,
-    required this.seq,
-    required this.device,
+    required this.target,
+    required this.id,
     required this.reason,
     required this.message,
   });
@@ -20,11 +18,8 @@ class Skipped {
   factory Skipped.fromJson(Map<String, Object?> json) =>
       _$SkippedFromJson(json);
 
-  final int line;
-  @JsonKey(name: 'op_id')
-  final String? opId;
-  final int? seq;
-  final String? device;
+  final String target;
+  final int id;
   final String reason;
   final String message;
 

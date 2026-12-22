@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data407.dart';
+import 'data425.dart';
 
 part 'post_v1_terminal_sync_key_response.g.dart';
 
@@ -21,7 +21,7 @@ class PostV1TerminalSyncKeyResponse {
 
   final bool success;
   final String message;
-  final Data407 data;
+  final Data425 data;
 
   Map<String, Object?> toJson() => _$PostV1TerminalSyncKeyResponseToJson(this);
 }

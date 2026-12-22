@@ -7,23 +7,15 @@ part of 'data148.dart';
 // **************************************************************************
 
 Data148 _$Data148FromJson(Map<String, dynamic> json) => Data148(
-  id: (json['id'] as num).toInt(),
-  uuid: json['uuid'] as String,
-  name: json['name'] as String,
-  price: json['price'] as String,
-  pricing: json['pricing'] as String,
-  pricingLabel: json['pricing_label'] as String,
-  isActive: json['is_active'] as bool,
-  sortOrder: (json['sort_order'] as num).toInt(),
+  links: Links6.fromJson(json['links'] as Map<String, dynamic>),
+  counts: Counts5.fromJson(json['counts'] as Map<String, dynamic>),
+  totals: Totals2.fromJson(json['totals'] as Map<String, dynamic>),
+  collecting: json['collecting'] as bool,
 );
 
 Map<String, dynamic> _$Data148ToJson(Data148 instance) => <String, dynamic>{
-  'id': instance.id,
-  'uuid': instance.uuid,
-  'name': instance.name,
-  'price': instance.price,
-  'pricing': instance.pricing,
-  'pricing_label': instance.pricingLabel,
-  'is_active': instance.isActive,
-  'sort_order': instance.sortOrder,
+  'links': instance.links,
+  'counts': instance.counts,
+  'totals': instance.totals,
+  'collecting': instance.collecting,
 };

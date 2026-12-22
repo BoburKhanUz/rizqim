@@ -7,15 +7,21 @@ part of 'data122.dart';
 // **************************************************************************
 
 Data122 _$Data122FromJson(Map<String, dynamic> json) => Data122(
-  kinds: (json['kinds'] as List<dynamic>)
-      .map((e) => Kinds.fromJson(e as Map<String, dynamic>))
+  fiscal: Fiscal2.fromJson(json['fiscal'] as Map<String, dynamic>),
+  cardModes: (json['card_modes'] as List<dynamic>)
+      .map((e) => CardModes.fromJson(e as Map<String, dynamic>))
       .toList(),
-  stations: (json['stations'] as List<dynamic>)
-      .map((e) => Stations4.fromJson(e as Map<String, dynamic>))
+  checklistItems: (json['checklist_items'] as List<dynamic>)
+      .map((e) => ChecklistItems.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  branches: (json['branches'] as List<dynamic>)
+      .map((e) => Branches3.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data122ToJson(Data122 instance) => <String, dynamic>{
-  'kinds': instance.kinds,
-  'stations': instance.stations,
+  'fiscal': instance.fiscal,
+  'card_modes': instance.cardModes,
+  'checklist_items': instance.checklistItems,
+  'branches': instance.branches,
 };

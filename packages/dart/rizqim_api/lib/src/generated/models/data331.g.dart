@@ -7,77 +7,39 @@ part of 'data331.dart';
 // **************************************************************************
 
 Data331 _$Data331FromJson(Map<String, dynamic> json) => Data331(
-  uuid: json['uuid'] as String,
-  shortCode: json['short_code'] as String?,
-  status: json['status'] as String,
-  channel: json['channel'] as String,
-  type: json['type'] as String,
-  branchId: (json['branch_id'] as num).toInt(),
-  version: (json['version'] as num).toInt(),
-  hall: json['hall'] == null
-      ? null
-      : Hall7.fromJson(json['hall'] as Map<String, dynamic>),
-  table: json['table'] == null
-      ? null
-      : Table5.fromJson(json['table'] as Map<String, dynamic>),
-  hallRef: json['hall_ref'] as String?,
-  tableRef: json['table_ref'] as String?,
-  tableLabel: json['table_label'] as String?,
-  guestsCount: (json['guests_count'] as num?)?.toInt(),
-  waiter: json['waiter'] == null
-      ? null
-      : Waiter8.fromJson(json['waiter'] as Map<String, dynamic>),
-  itemsCount: (json['items_count'] as num).toInt(),
-  subtotal: json['subtotal'] as String,
-  totalPrice: json['total_price'] as String,
-  paymentStatus: json['payment_status'] as String,
-  billLocked: json['bill_locked'] as bool,
-  billRequested: json['bill_requested'] as bool,
-  fiscalPending: json['fiscal_pending'] as bool,
-  bookingId: (json['booking_id'] as num?)?.toInt(),
-  businessDate: json['business_date'] as String?,
-  queue: json['queue'] == null
-      ? null
-      : Queue6.fromJson(json['queue'] as Map<String, dynamic>),
-  pickup: json['pickup'] == null
-      ? null
-      : Pickup6.fromJson(json['pickup'] as Map<String, dynamic>),
-  openedAt: json['opened_at'] as String?,
-  closedAt: json['closed_at'] as String?,
-  updatedAt: json['updated_at'] as String?,
-  online: json['online'] == null
-      ? null
-      : Online3.fromJson(json['online'] as Map<String, dynamic>),
+  account: Account4.fromJson(json['account'] as Map<String, dynamic>),
+  month: json['month'] as String,
+  from: json['from'] as String,
+  to: json['to'] as String,
+  days: (json['days'] as List<dynamic>).map((e) => e as String).toList(),
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows21.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  dayTotals: (json['day_totals'] as List<dynamic>)
+      .map((e) => DayTotals.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  total: json['total'] as String,
+  meals: (json['meals'] as num).toInt(),
+  repaidTotal: json['repaid_total'] as String,
+  monthlyLimit: json['monthly_limit'] as String?,
+  balance: json['balance'] as String,
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  masked: json['masked'] as bool,
 );
 
 Map<String, dynamic> _$Data331ToJson(Data331 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'short_code': instance.shortCode,
-  'status': instance.status,
-  'channel': instance.channel,
-  'type': instance.type,
+  'account': instance.account,
+  'month': instance.month,
+  'from': instance.from,
+  'to': instance.to,
+  'days': instance.days,
+  'rows': instance.rows,
+  'day_totals': instance.dayTotals,
+  'total': instance.total,
+  'meals': instance.meals,
+  'repaid_total': instance.repaidTotal,
+  'monthly_limit': instance.monthlyLimit,
+  'balance': instance.balance,
   'branch_id': instance.branchId,
-  'version': instance.version,
-  'hall': instance.hall,
-  'table': instance.table,
-  'hall_ref': instance.hallRef,
-  'table_ref': instance.tableRef,
-  'table_label': instance.tableLabel,
-  'guests_count': instance.guestsCount,
-  'waiter': instance.waiter,
-  'items_count': instance.itemsCount,
-  'subtotal': instance.subtotal,
-  'total_price': instance.totalPrice,
-  'payment_status': instance.paymentStatus,
-  'bill_locked': instance.billLocked,
-  'bill_requested': instance.billRequested,
-  'fiscal_pending': instance.fiscalPending,
-  'booking_id': instance.bookingId,
-  'business_date': instance.businessDate,
-  'queue': instance.queue,
-  'pickup': instance.pickup,
-  'opened_at': instance.openedAt,
-  'closed_at': instance.closedAt,
-  'updated_at': instance.updatedAt,
-  'online': instance.online,
+  'masked': instance.masked,
 };

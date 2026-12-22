@@ -8,40 +8,20 @@ part of 'data137.dart';
 
 Data137 _$Data137FromJson(Map<String, dynamic> json) => Data137(
   id: (json['id'] as num).toInt(),
-  uuid: json['uuid'] as String,
-  name: json['name'] as String,
-  nameI18n: (json['name_i18n'] as Map<String, dynamic>?)?.map(
-    (k, e) => MapEntry(k, e as String),
-  ),
-  minSelect: (json['min_select'] as num).toInt(),
-  maxSelect: (json['max_select'] as num?)?.toInt(),
-  isRequired: json['is_required'] as bool,
-  displayMode: json['display_mode'] as String,
-  sortOrder: (json['sort_order'] as num).toInt(),
-  isActive: json['is_active'] as bool,
-  modifiers: (json['modifiers'] as List<dynamic>)
-      .map((e) => Modifiers6.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  productIds: (json['product_ids'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
-      .toList(),
-  productRules: ProductRules3.fromJson(
-    json['product_rules'] as Map<String, dynamic>,
-  ),
+  branchId: (json['branch_id'] as num).toInt(),
+  stationId: (json['station_id'] as num).toInt(),
+  categoryId: (json['category_id'] as num?)?.toInt(),
+  categoryName: json['category_name'] as String?,
+  productId: (json['product_id'] as num?)?.toInt(),
+  productName: json['product_name'] as String?,
 );
 
 Map<String, dynamic> _$Data137ToJson(Data137 instance) => <String, dynamic>{
   'id': instance.id,
-  'uuid': instance.uuid,
-  'name': instance.name,
-  'name_i18n': instance.nameI18n,
-  'min_select': instance.minSelect,
-  'max_select': instance.maxSelect,
-  'is_required': instance.isRequired,
-  'display_mode': instance.displayMode,
-  'sort_order': instance.sortOrder,
-  'is_active': instance.isActive,
-  'modifiers': instance.modifiers,
-  'product_ids': instance.productIds,
-  'product_rules': instance.productRules,
+  'branch_id': instance.branchId,
+  'station_id': instance.stationId,
+  'category_id': instance.categoryId,
+  'category_name': instance.categoryName,
+  'product_id': instance.productId,
+  'product_name': instance.productName,
 };

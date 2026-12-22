@@ -7,17 +7,23 @@ part of 'data150.dart';
 // **************************************************************************
 
 Data150 _$Data150FromJson(Map<String, dynamic> json) => Data150(
-  hallId: (json['hall_id'] as num).toInt(),
-  hallName: json['hall_name'] as String,
-  branchId: (json['branch_id'] as num).toInt(),
+  id: (json['id'] as num).toInt(),
+  uuid: json['uuid'] as String,
+  productId: (json['product_id'] as num).toInt(),
+  productName: json['product_name'] as String,
+  prices: (json['prices'] as List<dynamic>).map((e) => e as String).toList(),
   isActive: json['is_active'] as bool,
-  rates: Rates5.fromJson(json['rates'] as Map<String, dynamic>),
+  parts: (json['parts'] as List<dynamic>)
+      .map((e) => Parts3.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data150ToJson(Data150 instance) => <String, dynamic>{
-  'hall_id': instance.hallId,
-  'hall_name': instance.hallName,
-  'branch_id': instance.branchId,
+  'id': instance.id,
+  'uuid': instance.uuid,
+  'product_id': instance.productId,
+  'product_name': instance.productName,
+  'prices': instance.prices,
   'is_active': instance.isActive,
-  'rates': instance.rates,
+  'parts': instance.parts,
 };

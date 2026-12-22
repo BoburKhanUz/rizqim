@@ -7,19 +7,15 @@ part of 'data245.dart';
 // **************************************************************************
 
 Data245 _$Data245FromJson(Map<String, dynamic> json) => Data245(
-  branchId: (json['branch_id'] as num).toInt(),
-  from: json['from'] as String,
-  to: json['to'] as String,
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries3.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  summary: Summary7.fromJson(json['summary'] as Map<String, dynamic>),
+  period: json['period'] as String,
+  periodLabel: json['period_label'] as String,
+  salesAttribution: json['sales_attribution'] as String,
+  salesAttributionLabel: json['sales_attribution_label'] as String,
 );
 
 Map<String, dynamic> _$Data245ToJson(Data245 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'from': instance.from,
-  'to': instance.to,
-  'entries': instance.entries,
-  'summary': instance.summary,
+  'period': instance.period,
+  'period_label': instance.periodLabel,
+  'sales_attribution': instance.salesAttribution,
+  'sales_attribution_label': instance.salesAttributionLabel,
 };

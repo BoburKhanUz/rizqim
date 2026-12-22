@@ -7,31 +7,31 @@ part of 'data236.dart';
 // **************************************************************************
 
 Data236 _$Data236FromJson(Map<String, dynamic> json) => Data236(
-  uuid: json['uuid'] as String,
-  branchId: (json['branch_id'] as num).toInt(),
-  userId: (json['user_id'] as num).toInt(),
-  userName: json['user_name'] as String?,
-  businessDate: json['business_date'] as String,
-  clockInAt: json['clock_in_at'] as String,
-  clockOutAt: json['clock_out_at'] as String?,
-  abandoned: json['abandoned'] as bool,
-  open: json['open'] as bool,
-  minutes: (json['minutes'] as num).toInt(),
-  source: json['source'] as String,
-  note: json['note'] as String?,
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  hallId: (json['hall_id'] as num?)?.toInt(),
+  serviceChargePercent: json['service_charge_percent'] as String,
+  serviceChargeChannels: (json['service_charge_channels'] as List<dynamic>?)
+      ?.map((e) => e as String)
+      .toList(),
+  placeFeeAmount: json['place_fee_amount'] as String,
+  placeFeeMode: json['place_fee_mode'] as String,
+  placeFeeChannels: (json['place_fee_channels'] as List<dynamic>?)
+      ?.map((e) => e as String)
+      .toList(),
+  serviceChargeRules: ServiceChargeRules2.fromJson(
+    json['service_charge_rules'] as Map<String, dynamic>,
+  ),
+  serviceChargeNotice: json['service_charge_notice'] as String?,
 );
 
 Map<String, dynamic> _$Data236ToJson(Data236 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
   'branch_id': instance.branchId,
-  'user_id': instance.userId,
-  'user_name': instance.userName,
-  'business_date': instance.businessDate,
-  'clock_in_at': instance.clockInAt,
-  'clock_out_at': instance.clockOutAt,
-  'abandoned': instance.abandoned,
-  'open': instance.open,
-  'minutes': instance.minutes,
-  'source': instance.source,
-  'note': instance.note,
+  'hall_id': instance.hallId,
+  'service_charge_percent': instance.serviceChargePercent,
+  'service_charge_channels': instance.serviceChargeChannels,
+  'place_fee_amount': instance.placeFeeAmount,
+  'place_fee_mode': instance.placeFeeMode,
+  'place_fee_channels': instance.placeFeeChannels,
+  'service_charge_rules': instance.serviceChargeRules,
+  'service_charge_notice': instance.serviceChargeNotice,
 };

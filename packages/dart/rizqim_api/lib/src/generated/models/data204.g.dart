@@ -7,63 +7,49 @@ part of 'data204.dart';
 // **************************************************************************
 
 Data204 _$Data204FromJson(Map<String, dynamic> json) => Data204(
-  businessDate: json['business_date'] as String,
-  timezone: json['timezone'] as String,
-  generatedAt: json['generated_at'] as String,
-  basis: json['basis'] as String,
-  finalValue: json['final'] as bool,
-  store: Store3.fromJson(json['store'] as Map<String, dynamic>),
-  sales: Sales.fromJson(json['sales'] as Map<String, dynamic>),
-  byTender: (json['by_tender'] as List<dynamic>)
-      .map((e) => ByTender2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  byWaiter: (json['by_waiter'] as List<dynamic>)
-      .map((e) => ByWaiter.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  discounts: Discounts.fromJson(json['discounts'] as Map<String, dynamic>),
-  voids: Voids.fromJson(json['voids'] as Map<String, dynamic>),
-  refunds: Refunds2.fromJson(json['refunds'] as Map<String, dynamic>),
-  cash: Cash.fromJson(json['cash'] as Map<String, dynamic>),
-  batchWriteoffs: BatchWriteoffs.fromJson(
-    json['batch_writeoffs'] as Map<String, dynamic>,
-  ),
-  shifts: (json['shifts'] as List<dynamic>)
-      .map((e) => Shifts4.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  branches: (json['branches'] as List<dynamic>)
-      .map((e) => Branches5.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  online: Online.fromJson(json['online'] as Map<String, dynamic>),
-  grandTotal: json['grand_total'] as String,
-  unassignedPayments: UnassignedPayments.fromJson(
-    json['unassigned_payments'] as Map<String, dynamic>,
-  ),
-  topProducts: (json['top_products'] as List<dynamic>)
-      .map((e) => TopProducts2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  compare: Compare.fromJson(json['compare'] as Map<String, dynamic>),
+  uuid: json['uuid'] as String,
+  code: json['code'] as String,
+  kind: json['kind'] as String,
+  faceValue: json['face_value'] as String,
+  balance: json['balance'] as String,
+  currency: json['currency'] as String,
+  validFrom: json['valid_from'] as String,
+  validUntil: json['valid_until'] as String?,
+  status: json['status'] as String,
+  statusLabel: json['status_label'] as String,
+  branch: json['branch'] == null
+      ? null
+      : Branch11.fromJson(json['branch'] as Map<String, dynamic>),
+  sale: Sale3.fromJson(json['sale'] as Map<String, dynamic>),
+  buyer: Buyer3.fromJson(json['buyer'] as Map<String, dynamic>),
+  note: json['note'] as String?,
+  fiscal: Fiscal6.fromJson(json['fiscal'] as Map<String, dynamic>),
+  blocked: json['blocked'] == null
+      ? null
+      : Blocked4.fromJson(json['blocked'] as Map<String, dynamic>),
+  print: json['print'] == null
+      ? null
+      : Print3.fromJson(json['print'] as Map<String, dynamic>),
+  createdAt: json['created_at'] as String?,
 );
 
 Map<String, dynamic> _$Data204ToJson(Data204 instance) => <String, dynamic>{
-  'business_date': instance.businessDate,
-  'timezone': instance.timezone,
-  'generated_at': instance.generatedAt,
-  'basis': instance.basis,
-  'final': instance.finalValue,
-  'store': instance.store,
-  'sales': instance.sales,
-  'by_tender': instance.byTender,
-  'by_waiter': instance.byWaiter,
-  'discounts': instance.discounts,
-  'voids': instance.voids,
-  'refunds': instance.refunds,
-  'cash': instance.cash,
-  'batch_writeoffs': instance.batchWriteoffs,
-  'shifts': instance.shifts,
-  'branches': instance.branches,
-  'online': instance.online,
-  'grand_total': instance.grandTotal,
-  'unassigned_payments': instance.unassignedPayments,
-  'top_products': instance.topProducts,
-  'compare': instance.compare,
+  'uuid': instance.uuid,
+  'code': instance.code,
+  'kind': instance.kind,
+  'face_value': instance.faceValue,
+  'balance': instance.balance,
+  'currency': instance.currency,
+  'valid_from': instance.validFrom,
+  'valid_until': instance.validUntil,
+  'status': instance.status,
+  'status_label': instance.statusLabel,
+  'branch': instance.branch,
+  'sale': instance.sale,
+  'buyer': instance.buyer,
+  'note': instance.note,
+  'fiscal': instance.fiscal,
+  'blocked': instance.blocked,
+  'print': instance.print,
+  'created_at': instance.createdAt,
 };

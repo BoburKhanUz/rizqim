@@ -4,13 +4,12 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'source.dart';
-import 'shifts7.dart';
-import 'rizqim_breakdown4.dart';
-import 'transactions5.dart';
-import 'unmatched4.dart';
-import 'history4.dart';
-import 'entered_by4.dart';
+import 'hall25.dart';
+import 'table23.dart';
+import 'waiter26.dart';
+import 'queue24.dart';
+import 'pickup24.dart';
+import 'online4.dart';
 
 part 'data373.g.dart';
 
@@ -18,80 +17,85 @@ part 'data373.g.dart';
 class Data373 {
   const Data373({
     required this.uuid,
-    required this.shiftUuid,
-    required this.zNumber,
+    required this.shortCode,
+    required this.status,
+    required this.channel,
+    required this.type,
     required this.branchId,
+    required this.version,
+    required this.hall,
+    required this.table,
+    required this.hallRef,
+    required this.tableRef,
+    required this.tableLabel,
+    required this.guestsCount,
+    required this.waiter,
+    required this.itemsCount,
+    required this.subtotal,
+    required this.totalPrice,
+    required this.paymentStatus,
+    required this.billLocked,
+    required this.billRequested,
+    required this.fiscalPending,
+    required this.bookingId,
     required this.businessDate,
-    required this.source,
-    required this.terminalRef,
-    required this.shared,
-    required this.finalValue,
-    required this.shifts,
-    required this.bankTotal,
-    required this.bankCount,
-    required this.rizqimTotal,
-    required this.rizqimCount,
-    required this.rizqimBreakdown,
-    required this.difference,
-    required this.threshold,
-    required this.overThreshold,
-    required this.transactions,
-    required this.unmatched,
-    required this.history,
-    required this.note,
-    required this.enteredBy,
-    required this.alertedAt,
-    required this.createdAt,
+    required this.queue,
+    required this.pickup,
+    required this.openedAt,
+    required this.closedAt,
     required this.updatedAt,
+    required this.online,
   });
 
   factory Data373.fromJson(Map<String, Object?> json) =>
       _$Data373FromJson(json);
 
   final String uuid;
-  @JsonKey(name: 'shift_uuid')
-  final String? shiftUuid;
-  @JsonKey(name: 'z_number')
-  final int? zNumber;
+  @JsonKey(name: 'short_code')
+  final String? shortCode;
+  final String status;
+  final String channel;
+  final String type;
   @JsonKey(name: 'branch_id')
   final int branchId;
+  final int version;
+  final Hall25? hall;
+  final Table23? table;
+  @JsonKey(name: 'hall_ref')
+  final String? hallRef;
+  @JsonKey(name: 'table_ref')
+  final String? tableRef;
+  @JsonKey(name: 'table_label')
+  final String? tableLabel;
+  @JsonKey(name: 'guests_count')
+  final int? guestsCount;
+  final Waiter26? waiter;
+  @JsonKey(name: 'items_count')
+  final int itemsCount;
+  final String subtotal;
+  @JsonKey(name: 'total_price')
+  final String totalPrice;
+  @JsonKey(name: 'payment_status')
+  final String paymentStatus;
+  @JsonKey(name: 'bill_locked')
+  final bool billLocked;
+  @JsonKey(name: 'bill_requested')
+  final bool billRequested;
+  @JsonKey(name: 'fiscal_pending')
+  final bool fiscalPending;
+  @JsonKey(name: 'booking_id')
+  final int? bookingId;
   @JsonKey(name: 'business_date')
-  final String businessDate;
-  final Source source;
-  @JsonKey(name: 'terminal_ref')
-  final String? terminalRef;
-  final bool shared;
-
-  /// The name has been replaced because it contains a keyword. Original name: `final`.
-  @JsonKey(name: 'final')
-  final bool finalValue;
-  final List<Shifts7> shifts;
-  @JsonKey(name: 'bank_total')
-  final String bankTotal;
-  @JsonKey(name: 'bank_count')
-  final int? bankCount;
-  @JsonKey(name: 'rizqim_total')
-  final String? rizqimTotal;
-  @JsonKey(name: 'rizqim_count')
-  final int? rizqimCount;
-  @JsonKey(name: 'rizqim_breakdown')
-  final RizqimBreakdown4? rizqimBreakdown;
-  final String? difference;
-  final String? threshold;
-  @JsonKey(name: 'over_threshold')
-  final bool? overThreshold;
-  final List<Transactions5>? transactions;
-  final Unmatched4? unmatched;
-  final List<History4> history;
-  final String? note;
-  @JsonKey(name: 'entered_by')
-  final EnteredBy4? enteredBy;
-  @JsonKey(name: 'alerted_at')
-  final String? alertedAt;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final String? businessDate;
+  final Queue24? queue;
+  final Pickup24? pickup;
+  @JsonKey(name: 'opened_at')
+  final String? openedAt;
+  @JsonKey(name: 'closed_at')
+  final String? closedAt;
   @JsonKey(name: 'updated_at')
   final String? updatedAt;
+  final Online4? online;
 
   Map<String, Object?> toJson() => _$Data373ToJson(this);
 }

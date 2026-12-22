@@ -10,7 +10,7 @@ Hours3 _$Hours3FromJson(Map<String, dynamic> json) => Hours3(
   timezone: json['timezone'] as String,
   basis: json['basis'] as String,
   rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows5.fromJson(e as Map<String, dynamic>))
+      .map((e) => Rows8.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

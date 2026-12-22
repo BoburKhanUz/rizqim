@@ -7,21 +7,33 @@ part of 'data208.dart';
 // **************************************************************************
 
 Data208 _$Data208FromJson(Map<String, dynamic> json) => Data208(
-  period: Period9.fromJson(json['period'] as Map<String, dynamic>),
-  collecting: json['collecting'] as bool,
-  dataSince: json['data_since'] as String?,
-  minGroup: (json['min_group'] as num).toInt(),
-  suppressedWeeks: (json['suppressed_weeks'] as num).toInt(),
-  products: (json['products'] as List<dynamic>)
-      .map((e) => Products9.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  id: (json['id'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  name: json['name'] as String,
+  purpose: json['purpose'] as String,
+  connection: json['connection'] as String,
+  address: json['address'] as String?,
+  port: (json['port'] as num?)?.toInt(),
+  paperWidth: (json['paper_width'] as num).toInt(),
+  stationId: (json['station_id'] as num?)?.toInt(),
+  deviceId: json['device_id'] as String?,
+  isActive: json['is_active'] as bool,
+  encoding: json['encoding'] as String?,
+  printAsImage: json['print_as_image'] as bool,
 );
 
 Map<String, dynamic> _$Data208ToJson(Data208 instance) => <String, dynamic>{
-  'period': instance.period,
-  'collecting': instance.collecting,
-  'data_since': instance.dataSince,
-  'min_group': instance.minGroup,
-  'suppressed_weeks': instance.suppressedWeeks,
-  'products': instance.products,
+  'id': instance.id,
+  'branch_id': instance.branchId,
+  'name': instance.name,
+  'purpose': instance.purpose,
+  'connection': instance.connection,
+  'address': instance.address,
+  'port': instance.port,
+  'paper_width': instance.paperWidth,
+  'station_id': instance.stationId,
+  'device_id': instance.deviceId,
+  'is_active': instance.isActive,
+  'encoding': instance.encoding,
+  'print_as_image': instance.printAsImage,
 };

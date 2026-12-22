@@ -17,7 +17,7 @@ Items62 _$Items62FromJson(Map<String, dynamic> json) => Items62(
   quantityLabel: json['quantity_label'] as String,
   unitPrice: json['unit_price'] as String,
   modifiers: (json['modifiers'] as List<dynamic>)
-      .map((e) => Modifiers35.fromJson(e as Map<String, dynamic>))
+      .map((e) => Modifiers37.fromJson(e as Map<String, dynamic>))
       .toList(),
   modifiersTotal: json['modifiers_total'] as String,
   totalPrice: json['total_price'] as String,

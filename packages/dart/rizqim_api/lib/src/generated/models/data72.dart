@@ -4,57 +4,47 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch3.dart';
-import 'polygon.dart';
-import 'bbox.dart';
-
 part 'data72.g.dart';
 
 @JsonSerializable()
 class Data72 {
   const Data72({
     required this.id,
+    required this.uuid,
     required this.name,
-    required this.branchId,
-    required this.branch,
-    required this.polygon,
-    required this.bbox,
-    required this.areaKm2,
-    required this.deliveryPrice,
-    required this.minOrderAmount,
-    required this.freeDeliveryFrom,
-    required this.etaMinutes,
-    required this.priority,
-    required this.active,
-    required this.createdAt,
-    required this.updatedAt,
+    required this.baseUnit,
+    required this.kind,
+    required this.supplierNote,
+    required this.archived,
+    required this.price,
+    required this.priceSince,
+    required this.priceMissing,
+    required this.hasRecipe,
+    required this.usedIn,
+    required this.locked,
   });
 
   factory Data72.fromJson(Map<String, Object?> json) => _$Data72FromJson(json);
 
   final int id;
+  final String uuid;
   final String name;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final Branch3? branch;
-  final Polygon polygon;
-  final Bbox bbox;
-  @JsonKey(name: 'area_km2')
-  final String areaKm2;
-  @JsonKey(name: 'delivery_price')
-  final String deliveryPrice;
-  @JsonKey(name: 'min_order_amount')
-  final String minOrderAmount;
-  @JsonKey(name: 'free_delivery_from')
-  final String? freeDeliveryFrom;
-  @JsonKey(name: 'eta_minutes')
-  final int? etaMinutes;
-  final int priority;
-  final bool active;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
+  @JsonKey(name: 'base_unit')
+  final String? baseUnit;
+  final String kind;
+  @JsonKey(name: 'supplier_note')
+  final String? supplierNote;
+  final bool archived;
+  final String? price;
+  @JsonKey(name: 'price_since')
+  final String? priceSince;
+  @JsonKey(name: 'price_missing')
+  final bool priceMissing;
+  @JsonKey(name: 'has_recipe')
+  final bool hasRecipe;
+  @JsonKey(name: 'used_in')
+  final int usedIn;
+  final bool locked;
 
   Map<String, Object?> toJson() => _$Data72ToJson(this);
 }

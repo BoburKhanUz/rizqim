@@ -4,68 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'plan2.dart';
-import 'lines6.dart';
+import 'products_missing_mxik.dart';
 
 part 'data115.g.dart';
 
 @JsonSerializable()
 class Data115 {
   const Data115({
-    required this.uuid,
-    required this.number,
-    required this.period,
-    required this.periodStart,
-    required this.periodEnd,
-    required this.plan,
-    required this.terminalsCount,
-    required this.includedTerminals,
-    required this.baseFee,
-    required this.feePerTerminal,
-    required this.lines,
-    required this.amount,
-    required this.kind,
-    required this.paidAmount,
-    required this.status,
-    required this.dueDate,
-    required this.issuedAt,
-    required this.paidAt,
-    required this.voidedAt,
+    required this.enabled,
+    required this.tinSet,
+    required this.taxRegime,
+    required this.productsMissingMxik,
+    required this.chargesMissingMxik,
   });
 
   factory Data115.fromJson(Map<String, Object?> json) =>
       _$Data115FromJson(json);
 
-  final String uuid;
-  final String number;
-  final String period;
-  @JsonKey(name: 'period_start')
-  final String periodStart;
-  @JsonKey(name: 'period_end')
-  final String periodEnd;
-  final Plan2? plan;
-  @JsonKey(name: 'terminals_count')
-  final int terminalsCount;
-  @JsonKey(name: 'included_terminals')
-  final int includedTerminals;
-  @JsonKey(name: 'base_fee')
-  final num baseFee;
-  @JsonKey(name: 'fee_per_terminal')
-  final num feePerTerminal;
-  final List<Lines6> lines;
-  final num amount;
-  final String kind;
-  @JsonKey(name: 'paid_amount')
-  final String paidAmount;
-  final String status;
-  @JsonKey(name: 'due_date')
-  final String dueDate;
-  @JsonKey(name: 'issued_at')
-  final String issuedAt;
-  @JsonKey(name: 'paid_at')
-  final String? paidAt;
-  @JsonKey(name: 'voided_at')
-  final String? voidedAt;
+  final bool enabled;
+  @JsonKey(name: 'tin_set')
+  final bool tinSet;
+  @JsonKey(name: 'tax_regime')
+  final String? taxRegime;
+  @JsonKey(name: 'products_missing_mxik')
+  final List<ProductsMissingMxik> productsMissingMxik;
+  @JsonKey(name: 'charges_missing_mxik')
+  final List<String> chargesMissingMxik;
 
   Map<String, Object?> toJson() => _$Data115ToJson(this);
 }

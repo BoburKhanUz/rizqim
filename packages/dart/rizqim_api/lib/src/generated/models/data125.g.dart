@@ -8,32 +8,24 @@ part of 'data125.dart';
 
 Data125 _$Data125FromJson(Map<String, dynamic> json) => Data125(
   id: (json['id'] as num).toInt(),
-  code: json['code'] as String,
+  branchId: (json['branch_id'] as num).toInt(),
   name: json['name'] as String,
-  channel: json['channel'],
-  channelLabel: json['channel_label'] as String,
-  startsAt: json['starts_at'] as String?,
-  endsAt: json['ends_at'] as String?,
+  sortOrder: (json['sort_order'] as num).toInt(),
   isActive: json['is_active'] as bool,
-  status: json['status'] as String,
-  statusLabel: json['status_label'] as String,
-  links: Links2.fromJson(json['links'] as Map<String, dynamic>),
-  counts: Counts.fromJson(json['counts'] as Map<String, dynamic>),
-  createdAt: json['created_at'] as String?,
+  serviceFee: json['service_fee'] == null
+      ? null
+      : ServiceFee.fromJson(json['service_fee'] as Map<String, dynamic>),
+  tables: (json['tables'] as List<dynamic>)
+      .map((e) => Tables2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data125ToJson(Data125 instance) => <String, dynamic>{
   'id': instance.id,
-  'code': instance.code,
+  'branch_id': instance.branchId,
   'name': instance.name,
-  'channel': instance.channel,
-  'channel_label': instance.channelLabel,
-  'starts_at': instance.startsAt,
-  'ends_at': instance.endsAt,
+  'sort_order': instance.sortOrder,
   'is_active': instance.isActive,
-  'status': instance.status,
-  'status_label': instance.statusLabel,
-  'links': instance.links,
-  'counts': instance.counts,
-  'created_at': instance.createdAt,
+  'service_fee': instance.serviceFee,
+  'tables': instance.tables,
 };

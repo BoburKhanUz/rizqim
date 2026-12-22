@@ -11,7 +11,7 @@ _$V1OwnerProductsIdChannelPricesRequestBodyFromJson(
   Map<String, dynamic> json,
 ) => V1OwnerProductsIdChannelPricesRequestBody(
   prices: (json['prices'] as List<dynamic>)
-      .map((e) => Prices3.fromJson(e as Map<String, dynamic>))
+      .map((e) => Prices7.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

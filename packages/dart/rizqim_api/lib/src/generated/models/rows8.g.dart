@@ -7,15 +7,15 @@ part of 'rows8.dart';
 // **************************************************************************
 
 Rows8 _$Rows8FromJson(Map<String, dynamic> json) => Rows8(
-  uuid: json['uuid'] as String,
-  tender: json['tender'] as String,
-  amount: json['amount'] as String,
-  paidAt: json['paid_at'] as String?,
+  hour: (json['hour'] as num).toInt(),
+  orders: (json['orders'] as num).toInt(),
+  delivered: (json['delivered'] as num).toInt(),
+  revenue: json['revenue'] as String,
 );
 
 Map<String, dynamic> _$Rows8ToJson(Rows8 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'tender': instance.tender,
-  'amount': instance.amount,
-  'paid_at': instance.paidAt,
+  'hour': instance.hour,
+  'orders': instance.orders,
+  'delivered': instance.delivered,
+  'revenue': instance.revenue,
 };

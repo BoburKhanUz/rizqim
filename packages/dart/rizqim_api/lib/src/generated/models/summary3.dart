@@ -4,28 +4,28 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'now.dart';
+import 'if_value.dart';
+
 part 'summary3.g.dart';
 
 @JsonSerializable()
 class Summary3 {
   const Summary3({
-    required this.ordersCount,
-    required this.canceledCount,
-    required this.cancelRate,
-    required this.lostRevenue,
+    required this.now,
+    required this.ifValue,
+    required this.affected,
   });
 
   factory Summary3.fromJson(Map<String, Object?> json) =>
       _$Summary3FromJson(json);
 
-  @JsonKey(name: 'orders_count')
-  final int ordersCount;
-  @JsonKey(name: 'canceled_count')
-  final int canceledCount;
-  @JsonKey(name: 'cancel_rate')
-  final String? cancelRate;
-  @JsonKey(name: 'lost_revenue')
-  final String lostRevenue;
+  final Now now;
+
+  /// The name has been replaced because it contains a keyword. Original name: `if`.
+  @JsonKey(name: 'if')
+  final IfValue ifValue;
+  final int affected;
 
   Map<String, Object?> toJson() => _$Summary3ToJson(this);
 }

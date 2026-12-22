@@ -7,15 +7,19 @@ part of 'summary2.dart';
 // **************************************************************************
 
 Summary2 _$Summary2FromJson(Map<String, dynamic> json) => Summary2(
-  key: StatementSummaryRow.fromJson(json['key'] as String),
-  label: json['label'] as String,
-  amount: json['amount'] as String,
-  netEffect: json['net_effect'] as String,
+  dishes: (json['dishes'] as num).toInt(),
+  withRecipe: (json['with_recipe'] as num).toInt(),
+  noRecipe: (json['no_recipe'] as num).toInt(),
+  priceMissing: (json['price_missing'] as num).toInt(),
+  lossMaking: (json['loss_making'] as num).toInt(),
+  avgFoodCostPercent: json['avg_food_cost_percent'] as String?,
 );
 
 Map<String, dynamic> _$Summary2ToJson(Summary2 instance) => <String, dynamic>{
-  'key': instance.key,
-  'label': instance.label,
-  'amount': instance.amount,
-  'net_effect': instance.netEffect,
+  'dishes': instance.dishes,
+  'with_recipe': instance.withRecipe,
+  'no_recipe': instance.noRecipe,
+  'price_missing': instance.priceMissing,
+  'loss_making': instance.lossMaking,
+  'avg_food_cost_percent': instance.avgFoodCostPercent,
 };

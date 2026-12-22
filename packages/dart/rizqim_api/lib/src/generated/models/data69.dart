@@ -4,40 +4,47 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'products2.dart';
-
 part 'data69.g.dart';
 
 @JsonSerializable()
 class Data69 {
   const Data69({
-    required this.branchId,
-    required this.date,
-    required this.businessDate,
-    required this.enforced,
-    required this.setValue,
-    required this.productIds,
-    required this.previousDate,
-    required this.products,
+    required this.id,
+    required this.uuid,
+    required this.name,
+    required this.baseUnit,
+    required this.kind,
+    required this.supplierNote,
+    required this.archived,
+    required this.price,
+    required this.priceSince,
+    required this.priceMissing,
+    required this.hasRecipe,
+    required this.usedIn,
+    required this.locked,
   });
 
   factory Data69.fromJson(Map<String, Object?> json) => _$Data69FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String? date;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  final bool enforced;
-
-  /// The name has been replaced because it contains a keyword. Original name: `set`.
-  @JsonKey(name: 'set')
-  final bool setValue;
-  @JsonKey(name: 'product_ids')
-  final Map<String, int> productIds;
-  @JsonKey(name: 'previous_date')
-  final String? previousDate;
-  final List<Products2> products;
+  final int id;
+  final String uuid;
+  final String name;
+  @JsonKey(name: 'base_unit')
+  final String? baseUnit;
+  final String kind;
+  @JsonKey(name: 'supplier_note')
+  final String? supplierNote;
+  final bool archived;
+  final String? price;
+  @JsonKey(name: 'price_since')
+  final String? priceSince;
+  @JsonKey(name: 'price_missing')
+  final bool priceMissing;
+  @JsonKey(name: 'has_recipe')
+  final bool hasRecipe;
+  @JsonKey(name: 'used_in')
+  final int usedIn;
+  final bool locked;
 
   Map<String, Object?> toJson() => _$Data69ToJson(this);
 }

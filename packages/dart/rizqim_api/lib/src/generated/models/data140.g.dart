@@ -8,22 +8,24 @@ part of 'data140.dart';
 
 Data140 _$Data140FromJson(Map<String, dynamic> json) => Data140(
   id: (json['id'] as num).toInt(),
-  amount: json['amount'] as String,
-  card: json['card'] as String,
-  status: Status4.fromJson(json['status'] as String),
-  notes: json['notes'] as String?,
-  resolutionNotes: json['resolution_notes'] as String?,
-  processedAt: json['processed_at'] as String?,
-  createdAt: json['created_at'] as String,
+  branchId: (json['branch_id'] as num).toInt(),
+  name: json['name'] as String,
+  kind: json['kind'] as String,
+  kindLabel: json['kind_label'] as String,
+  sortOrder: (json['sort_order'] as num).toInt(),
+  isActive: json['is_active'] as bool,
+  showOnKds: json['show_on_kds'] as bool,
+  targetSeconds: (json['target_seconds'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data140ToJson(Data140 instance) => <String, dynamic>{
   'id': instance.id,
-  'amount': instance.amount,
-  'card': instance.card,
-  'status': instance.status,
-  'notes': instance.notes,
-  'resolution_notes': instance.resolutionNotes,
-  'processed_at': instance.processedAt,
-  'created_at': instance.createdAt,
+  'branch_id': instance.branchId,
+  'name': instance.name,
+  'kind': instance.kind,
+  'kind_label': instance.kindLabel,
+  'sort_order': instance.sortOrder,
+  'is_active': instance.isActive,
+  'show_on_kds': instance.showOnKds,
+  'target_seconds': instance.targetSeconds,
 };

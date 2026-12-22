@@ -11,7 +11,7 @@ GetV1OwnerFiscalReceiptsResponse _$GetV1OwnerFiscalReceiptsResponseFromJson(
 ) => GetV1OwnerFiscalReceiptsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data100.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data117.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerFiscalReceiptsResponseToJson(

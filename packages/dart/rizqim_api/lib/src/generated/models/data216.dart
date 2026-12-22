@@ -4,44 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'report_basis.dart';
+import 'cohorts.dart';
+
 part 'data216.g.dart';
 
 @JsonSerializable()
 class Data216 {
   const Data216({
-    required this.id,
-    required this.branchId,
-    required this.diningTableId,
-    required this.diningTableName,
-    required this.hallId,
-    required this.tableKind,
-    required this.dayType,
-    required this.price,
-    required this.validFrom,
-    required this.validTo,
+    required this.timezone,
+    required this.months,
+    required this.collecting,
+    required this.computedAt,
+    required this.basis,
+    required this.cohorts,
   });
 
   factory Data216.fromJson(Map<String, Object?> json) =>
       _$Data216FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'dining_table_id')
-  final int? diningTableId;
-  @JsonKey(name: 'dining_table_name')
-  final String? diningTableName;
-  @JsonKey(name: 'hall_id')
-  final int? hallId;
-  @JsonKey(name: 'table_kind')
-  final String? tableKind;
-  @JsonKey(name: 'day_type')
-  final String dayType;
-  final String price;
-  @JsonKey(name: 'valid_from')
-  final String? validFrom;
-  @JsonKey(name: 'valid_to')
-  final String? validTo;
+  final String timezone;
+  final int months;
+  final bool collecting;
+  @JsonKey(name: 'computed_at')
+  final String? computedAt;
+  final ReportBasis basis;
+  final List<Cohorts> cohorts;
 
   Map<String, Object?> toJson() => _$Data216ToJson(this);
 }

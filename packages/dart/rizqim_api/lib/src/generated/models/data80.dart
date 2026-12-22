@@ -4,45 +4,46 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'layout.dart';
+import 'lines2.dart';
 
 part 'data80.g.dart';
 
 @JsonSerializable()
 class Data80 {
   const Data80({
-    required this.id,
-    required this.branchId,
-    required this.hallId,
-    required this.name,
-    required this.kind,
-    required this.seats,
-    required this.layout,
-    required this.sortOrder,
-    required this.isActive,
-    required this.minSpend,
-    required this.minSpendMode,
+    required this.productId,
+    required this.productName,
+    required this.inCalculator,
+    required this.personsPerKg,
+    required this.yieldQuantity,
+    required this.yieldUnit,
+    required this.yieldMissing,
+    required this.portionGrams,
+    required this.currentVersion,
+    required this.lines,
   });
 
   factory Data80.fromJson(Map<String, Object?> json) => _$Data80FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'hall_id')
-  final int hallId;
-  final String name;
-  final String kind;
-  final int? seats;
-  final Layout layout;
-  @JsonKey(name: 'sort_order')
-  final int sortOrder;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  @JsonKey(name: 'min_spend')
-  final String? minSpend;
-  @JsonKey(name: 'min_spend_mode')
-  final String minSpendMode;
+  @JsonKey(name: 'product_id')
+  final int productId;
+  @JsonKey(name: 'product_name')
+  final String productName;
+  @JsonKey(name: 'in_calculator')
+  final bool inCalculator;
+  @JsonKey(name: 'persons_per_kg')
+  final String personsPerKg;
+  @JsonKey(name: 'yield_quantity')
+  final String? yieldQuantity;
+  @JsonKey(name: 'yield_unit')
+  final String yieldUnit;
+  @JsonKey(name: 'yield_missing')
+  final bool yieldMissing;
+  @JsonKey(name: 'portion_grams')
+  final int? portionGrams;
+  @JsonKey(name: 'current_version')
+  final int currentVersion;
+  final List<Lines2> lines;
 
   Map<String, Object?> toJson() => _$Data80ToJson(this);
 }

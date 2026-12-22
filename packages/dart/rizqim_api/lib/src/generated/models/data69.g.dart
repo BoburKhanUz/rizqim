@@ -7,25 +7,33 @@ part of 'data69.dart';
 // **************************************************************************
 
 Data69 _$Data69FromJson(Map<String, dynamic> json) => Data69(
-  branchId: (json['branch_id'] as num).toInt(),
-  date: json['date'] as String?,
-  businessDate: json['business_date'] as String,
-  enforced: json['enforced'] as bool,
-  setValue: json['set'] as bool,
-  productIds: Map<String, int>.from(json['product_ids'] as Map),
-  previousDate: json['previous_date'] as String?,
-  products: (json['products'] as List<dynamic>)
-      .map((e) => Products2.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  id: (json['id'] as num).toInt(),
+  uuid: json['uuid'] as String,
+  name: json['name'] as String,
+  baseUnit: json['base_unit'] as String?,
+  kind: json['kind'] as String,
+  supplierNote: json['supplier_note'] as String?,
+  archived: json['archived'] as bool,
+  price: json['price'] as String?,
+  priceSince: json['price_since'] as String?,
+  priceMissing: json['price_missing'] as bool,
+  hasRecipe: json['has_recipe'] as bool,
+  usedIn: (json['used_in'] as num).toInt(),
+  locked: json['locked'] as bool,
 );
 
 Map<String, dynamic> _$Data69ToJson(Data69 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'date': instance.date,
-  'business_date': instance.businessDate,
-  'enforced': instance.enforced,
-  'set': instance.setValue,
-  'product_ids': instance.productIds,
-  'previous_date': instance.previousDate,
-  'products': instance.products,
+  'id': instance.id,
+  'uuid': instance.uuid,
+  'name': instance.name,
+  'base_unit': instance.baseUnit,
+  'kind': instance.kind,
+  'supplier_note': instance.supplierNote,
+  'archived': instance.archived,
+  'price': instance.price,
+  'price_since': instance.priceSince,
+  'price_missing': instance.priceMissing,
+  'has_recipe': instance.hasRecipe,
+  'used_in': instance.usedIn,
+  'locked': instance.locked,
 };

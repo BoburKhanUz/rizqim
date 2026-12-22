@@ -7,75 +7,23 @@ part of 'summary15.dart';
 // **************************************************************************
 
 Summary15 _$Summary15FromJson(Map<String, dynamic> json) => Summary15(
-  shiftUuid: json['shift_uuid'] as String,
-  generatedAt: json['generated_at'] as String,
-  period: Period16.fromJson(json['period'] as Map<String, dynamic>),
-  sales: Sales8.fromJson(json['sales'] as Map<String, dynamic>),
-  byTender: (json['by_tender'] as List<dynamic>)
-      .map((e) => ByTender6.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  cards: (json['cards'] as List<dynamic>)
-      .map((e) => Cards4.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  qrProviders: (json['qr_providers'] as List<dynamic>)
-      .map((e) => QrProviders4.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  byChannel: (json['by_channel'] as List<dynamic>)
-      .map((e) => ByChannel6.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  byWaiter: (json['by_waiter'] as List<dynamic>)
-      .map((e) => ByWaiter5.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  discounts: Discounts5.fromJson(json['discounts'] as Map<String, dynamic>),
-  voids: Voids5.fromJson(json['voids'] as Map<String, dynamic>),
-  batchWriteoffs: BatchWriteoffs5.fromJson(
-    json['batch_writeoffs'] as Map<String, dynamic>,
-  ),
-  refunds: Refunds10.fromJson(json['refunds'] as Map<String, dynamic>),
-  deposits: Deposits4.fromJson(json['deposits'] as Map<String, dynamic>),
-  credit: Credit7.fromJson(json['credit'] as Map<String, dynamic>),
-  tips: Tips14.fromJson(json['tips'] as Map<String, dynamic>),
-  vouchers: Vouchers5.fromJson(json['vouchers'] as Map<String, dynamic>),
-  banquets: Banquets4.fromJson(json['banquets'] as Map<String, dynamic>),
-  cash: Cash6.fromJson(json['cash'] as Map<String, dynamic>),
-  movements: (json['movements'] as List<dynamic>)
-      .map((e) => Movements4.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  continued: json['continued'] == null
+  total: json['total'] as String,
+  paid: json['paid'] as String,
+  outstanding: json['outstanding'] as String,
+  overdue: json['overdue'] as bool,
+  overdueAmount: json['overdue_amount'] as String,
+  overdueCount: (json['overdue_count'] as num).toInt(),
+  nextDue: json['next_due'] == null
       ? null
-      : Continued4.fromJson(json['continued'] as Map<String, dynamic>),
-  openOrders: (json['open_orders'] as List<dynamic>?)
-      ?.map((e) => e as String)
-      .toList(),
-  pendingReceipts: json['pending_receipts'] == null
-      ? null
-      : PendingReceipts2.fromJson(
-          json['pending_receipts'] as Map<String, dynamic>,
-        ),
+      : NextDue6.fromJson(json['next_due'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Summary15ToJson(Summary15 instance) => <String, dynamic>{
-  'shift_uuid': instance.shiftUuid,
-  'generated_at': instance.generatedAt,
-  'period': instance.period,
-  'sales': instance.sales,
-  'by_tender': instance.byTender,
-  'cards': instance.cards,
-  'qr_providers': instance.qrProviders,
-  'by_channel': instance.byChannel,
-  'by_waiter': instance.byWaiter,
-  'discounts': instance.discounts,
-  'continued': instance.continued,
-  'voids': instance.voids,
-  'batch_writeoffs': instance.batchWriteoffs,
-  'refunds': instance.refunds,
-  'deposits': instance.deposits,
-  'credit': instance.credit,
-  'tips': instance.tips,
-  'vouchers': instance.vouchers,
-  'banquets': instance.banquets,
-  'cash': instance.cash,
-  'movements': instance.movements,
-  'open_orders': instance.openOrders,
-  'pending_receipts': instance.pendingReceipts,
+  'total': instance.total,
+  'paid': instance.paid,
+  'outstanding': instance.outstanding,
+  'overdue': instance.overdue,
+  'overdue_amount': instance.overdueAmount,
+  'overdue_count': instance.overdueCount,
+  'next_due': instance.nextDue,
 };

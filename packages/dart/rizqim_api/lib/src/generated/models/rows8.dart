@@ -9,19 +9,18 @@ part 'rows8.g.dart';
 @JsonSerializable()
 class Rows8 {
   const Rows8({
-    required this.uuid,
-    required this.tender,
-    required this.amount,
-    required this.paidAt,
+    required this.hour,
+    required this.orders,
+    required this.delivered,
+    required this.revenue,
   });
 
   factory Rows8.fromJson(Map<String, Object?> json) => _$Rows8FromJson(json);
 
-  final String uuid;
-  final String tender;
-  final String amount;
-  @JsonKey(name: 'paid_at')
-  final String? paidAt;
+  final int hour;
+  final int orders;
+  final int delivered;
+  final String revenue;
 
   Map<String, Object?> toJson() => _$Rows8ToJson(this);
 }

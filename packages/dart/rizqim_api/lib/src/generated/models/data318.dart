@@ -4,42 +4,100 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'channels5.dart';
-import 'debt_reminder_refusal.dart';
+import 'store4.dart';
+import 'branch17.dart';
+import 'device11.dart';
+import 'user23.dart';
+import 'stations10.dart';
+import 'station_routes.dart';
+import 'printers.dart';
+import 'staff20.dart';
+import 'halls11.dart';
+import 'tables5.dart';
+import 'shift.dart';
+import 'quick_items.dart';
+import 'offline3.dart';
+import 'terminal_flow.dart';
+import 'staff_pay.dart';
+import 'format2.dart';
+import 'tips7.dart';
+import 'entitlements.dart';
+import 'queue2.dart';
+import 'booking_rules.dart';
+import 'labels.dart';
+import 'takeaway.dart';
+import 'lan.dart';
+import 'banquet.dart';
 
 part 'data318.g.dart';
 
 @JsonSerializable()
 class Data318 {
   const Data318({
-    required this.text,
-    required this.channels,
-    required this.enabled,
-    required this.cooldownDays,
-    required this.canSend,
-    required this.reason,
-    required this.reasonText,
-    required this.lastRemindedAt,
-    required this.nextAllowedAt,
+    required this.serverTime,
+    required this.menuVersion,
+    required this.store,
+    required this.branch,
+    required this.device,
+    required this.user,
+    required this.stations,
+    required this.stationRoutes,
+    required this.printers,
+    required this.staff,
+    required this.halls,
+    required this.tables,
+    required this.shift,
+    required this.quickItems,
+    required this.offline,
+    required this.terminalFlow,
+    required this.staffPay,
+    required this.format,
+    required this.tips,
+    required this.entitlements,
+    required this.queue,
+    required this.bookingRules,
+    required this.labels,
+    required this.takeaway,
+    required this.lan,
+    required this.banquet,
   });
 
   factory Data318.fromJson(Map<String, Object?> json) =>
       _$Data318FromJson(json);
 
-  final String? text;
-  final Channels5 channels;
-  final bool enabled;
-  @JsonKey(name: 'cooldown_days')
-  final int cooldownDays;
-  @JsonKey(name: 'can_send')
-  final bool canSend;
-  final DebtReminderRefusal? reason;
-  @JsonKey(name: 'reason_text')
-  final String? reasonText;
-  @JsonKey(name: 'last_reminded_at')
-  final String? lastRemindedAt;
-  @JsonKey(name: 'next_allowed_at')
-  final String? nextAllowedAt;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
+  @JsonKey(name: 'menu_version')
+  final String menuVersion;
+  final Store4 store;
+  final Branch17 branch;
+  final Device11? device;
+  final User23 user;
+  final List<Stations10> stations;
+  @JsonKey(name: 'station_routes')
+  final StationRoutes stationRoutes;
+  final List<Printers> printers;
+  final List<Staff20> staff;
+  final List<Halls11> halls;
+  final List<Tables5> tables;
+  final Shift? shift;
+  @JsonKey(name: 'quick_items')
+  final List<QuickItems> quickItems;
+  final Offline3 offline;
+  @JsonKey(name: 'terminal_flow')
+  final TerminalFlow? terminalFlow;
+  @JsonKey(name: 'staff_pay')
+  final StaffPay? staffPay;
+  final Format2 format;
+  final Tips7 tips;
+  final Entitlements entitlements;
+  final Queue2 queue;
+  @JsonKey(name: 'booking_rules')
+  final BookingRules? bookingRules;
+  final Labels? labels;
+  final Takeaway takeaway;
+  final Lan? lan;
+  final Banquet? banquet;
 
   Map<String, Object?> toJson() => _$Data318ToJson(this);
 }

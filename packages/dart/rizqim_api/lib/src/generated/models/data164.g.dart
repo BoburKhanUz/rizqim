@@ -6,30 +6,9 @@ part of 'data164.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data164 _$Data164FromJson(Map<String, dynamic> json) => Data164(
-  stationsCreated: (json['stations_created'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  stationsSkipped: (json['stations_skipped'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  categoriesCreated: (json['categories_created'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  dishesCreated: (json['dishes_created'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  dishesSkipped: (json['dishes_skipped'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  format: Format.fromJson(json['format'] as Map<String, dynamic>),
-);
+Data164 _$Data164FromJson(Map<String, dynamic> json) =>
+    Data164(deleted: json['deleted'] as bool);
 
 Map<String, dynamic> _$Data164ToJson(Data164 instance) => <String, dynamic>{
-  'stations_created': instance.stationsCreated,
-  'stations_skipped': instance.stationsSkipped,
-  'categories_created': instance.categoriesCreated,
-  'dishes_created': instance.dishesCreated,
-  'dishes_skipped': instance.dishesSkipped,
-  'format': instance.format,
+  'deleted': instance.deleted,
 };

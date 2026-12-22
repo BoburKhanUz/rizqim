@@ -4,9 +4,6 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'product.dart';
-import 'store.dart';
-
 part 'ingredient.g.dart';
 
 @JsonSerializable()
@@ -14,13 +11,17 @@ class Ingredient {
   const Ingredient({
     required this.id,
     required this.uuid,
-    required this.storeId,
     required this.name,
-    required this.unit,
-    required this.createdAt,
-    required this.updatedAt,
-    this.store,
-    this.products,
+    required this.baseUnit,
+    required this.kind,
+    required this.supplierNote,
+    required this.archived,
+    required this.price,
+    required this.priceSince,
+    required this.priceMissing,
+    required this.hasRecipe,
+    required this.usedIn,
+    required this.locked,
   });
 
   factory Ingredient.fromJson(Map<String, Object?> json) =>
@@ -28,16 +29,23 @@ class Ingredient {
 
   final int id;
   final String uuid;
-  @JsonKey(name: 'store_id')
-  final int storeId;
   final String name;
-  final String? unit;
-  @JsonKey(name: 'created_at')
-  final DateTime? createdAt;
-  @JsonKey(name: 'updated_at')
-  final DateTime? updatedAt;
-  final Store? store;
-  final List<Product>? products;
+  @JsonKey(name: 'base_unit')
+  final String? baseUnit;
+  final String kind;
+  @JsonKey(name: 'supplier_note')
+  final String? supplierNote;
+  final bool archived;
+  final String? price;
+  @JsonKey(name: 'price_since')
+  final String? priceSince;
+  @JsonKey(name: 'price_missing')
+  final bool priceMissing;
+  @JsonKey(name: 'has_recipe')
+  final bool hasRecipe;
+  @JsonKey(name: 'used_in')
+  final int usedIn;
+  final bool locked;
 
   Map<String, Object?> toJson() => _$IngredientToJson(this);
 }

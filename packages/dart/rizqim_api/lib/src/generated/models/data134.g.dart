@@ -7,23 +7,23 @@ part of 'data134.dart';
 // **************************************************************************
 
 Data134 _$Data134FromJson(Map<String, dynamic> json) => Data134(
-  id: (json['id'] as num).toInt(),
-  uuid: json['uuid'] as String,
-  productId: (json['product_id'] as num).toInt(),
-  productName: json['product_name'] as String,
-  prices: (json['prices'] as List<dynamic>).map((e) => e as String).toList(),
-  isActive: json['is_active'] as bool,
-  parts: (json['parts'] as List<dynamic>)
-      .map((e) => Parts4.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  enabled: json['enabled'] as bool,
+  expoScope: json['expo_scope'] as String,
+  limits: Limits.fromJson(json['limits'] as Map<String, dynamic>),
+  stations: (json['stations'] as List<dynamic>)
+      .map((e) => Stations.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  products: (json['products'] as List<dynamic>)
+      .map((e) => Products5.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data134ToJson(Data134 instance) => <String, dynamic>{
-  'id': instance.id,
-  'uuid': instance.uuid,
-  'product_id': instance.productId,
-  'product_name': instance.productName,
-  'prices': instance.prices,
-  'is_active': instance.isActive,
-  'parts': instance.parts,
+  'branch_id': instance.branchId,
+  'enabled': instance.enabled,
+  'expo_scope': instance.expoScope,
+  'limits': instance.limits,
+  'stations': instance.stations,
+  'products': instance.products,
 };

@@ -9,38 +9,44 @@ part 'modifiers5.g.dart';
 @JsonSerializable()
 class Modifiers5 {
   const Modifiers5({
-    required this.id,
-    required this.uuid,
+    required this.modifierId,
     required this.name,
-    required this.nameI18n,
+    required this.groupId,
+    required this.groupName,
     required this.priceDelta,
-    required this.maxQuantity,
-    required this.isDefault,
-    required this.productVariantId,
-    required this.sortOrder,
-    required this.isActive,
+    required this.versionNo,
+    required this.statusNow,
+    required this.statusIf,
+    required this.unitCostNow,
+    required this.unitCostIf,
+    required this.delta,
+    required this.affected,
   });
 
   factory Modifiers5.fromJson(Map<String, Object?> json) =>
       _$Modifiers5FromJson(json);
 
-  final int id;
-  final String uuid;
+  @JsonKey(name: 'modifier_id')
+  final int modifierId;
   final String name;
-  @JsonKey(name: 'name_i18n')
-  final Map<String, String>? nameI18n;
+  @JsonKey(name: 'group_id')
+  final int groupId;
+  @JsonKey(name: 'group_name')
+  final String groupName;
   @JsonKey(name: 'price_delta')
   final String priceDelta;
-  @JsonKey(name: 'max_quantity')
-  final int maxQuantity;
-  @JsonKey(name: 'is_default')
-  final bool isDefault;
-  @JsonKey(name: 'product_variant_id')
-  final int? productVariantId;
-  @JsonKey(name: 'sort_order')
-  final int sortOrder;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
+  @JsonKey(name: 'version_no')
+  final int? versionNo;
+  @JsonKey(name: 'status_now')
+  final String statusNow;
+  @JsonKey(name: 'status_if')
+  final String statusIf;
+  @JsonKey(name: 'unit_cost_now')
+  final String? unitCostNow;
+  @JsonKey(name: 'unit_cost_if')
+  final String? unitCostIf;
+  final String? delta;
+  final bool affected;
 
   Map<String, Object?> toJson() => _$Modifiers5ToJson(this);
 }

@@ -10,7 +10,7 @@ Advances _$AdvancesFromJson(Map<String, dynamic> json) => Advances(
   total: json['total'] as String,
   applied: json['applied'] as String,
   rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows8.fromJson(e as Map<String, dynamic>))
+      .map((e) => Rows11.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

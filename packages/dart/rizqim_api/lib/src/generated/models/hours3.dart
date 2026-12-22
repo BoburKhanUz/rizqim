@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'rows5.dart';
+import 'rows8.dart';
 
 part 'hours3.g.dart';
 
@@ -20,7 +20,7 @@ class Hours3 {
 
   final String timezone;
   final String basis;
-  final List<Rows5> rows;
+  final List<Rows8> rows;
 
   Map<String, Object?> toJson() => _$Hours3ToJson(this);
 }

@@ -7,21 +7,23 @@ part of 'data121.dart';
 // **************************************************************************
 
 Data121 _$Data121FromJson(Map<String, dynamic> json) => Data121(
-  id: (json['id'] as num).toInt(),
-  branchId: (json['branch_id'] as num).toInt(),
-  stationId: (json['station_id'] as num).toInt(),
-  categoryId: (json['category_id'] as num?)?.toInt(),
-  categoryName: json['category_name'] as String?,
-  productId: (json['product_id'] as num?)?.toInt(),
-  productName: json['product_name'] as String?,
+  tin: json['tin'] as String?,
+  taxRegime: json['tax_regime'] == null
+      ? null
+      : TaxRegime.fromJson(json['tax_regime'] as String?),
+  fiscalSettings: FiscalSettings2.fromJson(
+    json['fiscal_settings'] as Map<String, dynamic>,
+  ),
+  drivers: (json['drivers'] as List<dynamic>).map((e) => e as String).toList(),
+  taxRegimes: (json['tax_regimes'] as List<dynamic>)
+      .map((e) => TaxRegimes2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data121ToJson(Data121 instance) => <String, dynamic>{
-  'id': instance.id,
-  'branch_id': instance.branchId,
-  'station_id': instance.stationId,
-  'category_id': instance.categoryId,
-  'category_name': instance.categoryName,
-  'product_id': instance.productId,
-  'product_name': instance.productName,
+  'tin': instance.tin,
+  'tax_regime': instance.taxRegime,
+  'fiscal_settings': instance.fiscalSettings,
+  'drivers': instance.drivers,
+  'tax_regimes': instance.taxRegimes,
 };

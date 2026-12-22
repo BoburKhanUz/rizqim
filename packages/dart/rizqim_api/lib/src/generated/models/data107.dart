@@ -4,36 +4,38 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'store2.dart';
+import 'period2.dart';
+import 'accounts.dart';
+import 'summary4.dart';
+import 'net.dart';
+import 'info.dart';
+import 'checks2.dart';
+
 part 'data107.g.dart';
 
 @JsonSerializable()
 class Data107 {
   const Data107({
-    required this.uuid,
-    required this.name,
-    required this.branchId,
-    required this.hasApiKey,
-    required this.apiKeyLast4,
-    required this.apiKeySetAt,
-    required this.ready,
-    required this.message,
+    required this.store,
+    required this.period,
+    required this.accounts,
+    required this.summary,
+    required this.net,
+    required this.info,
+    required this.checks,
   });
 
   factory Data107.fromJson(Map<String, Object?> json) =>
       _$Data107FromJson(json);
 
-  final String uuid;
-  final String? name;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  @JsonKey(name: 'has_api_key')
-  final bool hasApiKey;
-  @JsonKey(name: 'api_key_last4')
-  final String? apiKeyLast4;
-  @JsonKey(name: 'api_key_set_at')
-  final String? apiKeySetAt;
-  final bool ready;
-  final String? message;
+  final Store2 store;
+  final Period2 period;
+  final Accounts accounts;
+  final List<Summary4> summary;
+  final Net net;
+  final Info info;
+  final Checks2 checks;
 
   Map<String, Object?> toJson() => _$Data107ToJson(this);
 }

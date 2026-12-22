@@ -12,7 +12,7 @@ Heatmap _$HeatmapFromJson(Map<String, dynamic> json) => Heatmap(
   max: (json['max'] as num).toInt(),
   total: (json['total'] as num).toInt(),
   rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows4.fromJson(e as Map<String, dynamic>))
+      .map((e) => Rows7.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

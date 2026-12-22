@@ -10,41 +10,39 @@ part 'lines4.g.dart';
 class Lines4 {
   const Lines4({
     required this.name,
-    required this.mxikCode,
-    required this.packageCode,
-    required this.unit,
+    required this.baseUnit,
+    required this.kind,
+    required this.archived,
+    required this.ingredientId,
     required this.quantity,
+    required this.unit,
+    required this.lossPercent,
+    required this.grossQuantity,
     required this.unitPrice,
-    required this.amount,
-    required this.vatRate,
-    required this.vatAmount,
-    required this.noVat,
-    required this.commissionerTin,
-    required this.markingCode,
+    required this.cost,
+    required this.priceMissing,
   });
 
   factory Lines4.fromJson(Map<String, Object?> json) => _$Lines4FromJson(json);
 
   final String name;
-  @JsonKey(name: 'mxik_code')
-  final String mxikCode;
-  @JsonKey(name: 'package_code')
-  final String? packageCode;
-  final String unit;
+  @JsonKey(name: 'base_unit')
+  final String? baseUnit;
+  final String? kind;
+  final bool archived;
+  @JsonKey(name: 'ingredient_id')
+  final int ingredientId;
   final String quantity;
+  final String unit;
+  @JsonKey(name: 'loss_percent')
+  final String lossPercent;
+  @JsonKey(name: 'gross_quantity')
+  final String? grossQuantity;
   @JsonKey(name: 'unit_price')
-  final String unitPrice;
-  final String amount;
-  @JsonKey(name: 'vat_rate')
-  final String vatRate;
-  @JsonKey(name: 'vat_amount')
-  final String vatAmount;
-  @JsonKey(name: 'no_vat')
-  final bool noVat;
-  @JsonKey(name: 'commissioner_tin')
-  final String? commissionerTin;
-  @JsonKey(name: 'marking_code')
-  final String? markingCode;
+  final String? unitPrice;
+  final String? cost;
+  @JsonKey(name: 'price_missing')
+  final bool priceMissing;
 
   Map<String, Object?> toJson() => _$Lines4ToJson(this);
 }

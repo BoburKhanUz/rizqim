@@ -9,34 +9,28 @@ part 'summary7.g.dart';
 @JsonSerializable()
 class Summary7 {
   const Summary7({
-    required this.total,
-    required this.waiting,
-    required this.seated,
-    required this.canceled,
-    required this.noShow,
-    required this.partySizeTotal,
-    required this.avgQuotedWaitMinutes,
-    required this.avgSeatedWaitMinutes,
-    required this.longestWaitingMinutes,
+    required this.count,
+    required this.medianSeconds,
+    required this.p90Seconds,
+    required this.withTarget,
+    required this.overTarget,
+    required this.overTargetShare,
   });
 
   factory Summary7.fromJson(Map<String, Object?> json) =>
       _$Summary7FromJson(json);
 
-  final int total;
-  final int waiting;
-  final int seated;
-  final int canceled;
-  @JsonKey(name: 'no_show')
-  final int noShow;
-  @JsonKey(name: 'party_size_total')
-  final int partySizeTotal;
-  @JsonKey(name: 'avg_quoted_wait_minutes')
-  final int? avgQuotedWaitMinutes;
-  @JsonKey(name: 'avg_seated_wait_minutes')
-  final int? avgSeatedWaitMinutes;
-  @JsonKey(name: 'longest_waiting_minutes')
-  final int? longestWaitingMinutes;
+  final int count;
+  @JsonKey(name: 'median_seconds')
+  final int? medianSeconds;
+  @JsonKey(name: 'p90_seconds')
+  final int? p90Seconds;
+  @JsonKey(name: 'with_target')
+  final int withTarget;
+  @JsonKey(name: 'over_target')
+  final int overTarget;
+  @JsonKey(name: 'over_target_share')
+  final String? overTargetShare;
 
   Map<String, Object?> toJson() => _$Summary7ToJson(this);
 }

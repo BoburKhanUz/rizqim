@@ -7,15 +7,19 @@ part of 'prices2.dart';
 // **************************************************************************
 
 Prices2 _$Prices2FromJson(Map<String, dynamic> json) => Prices2(
-  channel: json['channel'] as String,
-  productVariantId: (json['product_variant_id'] as num?)?.toInt(),
-  price: json['price'] as String?,
-  isHidden: json['is_hidden'] as bool,
+  id: (json['id'] as num).toInt(),
+  price: json['price'] as String,
+  effectiveFrom: json['effective_from'] as String,
+  source: json['source'] as String,
+  note: json['note'] as String?,
+  author: json['author'] as String?,
 );
 
 Map<String, dynamic> _$Prices2ToJson(Prices2 instance) => <String, dynamic>{
-  'channel': instance.channel,
-  'product_variant_id': instance.productVariantId,
+  'id': instance.id,
   'price': instance.price,
-  'is_hidden': instance.isHidden,
+  'effective_from': instance.effectiveFrom,
+  'source': instance.source,
+  'note': instance.note,
+  'author': instance.author,
 };

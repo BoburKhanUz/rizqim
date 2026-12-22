@@ -7,13 +7,19 @@ part of 'data309.dart';
 // **************************************************************************
 
 Data309 _$Data309FromJson(Map<String, dynamic> json) => Data309(
-  account: Account.fromJson(json['account'] as String),
-  member: Member.fromJson(json['member'] as Map<String, dynamic>),
-  usage: Usage.fromJson(json['usage'] as Map<String, dynamic>),
+  text: json['text'] as String,
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines40.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  roomFee: json['room_fee'] == null
+      ? null
+      : RoomFee4.fromJson(json['room_fee'] as Map<String, dynamic>),
+  channels: Channels4.fromJson(json['channels'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data309ToJson(Data309 instance) => <String, dynamic>{
-  'account': instance.account,
-  'member': instance.member,
-  'usage': instance.usage,
+  'text': instance.text,
+  'lines': instance.lines,
+  'room_fee': instance.roomFee,
+  'channels': instance.channels,
 };

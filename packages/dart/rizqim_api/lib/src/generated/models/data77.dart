@@ -4,25 +4,28 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'prices3.dart';
+import 'rows2.dart';
+import 'modifiers5.dart';
+import 'summary3.dart';
+
 part 'data77.g.dart';
 
 @JsonSerializable()
 class Data77 {
   const Data77({
-    required this.code,
-    required this.expiresAt,
-    required this.type,
-    required this.branchId,
+    required this.prices,
+    required this.rows,
+    required this.modifiers,
+    required this.summary,
   });
 
   factory Data77.fromJson(Map<String, Object?> json) => _$Data77FromJson(json);
 
-  final String code;
-  @JsonKey(name: 'expires_at')
-  final String expiresAt;
-  final String type;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
+  final List<Prices3> prices;
+  final List<Rows2> rows;
+  final List<Modifiers5> modifiers;
+  final Summary3 summary;
 
   Map<String, Object?> toJson() => _$Data77ToJson(this);
 }

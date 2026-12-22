@@ -4,28 +4,30 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'channel3.dart';
-
 part 'prices3.g.dart';
 
 @JsonSerializable()
 class Prices3 {
   const Prices3({
-    required this.channel,
-    this.productVariantId,
-    this.price,
-    this.isHidden,
+    required this.ingredientId,
+    required this.name,
+    required this.baseUnit,
+    required this.priceNow,
+    required this.priceIf,
   });
 
   factory Prices3.fromJson(Map<String, Object?> json) =>
       _$Prices3FromJson(json);
 
-  final Channel3 channel;
-  @JsonKey(name: 'product_variant_id')
-  final int? productVariantId;
-  final num? price;
-  @JsonKey(name: 'is_hidden')
-  final bool? isHidden;
+  @JsonKey(name: 'ingredient_id')
+  final int ingredientId;
+  final String name;
+  @JsonKey(name: 'base_unit')
+  final String baseUnit;
+  @JsonKey(name: 'price_now')
+  final String? priceNow;
+  @JsonKey(name: 'price_if')
+  final String priceIf;
 
   Map<String, Object?> toJson() => _$Prices3ToJson(this);
 }

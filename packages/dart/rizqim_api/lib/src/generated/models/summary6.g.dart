@@ -7,21 +7,27 @@ part of 'summary6.dart';
 // **************************************************************************
 
 Summary6 _$Summary6FromJson(Map<String, dynamic> json) => Summary6(
-  ordersCount: (json['orders_count'] as num).toInt(),
-  deliveredCount: (json['delivered_count'] as num).toInt(),
-  canceledCount: (json['canceled_count'] as num).toInt(),
-  refundedCount: (json['refunded_count'] as num).toInt(),
-  activeCount: (json['active_count'] as num).toInt(),
+  active: (json['active'] as num).toInt(),
+  newValue: (json['new'] as num?)?.toInt(),
+  returning: (json['returning'] as num?)?.toInt(),
+  repeatRate: json['repeat_rate'] as String?,
+  deliveredOrders: (json['delivered_orders'] as num).toInt(),
+  frequency: json['frequency'] as String?,
   revenue: json['revenue'] as String,
-  averageCheck: json['average_check'] as String,
+  newRevenue: json['new_revenue'] as String?,
+  returningRevenue: json['returning_revenue'] as String?,
+  partiallyRefunded: json['partially_refunded'] as String,
 );
 
 Map<String, dynamic> _$Summary6ToJson(Summary6 instance) => <String, dynamic>{
-  'orders_count': instance.ordersCount,
-  'delivered_count': instance.deliveredCount,
-  'canceled_count': instance.canceledCount,
-  'refunded_count': instance.refundedCount,
-  'active_count': instance.activeCount,
+  'active': instance.active,
+  'new': instance.newValue,
+  'returning': instance.returning,
+  'repeat_rate': instance.repeatRate,
+  'delivered_orders': instance.deliveredOrders,
+  'frequency': instance.frequency,
   'revenue': instance.revenue,
-  'average_check': instance.averageCheck,
+  'new_revenue': instance.newRevenue,
+  'returning_revenue': instance.returningRevenue,
+  'partially_refunded': instance.partiallyRefunded,
 };

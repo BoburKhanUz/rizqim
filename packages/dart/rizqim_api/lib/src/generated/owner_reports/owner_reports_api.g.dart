@@ -554,6 +554,46 @@ class _OwnerReportsApi implements OwnerReportsApi {
   }
 
   @override
+  Future<GetV1OwnerReportsProfitResponse> reportProfit({
+    String? from,
+    String? to,
+    int? branchId,
+    String? groupBy,
+    String? basis,
+  }) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{
+      r'from': from,
+      r'to': to,
+      r'branch_id': branchId,
+      r'group_by': groupBy,
+      r'basis': basis,
+    };
+    queryParameters.removeWhere((k, v) => v == null);
+    final _headers = <String, dynamic>{};
+    const Map<String, dynamic>? _data = null;
+    final _options = _setStreamType<GetV1OwnerReportsProfitResponse>(
+      Options(method: 'GET', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/v1/owner/reports/profit',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch<Map<String, Object?>>(_options);
+    late GetV1OwnerReportsProfitResponse _value;
+    try {
+      _value = GetV1OwnerReportsProfitResponse.fromJson(_result.data!);
+    } on Object catch (e, s) {
+      errorLogger?.logError(e, s, _options, response: _result);
+      rethrow;
+    }
+    return _value;
+  }
+
+  @override
   Future<GetV1OwnerReportsQualityResponse> reportQuality({
     String? from,
     String? to,

@@ -7,23 +7,31 @@ part of 'data256.dart';
 // **************************************************************************
 
 Data256 _$Data256FromJson(Map<String, dynamic> json) => Data256(
-  event: Event.fromJson(json['event'] as Map<String, dynamic>),
-  summary: Summary8.fromJson(json['summary'] as Map<String, dynamic>),
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows7.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries4.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  cancellation: json['cancellation'] == null
-      ? null
-      : Cancellation.fromJson(json['cancellation'] as Map<String, dynamic>),
+  uuid: json['uuid'] as String,
+  branchId: (json['branch_id'] as num).toInt(),
+  userId: (json['user_id'] as num).toInt(),
+  userName: json['user_name'] as String?,
+  businessDate: json['business_date'] as String,
+  clockInAt: json['clock_in_at'] as String,
+  clockOutAt: json['clock_out_at'] as String?,
+  abandoned: json['abandoned'] as bool,
+  open: json['open'] as bool,
+  minutes: (json['minutes'] as num).toInt(),
+  source: json['source'] as String,
+  note: json['note'] as String?,
 );
 
 Map<String, dynamic> _$Data256ToJson(Data256 instance) => <String, dynamic>{
-  'event': instance.event,
-  'summary': instance.summary,
-  'rows': instance.rows,
-  'entries': instance.entries,
-  'cancellation': instance.cancellation,
+  'uuid': instance.uuid,
+  'branch_id': instance.branchId,
+  'user_id': instance.userId,
+  'user_name': instance.userName,
+  'business_date': instance.businessDate,
+  'clock_in_at': instance.clockInAt,
+  'clock_out_at': instance.clockOutAt,
+  'abandoned': instance.abandoned,
+  'open': instance.open,
+  'minutes': instance.minutes,
+  'source': instance.source,
+  'note': instance.note,
 };

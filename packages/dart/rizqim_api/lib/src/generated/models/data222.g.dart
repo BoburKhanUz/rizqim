@@ -7,41 +7,25 @@ part of 'data222.dart';
 // **************************************************************************
 
 Data222 _$Data222FromJson(Map<String, dynamic> json) => Data222(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  role: json['role'] as String,
-  roleLabel: json['role_label'] as String,
-  branch: json['branch'] == null
-      ? null
-      : Branch13.fromJson(json['branch'] as Map<String, dynamic>),
-  courierType: json['courier_type'] as String?,
-  phone: json['phone'] as String?,
-  loginPhoneEnabled: json['login_phone_enabled'] as bool,
-  loginPhoneProof: json['login_phone_proof'] == null
-      ? null
-      : LoginPhoneProof.fromJson(json['login_phone_proof'] as String?),
-  hasPin: json['has_pin'] as bool,
-  staffCode: json['staff_code'] as String?,
-  telegramLinked: json['telegram_linked'] as bool,
-  invitePending: json['invite_pending'] as bool,
-  canEdit: json['can_edit'] as bool,
-  createdAt: json['created_at'] as String?,
+  period: Period7.fromJson(json['period'] as Map<String, dynamic>),
+  collecting: json['collecting'] as bool,
+  dataSince: json['data_since'] as String?,
+  minGroup: (json['min_group'] as num).toInt(),
+  suppressedWeeks: (json['suppressed_weeks'] as num).toInt(),
+  steps: (json['steps'] as List<dynamic>)
+      .map((e) => Steps.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  weeks: (json['weeks'] as List<dynamic>)
+      .map((e) => Weeks.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data222ToJson(Data222 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'role': instance.role,
-  'role_label': instance.roleLabel,
-  'branch': instance.branch,
-  'courier_type': instance.courierType,
-  'phone': instance.phone,
-  'login_phone_enabled': instance.loginPhoneEnabled,
-  'login_phone_proof': instance.loginPhoneProof,
-  'has_pin': instance.hasPin,
-  'staff_code': instance.staffCode,
-  'telegram_linked': instance.telegramLinked,
-  'invite_pending': instance.invitePending,
-  'can_edit': instance.canEdit,
-  'created_at': instance.createdAt,
+  'period': instance.period,
+  'collecting': instance.collecting,
+  'data_since': instance.dataSince,
+  'min_group': instance.minGroup,
+  'suppressed_weeks': instance.suppressedWeeks,
+  'steps': instance.steps,
+  'weeks': instance.weeks,
 };

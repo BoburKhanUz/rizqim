@@ -23,8 +23,8 @@ Rows13 _$Rows13FromJson(Map<String, dynamic> json) => Rows13(
   paidAt: json['paid_at'] as String?,
   paidBy: json['paid_by'] == null
       ? null
-      : PaidBy5.fromJson(json['paid_by'] as Map<String, dynamic>),
-  fiscal: Fiscal16.fromJson(json['fiscal'] as Map<String, dynamic>),
+      : PaidBy3.fromJson(json['paid_by'] as Map<String, dynamic>),
+  fiscal: Fiscal12.fromJson(json['fiscal'] as Map<String, dynamic>),
   refundedAmount: json['refunded_amount'] as String,
   retainedAmount: json['retained_amount'] as String,
   settleReceiptUuid: json['settle_receipt_uuid'] as String?,

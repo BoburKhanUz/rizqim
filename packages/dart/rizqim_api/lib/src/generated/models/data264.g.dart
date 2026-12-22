@@ -7,11 +7,15 @@ part of 'data264.dart';
 // **************************************************************************
 
 Data264 _$Data264FromJson(Map<String, dynamic> json) => Data264(
-  schedule: Schedule.fromJson(json['schedule'] as Map<String, dynamic>),
-  entry: Entry.fromJson(json['entry'] as Map<String, dynamic>),
+  token: json['token'] as String,
+  permission: json['permission'] as String,
+  expiresAt: json['expires_at'] as String,
+  approvedBy: ApprovedBy.fromJson(json['approved_by'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data264ToJson(Data264 instance) => <String, dynamic>{
-  'schedule': instance.schedule,
-  'entry': instance.entry,
+  'token': instance.token,
+  'permission': instance.permission,
+  'expires_at': instance.expiresAt,
+  'approved_by': instance.approvedBy,
 };

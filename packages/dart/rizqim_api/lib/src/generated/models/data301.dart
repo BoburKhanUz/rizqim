@@ -4,35 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'channel6.dart';
-import 'branch18.dart';
-import 'category.dart';
-import 'products.dart';
-import 'availability.dart';
+import 'bookings.dart';
 
 part 'data301.g.dart';
 
 @JsonSerializable()
 class Data301 {
-  const Data301({
-    required this.channel,
-    required this.menuVersion,
-    required this.branch,
-    required this.categories,
-    required this.products,
-    required this.availability,
-  });
+  const Data301({required this.bookings});
 
   factory Data301.fromJson(Map<String, Object?> json) =>
       _$Data301FromJson(json);
 
-  final Channel6 channel;
-  @JsonKey(name: 'menu_version')
-  final String menuVersion;
-  final Branch18 branch;
-  final List<Category> categories;
-  final List<Products> products;
-  final Availability availability;
+  final List<Bookings> bookings;
 
   Map<String, Object?> toJson() => _$Data301ToJson(this);
 }

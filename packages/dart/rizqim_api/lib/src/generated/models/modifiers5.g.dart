@@ -7,30 +7,32 @@ part of 'modifiers5.dart';
 // **************************************************************************
 
 Modifiers5 _$Modifiers5FromJson(Map<String, dynamic> json) => Modifiers5(
-  id: (json['id'] as num).toInt(),
-  uuid: json['uuid'] as String,
+  modifierId: (json['modifier_id'] as num).toInt(),
   name: json['name'] as String,
-  nameI18n: (json['name_i18n'] as Map<String, dynamic>?)?.map(
-    (k, e) => MapEntry(k, e as String),
-  ),
+  groupId: (json['group_id'] as num).toInt(),
+  groupName: json['group_name'] as String,
   priceDelta: json['price_delta'] as String,
-  maxQuantity: (json['max_quantity'] as num).toInt(),
-  isDefault: json['is_default'] as bool,
-  productVariantId: (json['product_variant_id'] as num?)?.toInt(),
-  sortOrder: (json['sort_order'] as num).toInt(),
-  isActive: json['is_active'] as bool,
+  versionNo: (json['version_no'] as num?)?.toInt(),
+  statusNow: json['status_now'] as String,
+  statusIf: json['status_if'] as String,
+  unitCostNow: json['unit_cost_now'] as String?,
+  unitCostIf: json['unit_cost_if'] as String?,
+  delta: json['delta'] as String?,
+  affected: json['affected'] as bool,
 );
 
 Map<String, dynamic> _$Modifiers5ToJson(Modifiers5 instance) =>
     <String, dynamic>{
-      'id': instance.id,
-      'uuid': instance.uuid,
+      'modifier_id': instance.modifierId,
       'name': instance.name,
-      'name_i18n': instance.nameI18n,
+      'group_id': instance.groupId,
+      'group_name': instance.groupName,
       'price_delta': instance.priceDelta,
-      'max_quantity': instance.maxQuantity,
-      'is_default': instance.isDefault,
-      'product_variant_id': instance.productVariantId,
-      'sort_order': instance.sortOrder,
-      'is_active': instance.isActive,
+      'version_no': instance.versionNo,
+      'status_now': instance.statusNow,
+      'status_if': instance.statusIf,
+      'unit_cost_now': instance.unitCostNow,
+      'unit_cost_if': instance.unitCostIf,
+      'delta': instance.delta,
+      'affected': instance.affected,
     };

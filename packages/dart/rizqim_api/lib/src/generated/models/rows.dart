@@ -9,64 +9,64 @@ part 'rows.g.dart';
 @JsonSerializable()
 class Rows {
   const Rows({
-    required this.uuid,
-    required this.eventDate,
-    required this.slot,
-    required this.eventType,
-    required this.title,
-    required this.branchId,
-    required this.customerName,
-    required this.customerPhone,
+    required this.productId,
+    required this.productName,
+    required this.categoryId,
+    required this.categoryName,
+    required this.variantId,
+    required this.variantName,
+    required this.unit,
+    required this.price,
     required this.status,
-    required this.statusLabel,
-    required this.guestsGuaranteed,
-    required this.guestsMinimum,
-    required this.guestsActual,
-    required this.guests,
-    required this.total,
-    required this.paid,
-    required this.received,
-    required this.refunded,
-    required this.retained,
-    required this.outstanding,
-    required this.overdue,
-    required this.transferPending,
+    required this.unitCost,
+    required this.foodCostPercent,
+    required this.margin,
+    required this.marginPercent,
+    required this.lossMaking,
+    required this.missing,
+    required this.inherited,
+    required this.recipeTarget,
+    required this.recipeTargetId,
+    required this.versionNo,
+    required this.sharedRecipeWarning,
   });
 
   factory Rows.fromJson(Map<String, Object?> json) => _$RowsFromJson(json);
 
-  final String uuid;
-  @JsonKey(name: 'event_date')
-  final String eventDate;
-  final String slot;
-  @JsonKey(name: 'event_type')
-  final String eventType;
-  final String? title;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'customer_name')
-  final String customerName;
-  @JsonKey(name: 'customer_phone')
-  final String? customerPhone;
+  @JsonKey(name: 'product_id')
+  final int productId;
+  @JsonKey(name: 'product_name')
+  final String productName;
+  @JsonKey(name: 'category_id')
+  final int? categoryId;
+  @JsonKey(name: 'category_name')
+  final String? categoryName;
+  @JsonKey(name: 'variant_id')
+  final int variantId;
+  @JsonKey(name: 'variant_name')
+  final String? variantName;
+  final String unit;
+  final String price;
   final String status;
-  @JsonKey(name: 'status_label')
-  final String statusLabel;
-  @JsonKey(name: 'guests_guaranteed')
-  final int guestsGuaranteed;
-  @JsonKey(name: 'guests_minimum')
-  final int guestsMinimum;
-  @JsonKey(name: 'guests_actual')
-  final int? guestsActual;
-  final int guests;
-  final String total;
-  final String paid;
-  final String received;
-  final String refunded;
-  final String retained;
-  final String outstanding;
-  final String overdue;
-  @JsonKey(name: 'transfer_pending')
-  final String transferPending;
+  @JsonKey(name: 'unit_cost')
+  final String? unitCost;
+  @JsonKey(name: 'food_cost_percent')
+  final String? foodCostPercent;
+  final String? margin;
+  @JsonKey(name: 'margin_percent')
+  final String? marginPercent;
+  @JsonKey(name: 'loss_making')
+  final bool lossMaking;
+  final List<int> missing;
+  final bool inherited;
+  @JsonKey(name: 'recipe_target')
+  final String? recipeTarget;
+  @JsonKey(name: 'recipe_target_id')
+  final int? recipeTargetId;
+  @JsonKey(name: 'version_no')
+  final int? versionNo;
+  @JsonKey(name: 'shared_recipe_warning')
+  final bool sharedRecipeWarning;
 
   Map<String, Object?> toJson() => _$RowsToJson(this);
 }

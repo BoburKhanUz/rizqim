@@ -7,12 +7,18 @@ part of 'modifiers9.dart';
 // **************************************************************************
 
 Modifiers9 _$Modifiers9FromJson(Map<String, dynamic> json) => Modifiers9(
-  modifierId: (json['modifier_id'] as num).toInt(),
-  quantity: (json['quantity'] as num?)?.toInt(),
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  groupName: json['group_name'] as String?,
+  quantity: (json['quantity'] as num).toInt(),
+  priceDelta: json['price_delta'] as String,
 );
 
 Map<String, dynamic> _$Modifiers9ToJson(Modifiers9 instance) =>
     <String, dynamic>{
-      'modifier_id': instance.modifierId,
+      'id': instance.id,
+      'name': instance.name,
+      'group_name': instance.groupName,
       'quantity': instance.quantity,
+      'price_delta': instance.priceDelta,
     };

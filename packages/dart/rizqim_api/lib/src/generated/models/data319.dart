@@ -4,24 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'channel6.dart';
+import 'branch18.dart';
+import 'category.dart';
+import 'products.dart';
+import 'availability.dart';
+
 part 'data319.g.dart';
 
 @JsonSerializable()
 class Data319 {
   const Data319({
     required this.channel,
-    required this.lastRemindedAt,
-    required this.nextAllowedAt,
+    required this.menuVersion,
+    required this.branch,
+    required this.categories,
+    required this.products,
+    required this.availability,
   });
 
   factory Data319.fromJson(Map<String, Object?> json) =>
       _$Data319FromJson(json);
 
-  final String channel;
-  @JsonKey(name: 'last_reminded_at')
-  final String lastRemindedAt;
-  @JsonKey(name: 'next_allowed_at')
-  final String nextAllowedAt;
+  final Channel6 channel;
+  @JsonKey(name: 'menu_version')
+  final String menuVersion;
+  final Branch18 branch;
+  final List<Category> categories;
+  final List<Products> products;
+  final Availability availability;
 
   Map<String, Object?> toJson() => _$Data319ToJson(this);
 }

@@ -4,29 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'device24.dart';
-import 'errors2.dart';
+import 'qr4.dart';
 
 part 'data380.g.dart';
 
 @JsonSerializable()
 class Data380 {
-  const Data380({
-    required this.serverTime,
-    required this.device,
-    required this.errors,
-    required this.errorsCount,
-  });
+  const Data380({required this.qr});
 
   factory Data380.fromJson(Map<String, Object?> json) =>
       _$Data380FromJson(json);
 
-  @JsonKey(name: 'server_time')
-  final String serverTime;
-  final Device24 device;
-  final List<Errors2> errors;
-  @JsonKey(name: 'errors_count')
-  final int errorsCount;
+  final Qr4 qr;
 
   Map<String, Object?> toJson() => _$Data380ToJson(this);
 }

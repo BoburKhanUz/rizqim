@@ -7,43 +7,31 @@ part of 'data178.dart';
 // **************************************************************************
 
 Data178 _$Data178FromJson(Map<String, dynamic> json) => Data178(
-  uuid: json['uuid'] as String,
-  branchId: (json['branch_id'] as num).toInt(),
-  businessDate: json['business_date'] as String,
-  shiftUuid: json['shift_uuid'] as String?,
-  rule: json['rule'] as String,
-  roles: (json['roles'] as List<dynamic>).map((e) => e as String).toList(),
-  roleWeights: Map<String, String>.from(json['role_weights'] as Map),
-  poolAmount: json['pool_amount'] as String,
-  tipsCount: (json['tips_count'] as num).toInt(),
-  distributed: json['distributed'] as String,
-  status: json['status'] as String,
-  computedAt: json['computed_at'] as String?,
-  closedAt: json['closed_at'] as String?,
-  closedBy: json['closed_by'] == null
-      ? null
-      : ClosedBy2.fromJson(json['closed_by'] as Map<String, dynamic>),
-  manualParticipants: json['manual_participants'] as bool,
-  lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines8.fromJson(e as Map<String, dynamic>))
+  slots: Slots5.fromJson(json['slots'] as Map<String, dynamic>),
+  holdHours: (json['hold_hours'] as num).toInt(),
+  guestWarningThresholds: (json['guest_warning_thresholds'] as List<dynamic>)
+      .map((e) => (e as num).toInt())
       .toList(),
+  windowStart: json['window_start'] as String,
+  windowEnd: json['window_end'] as String,
+  advanceMxik: json['advance_mxik'] as String?,
+  advancePackageCode: json['advance_package_code'] as String?,
+  cancellationMxik: json['cancellation_mxik'] as String?,
+  cancellationPackageCode: json['cancellation_package_code'] as String?,
+  quoteCurrency: json['quote_currency'] as String?,
+  version: (json['version'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data178ToJson(Data178 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'branch_id': instance.branchId,
-  'business_date': instance.businessDate,
-  'shift_uuid': instance.shiftUuid,
-  'rule': instance.rule,
-  'roles': instance.roles,
-  'role_weights': instance.roleWeights,
-  'pool_amount': instance.poolAmount,
-  'tips_count': instance.tipsCount,
-  'distributed': instance.distributed,
-  'status': instance.status,
-  'computed_at': instance.computedAt,
-  'closed_at': instance.closedAt,
-  'closed_by': instance.closedBy,
-  'manual_participants': instance.manualParticipants,
-  'lines': instance.lines,
+  'slots': instance.slots,
+  'hold_hours': instance.holdHours,
+  'guest_warning_thresholds': instance.guestWarningThresholds,
+  'window_start': instance.windowStart,
+  'window_end': instance.windowEnd,
+  'advance_mxik': instance.advanceMxik,
+  'advance_package_code': instance.advancePackageCode,
+  'cancellation_mxik': instance.cancellationMxik,
+  'cancellation_package_code': instance.cancellationPackageCode,
+  'quote_currency': instance.quoteCurrency,
+  'version': instance.version,
 };

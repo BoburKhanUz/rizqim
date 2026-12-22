@@ -4,20 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'calendar.dart';
-import 'tariffs.dart';
-
 part 'data212.g.dart';
 
 @JsonSerializable()
 class Data212 {
-  const Data212({required this.calendar, required this.tariffs});
+  const Data212({required this.productId, required this.modifierGroups});
 
   factory Data212.fromJson(Map<String, Object?> json) =>
       _$Data212FromJson(json);
 
-  final Calendar calendar;
-  final List<Tariffs> tariffs;
+  @JsonKey(name: 'product_id')
+  final int productId;
+  @JsonKey(name: 'modifier_groups')
+  final String modifierGroups;
 
   Map<String, Object?> toJson() => _$Data212ToJson(this);
 }

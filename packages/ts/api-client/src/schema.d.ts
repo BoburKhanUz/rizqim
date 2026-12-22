@@ -6852,6 +6852,342 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/owner/costing/ingredients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Masalliqlar
+         * @description `ingredients[]`: `id`, `uuid`, `name`, `base_unit` (kg | l | piece; null: an old stop-list ingredient whose unit
+         *     is not chosen yet), `kind` (raw | prepared), `supplier_note`, `archived`, `price` (so'm per base unit, 4
+         *     decimals: a raw ingredient's journal price, a prepared one's recipe cost; null: none), `price_since`,
+         *     `price_missing`, `has_recipe` (a prepared ingredient with a recipe), `used_in` (recipes in force that name it),
+         *     `locked` (its base unit and kind cannot change any more).
+         */
+        get: operations["costingIngredient.index"];
+        put?: never;
+        /**
+         * Add an ingredient
+         * @description `name` is unique in the store (case-insensitive); an archived ingredient of that name comes back instead.
+         *     `kind` prepared: a semi-finished product whose price is its own recipe's cost
+         *     (PUT /owner/costing/recipes/ingredient/{id}).
+         */
+        post: operations["costingIngredient.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/costing/ingredients/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Today's market prices ("Bugungi bozor narxlari")
+         * @description Up to 200 prices in one save, all or nothing; unchanged prices are skipped. `changed` and `unchanged`:
+         *     ingredient ids. 422 `prices.N.ingredient_id` (not the store's, or twice) / `prices.N.price`.
+         */
+        post: operations["costingIngredient.setPrices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/costing/ingredients/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete or archive an ingredient
+         * @description An ingredient that a price or a recipe names is archived (`archived` true: kept for the history, gone from the
+         *     lists and from the stop-list); an unused one is deleted (`deleted` true).
+         */
+        delete: operations["costingIngredient.destroy"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit an ingredient
+         * @description `base_unit` and `kind` cannot change once a price, a recipe line or a recipe of its own names the ingredient
+         *     (`locked`): 422 on that field.
+         */
+        patch: operations["costingIngredient.update"];
+        trace?: never;
+    };
+    "/v1/owner/costing/ingredients/{id}/price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set an ingredient's price
+         * @description In force from now (no backdating); the old prices stay in the journal and what was sold keeps its cost. The
+         *     same price as now writes nothing (`changed` false). 422 `price`: not a decimal >= 0 with up to 4 decimals, a
+         *     prepared or archived ingredient, or one whose base unit is not chosen.
+         */
+        put: operations["costingIngredient.setPrice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/costing/ingredients/{id}/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An ingredient's price journal
+         * @description Newest first. `prices[]`: `id`, `price` (4 decimals), `effective_from`, `source` (manual), `note`, `author`
+         *     (who set it). A prepared ingredient has none (its recipe prices it).
+         */
+        get: operations["costingIngredient.prices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/costing/ingredients/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring an archived ingredient back */
+        post: operations["costingIngredient.restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/costing/menu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The menu's margin table ("Taomlar foydasi")
+         * @description - `rows[]`, one per variant on sale: `product_id`, `product_name`, `category_id`, `category_name`,
+         *       `variant_id`, `variant_name`, `unit`, `price`, `status` (ok | no_recipe | price_missing), `unit_cost`,
+         *       `food_cost_percent` (cost / price x 100), `margin` (price - cost), `margin_percent`, `loss_making`
+         *       (margin < 0), `missing` (ingredient ids without a price), `inherited` (costed by the dish's recipe x
+         *       batch_consumption), `recipe_target` (variant | product | null) with `recipe_target_id` (where the recipe is
+         *       written), `version_no`, `shared_recipe_warning`. The figures are null unless `status` is ok.
+         *     - `modifiers[]` (those with a recipe): `modifier_id`, `name`, `group_id`, `group_name`, `price_delta`, `status`,
+         *       `unit_cost` (may be negative), `margin`, `missing`, `version_no`.
+         *     - `summary` (the whole store, whatever the filters): `dishes`, `with_recipe`, `no_recipe`, `price_missing`,
+         *       `loss_making`, `avg_food_cost_percent`.
+         *     - `missing_ingredients[]`: {id, name}.
+         *
+         *     Combos and daily sets are not listed (they cost what their parts cost). Remembered for a minute; a price or a
+         *     recipe write shows at once.
+         */
+        get: operations["costingMenu.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/costing/menu/what-if": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What if an ingredient's price changes ("Nima bo'lsa")
+         *          *
+         *          * "Go'sht 95 000 emas, 110 000 bo'lsa": up to 20 raw ingredients with another price. Nothing is stored.
+         *     - `prices[]`: `ingredient_id`, `name`, `base_unit`, `price_now`, `price_if`.
+         *     - `rows[]`: as the margin table's, with `status_now` / `status_if`, `unit_cost_now` / `unit_cost_if`,
+         *       `food_cost_percent_now` / `_if`, `margin_now` / `margin_if`, `margin_percent_now` / `_if`, `delta`
+         *       (unit_cost_if - unit_cost_now; null unless both are known) and `affected`.
+         *     - `modifiers[]`: with `status_now` / `status_if`, `unit_cost_now` / `unit_cost_if`, `delta`, `affected`.
+         *     - `summary`: `now` and `if` (each as the margin table's summary), `affected` (rows that change)
+         * @description 422 `prices.N.ingredient_id` (not the store's, twice, prepared, without a base unit), `prices.N.price`.
+         */
+        post: operations["costingMenu.whatIf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/costing/recipes/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a recipe to other dishes ("O'xshashidan nusxa")
+         * @description The recipe in force of `from` (lines and yield) becomes a new version on each of `to` (up to 50). A target that
+         *     already has a recipe is skipped unless `replace`. `copied[]`: {target, id, version_no}; `skipped[]`: {target,
+         *     id, reason (same | has_recipe | invalid), message}. An unknown or foreign `to` target: 422 `to.N.id`, nothing copied. 404 `target_not_found` / `recipe_not_found`
+         *     about `from`.
+         */
+        post: operations["recipe.copy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/costing/recipes/import-osh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Osh norms as a recipe: save
+         * @description Creates the ingredients the store does not have yet and saves the dish's recipe from the calculator's norms
+         *     (source osh_calculator), in one transaction. The calculator itself is not changed. Answers as GET of the dish's
+         *     recipe, plus `saved`. 422 `yield_quantity` (none given and none derivable), `lines` (no norms, or a unit
+         *     conflict); 409 `version_conflict`.
+         */
+        post: operations["recipe.oshImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/costing/recipes/import-osh/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Osh norms as a recipe: the proposal ("Osh me'yorlaridan")
+         * @description Reads the banquet osh calculator's norms (per 1 kg of rice) and proposes a recipe of the dish; writes nothing.
+         *     `product_id`, `product_name`, `in_calculator`, `persons_per_kg`, `yield_quantity` (null with `yield_missing`
+         *     true: the owner types it), `yield_unit`, `portion_grams`, `current_version` (send it back as
+         *     `expected_version`), `lines[]`: `name`, `ingredient_id` (null: will be created), `exists`, `quantity`, `unit`,
+         *     `base_unit`, `unit_conflict` (the store has this ingredient in another unit family: fix it first).
+         */
+        post: operations["recipe.oshPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/costing/recipes/{target}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A recipe
+         * @description - `target`, `target_id`, `name`, `yield_unit` (the unit the yield is counted in: set by the server).
+         *     - `recipe` (null: none now): `id`, `uuid`, `version_no`, `valid_from`, `valid_to`, `yield_quantity`,
+         *       `yield_unit`, `source` (manual | copy | osh_calculator), `note`, `unit_cost` (one unit of the yield at today's
+         *       prices, 4 decimals), `status` (ok | price_missing), `missing` (ingredient ids without a price), `lines[]`:
+         *       `ingredient_id`, `name`, `base_unit`, `kind`, `archived`, `quantity`, `unit` (g | kg | ml | l | piece),
+         *       `loss_percent`, `gross_quantity` (quantity / (1 - loss / 100)), `unit_price` (so'm per base unit), `cost`
+         *       (2 decimals), `price_missing`.
+         *     - `inherited` (a variant without a recipe of its own whose dish has one, else null): `product_id`,
+         *       `version_no`, `batch_consumption`, `unit_cost`, `status`, `missing`.
+         *     - `versions[]` (newest first): `version_no`, `valid_from`, `valid_to`, `source`, `note`, `author`,
+         *       `unit_cost_then`, `status_then` (at the prices in force when the version started).
+         */
+        get: operations["recipe.show"];
+        /**
+         * Save a recipe (a new version)
+         * @description A save identical to the version in force writes nothing (`saved` false). Answers as GET, plus `saved`.
+         *     422: `lines.N.ingredient_id` (not the store's, twice, archived, no base unit, a prepared one inside a prepared
+         *     ingredient's recipe), `lines.N.unit` (not of the ingredient's family: g/kg for kg, ml/l for l, piece),
+         *     `lines.N.quantity` (0, more than 3 decimals, negative outside a modifier's recipe), `lines.N.loss_percent`
+         *     (0..95), `yield_quantity` (> 0), `target` (an ingredient that is not prepared). 409 `version_conflict`.
+         */
+        put: operations["recipe.save"];
+        post?: never;
+        /**
+         * Remove a recipe
+         * @description Closes the version in force without a successor: the target has no recipe from now on (its versions stay, and
+         *     what was sold keeps its cost). Answers as GET. 404 `recipe_not_found`, 409 `version_conflict`.
+         */
+        delete: operations["recipe.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/costing/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a recipe can be written for (the editor's picker)
+         * @description The store's dishes with their variants (`type` product), its variants (variant), modifiers (modifier) or
+         *     prepared ingredients (ingredient), by name, each with whether it has a recipe now. Only what the picker shows:
+         *     `target`, `id`, `name`, `category_id`, `category_name`, `group_name` (a modifier's group), `price` (a variant's
+         *     selling price, a modifier's price delta; null otherwise), `unit`, `is_active`, `has_recipe`, `variants[]` (of a
+         *     dish: `id`, `name`, `price`, `unit`, `is_active`, `has_recipe`). Deleted items are not listed. A caller with
+         *     costs.view alone reads it (no menu permission needed).
+         */
+        get: operations["recipe.targets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/owner/daily-menu": {
         parameters: {
             query?: never;
@@ -9400,7 +9736,9 @@ export interface paths {
          * @description One .xlsx for the period (`from`, `to`: business days, at most 93): "Kunlar" (the day report per branch and
          *     day), "Sotuv" (dishes with MXIK, with the totals block that ends in the bills' total), "Chiqimlar" (cash taken
          *     out of the drawers), "Qozon hosili" and "Hisobdan chiqarish" (branches with batches) and "Ma'lumot" (store,
-         *     period, limits). Recorded in the audit log. Rate limited (`report-csv`).
+         *     period, limits). Recorded in the audit log. Rate limited (`report-csv`). A requester with `costs.view` (or
+         *     `costs.manage`) also gets "Tannarx", "Foyda" and "Food cost %" on "Sotuv" (the recorded cost of the sold
+         *     lines, see GET /owner/reports/profit); for everyone else the workbook has no cost figure.
          */
         get: operations["report.accountingExport"];
         put?: never;
@@ -9602,6 +9940,11 @@ export interface paths {
          *     it is about the business day twelve hours earlier (23:30: today, 06:00: yesterday). `per_branch`: one message
          *     per branch instead of one for the store. Works with a locked subscription too. Audited
          *     (`reports.daily_settings.updated`).
+         *
+         *     `include_profit` (A1, off by default): after the report, a profit message of the day (recorded profit, food
+         *     cost %, recipe coverage %; with a low coverage it says so and gives no profit figure). It goes ONLY to the
+         *     owners' private chats, never to the store's group, whatever `recipients` is. Absent or null: kept as it is.
+         *     Switching it on needs `costs.view` or `costs.manage` (403 `costs_permission_required`).
          */
         put: operations["dailyReportSettings.update"];
         post?: never;
@@ -9824,6 +10167,42 @@ export interface paths {
          *     "O'chirilgan taom".
          */
         get: operations["funnelReport.menuConversion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/reports/profit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Profit of a period (tannarx kartasi)
+         * @description What was sold in the business days `from`..`to` (at most 93), what it cost and what is left. The sales are the
+         *     accountant workbook's (the lines on the paid bills of the period's shifts) plus the delivered online orders
+         *     that did not pass the till. Needs `costs.view` (or `costs.manage`); never from a staff PIN session.
+         *
+         *     `basis=recorded` (default): what each line cost when it was sold. Only lines with a recorded cost count:
+         *     `profit` = `costed_revenue` - `cost`, `food_cost_percent` = `cost` / `costed_revenue`, and `coverage_percent`
+         *     = `costed_revenue` / `revenue`. The revenue of the other lines is `uncosted_revenue` (in `totals.uncosted`:
+         *     `no_recipe` sold before the dish had a recipe, `price_missing` an ingredient without a price, `pending` not
+         *     costed yet) and is never part of the profit. Always show the coverage beside the profit.
+         *     `basis=current`: an estimate (`estimate` true) — the quantities sold x today's recipe and prices; modifiers
+         *     are not counted, combos and daily sets are not covered.
+         *
+         *     `group_by`: `dish` (default; a row per dish and variant as sold, with `quantity`), `category`, `day` (business
+         *     day, `date`). A row's profit is before the bills' discount; `totals.discount` is subtracted once in
+         *     `totals.profit_after_discount`. Channel commission is not subtracted (`limits`). Money is a string with two
+         *     decimals, percents have one decimal and are null when their base is zero. `branch_id` narrows to a branch (a
+         *     branch-bound manager always gets theirs).
+         */
+        get: operations["report.profit"];
         put?: never;
         post?: never;
         delete?: never;
@@ -15215,8 +15594,38 @@ export interface components {
             created_at: string | null;
             /** Format: date-time */
             updated_at: string | null;
+            base_unit: components["schemas"]["MenuUnit"] | null;
+            kind: components["schemas"]["IngredientKind"];
+            supplier_note: string | null;
+            /** Format: date-time */
+            archived_at: string | null;
             store?: components["schemas"]["Store"];
             products?: components["schemas"]["Product"][];
+            prices?: components["schemas"]["IngredientPrice"][];
+            recipe_lines?: components["schemas"]["RecipeLine"][];
+            recipes?: components["schemas"]["Recipe"][];
+        };
+        /**
+         * IngredientKind
+         * @description A1 (tannarx kartasi): what an ingredient is (ingredients.kind). - RAW: bought; its price per base unit is the latest row of the price journal (ingredient_prices). - PREPARED: a semi-finished product made in the kitchen (sous, xamir); it has no price rows, its price per base unit   is the cost of its own recipe divided by the recipe's yield. Its recipe may name RAW ingredients only: exactly one   nesting level, so a cycle cannot be written.
+         * @enum {string}
+         */
+        IngredientKind: "raw" | "prepared";
+        /** IngredientPrice */
+        IngredientPrice: {
+            id: number;
+            store_id: number;
+            ingredient_id: number;
+            price: string;
+            /** Format: date-time */
+            effective_from: string;
+            source: string;
+            note: string | null;
+            created_by: number | null;
+            /** Format: date-time */
+            created_at: string | null;
+            ingredient?: components["schemas"]["Ingredient"];
+            author?: components["schemas"]["User"] | null;
         };
         /**
          * IntegrationConnectionStatus
@@ -15829,7 +16238,7 @@ export interface components {
          * @description What a store staff member may do. Each role gets a default set (App\Services\Auth\RolePermissions) that an owner can adjust per store (role_permission_overrides); App\Services\Auth\PermissionService resolves the effective set, and the Gate answers `$user->can('orders.cancel', $order)` with it (branch scoping included).
          * @enum {string}
          */
-        Permission: "orders.view" | "orders.manage" | "orders.cancel" | "orders.discount" | "orders.void_item" | "orders.assign_courier" | "orders.refund" | "kitchen.manage" | "deliveries.manage" | "tables.manage" | "menu.view" | "menu.manage" | "stoplist.manage" | "batches.manage" | "staff.view" | "staff.manage" | "staff.pin" | "devices.view" | "devices.manage" | "reports.view" | "finance.view" | "finance.manage" | "settings.manage" | "zones.manage" | "audit.view" | "permissions.manage" | "pos.open_shift" | "pos.close_shift" | "pos.cash_in_out" | "pos.take_payment" | "pos.reprint_bill" | "branches.manage" | "bookings.manage" | "customer_accounts.manage" | "pos.refund" | "orders.transfer" | "hostess.manage" | "staff_pay.view" | "staff_pay.manage" | "tips.manage" | "vouchers.manage" | "banquets.manage";
+        Permission: "orders.view" | "orders.manage" | "orders.cancel" | "orders.discount" | "orders.void_item" | "orders.assign_courier" | "orders.refund" | "kitchen.manage" | "deliveries.manage" | "tables.manage" | "menu.view" | "menu.manage" | "stoplist.manage" | "batches.manage" | "staff.view" | "staff.manage" | "staff.pin" | "devices.view" | "devices.manage" | "reports.view" | "finance.view" | "finance.manage" | "settings.manage" | "zones.manage" | "audit.view" | "permissions.manage" | "pos.open_shift" | "pos.close_shift" | "pos.cash_in_out" | "pos.take_payment" | "pos.reprint_bill" | "branches.manage" | "bookings.manage" | "customer_accounts.manage" | "pos.refund" | "orders.transfer" | "hostess.manage" | "staff_pay.view" | "staff_pay.manage" | "tips.manage" | "vouchers.manage" | "banquets.manage" | "costs.view" | "costs.manage";
         /**
          * PickupStatus
          * @description P6-13 (A2): where a counter order with a queue number is for the customer waiting for it (orders.pickup_status, PickupQueue): `preparing` (the kitchen has it, the number shows under "Tayyorlanmoqda"), `ready` (called: the number shows under "Tayyor" and is announced), `handed` (the customer took it). Null: the order is not in the pickup queue (a table order, a delivery, a POS counter order before its lines went to the kitchen, an online pickup order of a branch without `queue_calling`). A POS counter order is tracked in every format (its kitchen lines outlive a payment taken first); only where `queue_calling` is on is it shown on the board and announced.
@@ -16017,6 +16426,63 @@ export interface components {
          * @enum {string}
          */
         QrProvider: "click" | "payme" | "uzqr";
+        /** Recipe */
+        Recipe: {
+            id: number;
+            uuid: string;
+            store_id: number;
+            product_id: number | null;
+            product_variant_id: number | null;
+            modifier_id: number | null;
+            ingredient_id: number | null;
+            version_no: number;
+            /** Format: date-time */
+            valid_from: string;
+            /** Format: date-time */
+            valid_to: string | null;
+            yield_quantity: string;
+            yield_unit: components["schemas"]["MenuUnit"];
+            source: components["schemas"]["RecipeSource"];
+            note: string | null;
+            created_by: number | null;
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+            lines?: components["schemas"]["RecipeLine"][];
+            author?: components["schemas"]["User"] | null;
+        };
+        /** RecipeLine */
+        RecipeLine: {
+            id: number;
+            store_id: number;
+            recipe_id: number;
+            ingredient_id: number;
+            quantity: string;
+            unit: components["schemas"]["RecipeUnit"];
+            loss_percent: string;
+            sort_order: number;
+            recipe?: components["schemas"]["Recipe"];
+            ingredient?: components["schemas"]["Ingredient"] | null;
+        };
+        /**
+         * RecipeSource
+         * @description A1: how a recipe version came to be (recipes.source).
+         * @enum {string}
+         */
+        RecipeSource: "manual" | "copy" | "osh_calculator";
+        /**
+         * RecipeTarget
+         * @description A1: what a recipe is written for (exactly one of the four target columns of `recipes` is set). - PRODUCT: the dish as a whole; serves every variant that has no recipe of its own, multiplied by the variant's   batch_consumption ("0.7 porsiya"). Also the qozon recipe (yield = what one qozon gives). - VARIANT: one variant (small / large) with its own recipe. - MODIFIER: one take of a modifier; the only target whose lines may be negative ("piyozsiz" takes 20 g away). - INGREDIENT: a prepared (semi-finished) ingredient; raw ingredients only.
+         * @enum {string}
+         */
+        RecipeTarget: "product" | "variant" | "modifier" | "ingredient";
+        /**
+         * RecipeUnit
+         * @description A1: the unit a recipe line is typed in (recipe_lines.unit). The cook writes "150 g", the ingredient is bought and priced per its base unit (MenuUnit: kg, l, piece). A line converts only inside its family: g and kg to kg, ml and l to l, piece to piece. No density (g to ml) and no packs.
+         * @enum {string}
+         */
+        RecipeUnit: "g" | "kg" | "ml" | "l" | "piece";
         /** RefreshToken */
         RefreshToken: {
             id: number;
@@ -36591,6 +37057,1048 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "costingIngredient.index": {
+        parameters: {
+            query?: {
+                /** @description 1: the archived ingredients instead of the active ones. */
+                archived?: boolean;
+                /** @description raw | prepared. */
+                kind?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            ingredients: {
+                                id: number;
+                                uuid: string;
+                                name: string;
+                                base_unit: string | null;
+                                kind: string;
+                                supplier_note: string | null;
+                                archived: boolean;
+                                price: string | null;
+                                price_since: string | null;
+                                price_missing: boolean;
+                                has_recipe: boolean;
+                                used_in: number;
+                                locked: boolean;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "costingIngredient.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    base_unit: components["schemas"]["MenuUnit"];
+                    kind?: components["schemas"]["IngredientKind"] | null;
+                    supplier_note?: string | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            uuid: string;
+                            name: string;
+                            base_unit: string | null;
+                            kind: string;
+                            supplier_note: string | null;
+                            archived: boolean;
+                            price: string | null;
+                            price_since: string | null;
+                            price_missing: boolean;
+                            has_recipe: boolean;
+                            used_in: number;
+                            locked: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "costingIngredient.setPrices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    prices: {
+                        ingredient_id: number;
+                        /** @description So'm per base unit, a decimal string */
+                        price: string;
+                        note?: string | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            changed: number[];
+                            unchanged: number[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "costingIngredient.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            deleted: boolean;
+                            archived: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "costingIngredient.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    base_unit?: components["schemas"]["MenuUnit"];
+                    kind?: components["schemas"]["IngredientKind"];
+                    supplier_note?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            uuid: string;
+                            name: string;
+                            base_unit: string | null;
+                            kind: string;
+                            supplier_note: string | null;
+                            archived: boolean;
+                            price: string | null;
+                            price_since: string | null;
+                            price_missing: boolean;
+                            has_recipe: boolean;
+                            used_in: number;
+                            locked: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "costingIngredient.setPrice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description So'm per base unit, a decimal string: "95000" or "14000.5" */
+                    price: string;
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            changed: boolean;
+                            ingredient: {
+                                id: number;
+                                uuid: string;
+                                name: string;
+                                base_unit: string | null;
+                                kind: string;
+                                supplier_note: string | null;
+                                archived: boolean;
+                                price: string | null;
+                                price_since: string | null;
+                                price_missing: boolean;
+                                has_recipe: boolean;
+                                used_in: number;
+                                locked: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "costingIngredient.prices": {
+        parameters: {
+            query?: {
+                /** @description How many rows (1..500, default 50). */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            ingredient: {
+                                id: number;
+                                name: string;
+                                base_unit: string | null;
+                                kind: string;
+                            };
+                            prices: {
+                                id: number;
+                                price: string;
+                                effective_from: string;
+                                source: string;
+                                note: string | null;
+                                author: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "costingIngredient.restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            uuid: string;
+                            name: string;
+                            base_unit: string | null;
+                            kind: string;
+                            supplier_note: string | null;
+                            archived: boolean;
+                            price: string | null;
+                            price_since: string | null;
+                            price_missing: boolean;
+                            has_recipe: boolean;
+                            used_in: number;
+                            locked: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "costingMenu.index": {
+        parameters: {
+            query?: {
+                /** @description Only the dishes of this category. */
+                category_id?: number;
+                /** @description ok | no_recipe | price_missing | loss (margin below 0). */
+                status?: string;
+                /** @description name (default: the menu order) | price | unit_cost | food_cost_percent | margin | margin_percent. */
+                sort?: string;
+                /** @description asc | desc (default: desc for a figure). Rows without the figure come last. */
+                direction?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            rows: {
+                                product_id: number;
+                                product_name: string;
+                                category_id: number | null;
+                                category_name: string | null;
+                                variant_id: number;
+                                variant_name: string | null;
+                                unit: string;
+                                price: string;
+                                status: string;
+                                unit_cost: string | null;
+                                food_cost_percent: string | null;
+                                margin: string | null;
+                                margin_percent: string | null;
+                                loss_making: boolean;
+                                missing: number[];
+                                inherited: boolean;
+                                recipe_target: string | null;
+                                recipe_target_id: number | null;
+                                version_no: number | null;
+                                shared_recipe_warning: boolean;
+                            }[];
+                            modifiers: {
+                                modifier_id: number;
+                                name: string;
+                                group_id: number;
+                                group_name: string;
+                                price_delta: string;
+                                status: string;
+                                unit_cost: string | null;
+                                margin: string | null;
+                                missing: number[];
+                                version_no: number | null;
+                            }[];
+                            summary: {
+                                dishes: number;
+                                with_recipe: number;
+                                no_recipe: number;
+                                price_missing: number;
+                                loss_making: number;
+                                avg_food_cost_percent: string | null;
+                            };
+                            missing_ingredients: {
+                                id: number;
+                                name: string;
+                            }[];
+                            generated_at: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "costingMenu.whatIf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    prices: {
+                        ingredient_id: number;
+                        /** @description So'm per base unit, a decimal string */
+                        price: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            prices: {
+                                ingredient_id: number;
+                                name: string;
+                                base_unit: string;
+                                price_now: string | null;
+                                price_if: string;
+                            }[];
+                            rows: {
+                                product_id: number;
+                                product_name: string;
+                                category_id: number | null;
+                                category_name: string | null;
+                                variant_id: number;
+                                variant_name: string | null;
+                                unit: string;
+                                price: string;
+                                inherited: boolean;
+                                recipe_target: string | null;
+                                recipe_target_id: number | null;
+                                version_no: number | null;
+                                status_now: string;
+                                status_if: string;
+                                unit_cost_now: string | null;
+                                unit_cost_if: string | null;
+                                food_cost_percent_now: string | null;
+                                food_cost_percent_if: string | null;
+                                margin_now: string | null;
+                                margin_if: string | null;
+                                margin_percent_now: string | null;
+                                margin_percent_if: string | null;
+                                delta: string | null;
+                                affected: boolean;
+                            }[];
+                            modifiers: {
+                                modifier_id: number;
+                                name: string;
+                                group_id: number;
+                                group_name: string;
+                                price_delta: string;
+                                version_no: number | null;
+                                status_now: string;
+                                status_if: string;
+                                unit_cost_now: string | null;
+                                unit_cost_if: string | null;
+                                delta: string | null;
+                                affected: boolean;
+                            }[];
+                            summary: {
+                                now: {
+                                    dishes: number;
+                                    with_recipe: number;
+                                    no_recipe: number;
+                                    price_missing: number;
+                                    loss_making: number;
+                                    avg_food_cost_percent: string | null;
+                                };
+                                if: {
+                                    dishes: number;
+                                    with_recipe: number;
+                                    no_recipe: number;
+                                    price_missing: number;
+                                    loss_making: number;
+                                    avg_food_cost_percent: string | null;
+                                };
+                                affected: number;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "recipe.copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    from: {
+                        target: components["schemas"]["RecipeTarget"];
+                        id: number;
+                    };
+                    to: {
+                        target: components["schemas"]["RecipeTarget"];
+                        id: number;
+                    }[];
+                    replace?: boolean | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            copied: {
+                                target: string;
+                                id: number;
+                                version_no: number;
+                            }[];
+                            skipped: {
+                                target: string;
+                                id: number;
+                                reason: string;
+                                message: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "recipe.oshImport": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    product_id: number;
+                    expected_version: number;
+                    /** @description What the norms of 1 kg of rice make, in the dish's sale unit; omitted: the proposal's yield */
+                    yield_quantity?: number | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            saved: boolean;
+                            target: string;
+                            target_id: number;
+                            name: string;
+                            yield_unit: string;
+                            yield_in_batch_units: boolean;
+                            recipe: {
+                                id: number;
+                                uuid: string;
+                                version_no: number;
+                                valid_from: string;
+                                valid_to: string | null;
+                                yield_quantity: string;
+                                yield_unit: string;
+                                source: string;
+                                note: string | null;
+                                unit_cost: string | null;
+                                status: string;
+                                missing: number[];
+                                lines: {
+                                    name: string;
+                                    base_unit: string | null;
+                                    kind: string | null;
+                                    archived: boolean;
+                                    ingredient_id: number;
+                                    quantity: string;
+                                    unit: string;
+                                    loss_percent: string;
+                                    gross_quantity: string | null;
+                                    unit_price: string | null;
+                                    cost: string | null;
+                                    price_missing: boolean;
+                                }[];
+                            } | null;
+                            inherited: {
+                                product_id: number;
+                                version_no: number | null;
+                                batch_consumption: string;
+                                unit_cost: string | null;
+                                status: string;
+                                missing: number[];
+                            } | null;
+                            versions: {
+                                version_no: number;
+                                valid_from: string | null;
+                                valid_to: string | null;
+                                source: string;
+                                note: string | null;
+                                author: string | null;
+                                unit_cost_then: string | null;
+                                status_then: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "recipe.oshPreview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    product_id: number;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            product_id: number;
+                            product_name: string;
+                            in_calculator: boolean;
+                            persons_per_kg: string;
+                            yield_quantity: string | null;
+                            yield_unit: string;
+                            yield_missing: boolean;
+                            portion_grams: number | null;
+                            current_version: number;
+                            lines: {
+                                name: string;
+                                ingredient_id: number | null;
+                                exists: boolean;
+                                quantity: string;
+                                unit: string;
+                                base_unit: string;
+                                unit_conflict: boolean;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "recipe.show": {
+        parameters: {
+            query?: {
+                /** @description How many versions to list (1..100, default 20). */
+                versions?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+                /** @description product | variant | modifier | ingredient. */
+                target: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            target: string;
+                            target_id: number;
+                            name: string;
+                            yield_unit: string;
+                            yield_in_batch_units: boolean;
+                            recipe: {
+                                id: number;
+                                uuid: string;
+                                version_no: number;
+                                valid_from: string;
+                                valid_to: string | null;
+                                yield_quantity: string;
+                                yield_unit: string;
+                                source: string;
+                                note: string | null;
+                                unit_cost: string | null;
+                                status: string;
+                                missing: number[];
+                                lines: {
+                                    name: string;
+                                    base_unit: string | null;
+                                    kind: string | null;
+                                    archived: boolean;
+                                    ingredient_id: number;
+                                    quantity: string;
+                                    unit: string;
+                                    loss_percent: string;
+                                    gross_quantity: string | null;
+                                    unit_price: string | null;
+                                    cost: string | null;
+                                    price_missing: boolean;
+                                }[];
+                            } | null;
+                            inherited: {
+                                product_id: number;
+                                version_no: number | null;
+                                batch_consumption: string;
+                                unit_cost: string | null;
+                                status: string;
+                                missing: number[];
+                            } | null;
+                            versions: {
+                                version_no: number;
+                                valid_from: string | null;
+                                valid_to: string | null;
+                                source: string;
+                                note: string | null;
+                                author: string | null;
+                                unit_cost_then: string | null;
+                                status_then: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "recipe.save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                /** @description product | variant | modifier | ingredient. */
+                target: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The version_no this form was loaded with; 0: the target had no recipe */
+                    expected_version: number;
+                    /** @description What the lines make, in `yield_unit`: 1 portion, 1 kg, 50 portions of a qozon (default 1) */
+                    yield_quantity?: number | null;
+                    note?: string | null;
+                    lines: {
+                        ingredient_id: number;
+                        /** @description As the cook says it: 150 (g); up to 3 decimals; negative only in a modifier's recipe */
+                        quantity: number;
+                        unit: components["schemas"]["RecipeUnit"];
+                        /** @description Cleaning and cooking loss, 0..95 % */
+                        loss_percent?: number | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            saved: boolean;
+                            target: string;
+                            target_id: number;
+                            name: string;
+                            yield_unit: string;
+                            yield_in_batch_units: boolean;
+                            recipe: {
+                                id: number;
+                                uuid: string;
+                                version_no: number;
+                                valid_from: string;
+                                valid_to: string | null;
+                                yield_quantity: string;
+                                yield_unit: string;
+                                source: string;
+                                note: string | null;
+                                unit_cost: string | null;
+                                status: string;
+                                missing: number[];
+                                lines: {
+                                    name: string;
+                                    base_unit: string | null;
+                                    kind: string | null;
+                                    archived: boolean;
+                                    ingredient_id: number;
+                                    quantity: string;
+                                    unit: string;
+                                    loss_percent: string;
+                                    gross_quantity: string | null;
+                                    unit_price: string | null;
+                                    cost: string | null;
+                                    price_missing: boolean;
+                                }[];
+                            } | null;
+                            inherited: {
+                                product_id: number;
+                                version_no: number | null;
+                                batch_consumption: string;
+                                unit_cost: string | null;
+                                status: string;
+                                missing: number[];
+                            } | null;
+                            versions: {
+                                version_no: number;
+                                valid_from: string | null;
+                                valid_to: string | null;
+                                source: string;
+                                note: string | null;
+                                author: string | null;
+                                unit_cost_then: string | null;
+                                status_then: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "recipe.destroy": {
+        parameters: {
+            query: {
+                /** @description The version_no in force that the caller saw. */
+                expected_version: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+                /** @description product | variant | modifier | ingredient. */
+                target: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            target: string;
+                            target_id: number;
+                            name: string;
+                            yield_unit: string;
+                            yield_in_batch_units: boolean;
+                            recipe: {
+                                id: number;
+                                uuid: string;
+                                version_no: number;
+                                valid_from: string;
+                                valid_to: string | null;
+                                yield_quantity: string;
+                                yield_unit: string;
+                                source: string;
+                                note: string | null;
+                                unit_cost: string | null;
+                                status: string;
+                                missing: number[];
+                                lines: {
+                                    name: string;
+                                    base_unit: string | null;
+                                    kind: string | null;
+                                    archived: boolean;
+                                    ingredient_id: number;
+                                    quantity: string;
+                                    unit: string;
+                                    loss_percent: string;
+                                    gross_quantity: string | null;
+                                    unit_price: string | null;
+                                    cost: string | null;
+                                    price_missing: boolean;
+                                }[];
+                            } | null;
+                            inherited: {
+                                product_id: number;
+                                version_no: number | null;
+                                batch_consumption: string;
+                                unit_cost: string | null;
+                                status: string;
+                                missing: number[];
+                            } | null;
+                            versions: {
+                                version_no: number;
+                                valid_from: string | null;
+                                valid_to: string | null;
+                                source: string;
+                                note: string | null;
+                                author: string | null;
+                                unit_cost_then: string | null;
+                                status_then: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "recipe.targets": {
+        parameters: {
+            query?: {
+                /** @description product (default) | variant | modifier | ingredient (the prepared ones). */
+                type?: string;
+                /** @description A part of the name (case-insensitive). */
+                search?: string;
+                /** @description How many rows (1..1000, default 500). */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            targets: {
+                                target: string;
+                                id: number;
+                                name: string;
+                                category_id: number | null;
+                                category_name: string | null;
+                                group_name: string | null;
+                                price: string | null;
+                                unit: string;
+                                is_active: boolean;
+                                has_recipe: boolean;
+                                variants: {
+                                    id: number;
+                                    name: string | null;
+                                    price: string;
+                                    unit: string;
+                                    is_active: boolean;
+                                    has_recipe: boolean;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "dailyMenu.show": {
         parameters: {
             query?: {
@@ -45449,6 +46957,7 @@ export interface operations {
                             recipients: string;
                             branch_ids: number[] | null;
                             per_branch: boolean;
+                            include_profit: boolean;
                             timezone: string;
                             next_due_at: string | null;
                             send_times: string[];
@@ -45487,6 +46996,7 @@ export interface operations {
                     recipients: "owners" | "store_chat";
                     branch_ids?: number[] | null;
                     per_branch?: boolean | null;
+                    include_profit?: boolean | null;
                 };
             };
         };
@@ -45505,6 +47015,7 @@ export interface operations {
                             recipients: string;
                             branch_ids: number[] | null;
                             per_branch: boolean;
+                            include_profit: boolean;
                             timezone: string;
                             next_due_at: string | null;
                             send_times: string[];
@@ -45524,6 +47035,15 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /** @description Foyda xabarini yoqish uchun `costs.view` yoki `costs.manage` kerak (`costs_permission_required`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             422: components["responses"]["ValidationException"];
         };
     };
@@ -46106,6 +47626,94 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+        };
+    };
+    "report.profit": {
+        parameters: {
+            query?: {
+                /** @description Birinchi biznes kun (YYYY-MM-DD). */
+                from?: string;
+                /** @description Oxirgi biznes kun (YYYY-MM-DD), ko'pi bilan 93 kun. */
+                to?: string;
+                /** @description Filial. */
+                branch_id?: number;
+                /** @description dish | category | day (standart dish). */
+                group_by?: string;
+                /** @description recorded | current (standart recorded; current — bugungi narxda, taxminiy). */
+                basis?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            period: {
+                                from: string;
+                                to: string;
+                                days: number;
+                                timezone: string;
+                                basis: string;
+                            };
+                            branch_id: number | null;
+                            group_by: string;
+                            basis: string;
+                            basis_label: string;
+                            estimate: boolean;
+                            has_recipes: boolean;
+                            totals: {
+                                revenue: string;
+                                costed_revenue: string;
+                                uncosted_revenue: string;
+                                cost: string;
+                                profit: string;
+                                food_cost_percent: string | null;
+                                margin_percent: string | null;
+                                coverage_percent: string | null;
+                                uncosted: {
+                                    no_recipe: string;
+                                    price_missing: string;
+                                    pending: string;
+                                };
+                                discount: string;
+                                costed_discount: string;
+                                profit_after_discount: string;
+                            };
+                            rows: {
+                                key: string;
+                                date: string | null;
+                                product_variant_id: number | null;
+                                name: string;
+                                variant_name: string | null;
+                                category_id: number | null;
+                                category_name: string | null;
+                                unit: string | null;
+                                quantity: string | null;
+                                revenue: string;
+                                costed_revenue: string;
+                                uncosted_revenue: string;
+                                cost: string;
+                                profit: string;
+                                food_cost_percent: string | null;
+                                margin_percent: string | null;
+                                coverage_percent: string | null;
+                            }[];
+                            limits: string[];
+                            generated_at: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
         };
     };
     "report.quality": {

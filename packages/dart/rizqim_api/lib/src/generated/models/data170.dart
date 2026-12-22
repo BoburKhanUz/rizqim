@@ -4,19 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'items9.dart';
+import 'packages.dart';
 
 part 'data170.g.dart';
 
 @JsonSerializable()
 class Data170 {
-  const Data170({required this.items, required this.total});
+  const Data170({required this.packages});
 
   factory Data170.fromJson(Map<String, Object?> json) =>
       _$Data170FromJson(json);
 
-  final List<Items9> items;
-  final String total;
+  final List<Packages> packages;
 
   Map<String, Object?> toJson() => _$Data170ToJson(this);
 }
