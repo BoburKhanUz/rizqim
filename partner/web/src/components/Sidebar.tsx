@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Fragment } from 'react';
 import { LogOut } from 'lucide-react';
 import { Button, cx } from '@rizqim/ui';
 import { sectionOf, type NavItem, type NavKey } from '@/lib/permissions';
@@ -43,25 +44,47 @@ export function Sidebar({ items, userName, role, open, onLogout, badges = {} }: 
           const Icon = item.icon;
           const badge = badges[item.key] ?? 0;
           return (
-            <Link
-              key={item.key}
-              href={item.href}
-              aria-current={active ? 'page' : undefined}
-              className={cx(
-                'flex min-h-11 items-center gap-3 rounded-control px-3 text-body font-medium transition-colors',
-                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
-                active ? 'bg-brand-soft text-brand-soft-fg' : 'text-fg hover:bg-surface-2',
+            <Fragment key={item.key}>
+              <Link
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={cx(
+                  'flex min-h-11 items-center gap-3 rounded-control px-3 text-body font-medium transition-colors',
+                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+                  active ? 'bg-brand-soft text-brand-soft-fg' : 'text-fg hover:bg-surface-2',
+                )}
+              >
+                <Icon aria-hidden="true" className="size-5 shrink-0" />
+                <span className="min-w-0 flex-1 truncate">{t(item.label)}</span>
+                {badge > 0 && (
+                  <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-caption font-bold text-on-brand">
+                    {badge > 99 ? '99+' : badge}
+                    <span className="sr-only"> ({t('newOrdersCount', { n: badge })})</span>
+                  </span>
+                )}
+              </Link>
+              {item.children && (
+                <ul className="ml-8 flex flex-col" aria-label={t(item.label)}>
+                  {item.children.map((child) => {
+                    const current = pathname === child.href || pathname.startsWith(`${child.href}/`);
+                    return (
+                      <li key={child.href}>
+                        <Link
+                          href={child.href}
+                          aria-current={current ? 'page' : undefined}
+                          className={cx(
+                            'flex min-h-9 items-center rounded-control px-3 text-footnote font-medium focus-visible:outline-2 focus-visible:outline-brand',
+                            current ? 'font-bold text-brand-soft-fg' : 'text-fg-muted hover:bg-surface-2',
+                          )}
+                        >
+                          {t(child.label)}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
-            >
-              <Icon aria-hidden="true" className="size-5 shrink-0" />
-              <span className="min-w-0 flex-1 truncate">{t(item.label)}</span>
-              {badge > 0 && (
-                <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-caption font-bold text-on-brand">
-                  {badge > 99 ? '99+' : badge}
-                  <span className="sr-only"> ({t('newOrdersCount', { n: badge })})</span>
-                </span>
-              )}
-            </Link>
+            </Fragment>
           );
         })}
       </nav>
