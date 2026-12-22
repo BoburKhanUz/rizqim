@@ -97,7 +97,9 @@ class CostLeakGuardTest extends TestCase
     private function findings(TestResponse $response): array
     {
         $found = [];
-        $walk = function (mixed $node, string $path) use (&$walk, &$found): void {
+        // Random UUIDs can contain a secret digit run by chance: scan with them removed.
+        $scrub = fn (string $text): string => (string) preg_replace('/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i', '', $text);
+        $walk = function (mixed $node, string $path) use (&$walk, &$found, $scrub): void {
             if (is_array($node)) {
                 foreach ($node as $key => $value) {
                     if (is_string($key) && preg_match(self::COST_KEY, $key) === 1) {
@@ -110,7 +112,7 @@ class CostLeakGuardTest extends TestCase
             }
             if (is_scalar($node)) {
                 foreach (self::SECRETS as $secret) {
-                    if (str_contains((string) $node, $secret)) {
+                    if (str_contains($scrub((string) $node), $secret)) {
                         $found[] = "value {$path} = {$node}";
                     }
                 }
@@ -118,7 +120,7 @@ class CostLeakGuardTest extends TestCase
         };
         $walk($response->json(), '');
         foreach (self::SECRETS as $secret) {
-            if (str_contains((string) $response->getContent(), $secret)) {
+            if (str_contains($scrub((string) $response->getContent()), $secret)) {
                 $found[] = "body contains {$secret}";
             }
         }

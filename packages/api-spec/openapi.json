@@ -80243,7 +80243,7 @@
         "/v1/owner/permissions": {
             "get": {
                 "operationId": "staffAccess.permissions",
-                "description": "GET /owner/permissions (permissions.manage; not from a terminal PIN session). `roles`: owner (`editable: false`,\nits set is fixed), then manager, cashier, waiter, cook, courier (`editable: true`), each with its Uzbek `label`.\n`permissions`: every permission `key` (e.g. `orders.discount`, `pos.reprint_bill`, `pos.cash_in_out`) with its\nUzbek `label`; `grantable: false` ones (orders.refund, finance.manage, settings.manage, zones.manage,\nstaff.manage, audit.view, permissions.manage) stay the owner's and can only be taken away from a role, never\ngranted. `matrix`: this store's effective set, role => permission key => allowed (every role and every key\npresent). `defaults`: the same shape for the role defaults (RolePermissions; docs/AUTH.md): a cell that differs\nfrom it is this store's override. 403 `store_required` for an account without a store.",
+                "description": "GET /owner/permissions (permissions.manage; not from a terminal PIN session). `roles`: owner (`editable: false`,\nits set is fixed), then manager, cashier, waiter, cook, courier (`editable: true`), each with its Uzbek `label`.\n`permissions`: every permission `key` (e.g. `orders.discount`, `pos.reprint_bill`, `pos.cash_in_out`) with its\nUzbek `label`; `grantable: false` ones (orders.refund, finance.manage, settings.manage, zones.manage,\nstaff.manage, audit.view, permissions.manage) stay the owner's and can only be taken away from a role, never\ngranted. `grantable_roles`: the roles the permission may be granted to (empty for a `grantable: false` one; every\neditable role for most; `[\"manager\"]` for `costs.view` and `costs.manage`: cost and profit never go to the floor\nroles, a grant to one of them is refused with 422, so the screen shows those cells as fixed). `matrix`: this store's effective set, role => permission key => allowed (every role and every key\npresent). `defaults`: the same shape for the role defaults (RolePermissions; docs/AUTH.md): a cell that differs\nfrom it is this store's override. 403 `store_required` for an account without a store.",
                 "summary": "The store's permission matrix",
                 "tags": [
                     "Owner: staff access"
@@ -80308,12 +80308,19 @@
                                                             },
                                                             "grantable": {
                                                                 "type": "boolean"
+                                                            },
+                                                            "grantable_roles": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "string"
+                                                                }
                                                             }
                                                         },
                                                         "required": [
                                                             "key",
                                                             "label",
-                                                            "grantable"
+                                                            "grantable",
+                                                            "grantable_roles"
                                                         ]
                                                     }
                                                 },
@@ -80370,7 +80377,7 @@
             },
             "put": {
                 "operationId": "staffAccess.updatePermission",
-                "description": "PUT /owner/permissions {role, permission, allowed} (permissions.manage). `role`: manager, cashier, waiter, cook or\ncourier (the owner's set is fixed: 422). `permission`: a permission key. `allowed`: true grants it to the role in\nthis store, false takes it away, null puts the role's default back (sending the default itself is the same as\nnull). Granting a non-grantable permission: 422. Audited (`permissions.changed`) when the cell changes; takes\neffect at once for every staff member of that role, terminal PIN sessions included. Answers the cell as it is\nnow (`allowed`: the effective value).",
+                "description": "PUT /owner/permissions {role, permission, allowed} (permissions.manage). `role`: manager, cashier, waiter, cook or\ncourier (the owner's set is fixed: 422). `permission`: a permission key. `allowed`: true grants it to the role in\nthis store, false takes it away, null puts the role's default back (sending the default itself is the same as\nnull). Granting a non-grantable permission, or a permission to a role outside its `grantable_roles` (a cost\npermission to anybody but a manager): 422. Audited (`permissions.changed`) when the cell changes; takes\neffect at once for every staff member of that role, terminal PIN sessions included. Answers the cell as it is\nnow (`allowed`: the effective value).",
                 "summary": "Change one cell of the matrix",
                 "tags": [
                     "Owner: staff access"
@@ -92075,7 +92082,7 @@
         "/v1/owner/reports/accounting-export": {
             "get": {
                 "operationId": "report.accountingExport",
-                "description": "One .xlsx for the period (`from`, `to`: business days, at most 93): \"Kunlar\" (the day report per branch and\nday), \"Sotuv\" (dishes with MXIK, with the totals block that ends in the bills' total), \"Chiqimlar\" (cash taken\nout of the drawers), \"Qozon hosili\" and \"Hisobdan chiqarish\" (branches with batches) and \"Ma'lumot\" (store,\nperiod, limits). Recorded in the audit log. Rate limited (`report-csv`). A requester with `costs.view` (or\n`costs.manage`) also gets \"Tannarx\", \"Foyda\" and \"Food cost %\" on \"Sotuv\" (the recorded cost of the sold\nlines, see GET /owner/reports/profit); for everyone else the workbook has no cost figure.",
+                "description": "One .xlsx for the period (`from`, `to`: business days, at most 93): \"Kunlar\" (the day report per branch and\nday), \"Sotuv\" (dishes with MXIK, with the totals block that ends in the bills' total), \"Chiqimlar\" (cash taken\nout of the drawers), \"Qozon hosili\" and \"Hisobdan chiqarish\" (branches with batches) and \"Ma'lumot\" (store,\nperiod, limits). Recorded in the audit log. Rate limited (`report-csv`). The owner, and a manager with\n`costs.view` (or `costs.manage`), also gets \"Tannarx\", \"Foyda\" and \"Food cost %\" on \"Sotuv\" (the recorded cost of the sold\nlines, see GET /owner/reports/profit); for everyone else the workbook has no cost figure.",
                 "summary": "Accountant's workbook (Excel)",
                 "tags": [
                     "Owner: reports"
@@ -95874,7 +95881,7 @@
         "/v1/owner/reports/profit": {
             "get": {
                 "operationId": "report.profit",
-                "description": "What was sold in the business days `from`..`to` (at most 93), what it cost and what is left. The sales are the\naccountant workbook's (the lines on the paid bills of the period's shifts) plus the delivered online orders\nthat did not pass the till. Needs `costs.view` (or `costs.manage`); never from a staff PIN session.\n\n`basis=recorded` (default): what each line cost when it was sold. Only lines with a recorded cost count:\n`profit` = `costed_revenue` - `cost`, `food_cost_percent` = `cost` / `costed_revenue`, and `coverage_percent`\n= `costed_revenue` / `revenue`. The revenue of the other lines is `uncosted_revenue` (in `totals.uncosted`:\n`no_recipe` sold before the dish had a recipe, `price_missing` an ingredient without a price, `pending` not\ncosted yet) and is never part of the profit. Always show the coverage beside the profit.\n`basis=current`: an estimate (`estimate` true) — the quantities sold x today's recipe and prices; modifiers\nare not counted, combos and daily sets are not covered.\n\n`group_by`: `dish` (default; a row per dish and variant as sold, with `quantity`), `category`, `day` (business\nday, `date`). A row's profit is before the bills' discount; `totals.discount` is subtracted once in\n`totals.profit_after_discount`. Channel commission is not subtracted (`limits`). Money is a string with two\ndecimals, percents have one decimal and are null when their base is zero. `branch_id` narrows to a branch (a\nbranch-bound manager always gets theirs).",
+                "description": "What was sold in the business days `from`..`to` (at most 93), what it cost and what is left. The sales are the\naccountant workbook's (the lines on the paid bills of the period's shifts) plus the delivered online orders\nthat did not pass the till. The owner's, or a manager's with `costs.view` (or `costs.manage`; `reports.view` is not\nasked): never a floor role, never from a staff PIN session.\n\n`basis=recorded` (default): what each line cost when it was sold. Only lines with a recorded cost count:\n`profit` = `costed_revenue` - `cost`, `food_cost_percent` = `cost` / `costed_revenue`, and `coverage_percent`\n= `costed_revenue` / `revenue`. The revenue of the other lines is `uncosted_revenue` (in `totals.uncosted`:\n`no_recipe` sold before the dish had a recipe, `price_missing` an ingredient without a price, `pending` not\ncosted yet) and is never part of the profit. Always show the coverage beside the profit.\n`basis=current`: an estimate (`estimate` true) — the quantities sold x today's recipe and prices; modifiers\nare not counted, combos and daily sets are not covered.\n\n`group_by`: `dish` (default; a row per dish and variant as sold, with `quantity`), `category`, `day` (business\nday, `date`). A row's profit is before the bills' discount; `totals.discount` is subtracted once in\n`totals.profit_after_discount`. Channel commission is not subtracted (`limits`). Money is a string with two\ndecimals, percents have one decimal and are null when their base is zero. `branch_id` narrows to a branch (a\nbranch-bound manager always gets theirs).",
                 "summary": "Profit of a period (tannarx kartasi)",
                 "tags": [
                     "Owner: reports"

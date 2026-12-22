@@ -38,8 +38,8 @@ abstract class OwnerReportsApi {
   /// One .xlsx for the period (`from`, `to`: business days, at most 93): "Kunlar" (the day report per branch and.
   /// day), "Sotuv" (dishes with MXIK, with the totals block that ends in the bills' total), "Chiqimlar" (cash taken.
   /// out of the drawers), "Qozon hosili" and "Hisobdan chiqarish" (branches with batches) and "Ma'lumot" (store,.
-  /// period, limits). Recorded in the audit log. Rate limited (`report-csv`). A requester with `costs.view` (or.
-  /// `costs.manage`) also gets "Tannarx", "Foyda" and "Food cost %" on "Sotuv" (the recorded cost of the sold.
+  /// period, limits). Recorded in the audit log. Rate limited (`report-csv`). The owner, and a manager with.
+  /// `costs.view` (or `costs.manage`), also gets "Tannarx", "Foyda" and "Food cost %" on "Sotuv" (the recorded cost of the sold.
   /// lines, see GET /owner/reports/profit); for everyone else the workbook has no cost figure.
   ///
   /// [from] - Birinchi biznes kun (YYYY-MM-DD).
@@ -392,7 +392,8 @@ abstract class OwnerReportsApi {
   ///
   /// What was sold in the business days `from`..`to` (at most 93), what it cost and what is left. The sales are the.
   /// accountant workbook's (the lines on the paid bills of the period's shifts) plus the delivered online orders.
-  /// that did not pass the till. Needs `costs.view` (or `costs.manage`); never from a staff PIN session.
+  /// that did not pass the till. The owner's, or a manager's with `costs.view` (or `costs.manage`; `reports.view` is not.
+  /// asked): never a floor role, never from a staff PIN session.
   ///
   /// `basis=recorded` (default): what each line cost when it was sold. Only lines with a recorded cost count:.
   /// `profit` = `costed_revenue` - `cost`, `food_cost_percent` = `cost` / `costed_revenue`, and `coverage_percent`.

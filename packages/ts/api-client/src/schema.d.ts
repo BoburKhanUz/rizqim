@@ -8652,7 +8652,9 @@ export interface paths {
          *     `permissions`: every permission `key` (e.g. `orders.discount`, `pos.reprint_bill`, `pos.cash_in_out`) with its
          *     Uzbek `label`; `grantable: false` ones (orders.refund, finance.manage, settings.manage, zones.manage,
          *     staff.manage, audit.view, permissions.manage) stay the owner's and can only be taken away from a role, never
-         *     granted. `matrix`: this store's effective set, role => permission key => allowed (every role and every key
+         *     granted. `grantable_roles`: the roles the permission may be granted to (empty for a `grantable: false` one; every
+         *     editable role for most; `["manager"]` for `costs.view` and `costs.manage`: cost and profit never go to the floor
+         *     roles, a grant to one of them is refused with 422, so the screen shows those cells as fixed). `matrix`: this store's effective set, role => permission key => allowed (every role and every key
          *     present). `defaults`: the same shape for the role defaults (RolePermissions; docs/AUTH.md): a cell that differs
          *     from it is this store's override. 403 `store_required` for an account without a store.
          */
@@ -8662,7 +8664,8 @@ export interface paths {
          * @description PUT /owner/permissions {role, permission, allowed} (permissions.manage). `role`: manager, cashier, waiter, cook or
          *     courier (the owner's set is fixed: 422). `permission`: a permission key. `allowed`: true grants it to the role in
          *     this store, false takes it away, null puts the role's default back (sending the default itself is the same as
-         *     null). Granting a non-grantable permission: 422. Audited (`permissions.changed`) when the cell changes; takes
+         *     null). Granting a non-grantable permission, or a permission to a role outside its `grantable_roles` (a cost
+         *     permission to anybody but a manager): 422. Audited (`permissions.changed`) when the cell changes; takes
          *     effect at once for every staff member of that role, terminal PIN sessions included. Answers the cell as it is
          *     now (`allowed`: the effective value).
          */
@@ -9736,8 +9739,8 @@ export interface paths {
          * @description One .xlsx for the period (`from`, `to`: business days, at most 93): "Kunlar" (the day report per branch and
          *     day), "Sotuv" (dishes with MXIK, with the totals block that ends in the bills' total), "Chiqimlar" (cash taken
          *     out of the drawers), "Qozon hosili" and "Hisobdan chiqarish" (branches with batches) and "Ma'lumot" (store,
-         *     period, limits). Recorded in the audit log. Rate limited (`report-csv`). A requester with `costs.view` (or
-         *     `costs.manage`) also gets "Tannarx", "Foyda" and "Food cost %" on "Sotuv" (the recorded cost of the sold
+         *     period, limits). Recorded in the audit log. Rate limited (`report-csv`). The owner, and a manager with
+         *     `costs.view` (or `costs.manage`), also gets "Tannarx", "Foyda" and "Food cost %" on "Sotuv" (the recorded cost of the sold
          *     lines, see GET /owner/reports/profit); for everyone else the workbook has no cost figure.
          */
         get: operations["report.accountingExport"];
@@ -10186,7 +10189,8 @@ export interface paths {
          * Profit of a period (tannarx kartasi)
          * @description What was sold in the business days `from`..`to` (at most 93), what it cost and what is left. The sales are the
          *     accountant workbook's (the lines on the paid bills of the period's shifts) plus the delivered online orders
-         *     that did not pass the till. Needs `costs.view` (or `costs.manage`); never from a staff PIN session.
+         *     that did not pass the till. The owner's, or a manager's with `costs.view` (or `costs.manage`; `reports.view` is not
+         *     asked): never a floor role, never from a staff PIN session.
          *
          *     `basis=recorded` (default): what each line cost when it was sold. Only lines with a recorded cost count:
          *     `profit` = `costed_revenue` - `cost`, `food_cost_percent` = `cost` / `costed_revenue`, and `coverage_percent`
@@ -42868,6 +42872,7 @@ export interface operations {
                                 key: string;
                                 label: string;
                                 grantable: boolean;
+                                grantable_roles: string[];
                             }[];
                             matrix: {
                                 [key: string]: {
