@@ -632,6 +632,7 @@ $owner = [
     'GET api/v1/owner/fiscal/bank-reports' => ['body' => $period, 'filter' => true, 'ok' => $o(200, 200, 403)],
     'PUT api/v1/owner/fiscal/bank-reports/{uuid}' => ['params' => $uuid('shift'), 'body' => fn (array $s) => ['bank_total' => '0', 'note' => 'Tekshirildi'], 'ok' => $o(200, 200, 403)],
     'PUT api/v1/owner/fiscal/devices/{uuid}' => ['params' => fn (array $s) => ['uuid' => $s['till']['device']->uuid], 'body' => fn (array $s) => ['smart_kassa' => false], 'ok' => $o(200, 403, 403)],
+    'GET api/v1/owner/fiscal/ofd-marketplace' => ['ok' => $o(200)],
     'GET api/v1/owner/fiscal/readiness' => ['ok' => $o(200)],
     'GET api/v1/owner/fiscal/receipts' => ['body' => $branch, 'filter' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/fiscal/receipts/{uuid}' => ['params' => $uuid('fiscal_receipt'), 'ok' => $o(200, 200, 403)],

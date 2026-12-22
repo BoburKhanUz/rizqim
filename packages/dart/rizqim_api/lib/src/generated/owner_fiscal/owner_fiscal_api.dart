@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
 import '../models/get_v1_owner_fiscal_bank_reports_response.dart';
+import '../models/get_v1_owner_fiscal_ofd_marketplace_response.dart';
 import '../models/get_v1_owner_fiscal_readiness_response.dart';
 import '../models/get_v1_owner_fiscal_receipts_response.dart';
 import '../models/get_v1_owner_fiscal_receipts_uuid_response.dart';
@@ -99,6 +100,19 @@ abstract class OwnerFiscalApi {
     @Path('uuid') required String uuid,
     @Body() V1OwnerFiscalDevicesUuidRequestBody? body,
   });
+
+  /// OFD marketplace readiness (the store's card).
+  ///
+  /// `available` false (and `card` null) while RIZQIM's own marketplace receipts are switched off on the platform:.
+  /// the page then shows nothing. Otherwise `card`: `enabled` (the RIZQIM team switched this store on), `ready` (new.
+  /// online orders paid into the platform's account take RIZQIM's receipt), `commissioner_tin` (RIZQIM's TIN, which.
+  /// the restaurant registers as its komissioner on my.soliq.uz), `komitent` (registered | manual | missing | null:.
+  /// not checked yet, with a sentence), `local` (what the store's own data says: its TIN / PINFL — a PINFL masked —,.
+  /// products and charges without an MXIK or a package code) and `last_check` (the last check the team ran against.
+  /// the tax committee's catalogue: VAT payer status and MXIK / package code problems; null when none in 30 days).
+  /// Read-only. menu.view or settings.manage.
+  @GET('/v1/owner/fiscal/ofd-marketplace')
+  Future<GetV1OwnerFiscalOfdMarketplaceResponse> ofdMarketplaceCardShow();
 
   /// Fiscal readiness.
   ///

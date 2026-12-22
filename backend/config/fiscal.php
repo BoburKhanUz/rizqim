@@ -17,6 +17,13 @@ return [
         'null' => App\Domain\Fiscal\Gateways\NullFiscalGateway::class,
     ],
 
+    // Wave F: drivers of receipts the PLATFORM issues itself (FiscalService::issueWith). Deliberately not in `drivers`:
+    // that list is what a store may choose as its own (POS) driver (FiscalSettings, GET /owner/fiscal/settings), and
+    // a store must never be able to route its till receipts through RIZQIM's marketplace certificate.
+    'platform_drivers' => [
+        'ofd_marketplace' => App\Domain\Fiscal\Ofd\OfdMarketplaceGateway::class,
+    ],
+
     // The regime a store that has not chosen one is treated as (stores.tax_regime null): the standard 12% VAT
     'default_tax_regime' => 'vat',
 
@@ -47,6 +54,75 @@ return [
         // Review P6 S#4: sandbox smart kassas whose id does not start with the store's STIR, kassa id => STIR (the
         // platform's table; SandboxFiscalGateway::kassaBelongsTo). Owners cannot add to it.
         'kassas' => [],
+    ],
+
+    /*
+    | Wave F: RIZQIM's own receipts for marketplace (Mini App / mobile) orders, sent straight to the OFD as komissioner
+    | (App\Domain\Fiscal\Ofd; technical instruction v6.5, model 2.1). OFF by default: with `enabled` false no order is
+    | routed here. Receipts already written with the driver still finish. The private key is a file in `key_dir`
+    | (outside the repository, the image and storage/app); the database holds the certificate and the key's file name.
+    */
+    'ofd_marketplace' => [
+        'enabled' => filter_var(env('OFD_MARKETPLACE_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        // emulator | test | production. Only `production` receipts are fiscal: the others are marked non_fiscal and
+        // never shown or sent to a customer
+        'environment' => env('OFD_MARKETPLACE_ENV', 'emulator'),
+        // Empty: `test` uses the specification's test server, `emulator` this application's own emulator routes;
+        // `production` has no default (the address is not in the specification) and must be set
+        'base_url' => env('OFD_MARKETPLACE_BASE_URL'),
+        'default_base_urls' => [
+            'test' => 'https://test.ofd.uz',
+            'emulator' => rtrim((string) env('APP_URL', 'http://localhost'), '/') . '/_ofd-emulator',
+        ],
+        // The OFD's root certificate (PEM file) the TLS connection is verified against; empty: the system's store
+        'ca_file' => env('OFD_MARKETPLACE_CA_FILE'),
+        // Optional egress proxy (receipts may have to leave from an allow-listed address)
+        'proxy' => env('OFD_MARKETPLACE_PROXY'),
+        'connect_timeout' => (int) env('OFD_MARKETPLACE_CONNECT_TIMEOUT', 5),
+        'timeout' => (int) env('OFD_MARKETPLACE_TIMEOUT', 15),
+        // Payment methods whose platform-collected orders are routed to the OFD
+        'methods' => array_values(array_filter(array_map('trim', explode(',', (string) env('OFD_MARKETPLACE_METHODS', 'click,payme,paylov'))))),
+        'key_dir' => env('OFD_MARKETPLACE_KEY_DIR', '/run/secrets/ofd'),
+        'daily_report' => filter_var(env('OFD_MARKETPLACE_DAILY_REPORT', true), FILTER_VALIDATE_BOOLEAN),
+        // How many ended days each run of ofd:daily-report looks back for a report that is missing or not accepted
+        'daily_report_days' => (int) env('OFD_MARKETPLACE_DAILY_REPORT_DAYS', 7),
+        // ofd:reconcile (hourly): paid payments of OFD-route orders of the last `days` days without a sale receipt
+        // get their receipt job queued again
+        'reconcile' => [
+            'days' => (int) env('OFD_MARKETPLACE_RECONCILE_DAYS', 7),
+        ],
+        // The receipt's `Time` and the report day are Tashkent time (UTC+5)
+        'timezone' => 'Asia/Tashkent',
+        // The OFD refuses a `Time` more than 24 h old (code 100): a receipt still unsent after this many hours is
+        // re-timed and re-signed before it is sent
+        'retime_after_hours' => 23,
+        // The tax service's receipt hosts: their http:// links are upgraded to https:// (customers are only shown https
+        // links), and only a production receipt whose link is on one of them counts as fiscal
+        'qr_https_hosts' => ['ofd.soliq.uz'],
+        // A line's VAT (OfdReceiptMapper::vat). The specification states no rule; all of its examples are
+        // floor(Price × rate / (100 + rate)) on the Price BEFORE discounts: `gross` + `floor`, the default. The tills'
+        // rule (on what was paid, half up) is `net` + `half_up`: switch only if the OFD refuses the default
+        'vat_base' => env('OFD_MARKETPLACE_VAT_BASE', 'gross'),
+        'vat_rounding' => env('OFD_MARKETPLACE_VAT_ROUNDING', 'floor'),
+        // FiscalLine::$unit labels that mark a service line (OwnerType 2); every other line is a product (OwnerType 1)
+        'service_units' => ['xizmat', 'услуга', 'service'],
+        // Helper APIs (komitent list, VAT payer status, VFM list): server .env only
+        'txkm' => [
+            'url' => env('OFD_TXKM_URL', 'https://txkm.soliq.uz/api/txkm-api'),
+            'login' => env('OFD_TXKM_LOGIN'),
+            'password' => env('OFD_TXKM_PASSWORD'),
+            'commissioner_tin' => env('OFD_COMMISSIONER_TIN'),
+        ],
+        // The MXIK catalogue (code and package lookups)
+        'tasnif_url' => env('OFD_TASNIF_URL', 'https://tasnif.soliq.uz/api/cl-api'),
+        // App\Domain\Fiscal\Ofd\Emulator: a fake OFD inside this application (routes/ofd_emulator.php), never in
+        // production. `ca_dir` empty: storage/app/ofd-emulator
+        'emulator' => [
+            'enabled' => filter_var(env('OFD_EMULATOR_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+            'ca_dir' => env('OFD_EMULATOR_CA_DIR'),
+            // Also refuse (code 10) a line whose VAT is not what vat_base / vat_rounding give: rehearses the rule
+            'strict_vat' => filter_var(env('OFD_EMULATOR_STRICT_VAT', false), FILTER_VALIDATE_BOOLEAN),
+        ],
     ],
 
     // Receipt lines for charges that are not menu items (FiscalLineBuilder::forCharge). A store overrides any of them

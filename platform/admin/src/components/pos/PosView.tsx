@@ -9,6 +9,7 @@ import { useT } from '../I18nProvider';
 import { DevicesTab } from './DevicesTab';
 import { FiscalTab } from './FiscalTab';
 import { InvoicesTab } from './InvoicesTab';
+import { OfdTab } from './OfdTab';
 import { PlansTab } from './PlansTab';
 import { ReleasesTab } from './ReleasesTab';
 import { isTab, TAB_LABEL, TAB_PERMISSIONS, TABS, type PosTab } from './posModel';
@@ -17,7 +18,7 @@ import { SubscriptionsTab } from './SubscriptionsTab';
 import { SyncTab } from './SyncTab';
 
 // POS va obunalar (P4-24, docs/PHASE4_PLAN.md 4.4): subscriptions, the tariff catalog, invoices across stores, devices, shifts,
-// fiscal receipts and offline sync errors, one tab each. The links the Bugun page and the store card use open the right tab and
+// fiscal receipts, RIZQIM's own OFD marketplace receipts (wave F) and offline sync errors, one tab each. The links the Bugun page and the store card use open the right tab and
 // row: /pos?invoice=<uuid>, ?device=<uuid>, ?fiscal=<uuid>, ?store=<id> (that store's subscription), plus ?tab=, ?shift=, ?sync=.
 
 export interface PosInitial {
@@ -94,10 +95,11 @@ export function PosView({ initial = {} }: { initial?: PosInitial }) {
       devices: selected.device,
       shifts: selected.shift,
       fiscal: selected.fiscal,
+      ofd: null,
       sync: selected.sync,
       releases: null,
     };
-    const key: Record<PosTab, string> = { subscriptions: 'store', plans: '', invoices: 'invoice', devices: 'device', shifts: 'shift', fiscal: 'fiscal', sync: 'sync', releases: '' };
+    const key: Record<PosTab, string> = { subscriptions: 'store', plans: '', invoices: 'invoice', devices: 'device', shifts: 'shift', fiscal: 'fiscal', ofd: '', sync: 'sync', releases: '' };
     if (value[next] && key[next]) params.set(key[next], value[next]);
     window.history.replaceState(null, '', `?${params.toString()}`);
   }, []);
@@ -158,6 +160,7 @@ export function PosView({ initial = {} }: { initial?: PosInitial }) {
         {tab === 'devices' && <DevicesTab selected={selection.device} onSelect={(uuid) => select('device', uuid)} />}
         {tab === 'shifts' && <ShiftsTab selected={selection.shift} onSelect={(uuid) => select('shift', uuid)} />}
         {tab === 'fiscal' && <FiscalTab selected={selection.fiscal} onSelect={(uuid) => select('fiscal', uuid)} />}
+        {tab === 'ofd' && <OfdTab />}
         {tab === 'releases' && <ReleasesTab />}
         {tab === 'sync' && <SyncTab selected={selection.sync} onSelect={(opId) => select('sync', opId)} />}
       </div>

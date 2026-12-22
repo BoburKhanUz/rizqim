@@ -74,6 +74,12 @@ class CheckProductionConfigCommand extends Command
             $problems[] = 'TELEGRAM_WEBAPP_URL https:// bilan boshlanishi kerak — Telegram Mini App\'ni faqat HTTPS manzildan ochadi';
         }
 
+        // The OFD emulator answers like the tax server but registers nothing (staging may rehearse with it)
+        if (config('app.env') === 'production'
+            && (config('fiscal.ofd_marketplace.emulator.enabled') || \Illuminate\Support\Facades\Route::has('ofd-emulator.ofd'))) {
+            $problems[] = 'OFD_EMULATOR_ENABLED=true — productionda o\'chiq bo\'lishi shart (OFD emulyatori chek ro\'yxatdan o\'tkazmaydi)';
+        }
+
         // Public API docs (Scramble) are fine on staging but list every endpoint to anyone on production
         if (config('app.env') === 'production' && config('scramble.access.public') === true) {
             $this->warn('OGOHLANTIRISH: API_DOCS_PUBLIC=true — /docs/api va spetsifikatsiya hammaga ochiq; productionda o\'chiring (o\'chiq bo\'lsa hujjat faqat repozitoriyda: packages/api-spec/openapi.json).');
@@ -89,7 +95,7 @@ class CheckProductionConfigCommand extends Command
             $this->warn("OGOHLANTIRISH: HEALTHCHECKS_PING_URL bo'sh: server yoki scheduler to'xtasa hech kim xabar bermaydi. healthchecks.io da bepul tekshiruv ochib, manzilini ildizdagi .env ga yozing (docs/OPERATIONS.md, 21-bo'lim).");
         }
 
-        $problems = array_merge($problems, $this->reverbProblems(), $this->databaseRoleProblems(), $this->tenantRlsProblems(), $this->accountProblems());
+        $problems = array_merge($problems, $this->reverbProblems(), $this->databaseRoleProblems(), $this->tenantRlsProblems(), $this->ofdMarketplaceProblems(), $this->accountProblems());
         $this->warnPaymentProviders();
         $this->warnPaymentCredentials();
 
@@ -108,6 +114,68 @@ class CheckProductionConfigCommand extends Command
             : 'Production sozlamalari tekshiruvdan o\'tdi.');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Wave F: RIZQIM's own marketplace receipts (OFD_MARKETPLACE_ENABLED=true). With the switch on, new online orders
+     * of the switched-on stores get no receipt from the payment provider any more, so what the receipts need is
+     * checked before the application starts: an active VFM whose key file is there and belongs to the certificate
+     * (OfdReadiness::platformProblems) and, on production, the real OFD (not the emulator or the test server, and no
+     * emulator VFM), its https:// address and its root certificate. With the switch off nothing is asked. The emulator's own check
+     * (OFD_EMULATOR_ENABLED on production) is in handle().
+     *
+     * A certificate that has run out is a warning here, not a refusal: the application must still start and take
+     * orders (they keep the provider's receipt: MarketplaceFiscalRoute), and the alert `ofd_marketplace` is critical.
+     *
+     * @return list<string>
+     */
+    private function ofdMarketplaceProblems(): array
+    {
+        if (!\App\Domain\Fiscal\Ofd\OfdMarketplace::enabled()) {
+            return [];
+        }
+
+        try {
+            if (!Schema::hasTable('ofd_terminals')) {
+                return ['OFD_MARKETPLACE_ENABLED=true, lekin ofd_terminals jadvali yo\'q — avval migratsiyalarni ishga tushiring (php artisan migrate)'];
+            }
+            $found = app(\App\Domain\Fiscal\Ofd\OfdReadiness::class)->platformProblems();
+            $active = app(\App\Domain\Fiscal\Ofd\OfdTerminals::class)->active(\App\Domain\Fiscal\Ofd\OfdMarketplace::environment());
+        } catch (\Throwable $e) {
+            return ['OFD_MARKETPLACE_ENABLED=true, lekin VFM holatini tekshirib bo\'lmadi (' . class_basename($e) . ') — bazani tekshiring yoki OFD_MARKETPLACE_ENABLED=false qiling'];
+        }
+
+        $problems = [];
+        foreach ($found as $code => $text) {
+            if (in_array($code, ['certificate_expired', 'certificate_not_yet_valid', 'numbers_exhausted'], true)) {
+                $this->warn("OGOHLANTIRISH: {$text} Yangi buyurtmalar to'lov provayderi cheki bilan ketadi.");
+            } else {
+                $problems[] = "OFD_MARKETPLACE_ENABLED=true — {$text}";
+            }
+        }
+
+        $environment = \App\Domain\Fiscal\Ofd\OfdMarketplace::environment();
+        if (config('app.env') === 'production') {
+            if (!\App\Domain\Fiscal\Ofd\OfdMarketplace::isFiscal($environment)) {
+                $problems[] = "OFD_MARKETPLACE_ENABLED=true, lekin OFD_MARKETPLACE_ENV=\"{$environment}\" — productionda \"production\" bo'lishi shart (emulyator va test serveri cheki fiskal emas, mijoz cheksiz qoladi)";
+            }
+            // The address (set, and https:// outside the emulator) is platformProblems' base_url_missing, above
+            if ($active !== null && \App\Domain\Fiscal\Ofd\OfdTerminals::isEmulatorTerminal((string) $active->terminal_id)) {
+                $problems[] = "OFD_MARKETPLACE_ENABLED=true, lekin faol VFM ({$active->terminal_id}) emulyator terminali — productionda OFD bergan sertifikatni o'rnating (ofd:cert:install, ofd:cert:activate)";
+            }
+            // The tax committee's helper API (komitent check, MXIK catalogue): https:// only
+            foreach (app(\App\Domain\Fiscal\Ofd\OfdCatalogClient::class)->urlProblems() as $text) {
+                $problems[] = "OFD_MARKETPLACE_ENABLED=true — {$text}";
+            }
+            $ca = (string) config('fiscal.ofd_marketplace.ca_file');
+            if (trim($ca) === '') {
+                $problems[] = 'OFD_MARKETPLACE_ENABLED=true, lekin OFD_MARKETPLACE_CA_FILE bo\'sh — OFD ildiz sertifikati (PEM) fayli yo\'lini yozing';
+            } elseif (!is_file($ca) || !is_readable($ca)) {
+                $problems[] = "OFD_MARKETPLACE_CA_FILE fayli topilmadi yoki o'qilmadi: {$ca}";
+            }
+        }
+
+        return $problems;
     }
 
     /**

@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data127.dart';
+import 'data128.dart';
 
 part 'patch_v1_owner_marketing_campaigns_id_response.g.dart';
 
@@ -22,7 +22,7 @@ class PatchV1OwnerMarketingCampaignsIdResponse {
 
   final bool success;
   final String message;
-  final Data127 data;
+  final Data128 data;
 
   Map<String, Object?> toJson() =>
       _$PatchV1OwnerMarketingCampaignsIdResponseToJson(this);

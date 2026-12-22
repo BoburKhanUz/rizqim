@@ -7,33 +7,17 @@ part of 'data126.dart';
 // **************************************************************************
 
 Data126 _$Data126FromJson(Map<String, dynamic> json) => Data126(
-  id: (json['id'] as num).toInt(),
-  code: json['code'] as String,
-  name: json['name'] as String,
-  channel: json['channel'],
-  channelLabel: json['channel_label'] as String,
-  startsAt: json['starts_at'] as String?,
-  endsAt: json['ends_at'] as String?,
-  isActive: json['is_active'] as bool,
-  status: json['status'] as String,
-  statusLabel: json['status_label'] as String,
-  links: Links3.fromJson(json['links'] as Map<String, dynamic>),
-  counts: Counts2.fromJson(json['counts'] as Map<String, dynamic>),
-  createdAt: json['created_at'] as String?,
+  data: (json['data'] as List<dynamic>)
+      .map((e) => Data125.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  limit: (json['limit'] as num).toInt(),
+  totalLimit: (json['total_limit'] as num).toInt(),
+  collecting: json['collecting'] as bool,
 );
 
 Map<String, dynamic> _$Data126ToJson(Data126 instance) => <String, dynamic>{
-  'id': instance.id,
-  'code': instance.code,
-  'name': instance.name,
-  'channel': instance.channel,
-  'channel_label': instance.channelLabel,
-  'starts_at': instance.startsAt,
-  'ends_at': instance.endsAt,
-  'is_active': instance.isActive,
-  'status': instance.status,
-  'status_label': instance.statusLabel,
-  'links': instance.links,
-  'counts': instance.counts,
-  'created_at': instance.createdAt,
+  'data': instance.data,
+  'limit': instance.limit,
+  'total_limit': instance.totalLimit,
+  'collecting': instance.collecting,
 };

@@ -12,7 +12,7 @@ _$PostV1OwnerFiscalReceiptsUuidRetryResponseFromJson(
 ) => PostV1OwnerFiscalReceiptsUuidRetryResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data101.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data102.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1OwnerFiscalReceiptsUuidRetryResponseToJson(

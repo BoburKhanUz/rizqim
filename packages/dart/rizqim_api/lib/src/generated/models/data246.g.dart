@@ -7,11 +7,15 @@ part of 'data246.dart';
 // **************************************************************************
 
 Data246 _$Data246FromJson(Map<String, dynamic> json) => Data246(
-  events: (json['events'] as List<dynamic>)
-      .map((e) => Events2.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  token: json['token'] as String,
+  permission: json['permission'] as String,
+  expiresAt: json['expires_at'] as String,
+  approvedBy: ApprovedBy.fromJson(json['approved_by'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data246ToJson(Data246 instance) => <String, dynamic>{
-  'events': instance.events,
+  'token': instance.token,
+  'permission': instance.permission,
+  'expires_at': instance.expiresAt,
+  'approved_by': instance.approvedBy,
 };

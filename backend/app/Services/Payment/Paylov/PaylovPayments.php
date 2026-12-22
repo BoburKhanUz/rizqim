@@ -678,6 +678,10 @@ class PaylovPayments
     private function queueFiscalReceipt(Payment $payment): void
     {
         try {
+            // Wave F: RIZQIM issues this order's receipt itself (the route fixed at checkout): Paylov registers none
+            if (\App\Domain\Fiscal\Ofd\MarketplaceFiscalRoute::isOfd($payment->order)) {
+                return;
+            }
             if (app(OnlineFiscalReceiptBuilder::class)->isEnabled($payment->order?->store)) {
                 RegisterPaylovFiscalReceipt::dispatch((int) $payment->id);
             }
@@ -694,6 +698,10 @@ class PaylovPayments
         }
 
         try {
+            // Wave F: the refund receipt of an order RIZQIM receipts itself is RIZQIM's too (IssueOfdMarketplaceRefund)
+            if (\App\Domain\Fiscal\Ofd\MarketplaceFiscalRoute::isOfd($payment->order)) {
+                return;
+            }
             RefundPaylovFiscalReceipt::dispatch((int) $payment->id);
         } catch (\Throwable $e) {
             Log::error('Paylov refund receipt could not be queued: ' . $e->getMessage(), ['payment_id' => $payment->id]);

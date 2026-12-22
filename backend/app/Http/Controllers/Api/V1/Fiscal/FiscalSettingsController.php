@@ -63,7 +63,9 @@ class FiscalSettingsController extends ManagementController
 
         $update = FiscalSettings::validatedUpdate($request->only(['tin', 'tax_regime', 'fiscal_settings']), $store);
         if ($update !== []) {
-            $store->forceFill($update)->save();
+            // Under the store's row lock, with the RIZQIM team's keys as stored right now (the nightly komitent check
+            // may have written them since this request read the store)
+            FiscalSettings::saveKeepingTeamKeys($store, $update, fn (array $update) => $store->forceFill($update)->save());
             $audit->record('settings.fiscal_changed', $store, $before, self::auditView($store), [], ['store_id' => $store->id]);
         }
 

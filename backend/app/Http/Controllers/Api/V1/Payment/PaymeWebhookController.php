@@ -16,6 +16,7 @@ use App\Events\PaymentPaid;
 use App\Services\Finance\LedgerService;
 use App\Services\Order\OrderStatusService;
 use App\Domain\Fiscal\FiscalReceiptType;
+use App\Domain\Fiscal\Ofd\MarketplaceFiscalRoute;
 use App\Services\Payment\Fiscal\OnlineFiscalReceipt;
 use App\Services\Payment\Fiscal\OnlineFiscalReceiptBuilder;
 use App\Services\Payment\Fiscal\OnlineFiscalRecorder;
@@ -310,6 +311,12 @@ class PaymeWebhookController extends Controller
      */
     protected function fiscalReceipt(Order $order): ?OnlineFiscalReceipt
     {
+        // Wave F: RIZQIM issues this order's receipt itself (the route fixed at checkout): no `detail`, so Payme
+        // registers nothing for it
+        if (MarketplaceFiscalRoute::isOfd($order)) {
+            return null;
+        }
+
         try {
             $receipt = app(OnlineFiscalReceiptBuilder::class)->build($order, false);
         } catch (\Throwable $e) {
@@ -763,7 +770,20 @@ class PaymeWebhookController extends Controller
             $marks = ['provider' => 'payme', $key => $fiscalData];
             $order = $payment->order;
 
-            if (!$accepted) {
+            if ($order && MarketplaceFiscalRoute::isOfd($order)) {
+                // Wave F: RIZQIM issues this order's receipt itself and sent Payme no `detail`, yet Payme reports a
+                // receipt of its own. Kept on the payment as reported, never recorded as the order's receipt and never
+                // over the state of RIZQIM's own (provider, status, problems); the team must look at it: the tax side
+                // may now hold two receipts for one sale
+                Log::error('Payme reported a fiscal receipt for an order whose receipt RIZQIM issues itself (OFD marketplace route)', [
+                    'payment_id' => $payment->id,
+                    'order_id' => $payment->order_id,
+                    'type' => $type,
+                    'status_code' => $data['status_code'],
+                    'receipt_id' => $data['receipt_id'] ?? null,
+                ]);
+                $marks = [$key => $fiscalData, 'provider_receipt_reported' => true];
+            } elseif (!$accepted) {
                 // The OFD refused the receipt: the owner sees it, Payme may report it again once registered
                 Log::warning('Payme fiscal receipt was not registered by the OFD', [
                     'payment_id' => $payment->id,

@@ -63,6 +63,16 @@ export async function fetchFiscalReadiness(api: StaffApi): Promise<FiscalReadine
   return unwrap(await api.client.GET('/v1/owner/fiscal/readiness')).data;
 }
 
+// GET /owner/fiscal/ofd-marketplace (wave F; menu.view or settings.manage; read only): how ready this store is for
+// RIZQIM's own OFD receipts of online marketplace orders. `available` false (and `card` null) while the platform's master
+// switch is off: nothing is shown then. The store switch and the komitent confirmation belong to the RIZQIM team.
+export type OfdMarketplaceCardAnswer = OkData<'ofdMarketplaceCard.show'>;
+export type OfdMarketplaceCard = NonNullable<OfdMarketplaceCardAnswer['card']>;
+
+export async function fetchOfdMarketplaceCard(api: StaffApi): Promise<OfdMarketplaceCardAnswer> {
+  return unwrap(await api.client.GET('/v1/owner/fiscal/ofd-marketplace')).data;
+}
+
 // PATCH /owner/products/{id}/fiscal (P3-26, menu.manage): only the fiscal fields of a product (kind, MXIK, package code,
 // VAT and the variants' `unit_label`); nothing else of the product is touched. A field left out is kept; null or "" clears
 // it. 422 `errors.mxik_code` etc. (`data.reason` = "validation").

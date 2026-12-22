@@ -27,6 +27,8 @@ const KINDS = [
   'client_errors',
   // T2: a store's period statement refused itself
   'statement_unbalanced',
+  // Wave F: RIZQIM's own marketplace receipts (OFD): certificate, key, komitents, daily report
+  'ofd_marketplace',
 ] as const;
 
 // Ogohlantirishlar: open ones first (critical before the rest), each with who took it; "Faol" is open + acknowledged together,

@@ -37,7 +37,13 @@ class FiscalServiceProvider extends ServiceProvider
     public function boot(): void
     {
         if ($this->app->runningInConsole()) {
-            $this->commands([RetryPendingFiscalReceipts::class]);
+            $this->commands([
+                RetryPendingFiscalReceipts::class,
+                // Wave F: the VFM certificate of RIZQIM's marketplace receipts (App\Domain\Fiscal\Ofd)
+                \App\Domain\Fiscal\Ofd\Console\OfdCsrCommand::class,
+                \App\Domain\Fiscal\Ofd\Console\OfdCertInstallCommand::class,
+                \App\Domain\Fiscal\Ofd\Console\OfdCertActivateCommand::class,
+            ]);
         }
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {

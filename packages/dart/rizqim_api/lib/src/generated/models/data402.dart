@@ -4,33 +4,38 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'device26.dart';
-import 'store6.dart';
-import 'branch22.dart';
-import 'branches6.dart';
-import 'app_release.dart';
+import 'polygon5.dart';
 
 part 'data402.g.dart';
 
 @JsonSerializable()
 class Data402 {
   const Data402({
-    required this.device,
-    required this.store,
-    required this.branch,
-    required this.branches,
-    required this.appRelease,
+    required this.id,
+    required this.name,
+    required this.polygon,
+    required this.deliveryPrice,
+    required this.minOrderAmount,
+    required this.freeDeliveryFrom,
+    required this.etaMinutes,
+    required this.priority,
   });
 
   factory Data402.fromJson(Map<String, Object?> json) =>
       _$Data402FromJson(json);
 
-  final Device26 device;
-  final Store6? store;
-  final Branch22? branch;
-  final List<Branches6> branches;
-  @JsonKey(name: 'app_release')
-  final AppRelease? appRelease;
+  final int id;
+  final String name;
+  final Polygon5 polygon;
+  @JsonKey(name: 'delivery_price')
+  final String deliveryPrice;
+  @JsonKey(name: 'min_order_amount')
+  final String minOrderAmount;
+  @JsonKey(name: 'free_delivery_from')
+  final String? freeDeliveryFrom;
+  @JsonKey(name: 'eta_minutes')
+  final int? etaMinutes;
+  final int priority;
 
   Map<String, Object?> toJson() => _$Data402ToJson(this);
 }

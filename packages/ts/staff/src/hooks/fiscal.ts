@@ -4,6 +4,7 @@ import {
   fetchFiscalReceipt,
   fetchFiscalReceipts,
   fetchFiscalSettings,
+  fetchOfdMarketplaceCard,
   retryFiscalReceipt,
   saveFiscalSettings,
   saveProductFiscal,
@@ -13,6 +14,7 @@ import {
   type FiscalReceiptsQuery,
   type FiscalSettingsInput,
   type FiscalSettingsView,
+  type OfdMarketplaceCardAnswer,
 } from '../api/fiscal';
 import type { ProductFiscalInput } from '../api/menu';
 import type { Product } from '../types';
@@ -25,6 +27,7 @@ export const fiscalKeys = {
   all: ['owner', 'fiscal'] as const,
   readiness: ['owner', 'fiscal', 'readiness'] as const,
   settings: ['owner', 'fiscal', 'settings'] as const,
+  ofdMarketplace: ['owner', 'fiscal', 'ofd-marketplace'] as const,
   receipts: (query: FiscalReceiptsQuery) => ['owner', 'fiscal', 'receipts', query] as const,
   allReceipts: ['owner', 'fiscal', 'receipts'] as const,
   receipt: (uuid: string) => ['owner', 'fiscal', 'receipt', uuid] as const,
@@ -33,6 +36,12 @@ export const fiscalKeys = {
 export function useFiscalReadiness(options: QueryExtras<FiscalReadiness> = {}) {
   const api = useStaffApi();
   return useQuery({ ...options, queryKey: fiscalKeys.readiness, queryFn: () => fetchFiscalReadiness(api) });
+}
+
+// Wave F: the store's readiness for RIZQIM's own OFD receipts (read only)
+export function useOfdMarketplaceCard(options: QueryExtras<OfdMarketplaceCardAnswer> = {}) {
+  const api = useStaffApi();
+  return useQuery({ ...options, queryKey: fiscalKeys.ofdMarketplace, queryFn: () => fetchOfdMarketplaceCard(api) });
 }
 
 export function useFiscalSettings(options: QueryExtras<FiscalSettingsView> = {}) {

@@ -3136,6 +3136,305 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/pos/ofd/daily-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * OFD marketplace: daily reports
+         * @description The daily report (DReportInfo) of each VFM and Tashkent day as sent to the OFD, newest first, pages. `status`
+         *     pending | accepted | failed (optional filter). `receipts` is the number of accepted receipts of the day,
+         *     `sales` / `refunds` / `vat` their totals in so'm, `ofd_code` / `ofd_message` the OFD's last answer. Totals over
+         *     every store.
+         */
+        get: operations["admin.pos.ofd_daily_reports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/pos/ofd/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * OFD marketplace: overview
+         * @description `enabled` is the master switch (OFD_MARKETPLACE_ENABLED), `environment` emulator | test | production, `ready`
+         *     whether a receipt could be sent right now. `problems` is what stops it (terminal_missing, certificate_expired,
+         *     certificate_not_yet_valid, key_mismatch, base_url_missing, numbers_exhausted), each with an Uzbek text.
+         *     `terminals`: every VFM, the active ones first — `current` is the one new receipts are signed with, `days_left`
+         *     of its certificate (negative: expired), `open_receipts` numbers not answered yet (a retired VFM's key file
+         *     stays until this is 0). `receipts`: pending and failed OFD receipts, journal rows that may be registered at the
+         *     OFD without an answer (`uncertain`: unanswered now, or refused after an unanswered send), paid sales whose receipt could not be built in the last 30 days
+         *     (`blocked`). `commissioner_tin` is what a restaurant registers on my.soliq.uz.
+         */
+        get: operations["admin.pos.ofd_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/pos/ofd/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * OFD marketplace: the send journal
+         * @description One row per receipt and OFD number (VFM + ReceiptSeq), newest first, pages. Filters: `store_id`, `status`
+         *     (allocated: has a number, not accepted yet; accepted; rejected: the OFD refused it for good; replaced),
+         *     `uncertain` (1: the last send got no answer), `may_be_registered` (1: the OFD may hold the number — the last
+         *     send is unanswered, or an earlier one was and the OFD then refused the number: such a sale is never built again,
+         *     only sent again as it is), `q` (a VFM number, a receipt number or the
+         *     receipt's uuid). `kind` 0 sale / refund, 1 advance, 2 credit. `receipt_status` is the fiscal receipt's (pending,
+         *     failed, issued), `error` its reason, `ofd_code` / `ofd_message` the OFD's last answer. `last_sent_at` is the
+         *     last send or the answer to it. `fiscal_sign` and `qr_url` once accepted (`non_fiscal`: an emulator or test
+         *     receipt, never shown to a customer). `retryable`: "Qayta yuborish" may be asked; `rebuildable`: "Qayta tuzib
+         *          * yuborish" may be asked (`rebuild_refusal` says why not); `superseded`: a later receipt was built instead. The
+         *     signed document and the buyer's phone are never part of the answer.
+         */
+        get: operations["admin.pos.ofd_receipts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/pos/ofd/receipts/{uuid}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * OFD marketplace: retry a receipt
+         * @description `reason`. The receipt (its uuid) is sent to the OFD at once with the number it already has; a failed one
+         *     becomes pending first. A row that is `uncertain` is sent byte for byte as before (only the same document can
+         *     bring back the answer of a number the OFD may already hold). The answer is the receipt's journal rows
+         *     afterwards. 422 `already_issued` for a registered receipt, 422 `superseded` when a later receipt was built
+         *     instead of this one, 404 for a receipt of another driver.
+         */
+        post: operations["admin.pos.ofd_receipt_retried"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/pos/ofd/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * OFD marketplace: sales whose receipt is stuck
+         * @description Paid payments of OFD-route orders whose sale receipt could not be written (`blocked`: the store's data is
+         *     incomplete — `problems`) or was refused (`failed`), newest first, pages. `status`: open (both, the default),
+         *     blocked, failed; `store_id`; `days` back (1-180, default 30). `rebuildable`: "Qayta tuzib yuborish" may be
+         *     asked, `rebuild_refusal` says why not. No customer data.
+         *
+         *     `status=manual_refund` lists another kind of open sale instead: the order was cancelled, rejected or refunded,
+         *     its payment stays paid because the money goes back by hand in the provider's cabinet (Click, Payme), the sale
+         *     receipt is registered at the OFD and no refund receipt exists yet. Once the money is back the team issues it
+         *     with "Qaytarish chekini chiqarish" (POST …/manual-refund).
+         */
+        get: operations["admin.pos.ofd_sales"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/pos/ofd/sales/{paymentId}/manual-refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * OFD marketplace: issue the refund receipt of a manual refund
+         * @description `reason`. "Qaytarish chekini chiqarish": for a payment of a cancelled, rejected or refunded order that stays
+         *     paid because its money is given back by hand in the provider's cabinet (Click, Payme). After the money went
+         *     back, this issues the refund receipt for the whole payment against the registered sale receipt. Asked twice it
+         *     issues nothing new (one receipt per sale and amount). 422 `not_ofd_order`, `not_manual_refund` (the order is not
+         *     closed, the payment is not flagged for a manual refund or is refunded already), `sale_not_issued` (the sale
+         *     receipt is not registered at the OFD: there is nothing to refund there). The answer is the refund receipt with
+         *     its journal rows.
+         */
+        post: operations["admin.pos.ofd_manual_refund_receipted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/pos/ofd/sales/{paymentId}/rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * OFD marketplace: build a sale receipt again
+         * @description `reason`. "Qayta tuzib yuborish": after the store fixed its data (an MXIK code, a package code, the TIN) the
+         *     sale receipt of the payment is built again from the order and sent. Allowed ONLY when the OFD cannot hold a
+         *     number of an earlier receipt: nothing was written yet, or every earlier receipt failed and each of its journal
+         *     rows was refused for good and is not `uncertain`. Refused with 422 otherwise: `already_issued` (a receipt or a
+         *     journal row was accepted), `may_be_registered` (a row the OFD may hold, also after a refusal: check at the OFD first), `number_open` (a
+         *     number not refused for good: use the retry), `in_progress` (a receipt is pending), `not_paid`, `not_ofd_order`,
+         *     `still_blocked` (`data.problems` lists what is still missing), `not_written`. On success the answer is the new
+         *     receipt (`rebuilt`: the number of this rebuild, 0 when it is the payment's first receipt) with its journal rows.
+         */
+        post: operations["admin.pos.ofd_sale_rebuilt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/pos/ofd/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * OFD marketplace: stores
+         * @description The stores and their readiness as stored (nobody is asked). `scope`: rollout (stores the team switched or
+         *     checked, the default), enabled, all (to find a store to switch on); `q` a part of the name; `store_id`. Pages
+         *     (`page`, `per_page` 1-100, default 30). `ready`: new orders of the store take RIZQIM's receipt (switched on, a
+         *     TIN or PINFL, the komitent check did not say `missing`); `fiscal_enabled`: the store's own fiscal mode, without
+         *     which no order takes this route. A PINFL is shown masked.
+         */
+        get: operations["admin.pos.ofd_stores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/pos/ofd/stores/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * OFD marketplace: a store's readiness
+         * @description The stored state (`enabled`, `komitent`), what the store row and its menu say without asking anyone (`local`:
+         *     products and marketplace charges without an MXIK or a package code) and the last live check (`last_check`: the
+         *     VAT payer status and the catalogue's verdict on the codes; null when none was run in 30 days). `can_enable` is
+         *     false while the store has no TIN / PINFL.
+         */
+        get: operations["admin.pos.ofd_store"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/pos/ofd/stores/{id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * OFD marketplace: check a store now
+         * @description Asks the tax committee (the komitent list, the VAT payer status) and the MXIK catalogue now. The komitent
+         *     answer is stored (a service that does not answer changes nothing: `komitent.detail` then starts with
+         *     "Tekshirilmadi"); the VAT and MXIK warnings are kept for 30 days for this card and the owner's.
+         */
+        post: operations["admin.pos.ofd_store_checked"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/pos/ofd/stores/{id}/komitent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * OFD marketplace: confirm the komitent by hand
+         * @description `registered`, `reason`, `detail` (optional, shown on the screens). For the time the tax committee's helper API
+         *     has no credentials: true stores `manual` (the store counts as registered), false stores `missing` (its new
+         *     orders go back to the provider's receipt). The next successful check replaces it with the committee's answer.
+         */
+        post: operations["admin.pos.ofd_komitent_confirmed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/pos/ofd/stores/{id}/switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * OFD marketplace: switch a store on or off
+         * @description `enabled`, `reason`. On: new online orders of the store paid into the platform's account take RIZQIM's receipt
+         *     (once the master switch is on and the komitent check does not say `missing`). Off: new orders go back to the
+         *     payment provider's receipt; orders already placed finish on their own route. A store without a TIN / PINFL
+         *     cannot be switched on: 422 `komitent_id_missing`.
+         */
+        post: operations["admin.pos.ofd_store_switched"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/pos/overview": {
         parameters: {
             query?: never;
@@ -7117,6 +7416,33 @@ export interface paths {
          *     403 `module_disabled` without the terminal_card_flow module on the till's branch.
          */
         put: operations["terminalFlow.updateDevice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/fiscal/ofd-marketplace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * OFD marketplace readiness (the store's card)
+         * @description `available` false (and `card` null) while RIZQIM's own marketplace receipts are switched off on the platform:
+         *     the page then shows nothing. Otherwise `card`: `enabled` (the RIZQIM team switched this store on), `ready` (new
+         *     online orders paid into the platform's account take RIZQIM's receipt), `commissioner_tin` (RIZQIM's TIN, which
+         *     the restaurant registers as its komissioner on my.soliq.uz), `komitent` (registered | manual | missing | null:
+         *     not checked yet, with a sentence), `local` (what the store's own data says: its TIN / PINFL — a PINFL masked —,
+         *     products and charges without an MXIK or a package code) and `last_check` (the last check the team ran against
+         *     the tax committee's catalogue: VAT payer status and MXIK / package code problems; null when none in 30 days).
+         *     Read-only. menu.view or settings.manage.
+         */
+        get: operations["ofdMarketplaceCard.show"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -22857,7 +23183,7 @@ export interface operations {
         parameters: {
             query?: {
                 state?: "active" | "all" | "open" | "acknowledged" | "resolved" | null;
-                kind?: "failed_jobs_spike" | "queue_backlog" | "pos_device_offline" | "fiscal_failures" | "settlement_failures" | "backup_stale" | "scheduler_stale" | "db_connections" | "db_long_transaction" | "db_lock_waits" | "wal_archive" | "pitr_backup_stale" | "restore_drill_stale" | "disk_usage" | "redis_memory" | "queue_worker_stale" | "realtime_down" | "table_bloat" | "partitions" | "tls_expiry" | "pos_sync_signature" | "sms_failures" | "owner_reports" | "client_errors" | "statement_unbalanced" | null;
+                kind?: "failed_jobs_spike" | "queue_backlog" | "pos_device_offline" | "fiscal_failures" | "settlement_failures" | "backup_stale" | "scheduler_stale" | "db_connections" | "db_long_transaction" | "db_lock_waits" | "wal_archive" | "pitr_backup_stale" | "restore_drill_stale" | "disk_usage" | "redis_memory" | "queue_worker_stale" | "realtime_down" | "table_bloat" | "partitions" | "tls_expiry" | "pos_sync_signature" | "sms_failures" | "owner_reports" | "client_errors" | "statement_unbalanced" | "ofd_marketplace" | null;
                 severity?: "critical" | "warning" | "info" | null;
                 store_id?: number | null;
                 per_page?: number | null;
@@ -25226,6 +25552,975 @@ export interface operations {
                 };
             };
             /** @description A paid or partly paid invoice (invoice_paid) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.pos.ofd_daily_reports": {
+        parameters: {
+            query?: {
+                status?: "pending" | "accepted" | "failed" | null;
+                per_page?: number | null;
+                page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            data: {
+                                id: number;
+                                terminal_id: string;
+                                report_date: string;
+                                /** @enum {string} */
+                                status: "pending" | "accepted" | "failed";
+                                attempts: number;
+                                sent_at: string | null;
+                                receipts: number;
+                                sales: string;
+                                refunds: string;
+                                vat: string;
+                                ofd_code: number | null;
+                                ofd_message: string | null;
+                            }[];
+                            current_page: number;
+                            last_page: number;
+                            per_page: number;
+                            total: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.pos.ofd_overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            enabled: boolean;
+                            environment: string;
+                            ready: boolean;
+                            problems: {
+                                code: string;
+                                text: string;
+                            }[];
+                            commissioner_tin: string | null;
+                            terminals: {
+                                terminal_id: string;
+                                environment: string;
+                                /** @enum {string} */
+                                status: "standby" | "active" | "retired";
+                                current: boolean;
+                                not_before: string;
+                                not_after: string;
+                                days_left: number;
+                                valid: boolean;
+                                last_receipt_seq: number;
+                                key_name: string;
+                                fingerprint: string;
+                                activated_at: string | null;
+                                retired_at: string | null;
+                                signature_rejected_at: string | null;
+                                open_receipts: number;
+                            }[];
+                            receipts: {
+                                pending: number;
+                                failed: number;
+                                uncertain: number;
+                                blocked: number;
+                                manual_refunds: number;
+                                last_accepted_at: string | null;
+                            };
+                            stores: {
+                                enabled: number;
+                                komitent_missing: number;
+                            };
+                            daily_report: {
+                                terminal_id: string;
+                                report_date: string;
+                                status: string;
+                                sent_at: string | null;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "admin.pos.ofd_receipts": {
+        parameters: {
+            query?: {
+                store_id?: number | null;
+                status?: "allocated" | "accepted" | "rejected" | "replaced" | null;
+                uncertain?: boolean | null;
+                may_be_registered?: boolean | null;
+                q?: string | null;
+                per_page?: number | null;
+                page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            data: {
+                                id: number;
+                                receipt_uuid: string;
+                                store: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                order: {
+                                    id: number;
+                                    short_code: string | null;
+                                } | null;
+                                terminal_id: string;
+                                receipt_seq: number;
+                                kind: number;
+                                is_refund: boolean;
+                                amount: string;
+                                vat: string;
+                                /** @enum {string} */
+                                status: "allocated" | "accepted" | "rejected" | "replaced";
+                                uncertain: boolean;
+                                may_be_registered: boolean;
+                                sends: number;
+                                /** @enum {string|null} */
+                                receipt_status: "pending" | "failed" | "issued" | null;
+                                error: string | null;
+                                ofd_code: number | null;
+                                ofd_message: string | null;
+                                receipt_time: string;
+                                created_at: string | null;
+                                last_sent_at: string | null;
+                                accepted_at: string | null;
+                                fiscal_sign: string | null;
+                                qr_url: string | null;
+                                non_fiscal: boolean;
+                                retryable: boolean;
+                                superseded: boolean;
+                                payment_id: number | null;
+                                rebuildable: boolean;
+                                rebuild_refusal: string | null;
+                            }[];
+                            current_page: number;
+                            last_page: number;
+                            per_page: number;
+                            total: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.pos.ofd_receipt_retried": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            receipt_uuid: string;
+                            /** @enum {string} */
+                            status: "pending" | "failed" | "issued";
+                            error: string | null;
+                            rows: {
+                                id: number;
+                                receipt_uuid: string;
+                                store: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                order: {
+                                    id: number;
+                                    short_code: string | null;
+                                } | null;
+                                terminal_id: string;
+                                receipt_seq: number;
+                                kind: number;
+                                is_refund: boolean;
+                                amount: string;
+                                vat: string;
+                                /** @enum {string} */
+                                status: "allocated" | "accepted" | "rejected" | "replaced";
+                                uncertain: boolean;
+                                may_be_registered: boolean;
+                                sends: number;
+                                /** @enum {string|null} */
+                                receipt_status: "pending" | "failed" | "issued" | null;
+                                error: string | null;
+                                ofd_code: number | null;
+                                ofd_message: string | null;
+                                receipt_time: string;
+                                created_at: string | null;
+                                last_sent_at: string | null;
+                                accepted_at: string | null;
+                                fiscal_sign: string | null;
+                                qr_url: string | null;
+                                non_fiscal: boolean;
+                                retryable: boolean;
+                                superseded: boolean;
+                                payment_id: number | null;
+                                rebuildable: boolean;
+                                rebuild_refusal: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such OFD receipt (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Issued already (already_issued) or built again (superseded) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.pos.ofd_sales": {
+        parameters: {
+            query?: {
+                status?: "open" | "blocked" | "failed" | "manual_refund" | null;
+                store_id?: number | null;
+                days?: number | null;
+                per_page?: number | null;
+                page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            data: {
+                                payment_id: number;
+                                store: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                order: {
+                                    id: number;
+                                    short_code: string | null;
+                                } | null;
+                                provider: string;
+                                amount: string;
+                                paid_at: string | null;
+                                /** @enum {string} */
+                                status: "blocked" | "failed" | "manual_refund";
+                                problems: {
+                                    code: string;
+                                    text: string;
+                                }[];
+                                receipt_uuid: string | null;
+                                rebuildable: boolean;
+                                rebuild_refusal: string | null;
+                            }[];
+                            current_page: number;
+                            last_page: number;
+                            per_page: number;
+                            total: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.pos.ofd_manual_refund_receipted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paymentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            receipt_uuid: string;
+                            /** @enum {string} */
+                            status: "pending" | "failed" | "issued";
+                            error: string | null;
+                            amount: string;
+                            rows: {
+                                id: number;
+                                receipt_uuid: string;
+                                store: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                order: {
+                                    id: number;
+                                    short_code: string | null;
+                                } | null;
+                                terminal_id: string;
+                                receipt_seq: number;
+                                kind: number;
+                                is_refund: boolean;
+                                amount: string;
+                                vat: string;
+                                /** @enum {string} */
+                                status: "allocated" | "accepted" | "rejected" | "replaced";
+                                uncertain: boolean;
+                                may_be_registered: boolean;
+                                sends: number;
+                                /** @enum {string|null} */
+                                receipt_status: "pending" | "failed" | "issued" | null;
+                                error: string | null;
+                                ofd_code: number | null;
+                                ofd_message: string | null;
+                                receipt_time: string;
+                                created_at: string | null;
+                                last_sent_at: string | null;
+                                accepted_at: string | null;
+                                fiscal_sign: string | null;
+                                qr_url: string | null;
+                                non_fiscal: boolean;
+                                retryable: boolean;
+                                superseded: boolean;
+                                payment_id: number | null;
+                                rebuildable: boolean;
+                                rebuild_refusal: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such payment (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Refused (see the description) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.pos.ofd_sale_rebuilt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paymentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            receipt_uuid: string;
+                            /** @enum {string} */
+                            status: "pending" | "failed" | "issued";
+                            error: string | null;
+                            rebuilt: number;
+                            rows: {
+                                id: number;
+                                receipt_uuid: string;
+                                store: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                order: {
+                                    id: number;
+                                    short_code: string | null;
+                                } | null;
+                                terminal_id: string;
+                                receipt_seq: number;
+                                kind: number;
+                                is_refund: boolean;
+                                amount: string;
+                                vat: string;
+                                /** @enum {string} */
+                                status: "allocated" | "accepted" | "rejected" | "replaced";
+                                uncertain: boolean;
+                                may_be_registered: boolean;
+                                sends: number;
+                                /** @enum {string|null} */
+                                receipt_status: "pending" | "failed" | "issued" | null;
+                                error: string | null;
+                                ofd_code: number | null;
+                                ofd_message: string | null;
+                                receipt_time: string;
+                                created_at: string | null;
+                                last_sent_at: string | null;
+                                accepted_at: string | null;
+                                fiscal_sign: string | null;
+                                qr_url: string | null;
+                                non_fiscal: boolean;
+                                retryable: boolean;
+                                superseded: boolean;
+                                payment_id: number | null;
+                                rebuildable: boolean;
+                                rebuild_refusal: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such payment (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The rebuild is refused (see the description) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.pos.ofd_stores": {
+        parameters: {
+            query?: {
+                scope?: "rollout" | "enabled" | "all" | null;
+                q?: string | null;
+                store_id?: number | null;
+                per_page?: number | null;
+                page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            data: {
+                                id: number;
+                                name: string;
+                                enabled: boolean;
+                                ready: boolean;
+                                fiscal_enabled: boolean;
+                                komitent_id_kind: string | null;
+                                komitent_id: string | null;
+                                komitent: {
+                                    status: string | null;
+                                    checked_at: string | null;
+                                    detail: string | null;
+                                };
+                            }[];
+                            current_page: number;
+                            last_page: number;
+                            per_page: number;
+                            total: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.pos.ofd_store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            store: {
+                                id: number;
+                                name: string;
+                            };
+                            enabled: boolean;
+                            ready: boolean;
+                            can_enable: boolean;
+                            commissioner_tin: string | null;
+                            komitent: {
+                                status: string | null;
+                                checked_at: string | null;
+                                detail: string | null;
+                            };
+                            local: {
+                                fiscal_enabled: boolean;
+                                komitent_id_kind: string | null;
+                                komitent_id: string | null;
+                                products_missing_mxik: number;
+                                products_missing_package: number;
+                                products_missing_package_sample: {
+                                    id: number;
+                                    name: string;
+                                }[];
+                                charges_missing_mxik: string[];
+                                charges_missing_package: string[];
+                            };
+                            last_check: {
+                                checked_at: string;
+                                vat: {
+                                    status: string;
+                                    payer: boolean | null;
+                                    tax_regime: string;
+                                    detail: string | null;
+                                };
+                                mxik: {
+                                    status: string;
+                                    detail: string | null;
+                                    checked: number;
+                                    problems: {
+                                        mxik: string;
+                                        package_code: string | null;
+                                        problem: string;
+                                        text: string;
+                                        replacement: string | null;
+                                        products: {
+                                            id: number;
+                                            name: string;
+                                        }[];
+                                        charges: string[];
+                                    }[];
+                                };
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such store (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.pos.ofd_store_checked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            store: {
+                                id: number;
+                                name: string;
+                            };
+                            enabled: boolean;
+                            ready: boolean;
+                            can_enable: boolean;
+                            commissioner_tin: string | null;
+                            komitent: {
+                                status: string | null;
+                                checked_at: string | null;
+                                detail: string | null;
+                            };
+                            local: {
+                                fiscal_enabled: boolean;
+                                komitent_id_kind: string | null;
+                                komitent_id: string | null;
+                                products_missing_mxik: number;
+                                products_missing_package: number;
+                                products_missing_package_sample: {
+                                    id: number;
+                                    name: string;
+                                }[];
+                                charges_missing_mxik: string[];
+                                charges_missing_package: string[];
+                            };
+                            last_check: {
+                                checked_at: string;
+                                vat: {
+                                    status: string;
+                                    payer: boolean | null;
+                                    tax_regime: string;
+                                    detail: string | null;
+                                };
+                                mxik: {
+                                    status: string;
+                                    detail: string | null;
+                                    checked: number;
+                                    problems: {
+                                        mxik: string;
+                                        package_code: string | null;
+                                        problem: string;
+                                        text: string;
+                                        replacement: string | null;
+                                        products: {
+                                            id: number;
+                                            name: string;
+                                        }[];
+                                        charges: string[];
+                                    }[];
+                                };
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such store (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "admin.pos.ofd_komitent_confirmed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    registered: boolean;
+                    detail?: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            store: {
+                                id: number;
+                                name: string;
+                            };
+                            enabled: boolean;
+                            ready: boolean;
+                            can_enable: boolean;
+                            commissioner_tin: string | null;
+                            komitent: {
+                                status: string | null;
+                                checked_at: string | null;
+                                detail: string | null;
+                            };
+                            local: {
+                                fiscal_enabled: boolean;
+                                komitent_id_kind: string | null;
+                                komitent_id: string | null;
+                                products_missing_mxik: number;
+                                products_missing_package: number;
+                                products_missing_package_sample: {
+                                    id: number;
+                                    name: string;
+                                }[];
+                                charges_missing_mxik: string[];
+                                charges_missing_package: string[];
+                            };
+                            last_check: {
+                                checked_at: string;
+                                vat: {
+                                    status: string;
+                                    payer: boolean | null;
+                                    tax_regime: string;
+                                    detail: string | null;
+                                };
+                                mxik: {
+                                    status: string;
+                                    detail: string | null;
+                                    checked: number;
+                                    problems: {
+                                        mxik: string;
+                                        package_code: string | null;
+                                        problem: string;
+                                        text: string;
+                                        replacement: string | null;
+                                        products: {
+                                            id: number;
+                                            name: string;
+                                        }[];
+                                        charges: string[];
+                                    }[];
+                                };
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such store (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.pos.ofd_store_switched": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            store: {
+                                id: number;
+                                name: string;
+                            };
+                            enabled: boolean;
+                            ready: boolean;
+                            can_enable: boolean;
+                            commissioner_tin: string | null;
+                            komitent: {
+                                status: string | null;
+                                checked_at: string | null;
+                                detail: string | null;
+                            };
+                            local: {
+                                fiscal_enabled: boolean;
+                                komitent_id_kind: string | null;
+                                komitent_id: string | null;
+                                products_missing_mxik: number;
+                                products_missing_package: number;
+                                products_missing_package_sample: {
+                                    id: number;
+                                    name: string;
+                                }[];
+                                charges_missing_mxik: string[];
+                                charges_missing_package: string[];
+                            };
+                            last_check: {
+                                checked_at: string;
+                                vat: {
+                                    status: string;
+                                    payer: boolean | null;
+                                    tax_regime: string;
+                                    detail: string | null;
+                                };
+                                mxik: {
+                                    status: string;
+                                    detail: string | null;
+                                    checked: number;
+                                    problems: {
+                                        mxik: string;
+                                        package_code: string | null;
+                                        problem: string;
+                                        text: string;
+                                        replacement: string | null;
+                                        products: {
+                                            id: number;
+                                            name: string;
+                                        }[];
+                                        charges: string[];
+                                    }[];
+                                };
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No such store (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The store has no TIN or PINFL (komitent_id_missing) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -37074,6 +38369,81 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "ofdMarketplaceCard.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            available: boolean;
+                            card: {
+                                enabled: boolean;
+                                ready: boolean;
+                                commissioner_tin: string | null;
+                                komitent: {
+                                    status: string | null;
+                                    checked_at: string | null;
+                                    detail: string | null;
+                                };
+                                local: {
+                                    fiscal_enabled: boolean;
+                                    komitent_id_kind: string | null;
+                                    komitent_id: string | null;
+                                    products_missing_mxik: number;
+                                    products_missing_package: number;
+                                    products_missing_package_sample: {
+                                        id: number;
+                                        name: string;
+                                    }[];
+                                    charges_missing_mxik: string[];
+                                    charges_missing_package: string[];
+                                };
+                                last_check: {
+                                    checked_at: string;
+                                    vat: {
+                                        status: string;
+                                        payer: boolean | null;
+                                        tax_regime: string;
+                                        detail: string | null;
+                                    };
+                                    mxik: {
+                                        status: string;
+                                        detail: string | null;
+                                        checked: number;
+                                        problems: {
+                                            mxik: string;
+                                            package_code: string | null;
+                                            problem: string;
+                                            text: string;
+                                            replacement: string | null;
+                                            products: {
+                                                id: number;
+                                                name: string;
+                                            }[];
+                                            charges: string[];
+                                        }[];
+                                    };
+                                } | null;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
         };
     };
     "fiscalSettings.readiness": {

@@ -9,7 +9,7 @@ use InvalidArgumentException;
 
 /**
  * Resolves the driver a store's receipts go to (FiscalSettings::driver(): the configured one in fiscal mode, else
- * `null`) from config('fiscal.drivers').
+ * `null`) from config('fiscal.drivers'), and the platform's own drivers from config('fiscal.platform_drivers').
  */
 class FiscalGatewayManager
 {
@@ -17,7 +17,8 @@ class FiscalGatewayManager
 
     public function driver(string $name): FiscalGateway
     {
-        $class = config("fiscal.drivers.{$name}");
+        // Wave F: `platform_drivers` are the platform's own (FiscalService::issueWith); a store cannot choose one
+        $class = config("fiscal.drivers.{$name}") ?? config("fiscal.platform_drivers.{$name}");
         if (!is_string($class) || $class === '') {
             throw new InvalidArgumentException("Unknown fiscal driver [{$name}].");
         }
@@ -28,6 +29,11 @@ class FiscalGatewayManager
         }
 
         return $gateway;
+    }
+
+    public function has(string $name): bool
+    {
+        return is_string(config("fiscal.drivers.{$name}") ?? config("fiscal.platform_drivers.{$name}"));
     }
 
     public function driverNameFor(Store $store): string

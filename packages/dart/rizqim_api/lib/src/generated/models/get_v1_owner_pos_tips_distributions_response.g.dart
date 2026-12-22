@@ -11,7 +11,7 @@ _$GetV1OwnerPosTipsDistributionsResponseFromJson(Map<String, dynamic> json) =>
     GetV1OwnerPosTipsDistributionsResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data176.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data177.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$GetV1OwnerPosTipsDistributionsResponseToJson(

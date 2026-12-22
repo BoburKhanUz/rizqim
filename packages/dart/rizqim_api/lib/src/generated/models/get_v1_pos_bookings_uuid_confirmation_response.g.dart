@@ -11,7 +11,7 @@ _$GetV1PosBookingsUuidConfirmationResponseFromJson(Map<String, dynamic> json) =>
     GetV1PosBookingsUuidConfirmationResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data290.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data291.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$GetV1PosBookingsUuidConfirmationResponseToJson(

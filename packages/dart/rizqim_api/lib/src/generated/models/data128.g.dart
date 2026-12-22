@@ -17,8 +17,8 @@ Data128 _$Data128FromJson(Map<String, dynamic> json) => Data128(
   isActive: json['is_active'] as bool,
   status: json['status'] as String,
   statusLabel: json['status_label'] as String,
-  links: Links5.fromJson(json['links'] as Map<String, dynamic>),
-  counts: Counts4.fromJson(json['counts'] as Map<String, dynamic>),
+  links: Links4.fromJson(json['links'] as Map<String, dynamic>),
+  counts: Counts3.fromJson(json['counts'] as Map<String, dynamic>),
   createdAt: json['created_at'] as String?,
 );
 

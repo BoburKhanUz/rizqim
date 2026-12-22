@@ -370,6 +370,10 @@ class CreateOrderAction
                 $paymentOwner = 'PLATFORM';
             }
 
+            // Wave F: who issues the order's fiscal receipt, fixed here like the payment owner (RIZQIM's own OFD
+            // receipt, or the payment provider's as before); every later step reads it from the order
+            $fiscalRoute = app(\App\Domain\Fiscal\Ofd\MarketplaceFiscalRoute::class)->decide($store, (string) $paymentMethod, $paymentOwner, $channel);
+
             // Discount is computed only on the server, from a promo code locked for the rest of the transaction
             $discount = Money::zero();
             $promoCodeId = null;
@@ -442,6 +446,7 @@ class CreateOrderAction
                 'order_type' => $payload['type'],
                 'payment_method' => $paymentMethod,
                 'payment_owner' => $paymentOwner,
+                'fiscal_route' => $fiscalRoute,
                 'payment_status' => $paymentStatus,
                 'shipping_address' => [
                     'address' => $customerAddress,

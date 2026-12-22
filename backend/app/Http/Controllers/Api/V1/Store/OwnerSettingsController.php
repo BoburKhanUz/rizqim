@@ -380,7 +380,8 @@ class OwnerSettingsController extends Controller
      */
     private function saveStore(Store $store, Request $request, array $paymentSettings, array $fiscalUpdate, array $sellerUpdate): void
     {
-        $store->update([
+        // Wave F review: under the store's row lock, with the RIZQIM team's fiscal keys as stored right now
+        \App\Domain\Fiscal\FiscalSettings::saveKeepingTeamKeys($store, $fiscalUpdate, fn (array $fiscalUpdate) => $store->update([
             'logo' => $request->logo,
             'banner' => $request->banner,
             'description' => $request->description,
@@ -392,7 +393,7 @@ class OwnerSettingsController extends Controller
         ] + ($request->has('phone') ? ['phone' => $request->phone] : []) // a client that never sends phone keeps it
             + $request->only(['name', 'timezone']) // P2-12
             + $fiscalUpdate // P3-11
-            + $sellerUpdate); // Wave P (receipts)
+            + $sellerUpdate)); // Wave P (receipts)
     }
 
     /**

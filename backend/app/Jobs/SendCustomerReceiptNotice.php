@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Fiscal\FiscalReceiptType;
+use App\Domain\Fiscal\Ofd\OfdMarketplace;
 use App\Domain\Integrations\FiscalizedBy;
 use App\Domain\Receipts\CustomerOrderReceipts;
 use App\Enums\NotificationChannel;
@@ -29,7 +30,8 @@ use Throwable;
  * commit, on a worker:
  *
  *  - a sale receipt records who issued the order's receipt in orders.fiscalized_by, when nothing has yet
- *    (`payment_provider` for a receipt Payme / Click / Paylov registered, `venue_pos` for the till's);
+ *    (`payment_provider` for a receipt Payme / Click / Paylov registered, `rizqim_marketplace` for RIZQIM's own
+ *    receipt of a marketplace order (wave F, driver `ofd_marketplace`), `venue_pos` for the till's);
  *  - the order's customer (a Mini App or mobile order; a till order's user is the cashier) gets one Telegram message:
  *    "Buyurtma #... fiskal cheki tayyor" (or "qaytarish cheki"), a "Chekni ochish" URL button and the Mini App button.
  *    Only an https link on the tax committee's host is sent (CustomerOrderReceipts::publicUrl). Nothing for a customer
@@ -75,7 +77,12 @@ class SendCustomerReceiptNotice implements ShouldQueueAfterCommit
 
         if ($receipt->type === FiscalReceiptType::SALE && $order->fiscalized_by === null) {
             Order::whereKey($order->id)->whereNull('fiscalized_by')->toBase()->update([
-                'fiscalized_by' => ($receipt->driver === 'external' ? FiscalizedBy::PAYMENT_PROVIDER : FiscalizedBy::VENUE_POS)->value,
+                'fiscalized_by' => (match ($receipt->driver) {
+                    'external' => FiscalizedBy::PAYMENT_PROVIDER,
+                    // Wave F: RIZQIM's own receipt of a marketplace order, sent straight to the OFD
+                    OfdMarketplace::DRIVER => FiscalizedBy::RIZQIM_MARKETPLACE,
+                    default => FiscalizedBy::VENUE_POS,
+                })->value,
             ]);
         }
 

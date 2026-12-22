@@ -11,7 +11,7 @@ GetV1PosTipsResponse _$GetV1PosTipsResponseFromJson(
 ) => GetV1PosTipsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data379.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data380.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1PosTipsResponseToJson(

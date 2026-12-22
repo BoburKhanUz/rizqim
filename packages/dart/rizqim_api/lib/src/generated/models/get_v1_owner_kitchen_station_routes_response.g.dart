@@ -12,7 +12,7 @@ _$GetV1OwnerKitchenStationRoutesResponseFromJson(Map<String, dynamic> json) =>
       success: json['success'] as bool,
       message: json['message'] as String,
       data: (json['data'] as List<dynamic>)
-          .map((e) => Data119.fromJson(e as Map<String, dynamic>))
+          .map((e) => Data120.fromJson(e as Map<String, dynamic>))
           .toList(),
     );
 

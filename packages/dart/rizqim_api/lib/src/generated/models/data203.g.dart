@@ -7,63 +7,13 @@ part of 'data203.dart';
 // **************************************************************************
 
 Data203 _$Data203FromJson(Map<String, dynamic> json) => Data203(
+  queued: json['queued'] as bool,
   businessDate: json['business_date'] as String,
-  timezone: json['timezone'] as String,
-  generatedAt: json['generated_at'] as String,
-  basis: json['basis'] as String,
-  finalValue: json['final'] as bool,
-  store: Store3.fromJson(json['store'] as Map<String, dynamic>),
-  sales: Sales.fromJson(json['sales'] as Map<String, dynamic>),
-  byTender: (json['by_tender'] as List<dynamic>)
-      .map((e) => ByTender2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  byWaiter: (json['by_waiter'] as List<dynamic>)
-      .map((e) => ByWaiter.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  discounts: Discounts.fromJson(json['discounts'] as Map<String, dynamic>),
-  voids: Voids.fromJson(json['voids'] as Map<String, dynamic>),
-  refunds: Refunds2.fromJson(json['refunds'] as Map<String, dynamic>),
-  cash: Cash.fromJson(json['cash'] as Map<String, dynamic>),
-  batchWriteoffs: BatchWriteoffs.fromJson(
-    json['batch_writeoffs'] as Map<String, dynamic>,
-  ),
-  shifts: (json['shifts'] as List<dynamic>)
-      .map((e) => Shifts4.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  branches: (json['branches'] as List<dynamic>)
-      .map((e) => Branches5.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  online: Online.fromJson(json['online'] as Map<String, dynamic>),
-  grandTotal: json['grand_total'] as String,
-  unassignedPayments: UnassignedPayments.fromJson(
-    json['unassigned_payments'] as Map<String, dynamic>,
-  ),
-  topProducts: (json['top_products'] as List<dynamic>)
-      .map((e) => TopProducts2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  compare: Compare.fromJson(json['compare'] as Map<String, dynamic>),
+  chats: (json['chats'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data203ToJson(Data203 instance) => <String, dynamic>{
+  'queued': instance.queued,
   'business_date': instance.businessDate,
-  'timezone': instance.timezone,
-  'generated_at': instance.generatedAt,
-  'basis': instance.basis,
-  'final': instance.finalValue,
-  'store': instance.store,
-  'sales': instance.sales,
-  'by_tender': instance.byTender,
-  'by_waiter': instance.byWaiter,
-  'discounts': instance.discounts,
-  'voids': instance.voids,
-  'refunds': instance.refunds,
-  'cash': instance.cash,
-  'batch_writeoffs': instance.batchWriteoffs,
-  'shifts': instance.shifts,
-  'branches': instance.branches,
-  'online': instance.online,
-  'grand_total': instance.grandTotal,
-  'unassigned_payments': instance.unassignedPayments,
-  'top_products': instance.topProducts,
-  'compare': instance.compare,
+  'chats': instance.chats,
 };

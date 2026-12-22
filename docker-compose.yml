@@ -16,6 +16,11 @@ x-backend: &backend
     - ./backend/.env
   volumes:
     - backend_storage:/var/www/html/storage/app
+    # OFD marketpleys (F to'lqini) VFM kaliti: sukut bo'yicha ULANMAGAN. Yoqilganda serverdagi papkani faqat o'qish (:ro)
+    # uchun ulang — backend, queue, queue-reports va scheduler hammasi shu ro'yxatni oladi (chekni navbat imzolaydi,
+    # tayyorgarlikni backend va scheduler tekshiradi). Bu faylni o'zgartirmasdan docker-compose.override.yml orqali ham
+    # mumkin; yozish huquqi faqat bir martalik `ofd:csr` uchun (docs/OPERATIONS.md, 43.2). Namuna:
+    # - /etc/rizqim/ofd:/run/secrets/ofd:ro
 
 # Docker tarmog'iga xos qiymatlar (environment env_file dan ustun): backend/.env dagi 127.0.0.1 o'rniga xizmat nomlari.
 # Kesh, navbat, sessiya va rate-limit drayverlari (CACHE_STORE, QUEUE_CONNECTION, SESSION_DRIVER) backend/.env da;

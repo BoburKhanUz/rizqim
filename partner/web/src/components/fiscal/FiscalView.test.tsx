@@ -32,10 +32,84 @@ const base = (over: Parameters<typeof mockFetch>[0] = {}, keys?: string[]) =>
   mockFetch({
     'GET /api/v1/me/permissions': () => ownerAnswer(keys),
     'GET /api/v1/owner/fiscal/readiness': () => ok(readiness()),
+    'GET /api/v1/owner/fiscal/ofd-marketplace': () => ok({ available: false, card: null }),
     'GET /api/v1/owner/products': () =>
       json({ success: true, data: [product({ id: 7, name: 'Osh', variants: [variant({ id: 11, product_id: 7 })] }), product({ id: 8, name: 'Qozon ijarasi', kind: 'service', variants: [variant({ id: 12, product_id: 8, name: 'soatiga', price: '300000.00' })] })] }),
     ...over,
   });
+
+const ofdCard = (over: Record<string, unknown> = {}) => ({
+  enabled: false,
+  ready: false,
+  commissioner_tin: '309876543',
+  komitent: { status: 'missing', checked_at: '2026-12-22T12:00:00+05:00', detail: null },
+  local: {
+    fiscal_enabled: true,
+    komitent_id_kind: 'tin',
+    komitent_id: '305123456',
+    products_missing_mxik: 2,
+    products_missing_package: 3,
+    products_missing_package_sample: [
+      { id: 7, name: 'Osh' },
+      { id: 9, name: 'Somsa' },
+    ],
+    charges_missing_mxik: [],
+    charges_missing_package: ['delivery'],
+  },
+  last_check: {
+    checked_at: '2026-12-21T10:00:00+05:00',
+    vat: { status: 'ok', payer: true, tax_regime: 'vat', detail: null },
+    mxik: { status: 'warning', detail: null, checked: 4, problems: [{ mxik: MXIK_A, package_code: '1520627', problem: 'package_mismatch', text: 'Qadoq kodi bu MXIK kodiga tegishli emas.', replacement: null, products: [{ id: 7, name: 'Osh' }], charges: [] }] },
+  },
+  ...over,
+});
+
+describe('OFD marketpleys: the read-only readiness card', () => {
+  it('is not shown while the platform switch is off', async () => {
+    base();
+    renderPage(<FiscalView />);
+    expect(await screen.findByText('Osh')).toBeInTheDocument();
+    expect(screen.queryByText('Onlayn buyurtma cheklari (RIZQIM orqali)')).not.toBeInTheDocument();
+  });
+
+  it('shows the state, what to do on my.soliq.uz and the MXIK and package problems, with nothing to press', async () => {
+    const { calls } = base({ 'GET /api/v1/owner/fiscal/ofd-marketplace': () => ok({ available: true, card: ofdCard() }) });
+    renderPage(<FiscalView />);
+    expect(await screen.findByRole('heading', { name: 'Onlayn buyurtma cheklari (RIZQIM orqali)' })).toBeInTheDocument();
+    expect(screen.getByText("Cheklar hozircha to'lov provayderi orqali")).toBeInTheDocument();
+    expect(screen.getByText('Hali yoqilmagan')).toBeInTheDocument();
+    expect(screen.getByText("Komitent: ro'yxatda yo'q")).toBeInTheDocument();
+    const todo = within(screen.getByRole('list', { name: 'Nima qilish kerak' }));
+    expect(todo.getByText(/my\.soliq\.uz kabinetida RIZQIM'ni \(STIR 309876543\) komissioner/)).toBeInTheDocument();
+    expect(todo.getByText("2 ta taomda MXIK kodi yo'q: quyidagi jadvalda to'ldiring.")).toBeInTheDocument();
+    expect(todo.getByText("3 ta taomda qadoq kodi yo'q (OFD chekida majburiy): Osh, Somsa, …")).toBeInTheDocument();
+    expect(todo.getByText("Xizmat qatorlarida qadoq kodi yo'q: Yetkazib berish")).toBeInTheDocument();
+    expect(screen.getByText(/Qadoq kodi bu MXIK kodiga tegishli emas\./)).toBeInTheDocument();
+    // Read only: the card sends nothing but its one GET
+    expect(calls.filter((call) => new URL(call.url).pathname.includes('ofd-marketplace')).map((call) => call.method)).toEqual(['GET']);
+  });
+
+  it('says the receipts go through RIZQIM once the team switched the store on and the komitent is confirmed', async () => {
+    base({
+      'GET /api/v1/owner/fiscal/ofd-marketplace': () =>
+        ok({
+          available: true,
+          card: ofdCard({
+            enabled: true,
+            ready: true,
+            komitent: { status: 'manual', checked_at: null, detail: null },
+            local: { ...ofdCard().local, products_missing_mxik: 0, products_missing_package: 0, products_missing_package_sample: [], charges_missing_package: [] },
+            last_check: null,
+          }),
+        }),
+    });
+    renderPage(<FiscalView />);
+    expect(await screen.findByText('Cheklar RIZQIM orqali chiqmoqda')).toBeInTheDocument();
+    expect(screen.getByText('RIZQIM jamoasi yoqgan')).toBeInTheDocument();
+    expect(screen.getByText('Komitent: jamoa tasdiqlagan')).toBeInTheDocument();
+    expect(screen.getByText("Ovqatxona ma'lumotlarida kamchilik topilmadi.")).toBeInTheDocument();
+  });
+});
 
 describe('Fiskal tayyorlik: the products without an MXIK', () => {
   it('lists the products and the charges that have no code, and the state of the fiscal mode', async () => {

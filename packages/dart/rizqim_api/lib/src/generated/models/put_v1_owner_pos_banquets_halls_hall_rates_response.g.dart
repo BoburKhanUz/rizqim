@@ -12,7 +12,7 @@ _$PutV1OwnerPosBanquetsHallsHallRatesResponseFromJson(
 ) => PutV1OwnerPosBanquetsHallsHallRatesResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data149.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data150.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PutV1OwnerPosBanquetsHallsHallRatesResponseToJson(

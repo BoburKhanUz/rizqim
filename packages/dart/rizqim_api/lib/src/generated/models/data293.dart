@@ -4,9 +4,9 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'booking3.dart';
-import 'payment2.dart';
-import 'fiscal30.dart';
+import 'booking2.dart';
+import 'payment.dart';
+import 'fiscal29.dart';
 
 part 'data293.g.dart';
 
@@ -21,9 +21,9 @@ class Data293 {
   factory Data293.fromJson(Map<String, Object?> json) =>
       _$Data293FromJson(json);
 
-  final Booking3 booking;
-  final Payment2 payment;
-  final Fiscal30 fiscal;
+  final Booking2 booking;
+  final Payment payment;
+  final Fiscal29 fiscal;
 
   Map<String, Object?> toJson() => _$Data293ToJson(this);
 }

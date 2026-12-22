@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data169.dart';
+import 'data170.dart';
 
 part 'get_v1_owner_pos_qr_payments_unmatched_response.g.dart';
 
@@ -22,7 +22,7 @@ class GetV1OwnerPosQrPaymentsUnmatchedResponse {
 
   final bool success;
   final String message;
-  final Data169 data;
+  final Data170 data;
 
   Map<String, Object?> toJson() =>
       _$GetV1OwnerPosQrPaymentsUnmatchedResponseToJson(this);

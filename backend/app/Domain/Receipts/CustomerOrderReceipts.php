@@ -4,6 +4,7 @@ namespace App\Domain\Receipts;
 
 use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Fiscal\FiscalReceiptType;
+use App\Domain\Fiscal\Ofd\OfdMarketplace;
 use App\Domain\Pos\QrPayments\UzQr\SendUzQrReceiptLink;
 use App\Enums\PaymentStatus;
 use App\Models\FiscalReceipt;
@@ -23,7 +24,8 @@ use Illuminate\Support\Facades\DB;
  *  - `seller`: the order's orders.seller_snapshot, or the store's current details for an order from before it
  *    (SellerDetails);
  *  - `receipts`: its sale and refund receipts from fiscal_receipts — an online payment's (subject `order`: Payme,
- *    Click, Paylov), the till's (subject `order_bill` of one of its bills, and the `pos_refund` refunds of those) —
+ *    Click, Paylov; wave F: RIZQIM's own marketplace receipt, provider `rizqim`), the till's (subject `order_bill` of
+ *    one of its bills, and the `pos_refund` refunds of those) —
  *    each as {uuid, type: sale|refund, status, provider, url, issued_at}. `status` is `ready` (registered, `url` is the
  *    link), `pending` ("tayyorlanmoqda") or `unavailable` (refused, blocked or without a usable link: the customer asks
  *    the restaurant). An online payment whose receipt is not in fiscal_receipts yet says so from its payload.fiscal
@@ -41,6 +43,9 @@ final class CustomerOrderReceipts
     public const READY = 'ready';
     public const PENDING = 'pending';
     public const UNAVAILABLE = 'unavailable';
+
+    /** Wave F: `provider` of a receipt RIZQIM issued itself as the marketplace (fiscal driver `ofd_marketplace`) */
+    public const PROVIDER_RIZQIM = 'rizqim';
 
     private const CHUNK = 1000;
 
@@ -199,6 +204,13 @@ final class CustomerOrderReceipts
      */
     private function forOrder(Collection $receipts, Collection $payments): array
     {
+        // Wave F: a receipt RIZQIM sends to the OFD emulator or the OFD's test server has no legal force. It is
+        // non_fiscal from the moment it is written (FiscalService) and left out by the query in every state; this is
+        // the second lock for rows written before that
+        if (!$this->marketplaceReceiptsAreFiscal()) {
+            $receipts = $receipts->reject(fn (FiscalReceipt $receipt) => $receipt->driver === OfdMarketplace::DRIVER)->values();
+        }
+
         $entries = $receipts
             ->sortBy(fn (FiscalReceipt $receipt) => [$receipt->type === FiscalReceiptType::SALE ? 0 : 1, $receipt->issued_at?->getTimestamp() ?? PHP_INT_MAX, $receipt->id])
             ->map(fn (FiscalReceipt $receipt) => $this->entry($receipt))
@@ -212,6 +224,17 @@ final class CustomerOrderReceipts
         foreach ($payments as $payment) {
             $fiscal = is_array($payment->payload['fiscal'] ?? null) ? $payment->payload['fiscal'] : [];
             $provider = is_string($fiscal['provider'] ?? null) ? $fiscal['provider'] : (string) $payment->provider;
+            if ($provider === OfdMarketplace::DRIVER) {
+                // Wave F: RIZQIM's own receipt; outside production it has no legal force and is never shown
+                if (!$this->marketplaceReceiptsAreFiscal()) {
+                    continue;
+                }
+                // Its state was written for an emulator or test receipt (before the environment became production)
+                if (!empty($fiscal['non_fiscal'])) {
+                    continue;
+                }
+                $provider = self::PROVIDER_RIZQIM;
+            }
 
             if (!$hasSale && ($status = $this->stateOf($fiscal['status'] ?? null)) !== null) {
                 array_unshift($entries, $this->pendingEntry('sale', $status, $provider));
@@ -251,10 +274,20 @@ final class CustomerOrderReceipts
             'uuid' => $receipt->uuid,
             'type' => $receipt->type->value,
             'status' => $status,
-            'provider' => $receipt->driver === 'external' ? $receipt->provider : 'pos',
+            'provider' => match ($receipt->driver) {
+                'external' => $receipt->provider,
+                // Wave F: RIZQIM's own receipt of a marketplace order
+                OfdMarketplace::DRIVER => self::PROVIDER_RIZQIM,
+                default => 'pos',
+            },
             'url' => $url,
             'issued_at' => $receipt->status === FiscalReceiptStatus::ISSUED ? $receipt->issued_at?->toIso8601String() : null,
         ];
+    }
+
+    private function marketplaceReceiptsAreFiscal(): bool
+    {
+        return OfdMarketplace::isFiscal(OfdMarketplace::environment());
     }
 
     /**

@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'limits3.dart';
-import 'stations3.dart';
+import 'limits2.dart';
+import 'stations2.dart';
 import 'products6.dart';
 
 part 'data118.g.dart';
@@ -29,8 +29,8 @@ class Data118 {
   final bool enabled;
   @JsonKey(name: 'expo_scope')
   final String expoScope;
-  final Limits3 limits;
-  final List<Stations3> stations;
+  final Limits2 limits;
+  final List<Stations2> stations;
   final List<Products6> products;
 
   Map<String, Object?> toJson() => _$Data118ToJson(this);

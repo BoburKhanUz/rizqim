@@ -11,7 +11,7 @@ _$PostV1OwnerMarketingCampaignsResponseFromJson(Map<String, dynamic> json) =>
     PostV1OwnerMarketingCampaignsResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data126.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data127.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PostV1OwnerMarketingCampaignsResponseToJson(

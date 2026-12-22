@@ -115,6 +115,9 @@ class RevisionMapCoverageTest extends TestCase
             // (nightly; the funnel every 15 minutes). The report pages read them when they open (plain GET, no ETag,
             // no refetch interval, no live channel); no till or order screen shows them
             'store_customer_stats', 'store_cohort_stats', 'analytics_funnel_daily', 'analytics_product_daily',
+            // Wave F: the send journal of an OFD marketplace receipt (what was signed, the OFD's answer). Written by
+            // the fiscal gateway next to the fiscal_receipts row, which is BRANCH-tracked and is what screens show
+            'ofd_marketplace_receipts',
         ];
         foreach (RevisionMap::TABLES as $table => $rules) {
             if ($rules[0][0] !== RevisionMap::NONE) {

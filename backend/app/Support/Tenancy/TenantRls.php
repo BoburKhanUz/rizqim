@@ -51,6 +51,9 @@ final class TenantRls
         // store. Written by queue and console only (the login role); a tenant request reads its own store's rows.
         // analytics_funnel_daily also holds the platform's rows with store_id 0, which no tenant matches
         'store_customer_stats', 'store_cohort_stats', 'analytics_funnel_daily', 'analytics_product_daily',
+        // Wave F (migration 2026_12_26_100000_create_ofd_marketplace_tables): the send journal of RIZQIM's marketplace
+        // receipts (one row per receipt and OFD number; holds the signed JSON, which may carry the buyer's phone)
+        'ofd_marketplace_receipts',
     ];
 
     /** The policy's expression, as the migration writes it (setupProblems() compares what the catalog holds with it) */

@@ -17,6 +17,7 @@ import {
 import { useI18n } from '../I18nProvider';
 import { errorText } from '../management/errors';
 import { Gate } from '../pos/Gate';
+import { OfdMarketplaceCard } from './OfdMarketplaceCard';
 import { DataTable, Td, Th } from '../reports/ui';
 import { labelFor } from '../reports/format';
 import { sortServerErrors } from '../pos/serverErrors';
@@ -36,9 +37,12 @@ export function ReadinessPanel({ canEditMenu, canOpenSettings, onOpenSettings }:
   const products = useOwnerProducts({ enabled: canEditMenu });
 
   return (
-    <Gate query={readiness} count={3}>
-      {(data) => <ReadinessBody data={data} products={products.data} productsFailed={products.isError} canEditMenu={canEditMenu} canOpenSettings={canOpenSettings} onOpenSettings={onOpenSettings} />}
-    </Gate>
+    <div className="flex flex-col gap-4">
+      <OfdMarketplaceCard />
+      <Gate query={readiness} count={3}>
+        {(data) => <ReadinessBody data={data} products={products.data} productsFailed={products.isError} canEditMenu={canEditMenu} canOpenSettings={canOpenSettings} onOpenSettings={onOpenSettings} />}
+      </Gate>
+    </div>
   );
 }
 

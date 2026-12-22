@@ -12,7 +12,7 @@ _$PostV1OwnerReportsDailySettingsTestResponseFromJson(
 ) => PostV1OwnerReportsDailySettingsTestResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data202.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data203.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1OwnerReportsDailySettingsTestResponseToJson(

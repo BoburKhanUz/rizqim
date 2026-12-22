@@ -204,6 +204,9 @@ final class FiscalSettings
         return is_bool($value) ? $value : null;
     }
 
+    /** Keys of stores.fiscal_settings only the RIZQIM team writes (OfdReadiness::SETTINGS_KEY); see saveKeepingTeamKeys() */
+    public const TEAM_KEYS = ['ofd_marketplace'];
+
     /**
      * Validates the fiscal part of a settings request (`tin`, `tax_regime`, `fiscal_settings`; each optional, left
      * out = kept) and returns the store attributes to save. Turning fiscal mode on needs the TIN and the tax regime.
@@ -295,6 +298,37 @@ final class FiscalSettings
         }
 
         return $update;
+    }
+
+    /**
+     * Wave F review: saves a validatedUpdate() without losing what the RIZQIM team (or its nightly komitent check)
+     * wrote into the same JSON meanwhile. validatedUpdate() merged the owner's keys into the settings as the request
+     * read them; the team's keys (TEAM_KEYS: the OFD marketplace switch and komitent state, written under the store's
+     * row lock by OfdReadiness) may be newer in the database by the time this saves. So the save runs under the same
+     * row lock and those keys are taken from the row as it is then: the owner's form never owns them.
+     *
+     * @param  array<string, mixed>  $update  what validatedUpdate() returned (plus anything else $save stores)
+     * @param  \Closure(array<string, mixed>): mixed  $save
+     */
+    public static function saveKeepingTeamKeys(Store $store, array $update, \Closure $save): mixed
+    {
+        if (!is_array($update['fiscal_settings'] ?? null)) {
+            return $save($update);
+        }
+
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($store, $update, $save) {
+            $row = Store::withTrashed()->whereKey($store->id)->lockForUpdate()->first(['id', 'fiscal_settings']);
+            $stored = $row !== null && is_array($row->fiscal_settings) ? $row->fiscal_settings : [];
+            foreach (self::TEAM_KEYS as $key) {
+                if (array_key_exists($key, $stored)) {
+                    $update['fiscal_settings'][$key] = $stored[$key];
+                } else {
+                    unset($update['fiscal_settings'][$key]);
+                }
+            }
+
+            return $save($update);
+        });
     }
 
     /**

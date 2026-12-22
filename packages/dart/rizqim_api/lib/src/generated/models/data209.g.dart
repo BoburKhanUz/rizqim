@@ -7,55 +7,41 @@ part of 'data209.dart';
 // **************************************************************************
 
 Data209 _$Data209FromJson(Map<String, dynamic> json) => Data209(
-  period: Period11.fromJson(json['period'] as Map<String, dynamic>),
+  period: Period10.fromJson(json['period'] as Map<String, dynamic>),
   branchId: (json['branch_id'] as num?)?.toInt(),
-  summary: Summary6.fromJson(json['summary'] as Map<String, dynamic>),
-  byStatus: Map<String, int>.from(json['by_status'] as Map),
-  series: (json['series'] as List<dynamic>)
-      .map((e) => Series3.fromJson(e as Map<String, dynamic>))
+  channels: (json['channels'] as List<dynamic>)
+      .map((e) => e as String)
       .toList(),
-  byChannel: (json['by_channel'] as List<dynamic>)
-      .map((e) => ByChannel2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  byBranch: (json['by_branch'] as List<dynamic>)
-      .map((e) => ByBranch.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  byPaymentMethod: (json['by_payment_method'] as List<dynamic>)
-      .map((e) => ByPaymentMethod2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  byOrderType: (json['by_order_type'] as List<dynamic>)
-      .map((e) => ByOrderType2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  weekdays: (json['weekdays'] as List<dynamic>?)
-      ?.map((e) => Weekdays.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  heatmap: json['heatmap'] == null
+  orders: (json['orders'] as num).toInt(),
+  accepted: (json['accepted'] as num).toInt(),
+  acceptanceRate: json['acceptance_rate'] as String?,
+  canceled: (json['canceled'] as num).toInt(),
+  cancelRate: json['cancel_rate'] as String?,
+  avgAcceptSeconds: (json['avg_accept_seconds'] as num?)?.toInt(),
+  avgPrepSeconds: (json['avg_prep_seconds'] as num?)?.toInt(),
+  ratings: Ratings.fromJson(json['ratings'] as Map<String, dynamic>),
+  closedMinutes: (json['closed_minutes'] as num?)?.toInt(),
+  closedMinutesFrom: json['closed_minutes_from'] as String?,
+  closedMinutesBy: json['closed_minutes_by'] == null
       ? null
-      : Heatmap.fromJson(json['heatmap'] as Map<String, dynamic>),
-  hours: json['hours'] == null
-      ? null
-      : Hours3.fromJson(json['hours'] as Map<String, dynamic>),
-  compare: json['compare'] as String?,
-  previous: json['previous'] as Map<String, dynamic>?,
-  delta: json['delta'] == null
-      ? null
-      : Delta3.fromJson(json['delta'] as Map<String, dynamic>),
+      : ClosedMinutesBy.fromJson(
+          json['closed_minutes_by'] as Map<String, dynamic>,
+        ),
 );
 
 Map<String, dynamic> _$Data209ToJson(Data209 instance) => <String, dynamic>{
   'period': instance.period,
   'branch_id': instance.branchId,
-  'summary': instance.summary,
-  'by_status': instance.byStatus,
-  'series': instance.series,
-  'by_channel': instance.byChannel,
-  'by_branch': instance.byBranch,
-  'by_payment_method': instance.byPaymentMethod,
-  'by_order_type': instance.byOrderType,
-  'weekdays': instance.weekdays,
-  'heatmap': instance.heatmap,
-  'hours': instance.hours,
-  'compare': instance.compare,
-  'previous': instance.previous,
-  'delta': instance.delta,
+  'channels': instance.channels,
+  'orders': instance.orders,
+  'accepted': instance.accepted,
+  'acceptance_rate': instance.acceptanceRate,
+  'canceled': instance.canceled,
+  'cancel_rate': instance.cancelRate,
+  'avg_accept_seconds': instance.avgAcceptSeconds,
+  'avg_prep_seconds': instance.avgPrepSeconds,
+  'ratings': instance.ratings,
+  'closed_minutes': instance.closedMinutes,
+  'closed_minutes_from': instance.closedMinutesFrom,
+  'closed_minutes_by': instance.closedMinutesBy,
 };

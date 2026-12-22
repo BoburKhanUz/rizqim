@@ -4422,13 +4422,42 @@ sana (`business_date`, `due_date`) — `Y-m-d`.
 
 Bugun'ning diqqat havolalari ochiladigan joy: `/pos?invoice=<uuid>`, `/pos?device=<uuid>`, `/pos?fiscal=<uuid>` mos
 tabni va qatorni ochadi; `/pos?store=<id>` (ovqatxona kartasidagi «Obuna») shu ovqatxonaning obunasini ochadi;
-qo'shimcha `?tab=` (`subscriptions`, `plans`, `invoices`, `devices`, `shifts`, `fiscal`, `sync`), `?shift=`, `?sync=`.
+qo'shimcha `?tab=` (`subscriptions`, `plans`, `invoices`, `devices`, `shifts`, `fiscal`, `ofd`, `sync`), `?shift=`, `?sync=`.
 
 Ruxsatlar: Savdo/ulash roli (`stores.manage`, `subscriptions.manage`, `devices.view`) hamma tabni ko'radi, obunalarni
 boshqaradi, qurilmani o'chiradi, chekni qayta yuboradi, lekin hisob-fakturani belgilay yoki bekor qila olmaydi
 (`finance.manage` kerak); Operator (`devices.view`)
 qurilma, smena, fiskal chek va sinxron xatolarini faqat ko'radi; Moliya hisob-fakturalarni belgilaydi/bekor qiladi;
 Faqat ko'rish hammasini ko'radi, hech narsani o'zgartirmaydi.
+
+### OFD marketpleys (F to'lqini, D qadami)
+
+Boshqaruv markazi → POS va obunalar → **OFD marketpleys** tabi: RIZQIM o'zi OFDga yuboradigan onlayn buyurtma cheklari
+(qo'llanma: `docs/OPERATIONS.md`, 43-bo'lim). O'qish — `devices.view`; har o'zgartirish — `stores.manage` + step-up +
+`reason`, auditga yoziladi (`admin.pos.ofd_*`; **rad etilgan** qayta yuborish/qayta tuzish/qaytarish cheki urinishi ham —
+`meta.refused` da rad kodi bilan). Hech bir javobda imzolangan hujjat (`request_json`) ham, mijoz telefoni ham, kalit
+papkasining serverdagi yo'li ham yo'q; OFD javobi matnidagi 9–12 xonali raqamlar `•••` bilan yopilgan. Pul — satr, vaqt — ISO 8601.
+
+| Endpoint | Ruxsat | Nima qiladi |
+|---|---|---|
+| `GET /admin/pos/ofd/overview` | `devices.view` | `enabled` (bosh kalit), `environment` (`emulator`, `test`, `production`), `ready`, `problems[{code,text}]` (chek yuborishga nima xalaqit beradi), `commissioner_tin`, `terminals[]` (har VFM: `status` `active`/`standby`/`retired`, `current`, `not_before`, `not_after`, `days_left`, `valid`, `last_receipt_seq`, `key_name`, `fingerprint`, `open_receipts`, `signature_rejected_at`), `receipts {pending, failed, uncertain, blocked, manual_refunds, last_accepted_at}` (`uncertain` — OFD'da bo'lishi mumkin bo'lgan raqamlar: javobsiz qolgan yoki javobsiz urinishdan keyin rad etilgan; `manual_refunds` — qaytarish cheki kutilayotgan qo'lda qaytarishlar, 60 kun), `stores {enabled, komitent_missing}`, `daily_report` (oxirgisi) |
+| `GET /admin/pos/ofd/stores?scope=&q=&store_id=` | shu | Ovqatxonalar tayyorgarligi. `scope`: `rollout` (OFD holati yozilganlar, odatda), `enabled`, `all`. Qator: `enabled`, `ready`, `fiscal_enabled`, `komitent_id_kind` (`tin`/`pinfl`), `komitent_id` (JShShIR oxirgi 4 raqamigacha yashirilgan), `komitent {status, checked_at, detail}` |
+| `GET /admin/pos/ofd/stores/{id}` | shu | Ovqatxona kartasi: `can_enable`, `komitent`, `local` (API'siz tekshiruv: MXIK yoki qadoq kodi yo'q taomlar soni va namunasi, kodi yo'q xizmat qatorlari), `last_check` (oxirgi jonli tekshiruv: QQS holati va MXIK kamchiliklari; 30 kun saqlanadi) |
+| `POST /admin/pos/ofd/stores/{id}/check` | `stores.manage` + step-up (`reason` shart emas) | Hoziroq jonli tekshiruv (`OfdReadiness::report`: komitent, QQS, MXIK/qadoq kodlari) — `ofd:komitent-check --store=` bilan bir xil. Javob — yangilangan karta |
+| `POST /admin/pos/ofd/stores/{id}/switch` | `stores.manage` + step-up + `reason` | `{enabled}`: do'kon kaliti. STIR/JShShIR yo'q ovqatxonani yoqishga 422 `komitent_id_missing`. O'chirish har doim mumkin |
+| `POST /admin/pos/ofd/stores/{id}/komitent` | shu | `{registered, detail?}`: komitentni qo'lda tasdiqlash (`manual`) yoki yo'q deb belgilash (`missing`) — soliq xizmatiga kirish bo'lmagan payt uchun; keyingi avtomatik tekshiruv almashtiradi |
+| `GET /admin/pos/ofd/receipts?store_id=&status=&uncertain=&may_be_registered=&q=` | `devices.view` | Yuborish jurnali (`ofd_marketplace_receipts`), yangisi birinchi. `status`: `allocated`, `accepted`, `rejected`, `replaced`; `uncertain=1` — oxirgi urinishi javobsiz qolganlar; `may_be_registered=1` — OFD raqamni ushlab turgan bo'lishi mumkin bo'lganlar (javobsiz qolgan **yoki** javobsiz urinishdan keyin rad etilgan), `0` — qolganlari; `q` — VFM, chek raqami yoki chek UUID. Qator: `store`, `order {id, short_code}`, `terminal_id`, `receipt_seq`, `kind`, `is_refund`, `amount`, `vat`, `status`, `uncertain`, `may_be_registered` (bir marta javobsiz qolgan raqamda faqat qabul qilinganda o'chadi; bunday sotuv qayta tuzilmaydi), `sends`, `receipt_status`, `error`, `ofd_code`, `ofd_message`, `last_sent_at`, `accepted_at`, `fiscal_sign`, `qr_url`, `non_fiscal`, `retryable`, `superseded`, `payment_id`, `rebuildable`, `rebuild_refusal` |
+| `POST /admin/pos/ofd/receipts/{uuid}/retry` | `stores.manage` + step-up + `reason` | «Qayta yuborish» (`FiscalService::retryNow`). Javobsiz qolgan (`uncertain`/`may_be_registered`) raqam uchun avvalgi hujjat bayt-bayt qayta yuboriladi (yangi chek chiqmaydi). 404 `not_found` (OFD cheki emas), 422 `already_issued`, 422 `superseded` (o'rniga qayta tuzilgan chek bor). Javob: `{receipt_uuid, status, error, rows[]}` |
+| `GET /admin/pos/ofd/sales?status=&store_id=&days=` | `devices.view` | Cheki to'xtab qolgan to'langan sotuvlar (oxirgi `days` kun, odatda 30): `status` `blocked` (chek tuzilmagan: `problems[{code,text}]`) yoki `failed` (OFD rad etgan), `open` — ikkalasi. `rebuildable`, `rebuild_refusal`. `status=manual_refund` — boshqa ro'yxat: bekor qilingan, puli qo'lda qaytariladigan (Click/Payme, `manual_refund_required`) va qaytarish cheki hali chiqmagan to'lovlar (qator `status: manual_refund`; `open` ga kirmaydi) |
+| `POST /admin/pos/ofd/sales/{paymentId}/rebuild` | `stores.manage` + step-up + `reason` | «Qayta tuzib yuborish»: chek buyurtmadan qaytadan tuziladi va yangi chek sifatida yuboriladi. Faqat chek umuman tuzilmagan yoki avvalgi cheklarining hamma jurnal qatorlari uzil-kesil rad etilgan (`rejected`/`replaced`, `uncertain` ham, `may_be_registered` ham emas) bo'lsa. 422: `already_issued`, `in_progress` (chek kutilmoqda yoki ayni paytda yuborilmoqda — qator qulfi; keyinroq qayta urining), `may_be_registered` (OFD qabul qilgan bo'lishi mumkin: javobsiz urinishdan keyingi rad ham), `number_open`, `still_blocked` (`data.problems`), `not_ofd_order`, `not_paid`, `not_written`; 404 `not_found`. Eski chek shundan keyin qayta yuborilmaydi |
+| `POST /admin/pos/ofd/sales/{paymentId}/manual-refund` | `stores.manage` + step-up + `reason` | «Qaytarish chekini chiqarish»: bekor qilingan buyurtmaning puli provayder kabinetida qo'lda qaytarilgach, to'liq summaga qaytarish cheki. Takror bosilsa yangi chek chiqmaydi (bir sotuv va summaga bitta). 422: `not_ofd_order`, `not_manual_refund` (buyurtma yopilmagan, to'lovda qo'lda qaytarish belgisi yo'q yoki allaqachon qaytarilgan), `sale_not_issued` (sotuv cheki hali ro'yxatdan o'tmagan), `not_written`; 404 `not_found`. Javob: `{receipt_uuid, status, error, amount, rows[]}`. Audit: `admin.pos.ofd_manual_refund_receipted` |
+| `GET /admin/pos/ofd/daily-reports?status=` | `devices.view` | Kunlik hisobotlar: `terminal_id`, `report_date`, `status` (`pending`, `accepted`, `failed`), `attempts`, `sent_at`, `receipts`, `sales`, `refunds`, `vat`, `ofd_code`, `ofd_message` |
+
+**Ega uchun** (partner web → Fiskal → Fiskal tayyorlik): `GET /owner/fiscal/ofd-marketplace` (`menu.view` yoki
+`settings.manage`; faqat o'qish, parametrsiz — har doim tokendagi o'z do'koni). Javob `{available, card}`: bosh kalit o'chiq
+bo'lsa `available=false`, `card=null` (karta ko'rsatilmaydi). `card`: `enabled`, `ready`, `commissioner_tin`,
+`komitent {status, checked_at, detail}`, `local` (yuqoridagidek) va `last_check`. Bu so'rov soliq xizmatiga murojaat
+qilmaydi: jonli tekshiruvni jamoa o'tkazadi, natijasi shu yerda ko'rinadi. Yoqish va komitentni tasdiqlash egada yo'q.
 
 ### Do'kon to'xtatilganda buyurtma (P4-24, topilgan xato)
 

@@ -7,6 +7,7 @@ use App\Services\Admin\Monitoring\Checks\BackupStaleCheck;
 use App\Services\Admin\Monitoring\Checks\ClientErrorsCheck;
 use App\Services\Admin\Monitoring\Checks\FailedJobsSpikeCheck;
 use App\Services\Admin\Monitoring\Checks\FiscalFailuresCheck;
+use App\Services\Admin\Monitoring\Checks\OfdCertificateCheck;
 use App\Services\Admin\Monitoring\Checks\PosDeviceOfflineCheck;
 use App\Services\Admin\Monitoring\Checks\PosSyncSignatureCheck;
 use App\Services\Admin\Monitoring\Checks\QueueBacklogCheck;
@@ -69,6 +70,9 @@ enum AlertKind: string
     case CLIENT_ERRORS = 'client_errors';
     // T2: a store's money statement (Davr akti) refused itself: its ledger does not prove itself
     case STATEMENT_UNBALANCED = 'statement_unbalanced';
+    // Wave F: RIZQIM's own marketplace receipts (OFD): the VFM certificate and key, refused signatures, komitents
+    // that dropped out, daily reports that did not go through. Quiet while OFD_MARKETPLACE_ENABLED is off
+    case OFD_MARKETPLACE = 'ofd_marketplace';
 
     public function label(): string
     {
@@ -98,6 +102,7 @@ enum AlertKind: string
             self::OWNER_REPORTS => 'Kunlik hisobot yuborilmayapti',
             self::CLIENT_ERRORS => 'Ilova xatolari ko\'paydi',
             self::STATEMENT_UNBALANCED => 'Davr akti chiqmadi (ledger mos emas)',
+            self::OFD_MARKETPLACE => 'OFD marketpleys: sertifikat va tayyorgarlik',
         };
     }
 
@@ -129,6 +134,7 @@ enum AlertKind: string
             self::OWNER_REPORTS => 'Egalarning kechki Telegram hisobotlari ketmayapti: yuborilmagan (failed/unknown) hisobotlar ko\'paydi yoki vaqti kelgan hisobot kechikmoqda.',
             self::CLIENT_ERRORS => 'Bitta ilovadan (hamkor paneli, boshqaruv markazi, Mini App yoki kassa ilovalari) qisqa vaqt ichida ko\'p xato xabari keldi yoki bir nechta yangi xato paydo bo\'ldi.',
             self::STATEMENT_UNBALANCED => 'Ovqatxonaning davr akti (pul hisoboti) o\'zini isbotlamadi va ko\'rsatilmadi: hamyon yoki qarz yozuvlari zanjiri uzilgan, noma\'lum turdagi yozuv bor yoki qoldiq yozuvlarga mos emas.',
+            self::OFD_MARKETPLACE => 'RIZQIM marketpleys cheklarini OFDga yuboradigan VFM sertifikati muddati tugayapti yoki tugagan, faol sertifikat yoki uning kaliti yo\'q, OFD imzoni rad etdi, ovqatxona komitentlar ro\'yxatidan chiqib qolgan yoki kunlik hisobot ketmadi. Buyurtma va to\'lovlarga ta\'sir qilmaydi.',
         };
     }
 
@@ -163,6 +169,7 @@ enum AlertKind: string
             self::CLIENT_ERRORS => 'Monitoring → Ilova xatolari bo\'limida shu ilovaning oxirgi xatolarini oching: qaysi versiyada va qaysi sahifada chiqayotganini ko\'ring. Yangi versiyadan keyin boshlangan bo\'lsa, versiyani qaytaring yoki tuzatish chiqaring; ma\'lum va zararsiz xatoni "Jim" qiling.',
             self::POS_SYNC_SIGNATURE => 'Qurilmalar bo\'limida kassani oching, ovqatxona egasi bilan bog\'lanib o\'sha kungi sotuv va smena pulini solishtiring; kassa qayta o\'rnatilgan bo\'lsa bu kutilgan holat.',
             self::STATEMENT_UNBALANCED => 'Serverda php artisan finance:statement-check --store=<id> ni ishga tushiring: u qaysi yozuv (id) va qaysi tekshiruv buzilganini aytadi; Moliya → ovqatxona kartasidagi aktda ham tafsilot bor. Pulni faqat Qo\'lda tuzatish orqali to\'g\'rilang.',
+            self::OFD_MARKETPLACE => 'Sertifikat: php artisan ofd:csr bilan yangi so\'rov yarating, OFDdan sertifikat oling, ofd:cert:install va ofd:cert:activate bajaring; kalit fayli OFD_MARKETPLACE_KEY_DIR papkasida turganini tekshiring. Komitent: ovqatxona my.soliq.uz da RIZQIMni komissioner qilib qayta ro\'yxatdan o\'tkazsin. Hisobot: php artisan ofd:daily-report --date=<sana> --force (docs/OPERATIONS.md, 43-bo\'lim).',
         };
     }
 
@@ -179,7 +186,7 @@ enum AlertKind: string
             self::SMS_FAILURES => 'critical',
             // Their findings say warning or critical (restore_drill_stale: overdue warns, a failed drill is critical)
             self::DB_CONNECTIONS, self::WAL_ARCHIVE, self::PITR_BACKUP_STALE, self::RESTORE_DRILL_STALE, self::DISK_USAGE,
-            self::REDIS_MEMORY, self::QUEUE_WORKER_STALE, self::PARTITIONS, self::TLS_EXPIRY => 'critical',
+            self::REDIS_MEMORY, self::QUEUE_WORKER_STALE, self::PARTITIONS, self::TLS_EXPIRY, self::OFD_MARKETPLACE => 'critical',
         };
     }
 
@@ -214,6 +221,7 @@ enum AlertKind: string
             self::OWNER_REPORTS => ['threshold' => 3, 'threshold_secondary' => 15, 'window_minutes' => 60],
             self::CLIENT_ERRORS => ['threshold' => 20, 'threshold_secondary' => 5, 'window_minutes' => 15],
             self::STATEMENT_UNBALANCED => ['threshold' => 1, 'threshold_secondary' => null, 'window_minutes' => 1440],
+            self::OFD_MARKETPLACE => ['threshold' => 30, 'threshold_secondary' => 7, 'window_minutes' => null],
         };
     }
 
@@ -351,6 +359,11 @@ enum AlertKind: string
                 'threshold_secondary' => null,
                 'window' => ['label' => 'Oxirgi qancha vaqt ichida', 'unit' => 'daqiqa', 'min' => 60, 'max' => 10080],
             ],
+            self::OFD_MARKETPLACE => [
+                'threshold' => ['label' => 'Diqqat: sertifikat muddati tugashiga qolgan', 'unit' => 'kun', 'min' => 1, 'max' => 180],
+                'threshold_secondary' => ['label' => 'Kritik: sertifikat muddati tugashiga qolgan', 'unit' => 'kun', 'min' => 1, 'max' => 60],
+                'window' => null,
+            ],
         };
     }
 
@@ -385,6 +398,7 @@ enum AlertKind: string
             self::OWNER_REPORTS => OwnerReportsCheck::class,
             self::CLIENT_ERRORS => ClientErrorsCheck::class,
             self::STATEMENT_UNBALANCED => StatementUnbalancedCheck::class,
+            self::OFD_MARKETPLACE => OfdCertificateCheck::class,
         };
     }
 
