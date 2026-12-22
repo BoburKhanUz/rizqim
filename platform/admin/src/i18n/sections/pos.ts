@@ -12,6 +12,7 @@ export const pos = defineSection({
     pos_tab_devices: 'Qurilmalar',
     pos_tab_shifts: 'Smenalar',
     pos_tab_fiscal: 'Fiskal cheklar',
+    pos_tab_ofd: 'OFD marketpleys',
     pos_tab_sync: 'Sinxron xatolari',
     pos_tab_releases: 'Versiyalar',
     pos_tabWithCount: '{{label}} ({{count}})',

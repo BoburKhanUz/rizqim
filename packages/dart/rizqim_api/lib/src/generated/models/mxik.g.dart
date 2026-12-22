@@ -7,13 +7,17 @@ part of 'mxik.dart';
 // **************************************************************************
 
 Mxik _$MxikFromJson(Map<String, dynamic> json) => Mxik(
-  package: Package.fromJson(json['package'] as Map<String, dynamic>),
-  hall: Hall.fromJson(json['hall'] as Map<String, dynamic>),
-  extra: Extra.fromJson(json['extra'] as Map<String, dynamic>),
+  status: json['status'] as String,
+  detail: json['detail'] as String?,
+  checked: (json['checked'] as num).toInt(),
+  problems: (json['problems'] as List<dynamic>)
+      .map((e) => Problems.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$MxikToJson(Mxik instance) => <String, dynamic>{
-  'package': instance.package,
-  'hall': instance.hall,
-  'extra': instance.extra,
+  'status': instance.status,
+  'detail': instance.detail,
+  'checked': instance.checked,
+  'problems': instance.problems,
 };

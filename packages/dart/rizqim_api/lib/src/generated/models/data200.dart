@@ -4,53 +4,43 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'last_run.dart';
+import 'period6.dart';
+import 'summary4.dart';
+import 'anonymous.dart';
+import 'months.dart';
+import 'histogram.dart';
+import 'top.dart';
 
 part 'data200.g.dart';
 
 @JsonSerializable()
 class Data200 {
   const Data200({
-    required this.enabled,
-    required this.sendTime,
-    required this.recipients,
-    required this.branchIds,
-    required this.perBranch,
-    required this.timezone,
-    required this.nextDueAt,
-    required this.sendTimes,
-    required this.storeChatLinked,
-    required this.ownersWithTelegram,
-    required this.paused,
-    required this.lastError,
-    required this.lastRun,
+    required this.period,
+    required this.branchId,
+    required this.collecting,
+    required this.computedAt,
+    required this.summary,
+    required this.anonymous,
+    required this.months,
+    required this.histogram,
+    required this.top,
   });
 
   factory Data200.fromJson(Map<String, Object?> json) =>
       _$Data200FromJson(json);
 
-  final bool enabled;
-  @JsonKey(name: 'send_time')
-  final String sendTime;
-  final String recipients;
-  @JsonKey(name: 'branch_ids')
-  final List<int>? branchIds;
-  @JsonKey(name: 'per_branch')
-  final bool perBranch;
-  final String timezone;
-  @JsonKey(name: 'next_due_at')
-  final String? nextDueAt;
-  @JsonKey(name: 'send_times')
-  final List<String> sendTimes;
-  @JsonKey(name: 'store_chat_linked')
-  final bool storeChatLinked;
-  @JsonKey(name: 'owners_with_telegram')
-  final int ownersWithTelegram;
-  final String? paused;
-  @JsonKey(name: 'last_error')
-  final String? lastError;
-  @JsonKey(name: 'last_run')
-  final LastRun? lastRun;
+  final Period6 period;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  final bool collecting;
+  @JsonKey(name: 'computed_at')
+  final String? computedAt;
+  final Summary4 summary;
+  final Anonymous anonymous;
+  final List<Months> months;
+  final List<Histogram> histogram;
+  final List<Top>? top;
 
   Map<String, Object?> toJson() => _$Data200ToJson(this);
 }

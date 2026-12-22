@@ -2618,6 +2618,10 @@ keyin o'zgartirish berilgan buyurtmalarga ta'sir qilmaydi.
     `php artisan ofd:komitent-check --store=<id>` (komitent, QQS holati, MXIK/qadoq kodlari) → kamchiliklar tuzatiladi →
     do'kon kaliti yoqiladi. `txkm` login bo'lmaguncha komitentni jamoa qo'lda tasdiqlaydi. Avval bitta restoran, bitta
     haqiqiy buyurtma va bitta qaytarish; keyin kengaytiriladi.
+    Bularning hammasi boshqaruv markazida ham bor: POS va obunalar → **OFD marketpleys** → Ovqatxonalar («Hamma
+    ovqatxonalar»dan qidiring): «Hozir tekshirish», «Yoqish»/«O'chirish» va «Komitentni qo'lda tasdiqlash»
+    (`stores.manage`, sabab yoziladi). STIR/JShShIR yo'q ovqatxona yoqilmaydi. Ega o'z holatini va nima qilish
+    kerakligini partner web → Fiskal → Fiskal tayyorlik sahifasidagi kartada ko'radi (faqat o'qish).
 
 **O'chirish.** `OFD_MARKETPLACE_ENABLED=false` (yoki do'kon kaliti): yangi buyurtmalar provayder yo'liga qaytadi,
 `ofd_marketplace` deb berilganlari o'z yo'lida tugaydi. Bosh kalit o'chiq paytda ogohlantirish, komitent tekshiruvi va
@@ -2674,7 +2678,8 @@ to'xtatmaydi.
 
 Chek xatosi buyurtma, to'lov yoki qaytarishni **hech qachon to'xtatmaydi**: chek `pending` (o'zi qayta uriniladi: 30 s,
 1, 2, 5, 10, 30 daqiqa, keyin har soatda, 12 urinish) yoki `failed` bo'ladi. `failed` cheklar boshqaruv markazining fiskal
-cheklar ro'yxatida; sababini tuzatib «Qayta yuborish».
+cheklar ro'yxatida; sababini tuzatib «Qayta yuborish». OFD cheklarining o'z jurnali (VFM, chek raqami, OFD javobi,
+fiskal belgi) — POS va obunalar → **OFD marketpleys** → Cheklar jurnali; «Qayta yuborish» u yerda ham bor.
 
 - Qayta uriniladi: javob yo'q, kod 1, 4, 11, 20, 21, noma'lum kod, 5 (imzo/sertifikat), qaytarish chekida 12.
 - Kod 100 (`Time` 24 soatdan eski): vaqt yangilanadi, qayta imzolanib o'sha raqam bilan ketadi.
@@ -2683,10 +2688,15 @@ cheklar ro'yxatida; sababini tuzatib «Qayta yuborish».
 - Chek umuman tuzilmasa (MXIK, qadoq kodi, STIR yo'q) to'lovda `blocked` va kamchilik kodi turadi. Bunday buyurtmaga
   provayder ham chek chiqarmaydi: ma'lumotni to'ldirib, jamoaga xabar bering. Shuning uchun do'konni yoqishdan oldin
   10-qadamdagi tekshiruv toza bo'lsin.
+- **«Qayta tuzib yuborish»** (OFD marketpleys → To'xtab qolgan sotuvlar yoki jurnal): ma'lumot tuzatilgach chek
+  buyurtmadan qaytadan tuziladi va yangi chek sifatida yuboriladi. Faqat chek umuman tuzilmagan (`blocked`) yoki OFD uni
+  uzil-kesil rad etgan (masalan kod 30) bo'lsa ishlaydi; qabul qilingan yoki javobsiz qolgan chek uchun server rad etadi.
+  Qayta tuzilgandan keyin eski chek qayta yuborilmaydi.
 
 **"OFD'da ro'yxatdan o'tgan bo'lishi mumkin".** So'rov ketgan, javob kelmagan. **Hech narsa qilishdan oldin** OFD/soliq
 kabinetida shu VFM va chek raqamini qo'lda tekshiring (ikkalasi xato matnida yoki jurnalda). Ro'yxatda bo'lsa, qayta chek
-chiqarmang; bo'lmasa OFD bilan kelishib qayta yuboring. Tekshirmasdan sertifikat almashtirish yoki yangi chek — ikki
+chiqarmang; bo'lmasa OFD bilan kelishib qayta yuboring («Qayta yuborish» avvalgi hujjatni o'zgarishsiz yuboradi, shuning
+uchun OFD o'sha chekning javobini qaytaradi; bunday chek «Qayta tuzib yuborish»ga qo'yilmaydi). Tekshirmasdan sertifikat almashtirish yoki yangi chek — ikki
 marta chek xavfi.
 
 ### 43.5. Emulyator (lokal va staging)

@@ -7,6 +7,7 @@
 
 use App\Http\Controllers\Api\V1\Fiscal\FiscalReceiptController;
 use App\Http\Controllers\Api\V1\Fiscal\FiscalSettingsController;
+use App\Http\Controllers\Api\V1\Fiscal\OfdMarketplaceCardController;
 use App\Http\Controllers\Api\V1\Fiscal\UzQrSettingsController;
 use Illuminate\Support\Facades\Route;
 
@@ -17,6 +18,9 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
 
     // What still blocks fiscal selling (products and charges without MXIK)
     Route::get('/owner/fiscal/readiness', [FiscalSettingsController::class, 'readiness'])->middleware('permission:menu.view,settings.manage');
+
+    // Wave F (step D): the store's read-only card about RIZQIM's own marketplace receipts (the caller's store only)
+    Route::get('/owner/fiscal/ofd-marketplace', [OfdMarketplaceCardController::class, 'show'])->middleware('permission:menu.view,settings.manage');
 
     // Settings and retries: never from a staff PIN session on a terminal
     Route::middleware(['not-staff-session', 'permission:settings.manage'])->group(function () {

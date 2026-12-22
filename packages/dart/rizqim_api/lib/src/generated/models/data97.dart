@@ -4,31 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'products_missing_mxik.dart';
+import 'card.dart';
 
 part 'data97.g.dart';
 
 @JsonSerializable()
 class Data97 {
-  const Data97({
-    required this.enabled,
-    required this.tinSet,
-    required this.taxRegime,
-    required this.productsMissingMxik,
-    required this.chargesMissingMxik,
-  });
+  const Data97({required this.available, required this.card});
 
   factory Data97.fromJson(Map<String, Object?> json) => _$Data97FromJson(json);
 
-  final bool enabled;
-  @JsonKey(name: 'tin_set')
-  final bool tinSet;
-  @JsonKey(name: 'tax_regime')
-  final String? taxRegime;
-  @JsonKey(name: 'products_missing_mxik')
-  final List<ProductsMissingMxik> productsMissingMxik;
-  @JsonKey(name: 'charges_missing_mxik')
-  final List<String> chargesMissingMxik;
+  final bool available;
+  final Card? card;
 
   Map<String, Object?> toJson() => _$Data97ToJson(this);
 }

@@ -12,7 +12,7 @@ _$GetV1PosCustomerAccountsMembersLookupResponseFromJson(
 ) => GetV1PosCustomerAccountsMembersLookupResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data308.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data309.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1PosCustomerAccountsMembersLookupResponseToJson(

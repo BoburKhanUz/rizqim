@@ -91,8 +91,11 @@ class OfdMarketplaceOrders
      * The sale receipt of a paid payment of an `ofd_marketplace` order. Null when nothing was (or is to be) issued:
      * another route, not paid, a provider receipt already on record, or a receipt that cannot be built (flagged on the
      * payment as `blocked` for the owner, like the providers' receipts).
+     *
+     * $rebuild > 0 (step D, OfdSaleRebuild only, which first proves the OFD holds no number of the earlier receipts):
+     * the receipt is built again under `ofd:{paymentId}:sale:r{n}`.
      */
-    public function issueSale(Payment $payment): ?FiscalReceipt
+    public function issueSale(Payment $payment, int $rebuild = 0): ?FiscalReceipt
     {
         $order = $payment->order;
         if ($order === null || !MarketplaceFiscalRoute::isOfd($order) || (int) $payment->store_id !== (int) $order->store_id) {
@@ -104,7 +107,7 @@ class OfdMarketplaceOrders
             return null;
         }
 
-        $key = self::saleKey((int) $payment->id);
+        $key = self::saleKey((int) $payment->id) . ($rebuild > 0 ? ":r{$rebuild}" : '');
         $others = $this->saleReceipts($order)->get()->reject(fn (FiscalReceipt $receipt) => $receipt->idempotency_key === $key);
         if ($this->alreadyReceipted($order, $payment, $others)) {
             return null;
@@ -188,6 +191,10 @@ class OfdMarketplaceOrders
 
         $refund = $receipt->type === FiscalReceiptType::REFUND;
         if (!$refund && $receipt->type !== FiscalReceiptType::SALE) {
+            return;
+        }
+        // Step D: a sale receipt that was built again no longer speaks for its payment (the later one does)
+        if (!$refund && OfdSaleRebuild::supersededBy($receipt) !== null) {
             return;
         }
         $sale = $refund

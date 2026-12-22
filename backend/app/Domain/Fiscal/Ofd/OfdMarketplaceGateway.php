@@ -80,6 +80,12 @@ class OfdMarketplaceGateway implements FiscalGateway
             return $this->response($accepted);
         }
 
+        // Step D: a sale receipt the team built again ("Qayta tuzib yuborish") is never sent itself any more
+        $later = OfdSaleRebuild::supersededBy($receipt);
+        if ($later !== null) {
+            throw FiscalGatewayException::rejected("Bu chek o'rniga qayta tuzilgan chek bor ({$later->uuid}): eski chek qayta yuborilmaydi.");
+        }
+
         $terminal = $this->terminals->active();
 
         // A number the OFD may already hold on another VFM (a rotation, a changed environment) is finished there

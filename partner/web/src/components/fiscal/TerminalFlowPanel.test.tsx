@@ -66,6 +66,7 @@ const base = (over: Parameters<typeof mockFetch>[0] = {}, keys: string[] = [...P
   mockFetch({
     'GET /api/v1/me/permissions': () => ownerAnswer(keys),
     'GET /api/v1/owner/fiscal/readiness': () => ok({ enabled: true, tin_set: true, tax_regime: 'vat', products_missing_mxik: [], charges_missing_mxik: [] }),
+    'GET /api/v1/owner/fiscal/ofd-marketplace': () => ok({ available: false, card: null }),
     'GET /api/v1/owner/fiscal/terminal-flow': () => ok(overview()),
     'GET /api/v1/owner/fiscal/bank-reports': () => ok([bankReport()]),
     'GET /api/v1/pos/shifts': () => ok([shift()]),

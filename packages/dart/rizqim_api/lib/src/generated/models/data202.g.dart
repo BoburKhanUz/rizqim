@@ -7,13 +7,39 @@ part of 'data202.dart';
 // **************************************************************************
 
 Data202 _$Data202FromJson(Map<String, dynamic> json) => Data202(
-  queued: json['queued'] as bool,
-  businessDate: json['business_date'] as String,
-  chats: (json['chats'] as num).toInt(),
+  enabled: json['enabled'] as bool,
+  sendTime: json['send_time'] as String,
+  recipients: json['recipients'] as String,
+  branchIds: (json['branch_ids'] as List<dynamic>?)
+      ?.map((e) => (e as num).toInt())
+      .toList(),
+  perBranch: json['per_branch'] as bool,
+  timezone: json['timezone'] as String,
+  nextDueAt: json['next_due_at'] as String?,
+  sendTimes: (json['send_times'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
+  storeChatLinked: json['store_chat_linked'] as bool,
+  ownersWithTelegram: (json['owners_with_telegram'] as num).toInt(),
+  paused: json['paused'] as String?,
+  lastError: json['last_error'] as String?,
+  lastRun: json['last_run'] == null
+      ? null
+      : LastRun2.fromJson(json['last_run'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data202ToJson(Data202 instance) => <String, dynamic>{
-  'queued': instance.queued,
-  'business_date': instance.businessDate,
-  'chats': instance.chats,
+  'enabled': instance.enabled,
+  'send_time': instance.sendTime,
+  'recipients': instance.recipients,
+  'branch_ids': instance.branchIds,
+  'per_branch': instance.perBranch,
+  'timezone': instance.timezone,
+  'next_due_at': instance.nextDueAt,
+  'send_times': instance.sendTimes,
+  'store_chat_linked': instance.storeChatLinked,
+  'owners_with_telegram': instance.ownersWithTelegram,
+  'paused': instance.paused,
+  'last_error': instance.lastError,
+  'last_run': instance.lastRun,
 };

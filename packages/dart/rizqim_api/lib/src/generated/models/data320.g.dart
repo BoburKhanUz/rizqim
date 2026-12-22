@@ -6,18 +6,9 @@ part of 'data320.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data320 _$Data320FromJson(Map<String, dynamic> json) => Data320(
-  businessDate: json['business_date'] as String,
-  preparing: (json['preparing'] as List<dynamic>)
-      .map((e) => Preparing.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  ready: (json['ready'] as List<dynamic>)
-      .map((e) => Ready.fromJson(e as Map<String, dynamic>))
-      .toList(),
-);
+Data320 _$Data320FromJson(Map<String, dynamic> json) =>
+    Data320(stored: json['stored'] as bool);
 
 Map<String, dynamic> _$Data320ToJson(Data320 instance) => <String, dynamic>{
-  'business_date': instance.businessDate,
-  'preparing': instance.preparing,
-  'ready': instance.ready,
+  'stored': instance.stored,
 };

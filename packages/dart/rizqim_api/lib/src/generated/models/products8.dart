@@ -11,26 +11,31 @@ class Products8 {
   const Products8({
     required this.productId,
     required this.name,
-    required this.viewSessions,
-    required this.addToCartSessions,
-    required this.orderedQuantity,
-    required this.cartRate,
+    required this.count,
+    required this.medianSeconds,
+    required this.p90Seconds,
+    required this.withTarget,
+    required this.overTarget,
+    required this.overTargetShare,
   });
 
   factory Products8.fromJson(Map<String, Object?> json) =>
       _$Products8FromJson(json);
 
   @JsonKey(name: 'product_id')
-  final int productId;
+  final int? productId;
   final String name;
-  @JsonKey(name: 'view_sessions')
-  final int viewSessions;
-  @JsonKey(name: 'add_to_cart_sessions')
-  final int addToCartSessions;
-  @JsonKey(name: 'ordered_quantity')
-  final num orderedQuantity;
-  @JsonKey(name: 'cart_rate')
-  final String? cartRate;
+  final int count;
+  @JsonKey(name: 'median_seconds')
+  final int? medianSeconds;
+  @JsonKey(name: 'p90_seconds')
+  final int? p90Seconds;
+  @JsonKey(name: 'with_target')
+  final int withTarget;
+  @JsonKey(name: 'over_target')
+  final int overTarget;
+  @JsonKey(name: 'over_target_share')
+  final String? overTargetShare;
 
   Map<String, Object?> toJson() => _$Products8ToJson(this);
 }

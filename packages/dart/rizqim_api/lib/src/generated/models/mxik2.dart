@@ -4,9 +4,9 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'package2.dart';
-import 'hall2.dart';
-import 'extra2.dart';
+import 'package.dart';
+import 'hall.dart';
+import 'extra.dart';
 
 part 'mxik2.g.dart';
 
@@ -16,9 +16,9 @@ class Mxik2 {
 
   factory Mxik2.fromJson(Map<String, Object?> json) => _$Mxik2FromJson(json);
 
-  final Package2 package;
-  final Hall2 hall;
-  final Extra2 extra;
+  final Package package;
+  final Hall hall;
+  final Extra extra;
 
   Map<String, Object?> toJson() => _$Mxik2ToJson(this);
 }

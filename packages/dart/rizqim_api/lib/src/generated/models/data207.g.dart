@@ -7,21 +7,39 @@ part of 'data207.dart';
 // **************************************************************************
 
 Data207 _$Data207FromJson(Map<String, dynamic> json) => Data207(
-  period: Period9.fromJson(json['period'] as Map<String, dynamic>),
-  collecting: json['collecting'] as bool,
-  dataSince: json['data_since'] as String?,
-  minGroup: (json['min_group'] as num).toInt(),
-  suppressedWeeks: (json['suppressed_weeks'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  from: json['from'] as String,
+  to: json['to'] as String,
+  timezone: json['timezone'] as String,
+  dayStartsAt: json['day_starts_at'] as String,
+  stationId: (json['station_id'] as num?)?.toInt(),
+  summary: Summary5.fromJson(json['summary'] as Map<String, dynamic>),
+  orders: Orders.fromJson(json['orders'] as Map<String, dynamic>),
+  stations: (json['stations'] as List<dynamic>)
+      .map((e) => Stations8.fromJson(e as Map<String, dynamic>))
+      .toList(),
   products: (json['products'] as List<dynamic>)
       .map((e) => Products8.fromJson(e as Map<String, dynamic>))
       .toList(),
+  hours: (json['hours'] as List<dynamic>)
+      .map((e) => Hours2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  expo: json['expo'] == null
+      ? null
+      : Expo.fromJson(json['expo'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data207ToJson(Data207 instance) => <String, dynamic>{
-  'period': instance.period,
-  'collecting': instance.collecting,
-  'data_since': instance.dataSince,
-  'min_group': instance.minGroup,
-  'suppressed_weeks': instance.suppressedWeeks,
+  'branch_id': instance.branchId,
+  'from': instance.from,
+  'to': instance.to,
+  'timezone': instance.timezone,
+  'day_starts_at': instance.dayStartsAt,
+  'station_id': instance.stationId,
+  'summary': instance.summary,
+  'orders': instance.orders,
+  'stations': instance.stations,
   'products': instance.products,
+  'hours': instance.hours,
+  'expo': instance.expo,
 };

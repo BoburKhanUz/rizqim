@@ -8,9 +8,9 @@ part of 'data151.dart';
 
 Data151 _$Data151FromJson(Map<String, dynamic> json) => Data151(
   reservePercent: json['reserve_percent'] as String,
-  osh: Osh2.fromJson(json['osh'] as Map<String, dynamic>),
+  osh: Osh.fromJson(json['osh'] as Map<String, dynamic>),
   portionWeights: (json['portion_weights'] as List<dynamic>)
-      .map((e) => PortionWeights2.fromJson(e as Map<String, dynamic>))
+      .map((e) => PortionWeights.fromJson(e as Map<String, dynamic>))
       .toList(),
   mxik: Mxik2.fromJson(json['mxik'] as Map<String, dynamic>),
   contractTemplate: json['contract_template'] as String,

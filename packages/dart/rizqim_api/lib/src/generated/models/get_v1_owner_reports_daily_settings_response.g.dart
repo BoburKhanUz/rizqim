@@ -11,7 +11,7 @@ _$GetV1OwnerReportsDailySettingsResponseFromJson(Map<String, dynamic> json) =>
     GetV1OwnerReportsDailySettingsResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data200.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data201.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$GetV1OwnerReportsDailySettingsResponseToJson(

@@ -9,7 +9,7 @@ part of 'data304.dart';
 Data304 _$Data304FromJson(Map<String, dynamic> json) => Data304(
   session: json['session'] == null
       ? null
-      : Session4.fromJson(json['session'] as Map<String, dynamic>),
+      : Session3.fromJson(json['session'] as Map<String, dynamic>),
   todayMinutes: (json['today_minutes'] as num).toInt(),
   businessDate: json['business_date'] as String,
 );

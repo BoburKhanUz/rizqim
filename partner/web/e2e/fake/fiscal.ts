@@ -167,6 +167,8 @@ export class FakeFiscal {
         charges_missing_mxik: CHARGES.filter((key) => !this.charges[key].mxik),
       })
     }
+    // Wave F: the platform's OFD marketplace switch is off in the fake, so the readiness card is not shown
+    if (req.method === 'GET' && path === '/v1/owner/fiscal/ofd-marketplace') return ok({ available: false, card: null })
     if (req.method === 'GET' && path === '/v1/owner/fiscal/settings') return ok(this.settingsView())
     if (req.method === 'PUT' && path === '/v1/owner/fiscal/settings') return this.updateSettings(body ?? {})
     if (req.method === 'GET' && path === '/v1/owner/fiscal/receipts') {

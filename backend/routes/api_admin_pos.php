@@ -3,11 +3,13 @@
 use App\Http\Controllers\Api\V1\Admin\AdminPosDeviceController;
 use App\Http\Controllers\Api\V1\Admin\AdminPosFiscalController;
 use App\Http\Controllers\Api\V1\Admin\AdminPosInvoiceController;
+use App\Http\Controllers\Api\V1\Admin\AdminPosOfdController;
 use App\Http\Controllers\Api\V1\Admin\AdminPosOverviewController;
 use App\Http\Controllers\Api\V1\Admin\AdminPosReleaseController;
 use App\Http\Controllers\Api\V1\Admin\AdminPosShiftController;
 use App\Http\Controllers\Api\V1\Admin\AdminPosSyncErrorController;
 use App\Http\Controllers\Api\V1\Admin\AdminPosSyncImportController;
+use App\Support\RowId;
 use Illuminate\Support\Facades\Route;
 
 // P4-24: POS va obunalar. Loaded from routes/api_admin.php inside the auth:admin group (prefix /api/v1/admin, names
@@ -44,6 +46,13 @@ Route::prefix('pos')->name('pos.')->group(function () {
         // Wave M5 S5-a: the registry of POS app releases (read)
         Route::get('/releases', [AdminPosReleaseController::class, 'index'])->name('releases');
         Route::get('/releases/{uuid}', [AdminPosReleaseController::class, 'show'])->whereUuid('uuid')->name('release');
+        // Wave F (step D): RIZQIM's own OFD marketplace receipts (docs/OPERATIONS.md section 43) — read
+        Route::get('/ofd/overview', [AdminPosOfdController::class, 'overview'])->name('ofd_overview');
+        Route::get('/ofd/stores', [AdminPosOfdController::class, 'stores'])->name('ofd_stores');
+        Route::get('/ofd/stores/{id}', [AdminPosOfdController::class, 'store'])->where('id', RowId::ROUTE_PATTERN)->name('ofd_store');
+        Route::get('/ofd/receipts', [AdminPosOfdController::class, 'receipts'])->name('ofd_receipts');
+        Route::get('/ofd/sales', [AdminPosOfdController::class, 'sales'])->name('ofd_sales');
+        Route::get('/ofd/daily-reports', [AdminPosOfdController::class, 'dailyReports'])->name('ofd_daily_reports');
     });
 
     Route::middleware(['admin.can:stores.manage', 'admin.recent'])->group(function () {
@@ -58,5 +67,11 @@ Route::prefix('pos')->name('pos.')->group(function () {
         Route::post('/releases/{uuid}/withdraw', [AdminPosReleaseController::class, 'withdraw'])->whereUuid('uuid')->name('release_withdrawn');
         Route::post('/releases/{uuid}/restore', [AdminPosReleaseController::class, 'restore'])->whereUuid('uuid')->name('release_restored');
         Route::delete('/releases/{uuid}', [AdminPosReleaseController::class, 'destroy'])->whereUuid('uuid')->name('release_deleted');
+        // Wave F (step D): a store's OFD switch, the komitent confirmation, a live check, a retry and a rebuild
+        Route::post('/ofd/stores/{id}/check', [AdminPosOfdController::class, 'check'])->where('id', RowId::ROUTE_PATTERN)->name('ofd_store_checked');
+        Route::post('/ofd/stores/{id}/switch', [AdminPosOfdController::class, 'switch'])->where('id', RowId::ROUTE_PATTERN)->name('ofd_store_switched');
+        Route::post('/ofd/stores/{id}/komitent', [AdminPosOfdController::class, 'komitent'])->where('id', RowId::ROUTE_PATTERN)->name('ofd_komitent_confirmed');
+        Route::post('/ofd/receipts/{uuid}/retry', [AdminPosOfdController::class, 'retry'])->whereUuid('uuid')->name('ofd_receipt_retried');
+        Route::post('/ofd/sales/{paymentId}/rebuild', [AdminPosOfdController::class, 'rebuild'])->where('paymentId', RowId::ROUTE_PATTERN)->name('ofd_sale_rebuilt');
     });
 });

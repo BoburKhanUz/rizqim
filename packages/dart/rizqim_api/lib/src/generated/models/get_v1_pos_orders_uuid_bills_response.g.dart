@@ -11,7 +11,7 @@ GetV1PosOrdersUuidBillsResponse _$GetV1PosOrdersUuidBillsResponseFromJson(
 ) => GetV1PosOrdersUuidBillsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data329.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data330.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1PosOrdersUuidBillsResponseToJson(

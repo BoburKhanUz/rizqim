@@ -4,21 +4,25 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'package.dart';
-import 'hall.dart';
-import 'extra.dart';
+import 'problems.dart';
 
 part 'mxik.g.dart';
 
 @JsonSerializable()
 class Mxik {
-  const Mxik({required this.package, required this.hall, required this.extra});
+  const Mxik({
+    required this.status,
+    required this.detail,
+    required this.checked,
+    required this.problems,
+  });
 
   factory Mxik.fromJson(Map<String, Object?> json) => _$MxikFromJson(json);
 
-  final Package package;
-  final Hall hall;
-  final Extra extra;
+  final String status;
+  final String? detail;
+  final int checked;
+  final List<Problems> problems;
 
   Map<String, Object?> toJson() => _$MxikToJson(this);
 }

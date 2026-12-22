@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'closed_by3.dart';
-import 'lines9.dart';
+import 'closed_by2.dart';
+import 'lines8.dart';
 
 part 'data178.g.dart';
 
@@ -55,10 +55,10 @@ class Data178 {
   @JsonKey(name: 'closed_at')
   final String? closedAt;
   @JsonKey(name: 'closed_by')
-  final ClosedBy3? closedBy;
+  final ClosedBy2? closedBy;
   @JsonKey(name: 'manual_participants')
   final bool manualParticipants;
-  final List<Lines9> lines;
+  final List<Lines8> lines;
 
   Map<String, Object?> toJson() => _$Data178ToJson(this);
 }

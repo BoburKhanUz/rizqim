@@ -7,7 +7,7 @@ import type { DeviceState, SubscriptionStatus } from '@/lib/api/pos';
 
 export const money = (value: string | number | null | undefined) => formatMoney(value ?? 0, 'uz');
 
-export const TABS = ['subscriptions', 'plans', 'invoices', 'devices', 'shifts', 'fiscal', 'sync', 'releases'] as const;
+export const TABS = ['subscriptions', 'plans', 'invoices', 'devices', 'shifts', 'fiscal', 'ofd', 'sync', 'releases'] as const;
 export type PosTab = (typeof TABS)[number];
 export const isTab = (value: string | undefined): value is PosTab => TABS.includes(value as PosTab);
 
@@ -19,6 +19,7 @@ export const TAB_PERMISSIONS: Record<PosTab, readonly string[]> = {
   devices: ['devices.view'],
   shifts: ['devices.view'],
   fiscal: ['devices.view'],
+  ofd: ['devices.view'],
   sync: ['devices.view'],
   releases: ['devices.view'],
 };
@@ -30,6 +31,7 @@ export const TAB_LABEL: Record<PosTab, MessageKey> = {
   devices: 'pos_tab_devices',
   shifts: 'pos_tab_shifts',
   fiscal: 'pos_tab_fiscal',
+  ofd: 'pos_tab_ofd',
   sync: 'pos_tab_sync',
   releases: 'pos_tab_releases',
 };
