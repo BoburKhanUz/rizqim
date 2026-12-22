@@ -7,10 +7,12 @@ import {
   fetchStaffOrder,
   fetchStaffOrders,
   getBoardActions,
+  isPosOrderRefusal,
   performBoardAction,
   updateStaffOrderStatus,
 } from './board';
 import { StaffApiError } from './errors';
+import { staffText } from '../i18n/messages';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -106,5 +108,21 @@ describe('board actions', () => {
     ]);
     expect(await calls[1]!.json()).toEqual({ courier_id: 9 });
     expect(await calls[2]!.json()).toEqual({ status: 'on_the_way' });
+  });
+});
+
+describe('POS orders on a board', () => {
+  const all = ['orders.manage', 'orders.cancel', 'orders.assign_courier', 'kitchen.manage'];
+
+  it('has no hand-over or cancel button for a POS order', () => {
+    expect(getBoardActions({ status: 'ready', type: 'dine_in', channel: 'pos_hall' }, all)).toEqual([]);
+    expect(getBoardActions({ status: 'preparing', type: 'pickup', channel: 'pos_takeaway' }, all).map((action) => action.id)).toEqual(['mark_ready']);
+  });
+
+  it('recognizes the pos_order refusal of a stale screen', () => {
+    expect(isPosOrderRefusal(new StaffApiError(422, { message: 'x', data: { reason: 'pos_order' } }))).toBe(true);
+    expect(isPosOrderRefusal(new StaffApiError(422, { message: 'x', data: { reason: 'validation' } }))).toBe(false);
+    expect(isPosOrderRefusal(new TypeError('offline'))).toBe(false);
+    expect(staffText('posOrderRefused', 'uz')).toBe('Kassa buyurtmasi faqat kassada yopiladi yoki bekor qilinadi.');
   });
 });

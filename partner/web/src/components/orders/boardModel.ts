@@ -1,4 +1,4 @@
-import { getApiErrorMessage, getOrderWaiting, isStaffApiError, statusGroup, type StaffOrder, type WaitTone } from '@rizqim/staff';
+import { getApiErrorMessage, getOrderWaiting, isPosOrderRefusal, isStaffApiError, statusGroup, type StaffOrder, type WaitTone } from '@rizqim/staff';
 import type { MessageKey, Translate } from '@/i18n';
 
 // How the board lays out what the API returns: which column an order sits in (by its status group, the same groups as
@@ -82,6 +82,7 @@ export function actionErrorMessage(error: unknown, t: Translate): string {
     case 409:
       return t('board_err_conflict');
     case 422: {
+      if (isPosOrderRefusal(error)) return t('board_err_posOrder');
       const field = error.fieldError('reason') ?? error.fieldError('status') ?? error.fieldError('courier_id') ?? error.fieldError('note');
       return field ?? getApiErrorMessage(error) ?? t('board_err_transition');
     }

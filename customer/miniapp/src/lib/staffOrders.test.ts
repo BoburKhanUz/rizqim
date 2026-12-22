@@ -50,7 +50,7 @@ describe('the kitchen', () => {
 
 describe('toOrderRef', () => {
   it('reads the staff order\'s type as the order type the package knows', () => {
-    expect(toOrderRef(makeStaffOrder({ status: 'ready', type: 'pickup', short_code: 'P1' }))).toEqual({ status: 'ready', order_type: 'pickup', short_code: 'P1' });
+    expect(toOrderRef(makeStaffOrder({ status: 'ready', type: 'pickup', short_code: 'P1' }))).toEqual({ status: 'ready', order_type: 'pickup', short_code: 'P1', channel: 'telegram' });
   });
 });
 

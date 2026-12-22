@@ -278,6 +278,26 @@ describe('the orders board', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('offers no hand-over or cancel for a hall (POS) order', async () => {
+    const user = userEvent.setup();
+    const hall = makeOrder({ status: 'ready', type: 'dine_in', channel: 'pos_hall', customer: null, delivery: null });
+    const online = makeOrder({ status: 'ready', type: 'pickup' });
+    mockFetch({
+      ...signIn(OWNER),
+      'GET /api/v1/staff/orders': serveOrders([hall, online]),
+      [`GET /api/v1/staff/orders/${hall.uuid}`]: () => ok(detailOf(hall)),
+    });
+    renderBoard();
+    const hallCard = (await screen.findByRole('button', { name: `#${hall.short_code} buyurtmani ochish` })).closest('li')!;
+    const onlineCard = screen.getByRole('button', { name: `#${online.short_code} buyurtmani ochish` }).closest('li')!;
+    expect(within(onlineCard).getByRole('button', { name: 'Mijozga topshirish' })).toBeInTheDocument();
+    expect(within(hallCard).queryByRole('button', { name: 'Mijozga topshirish' })).not.toBeInTheDocument();
+
+    await user.click(within(hallCard).getByRole('button', { name: `#${hall.short_code} buyurtmani ochish` }));
+    const drawer = await screen.findByRole('dialog', { name: `Buyurtma #${hall.short_code}` });
+    expect(within(drawer).queryByRole('button', { name: /topshirish|Bekor qilish|Rad etish/ })).not.toBeInTheDocument();
+  });
+
   it('sends the search and the filters to the API', async () => {
     const user = userEvent.setup();
     const { calls } = mockFetch({ ...signIn(OWNER), 'GET /api/v1/staff/orders': serveOrders([]) });

@@ -160,10 +160,13 @@ function courierActions(order: Pick<Order, 'status'>): OrderAction[] {
   }
 }
 
+// An order rung up at a till (`pos_hall`, `pos_takeaway`)
+export const isPosChannel = (channel: string | null | undefined): boolean => channel?.startsWith('pos_') === true;
+
 // The next actions the screen of `role` offers on `order`. An empty list for a finished order and for a role this
-// package has no screen for (the kitchen and cashier roles come with the kitchen display).
-export function getOrderActions(order: Pick<Order, 'status' | 'order_type'>, role: OrderActionRole | string): OrderAction[] {
-  if (role === 'owner' || role === 'manager') return managerActions(order);
-  if (role === 'courier') return courierActions(order);
-  return [];
+// package has no screen for (the kitchen and cashier roles come with the kitchen display). A POS order ends only at the
+// till (the backend answers 422 `pos_order`), so it gets no action that would hand it over, cancel or reject it.
+export function getOrderActions(order: Pick<Order, 'status' | 'order_type'> & { channel?: string | null }, role: OrderActionRole | string): OrderAction[] {
+  const actions = role === 'owner' || role === 'manager' ? managerActions(order) : role === 'courier' ? courierActions(order) : [];
+  return isPosChannel(order.channel) ? actions.filter((action) => !isFinishedStatus(action.to)) : actions;
 }

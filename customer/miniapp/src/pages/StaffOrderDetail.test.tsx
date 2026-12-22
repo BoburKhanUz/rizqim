@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MainButtonHost } from '../components/ui/MainButtonHost';
 import { resetMainButtonForTests } from '../hooks/useMainButton';
+import { useDialogQueue } from '../lib/dialogs';
 import { useAuthStore } from '../store/authStore';
 import { useLanguageStore } from '../store/languageStore';
 import { makeStore, makeUser } from '../test/factories';
@@ -157,6 +158,30 @@ describe('StaffOrderDetail', () => {
 
     const [post] = callsTo(calls, '/staff/orders/o-1/status', 'POST');
     expect(post!.body).toEqual({ status: 'ready' });
+  });
+
+  it('has no hand-over main button for a hall (POS) order', async () => {
+    order = detail({ status: 'ready', type: 'dine_in', channel: 'pos_hall' });
+    renderDetail();
+    await settle();
+
+    expect(screen.queryByRole('button', { name: /topshirish/ })).not.toBeInTheDocument();
+  });
+
+  it('says where a POS order ends when a stale screen is refused', async () => {
+    order = detail({ status: 'preparing' });
+    ({ calls } = stubStaffApi((call) => {
+      if (call.method === 'POST') return reply(422, { success: false, message: 'POS', data: { reason: 'pos_order' } });
+      return success(order);
+    }));
+    renderDetail();
+    await settle();
+
+    fireEvent.click(screen.getByRole('button', { name: "Tayyor bo'ldi" }));
+    await settle();
+
+    expect(useDialogQueue.getState().queue.map((popup) => popup.message)).toEqual(['Kassa buyurtmasi faqat kassada yopiladi yoki bekor qilinadi.']);
+    useDialogQueue.setState({ queue: [] });
   });
 
   it('has no main button where the next step needs a courier or a reason', async () => {

@@ -14,6 +14,7 @@ export {
   isOpenStatus,
   isOrderStatus,
   getOrderActions,
+  isPosChannel,
   ORDER_STATUSES,
   OPEN_STATUSES,
   STATUS_GROUPS,

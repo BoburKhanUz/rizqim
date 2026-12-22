@@ -11,6 +11,7 @@ import {
   isFinishedStatus,
   isOpenStatus,
   isOrderStatus,
+  isPosChannel,
   OPEN_STATUSES,
   ORDER_STATUSES,
   STATUS_GROUPS,
@@ -153,5 +154,39 @@ describe('the next actions of a role', () => {
         }
       }
     }
+  });
+});
+
+describe('a POS order ends only at the till', () => {
+  const TERMINAL = ['delivered', 'canceled', 'rejected'];
+
+  it('knows a POS channel by its prefix', () => {
+    expect(['pos_hall', 'pos_takeaway'].every(isPosChannel)).toBe(true);
+    expect(['telegram', 'mobile', 'aggregator', '', undefined, null].some(isPosChannel)).toBe(false);
+  });
+
+  it('offers no action that would end a POS order, whatever the role, type or status', () => {
+    for (const channel of ['pos_hall', 'pos_takeaway']) {
+      for (const status of ORDER_STATUSES) {
+        for (const order_type of ['delivery', 'pickup', 'dine_in'] as const) {
+          for (const role of ['owner', 'manager', 'courier']) {
+            const offered = getOrderActions({ status, order_type, channel }, role);
+            expect(offered.filter((action) => TERMINAL.includes(action.to))).toEqual([]);
+          }
+        }
+      }
+    }
+  });
+
+  it('still moves a POS order through the kitchen', () => {
+    const ids = (status: 'new' | 'accepted' | 'preparing' | 'ready') => getOrderActions({ status, order_type: 'dine_in', channel: 'pos_hall' }, 'manager').map((action) => action.id);
+    expect(ids('new')).toEqual(['accept']);
+    expect(ids('accepted')).toEqual(['start_preparing']);
+    expect(ids('preparing')).toEqual(['mark_ready']);
+    expect(ids('ready')).toEqual([]);
+  });
+
+  it('leaves an online order as it was', () => {
+    expect(getOrderActions({ status: 'ready', order_type: 'dine_in', channel: 'telegram' }, 'manager').map((action) => action.id)).toEqual(['hand_over', 'cancel']);
   });
 });
