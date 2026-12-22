@@ -166,3 +166,7 @@ export const sectionOf = (pathname: string): NavItem | undefined =>
 
 // Where to land after signing in: the first section the person may open
 export const homePath = (permissions: readonly string[]): string | null => visibleNav(permissions)[0]?.href ?? null;
+
+// A waiter of a branch lands on their phone screens (wave U-2), everyone else on their first section
+export const landingPath = (access: { role: string; branchId: number | null; permissions: readonly string[] }): string | null =>
+  access.role === 'waiter' && access.branchId !== null ? '/waiter' : homePath(access.permissions);

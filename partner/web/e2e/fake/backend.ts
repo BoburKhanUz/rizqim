@@ -28,6 +28,7 @@ import { FakeTeam } from './team'
 import { FakeTerminal } from './terminal'
 import { FakeTips } from './tips'
 import { FakeVouchers } from './vouchers'
+import { FakeWaiter } from './waiter'
 import { FakeZones } from './zones'
 import { fail, ok, unauthenticated, type FakeRequest, type RecordedCall, type Reply } from './types'
 
@@ -143,6 +144,8 @@ export class FakeBackend {
   // P6-55: brands, ingredients and their quick stop, the channel net revenue report
   darkKitchen: FakeDarkKitchen
   kds: FakeKds
+  // Wave U-2: the POS hall of the waiter's phone screens (/v1/pos/floor, /v1/pos/orders)
+  waiter: FakeWaiter
   combos: FakeCombos
   takeaway: FakeTakeaway
   // P6 stage B: the branch's local bridge (Kassa sozlamalari → Lokal tarmoq)
@@ -176,6 +179,7 @@ export class FakeBackend {
     this.banquetOps = new FakeBanquetOps(this)
     this.darkKitchen = new FakeDarkKitchen(this)
     this.kds = new FakeKds(this)
+    this.waiter = new FakeWaiter(this)
     this.combos = new FakeCombos(this)
     this.takeaway = new FakeTakeaway(this)
     this.lan = new FakeLan(this)
@@ -370,7 +374,7 @@ export class FakeBackend {
       if (reply) return reply
     }
 
-    for (const area of [this.combos, this.billing, this.orders, this.menu, this.team, this.zones, this.customerStats, this.reports, this.fiscal, this.floor, this.shifts, this.bookings, this.permissions, this.format, this.hostess, this.terminal, this.staffPay, this.tips, this.kds, this.takeaway, this.lan, this.vouchers, this.corporate, this.banquetPay, this.banquetOps, this.banquets, this.darkKitchen, this.storeSettings]) {
+    for (const area of [this.combos, this.billing, this.orders, this.menu, this.team, this.zones, this.customerStats, this.reports, this.fiscal, this.floor, this.shifts, this.bookings, this.permissions, this.format, this.hostess, this.terminal, this.staffPay, this.tips, this.kds, this.takeaway, this.lan, this.vouchers, this.corporate, this.banquetPay, this.banquetOps, this.banquets, this.darkKitchen, this.storeSettings, this.waiter]) {
       const reply = area.handle(req, json)
       if (reply) return reply
     }

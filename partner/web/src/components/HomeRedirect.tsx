@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { homePath } from '@/lib/permissions';
+import { landingPath } from '@/lib/permissions';
 import { InlineError } from '@rizqim/ui';
 import { useAuth } from './AuthProvider';
 import { FullPageStatus } from './FullPageStatus';
@@ -15,7 +15,7 @@ export function HomeRedirect() {
   const router = useRouter();
   useEffect(() => {
     if (state.status === 'anonymous') router.replace('/login');
-    if (state.status === 'ready') router.replace(homePath(state.access.permissions) ?? '/dashboard');
+    if (state.status === 'ready') router.replace(landingPath(state.access) ?? '/dashboard');
   }, [state, router]);
   if (state.status === 'error') {
     return (
