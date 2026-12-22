@@ -14196,6 +14196,9 @@ export interface paths {
          *     Marking an order ready marks all its lines ready in the kitchen. The same status again answers 200 unchanged.
          *     P2-30: `on_the_way` (the assigned courier picked the order up: courier_assigned → on_the_way) with
          *     orders.assign_courier; an order without an assigned courier is a 422 (assign one first).
+         *     A POS order (pos_hall, pos_takeaway) is only moved through the kitchen here (accepted, preparing, ready): it ends
+         *     at the till (POST /pos/orders/{uuid}/close or /cancel), so `delivered`, `canceled`, `rejected` and `on_the_way`
+         *     are a 422 with `data.reason` `pos_order`.
          */
         post: operations["staffOrder.updateStatus"];
         delete?: never;
