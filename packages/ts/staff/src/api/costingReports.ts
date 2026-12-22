@@ -1,174 +1,66 @@
+import type { operations } from '@rizqim/api-client';
 import type { StaffApi } from './client';
+import type { CostingIngredient } from './costing';
 import { unwrap } from './errors';
+import type { JsonRequest, OkData } from './types';
 
 // A1 (tannarx kartasi): the margin table, "nima bo'lsa" and the profit report of the partner web (docs/A1_DESIGN.md, 3.3).
 // Every figure is the server's; nothing here counts, sums or groups. Money arrives as a decimal string, percentages as
-// one-decimal strings; null means "not computed" and is never shown as 0.
-// TODO(A1): switch to generated schema (the types below are typed by hand until the spec has these endpoints).
+// one-decimal strings; null means "not computed" and is never shown as 0. The shapes are the spec's; only its plain
+// strings are narrowed to the values the server sends.
+
+type Narrow<T, N> = Omit<T, keyof N> & N;
 
 export type CostingStatus = 'ok' | 'no_recipe' | 'price_missing';
 
+type MenuAnswer = OkData<'costingMenu.index'>;
+
 // One variant on sale of GET /owner/costing/menu (MenuCostTable)
-export interface CostingMenuRow {
-  product_id: number;
-  product_name: string;
-  category_id: number | null;
-  category_name: string | null;
-  variant_id: number;
-  variant_name: string | null;
-  price: string;
-  status: CostingStatus;
-  // All null unless status is "ok"
-  unit_cost: string | null;
-  food_cost_percent: string | null;
-  margin: string | null;
-  margin_percent: string | null;
-  loss_making: boolean;
-  // Ingredient ids without a price (names in `missing_ingredients`)
-  missing: number[];
-  // Where the recipe is written (null: nowhere yet)
-  recipe_target: 'variant' | 'product' | null;
-  recipe_target_id: number | null;
-  // The dish's variants sell at different prices but share one recipe
-  shared_recipe_warning: boolean;
-}
-
-export interface CostingMenuModifier {
-  modifier_id: number;
-  name: string;
-  group_name: string | null;
-  price_delta: string;
-  status: CostingStatus;
-  unit_cost: string | null;
-  margin: string | null;
-}
-
+export type CostingMenuRow = Narrow<MenuAnswer['rows'][number], { status: CostingStatus; recipe_target: 'variant' | 'product' | null }>;
+export type CostingMenuModifier = Narrow<MenuAnswer['modifiers'][number], { status: CostingStatus }>;
 // Counted over the whole store, whatever is filtered on screen
-export interface CostingMenuSummary {
-  dishes: number;
-  with_recipe: number;
-  no_recipe: number;
-  price_missing: number;
-  loss_making: number;
-  avg_food_cost_percent: string | null;
-}
-
-export interface CostingMenu {
-  rows: CostingMenuRow[];
-  modifiers: CostingMenuModifier[];
-  summary: CostingMenuSummary;
-  missing_ingredients: { id: number; name: string }[];
-}
+export type CostingMenuSummary = MenuAnswer['summary'];
+export type CostingMenu = Narrow<MenuAnswer, { rows: CostingMenuRow[]; modifiers: CostingMenuModifier[] }>;
 
 // One masalliq as the what-if picker needs it (GET /owner/costing/ingredients)
-export interface CostingPriceRow {
-  id: number;
-  name: string;
-  base_unit: 'kg' | 'l' | 'piece' | null;
-  kind: 'raw' | 'prepared';
-  price: string | null;
-}
+export type CostingPriceRow = Pick<CostingIngredient, 'id' | 'name' | 'base_unit' | 'kind' | 'price'>;
 
-export interface WhatIfOverride {
-  ingredient_id: number;
-  // So'm per base unit, as typed (a decimal string)
-  price: string;
-}
-
-export interface WhatIfRow {
-  variant_id: number;
-  unit_cost_if: string | null;
-  food_cost_percent_if: string | null;
-  margin_if: string | null;
-  // unit_cost_if - unit_cost_now
-  delta: string | null;
-}
-
-export interface WhatIfModifier {
-  modifier_id: number;
-  unit_cost_if: string | null;
-  delta: string | null;
-}
-
-export interface WhatIfResult {
-  rows: WhatIfRow[];
-  modifiers: WhatIfModifier[];
-  // How many dishes change
-  summary: { affected: number };
-}
+// price: so'm per base unit, as typed (a decimal string)
+export type WhatIfOverride = JsonRequest<'costingMenu.whatIf'>['prices'][number];
+export type WhatIfResult = OkData<'costingMenu.whatIf'>;
+export type WhatIfRow = WhatIfResult['rows'][number];
+export type WhatIfModifier = WhatIfResult['modifiers'][number];
 
 export type ProfitGroupBy = 'dish' | 'category' | 'day';
 // recorded: the cost written when the line was sold; current: quantity x today's cost (an estimate)
 export type ProfitBasis = 'recorded' | 'current';
 
-export interface ProfitQuery {
-  // Business days, both included, at most 93
-  from: string;
-  to: string;
-  branch_id?: number;
-  group_by: ProfitGroupBy;
-  basis: ProfitBasis;
-}
+type ProfitParams = NonNullable<operations['report.profit']['parameters']['query']>;
 
-export interface ProfitFigures {
-  revenue: string;
-  // The part of the revenue whose lines have a cost: cost, profit and percents are of this part only
-  costed_revenue: string;
-  uncosted_revenue: string;
-  cost: string;
-  profit: string;
-  food_cost_percent: string | null;
-  coverage_percent: string | null;
-}
+// from / to: business days, both included, at most 93
+export type ProfitQuery = Narrow<
+  ProfitParams,
+  { from: string; to: string; group_by: ProfitGroupBy; basis: ProfitBasis }
+>;
 
-export interface ProfitRow extends ProfitFigures {
-  key: string;
-  date: string | null;
-  name: string;
-  variant_name: string | null;
-  // Only when grouped by dish
-  quantity: string | null;
-}
-
-export interface ProfitTotals extends ProfitFigures {
-  uncosted: { no_recipe: string; price_missing: string; pending: string };
-  discount: string;
-  profit_after_discount: string;
-}
-
-export interface ProfitReport {
-  rows: ProfitRow[];
-  totals: ProfitTotals;
-  // false: the store has no recipe at all
-  has_recipes: boolean;
-  // The server's notes on what the figures leave out (Uzbek)
-  limits: string[];
-}
-
-// The typed client only knows the paths of the generated spec
-interface UntypedClient {
-  GET(path: string, init?: { params?: { query?: object } }): Promise<{ data?: unknown; error?: unknown; response: Response }>;
-  POST(path: string, init: { body: object }): Promise<{ data?: unknown; error?: unknown; response: Response }>;
-}
-
-const untyped = (api: StaffApi) => api.client as unknown as UntypedClient;
-
-const dataOf = <T>(result: { data?: unknown; error?: unknown; response: Response }): T => (unwrap(result) as { data: T }).data;
+export type ProfitReport = OkData<'report.profit'>;
+export type ProfitTotals = ProfitReport['totals'];
+export type ProfitRow = ProfitReport['rows'][number];
 
 export async function fetchCostingMenu(api: StaffApi): Promise<CostingMenu> {
-  return dataOf(await untyped(api).GET('/v1/owner/costing/menu'));
+  return unwrap(await api.client.GET('/v1/owner/costing/menu')).data as CostingMenu;
 }
 
 export async function fetchCostingPriceList(api: StaffApi): Promise<CostingPriceRow[]> {
-  const data = dataOf<{ ingredients: CostingPriceRow[] }>(await untyped(api).GET('/v1/owner/costing/ingredients', { params: { query: { kind: 'raw' } } }));
-  return data.ingredients;
+  const result = await api.client.GET('/v1/owner/costing/ingredients', { params: { query: { kind: 'raw' } } });
+  return unwrap(result).data.ingredients as CostingPriceRow[];
 }
 
 // Nothing is saved: the server recomputes the table with these prices
 export async function fetchCostingWhatIf(api: StaffApi, prices: WhatIfOverride[]): Promise<WhatIfResult> {
-  return dataOf(await untyped(api).POST('/v1/owner/costing/menu/what-if', { body: { prices } }));
+  return unwrap(await api.client.POST('/v1/owner/costing/menu/what-if', { body: { prices } })).data;
 }
 
 export async function fetchProfitReport(api: StaffApi, query: ProfitQuery): Promise<ProfitReport> {
-  return dataOf(await untyped(api).GET('/v1/owner/reports/profit', { params: { query } }));
+  return unwrap(await api.client.GET('/v1/owner/reports/profit', { params: { query } })).data;
 }

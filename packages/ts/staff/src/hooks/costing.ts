@@ -5,6 +5,7 @@ import {
   fetchCostingIngredients,
   fetchIngredientPrices,
   fetchRecipe,
+  fetchRecipeTargets,
   importOshRecipe,
   previewOshRecipe,
   removeRecipe,
@@ -23,6 +24,7 @@ import {
   type RecipeCopyResult,
   type RecipeInput,
   type RecipeRef,
+  type RecipeTargetKey,
 } from '../api/costing';
 import { useStaffApi } from './context';
 
@@ -32,6 +34,7 @@ export const costingKeys = {
   ingredients: (archived: boolean, kind?: IngredientKindKey) => ['owner', 'costing', 'ingredients', archived, kind ?? null] as const,
   prices: (id: number) => ['owner', 'costing', 'prices', id] as const,
   recipe: (ref: RecipeRef) => ['owner', 'costing', 'recipe', ref.target, ref.id] as const,
+  targets: (type: RecipeTargetKey) => ['owner', 'costing', 'targets', type] as const,
 };
 
 export function useCostingIngredients(filter: { archived?: boolean; kind?: IngredientKindKey } = {}) {
@@ -48,6 +51,12 @@ export function useRecipe(ref: RecipeRef) {
   const api = useStaffApi();
   // A background refetch must not move the version under an open form
   return useQuery({ queryKey: costingKeys.recipe(ref), queryFn: () => fetchRecipe(api, ref), retry: false, refetchOnWindowFocus: false });
+}
+
+// The picker's list: readable with costs.view alone (no menu permission needed)
+export function useRecipeTargets(type: RecipeTargetKey) {
+  const api = useStaffApi();
+  return useQuery({ queryKey: costingKeys.targets(type), queryFn: () => fetchRecipeTargets(api, type), retry: false });
 }
 
 function useCostingMutation<V, R>(run: (variables: V) => Promise<R>, onSuccess?: (result: R, variables: V) => void) {

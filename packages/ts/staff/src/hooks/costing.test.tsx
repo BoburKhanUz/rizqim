@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeQueryClient, mockFetch, ok, json, wrapperFor } from '../test/helpers';
-import { useCostingIngredients, useCopyRecipe, useRecipe, useRemoveRecipe, useSaveRecipe, useSetIngredientPrices } from './costing';
+import { useCostingIngredients, useCopyRecipe, useRecipe, useRecipeTargets, useRemoveRecipe, useSaveRecipe, useSetIngredientPrices } from './costing';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -10,12 +10,21 @@ const input = { expected_version: 2, yield_quantity: '1', note: null, lines: [{ 
 
 describe('costing hooks', () => {
   it('lists ingredients with the archived and kind filters', async () => {
-    const { calls } = mockFetch({ 'GET /api/v1/owner/costing/ingredients': () => ok([{ id: 1, name: "Go'sht" }]) });
+    const { calls } = mockFetch({ 'GET /api/v1/owner/costing/ingredients': () => ok({ ingredients: [{ id: 1, name: "Go'sht" }] }) });
     const { result } = renderHook(() => useCostingIngredients({ kind: 'prepared' }), { wrapper: wrapperFor(makeQueryClient()) });
     await waitFor(() => expect(result.current.data).toHaveLength(1));
     const url = new URL(calls[0]!.url);
     expect(url.searchParams.get('archived')).toBe('0');
     expect(url.searchParams.get('kind')).toBe('prepared');
+  });
+
+  it("lists the picker's targets of a type", async () => {
+    const { calls } = mockFetch({ 'GET /api/v1/owner/costing/targets': () => ok({ targets: [{ target: 'modifier', id: 3, name: 'Qatiq' }] }) });
+    const { result } = renderHook(() => useRecipeTargets('modifier'), { wrapper: wrapperFor(makeQueryClient()) });
+    await waitFor(() => expect(result.current.data).toHaveLength(1));
+    const url = new URL(calls[0]!.url);
+    expect(url.searchParams.get('type')).toBe('modifier');
+    expect(url.searchParams.get('limit')).toBe('1000');
   });
 
   it('sends the bulk prices as typed strings', async () => {

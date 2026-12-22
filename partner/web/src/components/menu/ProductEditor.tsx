@@ -84,6 +84,7 @@ export function ProductEditor({ id }: { id: string }) {
         />
         {product ? (
           <>
+            <CostingLinks product={product} />
             <Section title={t('menu_section_modifiers')}>
               <ProductModifiers product={product} canManage={canManage} />
             </Section>
@@ -100,6 +101,28 @@ export function ProductEditor({ id }: { id: string }) {
         )}
       </div>
     </>
+  );
+}
+
+// A1: each saved variant's recipe and cost card, for those who may see costs
+function CostingLinks({ product }: { product: NonNullable<ReturnType<typeof useOwnerProducts>['data']>[number] }) {
+  const { t } = useI18n();
+  const access = useMenuAccess();
+  const variants = product.variants ?? [];
+  if ((!access.can('costs.view') && !access.can('costs.manage')) || variants.length === 0) return null;
+  return (
+    <Section title={t('menu_section_costing')}>
+      <ul className="flex flex-col gap-2">
+        {variants.map((variant) => (
+          <li key={variant.id} className="flex flex-wrap items-center justify-between gap-2">
+            <span>{variant.name ?? product.name}</span>
+            <Link href={`/costing/recipes/variant/${variant.id}`} aria-label={t('menu_costing_link', { name: variant.name ?? product.name })} className={buttonClasses({ variant: 'ghost' })}>
+              {t('menu_costing')}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }
 

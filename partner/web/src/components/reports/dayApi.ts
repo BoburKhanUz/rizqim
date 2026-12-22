@@ -9,11 +9,10 @@ import { ReportDownloadError, unwrap, useStaffApi, type JsonRequest, type OkData
 export type DayReport = OkData<'report.day'>;
 export type HourlyReport = OkData<'report.hourly'>;
 export type HourRow = HourlyReport['hours'][number];
-// TODO(A1): `include_profit` is hand-written until the OpenAPI schema is regenerated (then drop the intersections)
-export type DailySettings = OkData<'dailyReportSettings.show'> & { include_profit?: boolean };
+export type DailySettings = OkData<'dailyReportSettings.show'>;
 export type DailyRecipients = 'owners' | 'store_chat';
 
-export type DailySettingsInput = JsonRequest<'dailyReportSettings.update'> & { include_profit?: boolean | null };
+export type DailySettingsInput = JsonRequest<'dailyReportSettings.update'>;
 
 export interface DayQuery {
   date: string;

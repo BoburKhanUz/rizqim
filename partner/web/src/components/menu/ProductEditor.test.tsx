@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProductEditor } from './ProductEditor';
 import { setSession } from '@/lib/session/client';
 import { json, mockFetch, renderPage } from '@/test/helpers';
-import { branch, category, group, ok, permissionsAnswer, product, variant } from './menuFixtures';
+import { branch, category, group, ok, permissionsAnswer, OWNER_PERMISSIONS, product, variant } from './menuFixtures';
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn(), push: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
@@ -185,6 +185,21 @@ describe('an existing product', () => {
     expect(form.get('batch_tracked')).toBe('1');
     expect(form.get('quick_add')).toBe('1');
     expect(JSON.parse(String(form.get('variants')))).toEqual([{ id: 11, name: '1 porsiya', price: 35000, unit: 'piece', quantity_step: null, min_quantity: null }]);
+  });
+
+  it('links each variant to its cost card only for those who may see costs', async () => {
+    mockFetch({ ...loaded });
+    const { unmount } = renderPage(<ProductEditor id="7" />);
+    expect(await screen.findByLabelText('Nomi')).toHaveValue('Osh');
+    expect(screen.queryByRole('link', { name: /tannarx kartasi/ })).not.toBeInTheDocument();
+    unmount();
+
+    for (const permission of ['costs.view', 'costs.manage']) {
+      mockFetch({ ...loaded, 'GET /api/v1/me/permissions': () => permissionsAnswer([...OWNER_PERMISSIONS, permission]) });
+      const view = renderPage(<ProductEditor id="7" />);
+      expect(await screen.findByRole('link', { name: '1 porsiya: tannarx kartasi' })).toHaveAttribute('href', '/costing/recipes/variant/11');
+      view.unmount();
+    }
   });
 
   it('refills the stock of a variant, and takes it out of stock control when emptied', async () => {

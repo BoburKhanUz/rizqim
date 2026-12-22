@@ -6,6 +6,7 @@ import { json, mockFetch, renderPage } from '@/test/helpers';
 import { IngredientsView } from '../ingredients/IngredientsView';
 import { PricesView } from '../ingredients/PricesView';
 import { RecipeEditorView } from './RecipeEditorView';
+import { RecipePickerView } from './RecipePickerView';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }), usePathname: () => '/costing/recipes' }));
 
@@ -39,15 +40,17 @@ const show = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const osh = { id: 5, name: 'Osh', variants: [{ id: 50, name: null, price: '40000' }] };
-const lagman = { id: 6, name: "Lag'mon", variants: [{ id: 60, name: null, price: '30000' }] };
+const variant = (id: number, price: string) => ({ id, name: null, price, unit: 'piece', is_active: true, has_recipe: false });
+const dish = (id: number, name: string, variants: ReturnType<typeof variant>[]) => ({ target: 'product', id, name, category_id: null, category_name: null, group_name: null, price: null, unit: 'piece', is_active: true, has_recipe: false, variants });
+const osh = dish(5, 'Osh', [variant(50, '40000.00')]);
+const lagman = dish(6, "Lag'mon", [variant(60, '30000.00')]);
+const targets = (request: Request) => ok({ targets: new URL(request.url).searchParams.get('type') === 'product' ? [osh, lagman] : [] });
 
 const editorRoutes = (permissions: string[] = MANAGE) => ({
   'GET /api/v1/me/permissions': me(...permissions),
   'GET /api/v1/owner/costing/recipes/product/5': () => ok(show()),
-  'GET /api/v1/owner/costing/ingredients': () => ok([meat, onion]),
-  'GET /api/v1/owner/products': () => ok([osh, lagman]),
-  'GET /api/v1/owner/modifier-groups': () => ok([]),
+  'GET /api/v1/owner/costing/ingredients': () => ok({ ingredients: [meat, onion] }),
+  'GET /api/v1/owner/costing/targets': targets,
 });
 
 describe('Tannarx navigation', () => {
@@ -67,7 +70,7 @@ describe('Ingredients', () => {
   });
 
   it('is read only with costs.view', async () => {
-    mockFetch({ 'GET /api/v1/me/permissions': me('costs.view'), 'GET /api/v1/owner/costing/ingredients': () => ok([meat]) });
+    mockFetch({ 'GET /api/v1/me/permissions': me('costs.view'), 'GET /api/v1/owner/costing/ingredients': () => ok({ ingredients: [meat] }) });
     renderPage(<IngredientsView />);
     expect(await screen.findByText("Go'sht")).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: "Masalliq qo'shish" })).not.toBeInTheDocument();
@@ -77,7 +80,7 @@ describe('Ingredients', () => {
   it('saves only the typed market prices, tidied', async () => {
     mockFetch({
       'GET /api/v1/me/permissions': me(...MANAGE),
-      'GET /api/v1/owner/costing/ingredients': () => ok([meat, onion]),
+      'GET /api/v1/owner/costing/ingredients': () => ok({ ingredients: [meat, onion] }),
       'POST /api/v1/owner/costing/ingredients/prices': take({ changed: [2], unchanged: [] }),
     });
     renderPage(<PricesView />);
@@ -141,6 +144,21 @@ describe('Recipe editor', () => {
     expect(sent[0]).toEqual({ from: { target: 'product', id: 6 }, to: [{ target: 'product', id: 5 }], replace: true });
   });
 
+  it('shows why a copy onto an unknown target was refused', async () => {
+    mockFetch({
+      ...editorRoutes(),
+      'POST /api/v1/owner/costing/recipes/copy': () => json({ success: false, message: "Taom topilmadi.", errors: { 'to.0.id': ["Taom topilmadi."] } }, 422),
+    });
+    renderPage(<RecipeEditorView target="product" id="5" />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: "O'xshashidan nusxa" }));
+    const dialog = screen.getByRole('dialog');
+    await user.selectOptions(await within(dialog).findByRole('combobox'), 'product:6');
+    await user.click(within(dialog).getByRole('button', { name: 'Nusxa olish' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Taom topilmadi.');
+    expect(screen.queryByText('Retsept nusxalandi.')).not.toBeInTheDocument();
+  });
+
   it('previews the osh norms and creates the recipe after confirmation', async () => {
     const preview = { product_id: 5, product_name: 'Osh', in_calculator: true, persons_per_kg: '10', yield_quantity: null, yield_unit: 'kg', yield_missing: true, portion_grams: null, current_version: 2, lines: [{ name: 'Guruch', ingredient_id: null, exists: false, quantity: '1.000', unit: 'kg', base_unit: 'kg', unit_conflict: false }] };
     mockFetch({
@@ -166,5 +184,26 @@ describe('Recipe editor', () => {
     expect(await screen.findByRole('textbox', { name: '1-qator: Miqdor' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Saqlash' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: "O'xshashidan nusxa" })).not.toBeInTheDocument();
+  });
+});
+
+describe('Recipe picker', () => {
+  it('loads for a manager with costs.view alone, asking nothing of the menu', async () => {
+    const row = (target: string, id: number, name: string, group_name: string | null = null) => ({ ...dish(id, name, []), target, group_name });
+    const answers: Record<string, unknown[]> = {
+      product: [dish(5, 'Osh', [variant(50, '40000.00'), variant(51, '50000.00')])],
+      modifier: [row('modifier', 3, 'Qatiq', "Qo'shimcha")],
+      ingredient: [row('ingredient', 4, 'Zirvak')],
+    };
+    const { calls } = mockFetch({
+      'GET /api/v1/me/permissions': () => ok({ role: 'manager', permissions: ['costs.view'], branch_scoped: true, branch_id: 1 }),
+      'GET /api/v1/owner/costing/targets': (request) => ok({ targets: answers[new URL(request.url).searchParams.get('type')!] }),
+    });
+    renderPage(<RecipePickerView />);
+    expect(await screen.findByRole('link', { name: 'Osh' })).toHaveAttribute('href', '/costing/recipes/product/5');
+    expect(screen.getByRole('link', { name: 'Osh (50)' })).toHaveAttribute('href', '/costing/recipes/variant/50');
+    expect(screen.getByRole('link', { name: "Qo'shimcha: Qatiq" })).toHaveAttribute('href', '/costing/recipes/modifier/3');
+    expect(screen.getByRole('link', { name: 'Zirvak' })).toHaveAttribute('href', '/costing/recipes/ingredient/4');
+    expect(calls.some((call) => /owner\/(products|modifier-groups)/.test(call.url))).toBe(false);
   });
 });

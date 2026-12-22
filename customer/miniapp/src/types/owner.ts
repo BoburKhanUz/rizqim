@@ -121,29 +121,3 @@ export interface OwnerAnalytics {
   daily: Array<{ date: string; orders: number; delivered: number; revenue: number }>;
   generated_at: string;
 }
-
-// GET /owner/costing/menu (A1 "Tannarx kartasi"), only what the owner's read-only card shows. Money is a decimal
-// string and the percent a one-decimal string, both computed by the server; null is "not computed", never 0.
-// TODO(A1): switch to generated schema
-export interface CostingSummary {
-  dishes: number; // rows: one per variant on sale
-  with_recipe: number;
-  no_recipe: number;
-  price_missing: number;
-  loss_making: number;
-  avg_food_cost_percent: string | null;
-}
-
-export interface CostingLossRow {
-  product_name: string;
-  variant_id: number;
-  variant_name: string | null;
-  price: string;
-  unit_cost: string | null;
-  margin: string | null;
-}
-
-export interface CostingMenuData {
-  rows: CostingLossRow[];
-  summary: CostingSummary;
-}

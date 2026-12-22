@@ -131,7 +131,8 @@ function ProfitFigures({ report, groupBy }: { report: ProfitReport; groupBy: Pro
           <p className="text-footnote text-fg-muted">
             {t('cr_uncostedParts', { noRecipe: money(totals.uncosted.no_recipe, language), priceMissing: money(totals.uncosted.price_missing, language), pending: money(totals.uncosted.pending, language) })}
           </p>
-          <p className="text-footnote text-fg-muted">{t('cr_discount', { amount: money(totals.discount, language), profit: money(totals.profit_after_discount, language) })}</p>
+          <p className="text-footnote text-fg-muted">{t('cr_discount', { amount: money(totals.discount, language) })}</p>
+          <p className="text-footnote text-fg-muted">{t('cr_costedDiscount', { amount: money(totals.costed_discount, language), profit: money(totals.profit_after_discount, language) })}</p>
         </div>
       </Card>
 

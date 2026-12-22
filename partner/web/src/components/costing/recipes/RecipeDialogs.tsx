@@ -4,9 +4,12 @@ import { useEffect, useState } from 'react';
 import { Button, CardSkeletons, Dialog, Field, fieldClass } from '@rizqim/ui';
 import { useCopyRecipe, useImportOshRecipe, useOshPreview, type RecipeRef } from '@rizqim/staff';
 import { useI18n } from '../../I18nProvider';
-import { describeError } from '../../menu/serverError';
+import { describeError, type ErrorView } from '../../menu/serverError';
 import { decimalInput, ErrorText, trimDecimal } from '../ingredients/shared';
 import { useRecipeChoices } from './choices';
+
+// A target the server does not know (deleted meanwhile, another store's) is refused as 422 `to.N.id`: nothing is copied
+const copyError = ({ message, fields }: ErrorView) => Object.entries(fields).find(([key]) => /^to\.\d+\.id$/.test(key))?.[1] ?? message;
 
 // "O'xshashidan nusxa": the recipe of another dish (modifier, prepared ingredient) becomes this one's new version
 export function CopyDialog({ target, hasRecipe, onClose, onDone }: { target: RecipeRef; hasRecipe: boolean; onClose: () => void; onDone: () => void }) {
@@ -62,7 +65,7 @@ export function CopyDialog({ target, hasRecipe, onClose, onDone }: { target: Rec
             </select>
           )}
         </Field>
-        <ErrorText message={copy.error ? describeError(copy.error, t).message : skipped} />
+        <ErrorText message={copy.error ? copyError(describeError(copy.error, t)) : skipped} />
       </div>
     </Dialog>
   );

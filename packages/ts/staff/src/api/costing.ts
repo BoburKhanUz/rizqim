@@ -1,254 +1,161 @@
+import type { Schema } from '@rizqim/api-client';
 import type { StaffApi } from './client';
 import { unwrap } from './errors';
+import type { JsonRequest, OkData } from './types';
 
 // A1 "Tannarx kartasi" (/owner/costing/*): ingredients with their price journal and versioned recipes. Money and
 // quantities are decimal strings computed by the server; nothing is calculated here. Reading needs costs.view or
-// costs.manage, writing costs.manage.
-// TODO(A1): switch to generated schema (the routes and these types are hand-written until the spec is regenerated).
+// costs.manage, writing costs.manage. The shapes are the spec's; only its plain strings are narrowed to the values
+// the server sends.
 
-export const INGREDIENT_KINDS = ['raw', 'prepared'] as const;
-export type IngredientKindKey = (typeof INGREDIENT_KINDS)[number];
+type Narrow<T, N> = Omit<T, keyof N> & N;
+
+export type IngredientKindKey = Schema<'IngredientKind'>;
+export const INGREDIENT_KINDS: readonly IngredientKindKey[] = ['raw', 'prepared'];
 
 // The unit an ingredient is bought and priced in
-export const COSTING_BASE_UNITS = ['kg', 'l', 'piece'] as const;
-export type CostingBaseUnit = (typeof COSTING_BASE_UNITS)[number];
+export type CostingBaseUnit = Schema<'MenuUnit'>;
+export const COSTING_BASE_UNITS: readonly CostingBaseUnit[] = ['kg', 'l', 'piece'];
 
 // The unit a recipe line is typed in; only units of the ingredient's family are accepted
-export const RECIPE_UNITS = ['g', 'kg', 'ml', 'l', 'piece'] as const;
-export type RecipeUnitKey = (typeof RECIPE_UNITS)[number];
+export type RecipeUnitKey = Schema<'RecipeUnit'>;
+export const RECIPE_UNITS: readonly RecipeUnitKey[] = ['g', 'kg', 'ml', 'l', 'piece'];
 
 export const UNITS_OF_BASE: Record<CostingBaseUnit, readonly RecipeUnitKey[]> = { kg: ['g', 'kg'], l: ['ml', 'l'], piece: ['piece'] };
 
-export const RECIPE_TARGETS = ['product', 'variant', 'modifier', 'ingredient'] as const;
-export type RecipeTargetKey = (typeof RECIPE_TARGETS)[number];
+export type RecipeTargetKey = Schema<'RecipeTarget'>;
+export const RECIPE_TARGETS: readonly RecipeTargetKey[] = ['product', 'variant', 'modifier', 'ingredient'];
 
 export type CostStatusKey = 'ok' | 'price_missing' | 'no_recipe';
 
-export interface CostingIngredient {
-  id: number;
-  uuid: string;
-  name: string;
-  // null: an old stop-list row whose unit was never chosen
-  base_unit: CostingBaseUnit | null;
-  kind: IngredientKindKey;
-  supplier_note: string | null;
-  archived: boolean;
-  // So'm per base unit now (a prepared one: the cost of its recipe); null: none
-  price: string | null;
-  price_since: string | null;
-  price_missing: boolean;
-  has_recipe: boolean;
-  used_in: number;
-  // Base unit and kind cannot change any more
-  locked: boolean;
+// base_unit null: an old stop-list row whose unit was never chosen. price: so'm per base unit now (a prepared one: the
+// cost of its recipe). locked: base unit and kind cannot change any more.
+export type CostingIngredient = Narrow<
+  OkData<'costingIngredient.index'>['ingredients'][number],
+  { base_unit: CostingBaseUnit | null; kind: IngredientKindKey }
+>;
+
+export type IngredientInput = Narrow<Required<JsonRequest<'costingIngredient.update'>>, { base_unit: CostingBaseUnit | null }>;
+
+export type IngredientPriceRow = OkData<'costingIngredient.prices'>['prices'][number];
+export type BulkPriceRow = JsonRequest<'costingIngredient.setPrices'>['prices'][number];
+export type BulkPriceResult = OkData<'costingIngredient.setPrices'>;
+
+type ShownRecipe = OkData<'recipe.show'>;
+
+export type RecipeLineView = Narrow<
+  NonNullable<ShownRecipe['recipe']>['lines'][number],
+  { base_unit: CostingBaseUnit | null; kind: IngredientKindKey | null; unit: RecipeUnitKey }
+>;
+
+export type RecipeVersionView = Narrow<
+  NonNullable<ShownRecipe['recipe']>,
+  { yield_unit: CostingBaseUnit; status: CostStatusKey; lines: RecipeLineView[] }
+>;
+
+export type RecipeHistoryRow = Narrow<ShownRecipe['versions'][number], { status_then: CostStatusKey }>;
+
+// recipe null: the target has no recipe now. inherited: a variant without its own recipe whose dish has one.
+// yield_in_batch_units: the dish is sold by the batch, the yield is counted in batch units.
+export type RecipeShow = Narrow<
+  ShownRecipe,
+  {
+    target: RecipeTargetKey;
+    yield_unit: CostingBaseUnit;
+    recipe: RecipeVersionView | null;
+    inherited: Narrow<NonNullable<ShownRecipe['inherited']>, { status: CostStatusKey }> | null;
+    versions: RecipeHistoryRow[];
+  }
+>;
+
+// The form keeps quantities as typed decimal strings (the server reads them as numbers, and names a wrong one)
+export type RecipeLineInput = Narrow<
+  Required<JsonRequest<'recipe.save'>['lines'][number]>,
+  { quantity: string; loss_percent: string }
+>;
+
+// expected_version: the version_no the person edited; 0: there was no recipe
+export type RecipeInput = Narrow<
+  Required<JsonRequest<'recipe.save'>>,
+  { yield_quantity: string; lines: RecipeLineInput[]; note: string | null }
+>;
+
+export type RecipeRef = JsonRequest<'recipe.copy'>['from'];
+export type RecipeCopyInput = Narrow<JsonRequest<'recipe.copy'>, { replace: boolean }>;
+
+type CopyAnswer = OkData<'recipe.copy'>;
+export type RecipeCopyResult = {
+  copied: Narrow<CopyAnswer['copied'][number], { target: RecipeTargetKey }>[];
+  skipped: Narrow<CopyAnswer['skipped'][number], { target: RecipeTargetKey; reason: 'same' | 'has_recipe' | 'invalid' }>[];
+};
+
+export type OshPreviewLine = Narrow<OkData<'recipe.oshPreview'>['lines'][number], { unit: RecipeUnitKey; base_unit: CostingBaseUnit }>;
+export type OshPreview = Narrow<OkData<'recipe.oshPreview'>, { yield_unit: CostingBaseUnit; lines: OshPreviewLine[] }>;
+export type OshImportInput = Narrow<Required<JsonRequest<'recipe.oshImport'>>, { yield_quantity: string }>;
+
+// What a recipe can be written for (the editor's picker): dishes with their variants, modifiers, prepared ingredients
+export type RecipeTargetItem = Narrow<OkData<'recipe.targets'>['targets'][number], { target: RecipeTargetKey }>;
+
+export async function fetchRecipeTargets(api: StaffApi, type: RecipeTargetKey, search = '', limit = 1000): Promise<RecipeTargetItem[]> {
+  const query = { type, limit, ...(search ? { search } : {}) };
+  return (unwrap(await api.client.GET('/v1/owner/costing/targets', { params: { query } })).data.targets) as RecipeTargetItem[];
 }
-
-export interface IngredientInput {
-  name: string;
-  base_unit: CostingBaseUnit | null;
-  kind: IngredientKindKey;
-  supplier_note: string | null;
-}
-
-export interface IngredientPriceRow {
-  id: number;
-  price: string;
-  effective_from: string;
-  source: string;
-  note: string | null;
-  author: string | null;
-}
-
-export interface BulkPriceRow {
-  ingredient_id: number;
-  price: string;
-}
-
-export interface BulkPriceResult {
-  changed: number[];
-  unchanged: number[];
-}
-
-export interface RecipeLineView {
-  ingredient_id: number;
-  name: string;
-  base_unit: CostingBaseUnit | null;
-  kind: IngredientKindKey | null;
-  archived: boolean;
-  quantity: string;
-  unit: RecipeUnitKey;
-  loss_percent: string;
-  gross_quantity: string;
-  unit_price: string | null;
-  cost: string | null;
-  price_missing: boolean;
-}
-
-export interface RecipeVersionView {
-  id: number;
-  version_no: number;
-  valid_from: string;
-  valid_to: string | null;
-  yield_quantity: string;
-  yield_unit: CostingBaseUnit;
-  source: string;
-  note: string | null;
-  unit_cost: string | null;
-  status: CostStatusKey;
-  lines: RecipeLineView[];
-}
-
-export interface RecipeHistoryRow {
-  version_no: number;
-  valid_from: string | null;
-  valid_to: string | null;
-  source: string;
-  note: string | null;
-  author: string | null;
-  unit_cost_then: string | null;
-  status_then: CostStatusKey;
-}
-
-export interface RecipeShow {
-  target: RecipeTargetKey;
-  target_id: number;
-  name: string;
-  yield_unit: CostingBaseUnit;
-  // null: the target has no recipe now
-  recipe: RecipeVersionView | null;
-  // A variant without its own recipe whose dish has one
-  inherited: { product_id: number; version_no: number | null; batch_consumption: string; unit_cost: string | null; status: CostStatusKey } | null;
-  versions: RecipeHistoryRow[];
-}
-
-export interface RecipeLineInput {
-  ingredient_id: number;
-  quantity: string;
-  unit: RecipeUnitKey;
-  loss_percent: string;
-}
-
-export interface RecipeInput {
-  // version_no the person edited; 0: there was no recipe
-  expected_version: number;
-  yield_quantity: string;
-  lines: RecipeLineInput[];
-  note: string | null;
-}
-
-export interface RecipeRef {
-  target: RecipeTargetKey;
-  id: number;
-}
-
-export interface RecipeCopyInput {
-  from: RecipeRef;
-  to: RecipeRef[];
-  replace: boolean;
-}
-
-export interface RecipeCopyResult {
-  copied: { target: RecipeTargetKey; id: number; version_no: number }[];
-  skipped: { target: RecipeTargetKey; id: number; reason: 'same' | 'not_found' | 'has_recipe' | 'invalid'; message: string }[];
-}
-
-export interface OshPreviewLine {
-  name: string;
-  ingredient_id: number | null;
-  exists: boolean;
-  quantity: string;
-  unit: RecipeUnitKey;
-  base_unit: CostingBaseUnit;
-  unit_conflict: boolean;
-}
-
-export interface OshPreview {
-  product_id: number;
-  product_name: string;
-  in_calculator: boolean;
-  persons_per_kg: string;
-  // null (yield_missing): the person types it
-  yield_quantity: string | null;
-  yield_unit: CostingBaseUnit;
-  yield_missing: boolean;
-  portion_grams: number | null;
-  current_version: number;
-  lines: OshPreviewLine[];
-}
-
-export interface OshImportInput {
-  product_id: number;
-  yield_quantity: string;
-  expected_version: number;
-}
-
-type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-type RawClient = Record<Method, (path: string, init?: unknown) => Promise<{ data?: unknown; error?: unknown; response: Response }>>;
-
-// The client typed by the spec does not know these routes yet. Answers are {success, message, data}.
-async function call<T>(api: StaffApi, method: Method, path: string, init?: unknown): Promise<T> {
-  const body = unwrap(await (api.client as unknown as RawClient)[method](path, init)) as { data?: unknown } | undefined;
-  return body?.data as T;
-}
-
-// A list sent as `data: [...]` or `data: {<key>: [...]}`
-function listOf<T>(data: unknown, key: string): T[] {
-  if (Array.isArray(data)) return data as T[];
-  const nested = (data as Record<string, unknown> | null | undefined)?.[key];
-  return Array.isArray(nested) ? (nested as T[]) : [];
-}
-
-const BASE = '/v1/owner/costing';
 
 export async function fetchCostingIngredients(api: StaffApi, filter: { archived?: boolean; kind?: IngredientKindKey } = {}): Promise<CostingIngredient[]> {
-  const query = { archived: filter.archived ? 1 : 0, ...(filter.kind ? { kind: filter.kind } : {}) };
-  return listOf(await call(api, 'GET', `${BASE}/ingredients`, { params: { query } }), 'ingredients');
+  const query = { archived: filter.archived ?? false, ...(filter.kind ? { kind: filter.kind } : {}) };
+  return unwrap(await api.client.GET('/v1/owner/costing/ingredients', { params: { query } })).data.ingredients as CostingIngredient[];
 }
 
-export function saveCostingIngredient(api: StaffApi, id: number | null, input: Partial<IngredientInput>): Promise<CostingIngredient> {
-  return id === null ? call(api, 'POST', `${BASE}/ingredients`, { body: input }) : call(api, 'PATCH', `${BASE}/ingredients/{id}`, { params: { path: { id } }, body: input });
+export async function saveCostingIngredient(api: StaffApi, id: number | null, input: Partial<IngredientInput>): Promise<CostingIngredient> {
+  const result =
+    id === null
+      ? await api.client.POST('/v1/owner/costing/ingredients', { body: input as JsonRequest<'costingIngredient.store'> })
+      : await api.client.PATCH('/v1/owner/costing/ingredients/{id}', { params: { path: { id } }, body: input as JsonRequest<'costingIngredient.update'> });
+  return unwrap(result).data as CostingIngredient;
 }
 
 export async function deleteCostingIngredient(api: StaffApi, id: number): Promise<void> {
-  await call(api, 'DELETE', `${BASE}/ingredients/{id}`, { params: { path: { id } } });
+  unwrap(await api.client.DELETE('/v1/owner/costing/ingredients/{id}', { params: { path: { id } } }));
 }
 
 export async function restoreCostingIngredient(api: StaffApi, id: number): Promise<void> {
-  await call(api, 'POST', `${BASE}/ingredients/{id}/restore`, { params: { path: { id } } });
+  unwrap(await api.client.POST('/v1/owner/costing/ingredients/{id}/restore', { params: { path: { id } } }));
 }
 
 export async function setIngredientPrice(api: StaffApi, id: number, price: string, note?: string | null): Promise<void> {
-  await call(api, 'PUT', `${BASE}/ingredients/{id}/price`, { params: { path: { id } }, body: { price, ...(note ? { note } : {}) } });
+  unwrap(await api.client.PUT('/v1/owner/costing/ingredients/{id}/price', { params: { path: { id } }, body: { price, ...(note ? { note } : {}) } }));
 }
 
-export function setIngredientPrices(api: StaffApi, prices: BulkPriceRow[]): Promise<BulkPriceResult> {
-  return call(api, 'POST', `${BASE}/ingredients/prices`, { body: { prices } });
+export async function setIngredientPrices(api: StaffApi, prices: BulkPriceRow[]): Promise<BulkPriceResult> {
+  return unwrap(await api.client.POST('/v1/owner/costing/ingredients/prices', { body: { prices } })).data;
 }
 
 export async function fetchIngredientPrices(api: StaffApi, id: number, limit = 50): Promise<IngredientPriceRow[]> {
-  return listOf(await call(api, 'GET', `${BASE}/ingredients/{id}/prices`, { params: { path: { id }, query: { limit } } }), 'prices');
+  return unwrap(await api.client.GET('/v1/owner/costing/ingredients/{id}/prices', { params: { path: { id }, query: { limit } } })).data.prices;
 }
 
-export function fetchRecipe(api: StaffApi, ref: RecipeRef): Promise<RecipeShow> {
-  return call(api, 'GET', `${BASE}/recipes/{target}/{id}`, { params: { path: ref } });
+export async function fetchRecipe(api: StaffApi, ref: RecipeRef): Promise<RecipeShow> {
+  return unwrap(await api.client.GET('/v1/owner/costing/recipes/{target}/{id}', { params: { path: ref } })).data as RecipeShow;
 }
 
 export async function saveRecipe(api: StaffApi, ref: RecipeRef, input: RecipeInput): Promise<void> {
-  await call(api, 'PUT', `${BASE}/recipes/{target}/{id}`, { params: { path: ref }, body: input });
+  const body = input as unknown as JsonRequest<'recipe.save'>;
+  unwrap(await api.client.PUT('/v1/owner/costing/recipes/{target}/{id}', { params: { path: ref }, body }));
 }
 
 export async function removeRecipe(api: StaffApi, ref: RecipeRef, expectedVersion: number): Promise<void> {
-  await call(api, 'DELETE', `${BASE}/recipes/{target}/{id}`, { params: { path: ref, query: { expected_version: expectedVersion } } });
+  unwrap(await api.client.DELETE('/v1/owner/costing/recipes/{target}/{id}', { params: { path: ref, query: { expected_version: expectedVersion } } }));
 }
 
-export function copyRecipe(api: StaffApi, input: RecipeCopyInput): Promise<RecipeCopyResult> {
-  return call(api, 'POST', `${BASE}/recipes/copy`, { body: input });
+export async function copyRecipe(api: StaffApi, input: RecipeCopyInput): Promise<RecipeCopyResult> {
+  return unwrap(await api.client.POST('/v1/owner/costing/recipes/copy', { body: input })).data as RecipeCopyResult;
 }
 
-export function previewOshRecipe(api: StaffApi, productId: number): Promise<OshPreview> {
-  return call(api, 'POST', `${BASE}/recipes/import-osh/preview`, { body: { product_id: productId } });
+export async function previewOshRecipe(api: StaffApi, productId: number): Promise<OshPreview> {
+  return unwrap(await api.client.POST('/v1/owner/costing/recipes/import-osh/preview', { body: { product_id: productId } })).data as OshPreview;
 }
 
 export async function importOshRecipe(api: StaffApi, input: OshImportInput): Promise<void> {
-  await call(api, 'POST', `${BASE}/recipes/import-osh`, { body: input });
+  const body = input as unknown as JsonRequest<'recipe.oshImport'>;
+  unwrap(await api.client.POST('/v1/owner/costing/recipes/import-osh', { body }));
 }

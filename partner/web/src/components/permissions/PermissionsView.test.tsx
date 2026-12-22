@@ -83,6 +83,34 @@ describe('Huquqlar: the checklist of a role', () => {
     expect(screen.queryByText("O'zgartirilgan")).not.toBeInTheDocument();
   });
 
+  it('offers the "Tannarx" group to the manager only', async () => {
+    const typing = userEvent.setup();
+    const roles = ['manager', 'cashier', 'waiter', 'cook', 'hostess', 'courier'];
+    const off = { 'orders.view': true, 'costs.view': false, 'costs.manage': false };
+    const matrix = Object.fromEntries(roles.map((role) => [role, off]));
+    mockFetch({
+      'GET /api/v1/me/permissions': () => permissions(['permissions.manage']),
+      'GET /api/v1/owner/permissions': () =>
+        ok({
+          roles: roles.map((role) => ({ role, label: role, editable: true })),
+          permissions: [LISTED[0], { key: 'costs.view', label: 'x', grantable: true }, { key: 'costs.manage', label: 'y', grantable: true }],
+          matrix,
+          defaults: matrix,
+        }),
+    });
+    renderPage(<PermissionsView />);
+    expect(await screen.findByRole('heading', { name: 'Tannarx' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: "Tannarx va foydani ko'rish" })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Masalliq narxi va retseptlar' })).not.toBeChecked();
+
+    for (const tab of ['Kassir', 'Ofitsiant', 'Oshpaz', 'Hostes', 'Kuryer']) {
+      await typing.click(screen.getByRole('tab', { name: tab }));
+      expect(screen.getByRole('switch', { name: "Buyurtmalarni ko'rish" })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Tannarx' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('switch', { name: "Tannarx va foydani ko'rish" })).not.toBeInTheDocument();
+    }
+  });
+
   it('marks what moves money or cancels as risky, and nothing else', async () => {
     backend();
     renderPage(<PermissionsView />);

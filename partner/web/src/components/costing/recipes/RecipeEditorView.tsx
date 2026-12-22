@@ -95,17 +95,15 @@ function Recipe({ target, canManage }: { target: RecipeRef; canManage: boolean }
   );
 }
 
-// A dish sold by the batch (a qozon, or a variant that takes a part of a batch unit): the server says the recipe's
-// yield is counted in batch units, not in what the till sells (TODO(A1): in the generated schema after regeneration)
-const inBatchUnits = (data: RecipeShow) => (data as RecipeShow & { yield_in_batch_units?: boolean }).yield_in_batch_units === true;
-
 function Summary({ data, target }: { data: RecipeShow; target: RecipeRef }) {
   const { t, language } = useI18n();
   const choices = useRecipeChoices();
   const product = target.target === 'product' ? choices.products.find((item) => item.id === target.id) : undefined;
   // One recipe for variants priced differently is usually a mistake (the costs would be the same)
-  const shared = data.recipe !== null && new Set((product?.variants ?? []).map((variant) => String(variant.price))).size > 1;
-  const batch = inBatchUnits(data);
+  const shared = data.recipe !== null && new Set((product?.variants ?? []).map((variant) => variant.price)).size > 1;
+  // A dish sold by the batch (a qozon, or a variant that takes a part of a batch unit): the recipe's yield is counted in
+  // batch units, not in what the till sells
+  const batch = data.yield_in_batch_units;
   const unit = batch ? t('cost_unit_batch') : t(`cost_unit_${data.yield_unit}`);
 
   return (
@@ -236,7 +234,7 @@ function RecipeForm({
             )}
           </div>
         )}
-        <Field label={t('cost_recipeYield', { unit: inBatchUnits(data) ? t('cost_unit_batch') : t(`cost_unit_${data.yield_unit}`) })} hint={t(inBatchUnits(data) ? 'cost_recipeYieldBatchHint' : 'cost_recipeYieldHint')} error={error?.fields.yield_quantity} className="max-w-sm">
+        <Field label={t('cost_recipeYield', { unit: data.yield_in_batch_units ? t('cost_unit_batch') : t(`cost_unit_${data.yield_unit}`) })} hint={t(data.yield_in_batch_units ? 'cost_recipeYieldBatchHint' : 'cost_recipeYieldHint')} error={error?.fields.yield_quantity} className="max-w-sm">
           {(control) => <input {...control} inputMode="decimal" className={fieldClass} value={yieldQuantity} disabled={!canManage} onChange={(event) => setYield(event.target.value)} />}
         </Field>
         {negative && <p className="text-footnote text-fg-muted">{t('cost_recipeNegativeHint')}</p>}
@@ -304,7 +302,7 @@ function RecipeForm({
                     <ErrorText message={fieldError('loss_percent')} />
                   </Td>
                   <Td numeric muted>
-                    {saved ? `${trimDecimal(saved.gross_quantity)} ${t(`cost_unit_${saved.unit}`)}` : '—'}
+                    {saved?.gross_quantity ? `${trimDecimal(saved.gross_quantity)} ${t(`cost_unit_${saved.unit}`)}` : '—'}
                   </Td>
                   <Td numeric>
                     {!saved ? <span className="text-footnote text-fg-muted">{t('cost_recipePending')}</span> : saved.price_missing || saved.cost === null ? <Pill tone="warning">{t('cost_status_price_missing')}</Pill> : formatMoney(saved.cost, language)}
@@ -405,7 +403,7 @@ function Versions({ data }: { data: RecipeShow }) {
                 <tr key={row.version_no}>
                   <Td>{row.version_no}</Td>
                   <Td>
-                    {formatDate(row.valid_from, language)} – {row.valid_to ? formatDate(row.valid_to, language) : t('cost_versionNow')}
+                    {row.valid_from ? formatDate(row.valid_from, language) : '—'} – {row.valid_to ? formatDate(row.valid_to, language) : t('cost_versionNow')}
                   </Td>
                   <Td muted>{row.author ?? '—'}</Td>
                   <Td numeric>{row.unit_cost_then !== null && row.status_then === 'ok' ? formatMoney(row.unit_cost_then, language) : t(`cost_status_${row.status_then}`)}</Td>

@@ -3,7 +3,7 @@ import { formatNumber } from '../../lib/format';
 import { formatDecimalMoney } from '../../lib/insightFormat';
 import { useOwnerCosting } from '../../hooks/useOwnerCosting';
 import { useLanguageStore } from '../../store/languageStore';
-import type { CostingMenuData } from '../../types/owner';
+import type { CostingMenuData } from '../../services/costingApi';
 
 // The owner's read-only margin card: the dishes with a recipe, the loss-making ones and the average food cost, at
 // today's prices (GET /owner/costing/menu). Recipes and prices are edited in the partner web. Nothing here counts.

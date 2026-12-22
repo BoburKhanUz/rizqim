@@ -37,7 +37,7 @@ const menu = {
 const sums = { revenue: '400000.00', costed_revenue: '400000.00', uncosted_revenue: '0.00', cost: '120000.00', profit: '280000.00', food_cost_percent: '30.0', coverage_percent: '100.0' };
 const profit = {
   rows: [{ ...sums, key: 'v:1', date: null, name: 'Osh', variant_name: null, quantity: '10' }],
-  totals: { ...sums, revenue: '500000.00', uncosted_revenue: '100000.00', coverage_percent: '80.0', uncosted: { no_recipe: '100000.00', price_missing: '0.00', pending: '0.00' }, discount: '0.00', profit_after_discount: '280000.00' },
+  totals: { ...sums, revenue: '500000.00', uncosted_revenue: '100000.00', coverage_percent: '80.0', uncosted: { no_recipe: '100000.00', price_missing: '0.00', pending: '0.00' }, discount: '15000.00', costed_discount: '12000.00', profit_after_discount: '268000.00' },
   has_recipes: true,
   limits: ['Kanal komissiyasi ayirilmagan'],
 };
@@ -119,6 +119,9 @@ describe('ProfitSection', () => {
 
     expect(await screen.findByTestId('coverage')).toHaveTextContent('80,0%');
     expect(screen.getByText('Kanal komissiyasi ayirilmagan')).toBeInTheDocument();
+    // the total bill discount, and apart from it the part that belongs to the costed lines (next to the profit)
+    expect(screen.getByText("Chek chegirmasi (jami): 15 000 so'm")).toBeInTheDocument();
+    expect(screen.getByText(/to'g'ri kelgani: 12 000 so'm. Chegirmadan keyingi foyda: 268 000 so'm/)).toBeInTheDocument();
     const last = () => Object.fromEntries(new URL(calls.filter((call) => call.url.includes('reports/profit')).at(-1)!.url).searchParams);
     expect(last()).toEqual({ from: '2026-12-01', to: '2026-12-22', group_by: 'dish', basis: 'recorded' });
 

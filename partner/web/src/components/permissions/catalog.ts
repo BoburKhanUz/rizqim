@@ -10,6 +10,7 @@ export const PERMISSION_GROUPS = [
   { id: 'menu', keys: ['menu.view', 'menu.manage'] },
   { id: 'team', keys: ['staff.view', 'staff.pin', 'devices.view', 'devices.manage'] },
   { id: 'reports', keys: ['reports.view', 'finance.view'] },
+  { id: 'costs', keys: ['costs.view', 'costs.manage'] },
   { id: 'venue', keys: ['branches.manage', 'bookings.manage', 'customer_accounts.manage'] },
   // The owner keeps these: they cannot be given to another role (Permission::isGrantable), and show only where a role has one
   { id: 'owner', keys: ['orders.refund', 'finance.manage', 'settings.manage', 'zones.manage', 'staff.manage', 'audit.view', 'permissions.manage'] },
@@ -29,6 +30,12 @@ export const RISKY_PERMISSIONS: ReadonlySet<string> = new Set([
 ]);
 
 export const isRisky = (key: string): boolean => RISKY_PERMISSIONS.has(key);
+
+// Owner's decision (A1): cost figures may be given to a manager only, to no other role. The API has no per-role flag, so
+// the rule is written here; the server refuses the grant itself.
+const MANAGER_ONLY: ReadonlySet<string> = new Set(['costs.view', 'costs.manage']);
+
+export const isOfferedTo = (role: string, key: string): boolean => role === 'manager' || !MANAGER_ONLY.has(key);
 
 const textKey = (key: string, suffix = '') => `perm_${key.replace(/\./g, '_')}${suffix}`;
 
