@@ -21,9 +21,16 @@ use App\Services\Telegram\TelegramMessenger;
  * account), who has not switched the message type off for Telegram. The store's own customer first, then one whose
  * phone is verified (a phone shared from the bot's contact button is not marked verified, so an unverified one is
  * still used), then the newest. Null when there is none or the bot is not set up.
+ *
+ * Review U-S1: a debt reminder is stricter (STRICT). The number is one person's, so when any account with it switched
+ * the type off, or is blocked where blocked accounts are left out, nobody is written to: the reminder never goes to
+ * another Telegram account with the same number instead. Otherwise only the first in the order above gets it.
  */
 class CustomerTelegramLookup
 {
+    /** Message types for which one account's refusal (an opt-out, a block) silences every account with the number. */
+    private const STRICT = [NotificationType::DEBT_REMINDERS];
+
     public function __construct(
         protected TelegramMessenger $telegram,
         protected NotificationPreferenceService $preferences,
@@ -39,16 +46,27 @@ class CustomerTelegramLookup
             return null;
         }
 
+        $strict = in_array($type, self::STRICT, true);
         $customers = User::query()
             ->where('role', UserRole::CUSTOMER->value)
             ->whereIn('phone', [$phone, ltrim($phone, '+')])
             ->where(fn ($query) => $query->where('store_id', $storeId)->orWhereNull('store_id'))
             ->whereNotNull('telegram_id')
-            ->when($skipBlocked, fn ($query) => $query->whereNull('blocked_at'))
+            ->when($skipBlocked && !$strict, fn ($query) => $query->whereNull('blocked_at'))
             ->orderByRaw('store_id IS NULL')
             ->orderByRaw('phone_verified_at IS NULL')
             ->orderByDesc('id')
             ->get();
+
+        if ($strict) {
+            foreach ($customers as $customer) {
+                if (($skipBlocked && $customer->isBlocked()) || !$this->preferences->allows($customer, $type, NotificationChannel::TELEGRAM)) {
+                    return null;
+                }
+            }
+
+            return $customers->first(fn (User $customer) => $customer->hasTelegram());
+        }
 
         foreach ($customers as $customer) {
             if ($customer->hasTelegram() && $this->preferences->allows($customer, $type, NotificationChannel::TELEGRAM)) {

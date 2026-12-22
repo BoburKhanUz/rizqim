@@ -242,11 +242,181 @@ class DebtReminderTest extends TestCase
         $this->assertNull($this->account($uuid)->last_reminded_at);
         $this->assertSame(0, $this->sentCount());
 
+        // One more account with the number does not bring it back (review U-S1): a refusal of one is a refusal
+        $this->botCustomer('6006');
+        $refused();
+        $this->assertSame([], $this->bot->reminders());
+
         // Switching order updates off does not stop a debt reminder (its own type)
-        $ok = $this->botCustomer('6005');
+        $other = $this->debtor('30000', ['phone' => '+998901112255']);
+        $ok = $this->botCustomer('6005', '+998901112255');
         NotificationPreference::create(['user_id' => $ok->id, 'type' => 'order_updates', 'channel' => 'telegram', 'enabled' => false]);
-        $this->remind($uuid)->assertOk();
+        $this->remind($other)->assertOk();
         $this->assertSame(['6005'], array_column($this->bot->reminders(), 'chat'));
+    }
+
+    /**
+     * Review U-S1: the number is one person's. When any account with it switched reminders off or is blocked, no
+     * other account with the same number (another Telegram account, a row of no store yet) gets the reminder instead.
+     */
+    public function test_an_opt_out_or_a_block_of_one_account_with_the_number_stops_the_reminder_for_the_others(): void
+    {
+        $this->switchOn();
+        $refused = function (string $uuid): void {
+            $this->preview($uuid)->assertOk()
+                ->assertJsonPath('data.channels.telegram', false)
+                ->assertJsonPath('data.can_send', false)
+                ->assertJsonPath('data.reason', 'no_telegram');
+            $this->remind($uuid)->assertStatus(422)->assertJsonPath('data.reason', 'no_telegram');
+        };
+        $off = fn (User $user, string $type = 'debt_reminders') => NotificationPreference::create(['user_id' => $user->id, 'type' => $type, 'channel' => 'telegram', 'enabled' => false]);
+
+        // The store's own customer switched off; the same number under another Telegram account of no store yet
+        $first = $this->debtor();
+        $this->botCustomer('6102', null, false);
+        $this->preview($first)->assertOk()->assertJsonPath('data.channels.telegram', true);
+        $off($this->botCustomer('6101'));
+        $refused($first);
+
+        // The store's own customer is blocked in the control center
+        $second = $this->debtor('20000', ['phone' => '+998901112266']);
+        $blocked = $this->botCustomer('6201', '+998901112266');
+        User::whereKey($blocked->id)->update(['blocked_at' => now()]);
+        $this->botCustomer('6202', '+998901112266', false);
+        $refused($second);
+
+        // The one who would be written to did not switch off, an account ranked below it did
+        $third = $this->debtor('30000', ['phone' => '+998901112277']);
+        $this->botCustomer('6301', '+998901112277');
+        $off($this->botCustomer('6302', '+998901112277', false));
+        $refused($third);
+
+        $this->assertSame([], $this->bot->reminders());
+        $this->assertSame(0, $this->sentCount());
+
+        // The booking confirmation's rule is as it was: the next account with the number that takes order updates
+        $lookup = app(\App\Domain\Customers\CustomerTelegramLookup::class);
+        $this->assertSame('6101', $lookup->chat((int) $this->store->id, self::DEBTOR_PHONE, \App\Enums\NotificationType::ORDER_UPDATES));
+        $off(User::where('telegram_id', '6101')->firstOrFail(), 'order_updates');
+        $this->assertSame('6102', $lookup->chat((int) $this->store->id, self::DEBTOR_PHONE, \App\Enums\NotificationType::ORDER_UPDATES));
+        $this->assertSame('6201', $lookup->chat((int) $this->store->id, '+998901112266', \App\Enums\NotificationType::ORDER_UPDATES));
+        $this->assertSame('6202', $lookup->chat((int) $this->store->id, '+998901112266', \App\Enums\NotificationType::ORDER_UPDATES, skipBlocked: true));
+    }
+
+    /**
+     * Review U-S5: the worker looks at the clock again. A reminder the queue hands over late (a stopped worker, a
+     * backlog) is dropped outside 09:00-21:00, and the Bot API call it queues may not be retried past 21:00.
+     */
+    public function test_a_reminder_the_queue_delivers_late_is_dropped_outside_the_hours(): void
+    {
+        $this->switchOn();
+        $uuid = $this->debtor();
+        $customer = $this->botCustomer('5551');
+        $job = new SendDebtReminder((int) $this->account($uuid)->id, (int) $customer->id, 'matn 12 500');
+        \Illuminate\Support\Facades\Log::spy();
+
+        foreach ([['21:00:00', '2026-12-22'], ['23:30:00', '2026-12-22'], ['03:00:00', '2026-12-23'], ['08:59:59', '2026-12-23']] as [$time, $date]) {
+            $this->tashkent($time, $date);
+            $this->app->call([$job, 'handle']);
+        }
+        $this->assertSame([], $this->bot->reminders());
+        \Illuminate\Support\Facades\Log::shouldHaveReceived('info')->times(4)->withArgs(function (string $message, array $context = []) use ($uuid) {
+            $line = $message . json_encode($context);
+
+            return str_contains($message, 'quiet hours') && $context === []
+                && !str_contains($line, '5551') && !str_contains($line, '998') && !str_contains($line, 'matn') && !str_contains($line, 'Akmal');
+        });
+
+        $this->tashkent('20:59:59');
+        $this->app->call([$job, 'handle']);
+        $this->assertSame(['5551'], array_column($this->bot->reminders(), 'chat'));
+        // The Bot API call carries the end of today's window: 21:00 in Tashkent
+        $this->assertSame([\Illuminate\Support\Carbon::parse('2026-12-22 21:00:00', 'Asia/Tashkent')->getTimestamp()], $this->bot->deadlines);
+
+        // An account removed meanwhile: nothing, and no error
+        $this->app->call([new SendDebtReminder(987654321, (int) $customer->id, 'matn'), 'handle']);
+        $this->assertCount(1, $this->bot->reminders());
+    }
+
+    public function test_a_telegram_call_past_its_deadline_is_not_made_and_not_retried_beyond_it(): void
+    {
+        config(['services.telegram.bot_token' => '123456:deadline-test']);
+        $this->tashkent('20:59:00');
+        $deadline = \Illuminate\Support\Carbon::parse('2026-12-22 21:00:00', 'Asia/Tashkent')->getTimestamp();
+        $request = fn () => (new \App\Jobs\SendTelegramRequest('sendMessage', ['chat_id' => '5551', 'text' => 'matn']))->notAfter($deadline)->withFakeQueueInteractions();
+
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::sequence()
+            ->push(['ok' => true, 'result' => true])
+            ->push(['ok' => false, 'parameters' => ['retry_after' => 120]], 429)
+            ->push(['ok' => false, 'parameters' => ['retry_after' => 30]], 429)
+            ->push(['ok' => true, 'result' => true])]);
+
+        // In time: sent
+        $this->app->call([$request(), 'handle']);
+        \Illuminate\Support\Facades\Http::assertSentCount(1);
+
+        // Telegram asks to wait past 21:00 (a rate limit): given up now, not released for later
+        $late = $request();
+        $this->app->call([$late, 'handle']);
+        $late->assertNotReleased();
+        // A wait that still ends before 21:00 is taken
+        $soon = $request();
+        $this->app->call([$soon, 'handle']);
+        $soon->assertReleased(30);
+        \Illuminate\Support\Facades\Http::assertSentCount(3);
+
+        // The worker reaches it at 21:00 or later: no call at all
+        $this->tashkent('21:00:00');
+        $this->app->call([$request(), 'handle']);
+        \Illuminate\Support\Facades\Http::assertSentCount(3);
+
+        // A call without a deadline (every other message) is as before
+        $this->app->call([(new \App\Jobs\SendTelegramRequest('sendMessage', ['chat_id' => '5551', 'text' => 'matn']))->withFakeQueueInteractions(), 'handle']);
+        \Illuminate\Support\Facades\Http::assertSentCount(4);
+    }
+
+    /**
+     * A store-wide account is every branch's: the longest cooldown among the branches that have reminders on holds,
+     * so a branch set to one day cannot remind again an account another branch set to thirty.
+     */
+    public function test_a_store_wide_account_waits_the_longest_cooldown_of_the_branches_with_reminders_on(): void
+    {
+        $this->switchOn($this->branch, ['enabled' => true, 'cooldown_days' => 30]);
+        $this->switchOn($this->otherBranch, ['enabled' => true, 'cooldown_days' => 1]);
+        $otherManager = $this->makeStaff(UserRole::MANAGER, $this->otherBranch);
+
+        $wide = $this->debtor('64000', [], $this->owner);
+        $this->botCustomer();
+        $this->assertNull($this->account($wide)->branch_id);
+
+        $this->preview($wide, $otherManager)->assertOk()->assertJsonPath('data.cooldown_days', 30)->assertJsonPath('data.can_send', true);
+        $this->remind($wide, $this->manager)->assertOk()->assertJsonPath('data.next_allowed_at', '2027-01-21T07:00:00.000000Z');
+
+        // Two days later the one-day branch still waits for the thirty of the other
+        $this->tashkent('12:00:00', '2026-12-24');
+        $this->preview($wide, $otherManager)->assertOk()
+            ->assertJsonPath('data.cooldown_days', 30)
+            ->assertJsonPath('data.reason', 'reminder_cooldown')
+            ->assertJsonPath('data.next_allowed_at', '2027-01-21T07:00:00.000000Z');
+        $this->remind($wide, $otherManager)->assertStatus(422)->assertJsonPath('data.reason', 'reminder_cooldown')
+            ->assertJsonPath('data.next_allowed_at', '2027-01-21T07:00:00.000000Z');
+        $this->remind($wide, $this->owner, null, ['branch_id' => $this->otherBranch->id])->assertStatus(422)->assertJsonPath('data.reason', 'reminder_cooldown');
+        $this->assertCount(1, $this->bot->reminders());
+
+        // A branch with reminders off does not count: with the thirty-day branch off, the one day of the other holds
+        $this->switchOn($this->branch, ['enabled' => false, 'cooldown_days' => 30]);
+        $this->preview($wide, $otherManager)->assertOk()->assertJsonPath('data.cooldown_days', 1)->assertJsonPath('data.can_send', true);
+        $this->switchOn($this->branch, ['enabled' => true, 'cooldown_days' => 30]);
+
+        // A branch's own account keeps that branch's setting
+        $own = $this->debtor('30000', ['phone' => '+998901112255'], $otherManager);
+        $this->botCustomer('5560', '+998901112255');
+        $this->assertSame((int) $this->otherBranch->id, (int) $this->account($own)->branch_id);
+        $this->preview($own, $otherManager)->assertOk()->assertJsonPath('data.cooldown_days', 1);
+        $this->remind($own, $otherManager)->assertOk()->assertJsonPath('data.next_allowed_at', '2026-12-25T07:00:00.000000Z');
+        $this->tashkent('12:00:00', '2026-12-25');
+        $this->remind($own, $otherManager)->assertOk();
+        $this->assertCount(3, $this->bot->reminders());
     }
 
     public function test_one_reminder_per_account_in_the_cooldown(): void
@@ -597,7 +767,7 @@ class DebtReminderTest extends TestCase
     public function test_a_customer_who_switched_off_after_the_press_gets_nothing(): void
     {
         $customer = $this->botCustomer('5551');
-        $job = new SendDebtReminder(1, (int) $customer->id, 'matn');
+        $job = new SendDebtReminder((int) $this->account($this->debtor())->id, (int) $customer->id, 'matn');
 
         NotificationPreference::create(['user_id' => $customer->id, 'type' => 'debt_reminders', 'channel' => 'telegram', 'enabled' => false]);
         $this->app->call([$job, 'handle']);
@@ -613,7 +783,7 @@ class DebtReminderTest extends TestCase
         $this->assertSame(['5551'], array_column($this->bot->reminders(), 'chat'));
 
         // A customer removed meanwhile: nothing, and no error
-        $this->app->call([new SendDebtReminder(1, 987654321, 'matn'), 'handle']);
+        $this->app->call([new SendDebtReminder($job->accountId, 987654321, 'matn'), 'handle']);
         $this->assertCount(1, $this->bot->reminders());
     }
 

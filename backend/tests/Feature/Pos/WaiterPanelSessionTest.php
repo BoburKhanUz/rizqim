@@ -334,6 +334,88 @@ class WaiterPanelSessionTest extends TestCase
         $this->assertNull($theirs->bill_requested_at);
     }
 
+    /**
+     * Review U-B1: a POS order ends only at the till (POST /pos/orders/{uuid}/close with its bills paid, or
+     * /pos/orders/{uuid}/cancel with a manager). The staff status endpoint, which the orders board and the kitchen
+     * display use for online orders, must not end one: the order would leave the open orders unpaid and free its table.
+     */
+    public function test_the_staff_status_endpoint_never_ends_a_pos_order(): void
+    {
+        $mine = $this->openAsWaiter(2, ['send' => true, 'items' => [$this->line($this->tea, 2)]]);
+        $colleague = $this->makeStaff(UserRole::WAITER, $this->branch);
+        $theirs = $this->openedOrder($this->openPos($colleague, $this->room, 2, ['send' => true, 'items' => [$this->line($this->tea, 1)]]));
+        $takeaway = $this->openedOrder($this->pos($this->cashier, 'POST', '/pos/orders', ['channel' => 'pos_takeaway', 'send' => true, 'items' => [$this->line($this->tea, 1)]]));
+        $reason = \App\Enums\CancelReason::staffValues()[0];
+
+        // The waiter's panel token, the same waiter and a manager on a till (a PIN session), the owner
+        $manager = $this->makeStaff(UserRole::MANAGER, $this->branch);
+        // A till each: a new PIN session on a terminal ends the one before it
+        $actors = [
+            'waiter PIN session' => $this->pinSession($this->pairTerminal($this->owner, $this->branch), $this->waiter),
+            'manager PIN session' => $this->pinSession($this->pairTerminal($this->owner, $this->branch), $manager, '7352'),
+            'panel token' => $this->token,
+            'owner' => $this->owner,
+        ];
+        $ends = [['status' => 'delivered'], ['status' => 'canceled', 'reason' => $reason], ['status' => 'rejected', 'reason' => $reason]];
+
+        foreach ($actors as $who => $actor) {
+            foreach ([$mine['uuid'], $theirs->uuid, $takeaway->uuid] as $uuid) {
+                foreach ($ends as $body) {
+                    $response = $this->pos($actor, 'POST', "/staff/orders/{$uuid}/status", $body);
+                    $this->assertSame(422, $response->status(), "{$who}: {$body['status']} answered {$response->status()} for a POS order.");
+                    $response->assertJsonPath('data.reason', 'pos_order');
+                }
+            }
+        }
+
+        foreach ([$mine['uuid'], $theirs->uuid, $takeaway->uuid] as $uuid) {
+            $order = Order::where('uuid', $uuid)->firstOrFail();
+            $this->assertSame('preparing', $order->status->value);
+            $this->assertNull($order->closed_at);
+            $this->assertNull($order->canceled_at);
+            $this->assertSame('pending', $order->payment_status->value);
+        }
+        $this->assertSame(0, Payment::count());
+
+        // Still open at the till, the table still taken, and the cashier bills, takes the money and closes as before
+        $open = $this->pos($this->cashier, 'GET', '/pos/orders')->assertOk()->json('data');
+        $this->assertEqualsCanonicalizing([$mine['uuid'], $theirs->uuid, $takeaway->uuid], collect($open['orders'] ?? $open)->pluck('uuid')->all());
+        $floor = $this->pos($this->token, 'GET', '/pos/floor')->assertOk()->json('data');
+        $this->assertSame('occupied', collect($floor['halls'])->flatMap(fn ($hall) => $hall['tables'])->keyBy('name')['Stol 5']['status']);
+        $this->pos($this->cashier, 'POST', "/pos/orders/{$mine['uuid']}/bills", ['version' => (int) $mine['version'], 'mode' => 'single'])->assertCreated();
+
+        // The kitchen's own moves of a POS order stay (the display marks a whole ticket ready)
+        $this->pos($this->owner, 'POST', "/staff/orders/{$theirs->uuid}/status", ['status' => 'ready'])->assertOk()->assertJsonPath('data.status', 'ready');
+        $this->assertNull(Order::where('uuid', $theirs->uuid)->value('closed_at'));
+
+        // An online order is handed over and cancelled through the same endpoint as before
+        $pickup = $this->orderWithItems(\App\Enums\OrderStatus::READY);
+        $this->pos($this->token, 'POST', "/staff/orders/{$pickup->uuid}/status", ['status' => 'delivered'])->assertOk()->assertJsonPath('data.status', 'delivered');
+        $online = $this->orderWithItems(\App\Enums\OrderStatus::ACCEPTED);
+        $this->pos($this->owner, 'POST', "/staff/orders/{$online->uuid}/status", ['status' => 'canceled', 'reason' => $reason])->assertOk()->assertJsonPath('data.status', 'canceled');
+    }
+
+    /**
+     * The older status endpoint of the owner's and manager's app (POST /orders/{uuid}/status) is no way round it.
+     */
+    public function test_the_older_status_endpoint_never_ends_a_pos_order_either(): void
+    {
+        $order = $this->openAsWaiter(2, ['send' => true, 'items' => [$this->line($this->tea, 2)]]);
+        $reason = \App\Enums\CancelReason::staffValues()[0];
+        $manager = $this->makeStaff(UserRole::MANAGER, $this->branch);
+
+        foreach ([$this->owner, $manager] as $actor) {
+            foreach ([['status' => 'delivered'], ['status' => 'canceled', 'reason' => $reason], ['status' => 'rejected', 'reason' => $reason]] as $body) {
+                $response = $this->pos($actor, 'POST', "/orders/{$order['uuid']}/status", $body);
+                $this->assertContains($response->status(), [404, 422], "{$body['status']} answered {$response->status()} for a POS order.");
+            }
+        }
+
+        $fresh = Order::where('uuid', $order['uuid'])->firstOrFail();
+        $this->assertSame('preparing', $fresh->status->value);
+        $this->assertNull($fresh->closed_at);
+    }
+
     public function test_another_branch_and_another_store_stay_out_of_reach(): void
     {
         $otherHall = Hall::create(['store_id' => $this->store->id, 'branch_id' => $this->otherBranch->id, 'name' => 'Ikkinchi filial zali']);

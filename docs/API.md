@@ -160,6 +160,7 @@ ga aylantiradi; boshqa klientlar (Dart) ham shunday qilishi kerak.
 | `too_many_rows` | 422 | `/owner/reports/export` | davrda CSV uchun buyurtmalar juda ko'p (`data.limit`), qisqaroq davr tanlang (P2-12) |
 | `kitchen_status` | 422 | `/staff/orders/{uuid}/items/{id}/ready`, `.../recall` | buyurtma oshxonada emas (P2-11): yangi, yo'lda, topshirilgan yoki bekor qilingan (P2-33: kuryer biriktirilgan buyurtmada qatorlar bilan ishlash mumkin) |
 | `courier_required` | 422 | `POST /staff/orders/{uuid}/status` (`on_the_way`) | buyurtmaga hali kuryer biriktirilmagan (P2-30) |
+| `pos_order` | 422 | `POST /staff/orders/{uuid}/status`, `POST /orders/{uuid}/status`, `/orders/{uuid}/assign-courier`, `/orders/{uuid}/complete` | POS buyurtmasi (`pos_hall`, `pos_takeaway`) bu yerda faqat oshxona bo'ylab siljiydi (`accepted`, `preparing`, `ready`); u faqat kassada tugaydi: `POST /pos/orders/{uuid}/close` yoki `/cancel` (U to'lqini) |
 | `validation` | 422 | `/api/*` dagi har qanday so'rov | P3-26: maydon xatosi; `data.errors` (va yuqoridagi `errors`) — maydon → xabarlar |
 
 `outside_zone` va boshqa hudud sabablari `POST /orders` da ham qaytadi (P1-32), narx taklifi bilan bir xil.
@@ -460,6 +461,9 @@ hozirgacha, keyin tayyor bo'lgunicha, tayyor bo'lmay yopilgan bo'lsa yopilgunich
 **`POST /staff/orders/{uuid}/status`** `{status, reason?, note?}` — `status`: `accepted`, `preparing`, `ready`,
 `on_the_way` (P2-30), `delivered`, `canceled`, `rejected`. Yangi holat qo'shilmagan, mavjud `OrderStatus` va uning o'tish
 qoidalari ishlatiladi.
+POS buyurtmasi (`channel`: `pos_hall`, `pos_takeaway`) uchun faqat `accepted`, `preparing`, `ready` qabul qilinadi:
+`delivered`, `canceled`, `rejected`, `on_the_way` — 422 `pos_order` (to'lanmagan buyurtma kassadan yo'qolib, stol
+bo'shab qolmasligi uchun). POS buyurtmasi `POST /pos/orders/{uuid}/close` yoki `/cancel` bilan tugaydi.
 Kim nima qila oladi:
 
 | Kim | O'tishlar |

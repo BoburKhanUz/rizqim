@@ -130,6 +130,7 @@ class TelegramCallbackHandler
                 'from' => $from,
                 'cancel_reason' => $reason,
                 'notes' => "Status updated via Telegram Webhook by: {$actorName}",
+                'staff_request' => true,
             ]);
         } catch (OrderTransitionException $e) {
             if ($e->reason === 'forbidden') {

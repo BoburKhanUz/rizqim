@@ -64,6 +64,15 @@ class OrderTransitionException extends RuntimeException
     }
 
     /**
+     * Review U-B1: a POS order (pos_hall, pos_takeaway) ends at the till only: POST /pos/orders/{uuid}/close once its
+     * bills are paid, or /pos/orders/{uuid}/cancel. A staff status request may only move it through the kitchen.
+     */
+    public static function posOrder(): self
+    {
+        return new self("POS buyurtmasi faqat kassada yopiladi yoki bekor qilinadi.", 422, 'pos_order');
+    }
+
+    /**
      * The customer's own cancel: the store already took the order, or it is paid.
      */
     public static function notCancellableByCustomer(): self

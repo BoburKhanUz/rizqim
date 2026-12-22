@@ -51,6 +51,11 @@ class OrderStatusService
      *    no customer alert, and callers send no staff alert (OrderAlertService::statusChanged);
      *  - customer: the actor cancels their own order (POST /orders/{uuid}/cancel): refused with 422 unless it is still
      *    new and unpaid (or already cancelled by them: a retried cancel is the no-op), and only for customer_request.
+     *  - staff_request: the status was asked for by a person through a general order endpoint (the staff and the
+     *    older status endpoints, assign-courier, the courier's complete, a Telegram button). Such a request moves a
+     *    POS order (pos_hall, pos_takeaway) only through the kitchen (accepted, preparing, ready): anything else
+     *    would end it or take it off the till's open orders unpaid, and is a 422 `pos_order`. A POS order ends
+     *    through /pos/orders/{uuid}/close or /cancel (OrderCloser, PosOrderService), which do not set this.
      * Requesting the current status is a no-op (changed = false), so retries never repeat side effects.
      * A null actor is the system and skips the permission checks.
      *
@@ -82,6 +87,12 @@ class OrderStatusService
                 }
 
                 return new OrderTransitionResult($order, $from, false);
+            }
+
+            // Review U-B1: read under the lock, after the no-op (a repeated request for the status a closed order has)
+            if (!empty($options['staff_request']) && $order->channel->isPos()
+                && !in_array($to, [OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::READY], true)) {
+                throw OrderTransitionException::posOrder();
             }
 
             if ($actor && Gate::forUser($actor)->denies('changeStatus', [$order, $to, $this->requestedReason($options)])) {

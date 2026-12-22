@@ -225,6 +225,9 @@ class StaffOrderController extends Controller
      * Marking an order ready marks all its lines ready in the kitchen. The same status again answers 200 unchanged.
      * P2-30: `on_the_way` (the assigned courier picked the order up: courier_assigned → on_the_way) with
      * orders.assign_courier; an order without an assigned courier is a 422 (assign one first).
+     * A POS order (pos_hall, pos_takeaway) is only moved through the kitchen here (accepted, preparing, ready): it ends
+     * at the till (POST /pos/orders/{uuid}/close or /cancel), so `delivered`, `canceled`, `rejected` and `on_the_way`
+     * are a 422 with `data.reason` `pos_order`.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::DETAIL . '}')]
     public function updateStatus(Request $request, string $uuid): JsonResponse
@@ -259,13 +262,14 @@ class StaffOrderController extends Controller
                 'cancel_reason' => $status->isCancellation() ? $request->input('reason') : null,
                 'cancel_note' => $status->isCancellation() ? $request->input('note') : null,
                 'notes' => "Xodim holatni o'zgartirdi: {$status->value} ({$user->name})",
+                'staff_request' => true,
             ]);
         } catch (OrderTransitionException $e) {
             if ($e->reason === 'reason') {
                 throw ValidationException::withMessages(['reason' => $e->getMessage()]);
             }
 
-            return $this->error($e->getMessage(), [], $e->status);
+            return $this->error($e->getMessage(), $e->reason === 'pos_order' ? ['reason' => $e->reason] : [], $e->status);
         }
 
         // P2-33: not for a quiet kitchen correction (ready again after a recall)

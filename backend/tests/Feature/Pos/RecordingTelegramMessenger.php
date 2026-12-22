@@ -22,6 +22,9 @@ class RecordingTelegramMessenger extends FakeTelegramMessenger
 
     public ?string $file = null;
 
+    /** @var list<int> the unix times the messages sent with a deadline may not be delivered after */
+    public array $deadlines = [];
+
     public function sendMessage(int|string $chatId, string $text, array $options = [], ?array $notification = null): void
     {
         parent::sendMessage($chatId, $text, $options, $notification);
@@ -29,6 +32,12 @@ class RecordingTelegramMessenger extends FakeTelegramMessenger
         if ($this->file !== null) {
             file_put_contents($this->file, $chatId . "\n", FILE_APPEND | LOCK_EX);
         }
+    }
+
+    public function sendMessageBefore(int $notAfter, int|string $chatId, string $text, array $options = [], ?array $notification = null): void
+    {
+        $this->deadlines[] = $notAfter;
+        $this->sendMessage($chatId, $text, $options, $notification);
     }
 
     /**

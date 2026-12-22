@@ -37,10 +37,12 @@ use Illuminate\Support\Facades\DB;
  *  - the branch's switch `pos_settings.debt_reminders.enabled` (off by default; 403 `debt_reminders_disabled`);
  *  - a cooldown: one reminder per account in `cooldown_days` (3 by default), claimed with one conditional UPDATE of
  *    customer_accounts.last_reminded_at, so two presses at once send one message (422 `reminder_cooldown`);
+ *    for a store-wide account the longest `cooldown_days` among the branches with reminders on (cooldownDays());
  *  - a cap per store: DAILY_LIMIT reminders in one calendar day of the store's time zone, counted from the audit rows
  *    under the store's advisory lock (422 `reminder_daily_limit`);
  *  - hours: only from 09:00 up to 21:00 in the store's time zone (422 `quiet_hours`). A refused reminder is not kept
- *    for later: nothing leaves at a time the sender did not see.
+ *    for later: nothing leaves at a time the sender did not see. The queue worker checks the hours again and the
+ *    Bot API call carries 21:00 as its deadline (App\Jobs\SendDebtReminder, review U-S5).
  *
  * Money is never touched: no charge, repayment or payment path reads or waits for anything here. The claim's UPDATE
  * holds the account's row lock only until this short transaction commits.
@@ -86,7 +88,7 @@ class DebtReminderService
     public function preview(CustomerAccount $account, ?Branch $branch): array
     {
         $store = Store::findOrFail($account->store_id);
-        $settings = $this->settings($branch);
+        $settings = ['cooldown_days' => $this->cooldownDays($account, $branch)] + $this->settings($branch);
         $remindable = !$account->isCorporate() && Money::of($account->balance)->isPositive();
         $telegram = $remindable && $this->recipient($account) !== null;
         $next = $this->nextAllowedAt($account, $settings['cooldown_days']);
@@ -125,7 +127,7 @@ class DebtReminderService
     public function send(CustomerAccount $account, ?Branch $branch, User $actor): array
     {
         $store = Store::findOrFail($account->store_id);
-        $settings = $this->settings($branch);
+        $settings = ['cooldown_days' => $this->cooldownDays($account, $branch)] + $this->settings($branch);
 
         if (!$settings['enabled']) {
             throw $this->refuse(DebtReminderRefusal::DISABLED, $store);
@@ -247,6 +249,27 @@ class DebtReminderService
     }
 
     /**
+     * The cooldown that holds for this account. A branch's own account: that branch's setting (the caller's, as
+     * branchFor() picks the account's branch). A store-wide account is every branch's, so the longest cooldown among
+     * the store's branches that have reminders on: a branch set to one day cannot remind again an account another
+     * branch set to thirty. With reminders on nowhere, the caller's branch setting (nothing is sent anyway).
+     */
+    public function cooldownDays(CustomerAccount $account, ?Branch $branch): int
+    {
+        $own = $this->settings($branch)['cooldown_days'];
+        if ($account->branch_id !== null) {
+            return $own;
+        }
+
+        $longest = Branch::query()->where('store_id', $account->store_id)->get()
+            ->map(fn (Branch $branch) => $this->settings($branch))
+            ->filter(fn (array $settings) => $settings['enabled'])
+            ->max('cooldown_days');
+
+        return is_int($longest) ? $longest : $own;
+    }
+
+    /**
      * The customer the reminder goes to, or null (CustomerTelegramLookup; a blocked account is never written to).
      */
     private function recipient(CustomerAccount $account): ?User
@@ -272,9 +295,21 @@ class DebtReminderService
      */
     private function withinHours(Store $store): bool
     {
-        $hour = CarbonImmutable::now(StoreTimezone::of($store))->hour;
+        return $this->allowedUntil($store) !== null;
+    }
 
-        return $hour >= self::ALLOWED_FROM_HOUR && $hour < self::QUIET_FROM_HOUR;
+    /**
+     * The end of today's hours (21:00 on the store's clock) while a reminder may go now, null outside them. The
+     * worker asks again with it (App\Jobs\SendDebtReminder) and hands it to Telegram as the delivery deadline.
+     */
+    public function allowedUntil(Store $store): ?CarbonImmutable
+    {
+        $now = CarbonImmutable::now(StoreTimezone::of($store));
+        if ($now->hour < self::ALLOWED_FROM_HOUR || $now->hour >= self::QUIET_FROM_HOUR) {
+            return null;
+        }
+
+        return $now->setTime(self::QUIET_FROM_HOUR, 0);
     }
 
     /**

@@ -28,6 +28,13 @@ class SendTelegramRequest implements ShouldQueueAfterCommit
 
     public int $timeout = 60;
 
+    /**
+     * Review U-S5: the unix time from which this call is no longer made (null: no deadline). For a message that must
+     * not arrive at night (a nasiya debt reminder: not from 21:00): a worker that reaches the call at or after it
+     * drops the call, and a retry that would wait past it is not scheduled.
+     */
+    public ?int $notAfter = null;
+
     public function __construct(
         public string $method,
         public array $params,
@@ -42,10 +49,27 @@ class SendTelegramRequest implements ShouldQueueAfterCommit
         return [10, 30, 90, 300];
     }
 
+    /**
+     * @return $this
+     */
+    public function notAfter(?int $timestamp): static
+    {
+        $this->notAfter = $timestamp;
+
+        return $this;
+    }
+
     public function handle(TelegramBotApi $telegram): void
     {
         if (!$telegram->isConfigured()) {
             Log::warning("Telegram {$this->method} dropped: the bot token is no longer configured");
+            return;
+        }
+
+        if ($this->notAfter !== null && now()->getTimestamp() >= $this->notAfter) {
+            // No chat id and no text: only that a late call was not made
+            Log::info("Telegram {$this->method} dropped: past its delivery deadline", ['attempts' => $this->attempts()]);
+            $this->record('failed', 'Past the delivery deadline');
             return;
         }
 
@@ -86,8 +110,12 @@ class SendTelegramRequest implements ShouldQueueAfterCommit
     {
         // The sync driver (tests, local) cannot retry later, so it gives up at once like a last attempt
         if ($this->job && !$this->job instanceof SyncJob && $this->attempts() < $this->tries) {
-            $this->release($retryAfter ?? $this->backoff()[$this->attempts() - 1] ?? 300);
-            return;
+            $delay = $retryAfter ?? $this->backoff()[$this->attempts() - 1] ?? 300;
+            // A retry that could only run past the deadline would be dropped there: give up now
+            if ($this->notAfter === null || now()->getTimestamp() + $delay < $this->notAfter) {
+                $this->release($delay);
+                return;
+            }
         }
 
         $this->giveUp($error);
