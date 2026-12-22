@@ -26,7 +26,7 @@ use Illuminate\Validation\ValidationException;
 #[Group('Owner: POS settings', "Filialning POS sozlamalari: rejim, biznes kun boshlanishi, chop etuvchi kassa, ekran qulfi, ogohlantirish chegaralari (P3-13).")]
 class BranchPosSettingsController extends ManagementController
 {
-    private const SETTINGS = 'array{branch_id: int, timezone: string, business_day_starts_at: string, pos_settings: array{mode: string, printing_device_id: string|null, screen_lock_minutes: int, queue_numbers: bool, cashier_discount_max_percent: string|null, alerts: array{open_room_hours: int|null, void_amount: string|null, discount_percent: string|null, unaccepted_online_minutes: int|null, cash_out_amount: string|null}, holidays: list<string>, booking_slot_minutes: int|null, booking_confirmation: array{auto_send: bool, sms: bool, cancel_policy: string|null}, auto_print_bill: bool, bill_printer: int|null}}';
+    private const SETTINGS = 'array{branch_id: int, timezone: string, business_day_starts_at: string, pos_settings: array{mode: string, printing_device_id: string|null, screen_lock_minutes: int, queue_numbers: bool, cashier_discount_max_percent: string|null, alerts: array{open_room_hours: int|null, void_amount: string|null, discount_percent: string|null, unaccepted_online_minutes: int|null, cash_out_amount: string|null}, holidays: list<string>, booking_slot_minutes: int|null, booking_confirmation: array{auto_send: bool, sms: bool, cancel_policy: string|null}, auto_print_bill: bool, bill_printer: int|null, debt_reminders: array{enabled: bool, cooldown_days: int}}}';
 
     /**
      * The branch's POS settings
@@ -42,7 +42,8 @@ class BranchPosSettingsController extends ManagementController
      * confirmed; `sms` false by default — SMS costs money; `cancel_policy` the cancellation rule in it, or null),
      * `auto_print_bill` (true by default — the waiter's "Schyot so'rash" makes the bill and the till prints the pre-check
      * by itself), `bill_printer` (id of a receipt printer of the branch it is printed on; null: the receipt printer of the
-     * printing till).
+     * printing till), `debt_reminders` (wave U-1: `enabled` false by default — a manager may send a debtor the nasiya
+     * reminder on Telegram; `cooldown_days` 3 by default — one reminder per account in this many days).
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::SETTINGS . '}')]
     public function show(Request $request, int $id): JsonResponse
@@ -62,7 +63,8 @@ class BranchPosSettingsController extends ManagementController
      * `unaccepted_online_minutes` 1-120, `cash_out_amount` 0-100000000; null switches that alert off); `holidays` replaces the whole list (up to 400 dates); `booking_slot_minutes` 30-1440 (how long a booking without an end
      * time holds its room; null: the server default); `booking_confirmation` merges key by key (`auto_send`, `sms`
      * booleans, `cancel_policy` text up to 300 characters or null); `auto_print_bill` boolean; `bill_printer` (id of an
-     * active receipt printer of this branch, or null). An unknown key is 422.
+     * active receipt printer of this branch, or null); `debt_reminders` merges key by key (`enabled` boolean,
+     * `cooldown_days` 1-30). An unknown key is 422.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::SETTINGS . '}')]
     public function update(Request $request, int $id, AuditLogger $audit): JsonResponse
@@ -92,6 +94,9 @@ class BranchPosSettingsController extends ManagementController
             'pos_settings.booking_confirmation.auto_send' => ['sometimes', 'boolean'],
             'pos_settings.booking_confirmation.sms' => ['sometimes', 'boolean'],
             'pos_settings.booking_confirmation.cancel_policy' => ['sometimes', 'nullable', 'string', 'max:' . PosSettings::CANCEL_POLICY_MAX],
+            'pos_settings.debt_reminders' => ['sometimes', 'array'],
+            'pos_settings.debt_reminders.enabled' => ['sometimes', 'boolean'],
+            'pos_settings.debt_reminders.cooldown_days' => ['sometimes', 'integer', 'min:' . PosSettings::DEBT_REMINDER_COOLDOWN_MIN, 'max:' . PosSettings::DEBT_REMINDER_COOLDOWN_MAX],
         ], UzValidation::messages([
             'business_day_starts_at.regex' => "Biznes kun boshlanishi SS:DD ko'rinishida, 00:00 dan 11:59 gacha bo'lishi kerak (masalan 05:00).",
             'pos_settings.mode.in' => "Rejim counter, table yoki hybrid bo'lishi kerak.",
@@ -115,6 +120,8 @@ class BranchPosSettingsController extends ManagementController
             'pos_settings.booking_confirmation.auto_send' => 'Bron tasdig\'ini avtomatik yuborish',
             'pos_settings.booking_confirmation.sms' => 'Bron tasdig\'ini SMS bilan yuborish',
             'pos_settings.booking_confirmation.cancel_policy' => 'Bekor qilish qoidasi',
+            'pos_settings.debt_reminders.enabled' => 'Nasiya eslatmasi',
+            'pos_settings.debt_reminders.cooldown_days' => 'Nasiya eslatmasi oralig\'i (kun)',
         ]);
 
         $changes = $data['pos_settings'] ?? [];
@@ -191,6 +198,12 @@ class BranchPosSettingsController extends ManagementController
         if (is_array($input['booking_confirmation'] ?? null)) {
             foreach (array_diff(array_keys($input['booking_confirmation']), PosSettings::BOOKING_CONFIRMATION_KEYS) as $key) {
                 $errors['pos_settings.booking_confirmation.' . $key] = "Noma'lum sozlama: {$key}.";
+            }
+        }
+
+        if (is_array($input['debt_reminders'] ?? null)) {
+            foreach (array_diff(array_keys($input['debt_reminders']), PosSettings::DEBT_REMINDER_KEYS) as $key) {
+                $errors['pos_settings.debt_reminders.' . $key] = "Noma'lum sozlama: {$key}.";
             }
         }
 

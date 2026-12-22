@@ -263,6 +263,14 @@ $pos = [
         'body' => fn (array $s) => ['note' => 'Yangilandi'],
         'ok' => $o(200, 403, 403),
     ],
+    // Wave U-1: the debt reminder. The preview answers for whoever manages accounts; the send finds the account and
+    // then refuses (422 no_telegram: the world's debtor is not a customer of the bot), which only a found account gives
+    // (`branch_id` is optional and only read for a store-wide caller: a branch manager's is their own branch)
+    'GET api/v1/pos/customer-accounts/{uuid}/reminder' => ['params' => fn (array $s) => ['uuid' => $s['account']->uuid], 'ok' => $o(200, 200, 403)],
+    'POST api/v1/pos/customer-accounts/{uuid}/reminder' => [
+        'params' => fn (array $s) => ['uuid' => $s['account']->uuid],
+        'ok' => $o(422, 422, 403),
+    ],
     'POST api/v1/pos/customer-accounts/{uuid}/repayments' => [
         'params' => fn (array $s) => ['uuid' => $s['account']->uuid],
         'body' => fn (array $s) => ['amount' => '1000', 'tender' => 'cash'],
@@ -950,6 +958,7 @@ return [
         'POST api/v1/pos/orders/{uuid}/close' => 'paying the last bill closes the order itself; close only finishes an order whose receipt was pending (409 order_not_settled otherwise)',
         'POST api/v1/pos/banquets/{uuid}/settlement/refund-excess' => 'needs a settled banquet paid beyond its final total (404 without a settlement)',
         'POST api/v1/pos/bookings/{uuid}/confirmation/send' => 'needs an SMS or Telegram confirmation channel configured for the branch (422 no_channel)',
+        'POST api/v1/pos/customer-accounts/{uuid}/reminder' => 'needs a customer of the bot with the debtor\'s phone (422 no_telegram: the account is found, nothing is sent). Another store\'s and another branch\'s account are 404 in tests/Feature/Pos/DebtReminderTest.php',
         'POST api/v1/staff/orders/{uuid}/assembled' => 'needs an expo station and an order every station has finished (422 assembly_not_required)',
         'POST api/v1/orders/{uuid}/cancel' => 'the customer\'s own cancel: staff of the store are refused (403) for its own orders too; the customer is not a store actor',
     ],

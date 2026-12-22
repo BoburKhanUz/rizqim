@@ -17,6 +17,9 @@ enum NotificationType: string
     // P3 integration fix (R20): the till's money decisions for the owner — voids after sending, waived charges,
     // cancelled orders, deposits refunded or retained, nasiya, rooms open too long (App\Domain\Pos\Accounts\PosOwnerAlerts)
     case POS_ALERTS = 'pos_alerts';
+    // Wave U-1: a reminder of the customer's own nasiya debt, sent by hand by the store's owner or manager
+    // (App\Domain\Pos\Accounts\DebtReminderService). Telegram only; every reminder carries a button that switches it off
+    case DEBT_REMINDERS = 'debt_reminders';
 
     public function label(): string
     {
@@ -26,6 +29,7 @@ enum NotificationType: string
             self::STAFF_NEW_ORDER => 'Yangi buyurtmalar',
             self::COURIER_TASKS => 'Kuryer topshiriqlari',
             self::POS_ALERTS => 'Kassa ogohlantirishlari',
+            self::DEBT_REMINDERS => 'Nasiya eslatmalari',
         };
     }
 
@@ -37,6 +41,7 @@ enum NotificationType: string
             self::STAFF_NEW_ORDER => "Do'koningizga yangi buyurtma kelganda",
             self::COURIER_TASKS => 'Buyurtma tayyor bo\'lganda yoki sizga biriktirilganda',
             self::POS_ALERTS => "Kassada: yuborilgan taom o'chirilsa, xona puli yoki xizmat haqi olib tashlansa, buyurtma bekor qilinsa, avans qaytarilsa yoki ushlab qolinsa, nasiya, xona uzoq ochiq qolsa",
+            self::DEBT_REMINDERS => "Nasiya hisobingizdagi qarz haqida ovqatxona yuboradigan eslatmalar",
         };
     }
 
@@ -47,7 +52,11 @@ enum NotificationType: string
      */
     public function channels(): array
     {
-        return [NotificationChannel::TELEGRAM, NotificationChannel::PUSH];
+        return match ($this) {
+            // Never a push: the debt is shown only in the person's own chat with the bot
+            self::DEBT_REMINDERS => [NotificationChannel::TELEGRAM],
+            default => [NotificationChannel::TELEGRAM, NotificationChannel::PUSH],
+        };
     }
 
     /**
@@ -70,6 +79,7 @@ enum NotificationType: string
             self::STAFF_NEW_ORDER => in_array($role, [UserRole::OWNER, UserRole::MANAGER], true),
             self::COURIER_TASKS => in_array($role, [UserRole::COURIER, UserRole::MANAGER, UserRole::OWNER], true),
             self::POS_ALERTS => $role === UserRole::OWNER,
+            self::DEBT_REMINDERS => $role === UserRole::CUSTOMER,
         };
     }
 
@@ -84,6 +94,7 @@ enum NotificationType: string
             self::ORDER_UPDATES, self::PROMOTIONS => [DeviceType::CUSTOMER_MOBILE, DeviceType::WEB, DeviceType::PARTNER_MOBILE, DeviceType::COURIER],
             self::STAFF_NEW_ORDER, self::COURIER_TASKS => [DeviceType::PARTNER_MOBILE, DeviceType::COURIER, DeviceType::WEB],
             self::POS_ALERTS => [DeviceType::PARTNER_MOBILE, DeviceType::WEB],
+            self::DEBT_REMINDERS => [],
         };
     }
 

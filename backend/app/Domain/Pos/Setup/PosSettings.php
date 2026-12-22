@@ -32,6 +32,9 @@ use DateTimeZone;
  * - `auto_print_bill` (P6 stage A, owner decision 03.11.2026; default true): the waiter's "Schyot so'rash" makes the
  *   bill and asks the till to print the pre-check by itself (App\Domain\Pos\Billing\BillPrintRequests); `bill_printer`:
  *   the id of an active receipt printer of the branch it is printed on (null: the receipt printer of the printing till).
+ * - `debt_reminders` (wave U-1, App\Domain\Pos\Accounts\DebtReminderService): the reminder of a nasiya debt a manager
+ *   sends the customer on Telegram by hand. `enabled` (default false: the owner switches it on), `cooldown_days` (one
+ *   reminder per account in this many days, 1-30, default 3). Merged key by key like `booking_confirmation`.
  * - P6-11 `profile` and `modules` (FORMAT_KEYS): the branch's format profile (FormatProfile, `choyxona` when not
  *   set) and the owner's module overrides ({module: bool}, only where they differ from the profile). Read with
  *   format(), written only by PUT /owner/pos/format (withFormat()); the POS settings endpoint neither shows nor takes
@@ -45,7 +48,7 @@ final class PosSettings
     public const MODES = ['counter', 'table', 'hybrid'];
 
     /** Keys written by the API, in the order they are shown. */
-    public const KEYS = ['mode', 'printing_device_id', 'screen_lock_minutes', 'queue_numbers', 'cashier_discount_max_percent', 'alerts', 'holidays', 'booking_slot_minutes', 'booking_confirmation', 'auto_print_bill', 'bill_printer'];
+    public const KEYS = ['mode', 'printing_device_id', 'screen_lock_minutes', 'queue_numbers', 'cashier_discount_max_percent', 'alerts', 'holidays', 'booking_slot_minutes', 'booking_confirmation', 'auto_print_bill', 'bill_printer', 'debt_reminders'];
 
     /** P6-11: kept by merge(), written by withFormat() only. */
     public const FORMAT_KEYS = ['profile', 'modules'];
@@ -62,12 +65,20 @@ final class PosSettings
 
     public const CANCEL_POLICY_MAX = 300;
 
+    public const DEBT_REMINDER_KEYS = ['enabled', 'cooldown_days'];
+
+    public const DEBT_REMINDER_COOLDOWN_DEFAULT = 3;
+
+    public const DEBT_REMINDER_COOLDOWN_MIN = 1;
+
+    public const DEBT_REMINDER_COOLDOWN_MAX = 30;
+
     public const DEFAULT_BUSINESS_DAY_START = '05:00';
 
     public const MAX_HOLIDAYS = 400;
 
     /**
-     * @return array{mode: string, printing_device_id: string|null, screen_lock_minutes: int, queue_numbers: bool, cashier_discount_max_percent: string|null, alerts: array{open_room_hours: int|null, void_amount: string|null, discount_percent: string|null, unaccepted_online_minutes: int|null, cash_out_amount: string|null}, holidays: list<string>, booking_slot_minutes: int|null, booking_confirmation: array{auto_send: bool, sms: bool, cancel_policy: string|null}, auto_print_bill: bool, bill_printer: int|null}
+     * @return array{mode: string, printing_device_id: string|null, screen_lock_minutes: int, queue_numbers: bool, cashier_discount_max_percent: string|null, alerts: array{open_room_hours: int|null, void_amount: string|null, discount_percent: string|null, unaccepted_online_minutes: int|null, cash_out_amount: string|null}, holidays: list<string>, booking_slot_minutes: int|null, booking_confirmation: array{auto_send: bool, sms: bool, cancel_policy: string|null}, auto_print_bill: bool, bill_printer: int|null, debt_reminders: array{enabled: bool, cooldown_days: int}}
      */
     public static function defaults(): array
     {
@@ -93,6 +104,10 @@ final class PosSettings
             ],
             'auto_print_bill' => true,
             'bill_printer' => null,
+            'debt_reminders' => [
+                'enabled' => false,
+                'cooldown_days' => self::DEBT_REMINDER_COOLDOWN_DEFAULT,
+            ],
         ];
     }
 
@@ -100,7 +115,7 @@ final class PosSettings
      * The settings as a terminal and the panel read them: every key present, stored values over the defaults.
      *
      * @param  array<string, mixed>|null  $stored
-     * @return array{mode: string, printing_device_id: string|null, screen_lock_minutes: int, queue_numbers: bool, cashier_discount_max_percent: string|null, alerts: array{open_room_hours: int|null, void_amount: string|null, discount_percent: string|null, unaccepted_online_minutes: int|null, cash_out_amount: string|null}, holidays: list<string>, booking_slot_minutes: int|null, booking_confirmation: array{auto_send: bool, sms: bool, cancel_policy: string|null}, auto_print_bill: bool, bill_printer: int|null}
+     * @return array{mode: string, printing_device_id: string|null, screen_lock_minutes: int, queue_numbers: bool, cashier_discount_max_percent: string|null, alerts: array{open_room_hours: int|null, void_amount: string|null, discount_percent: string|null, unaccepted_online_minutes: int|null, cash_out_amount: string|null}, holidays: list<string>, booking_slot_minutes: int|null, booking_confirmation: array{auto_send: bool, sms: bool, cancel_policy: string|null}, auto_print_bill: bool, bill_printer: int|null, debt_reminders: array{enabled: bool, cooldown_days: int}}
      */
     public static function resolve(?array $stored): array
     {
@@ -166,6 +181,16 @@ final class PosSettings
             $settings['booking_confirmation']['cancel_policy'] = self::cancelPolicy($confirmation['cancel_policy']);
         }
 
+        // Wave U-1: off unless the owner switched it on; a stored value outside the range is the default
+        $reminders = is_array($stored['debt_reminders'] ?? null) ? $stored['debt_reminders'] : [];
+        if (isset($reminders['enabled']) && is_bool($reminders['enabled'])) {
+            $settings['debt_reminders']['enabled'] = $reminders['enabled'];
+        }
+        if (isset($reminders['cooldown_days']) && is_int($reminders['cooldown_days'])
+            && $reminders['cooldown_days'] >= self::DEBT_REMINDER_COOLDOWN_MIN && $reminders['cooldown_days'] <= self::DEBT_REMINDER_COOLDOWN_MAX) {
+            $settings['debt_reminders']['cooldown_days'] = $reminders['cooldown_days'];
+        }
+
         return $settings;
     }
 
@@ -201,6 +226,16 @@ final class PosSettings
                     if (array_key_exists($field, $changes['booking_confirmation'])) {
                         $value = $changes['booking_confirmation'][$field];
                         $settings['booking_confirmation'][$field] = $field === 'cancel_policy' ? self::cancelPolicy($value) : (bool) $value;
+                    }
+                }
+                continue;
+            }
+
+            if ($key === 'debt_reminders') {
+                foreach (self::DEBT_REMINDER_KEYS as $field) {
+                    if (array_key_exists($field, $changes['debt_reminders'])) {
+                        $value = $changes['debt_reminders'][$field];
+                        $settings['debt_reminders'][$field] = $field === 'enabled' ? (bool) $value : (int) $value;
                     }
                 }
                 continue;

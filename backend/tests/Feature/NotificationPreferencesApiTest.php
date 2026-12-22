@@ -47,6 +47,8 @@ class NotificationPreferencesApiTest extends TestCase
         $this->assertSame([
             'order_updates' => ['telegram' => true, 'push' => true],
             'promotions' => ['telegram' => false, 'push' => false],
+            // Wave U-1: a nasiya debt reminder, Telegram only (tests/Feature/Pos/DebtReminderTest.php)
+            'debt_reminders' => ['telegram' => true],
         ], $this->matrix($response));
     }
 
@@ -59,7 +61,7 @@ class NotificationPreferencesApiTest extends TestCase
         $this->assertSame(['order_updates', 'staff_new_order', 'courier_tasks'], $types($this->manager));
         $this->assertSame(['order_updates', 'staff_new_order', 'courier_tasks', 'pos_alerts'], $types($this->owner));
         $this->assertSame(['order_updates', 'courier_tasks'], $types($this->courier));
-        $this->assertSame(['order_updates', 'promotions'], $types($this->customer));
+        $this->assertSame(['order_updates', 'promotions', 'debt_reminders'], $types($this->customer));
     }
 
     public function test_availability_says_whether_the_channel_can_reach_the_user(): void
@@ -94,6 +96,7 @@ class NotificationPreferencesApiTest extends TestCase
         $this->assertSame([
             'order_updates' => ['telegram' => true, 'push' => false],
             'promotions' => ['telegram' => false, 'push' => true],
+            'debt_reminders' => ['telegram' => true],
         ], $matrix);
 
         // Switching back updates the same row

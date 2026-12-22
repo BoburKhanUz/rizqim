@@ -20,14 +20,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property \App\Domain\Pos\Accounts\TalonMode $talon_mode
  * @property numeric-string|null $monthly_limit
  * @property bool $charge_approval
+ * @property \Illuminate\Support\Carbon|null $last_reminded_at Wave U-1: when the debtor was last sent a debt reminder (DebtReminderService)
  */
 class CustomerAccount extends Model
 {
     use BelongsToStore;
     use \App\Traits\HasPublicUuid;
 
-    // The debt changes only through the ledger (explicit forceFill), never via mass assignment
-    protected $guarded = ['id', 'balance'];
+    // The debt changes only through the ledger (explicit forceFill), never via mass assignment; the reminder stamp
+    // only through DebtReminderService's claim
+    protected $guarded = ['id', 'balance', 'last_reminded_at'];
 
     protected $casts = [
         'credit_limit' => 'decimal:2',
@@ -37,6 +39,7 @@ class CustomerAccount extends Model
         'talon_mode' => \App\Domain\Pos\Accounts\TalonMode::class,
         'monthly_limit' => 'decimal:2',
         'charge_approval' => 'boolean',
+        'last_reminded_at' => 'datetime',
     ];
 
     protected $attributes = [

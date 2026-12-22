@@ -2,12 +2,16 @@
 
 namespace App\Services\Telegram;
 
+use App\Domain\Pos\Accounts\DebtReminderService;
 use App\Enums\CancelReason;
+use App\Enums\NotificationChannel;
+use App\Enums\NotificationType;
 use App\Enums\OrderStatus;
 use App\Enums\UserRole;
 use App\Models\Order;
 use App\Models\TelegramAction;
 use App\Models\User;
+use App\Services\Notifications\NotificationPreferenceService;
 use App\Services\Notifications\TelegramNotificationService;
 use App\Services\Order\OrderStatusService;
 use App\Services\Order\OrderTransitionException;
@@ -41,6 +45,11 @@ class TelegramCallbackHandler
         $message = $callbackQuery['message'] ?? [];
         $chatId = $message['chat']['id'] ?? null;
         $messageId = $message['message_id'] ?? null;
+
+        // Wave U-1: the button under a nasiya debt reminder (not an order action: no token, the presser's own setting)
+        if (in_array($callbackData, [DebtReminderService::CALLBACK_OFF, DebtReminderService::CALLBACK_ON], true)) {
+            return $this->debtReminders($callbackQuery, $callbackData === DebtReminderService::CALLBACK_ON, $fromUser['id'] ?? null, $chatId, $messageId);
+        }
 
         // A TelegramAction token, optionally followed by ":<choice>" (a cancel reason, or "back")
         [$token, $choice] = array_pad(explode(':', (string) $callbackData, 2), 2, null);
@@ -153,6 +162,37 @@ class TelegramCallbackHandler
         $this->telegram->answerCallbackQuery($callbackQuery['id'], "Buyurtma holati: {$statusLabel}!");
 
         return ['status' => 'success'];
+    }
+
+    /**
+     * Wave U-1: "🔕 Eslatmalarni o'chirish" under a debt reminder (and "🔔 Eslatmalarni qayta yoqish" it turns into):
+     * switches NotificationType::DEBT_REMINDERS over Telegram off (or back on) for the person who pressed it, and for
+     * nobody else. A Telegram account can be a customer of several stores (one users row each): the choice is the
+     * person's, so it is written to each of their customer rows, and no store's next reminder finds another row to
+     * write to. The button is then swapped for its opposite, so a press by mistake is undone in the same place.
+     */
+    protected function debtReminders(array $callbackQuery, bool $enable, mixed $telegramUserId, mixed $chatId, mixed $messageId): array
+    {
+        $customers = is_scalar($telegramUserId) && (string) $telegramUserId !== ''
+            ? User::where('telegram_id', (string) $telegramUserId)->where('role', UserRole::CUSTOMER->value)->get()
+            : collect();
+
+        if ($customers->isEmpty()) {
+            $this->telegram->answerCallbackQuery($callbackQuery['id'], 'Invalid or expired action!', true);
+            return ['status' => 'error', 'message' => 'Unknown user'];
+        }
+
+        $preferences = app(NotificationPreferenceService::class);
+        foreach ($customers as $customer) {
+            $preferences->update($customer, [NotificationType::DEBT_REMINDERS->value => [NotificationChannel::TELEGRAM->value => $enable]]);
+        }
+
+        if ($chatId && $messageId) {
+            $this->telegram->editMessageReplyMarkup($chatId, $messageId, DebtReminderService::keyboard(off: $enable));
+        }
+        $this->telegram->answerCallbackQuery($callbackQuery['id'], $enable ? 'Eslatmalar yoqildi.' : "Eslatmalar o'chirildi.", true);
+
+        return ['status' => $enable ? 'debt_reminders_on' : 'debt_reminders_off'];
     }
 
     /**
