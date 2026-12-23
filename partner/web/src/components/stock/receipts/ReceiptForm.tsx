@@ -5,6 +5,8 @@ import { Plus, Trash2 } from 'lucide-react';
 import { Button, Card, ConfirmDialog, Field, fieldClass, formatMoney, InlineError } from '@rizqim/ui';
 import {
   getPriceJumpLines,
+  isStaffApiError,
+  isUnknownOutcome,
   UNITS_OF_BASE,
   useCreateStockReceipt,
   useStockIngredients,
@@ -38,19 +40,22 @@ interface Props {
   expense: StockPurchase | null;
   // Preselected on the first line (from the ingredients screen)
   ingredientId: number | null;
-  // May see so'm totals
-  money: boolean;
   // May add a new ingredient here
   canAddIngredient: boolean;
   onClose: () => void;
-  onSaved: () => void;
+  // replayed: the server already had this stock-in under the key and wrote nothing
+  onSaved: (replayed: boolean) => void;
 }
 
-// One stock-in. The form lives as long as that one action: its idempotency key is made once, so a retry after a failed
-// or unanswered request cannot write the receipt twice.
-export function ReceiptForm({ branchId, branchName, expense, ingredientId, money, canAddIngredient, onClose, onSaved }: Props) {
+// One stock-in under one idempotency key. A definite refusal (4xx) wrote nothing: the next save takes a new key. After an
+// unknown outcome the key stays, edited lines or not, so the receipt cannot be written twice: if the first save did get
+// through, the server answers with it (`replayed`) and the person is told it had been saved before.
+export function ReceiptForm({ branchId, branchName, expense, ingredientId, canAddIngredient, onClose, onSaved }: Props) {
   const { t, language } = useI18n();
-  const [key] = useState(newReceiptKey);
+  const key = useRef<string | null>(null);
+  // A save of this form got no answer: its key is kept until the server answers with a receipt
+  const [unknown, setUnknown] = useState(false);
+  const unanswered = useRef(false);
   const nextId = useRef(1);
   const [lines, setLines] = useState<Line[]>(() => [emptyLine(0, ingredientId ?? expense?.suggested_ingredient_id ?? null)]);
   const [note, setNote] = useState('');
@@ -58,7 +63,7 @@ export function ReceiptForm({ branchId, branchName, expense, ingredientId, money
   // lines: the server's, each with the number of the form line it speaks of
   const [jump, setJump] = useState<{ message: string; input: StockReceiptInput; lines: Array<StockPriceJumpLine & { n: number }> } | null>(null);
   const ingredients = useStockIngredients(branchId);
-  const save = useCreateStockReceipt(onSaved);
+  const save = useCreateStockReceipt((saved) => onSaved(saved.replayed === true));
 
   const list = ingredients.data ?? [];
   const change = (id: number, patch: Partial<Line>) => setLines((current) => current.map((line) => (line.id === id ? { ...line, ...patch } : line)));
@@ -78,11 +83,20 @@ export function ReceiptForm({ branchId, branchName, expense, ingredientId, money
   const filled = rows.filter((row) => row.line.ingredientId !== null || row.line.quantity !== '' || row.line.amount !== '');
   const ready = filled.length > 0 && filled.every((row) => row.ready);
 
-  const left = money && expense?.remaining_amount != null ? remainingTiyin(expense.remaining_amount, rows.map((row) => row.amount)) : null;
+  // The server sends the expense's money only to someone who may see it
+  const left = expense?.remaining_amount != null ? remainingTiyin(expense.remaining_amount, rows.map((row) => row.amount)) : null;
 
   const send = (input: StockReceiptInput) =>
     save.mutate(input, {
       onError: (error) => {
+        if (isUnknownOutcome(error)) {
+          // Also the key of a confirmed price jump, which the refusal before it had already replaced
+          key.current = input.idempotency_key;
+          unanswered.current = true;
+          setUnknown(true);
+        } else if (!unanswered.current || (isStaffApiError(error) && error.reason === 'idempotency_key_reused')) {
+          key.current = null;
+        }
         const named = getPriceJumpLines(error);
         if (named === null) return;
         // `index` counts the lines that were sent; untouched ones were left out
@@ -91,10 +105,11 @@ export function ReceiptForm({ branchId, branchName, expense, ingredientId, money
       },
     });
 
-  const submit = () =>
+  const submit = () => {
+    key.current ??= newReceiptKey();
     send({
       branch_id: branchId,
-      idempotency_key: key,
+      idempotency_key: key.current,
       note: note.trim() || null,
       ...(expense ? { cash_movement_uuid: expense.uuid } : {}),
       lines: filled.map((row) => ({
@@ -104,6 +119,7 @@ export function ReceiptForm({ branchId, branchName, expense, ingredientId, money
         ...(row.amount === null ? {} : { amount: row.amount }),
       })),
     });
+  };
 
   const priceJump = getPriceJumpLines(save.error) !== null;
   const error = save.error && !priceJump ? describeError(save.error, t) : null;
@@ -195,6 +211,11 @@ export function ReceiptForm({ branchId, branchName, expense, ingredientId, money
         {(control) => <input {...control} className={fieldClass} value={note} maxLength={255} onChange={(event) => setNote(event.target.value)} />}
       </Field>
       <ErrorText message={general} />
+      {unknown && (
+        <p role="alert" className="text-footnote font-bold text-warning-soft-fg">
+          {t('rcpt_unknown')}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button loading={save.isPending} disabled={!ready} onClick={submit}>
           {t('rcpt_save')}

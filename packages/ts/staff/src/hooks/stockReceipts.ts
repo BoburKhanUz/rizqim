@@ -4,8 +4,11 @@ import {
   fetchStockIngredients,
   fetchStockPurchases,
   fetchStockReceipts,
+  isUnknownOutcome,
   voidStockReceipt,
   type StockReceiptInput,
+  type StockReceiptSaved,
+  type StockReceiptVoided,
 } from '../api/stockReceipts';
 import { costingKeys } from './costing';
 import { useStaffApi } from './context';
@@ -40,23 +43,27 @@ export function useStockIngredients(branchId: number) {
 }
 
 // A stock-in or a void moves balances, history, the expenses' received sums and (by the price journal) the cost figures
-function useStockMutation<V>(run: (variables: V) => Promise<unknown>, onSuccess?: () => void) {
+function useStockMutation<V, R>(run: (variables: V) => Promise<R>, onSuccess?: (result: R) => void) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: run,
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       await Promise.all([queryClient.invalidateQueries({ queryKey: stockKeys.all }), queryClient.invalidateQueries({ queryKey: costingKeys.all })]);
-      onSuccess?.();
+      onSuccess?.(result);
+    },
+    // It may have been written after all: read the lists again. Not awaited, the form stays usable meanwhile
+    onError: (error) => {
+      if (isUnknownOutcome(error)) void queryClient.invalidateQueries({ queryKey: stockKeys.all });
     },
   });
 }
 
-export function useCreateStockReceipt(onSuccess?: () => void) {
+export function useCreateStockReceipt(onSuccess?: (saved: StockReceiptSaved) => void) {
   const api = useStaffApi();
   return useStockMutation((input: StockReceiptInput) => createStockReceipt(api, input), onSuccess);
 }
 
-export function useVoidStockReceipt(onSuccess?: () => void) {
+export function useVoidStockReceipt(onSuccess?: (voided: StockReceiptVoided) => void) {
   const api = useStaffApi();
   return useStockMutation(({ uuid, reason }: { uuid: string; reason: string }) => voidStockReceipt(api, uuid, reason), onSuccess);
 }

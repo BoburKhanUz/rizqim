@@ -2802,3 +2802,38 @@ bazada alohida sanaladi va to'qnashadi.
 - Xaridorning telefoni (`ExtraInfo`) OFDga ketadi va yuborilgan JSON bilan birga `ofd_marketplace_receipts` jurnalida
   qoladi. Bu fiskal hisob yozuvi sifatida saqlanadi: maxfiylik so'rovlari bilan o'chirilmaydi va avtomatik tozalanmaydi.
   API javoblarida ko'rsatilmaydi.
+
+## 44. A2 (ombor daftari) relizini joylashdan oldin
+
+`2026_12_30_100150_bind_recipes_to_their_store` migratsiyasi retsept, uning qatorlari va ular ko'rsatgan narsalar
+**bitta do'konniki** bo'lishini bazada majburlaydi. Buni buzadigan qator topilsa, migratsiya hech narsani o'zgartirmasdan
+xato bilan to'xtaydi va **backend konteyneri ishga tushmaydi**. Shuning uchun relizdan oldin production bazasida quyidagi
+(faqat o'qiydigan) so'rovlarni ishga tushiring:
+
+```bash
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+```sql
+-- recipe_lines of another store than their recipe
+SELECT l.id FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id WHERE l.store_id <> r.store_id ORDER BY 1 LIMIT 50;
+
+-- recipe_lines naming another store's ingredient
+SELECT l.id FROM recipe_lines l JOIN ingredients i ON i.id = l.ingredient_id WHERE l.store_id <> i.store_id ORDER BY 1 LIMIT 50;
+
+-- recipes of another store's prepared ingredient
+SELECT r.id FROM recipes r JOIN ingredients i ON i.id = r.ingredient_id WHERE r.store_id <> i.store_id ORDER BY 1 LIMIT 50;
+
+-- recipes of another store's dish
+SELECT r.id FROM recipes r JOIN products p ON p.id = r.product_id WHERE r.store_id <> p.store_id ORDER BY 1 LIMIT 50;
+
+-- recipes of another store's variant
+SELECT r.id FROM recipes r JOIN product_variants v ON v.id = r.product_variant_id JOIN products p ON p.id = v.product_id WHERE r.store_id <> p.store_id ORDER BY 1 LIMIT 50;
+
+-- recipes of another store's modifier
+SELECT r.id FROM recipes r JOIN modifiers m ON m.id = r.modifier_id JOIN modifier_groups g ON g.id = m.modifier_group_id WHERE r.store_id <> g.store_id ORDER BY 1 LIMIT 50;
+```
+
+Hammasi bo'sh bo'lsa, joylayvering. Biror so'rov `id` qaytarsa, **avval o'sha qatorlarni qo'lda tuzating** (har birining
+qaysi do'konga tegishli ekanini odam hal qiladi: migratsiya ham, bu qo'llanma ham avtomatik o'zgartirmaydi), so'rovlar
+bo'sh qaytishiga ishonch hosil qiling, keyin joylang.

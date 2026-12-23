@@ -69,6 +69,11 @@ export function getPriceJumpLines(err: unknown): StockPriceJumpLine[] | null {
   return (err.body as { data?: { lines?: StockPriceJumpLine[] } }).data?.lines ?? [];
 }
 
+// No answer, a timeout or a server error: the stock-in may or may not have been written. A 4xx is a definite refusal
+export function isUnknownOutcome(err: unknown): boolean {
+  return !isStaffApiError(err) || err.status === 408 || err.status < 400 || err.status >= 500;
+}
+
 // What the form's picker needs
 export interface StockIngredient {
   id: number;
@@ -90,8 +95,11 @@ export async function voidStockReceipt(api: StaffApi, uuid: string, reason: stri
   return unwrap(await api.client.POST('/v1/owner/stock/receipts/{uuid}/void', { params: { path: { uuid } }, body: { reason } })).data as StockReceiptVoided;
 }
 
-export async function fetchStockPurchases(api: StaffApi, query: { branch_id: number; from: string; to: string }): Promise<StockPurchase[]> {
-  return unwrap(await api.client.GET('/v1/owner/stock/purchases', { params: { query } })).data.purchases as StockPurchase[];
+// sees_money false: this person is sent no so'm field
+export type StockPurchases = Narrow<OkData<'stockReceipt.purchases'>, { purchases: StockPurchase[] }>;
+
+export async function fetchStockPurchases(api: StaffApi, query: { branch_id: number; from: string; to: string }): Promise<StockPurchases> {
+  return unwrap(await api.client.GET('/v1/owner/stock/purchases', { params: { query } })).data as StockPurchases;
 }
 
 // The picker of the form: the branch's balances list every active raw ingredient with a base unit, to any stock reader

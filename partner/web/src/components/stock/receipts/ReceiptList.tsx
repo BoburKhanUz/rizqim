@@ -8,11 +8,13 @@ import { useI18n } from '../../I18nProvider';
 import { describeError } from '../../menu/serverError';
 import { DataTable, Td, Th } from '../../reports/ui';
 
-export function ReceiptList({ branchId, money, canManage, onVoided }: { branchId: number; money: boolean; canManage: boolean; onVoided: () => void }) {
+export function ReceiptList({ branchId, canManage, onVoided }: { branchId: number; canManage: boolean; onVoided: () => void }) {
   const { t, language } = useI18n();
   const query = useStockReceipts(branchId);
   const [voiding, setVoiding] = useState<StockReceipt | null>(null);
   const list = query.data?.pages.flatMap((page) => page.receipts) ?? [];
+  // The server says whether this person is sent so'm figures
+  const money = query.data?.pages[0]?.sees_money === true;
 
   return (
     <Card className="flex flex-col gap-3" aria-label={t('rcpt_list')}>
@@ -99,6 +101,8 @@ function VoidDialog({ receipt, onClose, onDone }: { receipt: StockReceipt; onClo
   const [reason, setReason] = useState('');
   const [missing, setMissing] = useState(false);
   const remove = useVoidStockReceipt(onDone);
+  // As the server: at least 2 characters
+  const tooShort = [...reason.trim()].length < 2;
   return (
     <ConfirmDialog
       title={t('rcpt_voidTitle')}
@@ -109,9 +113,9 @@ function VoidDialog({ receipt, onClose, onDone }: { receipt: StockReceipt; onClo
       busy={remove.isPending}
       error={remove.error ? describeError(remove.error, t).message : null}
       onClose={onClose}
-      onConfirm={() => (reason.trim() === '' ? setMissing(true) : remove.mutate({ uuid: receipt.uuid, reason: reason.trim() }))}
+      onConfirm={() => (tooShort ? setMissing(true) : remove.mutate({ uuid: receipt.uuid, reason: reason.trim() }))}
       extra={
-        <Field label={t('rcpt_voidReason')} error={missing && reason.trim() === '' ? t('rcpt_voidReasonNeeded') : undefined}>
+        <Field label={t('rcpt_voidReason')} error={missing && tooShort ? t('rcpt_voidReasonNeeded') : undefined}>
           {(control) => <input {...control} className={fieldClass} value={reason} maxLength={255} onChange={(event) => setReason(event.target.value)} />}
         </Field>
       }

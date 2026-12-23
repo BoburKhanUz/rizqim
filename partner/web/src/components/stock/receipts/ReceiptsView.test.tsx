@@ -24,12 +24,13 @@ const OWNER = ['stock.view', 'stock.manage', 'costs.view', 'costs.manage'];
 const expense = { uuid: 'exp-1', category: 'meat', note: 'Ali bozorga', created_at: '2026-12-22T05:00:00Z', user_name: 'Ali', amount: '850000.00', received_amount: '100000.00', remaining_amount: '750000.00', received: true, receipts: 1, suggested_ingredient_id: 1 };
 const receipt = { uuid: 'r-1', branch_id: 3, received_at: '2026-12-22T06:00:00Z', created_by_name: 'Vali', note: null, total_amount: '950000.00', cash_movement_uuid: null, voided_at: null, lines: [{ ingredient_id: 1, name: "Go'sht", quantity: '10.000000', base_unit: 'kg', amount: '950000.00' }] };
 
-const routes = (permissions: string[] = OWNER, post: (body: Record<string, unknown>) => Response = () => ok({})) => ({
+// seesMoney is the server's answer. The money fields stay in the fixtures either way, so a test sees what the page hides
+const routes = (permissions: string[] = OWNER, post: (body: Record<string, unknown>) => Response = () => ok({}), seesMoney = permissions.includes('costs.view')) => ({
   'GET /api/v1/me/permissions': me(...permissions),
   'GET /api/v1/owner/branches': () => ok([{ id: 3, name: 'Chilonzor' }]),
   'GET /api/v1/owner/stock/balances': () => ok({ balances: [{ ingredient_id: 1, name: "Go'sht", base_unit: 'kg', archived: false, quantity: '2.000000', last_in_at: null }] }),
-  'GET /api/v1/owner/stock/receipts': () => ok({ receipts: [receipt] }),
-  'GET /api/v1/owner/stock/purchases': () => ok({ purchases: [expense] }),
+  'GET /api/v1/owner/stock/receipts': () => ok({ sees_money: seesMoney, receipts: [receipt] }),
+  'GET /api/v1/owner/stock/purchases': () => ok({ sees_money: seesMoney, purchases: [expense] }),
   'POST /api/v1/owner/stock/receipts': async (request: Request) => {
     const body = (await request.json()) as Record<string, unknown>;
     sent.push(body);
@@ -128,7 +129,7 @@ describe('Kirim', () => {
 
   it('retries under the same key and makes a new one for the next stock-in', async () => {
     let attempts = 0;
-    mockFetch(routes(OWNER, () => (++attempts === 1 ? json({ success: false, message: 'Ombor band, qayta urinib ko\'ring.' }, 409) : ok({}))));
+    mockFetch(routes(OWNER, () => (++attempts === 1 ? json({ success: false, message: 'Ombor band, qayta urinib ko\'ring.' }, 503) : ok({}))));
     renderPage(<ReceiptsView />);
     const user = userEvent.setup();
     const fill = async () => {
@@ -137,7 +138,7 @@ describe('Kirim', () => {
     };
     await fill();
     await user.click(screen.getByRole('button', { name: 'Saqlash' }));
-    expect(await screen.findByText(/Ombor band/)).toBeInTheDocument();
+    expect(await screen.findByText(/Saqlash natijasi noma'lum/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Saqlash' }));
     expect(await screen.findByText('Kirim saqlandi.')).toBeInTheDocument();
     await fill();
@@ -162,8 +163,12 @@ describe('Kirim', () => {
     const dialog = screen.getByRole('alertdialog');
     const confirm = () => within(dialog).getByRole('button', { name: 'Bekor qilish' });
     await user.click(confirm());
-    expect(within(dialog).getByText('Sababini yozing')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Sababini yozing/)).toBeInTheDocument();
+    await user.type(within(dialog).getByRole('textbox', { name: 'Sababi' }), ' x ');
+    await user.click(confirm());
+    expect(within(dialog).getByText('Sababini yozing (kamida 2 ta belgi)')).toBeInTheDocument();
     expect(voided).toEqual([]);
+    await user.clear(within(dialog).getByRole('textbox', { name: 'Sababi' }));
     await user.type(within(dialog).getByRole('textbox', { name: 'Sababi' }), 'Xato miqdor');
     await user.click(confirm());
     expect(await screen.findByText('Kirim bekor qilindi.')).toBeInTheDocument();
@@ -180,6 +185,116 @@ describe('Kirim', () => {
     expect(screen.queryByText(/950\s000/)).not.toBeInTheDocument();
     expect(screen.queryByText(/850\s000/)).not.toBeInTheDocument();
     expect(calls.some((call) => call.url.includes('/costing/'))).toBe(false);
+  });
+
+  it('shows money by the server sees_money, not by the panel permissions', async () => {
+    mockFetch(routes(OWNER, undefined, false));
+    renderPage(<ReceiptsView />);
+    expect(await screen.findByText('Vali')).toBeInTheDocument();
+    await screen.findByRole('button', { name: 'Kirim qilish' });
+    expect(screen.queryByText(/950\s000|850\s000|100\s000/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Jami' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Sarflangan' })).not.toBeInTheDocument();
+  });
+
+  it('shows the money columns when the server says so', async () => {
+    mockFetch(routes(['stock.manage'], undefined, true));
+    renderPage(<ReceiptsView />);
+    expect(await screen.findByRole('columnheader', { name: 'Jami' })).toBeInTheDocument();
+    expect(await screen.findByRole('columnheader', { name: 'Sarflangan' })).toBeInTheDocument();
+  });
+
+  it('says a replayed stock-in had been saved before', async () => {
+    mockFetch(routes(OWNER, () => ok({ replayed: true })));
+    renderPage(<ReceiptsView />);
+    const user = userEvent.setup();
+    await user.selectOptions(await openForm(user), '1');
+    await user.type(screen.getByRole('textbox', { name: '1-qator: miqdor' }), '1');
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }));
+    expect(await screen.findByText('Bu kirim avval saqlangan.')).toBeInTheDocument();
+    expect(screen.queryByText('Kirim saqlandi.')).not.toBeInTheDocument();
+  });
+
+  // Fills one line; `save(n)` presses Saqlash and waits for the n-th request to be answered
+  const startStockIn = async () => {
+    renderPage(<ReceiptsView />);
+    const user = userEvent.setup();
+    await user.selectOptions(await openForm(user), '1');
+    const quantity = screen.getByRole('textbox', { name: '1-qator: miqdor' });
+    await user.type(quantity, '1');
+    const save = async (count: number) => {
+      await user.click(screen.getByRole('button', { name: 'Saqlash' }));
+      await waitFor(() => expect(sent).toHaveLength(count));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Saqlash' })).toBeEnabled());
+    };
+    const edit = async (value: string) => {
+      await user.clear(quantity);
+      await user.type(quantity, value);
+    };
+    return { user, save, edit };
+  };
+  const unknownText = "Saqlash natijasi noma'lum — kirimlar ro'yxatini tekshiring";
+  const refused = () => json({ success: false, message: 'Xato.', errors: { 'lines.0.quantity': ['Miqdor noto\'g\'ri.'] } }, 422);
+
+  it.each([
+    ['a server error', () => json({ success: false, message: 'Server xatosi.' }, 500)],
+    [
+      'a lost connection',
+      (): Response => {
+        throw new TypeError('Failed to fetch');
+      },
+    ],
+  ])('keeps the key after %s, warns and reloads the list', async (_name, fail) => {
+    let attempts = 0;
+    const { calls } = mockFetch(routes(OWNER, () => (++attempts < 3 ? fail() : ok({ replayed: true }))));
+    const { user, save, edit } = await startStockIn();
+    const listReads = () => calls.filter((call) => call.method === 'GET' && call.url.includes('/stock/receipts')).length;
+    const before = listReads();
+    expect(screen.queryByText(unknownText)).not.toBeInTheDocument();
+    await save(1);
+    expect(screen.getByText(unknownText)).toBeInTheDocument();
+    await waitFor(() => expect(listReads()).toBeGreaterThan(before));
+    await edit('2');
+    await save(2);
+    expect(keys[1]).toBe(keys[0]);
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }));
+    expect(await screen.findByText('Bu kirim avval saqlangan.')).toBeInTheDocument();
+    expect(keys[2]).toBe(keys[0]);
+  });
+
+  it('takes a new key after a definite refusal, without the warning', async () => {
+    mockFetch(routes(OWNER, refused));
+    const { save, edit } = await startStockIn();
+    await save(1);
+    await edit('2');
+    await save(2);
+    expect(keys[1]).not.toBe(keys[0]);
+    expect(screen.queryByText(unknownText)).not.toBeInTheDocument();
+  });
+
+  it('keeps the key of an unanswered save through a later refusal', async () => {
+    let attempts = 0;
+    mockFetch(routes(OWNER, () => (++attempts === 1 ? json({ success: false, message: 'Server xatosi.' }, 502) : refused())));
+    const { save } = await startStockIn();
+    await save(1);
+    await save(2);
+    await save(3);
+    expect(new Set(keys).size).toBe(1);
+  });
+
+  it('keeps the confirmed key when the confirmation of a price jump is not answered', async () => {
+    mockFetch(
+      routes(OWNER, (body) =>
+        body.confirm ? json({ success: false, message: 'Server xatosi.' }, 500) : json({ success: false, message: 'Narx keskin farq qilyapti.', data: { reason: 'price_jump', lines: [] } }, 422),
+      ),
+    );
+    const { user, save } = await startStockIn();
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: "Ha, to'g'ri" }));
+    expect(await screen.findByText(unknownText)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Saqlash' })).toBeEnabled());
+    await save(3);
+    expect(new Set(keys).size).toBe(1);
   });
 
   it('is read only with stock.view', async () => {

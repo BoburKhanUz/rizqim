@@ -115,7 +115,7 @@ export const permissions = defineSection({
     perm_stock_view: "Ombor qoldig'ini ko'rish",
     perm_stock_view_hint: "Masalliq qoldig'i va harakatlarini kg va donada ko'radi; narx va summa ko'rinmaydi",
     perm_stock_manage: 'Omborga kirim qilish',
-    perm_stock_manage_hint: 'Kelgan masalliqni kiritadi va xato kirimni bekor qiladi',
+    perm_stock_manage_hint: "Kelgan masalliqni kiritadi va xato kirimni bekor qiladi. Xarid summasini o'zi yozadi: u butun do'kon uchun masalliq narxini o'rnatishi mumkin. Bozorlik chiqimlari ro'yxatini ko'radi",
   },
   ru: {
     perm_subtitle: 'Определите, что каждая должность может делать сама на кассе и в панели',
@@ -228,7 +228,7 @@ export const permissions = defineSection({
     perm_stock_view: 'Просмотр остатков склада',
     perm_stock_view_hint: 'Видит остатки и движения продуктов в кг и штуках; цены и суммы не видны',
     perm_stock_manage: 'Приход на склад',
-    perm_stock_manage_hint: 'Вводит пришедшие продукты и отменяет ошибочный приход',
+    perm_stock_manage_hint: 'Вводит пришедшие продукты и отменяет ошибочный приход. Сам вводит суммы закупа: они могут установить цену продукта для всего магазина. Видит список расходов на закуп',
   },
   en: {
     perm_subtitle: 'Set what each role may do alone at the till and in the panel',
@@ -341,6 +341,6 @@ export const permissions = defineSection({
     perm_stock_view: 'Seeing stock balances',
     perm_stock_view_hint: 'Sees ingredient balances and movements in kg and pieces; no prices or sums',
     perm_stock_manage: 'Stock-in',
-    perm_stock_manage_hint: 'Enters what was bought and voids a wrong stock-in',
+    perm_stock_manage_hint: "Enters what was bought and voids a wrong stock-in. Types the purchase sums, which can set the ingredient's price for the whole store. Sees the list of bazaar expenses",
   },
 });

@@ -40,12 +40,12 @@ export function ReceiptsView({ link = {} }: { link?: ReceiptsLink }) {
   return (
     <>
       {title}
-      <Receipts link={link} canManage={canManage} money={access.can('costs.view') || access.can('costs.manage')} canAddIngredient={access.can('costs.manage')} />
+      <Receipts link={link} canManage={canManage} canAddIngredient={access.can('costs.manage')} />
     </>
   );
 }
 
-function Receipts({ link, canManage, money, canAddIngredient }: { link: ReceiptsLink; canManage: boolean; money: boolean; canAddIngredient: boolean }) {
+function Receipts({ link, canManage, canAddIngredient }: { link: ReceiptsLink; canManage: boolean; canAddIngredient: boolean }) {
   const { t } = useI18n();
   const choice = useBranchChoice();
   const timezone = useAccess()?.timezone ?? DEFAULT_TIMEZONE;
@@ -67,7 +67,7 @@ function Receipts({ link, canManage, money, canAddIngredient }: { link: Receipts
   const wanted = canManage && !linkDone && link.expense && linkedBranch ? link.expense : null;
   const day = link.day ?? today;
   const linked = useStockPurchases(wanted ? { branch_id: linkedBranch!, from: addDays(day, -1), to: addDays(day, 1) } : null);
-  const found = wanted ? linked.data?.find((purchase) => purchase.uuid === wanted) : undefined;
+  const found = wanted ? linked.data?.purchases.find((purchase) => purchase.uuid === wanted) : undefined;
   if (found) open(linkedBranch!, found);
   else if (canManage && !linkDone && !link.expense && link.ingredient && choice.branchId) open(choice.branchId, null, link.ingredient);
 
@@ -106,17 +106,16 @@ function Receipts({ link, canManage, money, canAddIngredient }: { link: Receipts
           branchName={nameOf(form.branchId)}
           expense={form.expense}
           ingredientId={form.ingredientId}
-          money={money}
           canAddIngredient={canAddIngredient}
           onClose={() => setForm(null)}
-          onSaved={() => {
+          onSaved={(replayed) => {
             setForm(null);
-            setNotice(t('rcpt_saved'));
+            setNotice(t(replayed ? 'rcpt_replayed' : 'rcpt_saved'));
           }}
         />
       )}
-      {canManage && <PurchasesBlock branchId={branchId} from={addDays(today, -30)} to={today} money={money} onReceive={(purchase) => open(branchId, purchase)} />}
-      <ReceiptList branchId={branchId} money={money} canManage={canManage} onVoided={() => setNotice(t('rcpt_voidDone'))} />
+      {canManage && <PurchasesBlock branchId={branchId} from={addDays(today, -30)} to={today} onReceive={(purchase) => open(branchId, purchase)} />}
+      <ReceiptList branchId={branchId} canManage={canManage} onVoided={() => setNotice(t('rcpt_voidDone'))} />
     </div>
   );
 }

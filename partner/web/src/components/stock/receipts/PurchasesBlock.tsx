@@ -8,10 +8,12 @@ import { describeError } from '../../menu/serverError';
 import { DataTable, Td, Th } from '../../reports/ui';
 
 // "Bozorlik chiqimlari": the cash the shifts paid out for food in the last month, not yet received first (the server's order)
-export function PurchasesBlock({ branchId, from, to, money, onReceive }: { branchId: number; from: string; to: string; money: boolean; onReceive: (purchase: StockPurchase) => void }) {
+export function PurchasesBlock({ branchId, from, to, onReceive }: { branchId: number; from: string; to: string; onReceive: (purchase: StockPurchase) => void }) {
   const { t, language } = useI18n();
   const query = useStockPurchases({ branch_id: branchId, from, to });
-  const list = query.data ?? [];
+  const list = query.data?.purchases ?? [];
+  // The server says whether this person is sent so'm figures
+  const money = query.data?.sees_money === true;
   const sum = (value: string | undefined) => (value == null ? '—' : formatMoney(value, language));
 
   return (
