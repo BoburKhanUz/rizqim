@@ -18,6 +18,16 @@ return new class extends Migration
 
     private const TABLES = ['stock_movements', 'ingredient_stocks', 'stock_receipts'];
 
+    /**
+     * When {table}_store_match fires. stock_movements is append-only (its other trigger refuses every UPDATE), so
+     * its rows are checked when they are inserted only.
+     */
+    private const STORE_MATCH_EVENTS = [
+        'stock_movements' => 'BEFORE INSERT',
+        'ingredient_stocks' => 'BEFORE INSERT OR UPDATE OF store_id, branch_id, ingredient_id',
+        'stock_receipts' => 'BEFORE INSERT OR UPDATE OF store_id, branch_id, cash_movement_id',
+    ];
+
     private ?float $retryUntil = null;
 
     /**
@@ -38,9 +48,11 @@ return new class extends Migration
      *   be negative: a store that sells without entering its purchases is shown the minus, never stopped.
      *
      * All three hold what a store bought and paid: under the policy `tenant` (TenantRls::TABLES), every key
-     * ON DELETE NO ACTION (tests/Feature/Tenancy/TenantFkActionsTest.php). A BEFORE INSERT trigger on each refuses a
-     * row whose branch, ingredient or cash movement is another store's (SQLSTATE 23514): the policy looks at store_id
-     * only, and a foreign-key check passes for any store's parent.
+     * ON DELETE NO ACTION (tests/Feature/Tenancy/TenantFkActionsTest.php). A trigger on each refuses a row whose
+     * branch, ingredient or cash movement is another store's (SQLSTATE 23514): the policy looks at store_id only, and
+     * a foreign-key check passes for any store's parent. It fires BEFORE INSERT, and on stock_receipts and
+     * ingredient_stocks also BEFORE UPDATE OF the columns it checks (a row could otherwise be pointed at another
+     * store's parent after it was made); stock_movements takes no UPDATE at all.
      *
      * New, empty tables; their keys take a brief lock on stores, branches, ingredients, users and cash_movements,
      * waited for at most half of deadlock_timeout and tried again. Nothing on the sale path reads or writes them.
@@ -175,8 +187,13 @@ return new class extends Migration
 
         foreach (self::TABLES as $table) {
             $this->locked(function () use ($table) {
+                $events = self::STORE_MATCH_EVENTS[$table];
+                // A trigger left by a run of this migration as it was first written (BEFORE INSERT only) is replaced
+                if ($this->hasTrigger($table, "{$table}_store_match") && !str_contains($this->triggerDefinition($table, "{$table}_store_match"), " {$events} ON ")) {
+                    DB::statement("DROP TRIGGER {$table}_store_match ON {$table}");
+                }
                 if (!$this->hasTrigger($table, "{$table}_store_match")) {
-                    DB::statement("CREATE TRIGGER {$table}_store_match BEFORE INSERT ON {$table} FOR EACH ROW EXECUTE FUNCTION stock_row_store_match()");
+                    DB::statement("CREATE TRIGGER {$table}_store_match {$events} ON {$table} FOR EACH ROW EXECUTE FUNCTION stock_row_store_match()");
                 }
                 if ($table === 'stock_movements' && !$this->hasTrigger($table, 'stock_movements_append_only')) {
                     DB::statement('CREATE TRIGGER stock_movements_append_only BEFORE UPDATE OR DELETE ON stock_movements FOR EACH ROW EXECUTE FUNCTION stock_movements_append_only()');
@@ -202,6 +219,11 @@ return new class extends Migration
     private function hasTrigger(string $table, string $name): bool
     {
         return (bool) DB::scalar("SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = '{$table}'::regclass AND tgname = ? AND NOT tgisinternal)", [$name]);
+    }
+
+    private function triggerDefinition(string $table, string $name): string
+    {
+        return (string) DB::scalar("SELECT pg_get_triggerdef(oid) FROM pg_trigger WHERE tgrelid = '{$table}'::regclass AND tgname = ? AND NOT tgisinternal", [$name]);
     }
 
     /**

@@ -52,6 +52,9 @@ final class StockReceipts
     /** How long a stock-in waits for the store's ledger lock, in milliseconds */
     public const LOCK_WAIT_MS = 3000;
 
+    /** How many of an ingredient's newest journal rows a void looks through for the price to put back */
+    public const RESTORE_LOOKBACK = 200;
+
     /** stock_movements.seq of a void's reversal row = this + the seq of the line it reverses */
     public const VOID_SEQ = 100;
 
@@ -67,7 +70,9 @@ final class StockReceipts
      *
      * $data: {note?, cash_movement_uuid?, confirm?, lines: [{ingredient_id, quantity, unit, amount?}]}. `quantity` and
      * `amount` are the strings the client sent. `$seesMoney`: whether the actor may be shown so'm figures (StockView::
-     * seesMoney): it decides what a `price_jump` refusal compares with and says, never what is stored.
+     * seesMoney): it decides what a `price_jump` refusal compares with and says, and whether a line's unit price may
+     * replace the ingredient's journal price whatever it is (holdsPrice()). The ledger rows and the answer are the same
+     * for everybody.
      *
      * 422 (ValidationException): `lines`, `lines.N.ingredient_id | quantity | unit | amount`, `cash_movement_uuid`.
      * 422 `price_jump` (PosActionException) until `confirm` is true. 409 `idempotency_key_reused`, 409 `stock_busy`.
@@ -92,7 +97,7 @@ final class StockReceipts
         $note = self::text($data['note'] ?? null);
 
         try {
-            return $this->ledger->locked($storeId, function () use ($storeId, $branch, $lines, $expense, $note, $idempotencyKey, $actor) {
+            return $this->ledger->locked($storeId, function () use ($storeId, $branch, $lines, $expense, $note, $idempotencyKey, $actor, $seesMoney) {
                 // The same key sent twice at once: the second request waited for the lock and finds the first one's receipt
                 if (($replay = $this->replay($storeId, (int) $branch->id, $idempotencyKey)) !== null) {
                     return ['receipt' => $replay, 'replayed' => true];
@@ -133,11 +138,23 @@ final class StockReceipts
                 $this->ledger->post($storeId, $postings, $now);
 
                 // Owner decision 3: what was paid per base unit becomes the ingredient's price (the menu table, what-if
-                // and the other branches read the last purchase price). An unchanged price writes nothing
-                foreach ($lines as $index => $line) {
-                    if ($line['unit_price'] !== null) {
-                        $this->prices->set($line['ingredient'], $line['unit_price'], self::priceNote($receipt), $actor, "lines.{$index}.amount", IngredientPrice::SOURCE_RECEIPT, $now);
+                // and the other branches read the last purchase price). An unchanged price writes nothing.
+                // The ingredient rows are locked in id order, as IngredientPrices::setMany: two writers never wait for
+                // each other in a circle
+                $held = [];
+                $order = array_keys($lines);
+                usort($order, fn (int $a, int $b) => [(int) $lines[$a]['ingredient']->id, $a] <=> [(int) $lines[$b]['ingredient']->id, $b]);
+                foreach ($order as $index) {
+                    $line = $lines[$index];
+                    if ($line['unit_price'] === null) {
+                        continue;
                     }
+                    if (!$seesMoney && $this->holdsPrice($line['ingredient'], $line['unit_price'])) {
+                        $held[$index] = true;
+
+                        continue;
+                    }
+                    $this->prices->set($line['ingredient'], $line['unit_price'], self::priceNote($receipt), $actor, "lines.{$index}.amount", IngredientPrice::SOURCE_RECEIPT, $now);
                 }
 
                 $this->audit->record(
@@ -149,13 +166,14 @@ final class StockReceipts
                         'receipt' => (string) $receipt->uuid,
                         'cash_movement' => $expense?->uuid,
                         'note' => $note,
-                        'lines' => array_map(fn (array $line) => [
+                        'lines' => array_map(fn (array $line, int $index) => [
                             'ingredient' => (string) $line['ingredient']->name,
                             'quantity' => $line['quantity'],
                             'unit' => $line['ingredient']->base_unit instanceof MenuUnit ? $line['ingredient']->base_unit->value : null,
                             'amount' => $line['amount'],
-                        ], $lines),
-                    ],
+                        ] + (isset($held[$index]) ? ['price_held' => true] : []), $lines, array_keys($lines)),
+                        // `price_held`, for the owner: a line's unit price was NOT taken as the ingredient's price (holdsPrice())
+                    ] + ($held === [] ? [] : ['price_held' => true]),
                     ['actor' => $actor, 'store_id' => $storeId, 'branch_id' => (int) $branch->id],
                 );
 
@@ -171,9 +189,10 @@ final class StockReceipts
     }
 
     /**
-     * Voids a receipt: posts the reversal of each of its lines (`in`, negative), marks the header, and where a line's
-     * price is still the ingredient's price puts the price before it back. A receipt already voided is answered as it
-     * is (`already` true): nothing is written twice. The balance may go below zero: shown, never refused.
+     * Voids a receipt: posts the reversal of each of its lines (`in`, negative), marks the header, and where the
+     * ingredient's price is this receipt's (or another voided receipt's) puts the newest legitimate price back
+     * (restorePrices()). A receipt already voided is answered as it is (`already` true): nothing is written twice. The
+     * balance may go below zero: shown, never refused.
      *
      * @return array{receipt: StockReceipt, already: bool}
      */
@@ -194,7 +213,7 @@ final class StockReceipts
             $now = now();
             // The journal first (money review B1): where the void leaves nothing to take the line's money out of and
             // the branch had no average before this receipt, the average goes back to the price put back here
-            $restored = $this->restorePrices($receipt, $lines->all(), $actor, $now);
+            $restored = $this->restorePrices($receipt, $lines->sortBy(fn (StockMovement $row) => (int) $row->ingredient_id)->values()->all(), $actor, $now);
             $postings = [];
             foreach ($lines as $line) {
                 $journal = $line->amount === null ? null : IngredientPrice::where('store_id', $storeId)->where('ingredient_id', $line->ingredient_id)
@@ -364,9 +383,11 @@ final class StockReceipts
      * compared with is refused (422 `price_jump`) until the form sends `confirm`.
      *
      * Compared with what: for somebody who may see costs, the ingredient's price now (the journal). For anybody else
-     * (a cook with stock.manage), ONLY the last price they entered themselves in this branch: comparing their typing
-     * with the owner's price would let them find that price by trying sums. The refusal names the lines; the figures
-     * are added only for a caller who may see costs.
+     * (a cook with stock.manage), ONLY the last sum they typed themselves in this branch: comparing their typing
+     * with the owner's price would let them find that price by trying sums. "Typed themselves" is a line with an
+     * amount: the unit cost of an unpriced line is adopted from the journal, so comparing with it would be the same
+     * leak (security review B1). A voided receipt was a mistake and is not compared with either. The refusal names
+     * the lines; the figures are added only for a caller who may see costs.
      *
      * @param  list<array{ingredient: Ingredient, quantity: string, amount: string|null, unit_price: string|null}>  $lines
      */
@@ -391,7 +412,10 @@ final class StockReceipts
                 ->where('kind', StockMovementKind::IN->value)
                 ->where('created_by', $actor->id)
                 ->where('quantity', '>', 0)
+                ->whereNotNull('amount')
                 ->whereNotNull('unit_cost')
+                ->where('source_type', StockMovement::SOURCE_RECEIPT)
+                ->whereIn('source_id', StockReceipt::query()->select('id')->where('store_id', $branch->store_id)->where('branch_id', $branch->id)->whereNull('voided_at'))
                 ->orderByDesc('id')
                 ->limit(500)
                 ->get(['ingredient_id', 'unit_cost']);
@@ -406,8 +430,7 @@ final class StockReceipts
             if ($current === null || !BigDecimal::of($current)->isPositive()) {
                 continue;
             }
-            $price = BigDecimal::of($line['unit_price']);
-            if ($price->isGreaterThan(BigDecimal::of($current)->multipliedBy(self::JUMP)) || $price->multipliedBy(self::JUMP)->isLessThan($current)) {
+            if (self::jumps($line['unit_price'], $current)) {
                 $jump = ['index' => $index, 'ingredient_id' => (int) $line['ingredient']->id, 'name' => (string) $line['ingredient']->name];
                 if ($seesMoney) {
                     $jump += ['current_price' => StockView::cost($current), 'new_price' => StockView::cost($line['unit_price'])];
@@ -421,12 +444,40 @@ final class StockReceipts
         }
     }
 
+    /** Whether $price is more than JUMP times, or less than 1/JUMP of, $known. */
+    private static function jumps(string $price, string $known): bool
+    {
+        $price = BigDecimal::of($price);
+
+        return $price->isGreaterThan(BigDecimal::of($known)->multipliedBy(self::JUMP)) || $price->multipliedBy(self::JUMP)->isLessThan($known);
+    }
+
     /**
-     * After a void: an ingredient whose price is still the one this receipt wrote gets the price before it back (a
-     * new journal row; the journal itself is append-only). A price changed since is left alone, and so is an
-     * ingredient that had no price before.
+     * Security review S1, for a receipt of somebody who may not see costs (a cook with stock.manage): whether the
+     * line's unit price is kept OUT of the price journal. The journal prices the whole store (the menu table, the
+     * what-if, every other branch), so a sum typed by somebody who is shown no price replaces it only when it is
+     * within JUMP times of the price in force, either way. An ingredient that has no price yet takes theirs (owner
+     * decision 3). The ledger rows and the branch's average are posted either way, and so is the same answer: the
+     * caller cannot tell a held price from a taken one. The owner reads `price_held` in the audit row.
+     */
+    private function holdsPrice(Ingredient $ingredient, string $unitPrice): bool
+    {
+        // The row lock IngredientPrices::set() takes: the price compared with is the one in force when this line is decided
+        Ingredient::where('store_id', $ingredient->store_id)->whereKey($ingredient->id)->lockForUpdate()->first();
+        $journal = $this->journalPrice($ingredient);
+
+        return $journal !== null && self::jumps($unitPrice, $journal);
+    }
+
+    /**
+     * After a void: the journal is append-only, so a price is "taken back" by a new row. For each ingredient the
+     * receipt priced: when the price in force is the owner's own (a manual row) or a live receipt's, it is left alone.
+     * Otherwise it is this receipt's price, or what an earlier void left behind, and the newest LEGITIMATE price is
+     * put back: the newest journal row that is manual or was written by a receipt that is not voided (security review
+     * S1: "the row before mine" could be another voided receipt's, which then stayed the price for good). An
+     * ingredient with no such row keeps its price.
      *
-     * @param  array<int, StockMovement>  $lines
+     * @param  array<int, StockMovement>  $lines  in ingredient id order (the order the ingredient rows are locked in)
      * @return list<string> names of the ingredients whose price was put back
      */
     private function restorePrices(StockReceipt $receipt, array $lines, User $actor, CarbonInterface $now): array
@@ -442,15 +493,16 @@ final class StockReceipts
             if (!$ingredient instanceof Ingredient) {
                 continue;
             }
-            $current = $this->prices->current($ingredient);
-            if (!$current instanceof IngredientPrice || $current->source !== IngredientPrice::SOURCE_RECEIPT || $current->note !== self::priceNote($receipt)) {
+            $journal = IngredientPrice::where('store_id', $receipt->store_id)->where('ingredient_id', $ingredient->id)
+                ->orderByDesc('effective_from')->orderByDesc('id')->limit(self::RESTORE_LOOKBACK)->get();
+            $live = $this->liveReceiptIds($receipt, $journal->all());
+            $legitimate = fn (IngredientPrice $row): bool => $row->source === IngredientPrice::SOURCE_MANUAL || isset($live[self::receiptOf($row)]);
+
+            $current = $journal->first();
+            if (!$current instanceof IngredientPrice || $legitimate($current)) {
                 continue;
             }
-            $before = IngredientPrice::where('store_id', $receipt->store_id)->where('ingredient_id', $ingredient->id)
-                ->where('id', '!=', $current->id)
-                ->where('effective_from', '<=', $current->effective_from)
-                ->where(fn ($query) => $query->whereNull('note')->orWhere('note', '!=', self::priceNote($receipt)))
-                ->orderByDesc('effective_from')->orderByDesc('id')->first();
+            $before = $journal->first($legitimate);
             if (!$before instanceof IngredientPrice) {
                 continue;
             }
@@ -464,6 +516,36 @@ final class StockReceipts
         }
 
         return $restored;
+    }
+
+    /**
+     * The receipts, among those that wrote $rows, that are not voided; the one being voided now is not live.
+     *
+     * @param  array<int, IngredientPrice>  $rows
+     * @return array<int, true> by receipt id
+     */
+    private function liveReceiptIds(StockReceipt $voiding, array $rows): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map(fn (IngredientPrice $row) => self::receiptOf($row), $rows))));
+        if ($ids === []) {
+            return [];
+        }
+
+        $live = [];
+        foreach (StockReceipt::where('store_id', $voiding->store_id)->whereIn('id', $ids)->where('id', '!=', $voiding->id)->whereNull('voided_at')->pluck('id') as $id) {
+            $live[(int) $id] = true;
+        }
+
+        return $live;
+    }
+
+    /**
+     * The receipt whose line wrote this journal row (priceNote()); 0: none (a manual row, or the row a void wrote).
+     * `source` is set by the server only, so a note typed by a person on a manual price is never read as a receipt.
+     */
+    private static function receiptOf(IngredientPrice $row): int
+    {
+        return $row->source === IngredientPrice::SOURCE_RECEIPT && preg_match('/^Kirim №(\d{1,18})\z/u', (string) $row->note, $match) === 1 ? (int) $match[1] : 0;
     }
 
     private function journalPrice(Ingredient $ingredient): ?string

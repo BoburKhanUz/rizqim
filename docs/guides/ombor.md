@@ -123,8 +123,23 @@ Ruxsatni ega **Huquqlar** bo'limida beradi:
 - **Ombor qoldig'ini ko'rish** — qoldiq va harakatlarni ko'rish;
 - **Omborga kirim qilish** — kirim yozish va bekor qilish (ko'rish ham beriladi).
 
-Oshpaz kirim qilsa, to'lagan summasini yozadi, lekin keyin hech qanday summani ko'rmaydi. Unutmang: u yozgan summa
-masalliq narxini o'zgartiradi, va u o'z filialidagi kirimlarni bekor qila oladi. Ruxsatni ishonchli odamga bering.
+Oshpaz kirim qilsa, to'lagan summasini yozadi, lekin keyin hech qanday summani ko'rmaydi. U o'z filialidagi
+kirimlarni bekor qila oladi. Ruxsatni ishonchli odamga bering.
+
+**Narxni ko'rmaydigan xodim yozgan summa masalliq narxini qachon o'zgartiradi:**
+
+- Masalliqning narxi hali yozilmagan bo'lsa — uning kirimi narxni qo'yadi.
+- Narx bor bo'lsa — faqat yangi narx hozirgisidan **3 baravardan ko'p farq qilmasa** (3 baravar qimmat yoki 3 baravar
+  arzondan oshmasa).
+- Farq bundan katta bo'lsa (masalan, 90 000 so'mlik go'sht 1 kg uchun 1 so'mdan kiritilsa), **masalliq narxi
+  o'zgarmaydi**. Miqdor omborga baribir qo'shiladi va shu filialning o'rtacha xarid narxi yozilgan summadan
+  hisoblanadi.
+- Xodimga bu haqda hech narsa ko'rsatilmaydi: kirim odatdagidek saqlanadi.
+- Ega buni **Harakatlar jurnali** da ko'radi: "Omborga kirim qilindi" yozuvida `price_held: Ha` turadi (narx ushlab
+  qolindi degani). Narx to'g'ri bo'lsa, uni **Tannarx → Masalliqlar** da o'zingiz yozing; xato bo'lsa, kirimni bekor
+  qilib, to'g'risini kiriting.
+
+Ega va tannarx ruxsati bor menejer uchun bu cheklov yo'q: ular yozgan summa (tasdiqlagandan keyin) doim narxga o'tadi.
 
 Xodim panelga o'z telefon raqami va SMS kod bilan kiradi. Kassa ilovasida va Telegram ichida ombor sahifasi yo'q.
 
@@ -135,7 +150,9 @@ to'g'risini qaytadan kiriting.
 
 - Butun kirim bekor bo'ladi, bitta qatori emas.
 - Miqdor ombordan qaytarib olinadi (qoldiq minusga tushishi mumkin). Kirim o'chmaydi, tarixda qoladi.
-- Shu kirim yozgan narx hali o'zgarmagan bo'lsa, oldingi narx qaytadi.
+- Masalliq narxi shu kirimdan qolgan bo'lsa, undan oldingi **to'g'ri** narx qaytadi: qo'lda yozilgan yoki bekor
+  qilinmagan kirimdan qolgan eng oxirgi narx. Bir nechta xato kirimni qaysi tartibda bekor qilsangiz ham, bekor
+  qilingan kirimning narxi qolib ketmaydi. Narxni keyin qo'lda o'zgartirgan bo'lsangiz, unga tegilmaydi.
 - Bekor qilingach omborda shu masalliqdan hech narsa qolmasa, o'rtacha narx xato kirimdan **oldingi** o'rtacha narxga
   qaytadi (u bo'lmasa — masalliqning yozilgan narxiga). Xato summa keyingi sotuvlar tannarxiga o'tmaydi.
 - Bekor qilishdan oldin sotilgan taomlarning tannarxi o'zgarmaydi.

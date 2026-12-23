@@ -28,8 +28,10 @@ with 2.
 - **Idempotency:** `UNIQUE (source_type, source_id, kind, ingredient_id, seq)`. A second posting of one event raises
   23505 and the whole transaction rolls back.
 - Sources have **no foreign keys** to order tables, so a ledger row never blocks or slows a write there.
-- **Triggers:** `UPDATE` and `DELETE` on `stock_movements` are refused (SQLSTATE 23001). A `BEFORE INSERT` trigger on
-  each of the three tables refuses a row whose branch, ingredient or cash movement is another store's (23514).
+- **Triggers:** `UPDATE` and `DELETE` on `stock_movements` are refused (SQLSTATE 23001). A trigger on each of the
+  three tables refuses a row whose branch, ingredient or cash movement is another store's (23514): `BEFORE INSERT`,
+  and on `stock_receipts` and `ingredient_stocks` also `BEFORE UPDATE OF` `store_id`, `branch_id` and
+  `ingredient_id` / `cash_movement_id`, so a row cannot be pointed at another store's parent after it was made.
 - **Tenancy:** the three tables are under the tenant RLS policy (`TenantRls::TABLES`); every foreign key is
   `NO ACTION`.
 - **Recipes bound to their store** (migration `2026_12_30_100150_bind_recipes_to_their_store`, the A1 review's S4):
@@ -169,21 +171,36 @@ piece, optional `amount`), optional `note`, `cash_movement_uuid`, `confirm`.
   refused.
 - Only active raw ingredients with a base unit. At most 50 lines, 100 000 base units per line. A line's amount and
   the receipt's total are at most 999 999 999 999.99 (422 on `lines.N.amount` / `lines`).
-- A priced line also writes `ingredient_prices` with `source = receipt` (an unchanged price writes nothing).
+- A priced line also writes `ingredient_prices` with `source = receipt` (an unchanged price writes nothing), with
+  one exception for a caller who may not see costs (a cook granted `stock.manage`, a manager without `costs.view` /
+  `costs.manage`):
+  - **Held price.** Their line always posts the ledger row and the branch's average. It becomes the ingredient's
+    journal price only when the ingredient has **no** journal price yet, or when the unit price is within 3× of the
+    current one (not above 3×, not below ⅓). Otherwise the journal is not written. `confirm` does not change this.
+  - The answer is the same whether the price was taken or held, so the rule cannot be used to find the owner's price.
+  - The owner sees it in the audit log: the `stock.received` row carries `price_held: true`, also on each held line.
+    To accept the price, the owner sets it by hand (Tannarx → Masalliqlar) or enters the receipt themselves.
+  - A current journal price of 0 holds every price typed by such a caller.
+  - Ingredient rows are locked in id order, as the bulk price save does.
 - **Idempotency:** `Idempotency-Key` header or `idempotency_key` in the body; without one 428. The same key answers the
   first receipt (200, `replayed`) and writes nothing; a key of another branch's receipt: 409
   `idempotency_key_reused`.
 - **`price_jump`** (422 until `confirm: true`): a unit price more than 3× or less than ⅓ of the known one. For a caller
-  who may see costs, "known" is the ingredient's current journal price. For anyone else it is only the last price that
-  person entered in this branch, so the owner's price cannot be probed. A form check, never a sale check.
+  who may see costs, "known" is the ingredient's current journal price. For anyone else it is only the last **sum
+  that person typed** in this branch: a line with an amount, of a receipt that is not voided. An unpriced line is
+  never compared with (its unit cost comes from the journal), so the owner's price cannot be probed. A form check,
+  never a sale check.
 - **Bozorlik link:** `GET /owner/stock/purchases` lists the shifts' `purchase` cash movements (`bazaar`, `meat`,
   `bread`, `other`; not `supplies`) with what was already received. Several receipts may share one expense; their sum
   may be below or above it. The cash movement is never changed. `meat` and `bread` preselect the ingredient last
   received under such an expense.
 - **Void** (`POST /owner/stock/receipts/{uuid}/void` with a `reason`): posts the reversal of every line and marks the
-  header; the balance may go below zero. Where an ingredient's current price is still the one this receipt wrote, the
-  price before it is put back (a new journal row, `source = receipt`); a price changed since, or an ingredient with no
-  earlier price, is left alone. Where nothing is left on the shelf, the average is restored (§3). Repeating a void writes nothing (`already`). Sales already costed are unchanged.
+  header; the balance may go below zero. For each ingredient the receipt priced: a current price typed by hand, or
+  written by a receipt that is not voided, is left alone. Otherwise (it is this receipt's price, or what an earlier
+  void left) the newest journal row that is manual or belongs to a live receipt is put back as a new row
+  (`source = receipt`, note `Kirim №N bekor qilindi`). So voiding several receipts in any order never leaves a voided
+  receipt's price in force while an older legitimate one exists. An ingredient with no such row keeps its price. The
+  void looks through the ingredient's newest 200 journal rows. Where nothing is left on the shelf, the average is restored (§3). Repeating a void writes nothing (`already`). Sales already costed are unchanged.
 - Audit: `stock.received`, `stock.receipt_voided` (and `ingredient.price_changed`).
 
 ## 7. Permissions
@@ -234,8 +251,16 @@ ledger is never changed.
   journal as it changes) until a priced receipt. The balance's value and the sales' cost may therefore differ.
 - A price typed by hand does not change a branch's `ingredient_stocks.avg_cost`: it prices the sales until the next
   receipt, which weighs with the stored average again.
-- A cook granted `stock.manage` knows what they typed, can void any receipt of their branch, and changes the store's
-  price journal through a priced line. It is audited; the owner chooses who gets the grant.
+- A cook granted `stock.manage` knows what they typed and can void any receipt of their branch. Their priced line
+  moves the branch's average whatever the sum, and the store's price journal within 3× of the current price (or
+  when the ingredient has no price); repeated receipts can therefore walk the price step by step. All of it is
+  audited; the owner chooses who gets the grant.
+- An ingredient whose only prices came from receipts that are all voided keeps the last of them: the journal has no
+  "no price" row.
+- The store-match triggers check a stock row when it is written. They do not follow the **parents**: nothing in the
+  application moves a branch, an ingredient or a cash movement to another store (`branches.store_id`,
+  `ingredients.store_id`, `cash_movements.store_id`, `products.store_id`), and a statement that did so would leave
+  the stock rows behind without a refusal.
 - The ledger is not partitioned. Its queries and the sweep have **not been measured** on the M4 large data set.
 - **Later:** A3 (low-stock alerts, count correction, waste), B-stages ([INVENTORY_ANALYSIS.md](INVENTORY_ANALYSIS.md)
   §7).
