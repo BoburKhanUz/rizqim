@@ -12,10 +12,21 @@
 | the controllers put one into an answer only for the owner or a manager who holds costs.view or costs.manage
 | (App\Domain\Pos\Stock\StockView::seesMoney). Store and branch scoping in the controllers (another store's receipt:
 | 404; another branch for a branch-bound caller: 403).
+|
+| Wave A3 (nazorat): thresholds, write-offs, the waste report and the no-recipe list ride the same two permissions
+| (thresholds and writing off: stock.manage). The count pages are their own: stock.count or stock.adjust lets one in
+| (stock.count may be granted to any role, and alone it is a BLIND count: the controller gives such a caller no
+| expected quantity, no difference, no balance and no so'm). The APPROVER's routes (send a count back, review, post,
+| variance, void a write-off) are behind role:owner,manager on top of permission:stock.adjust: a stray override row
+| must never let a floor role approve. Cancelling a count is in the counters' group (one's own draft); cancelling as
+| an approver is checked in the controller by the same role and permission.
 */
 
+use App\Http\Controllers\Api\V1\Management\Stock\StockControlController;
 use App\Http\Controllers\Api\V1\Management\Stock\StockController;
+use App\Http\Controllers\Api\V1\Management\Stock\StockCountController;
 use App\Http\Controllers\Api\V1\Management\Stock\StockReceiptController;
+use App\Http\Controllers\Api\V1\Management\Stock\StockWriteoffController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api', 'not-staff-session'])->prefix('owner/stock')->group(function () {
@@ -24,11 +35,35 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api', 'not
         Route::get('/movements', [StockController::class, 'movements']);
         Route::get('/receipts', [StockReceiptController::class, 'index']);
         Route::get('/receipts/{uuid}', [StockReceiptController::class, 'show'])->whereUuid('uuid');
+        Route::get('/writeoffs', [StockWriteoffController::class, 'index']);
+        Route::get('/waste', [StockControlController::class, 'waste']);
     });
 
     Route::middleware('permission:stock.manage')->group(function () {
         Route::post('/receipts', [StockReceiptController::class, 'store']);
         Route::post('/receipts/{uuid}/void', [StockReceiptController::class, 'void'])->whereUuid('uuid');
         Route::get('/purchases', [StockReceiptController::class, 'purchases']);
+        Route::put('/thresholds', [StockControlController::class, 'thresholds']);
+        Route::post('/writeoffs', [StockWriteoffController::class, 'store']);
+    });
+
+    // Also for those who read the profit report (the controller lets the cost permissions count for the owner and a manager only)
+    Route::get('/no-recipe', [StockControlController::class, 'noRecipe'])->middleware('permission:stock.view,stock.manage,costs.view,costs.manage');
+
+    Route::middleware('permission:stock.count,stock.adjust')->group(function () {
+        Route::get('/counts', [StockCountController::class, 'index']);
+        Route::post('/counts', [StockCountController::class, 'store']);
+        Route::get('/counts/{uuid}', [StockCountController::class, 'show'])->whereUuid('uuid');
+        Route::put('/counts/{uuid}/lines', [StockCountController::class, 'lines'])->whereUuid('uuid');
+        Route::post('/counts/{uuid}/submit', [StockCountController::class, 'submit'])->whereUuid('uuid');
+        Route::post('/counts/{uuid}/cancel', [StockCountController::class, 'cancel'])->whereUuid('uuid');
+    });
+
+    Route::middleware(['role:owner,manager', 'permission:stock.adjust'])->group(function () {
+        Route::post('/counts/{uuid}/reopen', [StockCountController::class, 'reopen'])->whereUuid('uuid');
+        Route::get('/counts/{uuid}/review', [StockCountController::class, 'review'])->whereUuid('uuid');
+        Route::post('/counts/{uuid}/post', [StockCountController::class, 'post'])->whereUuid('uuid');
+        Route::get('/counts/{uuid}/variance', [StockCountController::class, 'variance'])->whereUuid('uuid');
+        Route::post('/writeoffs/{uuid}/void', [StockWriteoffController::class, 'void'])->whereUuid('uuid');
     });
 });

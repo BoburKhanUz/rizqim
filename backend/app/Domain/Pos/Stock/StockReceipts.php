@@ -4,6 +4,7 @@ namespace App\Domain\Pos\Stock;
 
 use App\Domain\Pos\Billing\PosActionException;
 use App\Domain\Pos\Costing\IngredientPrices;
+use App\Domain\Pos\Stock\Control\StockQuantity;
 use App\Enums\MenuUnit;
 use App\Enums\RecipeUnit;
 use App\Enums\StockMovementKind;
@@ -16,8 +17,6 @@ use App\Models\StockReceipt;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use Brick\Math\BigDecimal;
-use Brick\Math\BigRational;
-use Brick\Math\Exception\MathException;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -297,7 +296,7 @@ final class StockReceipts
                 throw ValidationException::withMessages(["lines.{$i}.unit" => "{$ingredient->name}: birlik mos emas ({$allowed})."]);
             }
 
-            $quantity = self::baseQuantity($row['quantity'] ?? null, $unit, "lines.{$i}.quantity");
+            $quantity = StockQuantity::toBase($row['quantity'] ?? null, $unit, "lines.{$i}.quantity", false, self::MAX_QUANTITY);
             $amount = self::amount($row['amount'] ?? null, "lines.{$i}.amount");
             $unitPrice = null;
             if ($amount !== null) {
@@ -315,30 +314,6 @@ final class StockReceipts
         }
 
         return $lines;
-    }
-
-    /**
-     * "500" g → "0.500000" kg. Above zero, exact to six decimals of the base unit, at most MAX_QUANTITY base units.
-     */
-    private static function baseQuantity(mixed $value, RecipeUnit $unit, string $field): string
-    {
-        $text = is_int($value) ? (string) $value : (is_string($value) ? trim($value) : '');
-        if (preg_match('/^\d{1,9}(\.\d{1,6})?\z/', $text) !== 1) {
-            throw ValidationException::withMessages([$field => "Miqdor 0 dan katta son bo'lsin."]);
-        }
-        try {
-            $quantity = BigRational::of($text)->multipliedBy($unit->toBase())->toScale(AverageCost::QUANTITY_SCALE, RoundingMode::Unnecessary);
-        } catch (MathException) {
-            throw ValidationException::withMessages([$field => 'Miqdor juda mayda: ' . $unit->label() . ' uchun kasr xonalarini kamaytiring.']);
-        }
-        if (!$quantity->isPositive()) {
-            throw ValidationException::withMessages([$field => "Miqdor 0 dan katta son bo'lsin."]);
-        }
-        if ($quantity->isGreaterThan(self::MAX_QUANTITY)) {
-            throw ValidationException::withMessages([$field => 'Miqdor juda katta: bitta qatorda ko\'pi bilan ' . self::MAX_QUANTITY . ' birlik. Birlikni tekshiring.']);
-        }
-
-        return (string) $quantity;
     }
 
     /**

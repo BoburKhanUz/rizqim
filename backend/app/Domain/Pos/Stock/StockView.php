@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Stock;
 
+use App\Domain\Pos\Stock\Control\LowStock;
 use App\Enums\IngredientKind;
 use App\Enums\MenuUnit;
 use App\Enums\Permission;
@@ -13,7 +14,9 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\StockMovement;
+use App\Models\StockCount;
 use App\Models\StockReceipt;
+use App\Models\StockWriteoff;
 use App\Models\User;
 use App\Services\Auth\PermissionService;
 use App\Support\DayBounds;
@@ -41,7 +44,10 @@ final class StockView
     /** The longest period of one movements or receipts query, in days (as the reports) */
     public const MAX_DAYS = 93;
 
-    public function __construct(private readonly PermissionService $permissions) {}
+    public function __construct(
+        private readonly PermissionService $permissions,
+        private readonly LowStock $low,
+    ) {}
 
     /**
      * Whether the caller may be shown so'm figures: A1's rule, unchanged (owner decision 2, 23.12.2026).
@@ -57,8 +63,12 @@ final class StockView
      * Qoldiq: every raw ingredient that can be received (active, base unit chosen), and any other one the branch's
      * ledger already holds, by name. An ingredient that never moved has quantity 0 and `moved` false.
      *
-     * @param  array{only?: ?string, search?: ?string}  $filter  only: negative | moved
-     * @return array{balances: list<array<string, mixed>>, summary: array<string, mixed>}
+     * A3: each row also says where its "kam qoldi" line is (`min_quantity`, null: none), whether the branch is at or
+     * below it (`low`; an archived ingredient is never low) and for how many days what is held lasts at the last
+     * week's use (`days_left`, a hint). Quantities only: shown to everybody who reads balances.
+     *
+     * @param  array{only?: ?string, search?: ?string, low?: ?bool}  $filter  only: negative | moved; low: the low ones only
+     * @return array{balances: list<array<string, mixed>>, summary: array<string, mixed>, low_count: int}  low_count: how many of the listed ingredients are low, whatever the `low` filter
      */
     public function balances(int $storeId, int $branchId, bool $money, array $filter = []): array
     {
@@ -93,13 +103,24 @@ final class StockView
                 'last_move.posted_at as last_movement_at',
             ]);
 
+        $lines = $this->low->of($storeId, $branchId);
+        $onlyLow = ($filter['low'] ?? null) === true;
+
         $balances = [];
         $negative = 0;
+        $low = 0;
         $total = BigDecimal::zero();
         $unpriced = 0;
         foreach ($rows as $row) {
             $quantity = self::quantity($row->quantity ?? '0');
             $isNegative = BigDecimal::of($quantity)->isNegative();
+            $line = $lines[(int) $row->id] ?? ['min_quantity' => null, 'low' => false, 'days_left' => null];
+            $isLow = $line['low'] && $row->archived_at === null;
+            // How many are low, whatever the `low` filter: the page's "Faqat kam qolganlar (N)"
+            $low += $isLow ? 1 : 0;
+            if ($onlyLow && !$isLow) {
+                continue;
+            }
             $negative += $isNegative ? 1 : 0;
 
             $balance = [
@@ -112,6 +133,9 @@ final class StockView
                 'moved' => $row->stock_ingredient_id !== null,
                 'last_in_at' => self::time($row->last_in_at),
                 'last_movement_at' => self::time($row->last_movement_at),
+                'min_quantity' => $line['min_quantity'] === null ? null : self::quantity($line['min_quantity']),
+                'low' => $isLow,
+                'days_left' => $line['days_left'],
             ];
             if ($money) {
                 $average = $row->avg_cost === null ? null : self::cost($row->avg_cost);
@@ -135,7 +159,7 @@ final class StockView
             $summary['unpriced'] = $unpriced;
         }
 
-        return ['balances' => $balances, 'summary' => $summary];
+        return ['balances' => $balances, 'summary' => $summary, 'low_count' => $low];
     }
 
     /**
@@ -304,7 +328,8 @@ final class StockView
 
     /**
      * What each row came from, in words and with the public id a page links to: "#E101 · Osh" (the order's uuid),
-     * "Qozon: Osh" (the batch's uuid), "Kirim" (the receipt's uuid). Three small lookups per page at most.
+     * "Qozon: Osh" (the batch's uuid), "Kirim" (the receipt's uuid), "Sanoq" (the count's uuid), "Chiqit: Buzildi" (the
+     * write-off's uuid). A small lookup per kind of source on the page at most.
      *
      * @param  Collection<int, StockMovement>  $rows
      * @return array<string, array{label: ?string, uuid: ?string}>  keyed "source_type:source_id"
@@ -320,6 +345,21 @@ final class StockView
         if (isset($ids[StockMovement::SOURCE_RECEIPT])) {
             foreach (StockReceipt::where('store_id', $storeId)->whereIn('id', array_keys($ids[StockMovement::SOURCE_RECEIPT]))->get(['id', 'uuid', 'voided_at']) as $receipt) {
                 $out[StockMovement::SOURCE_RECEIPT . ':' . $receipt->id] = ['label' => $receipt->voided_at === null ? 'Kirim' : 'Kirim (bekor qilingan)', 'uuid' => (string) $receipt->uuid];
+            }
+        }
+
+        if (isset($ids[StockMovement::SOURCE_COUNT])) {
+            foreach (StockCount::where('store_id', $storeId)->whereIn('id', array_keys($ids[StockMovement::SOURCE_COUNT]))->get(['id', 'uuid']) as $count) {
+                $out[StockMovement::SOURCE_COUNT . ':' . $count->id] = ['label' => 'Sanoq', 'uuid' => (string) $count->uuid];
+            }
+        }
+
+        if (isset($ids[StockMovement::SOURCE_WRITEOFF])) {
+            foreach (StockWriteoff::where('store_id', $storeId)->whereIn('id', array_keys($ids[StockMovement::SOURCE_WRITEOFF]))->get(['id', 'uuid', 'reason', 'voided_at']) as $writeoff) {
+                $out[StockMovement::SOURCE_WRITEOFF . ':' . $writeoff->id] = [
+                    'label' => 'Chiqit: ' . $writeoff->reason->label() . ($writeoff->voided_at === null ? '' : ' (bekor qilingan)'),
+                    'uuid' => (string) $writeoff->uuid,
+                ];
             }
         }
 
@@ -355,7 +395,7 @@ final class StockView
      * @param  Collection<int, mixed>  $ids
      * @return array<int, string>
      */
-    private static function names(int $storeId, Collection $ids): array
+    public static function names(int $storeId, Collection $ids): array
     {
         $ids = $ids->filter()->map(fn ($id) => (int) $id)->unique()->values()->all();
         if ($ids === []) {
@@ -365,7 +405,7 @@ final class StockView
         return User::whereIn('id', $ids)->where('store_id', $storeId)->pluck('name', 'id')->map(fn ($name) => (string) $name)->all();
     }
 
-    private static function perPage(mixed $value): int
+    public static function perPage(mixed $value): int
     {
         return $value === null ? self::PER_PAGE : max(1, min(self::MAX_PER_PAGE, (int) $value));
     }
@@ -388,12 +428,12 @@ final class StockView
         return (string) BigDecimal::of((string) $value)->toScale(2, RoundingMode::HalfUp);
     }
 
-    private static function unit(mixed $unit): ?string
+    public static function unit(mixed $unit): ?string
     {
         return $unit instanceof MenuUnit ? $unit->value : ($unit === null ? null : (string) $unit);
     }
 
-    private static function time(mixed $value): ?string
+    public static function time(mixed $value): ?string
     {
         if ($value === null) {
             return null;

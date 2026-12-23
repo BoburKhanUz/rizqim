@@ -8,7 +8,6 @@ use App\Domain\Pos\Stock\StockView;
 use App\Enums\Permission;
 use App\Enums\RecipeUnit;
 use App\Models\StockReceipt;
-use App\Models\User;
 use App\Support\StoreTimezone;
 use Carbon\CarbonImmutable;
 use Dedoc\Scramble\Attributes\Group;
@@ -18,7 +17,6 @@ use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /**
@@ -237,16 +235,6 @@ class StockReceiptController extends StockController
         ]);
     }
 
-    private function actor(Request $request): User
-    {
-        $user = $request->user();
-        if (!$user instanceof User) {
-            throw new HttpResponseException($this->error('Ruxsat etilmagan', [], 401));
-        }
-
-        return $user;
-    }
-
     private function receipt(Request $request, string $uuid, Permission $permission): StockReceipt
     {
         $receipt = StockReceipt::where('store_id', $this->storeId($request))->where('uuid', $uuid)->first();
@@ -256,22 +244,5 @@ class StockReceiptController extends StockController
         $this->authorizeFor($request, $permission, $receipt);
 
         return $receipt;
-    }
-
-    /**
-     * The receipt's key: the Idempotency-Key header, or `idempotency_key` of the body. Missing: 428; not a UUID: 422.
-     */
-    private function idempotencyKey(Request $request, ?string $fromBody): string
-    {
-        $key = $request->headers->get('Idempotency-Key');
-        $key = is_string($key) && trim($key) !== '' ? trim($key) : $fromBody;
-        if ($key === null || $key === '') {
-            throw new HttpResponseException($this->error(StockShapes::IDEMPOTENCY_REQUIRED, ['reason' => 'idempotency_key_required'], 428));
-        }
-        if (!Str::isUuid($key)) {
-            throw new HttpResponseException($this->error("Idempotency-Key UUID bo'lsin.", ['reason' => 'idempotency_key_invalid', 'errors' => ['idempotency_key' => ["Idempotency-Key UUID bo'lsin."]]], 422));
-        }
-
-        return strtolower($key);
     }
 }

@@ -166,7 +166,7 @@ class StockLeakGuardTest extends TestCase
         // The control inside the walk: the quantities ARE there
         $rows = collect($balances->json('data.balances'))->keyBy('name');
         $this->assertSame(['6.000000', '24.700000'], [$rows["Go'sht"]['quantity'], $rows['Guruch']['quantity']], $who);
-        $this->assertSame(['ingredient_id', 'name', 'base_unit', 'archived', 'quantity', 'negative', 'moved', 'last_in_at', 'last_movement_at'], array_keys($rows["Go'sht"]), $who);
+        $this->assertSame(['ingredient_id', 'name', 'base_unit', 'archived', 'quantity', 'negative', 'moved', 'last_in_at', 'last_movement_at', 'min_quantity', 'low', 'days_left'], array_keys($rows["Go'sht"]), $who);
         $this->assertSame(['count', 'negative'], array_keys($balances->json('data.summary')), $who);
         $this->assertClean("{$who} GET /balances?only=negative", $this->stock('GET', "/balances?{$branch}&only=negative", [], $user));
 
@@ -316,7 +316,15 @@ class StockLeakGuardTest extends TestCase
         // The lines' ingredients left the store room (as the sweeper posts them once the bill is paid)
         $this->sell((int) OrderItem::where('order_id', $order->id)->orderBy('id')->value('id'));
 
-        $stockKey = '/(^|_)(avg_cost|unit_cost|avg_cost_after|received_amount|remaining_amount|quantity_after|stock_receipt|stock_movement|ingredient_stock)(_|$)/i';
+        // A3: a threshold, a write-off and an approved count exist too; none of them reaches a floor screen
+        $this->stock('PUT', '/thresholds', ['branch_id' => $this->branch->id, 'items' => [['ingredient_id' => $this->meat->id, 'min_quantity' => '100', 'unit' => 'kg']]])->assertOk();
+        $this->stock('POST', '/writeoffs', ['branch_id' => $this->branch->id, 'reason' => 'spoiled', 'idempotency_key' => (string) \Illuminate\Support\Str::uuid(), 'lines' => [['ingredient_id' => $this->rice->id, 'quantity' => '1', 'unit' => 'kg']]])->assertCreated();
+        $counted = (string) $this->stock('POST', '/counts', ['branch_id' => $this->branch->id, 'idempotency_key' => (string) \Illuminate\Support\Str::uuid()], $this->manager)->assertCreated()->json('data.count.uuid');
+        $this->stock('PUT', "/counts/{$counted}/lines", ['lines' => [['ingredient_id' => $this->meat->id, 'quantity' => '5', 'unit' => 'kg']]], $this->manager)->assertOk();
+        $this->stock('POST', "/counts/{$counted}/submit", [], $this->manager)->assertOk();
+        $this->stock('POST', "/counts/{$counted}/post")->assertOk();
+
+        $stockKey = '/(^|_)(avg_cost|unit_cost|avg_cost_after|received_amount|remaining_amount|quantity_after|stock_receipt|stock_movement|ingredient_stock|stock_count|stock_writeoff|stock_threshold|days_left|low_count|differing_lines|variance)(_|$)/i';
         $noStockKeys = function (string $label, TestResponse $response) use (&$noStockKeys, $stockKey): void {
             $walk = function (mixed $node, string $path) use (&$walk, $stockKey, $label): void {
                 if (is_array($node)) {
@@ -339,7 +347,7 @@ class StockLeakGuardTest extends TestCase
             $clean("{$who} GET /pos/orders/{uuid}", $this->pos($session, 'GET', "/pos/orders/{$order->uuid}"));
             $clean("{$who} GET /pos/floor", $this->pos($session, 'GET', "/pos/floor?{$branch}"));
             $clean("{$who} GET /me/permissions", $this->pos($session, 'GET', '/me/permissions'));
-            foreach (["/owner/stock/balances?{$branch}", "/owner/stock/movements?{$branch}", "/owner/stock/receipts?{$branch}", "/owner/stock/purchases?{$branch}"] as $uri) {
+            foreach (["/owner/stock/balances?{$branch}", "/owner/stock/movements?{$branch}", "/owner/stock/receipts?{$branch}", "/owner/stock/purchases?{$branch}", "/owner/stock/counts?{$branch}", "/owner/stock/counts/{$counted}", "/owner/stock/counts/{$counted}/review", "/owner/stock/counts/{$counted}/variance", "/owner/stock/writeoffs?{$branch}", "/owner/stock/waste?{$branch}", "/owner/stock/no-recipe?{$branch}"] as $uri) {
                 $this->assertContains($this->pos($session, 'GET', $uri)->getStatusCode(), [401, 403], "{$who} {$uri}");
             }
         }
@@ -373,7 +381,7 @@ class StockLeakGuardTest extends TestCase
         foreach ($files as $file) {
             $this->assertFileExists($file);
             $source = (string) file_get_contents($file);
-            foreach (['Domain\\Pos\\Stock', 'StockMovement', 'IngredientStock', 'StockReceipt', 'stock_movements', 'ingredient_stocks', 'stock_receipts', 'avg_cost'] as $forbidden) {
+            foreach (['Domain\\Pos\\Stock', 'StockMovement', 'IngredientStock', 'StockReceipt', 'stock_movements', 'ingredient_stocks', 'stock_receipts', 'avg_cost', 'StockCount', 'StockWriteoff', 'StockThreshold', 'LowStock', 'stock_counts', 'stock_writeoffs', 'stock_thresholds'] as $forbidden) {
                 $this->assertStringNotContainsString($forbidden, $source, str_replace(app_path(), 'app', $file) . " reads {$forbidden}");
             }
         }
