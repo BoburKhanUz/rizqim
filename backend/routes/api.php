@@ -269,6 +269,9 @@ Route::prefix('v1')->group(function () {
     // Wave A1: the cost card: ingredients and prices, recipes, the menu's margin table (docs/COSTING.md)
     require __DIR__ . '/api_costing.php';
 
+    // Wave A2: the stock ledger's pages: balances, movements, stock-in (docs/STOCK.md)
+    require __DIR__ . '/api_stock.php';
+
     // P4-11: the Boshqaruv markazi's admin API (/admin/*: own admin token with 2FA, team permissions, audit;
     // docs/API.md "Admin API")
     require __DIR__ . '/api_admin.php';
