@@ -1,0 +1,62 @@
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  createStockReceipt,
+  fetchStockIngredients,
+  fetchStockPurchases,
+  fetchStockReceipts,
+  voidStockReceipt,
+  type StockReceiptInput,
+} from '../api/stockReceipts';
+import { costingKeys } from './costing';
+import { useStaffApi } from './context';
+import { stockKeys } from './stock';
+
+// A2 "Ombor" stock-in: the keys sit under ['owner', 'stock'] with the balances and the history.
+
+export function useStockReceipts(branchId: number) {
+  const api = useStaffApi();
+  return useInfiniteQuery({
+    queryKey: [...stockKeys.all, 'receipts', branchId],
+    queryFn: ({ pageParam }) => fetchStockReceipts(api, branchId, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+    retry: false,
+  });
+}
+
+export function useStockPurchases(query: { branch_id: number; from: string; to: string } | null) {
+  const api = useStaffApi();
+  return useQuery({
+    queryKey: [...stockKeys.all, 'purchases', query],
+    queryFn: () => fetchStockPurchases(api, query as { branch_id: number; from: string; to: string }),
+    enabled: query !== null,
+    retry: false,
+  });
+}
+
+export function useStockIngredients(branchId: number) {
+  const api = useStaffApi();
+  return useQuery({ queryKey: [...stockKeys.all, 'picker', branchId], queryFn: () => fetchStockIngredients(api, branchId), retry: false });
+}
+
+// A stock-in or a void moves balances, history, the expenses' received sums and (by the price journal) the cost figures
+function useStockMutation<V>(run: (variables: V) => Promise<void>, onSuccess?: () => void) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: async () => {
+      await Promise.all([queryClient.invalidateQueries({ queryKey: stockKeys.all }), queryClient.invalidateQueries({ queryKey: costingKeys.all })]);
+      onSuccess?.();
+    },
+  });
+}
+
+export function useCreateStockReceipt(onSuccess?: () => void) {
+  const api = useStaffApi();
+  return useStockMutation((input: StockReceiptInput) => createStockReceipt(api, input), onSuccess);
+}
+
+export function useVoidStockReceipt(onSuccess?: () => void) {
+  const api = useStaffApi();
+  return useStockMutation(({ uuid, reason }: { uuid: string; reason: string }) => voidStockReceipt(api, uuid, reason), onSuccess);
+}

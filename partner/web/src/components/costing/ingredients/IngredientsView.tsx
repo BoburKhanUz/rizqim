@@ -6,6 +6,7 @@ import { Carrot, History, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import { Button, Card, CardSkeletons, ConfirmDialog, EmptyState, Field, fieldClass, formatDate, InlineError, Notice, PageHeader, Pill } from '@rizqim/ui';
 import { useCostingIngredients, useDeleteCostingIngredient, useRestoreCostingIngredient, type CostingIngredient } from '@rizqim/staff';
 import { useI18n } from '../../I18nProvider';
+import { useMenuAccess } from '../../menu/access';
 import { describeError } from '../../menu/serverError';
 import { DataTable, Td, Th } from '../../reports/ui';
 import { IngredientDialog } from './IngredientDialog';
@@ -25,6 +26,8 @@ export function IngredientsView() {
 
 function IngredientList({ canManage }: { canManage: boolean }) {
   const { t, language } = useI18n();
+  // A2: stock-in for this ingredient
+  const canReceive = useMenuAccess().can('stock.manage');
   const [archived, setArchived] = useState(false);
   const [search, setSearch] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
@@ -97,6 +100,11 @@ function IngredientList({ canManage }: { canManage: boolean }) {
                       {item.kind === 'prepared' && !item.archived && (
                         <Link className="inline-flex min-h-11 items-center px-2 text-footnote font-bold underline" href={`/costing/recipes/ingredient/${item.id}`} aria-label={t('cost_ingRecipeNamed', { name: item.name })}>
                           {t('cost_ingRecipe')}
+                        </Link>
+                      )}
+                      {canReceive && item.kind === 'raw' && !item.archived && item.base_unit && (
+                        <Link className="inline-flex min-h-11 items-center px-2 text-footnote font-bold underline" href={`/stock/receipts?ingredient=${item.id}`} aria-label={t('rcpt_receiveNamed', { name: item.name })}>
+                          {t('rcpt_receive')}
                         </Link>
                       )}
                       {item.kind === 'raw' && (

@@ -108,6 +108,11 @@ function ProfitBody() {
 function ProfitFigures({ report, groupBy }: { report: ProfitReport; groupBy: ProfitGroupBy }) {
   const { t, language } = useI18n();
   const { totals, rows } = report;
+  // A2: the share of the cost priced from the stock's average purchase price; absent on an older server, and meaningless
+  // for "today's prices", which always come from the price journal
+  // TODO(A2): switch to generated schema
+  const sources = (totals as { cost_sources?: { ledger_average?: { share?: string | null } } }).cost_sources;
+  const actualShare = report.basis === 'current' ? null : (sources?.ledger_average?.share ?? null);
 
   if (rows.length === 0) return <EmptyState icon={ChartColumn} title={t('cr_noSales')} text={t('cr_noSalesText')} />;
 
@@ -127,6 +132,7 @@ function ProfitFigures({ report, groupBy }: { report: ProfitReport; groupBy: Pro
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-footnote text-fg-muted">{t('cr_coverageText')}</p>
+          {actualShare !== null && <p className="text-body font-bold text-fg">{t('rcpt_priceSource', { percent: percent(actualShare, language) })}</p>}
           <p className="text-body font-bold text-fg">{t('cr_uncosted', { amount: money(totals.uncosted_revenue, language) })}</p>
           <p className="text-footnote text-fg-muted">
             {t('cr_uncostedParts', { noRecipe: money(totals.uncosted.no_recipe, language), priceMissing: money(totals.uncosted.price_missing, language), pending: money(totals.uncosted.pending, language) })}

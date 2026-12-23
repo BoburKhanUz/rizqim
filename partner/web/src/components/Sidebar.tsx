@@ -66,7 +66,9 @@ export function Sidebar({ items, userName, role, open, onLogout, badges = {} }: 
               {item.children && (
                 <ul className="ml-8 flex flex-col" aria-label={t(item.label)}>
                   {item.children.map((child) => {
-                    const current = pathname === child.href || pathname.startsWith(`${child.href}/`);
+                    // The longest child that holds the path: "/stock" is not the current page on "/stock/receipts"
+                    const holds = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+                    const current = holds(child.href) && !item.children?.some((other) => other.href.length > child.href.length && holds(other.href));
                     return (
                       <li key={child.href}>
                         <Link

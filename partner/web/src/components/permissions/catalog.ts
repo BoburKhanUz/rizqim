@@ -11,6 +11,7 @@ export const PERMISSION_GROUPS = [
   { id: 'team', keys: ['staff.view', 'staff.pin', 'devices.view', 'devices.manage'] },
   { id: 'reports', keys: ['reports.view', 'finance.view'] },
   { id: 'costs', keys: ['costs.view', 'costs.manage'] },
+  { id: 'stock', keys: ['stock.view', 'stock.manage'] },
   { id: 'venue', keys: ['branches.manage', 'bookings.manage', 'customer_accounts.manage'] },
   // The owner keeps these: they cannot be given to another role (Permission::isGrantable), and show only where a role has one
   { id: 'owner', keys: ['orders.refund', 'finance.manage', 'settings.manage', 'zones.manage', 'staff.manage', 'audit.view', 'permissions.manage'] },
