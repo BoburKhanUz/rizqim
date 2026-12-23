@@ -8,6 +8,8 @@ return [
     // Navbatdagi joblar shu sondan oshsa /health "degraded" (200) qaytaradi
     'queue_backlog_warn' => (int) env('HEALTH_QUEUE_BACKLOG_WARN', 500),
     'reports_backlog_warn' => (int) env('HEALTH_REPORTS_BACKLOG_WARN', 50),
+    // Wave S: the cost and stock sweep's queue holds one job per store that has a recipe, every five minutes
+    'sweep_backlog_warn' => (int) env('HEALTH_SWEEP_BACKLOG_WARN', 2000),
 
     // Raqamlar (kechikish, navbat uzunligi, yurak urishi yoshi) faqat ichki tarmoqdan yoki shu token bilan
     // (`X-Health-Token` header'i) so'ralganda qaytadi; boshqalarga faqat ok/degraded/fail. Bo'sh = token o'chiq.

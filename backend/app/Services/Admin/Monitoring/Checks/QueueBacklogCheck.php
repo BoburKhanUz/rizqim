@@ -8,7 +8,8 @@ use App\Services\Admin\Monitoring\QueueInspector;
 
 /**
  * A queue holds more than `threshold` jobs, or its oldest ready job waited longer than `threshold_secondary` minutes.
- * One subject per queue.
+ * One subject per queue. Wave S: the waiting time of the sweep and reports queues has rules of its own
+ * (QueueAgeCheck, with each queue's own thresholds), so here only their size is watched.
  */
 class QueueBacklogCheck implements AlertCheck
 {
@@ -20,6 +21,7 @@ class QueueBacklogCheck implements AlertCheck
     {
         $maxAgeSeconds = $rule->threshold_secondary !== null ? $rule->threshold_secondary * 60 : null;
 
+        $ownAgeRule = QueueAgeCheck::queues();
         $findings = [];
         $readable = false;
         foreach ($this->queues->snapshot() as $queue) {
@@ -29,7 +31,7 @@ class QueueBacklogCheck implements AlertCheck
             $readable = true;
 
             $tooMany = $queue['size'] > $rule->threshold;
-            $tooOld = $maxAgeSeconds !== null && $queue['oldest_age_seconds'] !== null && $queue['oldest_age_seconds'] > $maxAgeSeconds;
+            $tooOld = $maxAgeSeconds !== null && !in_array($queue['name'], $ownAgeRule, true) && $queue['oldest_age_seconds'] !== null && $queue['oldest_age_seconds'] > $maxAgeSeconds;
             if (!$tooMany && !$tooOld) {
                 continue;
             }

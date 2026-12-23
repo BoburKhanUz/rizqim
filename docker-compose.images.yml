@@ -5,7 +5,7 @@
 # `build: !reset null` asosiy fayldagi `build:` ni olib tashlaydi: shunda `docker compose up` yig'maydi, serverda manba kodi
 # (backend/, customer/ ...) bo'lishi ham shart emas. Kerak bo'lgan o'zgaruvchilarni deploy.sh ildiz .env ga o'zi yozadi:
 #   IMAGE_PREFIX            masalan ghcr.io/boburkhanuz/rizqim (kichik harflar)
-#   IMAGE_TAG               git commit SHA (backend, queue, scheduler, reverb, frontend, partner-web, platform-admin, landing, pos-site)
+#   IMAGE_TAG               git commit SHA (backend, queue, queue-reports, queue-sweep, scheduler, reverb, frontend, partner-web, platform-admin, landing, pos-site)
 #   IMAGE_TAG_POSTGRES / IMAGE_TAG_PGBOUNCER / IMAGE_TAG_BACKUP   papka mazmuni (git daraxt) belgisi: faqat shu papka
 #                           o'zgarganda o'zgaradi, shuning uchun har deploy'da Postgres qayta yaratilmaydi
 #   DEPLOY_TARGET           staging | production: Mini App obrazi `VITE_*` qiymatlarni ichiga yozadi, shuning uchun muhit
@@ -20,6 +20,9 @@ services:
     image: ${IMAGE_PREFIX:-rizqim-local}/backend:${IMAGE_TAG:-latest}
     build: !reset null
   queue-reports:
+    image: ${IMAGE_PREFIX:-rizqim-local}/backend:${IMAGE_TAG:-latest}
+    build: !reset null
+  queue-sweep:
     image: ${IMAGE_PREFIX:-rizqim-local}/backend:${IMAGE_TAG:-latest}
     build: !reset null
   scheduler:

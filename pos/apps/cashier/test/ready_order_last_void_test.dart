@@ -1,0 +1,122 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/harness.dart';
+import 'support/order_helpers.dart';
+
+/// Wave S: the last live line of a `ready`, unpaid order is voided. The order would stay `ready` with a total of 0
+/// (its number on the customers' board, billing answers `nothing_to_bill`), so the cashier is asked
+/// "Buyurtmani bekor qilasizmi?" and the ordinary cancel flow (reason, manager) follows.
+void main() {
+  Future<int> voidOnlyLine(
+    WidgetTester tester,
+    CashierHarness h,
+    String uuid,
+  ) async {
+    final int id = items(h.state.orders[uuid]!).single['id']! as int;
+    await tester.tap(find.byKey(ValueKey<String>('item-$id')));
+    await tester.pumpAndSettle();
+    await tester.tap(buttonLabeled("O'chirish"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Mehmon voz kechdi'));
+    await tester.pumpAndSettle();
+    await tester.tap(buttonLabeled("O'chirish").last);
+    await tester.pumpAndSettle();
+    await typePin(tester, '5926');
+    await tester.pumpAndSettle();
+    expect(items(h.state.orders[uuid]!).single['kitchen_status'], 'void');
+    return id;
+  }
+
+  testWidgets(
+    'voiding the last line of a ready order offers to cancel it; yes runs the cancel flow',
+    (WidgetTester tester) async {
+      final CashierHarness h = CashierHarness();
+      final String uuid = h.state.seedOrder(
+        tableId: 1,
+        lines: const <(int, String)>[(4, '3')],
+      );
+      h.state.orders[uuid]!['status'] = 'ready';
+      await pumpHome(tester, h);
+      await openPlace(tester, '1-xona');
+
+      await voidOnlyLine(tester, h, uuid);
+      expect(find.text('Buyurtmani bekor qilasizmi?'), findsOneWidget);
+      expect(h.state.orders[uuid]!['status'], 'ready');
+
+      await tester.tap(buttonLabeled('Bekor qilish'));
+      await tester.pumpAndSettle();
+      // The existing cancel flow: its reason dialog, then the manager's approval
+      expect(find.text('Buyurtmani bekor qilish'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Xato ochildi'));
+      await tester.pumpAndSettle();
+      await tester.tap(buttonLabeled('Bekor qilish').last);
+      await tester.pumpAndSettle();
+      await typePin(tester, '5926');
+      await tester.pumpAndSettle();
+      expect(h.state.orders[uuid]!['status'], 'canceled');
+    },
+  );
+
+  testWidgets('the cashier may leave the emptied ready order as it is', (
+    WidgetTester tester,
+  ) async {
+    final CashierHarness h = CashierHarness();
+    final String uuid = h.state.seedOrder(
+      tableId: 1,
+      lines: const <(int, String)>[(4, '3')],
+    );
+    h.state.orders[uuid]!['status'] = 'ready';
+    await pumpHome(tester, h);
+    await openPlace(tester, '1-xona');
+
+    await voidOnlyLine(tester, h, uuid);
+    await tester.tap(buttonLabeled('Qoldirish'));
+    await tester.pumpAndSettle();
+    expect(find.text('Buyurtmani bekor qilasizmi?'), findsNothing);
+    expect(find.text('Buyurtmani bekor qilish'), findsNothing);
+    expect(h.state.orders[uuid]!['status'], 'ready');
+  });
+
+  testWidgets(
+    'no question while a line is left, nor for an order that is not ready',
+    (WidgetTester tester) async {
+      final CashierHarness h = CashierHarness();
+      // An open (not ready) order loses its only line: new lines may still be added, nothing is asked
+      final String uuid = h.state.seedOrder(
+        tableId: 1,
+        lines: const <(int, String)>[(4, '3')],
+      );
+      await pumpHome(tester, h);
+      await openPlace(tester, '1-xona');
+      await voidOnlyLine(tester, h, uuid);
+      expect(find.text('Buyurtmani bekor qilasizmi?'), findsNothing);
+    },
+  );
+
+  testWidgets('a ready order with a line left is not asked about', (
+    WidgetTester tester,
+  ) async {
+    final CashierHarness h = CashierHarness();
+    final String uuid = h.state.seedOrder(
+      tableId: 1,
+      lines: const <(int, String)>[(4, '3'), (1, '1')],
+    );
+    h.state.orders[uuid]!['status'] = 'ready';
+    await pumpHome(tester, h);
+    await openPlace(tester, '1-xona');
+    final int id = items(h.state.orders[uuid]!).first['id']! as int;
+    await tester.tap(find.byKey(ValueKey<String>('item-$id')));
+    await tester.pumpAndSettle();
+    await tester.tap(buttonLabeled("O'chirish"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Mehmon voz kechdi'));
+    await tester.pumpAndSettle();
+    await tester.tap(buttonLabeled("O'chirish").last);
+    await tester.pumpAndSettle();
+    await typePin(tester, '5926');
+    await tester.pumpAndSettle();
+    expect(items(h.state.orders[uuid]!).first['kitchen_status'], 'void');
+    expect(find.text('Buyurtmani bekor qilasizmi?'), findsNothing);
+  });
+}

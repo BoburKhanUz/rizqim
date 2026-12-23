@@ -83,13 +83,16 @@ class HealthEndpointTest extends TestCase
         config(['health.queue_backlog_warn' => 10, 'health.reports_backlog_warn' => 5, 'orders.reports.queue' => 'reports']);
         Queue::shouldReceive('size')->with('default')->andReturn(11);
         Queue::shouldReceive('size')->with('reports')->andReturn(2);
+        Queue::shouldReceive('size')->with('sweep')->andReturn(3);
 
         $this->getJson('/health')
             ->assertOk()
             ->assertJsonPath('status', 'degraded')
             ->assertJsonPath('checks.queue.status', 'backlog')
             ->assertJsonPath('checks.queue.default_backlog', 11)
-            ->assertJsonPath('checks.queue.reports_backlog', 2);
+            ->assertJsonPath('checks.queue.reports_backlog', 2)
+            // Wave S: the cost and stock sweep's own queue
+            ->assertJsonPath('checks.queue.sweep_backlog', 3);
     }
 
     public function test_unreadable_queue_size_is_unknown_not_a_failure(): void
@@ -204,6 +207,7 @@ class HealthEndpointTest extends TestCase
         config(['health.queue_backlog_warn' => 10, 'orders.reports.queue' => 'reports']);
         Queue::shouldReceive('size')->with('default')->andReturn(11);
         Queue::shouldReceive('size')->with('reports')->andReturn(2);
+        Queue::shouldReceive('size')->with('sweep')->andReturn(3);
 
         $response = $this->publicGet()->assertOk();
 

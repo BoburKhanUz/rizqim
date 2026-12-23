@@ -11,7 +11,7 @@
 # exists" bilan yiqilardi.) Bazaga kimdir ulangan bo'lsa almashtirish rad etiladi.
 #
 # Ish bazasini (PGDATABASE / DB_DATABASE) almashtirish faqat --allow-live bilan va ilovani to'xtatib turib:
-#   docker compose stop backend queue queue-reports scheduler reverb frontend
+#   docker compose stop backend queue queue-reports queue-sweep scheduler reverb frontend
 # Xavfsiz tekshiruv: avval boshqa nomli bazaga tiklang (masalan rizqimbot_restore) va ma'lumotni solishtiring.
 #
 # --yes: savol bermaydi (avtomatlashtirish uchun). Ulanish sozlamalari: scripts/backup.sh dagi kabi (PG*, DB_*, backend/.env).

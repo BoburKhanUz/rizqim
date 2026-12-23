@@ -350,7 +350,7 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
 | Amal | Shart | Ruxsat |
 |---|---|---|
 | Oshxonaga **yuborilmagan** qatorni o'chirish | — | `orders.manage` |
-| **Yuborilgan** qatorni o'chirish | sabab majburiy, "O'CHIRILDI" markasi | `orders.void_item` (yo'q bo'lsa menejer PIN) |
+| **Yuborilgan** qatorni o'chirish | sabab majburiy, "O'CHIRILDI" markasi. "Taom pishmagan: qoldiqqa qaytarish" (`restock: true`) faqat hali pishayotgan (`sent`) qator uchun ishlaydi: oshxona **tayyor** (`ready`) yoki **berildi** (`served`) qilgan qatorda bu belgi e'tiborga olinmaydi (o'chirish rad etilmaydi, taom pishgan isrof sifatida yoziladi; S to'lqini). Raqami "Tayyor", to'lanmagan peshtaxta buyurtmasidan ham o'chiriladi; banket tadbirining yakuniy hisob uchun qayta ochilgan buyurtmasidan emas (422 `order_closed`) | `orders.void_item` (yo'q bo'lsa menejer PIN) |
 | Butun buyurtmani bekor qilish | sabab majburiy; to'lov bo'lsa avval qaytarish | `orders.cancel` |
 | Chegirma (summa yoki %) | sabab majburiy; to'lovi olingan schyot bo'lsa rad etiladi (409 `paid_bill_affected`) | `orders.discount` — har qanday; kassir (`pos.take_payment`) — filialning `cashier_discount_max_percent` gacha (standart 10%, summa — taomlarga nisbatan foizi), schyot chiqmaguncha; undan ko'pi — menejer PIN (P3-37) |
 | Chegirmani olib tashlash (qiymat 0) | — | `orders.manage` |

@@ -270,7 +270,8 @@ Schedule::command('analytics:campaigns-refresh --full')->weeklyOn(0, '03:23')->t
 // --- end T4 step 17 ---
 
 // --- Wave A1 (tannarx kartasi, design 3.2): what the sold lines cost (order_item_costs) ---
-// Queues App\Jobs\CostSoldLines on the `reports` queue, one job per store that has a recipe (unique per store). The
+// Queues App\Jobs\CostSoldLines on the `sweep` queue (wave S: its own queue and worker `queue-sweep`, so the nightly
+// reports on `reports` never make a sweep wait), one job per store that has a recipe (unique per store). The
 // job reads the lines of paid bills and delivered online orders that have no cost row yet and writes one row each,
 // at the line's own sale instant (App\Domain\Pos\Costing\Sweep\CostSweeper): idempotent, and nothing on the sale,
 // payment, close, receipt or sync path calls or waits for it. Queue down: sales go on, the profit report only shows

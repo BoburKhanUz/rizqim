@@ -404,15 +404,31 @@ class _OrderPageState extends State<OrderPage> {
       ],
       confirmLabel: "O'chirish",
       required: needsReason,
-      askRestock: sent,
+      // A cooked line (ready or served) is written off as waste: the server ignores `restock` for it
+      askRestock:
+          sent &&
+          item.kitchenStatus != PosKitchenStatus.ready &&
+          item.kitchenStatus != PosKitchenStatus.served,
     );
     if (r == null || !mounted) return;
-    await ctl.voidItem(
+    final bool ok = await ctl.voidItem(
       item,
       reason: r.reason.isEmpty ? null : r.reason,
       restock: r.restock == true ? true : null,
       approve: _approve,
     );
+    if (!ok || !mounted || !ctl.readyWithNothingLeft) return;
+    // Wave S: the last line of a ready, unpaid counter order is gone. The order would stay `ready` with a total of 0:
+    // its number on the customers' board, nothing to bill (409 nothing_to_bill). Offer the ordinary cancel
+    final bool cancel = await confirmDialog(
+      context,
+      title: 'Buyurtmani bekor qilasizmi?',
+      message: "Buyurtmada taom qolmadi, lekin raqami «Tayyor» bo'lib mijozlar ekranida turibdi. Bekor qilinsa raqam ekrandan olinadi.",
+      confirmLabel: 'Bekor qilish',
+      cancelLabel: 'Qoldirish',
+      danger: true,
+    );
+    if (cancel && mounted) await _cancelOrder();
   }
 
   Future<void> _submit(bool send) async {

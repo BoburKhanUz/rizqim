@@ -131,4 +131,21 @@ return [
         'table' => 'failed_jobs',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | The cost and stock sweep's own queue (wave S)
+    |--------------------------------------------------------------------------
+    |
+    | App\Jobs\CostSoldLines (`costing:sweep`, every five minutes: what the sold lines cost and what left the store
+    | room) goes to this queue, served by a worker of its own (the compose service `queue-sweep`), so the owners'
+    | nightly reports and the rollups on the `reports` queue (config('orders.reports.queue')) never make a sweep wait.
+    | A queue nobody listens to keeps its jobs: no sale waits for them, but costs and stock stand still until a worker
+    | of `--queue=<this name>` runs (Monitoring: "Sweep navbati kechikmoqda").
+    |
+    */
+
+    'sweep' => [
+        'queue' => env('SWEEP_QUEUE', 'sweep'),
+    ],
+
 ];

@@ -97,7 +97,7 @@ else
     STATE="$ROOT_DIR/.pitr-switch/switch.state"
     DB=$(dotenv DB_DATABASE); DB=${DB:-rizqimbot}
     DBUSER=$(dotenv DB_USERNAME); DBUSER=${DBUSER:-rizqimbot}
-    APP_SERVICES="frontend partner-web platform-admin reverb scheduler queue queue-reports backend pgbouncer"
+    APP_SERVICES="frontend partner-web platform-admin reverb scheduler queue queue-reports queue-sweep backend pgbouncer"
     running() { docker compose ps --status running --services 2>/dev/null | grep -qx "$1"; }
     current_data() { v=$(dotenv POSTGRES_DATA_VOLUME); printf '%s' "${v:-postgres_data}"; }
     restore_src() { # host path of the backup container's /restore (the pitr_restore volume)

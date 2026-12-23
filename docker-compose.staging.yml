@@ -95,6 +95,13 @@ services:
     mem_limit: 1g
     cpus: 0.5
 
+  # S to'lqini: tannarx va ombor hisobi o'z navbatida (`sweep`). php -d memory_limit=768M: chegara undan yuqori
+  queue-sweep:
+    environment:
+      <<: *staging-environment
+    mem_limit: 1g
+    cpus: 0.5
+
   scheduler:
     environment:
       <<: *staging-environment

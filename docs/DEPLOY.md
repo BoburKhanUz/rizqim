@@ -126,7 +126,7 @@ o'zgarishi faqat php-fpm qayta ishga tushganda ko'rinadi (`docker compose up -d`
 
 ## 3. Ishga tushirish
 
-Xizmatlar: `postgres` (17, M3 dan pgBackRest bilan: `infra/postgres`), `redis` (7, AOF, parol ixtiyoriy), `backend` (nginx + php-fpm, deploy qadamlarini shu bajaradi), `queue` (`--queue=default,broadcasts`: Telegram xabarlari va h.k., so'ng Reverb eventlari), `queue-reports` (`--queue=reports`: og'ir CSV hisobotlar, `SendOrderReport`), `scheduler`, `reverb` (WebSocket, 9-bo'lim), `frontend` (nginx), `partner-web` (hamkor veb-panel, Next.js, 4-bo'lim), `platform-admin` (RIZQIM boshqaruv markazi, Next.js, 4-bo'lim, «RIZQIM boshqaruv markazi»). `queue`, `queue-reports`, `scheduler`, `reverb`, `frontend`, `partner-web` va `platform-admin` `backend` healthcheck'i (`/up`) o'tgunicha kutadi.
+Xizmatlar: `postgres` (17, M3 dan pgBackRest bilan: `infra/postgres`), `redis` (7, AOF, parol ixtiyoriy), `backend` (nginx + php-fpm, deploy qadamlarini shu bajaradi), `queue` (`--queue=default,broadcasts`: Telegram xabarlari va h.k., so'ng Reverb eventlari), `queue-reports` (`--queue=reports`: og'ir CSV hisobotlar, `SendOrderReport`, egalarning kechki hisoboti), `queue-sweep` (S to'lqini, `--queue=sweep`: tannarx va ombor hisobi, `CostSoldLines`; [OPERATIONS.md](OPERATIONS.md) 45-bo'lim), `scheduler`, `reverb` (WebSocket, 9-bo'lim), `frontend` (nginx), `partner-web` (hamkor veb-panel, Next.js, 4-bo'lim), `platform-admin` (RIZQIM boshqaruv markazi, Next.js, 4-bo'lim, «RIZQIM boshqaruv markazi»). `queue`, `queue-reports`, `queue-sweep`, `scheduler`, `reverb`, `frontend`, `partner-web` va `platform-admin` `backend` healthcheck'i (`/up`) o'tgunicha kutadi.
 
 ```bash
 git clone <repo-url> rizqim && cd rizqim
@@ -279,7 +279,7 @@ Qadamlari batafsil (2FA, jamoa, rollar): [guides/boshqaruv-markazi.md](guides/bo
 | Standart super admin parolini almashtiring | `12345678` parolli `super_admin` bo'lsa `app:check-production` yiqiladi (lokal seeder `admin@gmail.com` yaratgan bo'lishi mumkin). Almashtirish: shu hisobni boshqaruv markazida o'chiring (Tizim → Jamoa) yoki `rizqim:admin:invite <email>` bilan yangi parol o'rnating |
 | Do'konsiz xodimlar | `app:check-production` ogohlantiradi ("N ta xodim hisobi hech qaysi do'konga biriktirilmagan"), API 403 beradi. Tuzatish: `php artisan user:assign-role <telegram_id> <rol> --store=<id> [--branch=<id>]` |
 | Redis | `CACHE_STORE`, `QUEUE_CONNECTION`, `SESSION_DRIVER` = `redis`; AOF yoqilgan; `maxmemory-policy` ni `allkeys-*`/`volatile-*` qilmang (navbat/sessiya kalitlari o'chadi); `REDIS_DB` ≠ `REDIS_CACHE_DB`. Navbatni `database` dan Redis'ga o'tkazishdan oldin bo'shating: `php artisan queue:work database --stop-when-empty` |
-| `queue`, `queue-reports` va `scheduler` ishlayaptimi | Navbatsiz Telegram xabarlari ketmaydi; `reports` ishchisisiz CSV hisobotlar yuborilmaydi (job `reports` navbatida qotadi); schedulersiz to'lanmagan buyurtmalar bekor bo'lmaydi va kuryer ogohlantirishi chiqmaydi. `php artisan schedule:list` to'rtta vazifani ko'rsatishi kerak |
+| `queue`, `queue-reports`, `queue-sweep` va `scheduler` ishlayaptimi | Navbatsiz Telegram xabarlari ketmaydi; `reports` ishchisisiz CSV hisobotlar yuborilmaydi (job `reports` navbatida qotadi); `queue-sweep` siz tannarx va ombor qoldig'i hisoblanmaydi (sotuv to'xtamaydi; job `sweep` navbatida kutadi); schedulersiz to'lanmagan buyurtmalar bekor bo'lmaydi va kuryer ogohlantirishi chiqmaydi. `php artisan schedule:list` to'rtta vazifani ko'rsatishi kerak |
 | CORS | Mini App same-origin bo'lsa kerak emas; aks holda `CORS_ALLOWED_ORIGINS`. Hamkor veb-panel brauzerdan API'ga to'g'ridan-to'g'ri murojaat qiladi: origin'i `CORS_ALLOWED_ORIGINS` da bo'lishi shart ([partner/web/README.md](../partner/web/README.md)) |
 | Xarita va geokodlash | Ochiq Nominatim/OSM tile serverlari faqat ishlab chiqish va kam trafik uchun: `NOMINATIM_BASE_URL`, `NOMINATIM_EMAIL`, `VITE_MAP_TILE_URL`, `VITE_MAP_ATTRIBUTION` |
 | Push (Firebase) | Ixtiyoriy, `app:check-production` tekshirmaydi. Yoqilgan bo'lsa: `FIREBASE_CREDENTIALS_JSON` to'g'ri, `queue` ishchisi ishlayapti (pushlar navbat orqali ketadi), `php artisan push:test <foydalanuvchi_id>` sinov pushini yuboradi. Tafsilot: `docs/PUSH.md` |
@@ -291,6 +291,14 @@ Qadamlari batafsil (2FA, jamoa, rollar): [guides/boshqaruv-markazi.md](guides/bo
 | `LocationSeeder`, `PaymentProviderSeeder` | Ikkalasi ham qayta ishga tushirish uchun xavfsiz: faqat yetishmaydigan qatorlarni qo'shadi, hech narsani o'chirmaydi va kiritilgan kalitlar hamda yoqilgan/o'chirilgan holatni saqlaydi |
 
 ## 7. Yangilash, zaxira va orqaga qaytarish
+
+> **S to'lqini relizi (yangi xizmat `queue-sweep`).** Tannarx va ombor hisobi (`costing:sweep`) `reports` navbatidan o'z
+> navbatiga (`sweep`) va o'z ishchisiga (`queue-sweep`) ko'chdi; `queue-reports` va `queue-sweep` ga protsessor chegarasi
+> qo'yildi. Odatdagi deploy yangi xizmatni o'zi ko'taradi, env shart emas. Deploy'dan keyin:
+> `docker compose ps queue queue-reports queue-sweep` (uchalasi running) va 5 daqiqa ichida
+> `docker compose logs --tail=20 queue-sweep` da `CostSoldLines ... DONE`. Serverda compose fayllari (`docker-compose.yml`,
+> `docker-compose.images.yml`, staging'da `docker-compose.staging.yml`) ham yangilangan bo'lishi shart: aks holda sweep
+> vazifalarini hech kim o'qimaydi. To'liq ro'yxat, orqaga qaytarish va chegaralar: [OPERATIONS.md](OPERATIONS.md), 45-bo'lim.
 
 **Yangilash:** `git pull && docker compose up -d --build` (deploy qadamlari: yuqoridagi jadval). Migratsiya oldidan zaxira oling (`backup` xizmati bilan: `docker compose exec backup sh /usr/local/bin/backup.sh`, yoki oddiy SQL dump):
 
@@ -377,10 +385,10 @@ Kodni qaytarish: eski commit'ni checkout qilib `docker compose up -d --build` (y
 
 | Maqsad | Buyruq (`docker compose exec -u www-data backend ...` ichida) |
 |---|---|
-| Holat | `docker compose ps`, `docker compose logs -f backend queue queue-reports scheduler` |
+| Holat | `docker compose ps`, `docker compose logs -f backend queue queue-reports queue-sweep scheduler` |
 | Muvaffaqiyatsiz joblar | `php artisan queue:failed`, `php artisan queue:retry all` |
 | Scheduler vazifalari | `php artisan schedule:list` |
-| Sozlamalarni qayta tekshirish | `php artisan app:check-production`. `.env` ni o'zgartirgandan keyin konteynerni qayta yarating (`docker compose up -d --force-recreate backend queue queue-reports scheduler`) |
+| Sozlamalarni qayta tekshirish | `php artisan app:check-production`. `.env` ni o'zgartirgandan keyin konteynerni qayta yarating (`docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler`) |
 | Rol berish | `php artisan user:assign-role <telegram_id> <rol> [--store=<id_yoki_uuid>] [--branch=<id>]` |
 | Webhook | `php artisan telegram:set-webhook [--url=...]` |
 | Eski tokenlarni tozalash | Scheduler o'zi `auth:prune-tokens` ni ishga tushiradi. **`php artisan sanctum:prune-expired` ni hech qachon qo'lda ishga tushirmang:** u `SANCTUM_TOKEN_EXPIRATION` dan eski BARCHA tokenlarni, shu jumladan POS/KDS terminal tokenlarini o'chiradi va hamma terminallar ulanishdan chiqib ketadi (qayta ulash kodi kerak bo'ladi). Tafsilot: `docs/AUTH.md` |
@@ -426,7 +434,7 @@ Yangi o'zgaruvchilar (hammasi ixtiyoriy, standartlari bilan ishlaydi): `REALTIME
 
 **Tashqi TLS proksi.** Compose oldidagi nginx/Caddy/Cloudflare `/app/` uchun WebSocket upgrade'ni o'tkazishi va bo'sh ulanishni kamida 120 s ushlab turishi kerak (Reverb har 60 s ping yuboradi). nginx misoli: `proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade"; proxy_read_timeout 3600s;`.
 
-**O'chirish (rollback).** `BROADCAST_CONNECTION=null` (yoki `log`, eventlar logga yoziladi) — ildiz `.env` da, so'ng `docker compose up -d --force-recreate backend queue queue-reports scheduler reverb`. Ilovalar `GET /api/v1/realtime` da `live: false` ni ko'radi va so'rovga (15 s) qaytadi; boshqa hech narsa o'zgarmaydi, saqlangan kalitlar keyingi yoqishga qoladi. Mini App `VITE_REVERB_APP_KEY` bo'sh build qilinsa ulanishga urinmaydi ham.
+**O'chirish (rollback).** `BROADCAST_CONNECTION=null` (yoki `log`, eventlar logga yoziladi) — ildiz `.env` da, so'ng `docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler reverb`. Ilovalar `GET /api/v1/realtime` da `live: false` ni ko'radi va so'rovga (15 s) qaytadi; boshqa hech narsa o'zgarmaydi, saqlangan kalitlar keyingi yoqishga qoladi. Mini App `VITE_REVERB_APP_KEY` bo'sh build qilinsa ulanishga urinmaydi ham.
 
 **Tekshirish.** `docker compose ps reverb` (healthy); `docker compose exec reverb wget -qO- http://127.0.0.1:8080/up`; brauzerning DevTools > Network > WS da `wss://<domen>/app/<key>` `101` va `pusher:connection_established`; buyurtma holatini o'zgartirib `order.status_changed` kelishini ko'ring. Muammo bo'lsa: `docker compose logs --tail=100 reverb queue`, `php artisan queue:failed` (`BroadcastEvent` joblari — backend Reverb'ga yoza olmadi; qayta urinilmaydi, eskirgan eventni `queue:retry` qilish shart emas). Kanal obunasi `403` bo'lsa foydalanuvchining roli/do'koni/filiali kanalga mos emas (yuqoridagi jadval).
 

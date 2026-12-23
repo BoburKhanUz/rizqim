@@ -130,7 +130,8 @@ final class CookedVoids
             ? [CarbonImmutable::parse((string) $last->voided_at, 'UTC')->format('Y-m-d H:i:s'), (int) $last->id]
             : [$until->format('Y-m-d H:i:s'), PHP_INT_MAX];
 
-        return $this->write($storeId, CostSweeper::reading(fn () => $this->plan($storeId, $lines)), $next);
+        // No line: nothing to plan (wave S: no read transaction for it), the cursor alone moves
+        return $this->write($storeId, $lines->isEmpty() ? [] : CostSweeper::reading(fn () => $this->plan($storeId, $lines)), $next);
     }
 
     /**

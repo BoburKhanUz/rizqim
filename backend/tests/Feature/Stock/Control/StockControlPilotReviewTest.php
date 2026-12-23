@@ -169,9 +169,46 @@ class StockControlPilotReviewTest extends TestCase
         $this->assertSame([StockCountStatus::SUBMITTED, $this->owner->id], [$sent->status, $sent->submitted_by]);
         $this->counts()->cancel($sent, 'Sinov', $this->owner);
 
-        // A closed count is told its state first only to those who could have sent it; a stranger is refused as before
-        $this->assertRefusal('not_own_draft', 403, fn () => $this->counts()->submit($sent->fresh(), $this->manager));
+        // A closed count tells its state to whoever reaches it, the opener or not (wave S: the state before the person)
+        $this->assertRefusal('count_changed', 409, fn () => $this->counts()->submit($sent->fresh(), $this->manager));
         $this->assertRefusal('count_changed', 409, fn () => $this->counts()->submit($sent->fresh(), $other));
+    }
+
+    /**
+     * Wave S (review nit): `submit` answered a non-opener 403 `not_own_draft` for a count that was posted or cancelled
+     * already, where the contract says 409 `count_changed`. The state is checked first; the opener rule is a draft's.
+     */
+    public function test_sending_in_a_posted_or_cancelled_count_is_count_changed_for_a_non_opener_too(): void
+    {
+        $other = $this->makeStaff(UserRole::MANAGER, $this->branch);
+
+        // Posted: opened and sent in by the manager, approved by the other one
+        $posted = $this->submitted([[$this->meat, '9']], $this->manager);
+        $this->counts()->post($posted, $other);
+        $audited = count($this->auditActions('stock.count'));
+        foreach ([$other, $this->manager, $this->owner] as $who) {
+            $refused = $this->assertRefusal('count_changed', 409, fn () => $this->counts()->submit($posted->fresh(), $who));
+            $this->assertSame(StockCountStatus::POSTED->value, $refused->context['status'] ?? null);
+        }
+        $this->assertCount($audited, $this->auditActions('stock.count'));
+
+        // Cancelled as a draft the non-opener never touched
+        $this->travelTo(Carbon::parse('2026-12-20 12:00:00'));
+        $cancelled = $this->counts()->cancel($this->draft([[$this->meat, '8']], $this->manager), 'Sinov', $this->owner);
+        $audited = count($this->auditActions('stock.count'));
+        foreach ([$other, $this->manager, $this->owner] as $who) {
+            $refused = $this->assertRefusal('count_changed', 409, fn () => $this->counts()->submit($cancelled->fresh(), $who));
+            $this->assertSame(StockCountStatus::CANCELLED->value, $refused->context['status'] ?? null);
+        }
+        // Nothing was written by any of the refusals
+        $this->assertCount($audited, $this->auditActions('stock.count'));
+
+        // A draft is still the opener's and the owner's alone, and a submitted count is still answered as it is
+        $this->travelTo(Carbon::parse('2026-12-20 13:00:00'));
+        $draft = $this->draft([[$this->meat, '7']], $this->manager);
+        $this->assertRefusal('not_own_draft', 403, fn () => $this->counts()->submit($draft, $other));
+        $sent = $this->counts()->submit($draft, $this->manager);
+        $this->assertSame(StockCountStatus::SUBMITTED, $this->counts()->submit($sent, $other)->status);
     }
 
     public function test_a_large_change_of_lines_is_audited_in_rows_of_at_most_two_hundred_and_nothing_is_dropped(): void

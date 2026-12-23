@@ -27,6 +27,7 @@ class QueueInspector
             'default',
             \App\Events\Broadcast\OrderBroadcast::QUEUE,
             (string) config('orders.reports.queue', 'reports'),
+            \App\Jobs\CostSoldLines::queueName(),
             (string) config('menu.images.queue', 'default'),
             (string) config('fiscal.retry.queue', 'default'),
         ], fn (string $name) => $name !== '')));

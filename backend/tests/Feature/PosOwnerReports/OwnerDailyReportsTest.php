@@ -221,6 +221,8 @@ class OwnerDailyReportsTest extends TestCase
         $delays = [];
         Bus::assertDispatched(SendOwnerDailyReport::class, function (SendOwnerDailyReport $job) use (&$delays) {
             $delays[] = (int) $job->delay;
+            // Wave S: the reports stay on `reports` (the sweep moved to its own queue), spread as before
+            $this->assertSame('reports', $job->queue);
 
             return true;
         });

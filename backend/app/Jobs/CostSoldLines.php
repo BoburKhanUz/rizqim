@@ -12,7 +12,8 @@ use Illuminate\Queue\InteractsWithQueue;
 
 /**
  * Wave A1 (tannarx kartasi, design 3.2): costs the sold lines of one store that have no cost row yet
- * (App\Domain\Pos\Costing\Sweep\CostSweeper), on the `reports` queue. Queued only by `costing:sweep`
+ * (App\Domain\Pos\Costing\Sweep\CostSweeper), on the `sweep` queue (queueName(); wave S: its own queue and
+ * worker, apart from the owners' nightly reports on `reports`). Queued only by `costing:sweep`
  * (routes/console.php, every five minutes) — never from a sale, a payment, a close, a receipt or a sync.
  *
  * Wave A2 (ombor daftari, design D2): the same run writes the lines' stock movements, the qozon postings and the
@@ -58,7 +59,18 @@ class CostSoldLines implements ShouldBeUnique, ShouldQueue
         public int $storeId,
         public ?string $from = null,
     ) {
-        $this->onQueue((string) config('orders.reports.queue', 'reports'));
+        $this->onQueue(self::queueName());
+    }
+
+    /**
+     * Wave S: the sweep's own queue (config/queue.php `sweep.queue`, the compose service `queue-sweep`). It shared
+     * `reports` with the owners' nightly reports, whose run at hundreds of stores made the five-minute sweeps wait.
+     */
+    public static function queueName(): string
+    {
+        $name = (string) config('queue.sweep.queue', 'sweep');
+
+        return $name !== '' ? $name : 'sweep';
     }
 
     public function uniqueId(): string

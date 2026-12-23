@@ -12,7 +12,8 @@ use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Wave A1 (tannarx kartasi, design 3.2): queues App\Jobs\CostSoldLines on the `reports` queue for every store that
+ * Wave A1 (tannarx kartasi, design 3.2): queues App\Jobs\CostSoldLines on the `sweep` queue (wave S: its own
+ * queue and worker, CostSoldLines::queueName()) for every store that
  * has at least one recipe (scheduled every five minutes, routes/console.php). The command itself only reads the
  * list of stores and queues; the costing is the job's.
  *

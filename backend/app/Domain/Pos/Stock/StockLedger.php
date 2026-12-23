@@ -202,6 +202,23 @@ final class StockLedger
     }
 
     /**
+     * Wave S: which of these order items the ledger holds as `waste` (a cooked void: CookedVoids). The cost sweeper
+     * asks under the store's lock before it posts a `sale`, so one plate never leaves as both.
+     *
+     * @param  array<int, int>  $orderItemIds
+     * @return list<int>
+     */
+    public function wastedIds(int $storeId, array $orderItemIds): array
+    {
+        if ($orderItemIds === []) {
+            return [];
+        }
+
+        return array_values($this->rows($storeId, StockMovement::SOURCE_ORDER_ITEM, $orderItemIds)->where('kind', StockMovementKind::WASTE->value)
+            ->distinct()->pluck('source_id')->map(fn ($id) => (int) $id)->all());
+    }
+
+    /**
      * What the ledger already holds of these qozons: the highest source_quantity posted (the quantity_produced the
      * ledger is up to) and the number of postings (= the seq of the next one). A batch with no row is absent.
      *

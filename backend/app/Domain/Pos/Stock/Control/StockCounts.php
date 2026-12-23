@@ -243,7 +243,8 @@ final class StockCounts
      * approver included. They could not approve it afterwards (`own_count`), and sending it in would freeze the
      * counter's work in progress.
      *
-     * 422 `lines` when nothing was counted; 409 `count_changed` when the count is posted or cancelled.
+     * 422 `lines` when nothing was counted; 409 `count_changed` when the count is posted or cancelled, for the opener
+     * and for anybody else alike (checked before the opener rule).
      */
     public function submit(StockCount $count, User $actor): StockCount
     {
@@ -251,10 +252,12 @@ final class StockCounts
             if ($count->status === StockCountStatus::SUBMITTED) {
                 return $count;
             }
+            // The state before the person: a posted or cancelled count is 409 `count_changed` to whoever reaches it;
+            // the opener rule is about a draft only
+            $this->needs($count, StockCountStatus::DRAFT);
             if ((int) $count->created_by !== (int) $actor->id && !self::isOwner($actor)) {
                 throw PosActionException::forbidden('not_own_draft', "Sanoqni faqat uni ochgan odam yoki do'kon egasi tasdiqlashga yuboradi.");
             }
-            $this->needs($count, StockCountStatus::DRAFT);
             $lines = StockCountLine::where('store_id', $count->store_id)->where('count_id', $count->id)->count();
             if ($lines === 0) {
                 throw ValidationException::withMessages(['lines' => 'Kamida bitta masalliqni sanab kiriting.']);
