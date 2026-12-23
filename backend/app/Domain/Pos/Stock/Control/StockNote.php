@@ -144,7 +144,7 @@ final class StockNote
     /** "3.500000" kg as "3,5 kg", "-1.200000" l as "−1,2 l", "12.000000" as "12 dona": at most 3 decimals. */
     private static function quantity(string $quantity, string $unit): string
     {
-        $value = BigDecimal::of($quantity)->toScale(3, \Brick\Math\RoundingMode::HalfUp)->stripTrailingZeros();
+        $value = BigDecimal::of($quantity)->toScale(3, \Brick\Math\RoundingMode::HalfUp)->strippedOfTrailingZeros();
         $text = str_replace('.', ',', (string) $value->abs());
 
         return ($value->isNegative() ? '−' : '') . $text . ($unit !== '' ? ' ' . $unit : '');

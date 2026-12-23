@@ -8,6 +8,7 @@ use App\Enums\MenuUnit;
 use App\Enums\StockMovementKind;
 use App\Models\Ingredient;
 use Brick\Math\BigDecimal;
+use Brick\Math\BigNumber;
 use Brick\Math\BigRational;
 use Brick\Math\RoundingMode;
 use Illuminate\Support\Carbon;
@@ -22,7 +23,10 @@ use Illuminate\Support\Facades\DB;
  * - low: a threshold exists and quantity <= min_quantity. No balance row counts as 0. A negative balance with a
  *   threshold is low; without one it is only the "minusda" mark the balances page already shows.
  * - days_left: a hint, never an alert: quantity / (what sales and qozons took in the last USAGE_DAYS days / that
- *   many days), one decimal, rounded down. Null when nothing is held or nothing was used.
+ *   many days), one decimal, rounded down. Null when nothing is held or nothing was used. Money review NIT1: use is
+ *   counted by when it HAPPENED (occurred_at: an offline till's old sales posted today are not this week's use),
+ *   what a voided line gave back (`return`) is taken off, and a branch whose ledger has been live for less than
+ *   USAGE_DAYS days divides by the days it has been live (at least one), not by the whole week.
  *
  * Quantities only: nothing here is money, so it may be shown to anybody who may read balances (stock.view), and
  * goes into a Telegram message whoever reads it.
@@ -55,6 +59,7 @@ final class LowStock
         $ids = array_keys($balances + $thresholds);
         sort($ids);
         $used = $this->used($storeId, $branchId, $ids);
+        $days = $used === [] ? BigRational::of(self::USAGE_DAYS) : $this->usageDays($storeId, $branchId);
 
         $rows = [];
         foreach ($ids as $id) {
@@ -65,7 +70,7 @@ final class LowStock
                 'quantity' => $quantity,
                 'min_quantity' => $minimum,
                 'low' => self::isLow($quantity, $minimum),
-                'days_left' => self::daysLeft($quantity, $used[$id] ?? '0'),
+                'days_left' => self::daysLeft($quantity, $used[$id] ?? '0', $days),
             ];
         }
 
@@ -117,27 +122,51 @@ final class LowStock
     }
 
     /**
-     * "15.0": for how many days $quantity lasts when $used was taken in the last USAGE_DAYS days. One decimal,
-     * rounded down. Null when nothing is held or nothing was used.
+     * "15.0": for how many days $quantity lasts when $used was taken in the last $days days (default: USAGE_DAYS;
+     * a fraction is fine, usageDays()). One decimal, rounded down. Null when nothing is held or nothing was used
+     * (also when returns outweigh what was taken).
      *
      * @return numeric-string|null
      */
-    public static function daysLeft(string $quantity, string $used): ?string
+    public static function daysLeft(string $quantity, string $used, BigNumber|string|int $days = self::USAGE_DAYS): ?string
     {
         $held = BigDecimal::of($quantity);
         $taken = BigDecimal::of($used);
-        if (!$held->isPositive() || !$taken->isPositive()) {
+        $over = BigRational::of($days);
+        if (!$held->isPositive() || !$taken->isPositive() || !$over->isPositive()) {
             return null;
         }
-        /** @var numeric-string $days */
-        $days = (string) $held->toBigRational()->multipliedBy(self::USAGE_DAYS)->dividedBy($taken)->toScale(1, RoundingMode::Down);
+        /** @var numeric-string $left */
+        $left = (string) $held->toBigRational()->multipliedBy($over)->dividedBy($taken)->toScale(1, RoundingMode::Down);
 
-        return $days;
+        return $left;
     }
 
     /**
-     * What sold lines and qozons took of these ingredients in the branch in the last USAGE_DAYS days (by when the
-     * row was posted), as a positive quantity per ingredient id. One grouped query on (store_id, branch_id, posted_at).
+     * Over how many days the use of the last USAGE_DAYS days was taken: USAGE_DAYS, or the days since the branch's
+     * ledger went live when that is less (to the second), never less than one day. Go-live as the
+     * sweep knows it (StockSweep::liveSince), for the branch: its first posting, or the earliest event that posting
+     * carried (a first sweep posts the sales of the days before it). On (store_id, branch_id, posted_at).
+     */
+    private function usageDays(int $storeId, int $branchId): BigRational
+    {
+        $rows = fn () => DB::table('stock_movements')->where('store_id', $storeId)->where('branch_id', $branchId);
+        $posted = $rows()->min('posted_at');
+        if ($posted === null) {
+            return BigRational::of(self::USAGE_DAYS);
+        }
+        $occurred = $rows()->where('posted_at', $posted)->min('occurred_at');
+        $live = min((string) $posted, (string) ($occurred ?? $posted));
+        $seconds = (int) Carbon::parse($live, 'UTC')->diffInSeconds(Carbon::instance(now())->utc(), false);
+        $seconds = max(86400, min(self::USAGE_DAYS * 86400, $seconds));
+
+        return BigRational::of($seconds)->dividedBy(86400);
+    }
+
+    /**
+     * What sold lines and qozons took of these ingredients in the branch in the last USAGE_DAYS days, by when it
+     * HAPPENED (occurred_at), less what voided lines gave back (`return`): the signed net per ingredient id (zero or
+     * below: nothing was used). One grouped query on stock_movements_occurred_index.
      *
      * @param  list<int>  $ingredientIds
      * @return array<int, numeric-string>
@@ -149,9 +178,9 @@ final class LowStock
         }
         $used = [];
         $rows = DB::table('stock_movements')->where('store_id', $storeId)->where('branch_id', $branchId)
-            ->where('posted_at', '>', Carbon::instance(now())->utc()->subDays(self::USAGE_DAYS)->format('Y-m-d H:i:s'))
-            ->whereIn('kind', [StockMovementKind::SALE->value, StockMovementKind::BATCH_OPEN->value])
             ->whereIn('ingredient_id', $ingredientIds)
+            ->where('occurred_at', '>', Carbon::instance(now())->utc()->subDays(self::USAGE_DAYS)->format('Y-m-d H:i:s'))
+            ->whereIn('kind', [StockMovementKind::SALE->value, StockMovementKind::BATCH_OPEN->value, StockMovementKind::RETURN->value])
             ->groupBy('ingredient_id')
             ->selectRaw('ingredient_id, -sum(quantity) AS used')
             ->get();

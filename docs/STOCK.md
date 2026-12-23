@@ -221,6 +221,11 @@ piece, optional `amount`), optional `note`, `cash_movement_uuid`, `confirm`.
   (`source = receipt`, note `Kirim №N bekor qilindi`). So voiding several receipts in any order never leaves a voided
   receipt's price in force while an older legitimate one exists. An ingredient with no such row keeps its price. The
   void looks through the ingredient's newest 200 journal rows. Where nothing is left on the shelf, the average is restored (§3). Repeating a void writes nothing (`already`). Sales already costed are unchanged.
+- **A void belongs to the time of what it voids.** A reversal row carries the `occurred_at` of the row it takes back
+  (the receipt's time), and `posted_at` = the moment of the void (the header's `voided_at`). So a receipt and its void
+  net out in every reading by event time (a count's "what moved after `counted_at`", a variance period) whenever the
+  void is typed. The average, `stock:rebuild`, cost history and the Harakatlar list go by posting order (`id`,
+  `posted_at`) and are not affected. The same holds for a voided write-off (§9).
 - Audit: `stock.received`, `stock.receipt_voided` (and `ingredient.price_changed`).
 
 ## 7. Stock counts (sanoq)
@@ -234,8 +239,8 @@ ledger. Code: `Control/StockCounts`, `Control/CountView`.
 | type | `PUT /counts/{uuid}/lines` | upsert by ingredient (g / kg / ml / l / piece, converted to the base unit). `0` is a count; `null` removes the line. An ingredient without a line is **not counted and not touched**. At most 500 lines, 100 000 base units each. Only **the count's opener and the owner** type or remove lines: anybody else, an approver included, gets 403 `not_own_draft` |
 | submit | `POST …/submit` | needs a line; `counted_at` = the server's clock now (no backdating) |
 | send back | `POST …/reopen` (`reason`) | approver; back to draft, `counted_at` cleared, the reason is shown to the counter |
-| review | `GET …/review` | approver; counted, expected, difference and `entered_by` (who set the line's figure), and the receipts and write-offs stamped after `counted_at` |
-| approve | `POST …/post` | approver; posts the adjustments and freezes the count |
+| review | `GET …/review` | approver; runs the store's sweep first (below), then counted, expected, difference and `entered_by` (who set the line's figure), and the receipts and write-offs stamped after `counted_at` |
+| approve | `POST …/post` | approver; runs the store's sweep first, then posts the adjustments and freezes the count |
 | cancel | `POST …/cancel` (`reason`) | approver: any open count; a counter: their own draft (their own in another state: 403 `not_own_draft`) |
 
 **Posting**, under the store's ledger lock, with C = `counted_at`:
@@ -246,6 +251,17 @@ expected   = balance now − after
 difference = counted − expected          → one `adjust` row when not 0, occurred_at = C
 new balance = balance now + difference  = counted + after
 ```
+
+**The sweep runs first.** Stock leaves the ledger up to five minutes after a payment (§4). A sale paid before the
+count that the ledger has not seen yet would make `expected` too high: the approval would adjust it away and the next
+sweep would deduct it a second time. So the review and the approval of a submitted count run the store's cost sweep
+once before they read the balances (`StockCounts::sweepFirst`: outside the ledger lock, the sweeper's own short
+transactions; not for a count that is posted already, nor for a caller the approval is refused to). When the sweep
+fails it is logged and the count goes on with the ledger as it is. An offline till that syncs after the approval is
+still outside this (§15).
+
+A receipt or a write-off from before the count that is **voided** between submit and approval is not part of `after`
+(its reversal carries the time of the document, §6): the count sees the books without it.
 
 So what was sold or received between submit and approval stays applied on top of the counted figure. An ingredient
 never stocked here has `expected` 0: counting it in is a way to enter an opening balance (it adopts the journal price
@@ -292,6 +308,10 @@ variance_amount  = V × the line's frozen unit cost        2 decimals; null with
 - Flags: `first_count` (no previous line: only expected, counted, difference), `negative_before` (the ledger was below
   zero), `no_receipts` (a surplus with no receipt in the period), `late_postings` (movements of the period posted after
   the approval; the report moves with them, the balance does not).
+- A receipt or write-off of the period that is voided **after** the count was approved nets out in that period (its
+  reversal has the document's `occurred_at`) and counts as a late posting there: the quantity shows as variance of the
+  period it belongs to, not as negative waste or a negative receipt in the next one. The balance takes the reversal at
+  once; the next count's `difference` puts the books right.
 - `theoretical` for a qozon is its **planned** consumption (output × recipe). Qozon write-offs are not in `waste`: their
   ingredients are already in `theoretical`.
 - Needs `stock.adjust` and the owner or manager role. `variance_amount` and `totals` (`shortage_amount`,
@@ -307,7 +327,9 @@ effect at once, `written_at` is the server's clock, and the balance may go below
 holds more than zero.
 
 - Writing off needs `stock.manage` (the people who enter stock-in). **Voiding** (`…/{uuid}/void`, `reason`) needs
-  `stock.adjust` and the owner or manager role; it posts the exact negation of the rows, once.
+  `stock.adjust` and the owner or manager role; it posts the exact negation of the rows, once. The reversal rows carry
+  the write-off's own `occurred_at` (`posted_at` and `voided_at` say when it was voided): a voided write-off belongs
+  to its original time (§6), so it nets out for a count taken in between and in the variance of its period.
 - Audit: `stock.written_off`, `stock.writeoff_voided` (quantities, no money).
 
 **Waste report** (`GET /owner/stock/waste?from=&to=`, default the last 30 days, at most 93 apart; `Control/WasteReport`).
@@ -318,7 +340,11 @@ Two sections that are never added together:
 2. `dishes`: ready food written off a qozon (`menu_batch_writeoffs`), by dish and reason. It does **not** move the
    ledger (the ingredients left when the qozon was started). Unsold leftovers have their own total.
 
-So'm figures only with a cost permission.
+So'm figures only with a cost permission. A `waste` row written while its ingredient had no price is worth nothing in
+a sum, and a figure that lacks such rows says so: an `ingredients` row carries `amount_partial: true` when it adds up
+priced and unpriced rows (`amount` is the priced part; a row with no price at all has `amount: null`), and
+`ingredients_amount_partial: true` when the section's total lacks any quantity. The screens show such a figure as
+"≈ qisman".
 
 ## 10. Cooked voids
 
@@ -331,10 +357,18 @@ consumption rules as a sale.
 - **Not taken:** a line voided with `restock: true` (`order_items.void_restock`: it was not cooked); an online order's
   line (no `fire_mode`); a line paid and deducted before it was voided (its `sale` rows stay); a dish without a recipe.
   A store without any recipe is not swept.
-- **Only from A3's go-live for the store:** the later of the first run of this pass (`stock_sweep_cursors.created_at`)
-  and the ledger's go-live. Older voids are never posted.
+- **Paid, then voided before the sweep ran.** The cost sweep never costs a voided line, so a line that was sent, paid
+  and voided (without restock) inside the five minutes before its first sweep gets no `sale` row and no
+  `order_item_costs` row: this pass posts it as `waste`, once. The food left the store room either way; it is in the
+  waste report, not in the profit report's cost.
+- **Only from A3's go-live for the store:** the first run of this pass (`stock_sweep_cursors.created_at`). Older voids
+  are never posted. The floor never moves: a cursor row from before the column gets its last write as `created_at`
+  on the next walk, once, and the moment the ledger went live plays no part (for a store without a ledger row that
+  moment follows the clock).
 - The five-minute run walks forward from the cursor, looking at a void 2 minutes after it happened, at most 200 lines a
-  run. The nightly catch-up (and `costing:sweep --from`) repairs what the cursor passed, never before the floor.
+  run. The nightly catch-up (and `costing:sweep --from`) repairs what the cursor passed, never before the floor: at
+  most 50 batches of 200 lines that have something to post. A batch of lines without a recipe (they never get a row,
+  so they are read again every night) is passed without counting, up to 1 000 batches read in all.
 - No `order_item_costs` row is written, so the profit report does not change.
 
 ## 11. Low stock and the nightly stock message
@@ -343,7 +377,9 @@ consumption rules as a sale.
 it; audited as `stock.threshold_changed`. An ingredient is **low** when a threshold is set and the balance is at or below
 it (no balance counts as 0). It is evaluated **when read**: nothing fires at the moment stock crosses the line, and the
 till shows no warning. The Qoldiq page marks low rows (`low=1` filters them) with `days_left`: the balance ÷ the average
-daily use (`sale` + `batch_open`) of the last 7 days, one decimal, rounded down.
+daily use of the last 7 days, one decimal, rounded down. Use is `sale` + `batch_open` less `return`, by when it
+happened (`occurred_at`: old sales of an offline till posted today are not this week's use). A branch whose ledger has
+been live for less than 7 days divides by the days it has been live (at least one), not by 7.
 
 **Stock message** (`Control/StockNote`): after the evening Telegram report is sent, a second message to the same chats,
 per branch of the report:
@@ -401,7 +437,19 @@ ledger is never changed.
   while the kitchen is closed.
 - A sale that happened before `counted_at` but arrives after the approval (an offline till), and a qozon topped up
   after a count that was started before it, are deducted again on top of the count: the balance stays too low by that
-  until the next count.
+  until the next count. (A sale the till had already sent is not in this: the approval sweeps first, §7.) The same
+  when the sweep before an approval fails, or stops at its batch limit on a large backlog.
+- **One-second ties.** Every instant has one-second resolution and "after the count" is strictly later than
+  `counted_at`. A sale, receipt or write-off stamped in the very second of the submit counts as **before** the count
+  (part of `expected`, and of the period that ends with this count), although it may have happened just after the
+  shelf was looked at. Two counts submitted in the same second share their instant: the period between them is empty.
+  A price or recipe version that starts in the second of a sale is in force for it (§5). Count while nothing is being
+  sold or received.
+- A receipt or write-off voided after a count was approved changes that period's variance afterwards (flagged
+  `late_postings`), and the waste report of the write-off's own day; reports already read or sent are not re-sent.
+- The waste report's so'm lacks what was written off while an ingredient had no price (`amount_partial`). A
+  write-off's own `total_amount` in the list, and a dish row of the qozon section, are still the priced part only,
+  without a mark.
 - Variance does not say why: a theft, a wrong recipe, a wrong qozon yield or a missing recipe all look like shortage.
 - A posted count cannot be undone; a wrong one is corrected by a new count.
 - An approver who did not open a count cannot change its figures: they **correct it by sending it back** with a

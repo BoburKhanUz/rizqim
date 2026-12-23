@@ -172,7 +172,7 @@ final class StockWriteoffs
             $postings = [];
             foreach ($this->ledger->writeoffRows($storeId, (int) $writeoff->id) as $row) {
                 if ($row->kind === StockMovementKind::WASTE && BigDecimal::of((string) $row->quantity)->isNegative()) {
-                    $postings[] = StockPosting::voidWaste($row, self::VOID_SEQ + (int) $row->seq, (int) $actor->id, $reason, $now);
+                    $postings[] = StockPosting::voidWaste($row, self::VOID_SEQ + (int) $row->seq, (int) $actor->id, $reason);
                 }
             }
             $this->ledger->post($storeId, $postings, $now);

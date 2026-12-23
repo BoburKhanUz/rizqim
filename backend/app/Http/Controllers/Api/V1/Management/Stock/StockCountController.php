@@ -260,8 +260,8 @@ class StockCountController extends StockController
      * Tekshirish: what approving would do
      *
      * The approver's page of a submitted count: `lines[]` by name with `counted`, `expected` (what the books held at
-     * `counted_at`: the balance now minus everything that happened after it; computed now, so it moves while late
-     * sales arrive), `difference` (counted − expected: what the approval will post) and `entered_by` ({id, name}:
+     * `counted_at`: the balance now minus everything that happened after it; computed now, after the sales paid
+     * since the last five-minute sweep are deducted, so it moves while late sales arrive), `difference` (counted − expected: what the approval will post) and `entered_by` ({id, name}:
      * who set the line's figure). `after_count`: the
      * `receipts[]` and `writeoffs[]` of the branch entered with a time after the count (`uuid`, `occurred_at`,
      * `lines[]`): goods that were already on the shelf when it was counted are counted twice, so send the count back
@@ -278,7 +278,8 @@ class StockCountController extends StockController
      * Tasdiqlash: approve (post) a count
      *
      * Posts an `adjust` movement for every line whose count differs from what the books held at `counted_at` and
-     * freezes the count. The owner or a manager with stock.adjust; 403 `own_count`: a manager does not approve a
+     * freezes the count. The sales paid since the last five-minute sweep are deducted first, so a sale from just
+     * before the count is not taken twice. The owner or a manager with stock.adjust; 403 `own_count`: a manager does not approve a
      * count they opened, sent in or typed a line of (the owner does). Safe to repeat: a count already posted answers 200 with
      * `already` true and writes nothing (an Idempotency-Key is accepted and not needed). 409 `count_changed`: the
      * count is not submitted (sent back or cancelled meanwhile); 409 `stock_busy`: the ledger is busy, try again.

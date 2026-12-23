@@ -41,8 +41,11 @@ use Illuminate\Support\Facades\Log;
  *
  * THE FLOOR (supervisor's decision): no cooked void from before A3 went live for the store is ever posted, by the
  * walk or by the nightly repair. Go-live is the store's first walk: it makes the store's stock_sweep_cursors row,
- * and that row's created_at is the floor (a row from before the column: its updated_at), together with the moment
- * the store's ledger went live ($live). A store whose ledger is weeks old gets none of its old voids written off.
+ * and that row's created_at is the floor. A store whose ledger is weeks old gets none of its old voids written off.
+ * Money review NIT5: the floor never moves. A row from before the column has no created_at: the first walk that
+ * meets it writes its last write (updated_at) there, once; until then that is read as the floor. And the moment the
+ * store's ledger went live is no part of it: for a store without a ledger row that moment follows the clock
+ * (StockSweep::liveSince), which would carry the floor past voids the repair still owes.
  *
  * What is posted: Consumption of the line by the recipes in force when it was SENT (when it was cooked), by the same
  * rules as a sale (LineStock: a qozon portion gives its modifiers only, a daily set its parts, a combo the sum of its
@@ -57,6 +60,9 @@ use Illuminate\Support\Facades\Log;
  * repair() (the nightly catch-up, or a repair with --from): reads the window again, by the ledger alone (no `waste`
  * row), for what the cursor walked past: a void whose transaction committed late, a line the database refused. It
  * never moves the cursor, never reaches back before the floor, and does nothing for a store no walk has visited.
+ * A line without a recipe never gets a row, so it is read again every night: a batch that has nothing to post does
+ * not count against REPAIR_BATCHES (it costs one read), only against REPAIR_SCAN_BATCHES, so such lines cannot keep
+ * the repair from the lines behind them.
  *
  * Idempotent twice over, like the other passes: the ledger is read again under the lock, and its unique key
  * (order_item, line, waste, ingredient, 0) refuses a second posting. A line the database refuses is logged and left
@@ -70,8 +76,11 @@ final class CookedVoids
     /** A void is looked at only this long after its voided_at: its transaction has committed by then */
     public const SETTLE_SECONDS = 120;
 
-    /** The nightly run reads at most this many batches of lines that have no waste row */
+    /** The nightly run posts for at most this many batches of lines that have no waste row */
     public const REPAIR_BATCHES = 50;
+
+    /** The nightly run reads at most this many batches in all, those with nothing to post (no recipe) included */
+    public const REPAIR_SCAN_BATCHES = 1000;
 
     public function __construct(
         private readonly CostBooks $books,
@@ -81,7 +90,7 @@ final class CookedVoids
     /**
      * The five-minute run: the next lines after the store's cursor. Returns the number of ledger rows written.
      */
-    public function walk(int $storeId, CarbonImmutable $live, ?CarbonImmutable $now = null): int
+    public function walk(int $storeId, ?CarbonImmutable $now = null): int
     {
         $now ??= CarbonImmutable::now('UTC');
         $until = $now->utc()->subSeconds(self::SETTLE_SECONDS)->startOfSecond();
@@ -91,8 +100,13 @@ final class CookedVoids
             $at = $now->utc()->startOfSecond()->format('Y-m-d H:i:s');
             DB::transaction(fn () => DB::table('stock_sweep_cursors')->insertOrIgnore(['store_id' => $storeId, 'created_at' => $at, 'updated_at' => $at]));
             $cursor = $this->cursor($storeId);
+        } elseif ($cursor->created_at === null && $cursor->updated_at !== null) {
+            // A row from before created_at existed: its last write becomes its creation, once, before this walk
+            // writes the row again (the floor must not follow updated_at)
+            DB::transaction(fn () => DB::table('stock_sweep_cursors')->where('store_id', $storeId)->whereNull('created_at')->update(['created_at' => $cursor->updated_at]));
+            $cursor = $this->cursor($storeId);
         }
-        $floor = self::floor($cursor, $live);
+        $floor = self::floor($cursor);
         if ($cursor !== null && $cursor->void_cursor_at !== null) {
             $from = [CarbonImmutable::parse((string) $cursor->void_cursor_at, 'UTC'), (int) ($cursor->void_cursor_id ?? 0)];
         } else {
@@ -121,24 +135,30 @@ final class CookedVoids
      * The nightly run: every line voided since $since (and not before the floor) that has no ledger row. Returns the number
      * of ledger rows written.
      */
-    public function repair(int $storeId, CarbonImmutable $since, CarbonImmutable $live, ?CarbonImmutable $now = null): int
+    public function repair(int $storeId, CarbonImmutable $since, ?CarbonImmutable $now = null): int
     {
         $now ??= CarbonImmutable::now('UTC');
         $until = $now->utc()->subSeconds(self::SETTLE_SECONDS)->startOfSecond();
         // No walk has visited the store yet: A3 is not live for it, there is nothing to repair
-        $floor = self::floor($this->cursor($storeId), $live);
+        $floor = self::floor($this->cursor($storeId));
         if ($floor === null) {
             return 0;
         }
         $from = [($since->lessThan($floor) ? $floor : $since)->utc()->startOfSecond(), 0];
 
         $written = 0;
-        for ($batch = 0; $batch < self::REPAIR_BATCHES && !$from[0]->greaterThan($until); $batch++) {
+        $posting = 0;
+        for ($batch = 0; $batch < self::REPAIR_SCAN_BATCHES && $posting < self::REPAIR_BATCHES && !$from[0]->greaterThan($until); $batch++) {
             $lines = CostSweeper::reading(fn () => $this->candidates($storeId, $from[0], $from[1], $until)->get());
             if ($lines->isEmpty()) {
                 break;
             }
-            $written += $this->write($storeId, CostSweeper::reading(fn () => $this->plan($storeId, $lines)), null);
+            $plan = CostSweeper::reading(fn () => $this->plan($storeId, $lines));
+            // A batch of lines that take nothing (no recipe) is passed without counting: it must not starve the rest
+            if ($plan !== []) {
+                $posting++;
+                $written += $this->write($storeId, $plan, null);
+            }
             if ($lines->count() < self::BATCH) {
                 break;
             }
@@ -156,18 +176,15 @@ final class CookedVoids
     }
 
     /**
-     * The moment before which no cooked void is posted: the later of the ledger's go-live and the creation of the
-     * store's cursor row (a row from before that column: its last write). Null: no row, or a row that says neither.
+     * The moment before which no cooked void is posted: the creation of the store's cursor row, which never changes
+     * (a row from before that column, until a walk has written it: its last write). Null: no row, or a row that
+     * says neither.
      */
-    private static function floor(?object $cursor, CarbonImmutable $live): ?CarbonImmutable
+    private static function floor(?object $cursor): ?CarbonImmutable
     {
         $created = $cursor === null ? null : ($cursor->created_at ?? $cursor->updated_at);
-        if ($created === null) {
-            return null;
-        }
-        $created = CarbonImmutable::parse((string) $created, 'UTC');
 
-        return ($created->greaterThan($live) ? $created : $live)->utc()->startOfSecond();
+        return $created === null ? null : CarbonImmutable::parse((string) $created, 'UTC')->utc()->startOfSecond();
     }
 
     /**

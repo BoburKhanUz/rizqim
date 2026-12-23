@@ -82,9 +82,14 @@ final class StockPosting
      * The reversal of a posted stock-in row (its receipt is voided): -quantity, -amount, the same unit cost.
      * `$seq` must differ from every row the receipt already has for that ingredient (the unique key): number the
      * reversal rows after the receipt's highest seq. `$fallbackAverage`: see the constructor (the ingredient's
-     * journal price after the void put it back). `$at`: when it is voided (default: now).
+     * journal price after the void put it back).
+     *
+     * A3 money review S2: the reversal HAPPENED when the row it reverses did (occurred_at is that row's), so the two
+     * net out in every reading by event time (a stock count's "what moved after the count", the variance of a
+     * period) whenever the void is typed. When it was voided is the row's posted_at (StockLedger::post) and the
+     * receipt's voided_at.
      */
-    public static function voidIn(StockMovement $in, int $seq, ?int $createdBy = null, ?string $note = null, ?string $fallbackAverage = null, ?CarbonInterface $at = null): self
+    public static function voidIn(StockMovement $in, int $seq, ?int $createdBy = null, ?string $note = null, ?string $fallbackAverage = null): self
     {
         if ($in->kind !== StockMovementKind::IN || !BigDecimal::of($in->quantity)->isPositive()) {
             throw new InvalidArgumentException('Only a stock-in row can be voided.');
@@ -92,7 +97,7 @@ final class StockPosting
 
         return new self(
             $in->branch_id, $in->ingredient_id, StockMovementKind::IN, BigDecimal::of($in->quantity)->negated()->__toString(),
-            StockMovement::SOURCE_RECEIPT, $in->source_id, $at ?? now(),
+            StockMovement::SOURCE_RECEIPT, $in->source_id, $in->occurred_at,
             $in->amount === null ? null : $in->unit_cost, $in->amount === null ? null : BigDecimal::of($in->amount)->negated()->__toString(),
             $seq, null, $createdBy, $note, $in->amount === null ? null : $fallbackAverage,
         );
@@ -152,9 +157,10 @@ final class StockPosting
     /**
      * A3: the reversal of a posted write-off row (its write-off is voided): the exact negation, with that row's unit
      * cost. `$seq` must differ from every row the write-off already has for that ingredient: number the reversal
-     * rows after the write-off's highest seq. `$at`: when it is voided (default: now).
+     * rows after the write-off's highest seq. As voidIn(): occurred_at is that of the row it reverses; when it was
+     * voided is posted_at.
      */
-    public static function voidWaste(StockMovement $waste, int $seq, ?int $createdBy = null, ?string $note = null, ?CarbonInterface $at = null): self
+    public static function voidWaste(StockMovement $waste, int $seq, ?int $createdBy = null, ?string $note = null): self
     {
         if ($waste->kind !== StockMovementKind::WASTE || $waste->source_type !== StockMovement::SOURCE_WRITEOFF || !BigDecimal::of($waste->quantity)->isNegative()) {
             throw new InvalidArgumentException('Only a write-off row can be voided.');
@@ -162,7 +168,7 @@ final class StockPosting
 
         return new self(
             $waste->branch_id, $waste->ingredient_id, StockMovementKind::WASTE, BigDecimal::of($waste->quantity)->negated()->__toString(),
-            StockMovement::SOURCE_WRITEOFF, $waste->source_id, $at ?? now(), $waste->unit_cost, null, $seq, null, $createdBy, $note,
+            StockMovement::SOURCE_WRITEOFF, $waste->source_id, $waste->occurred_at, $waste->unit_cost, null, $seq, null, $createdBy, $note,
         );
     }
 

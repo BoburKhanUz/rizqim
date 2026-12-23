@@ -37,9 +37,14 @@ use Illuminate\Support\Facades\DB;
  *
  * THE rule of this class, as StockView's: a so'm figure (`amount`, `total_amount`, `ingredients_amount`,
  * `dishes_amount`, `unsold_amount`) is put into the answer only when `$money` is true (StockView::seesMoney); the
- * keys are ABSENT otherwise. An ingredient row is worth |quantity| x the row's own unit cost (what the branch's
+ * keys are ABSENT otherwise (`amount_partial` and `ingredients_amount_partial` with them). An ingredient row is worth |quantity| x the row's own unit cost (what the branch's
  * average, or the journal, said when it was written); a dish row is worth the portions x the dish's unit cost by
  * the recipe and prices in force when its qozon was started.
+ *
+ * Money review NIT3: a ledger row written while its ingredient had no price is worth nothing in a sum. A figure that
+ * lacks such rows is never shown as if it were whole: an ingredient row whose group mixes priced and unpriced rows
+ * carries `amount_partial` true (its `amount` is the priced part), and `ingredients_amount_partial` is true when the
+ * section's total lacks any row at all (a partial group, or a group without any price, whose `amount` is null).
  */
 final class WasteReport
 {
@@ -89,12 +94,13 @@ final class WasteReport
      */
     public function report(int $storeId, int $branchId, string $from, string $to, string $timezone, bool $money): array
     {
-        [$ingredients, $ingredientsAmount] = $this->ingredients($storeId, $branchId, $from, $to, $timezone, $money);
+        [$ingredients, $ingredientsAmount, $ingredientsPartial] = $this->ingredients($storeId, $branchId, $from, $to, $timezone, $money);
         [$dishes, $dishesAmount, $unsoldAmount] = $this->dishes($storeId, $branchId, $from, $to, $money);
 
         $report = ['ingredients' => $ingredients, 'dishes' => $dishes];
         if ($money) {
             $report['ingredients_amount'] = $ingredientsAmount;
+            $report['ingredients_amount_partial'] = $ingredientsPartial;
             $report['dishes_amount'] = $dishesAmount;
             $report['unsold_amount'] = $unsoldAmount;
         }
@@ -169,7 +175,7 @@ final class WasteReport
     /**
      * Section 1: the `waste` rows of the ledger by reason and ingredient.
      *
-     * @return array{0: list<array<string, mixed>>, 1: string}
+     * @return array{0: list<array<string, mixed>>, 1: string, 2: bool} the rows, their total, and whether the total lacks unpriced rows
      */
     private function ingredients(int $storeId, int $branchId, string $from, string $to, string $timezone, bool $money): array
     {
@@ -177,7 +183,7 @@ final class WasteReport
         $first = CarbonImmutable::parse($from, $timezone)->startOfDay()->utc()->format('Y-m-d H:i:s');
         $end = CarbonImmutable::parse($to, $timezone)->startOfDay()->addDay()->utc()->format('Y-m-d H:i:s');
         // Each row is worth |quantity| x its own unit cost, rounded per row as a write-off's line is
-        $select = 'm.ingredient_id, -sum(m.quantity) as quantity, sum(round(-m.quantity * m.unit_cost, 2)) as amount';
+        $select = 'm.ingredient_id, -sum(m.quantity) as quantity, sum(round(-m.quantity * m.unit_cost, 2)) as amount, count(*) filter (where m.unit_cost is null) as unpriced';
 
         // Manual write-offs that still stand (a voided one is left out with its reversal rows)
         $written = DB::table('stock_movements as m')
@@ -202,6 +208,7 @@ final class WasteReport
 
         $rows = [];
         $total = BigDecimal::zero();
+        $partial = false;
         foreach ($all as $sum) {
             $ingredient = $ingredients->get((int) $sum->ingredient_id);
             $reason = StockWasteReason::tryFrom((string) $sum->reason);
@@ -215,14 +222,17 @@ final class WasteReport
             ];
             if ($money) {
                 $row['amount'] = $sum->amount === null ? null : StockView::money($sum->amount);
+                // The priced part only: some rows of the group were written without a price
+                $row['amount_partial'] = $sum->amount !== null && (int) $sum->unpriced > 0;
                 $total = $total->plus($row['amount'] ?? '0');
+                $partial = $partial || (int) $sum->unpriced > 0;
             }
             $rows[] = $row;
         }
         usort($rows, fn (array $a, array $b) => (($order[$a['reason']] ?? 99) <=> ($order[$b['reason']] ?? 99))
             ?: strcmp(mb_strtolower((string) $a['name']), mb_strtolower((string) $b['name'])) ?: ($a['ingredient_id'] <=> $b['ingredient_id']));
 
-        return [$rows, StockView::money($total)];
+        return [$rows, StockView::money($total), $partial];
     }
 
     /**

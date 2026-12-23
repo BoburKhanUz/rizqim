@@ -3,6 +3,7 @@
 namespace App\Domain\Pos\Stock\Control;
 
 use App\Domain\Pos\Billing\PosActionException;
+use App\Domain\Pos\Costing\Sweep\CostSweeper;
 use App\Domain\Pos\Stock\AverageCost;
 use App\Domain\Pos\Stock\StockBalances;
 use App\Domain\Pos\Stock\StockLedger;
@@ -21,6 +22,7 @@ use Brick\Math\RoundingMode;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -32,6 +34,11 @@ use Illuminate\Validation\ValidationException;
  * - post() adjusts by counted - expected, where expected is what the ledger held AT THAT INSTANT: the balance now
  *   minus everything that happened after it (by occurred_at). A sale or a receipt between the count and its
  *   approval stays applied on top of the counted quantity.
+ * - Money review S1: stock leaves the ledger up to five minutes after a payment (the sweeper). A sale paid before
+ *   the count that the ledger has not seen yet would be adjusted away by the approval and then deducted again by
+ *   the sweep. So review() and post() of a submitted count run the store's sweep once first (sweepFirst()), outside
+ *   the ledger lock; when it fails it is logged and the count goes on. An offline till that syncs after the approval
+ *   is still the accepted limit (the variance report flags it as a late posting).
  * - The difference moves at the branch's average, which does not change. An ingredient the branch never priced that
  *   is counted in adopts the journal price as its average (a first count is the opening balance).
  * - Who may do what is the caller's to check (stock.count: open, type, submit, cancel one's own draft; stock.adjust:
@@ -308,6 +315,10 @@ final class StockCounts
     public function post(StockCount $count, User $actor): array
     {
         $storeId = (int) $count->store_id;
+        // Not for a count that is posted already, nor for somebody the approval is refused to below
+        if ($count->status === StockCountStatus::SUBMITTED && (self::isOwner($actor) || !$this->hadHandIn($count, $actor))) {
+            $this->sweepFirst($storeId);
+        }
 
         return $this->ledger->locked($storeId, function () use ($storeId, $count, $actor) {
             $count = StockCount::where('store_id', $storeId)->whereKey($count->id)->lockForUpdate()->firstOrFail();
@@ -373,7 +384,8 @@ final class StockCounts
 
     /**
      * What approving the count would do, line by line, in line order. For a submitted count the figures are computed
-     * NOW as post() would (the balance, minus what happened after counted_at): they move while sales are swept. For
+     * NOW as post() would (the store is swept first, then the balance, minus what happened after counted_at): they
+     * move while late sales arrive. For
      * a posted count they are the frozen ones. `expected`, `difference` and `unit_cost` are not for somebody who
      * only counts (stock.count without stock.adjust); `unit_cost` is money (StockView::seesMoney).
      *
@@ -399,6 +411,7 @@ final class StockCounts
             return $rows;
         }
         $this->needs($count, StockCountStatus::SUBMITTED);
+        $this->sweepFirst((int) $count->store_id);
         $figures = $this->figures($count, $lines);
         foreach ($lines as $line) {
             $rows[] = [
@@ -408,6 +421,23 @@ final class StockCounts
         }
 
         return $rows;
+    }
+
+    /**
+     * Money review S1: deducts the store's sold lines that the five-minute sweeper has not reached yet (and its
+     * qozons, returns and cooked voids), so that the figures of a submitted count are taken from a ledger that knows
+     * every sale paid before the count. The sweeper's own short transactions, under the ledger lock it takes itself:
+     * never called from inside locked(). Idempotent. A failure only leaves the ledger as late as it was: logged, and
+     * the count goes on (an approval is never held up by the sweeper).
+     */
+    private function sweepFirst(int $storeId): void
+    {
+        try {
+            // Resolved when needed: opening, typing and submitting a count never build the sweeper
+            app(CostSweeper::class)->sweep($storeId);
+        } catch (\Throwable $e) {
+            Log::warning('Cost sweep before a stock count is reviewed or posted failed', ['store_id' => $storeId, 'error' => mb_substr($e->getMessage(), 0, 300)]);
+        }
     }
 
     /** How many counts of the branch are submitted and wait for an approval (0 or 1: a branch has one open count). */

@@ -217,7 +217,7 @@ final class StockReceipts
             foreach ($lines as $line) {
                 $journal = $line->amount === null ? null : IngredientPrice::where('store_id', $storeId)->where('ingredient_id', $line->ingredient_id)
                     ->orderByDesc('effective_from')->orderByDesc('id')->value('price');
-                $postings[] = StockPosting::voidIn($line, self::VOID_SEQ + (int) $line->seq, (int) $actor->id, $reason, $journal === null ? null : (string) $journal, $now);
+                $postings[] = StockPosting::voidIn($line, self::VOID_SEQ + (int) $line->seq, (int) $actor->id, $reason, $journal === null ? null : (string) $journal);
             }
             if ($postings !== []) {
                 $this->ledger->post($storeId, $postings, $now);

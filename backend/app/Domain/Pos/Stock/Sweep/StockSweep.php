@@ -42,7 +42,7 @@ use Illuminate\Support\Facades\Log;
  * and so does a line without a fire_mode (an online order's: in the kitchen from the start); a refund moves nothing.
  *
  * cookedVoids() (A3): a till line that reached the kitchen and was voided before it was paid is posted as `waste`
- * (CookedVoids: which lines, the cursor, the nightly repair). Never before the store's ledger went live (liveSince()).
+ * (CookedVoids: which lines, the cursor, the nightly repair). Never before A3 went live for the store (its first walk).
  *
  * The candidate reads of all run under the sweeper's statement_timeout (CostSweeper::reading), like the lines'.
  *
@@ -261,11 +261,10 @@ final class StockSweep
     public function cookedVoids(int $storeId, ?CarbonImmutable $repairSince = null): int
     {
         $now = CarbonImmutable::now('UTC');
-        $live = $this->liveSince($storeId, $now);
         // Resolved when the pass runs: a pass that cannot even be built fails as a pass (CostSweeper::stockPass)
         $voids = app(CookedVoids::class);
 
-        return $repairSince !== null ? $voids->repair($storeId, $repairSince, $live, $now) : $voids->walk($storeId, $live, $now);
+        return $repairSince !== null ? $voids->repair($storeId, $repairSince, $now) : $voids->walk($storeId, $now);
     }
 
     /**

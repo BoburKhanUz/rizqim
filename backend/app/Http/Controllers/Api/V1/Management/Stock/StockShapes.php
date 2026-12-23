@@ -33,8 +33,8 @@ final class StockShapes
         . 'receipts: int, received: bool, suggested_ingredient_id: int|null, amount?: string, received_amount?: string, '
         . 'remaining_amount?: string}';
 
-    // --- A3 (nazorat). The so'm keys of these (`amount`, `total_amount`, `ingredients_amount`, `dishes_amount`,
-    // `unsold_amount`, `variance_amount`, `totals`, `revenue`) are optional in the same way. `differing_lines` is
+    // --- A3 (nazorat). The so'm keys of these (`amount`, `amount_partial`, `total_amount`, `ingredients_amount`,
+    // `ingredients_amount_partial`, `dishes_amount`, `unsold_amount`, `variance_amount`, `totals`, `revenue`) are optional in the same way. `differing_lines` is
     // present only for an approver (stock.adjust): somebody who only counts is told nothing the ledger knows.
 
     public const THRESHOLD_CHANGE = 'array{ingredient_id: int, min_quantity: string|null, previous: string|null}';
@@ -68,7 +68,7 @@ final class StockShapes
         . 'lines: list<' . self::WRITEOFF_LINE . '>, total_amount?: string|null}';
 
     public const WASTE_INGREDIENT = 'array{reason: string, reason_label: string, ingredient_id: int, name: string|null, base_unit: string|null, '
-        . 'quantity: string, amount?: string|null}';
+        . 'quantity: string, amount?: string|null, amount_partial?: bool}';
 
     public const WASTE_DISH = 'array{product_id: int, product_variant_id: int|null, product_name: string|null, variant_name: string|null, reason: string, '
         . 'reason_label: string, quantity: string, unit: string, amount?: string|null}';

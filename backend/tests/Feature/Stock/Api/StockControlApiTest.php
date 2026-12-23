@@ -84,10 +84,11 @@ class StockControlApiTest extends TestCase
         // Another branch has its own thresholds: none
         $this->stock('GET', "/balances?branch_id={$this->otherBranch->id}")->assertOk()->assertJsonPath('meta.low_count', 0)->assertJsonPath('data.balances.0.min_quantity', null);
 
-        // The hint: 7 kg of meat sold in the last week, 3 kg left: three days
+        // The hint: 7 kg of meat sold, 3 kg left. The branch's ledger went live today, so that is a day's use (never
+        // a week's, money review NIT1): under half a day is left
         $this->sell($this->meat, '7');
         $rows = $this->balances();
-        $this->assertSame(['3.000000', true, '3.0'], [$rows["Go'sht"]['quantity'], $rows["Go'sht"]['low'], $rows["Go'sht"]['days_left']]);
+        $this->assertSame(['3.000000', true, '0.4'], [$rows["Go'sht"]['quantity'], $rows["Go'sht"]['low'], $rows["Go'sht"]['days_left']]);
         $this->assertNull($rows['Guruch']['days_left']);
 
         // Changing, clearing, and what did not change is not answered
@@ -235,7 +236,7 @@ class StockControlApiTest extends TestCase
         $report = $this->stock('GET', "/waste?branch_id={$this->branch->id}&from={$day}&to={$day}")->assertOk();
         $report->assertJsonPath('data.sees_money', true)->assertJsonPath('data.from', $day)->assertJsonPath('data.to', $day);
         $row = fn (string $reason, string $label, Ingredient $ingredient, string $quantity, ?string $amount) => [
-            'reason' => $reason, 'reason_label' => $label, 'ingredient_id' => $ingredient->id, 'name' => $ingredient->name, 'base_unit' => $ingredient->base_unit->value, 'quantity' => $quantity, 'amount' => $amount,
+            'reason' => $reason, 'reason_label' => $label, 'ingredient_id' => $ingredient->id, 'name' => $ingredient->name, 'base_unit' => $ingredient->base_unit->value, 'quantity' => $quantity, 'amount' => $amount, 'amount_partial' => false,
         ];
         $this->assertSame([
             $row('spoiled', 'Buzildi', $this->meat, '0.250000', '22500.00'),
@@ -255,7 +256,9 @@ class StockControlApiTest extends TestCase
         ], $report->json('data.dishes'));
         // Three totals side by side: the store room's, the qozons' losses, and the leftovers on their own
         $this->assertSame(['124500.00', '40500.00', '54000.00'], [$report->json('data.ingredients_amount'), $report->json('data.dishes_amount'), $report->json('data.unsold_amount')]);
-        $this->assertSame(['branch_id', 'sees_money', 'from', 'to', 'ingredients', 'dishes', 'ingredients_amount', 'dishes_amount', 'unsold_amount'], array_keys($report->json('data')));
+        $this->assertSame(['branch_id', 'sees_money', 'from', 'to', 'ingredients', 'dishes', 'ingredients_amount', 'ingredients_amount_partial', 'dishes_amount', 'unsold_amount'], array_keys($report->json('data')));
+        // The oil was written off without a price: the store room's total lacks it and says so
+        $this->assertTrue($report->json('data.ingredients_amount_partial'));
         // Reading it moved nothing: a qozon's write-off is not deducted again
         $this->assertSame($ledger, StockMovement::count());
 

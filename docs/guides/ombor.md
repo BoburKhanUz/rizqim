@@ -170,6 +170,9 @@ to'g'risini qaytadan kiriting.
 - Bekor qilingach omborda shu masalliqdan hech narsa qolmasa, o'rtacha narx xato kirimdan **oldingi** o'rtacha narxga
   qaytadi (u bo'lmasa — masalliqning yozilgan narxiga). Xato summa keyingi sotuvlar tannarxiga o'tmaydi.
 - Bekor qilishdan oldin sotilgan taomlarning tannarxi o'zgarmaydi.
+- Bekor qilingan kirim **o'zi yozilgan vaqtga tegishli** hisoblanadi: go'yo u umuman yozilmagandek. Shuning uchun
+  sanoqdan oldin yozilgan xato kirimni sanoq yuborilgandan keyin bekor qilsangiz ham, sanoq to'g'ri chiqadi.
+  **Harakatlar** ro'yxatida bekor qilish yozuvi bekor qilingan kuni ko'rinadi.
 
 ## 9. Ombor va tannarx
 
@@ -214,6 +217,11 @@ ko'radi. Filialda boshqa odam ochgan sanoq tugamagan bo'lsa, yangisini ocha olma
    **Qaytarish** (sababini yozing).
 3. **Tasdiqlash**. Qoldiq faqat shu paytda o'zgaradi. Buni ortga qaytarib bo'lmaydi; xato bo'lsa, qayta sanang.
 
+Tekshirish sahifasi ochilganda va tasdiqlashda dastur **avval oxirgi sotuvlarni ombordan ayiradi** (odatda bu har 5
+daqiqada bo'ladi), keyin solishtiradi. Shuning uchun sanoqdan bir-ikki daqiqa oldin sotilgan taom ikki marta
+ayrilmaydi va sanoqni yuborgan zahoti tasdiqlash mumkin. Internetsiz ishlagan kassaning sotuvlari bundan mustasno:
+avval kassa ulanib, sotuvlarini yuborsin.
+
 Menejer o'zi ochgan, yuborgan yoki qator kiritgan sanoqni o'zi tasdiqlay olmaydi. Ega tasdiqlay oladi. Sanoq
 qatorlarini faqat uni ochgan odam va ega o'zgartiradi: tasdiqlovchi menejer xato ko'rsa, raqamni o'zi tuzatmaydi,
 sanoqni sababi bilan **qaytaradi** va sanagan odam tuzatadi. Tekshirish sahifasida har qatorni kim kiritgani
@@ -245,6 +253,10 @@ me'yorini, qozon **Chiqishi** ni, yozilmagan kirim va chiqitni, retseptsiz taoml
 Birinchi sanoqda solishtiradigan narsa yo'q: faqat daftarda va sanaldi ko'rinadi. So'm summalarini faqat tannarx
 ruxsati borlar ko'radi.
 
+Sanoq tasdiqlangandan keyin undan **oldingi** kirim yoki chiqit bekor qilinsa, u o'sha davrning hisobotidan chiqadi:
+davrning farqi o'zgaradi va **kech kelgan yozuvlar** belgisi chiqadi. Qoldiq esa darrov o'zgaradi, uni keyingi sanoq
+to'g'rilaydi.
+
 ## Chiqit
 
 Buzilgan, muddati o'tgan, to'kilgan yoki xodimlar yegan **masalliq**ni ombordan chiqarish.
@@ -256,7 +268,9 @@ Buzilgan, muddati o'tgan, to'kilgan yoki xodimlar yegan **masalliq**ni ombordan 
 
 - Kirim yozadigan odamlar chiqaradi va u darrov kuchga kiradi.
 - Miqdor qoldiqdan ko'p chiqsa, tasdiq so'raladi: kg o'rniga g yozilmaganini tekshiring.
-- Xato yozilgan bo'lsa, ega yoki menejer **Bekor qilish** ni bosadi: masalliq omborga qaytadi.
+- Xato yozilgan bo'lsa, ega yoki menejer **Bekor qilish** ni bosadi: masalliq omborga qaytadi. Bekor qilingan chiqit
+  **o'zi yozilgan vaqtga tegishli**: o'sha kunning chiqit hisobotidan chiqadi, orada sanoq bo'lgan bo'lsa ham hisob
+  to'g'ri qoladi.
 
 Sahifadagi hisobot ikki qismdan iborat, ular bir-biriga qo'shilmaydi:
 
@@ -267,11 +281,18 @@ Sahifadagi hisobot ikki qismdan iborat, ular bir-biriga qo'shilmaydi:
 - **Tayyor taom chiqiti** — qozondan hisobdan chiqarilgan porsiyalar. Ombordan qayta ayrilmaydi: masalliqlar qozon
   ochilganda ketgan.
 
+Summa yonida **≈ qisman** yozuvi bo'lsa, chiqarilgan masalliqning bir qismi narxsiz yozilgan (o'sha paytda masalliqning
+narxi yo'q edi): summa to'liq emas, faqat narxi ma'lum qismi. Miqdor esa to'liq.
+
+To'lovdan keyin, lekin taom pishayotganda bekor qilingan buyurtma qatori ham (masalliqni qaytarish belgilanmagan
+bo'lsa) shu yerga **pishirilib bekor qilingan taom** bo'lib tushadi, bir marta.
+
 ## Kam qoldi
 
 Har masalliqqa filial bo'yicha chegara qo'ying: **Qoldiq** sahifasida **Chegara** ustunidagi qalamcha yoki
 **Chegaralarni kiritish**. Masalan, guruch — 10 kg. Qoldiq 10 kg yoki undan kam bo'lsa, **Kam qoldi** belgisi chiqadi.
-**Faqat kam qolganlar** filtri va "≈ 3 kunga yetadi" (oxirgi 7 kun sarfiga qarab) ham bor.
+**Faqat kam qolganlar** filtri va "≈ 3 kunga yetadi" (oxirgi 7 kun sarfiga qarab) ham bor. Ombor hisobi 7 kundan
+kam yuritilayotgan bo'lsa, shu kunlar sarfiga qarab hisoblanadi.
 
 **Kechki Telegram xabari.** Kunlik hisobotdan keyin alohida qisqa xabar keladi: kam qolgan masalliqlar, tasdiq kutayotgan
 sanoqlar va o'sha kungi hisobdan chiqarishlar soni. Unda **so'm yo'q**. Hisobot do'kon **guruhiga** borsa, guruhda

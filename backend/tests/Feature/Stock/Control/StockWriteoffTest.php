@@ -188,8 +188,9 @@ class StockWriteoffTest extends TestCase
             [$this->meat->id, '1.250000', '90000.0000', StockWriteoffs::VOID_SEQ], [$this->oil->id, '2.000000', null, StockWriteoffs::VOID_SEQ + 1], [$this->meat->id, '0.750000', '90000.0000', StockWriteoffs::VOID_SEQ + 2],
         ], $rows->map(fn (StockMovement $row) => [$row->ingredient_id, $row->quantity, $row->unit_cost, $row->seq])->all());
         $reversal = $rows->last();
-        $this->assertSame([StockMovementKind::WASTE, 'writeoff', '2026-12-21 09:00:00', $this->owner->id, 'Xato kiritilgan', null], [
-            $reversal->kind, $reversal->source_type, $reversal->occurred_at->toDateTimeString(), $reversal->created_by, $reversal->note, $reversal->avg_cost_after,
+        // Money review S2: the reversal happened when the row it takes back did; it was posted when it was voided
+        $this->assertSame([StockMovementKind::WASTE, 'writeoff', '2026-12-20 08:00:00', '2026-12-21 09:00:00', $this->owner->id, 'Xato kiritilgan', null], [
+            $reversal->kind, $reversal->source_type, $reversal->occurred_at->toDateTimeString(), $reversal->posted_at->toDateTimeString(), $reversal->created_by, $reversal->note, $reversal->avg_cost_after,
         ]);
         // Everything is back, the average untouched, and the rows of the write-off add up to nothing
         $this->assertSame(['18.000000', '95000.0000'], $this->held($this->meat));

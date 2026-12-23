@@ -6881,7 +6881,7 @@ A2 dagidek (faqat veb panel yoki Mini App tokeni, bitta filial, boshqa filial 40
 | `GET /owner/stock/writeoffs` | `stock.view` yoki `stock.manage` | hisobdan chiqarishlar (`from`, `to`, `voided`, kursor) |
 | `POST /owner/stock/writeoffs` | `stock.manage` | hisobdan chiqarish (`reason`, `note`, `lines[]`, `confirm`) |
 | `POST /owner/stock/writeoffs/{uuid}/void` | `stock.adjust` + ega yoki menejer | bekor qilish (`reason`) |
-| `GET /owner/stock/waste` | `stock.view` yoki `stock.manage` | chiqit hisoboti: `ingredients[]` va `dishes[]` |
+| `GET /owner/stock/waste` | `stock.view` yoki `stock.manage` | chiqit hisoboti: `ingredients[]` va `dishes[]`; so'm ko'radiganlarga `ingredients[].amount_partial` va `ingredients_amount_partial` (summa to'liq emas: bir qismi narxsiz yozilgan) |
 | `GET /owner/stock/no-recipe` | `stock.view`, `stock.manage`, yoki ega/menejerda `costs.*` | retseptsiz sotilgan taomlar va qozonlar |
 | `GET /owner/stock/counts` | `stock.count` yoki `stock.adjust` | sanoqlar (`status`, kursor) |
 | `POST /owner/stock/counts` | shu | sanoq ochish (`note`) |
@@ -6890,8 +6890,8 @@ A2 dagidek (faqat veb panel yoki Mini App tokeni, bitta filial, boshqa filial 40
 | `POST /owner/stock/counts/{uuid}/submit` | shu | tasdiqqa yuborish |
 | `POST /owner/stock/counts/{uuid}/cancel` | shu (faqat sanovchi: o'z qoralamasi) | bekor qilish (`reason`) |
 | `POST /owner/stock/counts/{uuid}/reopen` | `stock.adjust` + ega yoki menejer | qaytarish (`reason`) |
-| `GET /owner/stock/counts/{uuid}/review` | shu | sanaldi, daftarda, farq, sanoqdan keyin kiritilganlar |
-| `POST /owner/stock/counts/{uuid}/post` | shu | tasdiqlash |
+| `GET /owner/stock/counts/{uuid}/review` | shu | sanaldi, daftarda, farq, sanoqdan keyin kiritilganlar; avval oxirgi sotuvlar ombordan ayriladi |
+| `POST /owner/stock/counts/{uuid}/post` | shu | tasdiqlash; avval oxirgi sotuvlar ombordan ayriladi |
 | `GET /owner/stock/counts/{uuid}/variance` | shu | farq hisoboti (tasdiqlangan sanoq) |
 
 - Faqat `stock.count` bor chaqiruvchi **faqat o'zi ochgan** sanoqlarni ko'radi (boshqanikiga 404; boshqa odam ochgan
