@@ -18,6 +18,7 @@ class Dishes5 {
     required this.quantity,
     required this.unit,
     this.amount,
+    this.amountPartial,
   });
 
   factory Dishes5.fromJson(Map<String, Object?> json) =>
@@ -37,6 +38,8 @@ class Dishes5 {
   final String quantity;
   final String unit;
   final String? amount;
+  @JsonKey(name: 'amount_partial')
+  final bool? amountPartial;
 
   Map<String, Object?> toJson() => _$Dishes5ToJson(this);
 }

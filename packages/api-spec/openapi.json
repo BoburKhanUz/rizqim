@@ -107793,7 +107793,7 @@
         "/v1/owner/stock/counts/{uuid}/submit": {
             "post": {
                 "operationId": "stockCount.submit",
-                "description": "The count's instant (`counted_at`) becomes the server's clock now: the approval compares the typed quantities\nwith what the books held at that instant, so what is sold or received afterwards stays applied. Nothing is\nposted. Needs at least one line (422 `lines`). A count already submitted is answered as it is; 409\n`count_changed` for a posted or cancelled one.",
+                "description": "The count's instant (`counted_at`) becomes the server's clock now: the approval compares the typed quantities\nwith what the books held at that instant, so what is sold or received afterwards stays applied. Nothing is\nposted. Needs at least one line (422 `lines`). A count already submitted is answered as it is; 409\n`count_changed` for a posted or cancelled one.\n\nOnly whoever opened the count and the owner send it in: 403 `not_own_draft` for an approver who did not open\nit (somebody who only counts and did not open it: 404, as everywhere).",
                 "summary": "Yuborish: submit a count for approval",
                 "tags": [
                     "Owner: stock"
@@ -108030,7 +108030,7 @@
         "/v1/owner/stock/counts/{uuid}/variance": {
             "get": {
                 "operationId": "stockCount.variance",
-                "description": "Per ingredient, between the previous posted count of that ingredient (C0) and this one (C1), over the\nmovements that happened in between: `opening` (the previous count), `receipts`, `theoretical` (what recipes\nsay was used: sales and qozons, less returns), `waste` (write-offs and cooked voids), `closing` (this count),\n`actual_usage` = opening + receipts − closing, `variance` = actual_usage − theoretical − waste (above zero:\n\"kamomad\", more left the shelf than is explained; below: \"ortiqcha\"), `variance_percent` (of theoretical, one\ndecimal; null unless theoretical is above zero). Also `expected`, `counted`, `difference` (the frozen figures\nof the approval) and the flags `first_count` (no previous count: only those three figures, the rest null),\n`negative_before` (the books were below zero: a stock-in was probably never entered), `no_receipts` (a surplus\nwithout any receipt in the period) and `late_postings` (movements of the period posted after the approval: an\noffline till). Computed when read. With a cost permission (`sees_money`) also `variance_amount` per row\n(variance × the unit cost frozen at the approval; null without a price) and `totals`: `shortage_amount` and\n`surplus_amount`, each on its own, both positive. The owner or a manager with stock.adjust. 409\n`count_changed` unless the count is posted.",
+                "description": "Per ingredient, between the previous posted count of that ingredient (C0) and this one (C1), over the\nmovements that happened in between: `opening` (the previous count), `receipts`, `theoretical` (what recipes\nsay was used: sales and qozons, less returns), `waste` (write-offs and cooked voids), `closing` (this count),\n`actual_usage` = opening + receipts − closing, `variance` = actual_usage − theoretical − waste (above zero:\n\"kamomad\", more left the shelf than is explained; below: \"ortiqcha\"), `variance_percent` (of theoretical, one\ndecimal; null unless theoretical is above zero). Also `expected`, `counted`, `difference` (the frozen figures\nof the approval) and the flags `first_count` (no previous count: only those three figures, the rest null),\n`negative_before` (the books were below zero: a stock-in was probably never entered), `no_receipts` (a surplus\nwithout any receipt in the period) and `late_postings` (movements of the period posted after the approval: an\noffline till). Computed when read. With a cost permission (`sees_money`) also `variance_amount` per row\n(variance × the unit cost frozen at the approval; null without a price) and `totals`: `shortage_amount` and\n`surplus_amount`, each on its own, both positive, with `shortage_amount_partial` / `surplus_amount_partial`\n(true when that total lacks a row whose line had no price: show it as \"≈ qisman\"). The owner or a manager\nwith stock.adjust. 409 `count_changed` unless the count is posted.",
                 "summary": "Farq hisoboti: the variance of a posted count",
                 "tags": [
                     "Owner: stock"
@@ -108372,11 +108372,19 @@
                                                         },
                                                         "surplus_amount": {
                                                             "type": "string"
+                                                        },
+                                                        "shortage_amount_partial": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "surplus_amount_partial": {
+                                                            "type": "boolean"
                                                         }
                                                     },
                                                     "required": [
                                                         "shortage_amount",
-                                                        "surplus_amount"
+                                                        "surplus_amount",
+                                                        "shortage_amount_partial",
+                                                        "surplus_amount_partial"
                                                     ]
                                                 }
                                             },
@@ -110141,7 +110149,7 @@
         "/v1/owner/stock/waste": {
             "get": {
                 "operationId": "stockControl.waste",
-                "description": "`from` / `to`: days of the store's time zone, at most 93 apart (default: the last 30 days). Two sections that\nare NEVER added together:\n\n`ingredients[]` (what left the store room): by reason and ingredient: `reason` (spoiled | expired | dropped |\nstaff_meal | other: the manual write-offs that are not voided; voided_cooked: lines that reached the kitchen\nand were voided before payment), `reason_label`, `ingredient_id`, `name`, `base_unit`, `quantity` (base unit,\nabove zero).\n\n`dishes[]` (ready food taken off a qozon; its ingredients left the store room when the qozon was started, so\nnothing is deducted again): by dish and reason: `product_id`, `product_variant_id`, `product_name`,\n`variant_name`, `reason` (unsold | spoiled | staff_meal | dropped | expired | other), `reason_label`,\n`quantity` (3 decimals) and `unit` (portion | kg | l).\n\nWith a cost permission (`sees_money`) also `amount` per row (ingredients: quantity × what a unit was worth\nwhen written off; dishes: portions × the dish's cost by the recipe and prices in force when the qozon was\nstarted; null where unknown), `ingredients_amount`, `dishes_amount` (the losses, without `unsold`) and\n`unsold_amount` (the leftovers, on their own). An ingredient row also has `amount_partial`: true when some of\nwhat the row adds up was written off while the ingredient had no price, so `amount` is the priced part only;\n`ingredients_amount_partial` is true when `ingredients_amount` lacks any such quantity (show the figure as\napproximate: \"≈ qisman\").",
+                "description": "`from` / `to`: days of the store's time zone, at most 93 apart (default: the last 30 days). Two sections that\nare NEVER added together:\n\n`ingredients[]` (what left the store room): by reason and ingredient: `reason` (spoiled | expired | dropped |\nstaff_meal | other: the manual write-offs that are not voided; voided_cooked: lines that reached the kitchen\nand were voided before payment), `reason_label`, `ingredient_id`, `name`, `base_unit`, `quantity` (base unit,\nabove zero).\n\n`dishes[]` (ready food taken off a qozon; its ingredients left the store room when the qozon was started, so\nnothing is deducted again): by dish and reason: `product_id`, `product_variant_id`, `product_name`,\n`variant_name`, `reason` (unsold | spoiled | staff_meal | dropped | expired | other), `reason_label`,\n`quantity` (3 decimals) and `unit` (portion | kg | l).\n\nWith a cost permission (`sees_money`) also `amount` per row (ingredients: quantity × what a unit was worth\nwhen written off; dishes: portions × the dish's cost by the recipe and prices in force when the qozon was\nstarted; null where unknown), `ingredients_amount`, `dishes_amount` (the losses, without `unsold`) and\n`unsold_amount` (the leftovers, on their own). An ingredient row also has `amount_partial`: true when some of\nwhat the row adds up was written off while the ingredient had no price, so `amount` is the priced part only;\n`ingredients_amount_partial` is true when `ingredients_amount` lacks any such quantity (show the figure as\napproximate: \"≈ qisman\"). The same for the qozon section: a dish row's `amount_partial` is true when some of\nthe write-offs it adds up could not be costed (no recipe, or an ingredient without a price), and\n`dishes_amount_partial` / `unsold_amount_partial` are true when that total lacks any write-off.",
                 "summary": "Chiqit hisoboti: the waste of a branch in a period",
                 "tags": [
                     "Owner: stock"
@@ -110293,6 +110301,9 @@
                                                                     "string",
                                                                     "null"
                                                                 ]
+                                                            },
+                                                            "amount_partial": {
+                                                                "type": "boolean"
                                                             }
                                                         },
                                                         "required": [
@@ -110316,8 +110327,14 @@
                                                 "dishes_amount": {
                                                     "type": "string"
                                                 },
+                                                "dishes_amount_partial": {
+                                                    "type": "boolean"
+                                                },
                                                 "unsold_amount": {
                                                     "type": "string"
+                                                },
+                                                "unsold_amount_partial": {
+                                                    "type": "boolean"
                                                 }
                                             },
                                             "required": [
@@ -110348,7 +110365,7 @@
         "/v1/owner/stock/writeoffs": {
             "get": {
                 "operationId": "stockWriteoff.index",
-                "description": "Newest first, cursor pages (`cursor` from `next_cursor`, `per_page` 1–200, default 50); `from` / `to`: days of\nthe store's time zone, at most 93 apart; `voided`: 1 only voided, 0 only live. Each: `uuid`, `branch_id`,\n`reason` (spoiled | expired | dropped | staff_meal | other), `reason_label`, `note`, `written_at`,\n`created_by_name`, `voided_at`, `voided_by_name`, `void_reason`, `lines[]` (`ingredient_id`, `name`,\n`base_unit`, `quantity` written off, in the base unit, above zero). With a cost permission also per line\n`amount` (quantity × what a unit was worth then: the branch's average, else the typed price; null without\neither) and `total_amount` (the priced lines; null when none is). `next_cursor` is also repeated at the top\nlevel as `meta.next_cursor`.",
+                "description": "Newest first, cursor pages (`cursor` from `next_cursor`, `per_page` 1–200, default 50); `from` / `to`: days of\nthe store's time zone, at most 93 apart; `voided`: 1 only voided, 0 only live. Each: `uuid`, `branch_id`,\n`reason` (spoiled | expired | dropped | staff_meal | other), `reason_label`, `note`, `written_at`,\n`created_by_name`, `voided_at`, `voided_by_name`, `void_reason`, `lines[]` (`ingredient_id`, `name`,\n`base_unit`, `quantity` written off, in the base unit, above zero). With a cost permission also per line\n`amount` (quantity × what a unit was worth then: the branch's average, else the typed price; null without\neither), `total_amount` (the priced lines; null when none is) and `total_amount_partial` (true when some\nline had no price, so `total_amount` is the priced part only). `next_cursor` is also repeated at the top\nlevel as `meta.next_cursor`.",
                 "summary": "Hisobdan chiqarilganlar: the write-offs of a branch",
                 "tags": [
                     "Owner: stock"
@@ -110519,6 +110536,9 @@
                                                                     "string",
                                                                     "null"
                                                                 ]
+                                                            },
+                                                            "total_amount_partial": {
+                                                                "type": "boolean"
                                                             }
                                                         },
                                                         "required": [
@@ -110790,6 +110810,9 @@
                                                                 "string",
                                                                 "null"
                                                             ]
+                                                        },
+                                                        "total_amount_partial": {
+                                                            "type": "boolean"
                                                         }
                                                     },
                                                     "required": [
@@ -110938,6 +110961,9 @@
                                                                 "string",
                                                                 "null"
                                                             ]
+                                                        },
+                                                        "total_amount_partial": {
+                                                            "type": "boolean"
                                                         }
                                                     },
                                                     "required": [
@@ -111130,6 +111156,9 @@
                                                                 "string",
                                                                 "null"
                                                             ]
+                                                        },
+                                                        "total_amount_partial": {
+                                                            "type": "boolean"
                                                         }
                                                     },
                                                     "required": [
@@ -165455,7 +165484,7 @@
         "/v1/pos/orders/{uuid}/items/{item}/void": {
             "post": {
                 "operationId": "posOrder.void",
-                "description": "Before the line reached the kitchen: orders.manage, its stock and kazan portion go back. Once sent (or after the\nbill was printed): `reason` is required and orders.void_item, or a manager's one-time `approval_token` (POST\n/pos/approvals); the kitchen sees it struck through. `restock` (sent lines) returns the portion when it was not\ncooked. 403 `approval_required` / `approval_invalid`; 422 `already_void`; 409 `paid_bill_affected` for a line on a\nbill being paid (refund that payment first, P3-35).",
+                "description": "Before the line reached the kitchen: orders.manage, its stock and kazan portion go back. Once sent (or after the\nbill was printed): `reason` is required and orders.void_item, or a manager's one-time `approval_token` (POST\n/pos/approvals); the kitchen sees it struck through. `restock` (sent lines) returns the portion when it was not\ncooked. 403 `approval_required` / `approval_invalid`; 422 `already_void`; 409 `paid_bill_affected` for a line on a\nbill being paid (refund that payment first, P3-35). A counter order that is `ready` and not paid yet takes a\nvoid by the same rules; a closed or cancelled order: 422 `order_closed`.",
                 "summary": "Void a line",
                 "tags": [
                     "POS: orders"

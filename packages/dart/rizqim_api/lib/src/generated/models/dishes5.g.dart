@@ -16,6 +16,7 @@ Dishes5 _$Dishes5FromJson(Map<String, dynamic> json) => Dishes5(
   quantity: json['quantity'] as String,
   unit: json['unit'] as String,
   amount: json['amount'] as String?,
+  amountPartial: json['amount_partial'] as bool?,
 );
 
 Map<String, dynamic> _$Dishes5ToJson(Dishes5 instance) => <String, dynamic>{
@@ -28,4 +29,5 @@ Map<String, dynamic> _$Dishes5ToJson(Dishes5 instance) => <String, dynamic>{
   'quantity': instance.quantity,
   'unit': instance.unit,
   'amount': instance.amount,
+  'amount_partial': instance.amountPartial,
 };

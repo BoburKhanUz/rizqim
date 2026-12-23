@@ -21,6 +21,7 @@ Writeoff _$WriteoffFromJson(Map<String, dynamic> json) => Writeoff(
       .map((e) => Lines35.fromJson(e as Map<String, dynamic>))
       .toList(),
   totalAmount: json['total_amount'] as String?,
+  totalAmountPartial: json['total_amount_partial'] as bool?,
 );
 
 Map<String, dynamic> _$WriteoffToJson(Writeoff instance) => <String, dynamic>{
@@ -36,4 +37,5 @@ Map<String, dynamic> _$WriteoffToJson(Writeoff instance) => <String, dynamic>{
   'void_reason': instance.voidReason,
   'lines': instance.lines,
   'total_amount': instance.totalAmount,
+  'total_amount_partial': instance.totalAmountPartial,
 };

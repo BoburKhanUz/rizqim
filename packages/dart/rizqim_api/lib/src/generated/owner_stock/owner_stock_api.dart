@@ -208,6 +208,9 @@ abstract class OwnerStockApi {
   /// with what the books held at that instant, so what is sold or received afterwards stays applied. Nothing is.
   /// posted. Needs at least one line (422 `lines`). A count already submitted is answered as it is; 409.
   /// `count_changed` for a posted or cancelled one.
+  ///
+  /// Only whoever opened the count and the owner send it in: 403 `not_own_draft` for an approver who did not open.
+  /// it (somebody who only counts and did not open it: 404, as everywhere).
   @POST('/v1/owner/stock/counts/{uuid}/submit')
   Future<PostV1OwnerStockCountsUuidSubmitResponse> stockCountSubmit({
     @Path('uuid') required String uuid,
@@ -226,8 +229,9 @@ abstract class OwnerStockApi {
   /// without any receipt in the period) and `late_postings` (movements of the period posted after the approval: an.
   /// offline till). Computed when read. With a cost permission (`sees_money`) also `variance_amount` per row.
   /// (variance × the unit cost frozen at the approval; null without a price) and `totals`: `shortage_amount` and.
-  /// `surplus_amount`, each on its own, both positive. The owner or a manager with stock.adjust. 409.
-  /// `count_changed` unless the count is posted.
+  /// `surplus_amount`, each on its own, both positive, with `shortage_amount_partial` / `surplus_amount_partial`.
+  /// (true when that total lacks a row whose line had no price: show it as "≈ qisman"). The owner or a manager.
+  /// with stock.adjust. 409 `count_changed` unless the count is posted.
   @GET('/v1/owner/stock/counts/{uuid}/variance')
   Future<GetV1OwnerStockCountsUuidVarianceResponse> stockCountVariance({
     @Path('uuid') required String uuid,
@@ -437,7 +441,9 @@ abstract class OwnerStockApi {
   /// `unsold_amount` (the leftovers, on their own). An ingredient row also has `amount_partial`: true when some of.
   /// what the row adds up was written off while the ingredient had no price, so `amount` is the priced part only;.
   /// `ingredients_amount_partial` is true when `ingredients_amount` lacks any such quantity (show the figure as.
-  /// approximate: "≈ qisman").
+  /// approximate: "≈ qisman"). The same for the qozon section: a dish row's `amount_partial` is true when some of.
+  /// the write-offs it adds up could not be costed (no recipe, or an ingredient without a price), and.
+  /// `dishes_amount_partial` / `unsold_amount_partial` are true when that total lacks any write-off.
   ///
   /// [branchId] - The branch (a branch-bound caller: their own).
   ///
@@ -459,7 +465,8 @@ abstract class OwnerStockApi {
   /// `created_by_name`, `voided_at`, `voided_by_name`, `void_reason`, `lines[]` (`ingredient_id`, `name`,.
   /// `base_unit`, `quantity` written off, in the base unit, above zero). With a cost permission also per line.
   /// `amount` (quantity × what a unit was worth then: the branch's average, else the typed price; null without.
-  /// either) and `total_amount` (the priced lines; null when none is). `next_cursor` is also repeated at the top.
+  /// either), `total_amount` (the priced lines; null when none is) and `total_amount_partial` (true when some.
+  /// line had no price, so `total_amount` is the priced part only). `next_cursor` is also repeated at the top.
   /// level as `meta.next_cursor`.
   ///
   /// [branchId] - The branch (a branch-bound caller: their own).

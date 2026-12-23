@@ -23,6 +23,7 @@ class Writeoff2 {
     required this.voidReason,
     required this.lines,
     this.totalAmount,
+    this.totalAmountPartial,
   });
 
   factory Writeoff2.fromJson(Map<String, Object?> json) =>
@@ -48,6 +49,8 @@ class Writeoff2 {
   final List<Lines37> lines;
   @JsonKey(name: 'total_amount')
   final String? totalAmount;
+  @JsonKey(name: 'total_amount_partial')
+  final bool? totalAmountPartial;
 
   Map<String, Object?> toJson() => _$Writeoff2ToJson(this);
 }

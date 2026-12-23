@@ -21,7 +21,9 @@ class Data279 {
     this.ingredientsAmount,
     this.ingredientsAmountPartial,
     this.dishesAmount,
+    this.dishesAmountPartial,
     this.unsoldAmount,
+    this.unsoldAmountPartial,
   });
 
   factory Data279.fromJson(Map<String, Object?> json) =>
@@ -41,8 +43,12 @@ class Data279 {
   final bool? ingredientsAmountPartial;
   @JsonKey(name: 'dishes_amount')
   final String? dishesAmount;
+  @JsonKey(name: 'dishes_amount_partial')
+  final bool? dishesAmountPartial;
   @JsonKey(name: 'unsold_amount')
   final String? unsoldAmount;
+  @JsonKey(name: 'unsold_amount_partial')
+  final bool? unsoldAmountPartial;
 
   Map<String, Object?> toJson() => _$Data279ToJson(this);
 }
