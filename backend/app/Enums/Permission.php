@@ -69,6 +69,10 @@ enum Permission: string
     // Cost is sensitive: the owner has both; nobody else by default (RolePermissions), an owner may grant either one
     case COSTS_VIEW = 'costs.view';
     case COSTS_MANAGE = 'costs.manage';
+    // A2 (ombor daftari): see the stock balances and movements of one's branch (quantities only), and enter stock-in
+    // (manage implies view). A so'm figure still needs a costs.* permission and the owner's or a manager's role
+    case STOCK_VIEW = 'stock.view';
+    case STOCK_MANAGE = 'stock.manage';
 
     public function label(): string
     {
@@ -117,6 +121,8 @@ enum Permission: string
             self::BANQUETS_MANAGE => "Tadbirlar, banket paketlari va to'lov jadvali", // P6-51
             self::COSTS_VIEW => "Tannarx va foydani ko'rish", // A1
             self::COSTS_MANAGE => 'Masalliq narxi va retseptlar', // A1
+            self::STOCK_VIEW => "Ombor qoldig'ini ko'rish (narxsiz)", // A2
+            self::STOCK_MANAGE => 'Omborga kirim qilish', // A2
         };
     }
 
@@ -176,6 +182,17 @@ enum Permission: string
     public static function costReaders(): array
     {
         return [self::COSTS_VIEW, self::COSTS_MANAGE];
+    }
+
+    /**
+     * A2: the permissions that let somebody read stock quantities (stock.manage implies reading). Quantities only:
+     * a price, an average or an amount is shown to those of roleMaySeeCosts() who hold one of costReaders().
+     *
+     * @return list<self>
+     */
+    public static function stockReaders(): array
+    {
+        return [self::STOCK_VIEW, self::STOCK_MANAGE];
     }
 
     /**

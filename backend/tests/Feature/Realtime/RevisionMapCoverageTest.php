@@ -125,6 +125,10 @@ class RevisionMapCoverageTest extends TestCase
             // Wave A1: what a sold line cost. Written by the reports queue minutes after the sale (never by a
             // request), read by the owner's profit report when it opens (plain GET, no poll, no live channel)
             'order_item_costs',
+            // Wave A2 (ombor daftari): the stock ledger, its balances and the stock-in headers. Written by the owner's
+            // stock-in form and by the reports queue after the sale; read by the owner's stock pages when they open
+            // (plain GET, no ETag, no poll, no live channel). No till, KDS, waiter or customer body holds a stock figure
+            'stock_receipts', 'stock_movements', 'ingredient_stocks',
         ];
         foreach (RevisionMap::TABLES as $table => $rules) {
             if ($rules[0][0] !== RevisionMap::NONE) {

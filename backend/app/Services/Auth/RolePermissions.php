@@ -37,6 +37,10 @@ final class RolePermissions
                 // A1 (owner's decision 22.12.2026): costs.view / costs.manage are NOT here. Cost and profit are the
                 // owner's; an owner grants either one to a role on the permission screen (both are grantable). To
                 // change the default, add P::COSTS_VIEW to this list (and to PermissionMatrixTest and docs/AUTH.md)
+                // A2 (owner's decision 23.12.2026): the manager sees the stock and enters stock-in. Quantities only: a
+                // price or an amount still needs costs.*. No floor role has either by default; the owner may grant
+                // both to any of them (a cook who enters the bozorlik)
+                P::STOCK_VIEW, P::STOCK_MANAGE,
             ],
             // Closes bills and takes payment; cancelling, refunds and voids need a manager. A discount up to the
             // branch's pos_settings.cashier_discount_max_percent comes with pos.take_payment (P3-37, PosOrderService)

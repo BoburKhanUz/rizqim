@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $ingredient_id
  * @property numeric-string $price
  * @property \Illuminate\Support\Carbon $effective_from
- * @property string $source manual (A2: receipt, average)
+ * @property string $source manual | receipt (A2: a stock-in line)
  * @property string|null $note
  * @property int|null $created_by
  * @property \Illuminate\Support\Carbon|null $created_at
@@ -28,6 +28,11 @@ class IngredientPrice extends Model
     public const UPDATED_AT = null;
 
     public const SOURCE_MANUAL = 'manual';
+
+    /** A2: the price a stock-in line was bought at (App\Domain\Pos\Stock: amount / quantity) */
+    public const SOURCE_RECEIPT = 'receipt';
+
+    public const SOURCES = [self::SOURCE_MANUAL, self::SOURCE_RECEIPT];
 
     protected $guarded = ['id'];
 

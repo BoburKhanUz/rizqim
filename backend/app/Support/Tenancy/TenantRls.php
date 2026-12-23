@@ -62,6 +62,10 @@ final class TenantRls
         // costing pages (a tenant request, its own store), read by them and by the sweeper (the login role). The
         // dictionary (ingredients) and the recipes (recipes, recipe_lines) stay store settings, not under the policy
         'ingredient_prices',
+        // Wave A2 (migration 2026_12_30_100100_create_stock_ledger_tables): the stock ledger. What a store bought, for
+        // how much, and what it holds. Written by the owner's stock-in pages (a tenant request, its own store) and by
+        // the sweeper of the reports queue (the login role); read by the stock pages and the sweeper
+        'stock_receipts', 'stock_movements', 'ingredient_stocks',
     ];
 
     /** The policy's expression, as the migration writes it (setupProblems() compares what the catalog holds with it) */

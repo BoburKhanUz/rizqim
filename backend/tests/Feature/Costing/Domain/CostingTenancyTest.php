@@ -183,7 +183,7 @@ class CostingTenancyTest extends TestCase
                JOIN pg_namespace n ON n.oid = t.relnamespace AND n.nspname = current_schema()
                JOIN pg_class f ON f.oid = c.confrelid
                JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
-              WHERE c.contype = 'f' AND t.relname IN ('ingredient_prices', 'recipes', 'recipe_lines')",
+              WHERE c.contype = 'f' AND array_length(c.conkey, 1) = 1 AND t.relname IN ('ingredient_prices', 'recipes', 'recipe_lines')",
         ))->mapWithKeys(fn (object $key) => ["{$key->child}.{$key->col}" => "{$key->parent}:{$key->del}"])->sortKeys()->all();
 
         $this->assertSame([
@@ -200,6 +200,14 @@ class CostingTenancyTest extends TestCase
             'recipes.product_variant_id' => 'product_variants:a',
             'recipes.store_id' => 'stores:c',
         ], $actions);
+
+        // Wave A2, guarantee S4 (2026_12_30_100150): on top of them, the composite keys that hold a line, its recipe and
+        // its ingredient in ONE store; they refuse too and delete nothing (tests/Feature/Stock/Domain/RecipeStoreBindingTest)
+        $this->assertSame(
+            ['recipe_lines_ingredient_store_foreign' => 'a', 'recipe_lines_recipe_store_foreign' => 'a', 'recipes_ingredient_store_foreign' => 'a'],
+            DB::table('pg_constraint')->where('contype', 'f')->whereRaw('array_length(conkey, 1) = 2')
+                ->whereRaw("conrelid IN ('recipes'::regclass, 'recipe_lines'::regclass)")->orderBy('conname')->pluck('confdeltype', 'conname')->all(),
+        );
 
         // The price journal is under the tenant policy; the dictionary and the recipes are store settings
         // (TenantRlsInventoryTest::NOT_UNDER_RLS)

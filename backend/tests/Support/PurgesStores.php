@@ -16,7 +16,7 @@ trait PurgesStores
 {
     /**
      * Removes the stores for good: their rows in every table of TenantRls::TABLES (children before the tables they
-     * reference; audit lines with the append-only trigger off for that moment), the money records of their orders,
+     * reference; audit lines and the stock ledger with their append-only trigger off for that moment), the money records of their orders,
      * the stores (what is left goes with them by its own ON DELETE CASCADE) and then the users: the stores' staff and
      * $userIds (customers, referrers), with the audit lines that name them and no store.
      *
@@ -62,6 +62,17 @@ trait PurgesStores
                         ->orWhere(fn ($lines) => $lines->whereNull('store_id')->whereIn('user_id', $userIds))->delete();
                 } finally {
                     $this->purgeAsOwner('ALTER TABLE audit_logs ENABLE TRIGGER audit_logs_append_only');
+                }
+
+                continue;
+            }
+            if ($table === 'stock_movements') {
+                // Wave A2: the stock ledger is append-only too
+                $this->purgeAsOwner('ALTER TABLE stock_movements DISABLE TRIGGER stock_movements_append_only');
+                try {
+                    DB::table('stock_movements')->whereIn('store_id', $storeIds)->delete();
+                } finally {
+                    $this->purgeAsOwner('ALTER TABLE stock_movements ENABLE TRIGGER stock_movements_append_only');
                 }
 
                 continue;

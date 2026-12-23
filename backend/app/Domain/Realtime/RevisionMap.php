@@ -212,6 +212,11 @@ final class RevisionMap
         'recipes' => [[self::NONE, 'recipe versions: owner costing pages only, read live; no POS or customer body']],
         'recipe_lines' => [[self::NONE, 'lines of a recipe version: owner costing pages only, read live']],
         'order_item_costs' => [[self::NONE, 'what a sold line cost, written by the reports queue after the sale; only the owner profit report reads it, live']],
+        // Wave A2 (ombor daftari): the stock ledger is read by the owner's stock pages only, live and not revision-gated;
+        // no till, KDS, waiter, display or customer body holds a stock figure
+        'stock_receipts' => [[self::NONE, 'stock-in headers: owner stock pages only, read live']],
+        'stock_movements' => [[self::NONE, 'append-only stock ledger, written by stock-in and by the reports queue after the sale: owner stock pages only, read live']],
+        'ingredient_stocks' => [[self::NONE, 'balance and moving average per branch and ingredient, kept beside the ledger: owner stock pages only, read live']],
         'channel_prices' => [[self::STORE]],
         'brands' => [[self::STORE]],
         'branch_brands' => [[self::STORE]],

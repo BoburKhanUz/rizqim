@@ -40,12 +40,18 @@ final class IngredientPrices
      *
      * 422 (ValidationException, key `price`): not a decimal >= 0 with at most 4 decimals; a prepared or archived
      * ingredient; an ingredient whose base unit is not chosen yet.
+     *
+     * `$source` (A2): IngredientPrice::SOURCE_MANUAL, or SOURCE_RECEIPT when a stock-in line set the price (what was
+     * paid / what was bought, given with at most 4 decimals: AverageCost::unitPrice()).
      */
-    public function set(Ingredient $ingredient, int|string $price, ?string $note = null, ?User $actor = null, string $field = 'price'): ?IngredientPrice
+    public function set(Ingredient $ingredient, int|string $price, ?string $note = null, ?User $actor = null, string $field = 'price', string $source = IngredientPrice::SOURCE_MANUAL): ?IngredientPrice
     {
         $price = self::parse($price, $field);
+        if (!in_array($source, IngredientPrice::SOURCES, true)) {
+            throw new \InvalidArgumentException("Unknown price source: {$source}");
+        }
 
-        return DB::transaction(function () use ($ingredient, $price, $note, $actor, $field) {
+        return DB::transaction(function () use ($ingredient, $price, $note, $actor, $field, $source) {
             // One writer per ingredient at a time: the journal's order is the order of the saves
             $ingredient = Ingredient::where('store_id', $ingredient->store_id)->whereKey($ingredient->id)->lockForUpdate()->firstOrFail();
             if ($ingredient->isArchived()) {
@@ -68,7 +74,7 @@ final class IngredientPrices
                 'ingredient_id' => $ingredient->id,
                 'price' => $price->__toString(),
                 'effective_from' => now(),
-                'source' => IngredientPrice::SOURCE_MANUAL,
+                'source' => $source,
                 'note' => $note === null || trim($note) === '' ? null : mb_substr(trim($note), 0, 255),
                 'created_by' => $actor?->id,
             ]);
@@ -77,7 +83,7 @@ final class IngredientPrices
                 $ingredient,
                 ['price' => $last === null ? null : (string) $last->price],
                 ['price' => (string) $row->price],
-                ['ingredient' => $ingredient->name, 'unit' => $ingredient->base_unit->value],
+                ['ingredient' => $ingredient->name, 'unit' => $ingredient->base_unit->value] + ($source === IngredientPrice::SOURCE_MANUAL ? [] : ['source' => $source]),
                 $actor === null ? [] : ['actor' => $actor],
             );
             CostingRevision::bump((int) $ingredient->store_id);

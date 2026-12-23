@@ -31,6 +31,8 @@ class TenantRlsMigrationTest extends TestCase
         'order_item_costs',
         // Wave A1, security review S3 (2026_12_29_100400 puts the policy on the table 2026_12_29_100110 created)
         'ingredient_prices',
+        // Wave A2 (2026_12_30_100100): the stock ledger
+        'stock_receipts', 'stock_movements', 'ingredient_stocks',
     ];
 
     private function state(): array
