@@ -22104,6 +22104,8 @@
                                 "client_errors",
                                 "statement_unbalanced",
                                 "ofd_marketplace",
+                                "sweep_queue_age",
+                                "reports_queue_age",
                                 null
                             ]
                         }
@@ -25040,7 +25042,7 @@
         "/v1/admin/monitoring/rules": {
             "get": {
                 "operationId": "admin.monitoring.rules",
-                "description": "One rule per kind (failed_jobs_spike, queue_backlog, pos_device_offline, fiscal_failures, settlement_failures,\nbackup_stale, scheduler_stale; M3: db_connections, db_long_transaction, db_lock_waits, wal_archive,\npitr_backup_stale, restore_drill_stale, disk_usage, redis_memory, queue_worker_stale, realtime_down, table_bloat,\npartitions, tls_expiry; M5: pos_sync_signature; review 17: sms_failures; Wave H: owner_reports; Wave P: client_errors). `action`: what to do when it fires, one sentence. `severity` is the kind's highest (some\nkinds' alerts start as a warning and become critical). `fields` says what each threshold means (label, unit, allowed range) and is null\nfor a threshold the kind does not use; `defaults` are the built-in values. `telegram_configured`: whether an ops\n(or superadmin) chat is set, i.e. whether `telegram: true` reaches anyone.",
+                "description": "One rule per kind (failed_jobs_spike, queue_backlog, pos_device_offline, fiscal_failures, settlement_failures,\nbackup_stale, scheduler_stale; M3: db_connections, db_long_transaction, db_lock_waits, wal_archive,\npitr_backup_stale, restore_drill_stale, disk_usage, redis_memory, queue_worker_stale, realtime_down, table_bloat,\npartitions, tls_expiry; M5: pos_sync_signature; review 17: sms_failures; Wave H: owner_reports; Wave P: client_errors;\nwave S: sweep_queue_age, reports_queue_age). `action`: what to do when it fires, one sentence. `severity` is the kind's highest (some\nkinds' alerts start as a warning and become critical). `fields` says what each threshold means (label, unit, allowed range) and is null\nfor a threshold the kind does not use; `defaults` are the built-in values. `telegram_configured`: whether an ops\n(or superadmin) chat is set, i.e. whether `telegram: true` reaches anyone.",
                 "summary": "Alert rules",
                 "tags": [
                     "Admin"
@@ -165484,7 +165486,7 @@
         "/v1/pos/orders/{uuid}/items/{item}/void": {
             "post": {
                 "operationId": "posOrder.void",
-                "description": "Before the line reached the kitchen: orders.manage, its stock and kazan portion go back. Once sent (or after the\nbill was printed): `reason` is required and orders.void_item, or a manager's one-time `approval_token` (POST\n/pos/approvals); the kitchen sees it struck through. `restock` (sent lines) returns the portion when it was not\ncooked. 403 `approval_required` / `approval_invalid`; 422 `already_void`; 409 `paid_bill_affected` for a line on a\nbill being paid (refund that payment first, P3-35). A counter order that is `ready` and not paid yet takes a\nvoid by the same rules; a closed or cancelled order: 422 `order_closed`.",
+                "description": "Before the line reached the kitchen: orders.manage, its stock and kazan portion go back. Once sent (or after the\nbill was printed): `reason` is required and orders.void_item, or a manager's one-time `approval_token` (POST\n/pos/approvals); the kitchen sees it struck through. `restock` (sent lines; ignored, not refused, for a line the kitchen already made: `ready` or `served`) returns the portion when it was not\ncooked. 403 `approval_required` / `approval_invalid`; 422 `already_void`; 409 `paid_bill_affected` for a line on a\nbill being paid (refund that payment first, P3-35). A counter order that is `ready` and not paid yet takes a\nvoid by the same rules; a closed or cancelled order: 422 `order_closed`.",
                 "summary": "Void a line",
                 "tags": [
                     "POS: orders"
