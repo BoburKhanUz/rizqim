@@ -3,7 +3,8 @@
 # each run from a fresh start: PgBouncer and the server restarted (Redis flushed: cold revision tokens and market read
 # model), logs truncated. RT=1 also runs Reverb + queue worker + scheduler (env.sh). Writes into $SCALE_WORK/results:
 #   <label>.json/.txt (load.mjs), .pgss.txt, .fpm.txt (logstats.mjs: pools, 304 share, PHP CPU and bytes per endpoint),
-#   .pgbouncer.txt, .redis.txt. Waits (up to 3 min) for the 1-min load average to drop under 1.0 before starting.
+#   .pgbouncer.txt, .redis.txt, .jobs.jsonl (RT=1: the reports worker's jobs). Waits (up to 3 min) for the 1-min load
+#   average to drop under 1.0 before starting (LOAD_MAX / LOAD_WAIT_S).
 # Presets (the M2 report): see the `case` below, e.g. ./m2.sh L1_m1mode m1-L1; m1-P / m2-P = the polling fleet only
 # (no lunch writes: off-peak); DEBOUNCE_MS (300) = the screens' event debounce in the m2 presets; m2b-L1 / m2b-L3 / m2b-P
 # = the fix round 2 clients (paced, relevant re-reads; RT=1; TILL=alt|stack)
@@ -33,12 +34,32 @@ case $CFG in
   m2b-L3) CFG="{$LUNCH,$LIVEPOLL,$PACED},\"market\":{$SPIKE,\"mode\":\"m2\",\"orders_s\":60}}";;
   m2b-P) CFG="{$LIVEPOLL,$PACED}}";;
   probe304) CFG='{"probe304":{"reps":40}}';;
+  # Waves A1-A3 (RT=1: the reports worker; a database generated with stock_mode, docs/scale/RESULTS_A.md). The till's
+  # side is m2b-L1 in every one of them:
+  #   a-L1       lunch alone, the baseline of this data set
+  #   a-sweep    lunch + the scheduler's `costing:sweep` (SWEEP_AT, seconds of the run; default 120 and 270)
+  #   a-sweep-x  the same every SWEEP_EVERY (45) seconds, with every 'full' store's owner typing a stock-in every 20 s:
+  #              more sweeps to compare the till against, and the only other taker of the ledger lock
+  #   a-backlog  lunch + a worker that was down: the swept stores' cost rows of the last BACKLOG_DAYS (2) days are removed
+#              (kit database only), the sweep at second 60 re-costs them, then one every SWEEP_EVERY (30) s
+#   a-catchup  lunch + `costing:sweep --catch-up` (the 04:17 run, 35 days back) at second 60: what it would cost at noon
+  #   a-owner    lunch + one owner per swept store in the panel (profit, balances, movements, variance, waste; THINK 6-14 s)
+  #   a-nightly  the night's owner reports of every store, profit message on for the stores with recipes; no till traffic
+  a-L1) CFG="{$LUNCH,$LIVEPOLL,$PACED}}";;
+  a-sweep) CFG="{$LUNCH,$LIVEPOLL,$PACED},\"sweep\":{\"at_s\":[${SWEEP_AT:-120,270}]}}";;
+  a-sweep-x) CFG="{$LUNCH,$LIVEPOLL,$PACED},\"sweep\":{\"every_s\":${SWEEP_EVERY:-45},\"first_s\":30,\"receipts_s\":20}}";;
+  a-backlog) CFG="{$LUNCH,$LIVEPOLL,$PACED},\"sweep\":{\"every_s\":${SWEEP_EVERY:-30},\"first_s\":60,\"backlog_days\":${BACKLOG_DAYS:-2}}}";;
+  a-catchup) CFG="{$LUNCH,$LIVEPOLL,$PACED},\"sweep\":{\"at_s\":[60],\"catch_up\":true}}";;
+  a-owner) CFG="{$LUNCH,$LIVEPOLL,$PACED},\"owner\":{\"think_s\":[${THINK:-6,14}],\"days\":30}}";;
+  a-nightly) CFG='{"nightly":{"profit":true}}';;
 esac
 export SERVER=fpm DB_POOLER=pgbouncer DB_DATABASE=${DB_DATABASE:-scale_m2}
 # shellcheck source=/dev/null
 source ./env.sh
 R=$SCALE_WORK/results; L=$SCALE_WORK/logs
-for _ in $(seq 1 36); do awk '{exit !($1 < 1.0)}' /proc/loadavg && break; sleep 5; done
+# LOAD_MAX / LOAD_WAIT_S: wait at most LOAD_WAIT_S seconds (180) for the 1-min load average to drop under LOAD_MAX (1.0);
+# on a shared machine e.g. LOAD_MAX=1.5 LOAD_WAIT_S=1200. The load the run started at is written into <label>.txt
+for _ in $(seq 1 $(( ${LOAD_WAIT_S:-180} / 5 ))); do awk -v m="${LOAD_MAX:-1.0}" '{exit !($1 < m)}' /proc/loadavg && break; sleep 5; done
 ./server.sh stop >/dev/null 2>&1; ./pgbouncer.sh start >/dev/null && ./server.sh start | tail -2 || exit 1
 sleep 3
 : > "$L/php-fpm-access.log"; : > "$L/nginx-access.log"; : > "$L/nginx-error.log"
@@ -57,5 +78,6 @@ WALL=$(node -e "console.log(JSON.parse(require('fs').readFileSync('$R/$LABEL.jso
 { redis-cli -p "$REDIS_PORT" info stats | grep -E "total_commands|instantaneous|total_net|keyspace"; redis-cli -p "$REDIS_PORT" info memory | grep -E "^used_memory_human|^used_memory_peak_human"
   redis-cli -p "$REDIS_PORT" info commandstats | sort -t= -k2 -rn | head -25; redis-cli -p "$REDIS_PORT" dbsize; } > "$R/$LABEL.redis.txt"
 if [ "${RT:-0}" = 1 ]; then { echo "== reverb log (tail)"; tail -5 "$L/reverb.log"; echo "== queue log: jobs"; grep -cE "DONE" "$L/queue.log"; grep -E "FAIL" "$L/queue.log" | awk '{print $NF, $(NF-1), $(NF-2)}' | sort | uniq -c | head; } >> "$R/$LABEL.redis.txt"; fi
+if [ "${RT:-0}" = 1 ]; then cp "$L/reports-jobs.jsonl" "$R/$LABEL.jobs.jsonl" 2>/dev/null; { echo "== reports worker log: jobs done / failed"; grep -cE "DONE" "$L/queue-reports1.log"; grep -E "FAIL|ERROR" "$L/queue-reports1.log" | head -5; } >> "$R/$LABEL.redis.txt"; fi
 ./server.sh stop >/dev/null 2>&1; ./pgbouncer.sh stop >/dev/null 2>&1
 sed -n 4p "$R/$LABEL.txt" | cut -c1-400

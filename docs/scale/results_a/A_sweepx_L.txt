@@ -1,0 +1,35 @@
+# A_sweepx_L  2026-12-23T12:23:56Z  mode=fpm-pgb RT=1 SERVER=fpm DB_POOLER=pgbouncer  load before: 0.41 1.30 1.66
+# cfg {"lunch":{"gap_s":[40,80],"think_s":[8,20]},"poll":{"till_s":60,"kds_s":15,"display_s":30,"web_s":60},"client":{"cond":true,"unconditional_s":110,"rules":"paced","till":"alt","refresh":"ws"},"sweep":{"every_s":45,"first_s":30,"receipts_s":20}}
+
+A_sweepx_L wall=423s req=7193 rps=17.01 cpu php=250.86s pg=169.32s pgbouncer=15.51s nginx=2.24s redis=4.72s reverb=2.57s queue=4.46s scheduler=0.01s reports=4.15s pg_rt=0s pg_reports=3.38s pg_this_db=62.45s xacts=167925 conn_max=8 lockwaits=0 stmts/req=31.5
+by_group: {"pos":1632,"poll":5400,"stock":161} pgss_by_role: {"postgres":{"calls":2,"ms":39},"rizqim":{"calls":226846,"ms":8427},"scale_rep":{"calls":9092,"ms":1612}}
+redis: {"commands":162181,"cmd_per_s":383.4,"net_in":32228645,"net_out":8180040,"top":{"get":50481,"eval":38404,"exists":14452,"zrangebyscore":12606,"lpop":8898,"select":8559,"incrby":7257,"rpush":5190,"mget":4519,"incr":4080,"zadd":2595,"zrem":2595}}
+realtime: {"rules":"paced","till":"alt","event_names":{"order.created":1681,"order.items_changed":3362,"order.status_changed":3362,"order.bill_changed":5043,"fiscal.receipt_updated":1681},"setup":{"sockets":198,"subscribed":198,"auth_fail":0,"ws_errors":0,"ws_closed":0,"events":0,"heartbeats":0,"skipped_same":0,"event_reads":0,"heartbeat_reads":0,"poll_reads":0,"full_reads":0,"asked":0,"skipped_asked":0,"ignored":0,"dropped":0,"retries":0,"heartbeat_asks":0,"board_gap":0,"board_applied":0,"return_reads":0},"run":{"sockets":0,"subscribed":0,"auth_fail":0,"ws_errors":0,"ws_closed":198,"events":15129,"heartbeats":2970,"skipped_same":99,"event_reads":4229,"heartbeat_reads":83,"poll_reads":1088,"full_reads":268,"asked":5472,"skipped_asked":917,"ignored":12591,"dropped":8,"retries":0,"heartbeat_asks":646,"board_gap":0,"board_applied":0,"return_reads":0},"reads_by_kind":{"floor":{"poll":259,"event":1340,"due_nothing":32,"hb_doubt":365,"due_dropped":3,"hb_missed":20},"kds":{"poll":267,"event":898,"due_nothing":10,"hb_doubt":126,"hb_missed":16,"due_dropped":4,"heartbeat":4},"display":{"poll":330,"hb_missed":17,"heartbeat":16},"order":{"event":996,"hb_doubt":74,"heartbeat":63,"poll":67,"hb_missed":28,"due_dropped":1},"owner":{"order":995,"list_poll":165}},"screens":198}
+GET /pos/display/state               n=  346 rps=  0.82 p50=16.9 p95=31.4 p99=67 err%=0 304%=4 inm=247 full=99 p50_200=17.1 p50_304=14 kB=123 st={"200":332,"304":14}
+GET /pos/floor                       n= 1599 rps=  3.78 p50=24.7 p95=39.3 p99=69.3 err%=0 304%=2.3 inm=1318 full=281 p50_200=24.9 p50_304=14 kB=6892 st={"200":1562,"304":37}
+GET /pos/orders/:id                  n= 1126 rps=  2.66 p50=30.7 p95=67.1 p99=98.7 err%=0 304%=2 inm=854 full=272 p50_200=30.8 p50_304=14.1 kB=4484 st={"200":1103,"304":23}
+GET /staff/kitchen/tickets           n= 1169 rps=  2.76 p50=63.6 p95=101.7 p99=138 err%=0 304%=10.9 inm=1116 full=53 p50_200=66 p50_304=14.1 kB=35268 st={"200":1042,"304":127}
+GET /staff/orders/:id                n=  995 rps=  2.35 p50=24 p95=40.6 p99=75.9 err%=0 304%=0.6 inm=723 full=272 p50_200=24 p50_304=14.2 kB=3041 st={"200":989,"304":6}
+GET /staff/orders?scope=active       n=  165 rps=  0.39 p50=23.1 p95=37.1 p99=68.1 err%=0 304%=0.6 inm=132 full=33 p50_200=23.1 p50_304=23.2 kB=656 st={"200":164,"304":1}
+POST /owner/stock/receipts           n=  161 rps=  0.38 p50=34.1 p95=62 p99=69.8 err%=0 kB=80 st={"201":161}
+POST /pos/bills/:id/payments         n=  272 rps=  0.64 p50=137.3 p95=190.9 p99=241.3 err%=0 kB=1111 st={"200":272}
+POST /pos/orders                     n=  272 rps=  0.64 p50=85.8 p95=123 p99=170 err%=0 kB=927 st={"201":272}
+POST /pos/orders/:id/bills           n=  272 rps=  0.64 p50=51 p95=84.3 p99=136.2 err%=0 kB=538 st={"201":272}
+POST /pos/orders/:id/close           n=  272 rps=  0.64 p50=32.8 p95=60.1 p99=117.1 err%=0 kB=1117 st={"200":272}
+POST /pos/orders/:id/rounds          n=  272 rps=  0.64 p50=72.9 p95=112.2 p99=154.3 err%=0 kB=1163 st={"200":272}
+POST /pos/orders/:id/send            n=  272 rps=  0.64 p50=64.2 p95=99.4 p99=132.7 err%=0 kB=1191 st={"200":272}
+errors: {}
+retry_after: {}
+sync: {}
+db_fast: {"every_ms":200,"samples":2113,"lock_wait_samples":0,"advisory_wait_samples":0,"max_lock_wait_ms":0,"reports_busy_samples":39,"max_active":3}
+sweep: runs=6 sweep_seconds=13.8 written={"cost_rows":1964,"stock_movements":8593}
+  at 30s: 22 store(s) queued | command 363 ms, drained in 3266 ms, jobs=22 {"done":22} per store wall ms n=22 p50=98.4 p95=121.9 p99=149.8 max=149.8 sum=2190, stmts p50=58 sum=1276, sql ms sum=1115.9, ledger lock: 22 takes, wait sum=5.2 ms max=0.38 ms
+  at 75s: 22 store(s) queued | command 480 ms, drained in 2456 ms, jobs=22 {"done":22} per store wall ms n=22 p50=57.9 p95=69.2 p99=75.4 max=75.4 sum=1113.4, stmts p50=58 sum=1122, sql ms sum=687.6, ledger lock: 15 takes, wait sum=3.2 ms max=0.29 ms
+  at 120s: 22 store(s) queued | command 385 ms, drained in 1874 ms, jobs=22 {"done":22} per store wall ms n=22 p50=66.3 p95=80.3 p99=84.3 max=84.3 sum=1342.6, stmts p50=58 sum=1210, sql ms sum=788.1, ledger lock: 19 takes, wait sum=3.8 ms max=0.33 ms
+  at 165s: 22 store(s) queued | command 375 ms, drained in 1914 ms, jobs=22 {"done":22} per store wall ms n=22 p50=53.3 p95=70.1 p99=75.6 max=75.6 sum=956.5, stmts p50=58 sum=1056, sql ms sum=602, ledger lock: 12 takes, wait sum=2.1 ms max=0.28 ms
+  at 210s: 22 store(s) queued | command 363 ms, drained in 2049 ms, jobs=22 {"done":22} per store wall ms n=22 p50=53 p95=60.4 p99=69 max=69 sum=1071.3, stmts p50=58 sum=1188, sql ms sum=636.4, ledger lock: 18 takes, wait sum=2.9 ms max=0.22 ms
+  at 255s: 22 store(s) queued | command 333 ms, drained in 2285 ms, jobs=22 {"done":22} per store wall ms n=22 p50=55.9 p95=63.6 p99=72.1 max=72.1 sum=1176.7, stmts p50=58 sum=1232, sql ms sum=679.3, ledger lock: 20 takes, wait sum=3.5 ms max=0.32 ms
+  per store (all runs): wall ms n=132 p50=58.8 p95=103.5 p99=121.9 max=149.8; slowest [{"store_id":29,"wall_ms":149.8,"stmts":58,"sql_ms":65.6,"lock_ms":0.38},{"store_id":214,"wall_ms":121.9,"stmts":58,"sql_ms":64.3,"lock_ms":0.34},{"store_id":191,"wall_ms":116.2,"stmts":58,"sql_ms":60.7,"lock_ms":0.23},{"store_id":168,"wall_ms":113.8,"stmts":58,"sql_ms":60.4,"lock_ms":0.21},{"store_id":76,"wall_ms":107.7,"stmts":58,"sql_ms":56.5,"lock_ms":0.22}]
+  till while a sweep ran : all n=54 p50=75.3 p95=172.9 p99=196.2 max=196.2 | order n=8 p50=94.1 p95=145.4 p99=145.4 max=145.4 | payment n=8 p50=166.6 p95=196.2 p99=196.2 max=196.2
+  till with no sweep     : all n=1578 p50=69.5 p95=151.8 p99=188.9 max=264.5 | order n=264 p50=85.5 p95=122.7 p99=170 max=224.5 | payment n=264 p50=136.7 p95=187.8 p99=241.3 max=264.5
+load after: 1.00 1.47 1.64

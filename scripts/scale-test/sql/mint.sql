@@ -40,7 +40,11 @@ COMMIT;
 \pset format unaligned
 SELECT json_build_object(
   'stores', (SELECT json_agg(json_build_object(
-      'store_id', s.store_id, 'store_uuid', st.uuid, 'branch_id', s.branch_id, 'kind', s.kind, 'grp', s.grp, 'lat', s.lat, 'lng', s.lng,
+      'store_id', s.store_id, 'store_uuid', st.uuid, 'branch_id', s.branch_id, 'kind', s.kind, 'grp', s.grp,
+      -- waves A1-A3 (gen.sql): 'full' | 'recipes' | null, a few priced kg ingredients for a stock-in, the last approved count
+      'stock_mode', s.stock_mode,
+      'ingredients', (SELECT json_agg(x.id) FROM (SELECT i.id FROM ingredients i WHERE i.store_id = s.store_id AND i.base_unit = 'kg' AND s.stock_mode = 'full' ORDER BY i.id LIMIT 6) x),
+      'count_uuid', (SELECT c.uuid FROM stock_counts c WHERE c.store_id = s.store_id AND c.status = 'posted' ORDER BY c.counted_at DESC LIMIT 1), 'lat', s.lat, 'lng', s.lng,
       'pos_per_day', s.pos_per_day, 'mkt_per_day', s.mkt_per_day, 'variants', s.variant_uuids[1:40], 'prices', (SELECT array_agg(v.price ORDER BY x.i) FROM unnest(s.variant_ids[1:40]) WITH ORDINALITY x(id, i) JOIN product_variants v ON v.id = x.id), 'table_ids', s.table_ids,
       'owner', (SELECT pat_id || '|' || plain FROM scale_tokens WHERE kind = 'owner' AND store_id = s.store_id),
       'tills', (SELECT json_agg(json_build_object('device_uuid', d.uuid, 'device_id', d.id, 'staff_id', ts.user_id,

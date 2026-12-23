@@ -1,0 +1,40 @@
+total_commands_processed:165351
+instantaneous_ops_per_sec:42
+total_net_input_bytes:32771307
+total_net_output_bytes:8258151
+total_net_repl_input_bytes:0
+total_net_repl_output_bytes:0
+instantaneous_input_kbps:13.81
+instantaneous_output_kbps:5.78
+instantaneous_input_repl_kbps:0.00
+instantaneous_output_repl_kbps:0.00
+keyspace_hits:56846
+keyspace_misses:27547
+used_memory_human:1.59M
+used_memory_peak_human:1.81M
+cmdstat_get:calls=51398,usec=140133,usec_per_call=2.73,rejected_calls=0,failed_calls=0
+cmdstat_eval:calls=39005,usec=743883,usec_per_call=19.07,rejected_calls=0,failed_calls=0
+cmdstat_exists:calls=14753,usec=20059,usec_per_call=1.36,rejected_calls=0,failed_calls=0
+cmdstat_zrangebyscore:calls=12762,usec=17177,usec_per_call=1.35,rejected_calls=0,failed_calls=0
+cmdstat_lpop:calls=8943,usec=20308,usec_per_call=2.27,rejected_calls=0,failed_calls=0
+cmdstat_select:calls=8819,usec=16798,usec_per_call=1.90,rejected_calls=0,failed_calls=0
+cmdstat_incrby:calls=7360,usec=16614,usec_per_call=2.26,rejected_calls=0,failed_calls=0
+cmdstat_rpush:calls=5124,usec=19360,usec_per_call=3.78,rejected_calls=0,failed_calls=0
+cmdstat_mget:calls=4754,usec=15577,usec_per_call=3.28,rejected_calls=0,failed_calls=0
+cmdstat_incr:calls=4179,usec=13016,usec_per_call=3.11,rejected_calls=0,failed_calls=0
+cmdstat_setex:calls=2995,usec=11929,usec_per_call=3.98,rejected_calls=0,failed_calls=0
+cmdstat_zrem:calls=2562,usec=16721,usec_per_call=6.53,rejected_calls=0,failed_calls=0
+cmdstat_zadd:calls=2562,usec=12958,usec_per_call=5.06,rejected_calls=0,failed_calls=0
+cmdstat_set:calls=132,usec=643,usec_per_call=4.87,rejected_calls=0,failed_calls=0
+cmdstat_info:calls=4,usec=377,usec_per_call=94.25,rejected_calls=0,failed_calls=0
+cmdstat_config|resetstat:calls=1,usec=84,usec_per_call=84.00,rejected_calls=0,failed_calls=0
+# Commandstats
+0
+== reverb log (tail)
+
+   INFO  Starting server on 127.0.0.1:18580.  
+
+== queue log: jobs
+2563
+== reports worker log: jobs done / failed
+0

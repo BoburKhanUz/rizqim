@@ -1,0 +1,66 @@
+| run | load before | order p50/p95/p99 | payment | rounds | floor GET | all till writes n | fpm critical CPU s | pg this db s | pgss web ms | pgss rep ms | rep pg s | rep php s | xacts |
+| A_L1_L | 0.71 | 90 / 136.9 / 190.6 | 149.4 / 219.1 / 270.4 | 78.7 / 117.5 / 140.5 | 26.8 / 42.7 / 79.9 | 1632 | 171.8 + 1.7 | - | 7511 | 0 | 0 | 0.24 | 135932 |
+| A_L1b_L | 1.45 | 73.2 / 126.5 / 180.4 | 121.2 / 206.4 / 276.9 | 63.9 / 103.8 / 133.8 | 21.5 / 37.1 / 73.4 | 1692 | 180.4 + 1.6 | 53.23 | 7638 | 0 | 0 | 0.22 | 171338 |
+| A_sweep_L | 1.18 | 87.4 / 148.5 / 185.5 | 142.8 / 245.4 / 315 | 76.3 / 150.1 / 231 | 24.3 / 53.6 / 136.3 | 1686 | 170.7 + 1.7 | - | 7286 | 861 | 1.52 | 2.27 | 153018 |
+   sweep: backlog=undefined runs=2 secs=5.1 written={"cost_rows":1605,"stock_movements":7185} per-store wall {"n":44,"sum":3760.1,"p50":85.2,"p95":108.8,"p99":146.2,"max":146.2} stmts {"n":44,"sum":2552,"p50":58,"p95":58,"p99":58,"max":58} lockcalls=44 lockmax=0.55 locksum=10
+     at 100: cmd 364 drained 2654 jobs 22 wall sum 2116.7 p50 93.4 max 146.2 stmts 1276 sql 1069.8
+     at 250: cmd 400 drained 2491 jobs 22 wall sum 1643.4 p50 77 max 91.9 stmts 1276 sql 928.2
+   during: all {"n":18,"sum":1378.6,"p50":70.8,"p95":151.4,"p99":151.4,"max":151.4} order {"n":4,"sum":292.9,"p50":70.8,"p95":85.4,"p99":85.4,"max":85.4} pay {"n":3,"sum":383.8,"p50":120.9,"p95":151.4,"p99":151.4,"max":151.4}
+   outside: all {"n":1668,"sum":145244.7,"p50":74.9,"p95":173.6,"p99":267.1,"max":657.1} order {"n":277,"sum":26560.2,"p50":88.3,"p95":151.4,"p99":185.5,"max":380.7} pay {"n":278,"sum":42937.9,"p50":143.2,"p95":248.1,"p99":315,"max":336}
+   db_fast {"every_ms":200,"samples":2162,"lock_wait_samples":0,"advisory_wait_samples":0,"max_lock_wait_ms":0,"reports_busy_samples":18,"max_active":4}
+| A_sweepx_L | 0.41 | 85.8 / 123 / 170 | 137.3 / 190.9 / 241.3 | 72.9 / 112.2 / 154.3 | 24.7 / 39.3 / 69.3 | 1632 | 184.9 + 5.1 | 62.45 | 8427 | 1612 | 3.38 | 4.15 | 167925 |
+   sweep: backlog=undefined runs=6 secs=13.8 written={"cost_rows":1964,"stock_movements":8593} per-store wall {"n":132,"sum":7850.5,"p50":58.8,"p95":103.5,"p99":121.9,"max":149.8} stmts {"n":132,"sum":7084,"p50":58,"p95":58,"p99":58,"max":58} lockcalls=106 lockmax=0.38 locksum=20.8
+     at 30: cmd 363 drained 3266 jobs 22 wall sum 2190 p50 98.4 max 149.8 stmts 1276 sql 1115.9
+     at 75: cmd 480 drained 2456 jobs 22 wall sum 1113.4 p50 57.9 max 75.4 stmts 1122 sql 687.6
+     at 120: cmd 385 drained 1874 jobs 22 wall sum 1342.6 p50 66.3 max 84.3 stmts 1210 sql 788.1
+     at 165: cmd 375 drained 1914 jobs 22 wall sum 956.5 p50 53.3 max 75.6 stmts 1056 sql 602
+     at 210: cmd 363 drained 2049 jobs 22 wall sum 1071.3 p50 53 max 69 stmts 1188 sql 636.4
+     at 255: cmd 333 drained 2285 jobs 22 wall sum 1176.7 p50 55.9 max 72.1 stmts 1232 sql 679.3
+   during: all {"n":54,"sum":4603.9,"p50":75.3,"p95":172.9,"p99":196.2,"max":196.2} order {"n":8,"sum":757.8,"p50":94.1,"p95":145.4,"p99":145.4,"max":145.4} pay {"n":8,"sum":1312.3,"p50":166.6,"p95":196.2,"p99":196.2,"max":196.2}
+   outside: all {"n":1578,"sum":123118.4,"p50":69.5,"p95":151.8,"p99":188.9,"max":264.5} order {"n":264,"sum":23548,"p50":85.5,"p95":122.7,"p99":170,"max":224.5} pay {"n":264,"sum":37368.9,"p50":136.7,"p95":187.8,"p99":241.3,"max":264.5}
+   db_fast {"every_ms":200,"samples":2113,"lock_wait_samples":0,"advisory_wait_samples":0,"max_lock_wait_ms":0,"reports_busy_samples":39,"max_active":3}
+   receipts {"n":161,"rps":0.38,"p50":34.1,"p95":62,"p99":69.8,"max":96.3,"err_pct":0,"status":{"201":161},"pct304":0,"sent_inm":0,"sent_full":0,"body_bytes":81957,"p50_200":null,"p50_304":null}
+| A_sweepx15_L | 0.32 | 86.4 / 113.9 / 139.7 | 138 / 183.6 / 206.3 | 73.2 / 101.3 / 137.7 | 25.3 / 38.2 / 86.8 | 1650 | 214.4 + 4.9 | 71.28 | 9041 | 5213 | 8.24 | 6.91 | 184592 |
+   sweep: backlog=null runs=18 secs=32.5 written={"cost_rows":1007,"stock_movements":4495} per-store wall {"n":396,"sum":16789,"p50":32.6,"p95":75,"p99":89.9,"max":185.2} stmts {"n":396,"sum":17490,"p50":36,"p95":58,"p99":58,"max":58} lockcalls=147 lockmax=1.53 locksum=34
+     at 30: cmd 363 drained 2779 jobs 22 wall sum 1557.7 p50 67.7 max 126.9 stmts 1276 sql 871.8
+     at 45: cmd 377 drained 1390 jobs 22 wall sum 572 p50 27.1 max 33.8 stmts 792 sql 467.1
+     at 60: cmd 366 drained 1226 jobs 22 wall sum 793.3 p50 30.1 max 80.4 stmts 902 sql 576.2
+     at 75: cmd 353 drained 2364 jobs 22 wall sum 1094.5 p50 37.4 max 185.2 stmts 968 sql 642.4
+     at 90: cmd 359 drained 1382 jobs 22 wall sum 975.8 p50 35.7 max 75.9 stmts 1012 sql 646.6
+     at 105: cmd 429 drained 2531 jobs 22 wall sum 1106.8 p50 59.4 max 75.1 stmts 1078 sql 717.4
+     at 120: cmd 357 drained 1735 jobs 22 wall sum 1162.5 p50 59.9 max 80 stmts 1144 sql 721.3
+     at 135: cmd 363 drained 1620 jobs 22 wall sum 845.6 p50 32.5 max 68.2 stmts 968 sql 595.5
+     at 150: cmd 370 drained 1391 jobs 22 wall sum 730.3 p50 31 max 64.9 stmts 858 sql 550.9
+     at 165: cmd 382 drained 1093 jobs 22 wall sum 661.7 p50 27.2 max 64.8 stmts 836 sql 514.5
+     at 180: cmd 392 drained 1810 jobs 22 wall sum 676.1 p50 27.9 max 64.7 stmts 858 sql 506.4
+     at 195: cmd 389 drained 1733 jobs 22 wall sum 880.8 p50 31.7 max 76.2 stmts 946 sql 630.3
+     at 210: cmd 400 drained 1841 jobs 22 wall sum 1066.8 p50 62.8 max 80.6 stmts 1034 sql 700.2
+     at 225: cmd 434 drained 1936 jobs 22 wall sum 1051.8 p50 58.3 max 75.6 stmts 1056 sql 688.3
+     at 240: cmd 391 drained 2075 jobs 22 wall sum 1094.9 p50 59.5 max 85.2 stmts 1034 sql 712.5
+     at 255: cmd 425 drained 1980 jobs 22 wall sum 859.6 p50 35.4 max 73.6 stmts 924 sql 623.2
+     at 270: cmd 389 drained 1864 jobs 22 wall sum 839 p50 32.5 max 79.2 stmts 902 sql 616.9
+     at 285: cmd 411 drained 1729 jobs 22 wall sum 819.8 p50 31.4 max 76.8 stmts 902 sql 591.1
+   during: all {"n":146,"sum":11623,"p50":73,"p95":153.8,"p99":174.3,"max":196.6} order {"n":25,"sum":2345.1,"p50":90.7,"p95":113.9,"p99":145,"max":145} pay {"n":22,"sum":3176.1,"p50":145.4,"p95":174.3,"p99":196.6,"max":196.6}
+   outside: all {"n":1504,"sum":117044.4,"p50":70,"p95":148.4,"p99":177.7,"max":232.8} order {"n":250,"sum":22013.7,"p50":86.2,"p95":113.6,"p99":137.4,"max":150.1} pay {"n":253,"sum":35668.1,"p50":137.8,"p95":183.6,"p99":206.3,"max":232.8}
+   db_fast {"every_ms":200,"samples":2198,"lock_wait_samples":0,"advisory_wait_samples":0,"max_lock_wait_ms":0,"reports_busy_samples":78,"max_active":3}
+   receipts {"n":168,"rps":0.38,"p50":31.6,"p95":48.8,"p99":75.8,"max":85.1,"err_pct":0,"status":{"201":168},"pct304":0,"sent_inm":0,"sent_full":0,"body_bytes":85551,"p50_200":null,"p50_304":null}
+| A_backlog_L | 0.92 | 83.5 / 160.3 / 295.2 | 130.3 / 236.4 / 341.4 | 71.4 / 131.4 / 224.4 | 24 / 56.5 / 104.2 | 1692 | 199.8 + 1.8 | 64.12 | 8326 | 3596 | 5.61 | 14.38 | 179035 |
+   sweep: backlog=24198 runs=8 secs=26.9 written={"cost_rows":25880,"stock_movements":7436} per-store wall {"n":176,"sum":21547.2,"p50":57.1,"p95":686.8,"p99":799.9,"max":992.4} stmts {"n":176,"sum":9814,"p50":58,"p95":106,"p99":131,"max":135} lockcalls=154 lockmax=0.82 locksum=29
+     at 60: cmd 467 drained 14889 jobs 22 wall sum 14273.3 p50 646.9 max 992.4 stmts 2246 sql 3419.6
+     at 90: cmd 391 drained 2055 jobs 22 wall sum 1115.6 p50 61 max 75.3 stmts 1122 sql 673.8
+     at 120: cmd 438 drained 2389 jobs 22 wall sum 1268.8 p50 63.4 max 93.1 stmts 1166 sql 740.1
+     at 150: cmd 365 drained 1387 jobs 22 wall sum 931 p50 34.7 max 70.5 stmts 1012 sql 610.1
+     at 180: cmd 350 drained 1368 jobs 22 wall sum 915.2 p50 35.2 max 76.6 stmts 968 sql 636
+     at 210: cmd 368 drained 1587 jobs 22 wall sum 1166 p50 63.1 max 77.5 stmts 1144 sql 714.5
+     at 240: cmd 350 drained 1645 jobs 22 wall sum 1006.6 p50 51.7 max 60.8 stmts 1144 sql 617.7
+     at 270: cmd 344 drained 1565 jobs 22 wall sum 870.7 p50 36.7 max 65.5 stmts 1012 sql 582.3
+   during: all {"n":168,"sum":22342.3,"p50":122.4,"p95":269.4,"p99":355.3,"max":377.8} order {"n":26,"sum":4304.2,"p50":156.3,"p95":295.6,"p99":306.4,"max":306.4} pay {"n":29,"sum":5966.9,"p50":202,"p95":355.3,"p99":377.8,"max":377.8}
+   outside: all {"n":1524,"sum":115800.6,"p50":66.1,"p95":147.9,"p99":217.3,"max":316.4} order {"n":256,"sum":22194.9,"p50":82.4,"p95":122.1,"p99":170,"max":272.8} pay {"n":253,"sum":35054.5,"p50":127.5,"p95":221.8,"p99":255.1,"max":316.4}
+   db_fast {"every_ms":200,"samples":2166,"lock_wait_samples":0,"advisory_wait_samples":0,"max_lock_wait_ms":0,"reports_busy_samples":104,"max_active":2}
+| A_catchup_L | 1.00 | 84.1 / 141.3 / 187.6 | 136.3 / 204.8 / 287.6 | 70.9 / 106.1 / 152.9 | 24.6 / 42.4 / 95.3 | 1662 | 185.6 + 1.6 | 57.68 | 7852 | 949 | 1.11 | 0.9 | 166576 |
+   sweep: backlog=undefined runs=1 secs=3.2 written={"cost_rows":282,"stock_movements":1238} per-store wall {"n":22,"sum":2048.5,"p50":90,"p95":105.9,"p99":152.6,"max":152.6} stmts {"n":22,"sum":1166,"p50":53,"p95":53,"p99":53,"max":53} lockcalls=22 lockmax=0.49 locksum=4.9
+     at 60: cmd 344 drained 3209 jobs 22 wall sum 2048.5 p50 90 max 152.6 stmts 1166 sql 1441.8
+   during: all {"n":21,"sum":1710.9,"p50":74.5,"p95":131.3,"p99":133.2,"max":133.2} order {"n":5,"sum":433.5,"p50":77.6,"p95":131.3,"p99":131.3,"max":131.3} pay {"n":3,"sum":378,"p50":124.3,"p95":133.2,"p99":133.2,"max":133.2}
+   outside: all {"n":1641,"sum":130002,"p50":68.9,"p95":161.6,"p99":202,"max":310.8} order {"n":272,"sum":24772.1,"p50":84.5,"p95":141.3,"p99":187.6,"max":219.2} pay {"n":274,"sum":40331.1,"p50":137.5,"p95":204.8,"p99":287.6,"max":310.8}
+   db_fast {"every_ms":200,"samples":2176,"lock_wait_samples":0,"advisory_wait_samples":0,"max_lock_wait_ms":0,"reports_busy_samples":10,"max_active":3}
+| A_owner_L | 1.34 | 87 / 143.6 / 235.2 | 134 / 198.8 / 342.1 | 72.6 / 127.5 / 242.2 | 25.1 / 42.8 / 102.7 | 1668 | 185.4 + 31.0 | 89.17 | 38257 | 0 | 0 | 0.26 | 165168 |

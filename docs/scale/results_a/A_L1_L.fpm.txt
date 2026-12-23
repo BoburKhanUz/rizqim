@@ -1,0 +1,34 @@
+== php-fpm access: requests by pool and status
+   6303 critical 200
+    643 critical 201
+    216 critical 304
+    198 default 200
+== nginx access: status counts
+   6501 200
+    643 201
+    216 304
+
+== per endpoint (php-fpm wall/CPU ms means; nginx wire bytes incl. gzip)
+| endpoint | pool | n | 200 | 304 | other | 304 % | wall ms 200 / 304 | PHP CPU ms 200 / 304 | bytes/resp 200 / 304 | kB total |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GET /pos/floor | critical | 1567 | 1536 | 31 | 0 | 2.0 | 27.2 / 15.0 | 17.5 / 12.6 | 4537 / 0 | 6805 |
+| GET /staff/kitchen/tickets | critical | 1176 | 1052 | 124 | 0 | 10.5 | 35.0 / 14.9 | 22.0 / 11.4 | 5795 / 0 | 5954 |
+| GET /pos/orders/:id | critical | 1169 | 1140 | 29 | 0 | 2.5 | 34.1 / 16.5 | 20.8 / 14.5 | 4221 / 0 | 4699 |
+| GET /staff/orders/:id | critical | 996 | 986 | 10 | 0 | 1.0 | 26.6 / 15.1 | 17.8 / 11.0 | 3177 / 0 | 3059 |
+| GET /pos/display/state | critical | 358 | 336 | 22 | 0 | 6.1 | 18.5 / 14.3 | 12.8 / 12.3 | 392 / 0 | 129 |
+| POST /pos/orders | critical | 272 | 0 | 0 | 272 | 0.0 | - / - | - / - | - / - | 930 |
+| POST /pos/orders/:id/rounds | critical | 272 | 272 | 0 | 0 | 0.0 | 80.8 / - | 44.2 / - | 4402 / - | 1169 |
+| POST /pos/orders/:id/send | critical | 272 | 272 | 0 | 0 | 0.0 | 71.1 / - | 39.6 / - | 4509 / - | 1198 |
+| POST /pos/orders/:id/bills | critical | 272 | 0 | 0 | 272 | 0.0 | - / - | - / - | - / - | 542 |
+| POST /pos/bills/:id/payments | critical | 272 | 272 | 0 | 0 | 0.0 | 155.1 / - | 69.0 / - | 4203 / - | 1116 |
+| POST /pos/orders/:id/close | critical | 272 | 272 | 0 | 0 | 0.0 | 37.3 / - | 21.4 / - | 4227 / - | 1123 |
+| POST /api/broadcasting/auth | default | 198 | 198 | 0 | 0 | 0.0 | 15.9 / - | 8.6 / - | 95 / - | 18 |
+| GET /staff/orders?scope=active | critical | 165 | 165 | 0 | 0 | 0.0 | 24.6 / - | 17.8 / - | 4122 / - | 664 |
+| POST /pos/shifts | critical | 99 | 0 | 0 | 99 | 0.0 | - / - | - / - | - / - | 51 |
+pool critical: 7162 req, 216 x 304 (3.0 %), PHP CPU from %C 171.8 s (24.0 ms/req; 304s 2.6 s)
+pool default: 198 req, 0 x 304 (0.0 %), PHP CPU from %C 1.7 s (8.6 ms/req; 304s 0.0 s)
+bytes: non-market 26.81 MB in 7360 req = 118.2 kB per POS store per minute (33 stores, 422.4 s); market 0.00 MB in 0 req
+
+== nginx error log: limit hits by zone
+== php-fpm log warnings (this run)
+      1 WARNING: [pool default] server reached max_children setting (4), consider raising it
