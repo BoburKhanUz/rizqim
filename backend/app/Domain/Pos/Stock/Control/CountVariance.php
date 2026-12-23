@@ -36,14 +36,16 @@ use Illuminate\Support\Facades\DB;
  *
  * Who may read it is the caller's to check (stock.adjust). Money: `variance_amount` and `totals` are put into the
  * answer only when `$money` is true (StockView::seesMoney); the keys are ABSENT otherwise. The two totals are the
- * shortages and the surpluses, each on its own, both positive figures, never netted.
+ * shortages and the surpluses, each on its own, both positive figures, never netted. A row's `variance_amount` is one
+ * line's: whole or null, never a part. A total that lacks a row (a variance other than zero whose line had no price
+ * when the count was approved) says so: `shortage_amount_partial`, `surplus_amount_partial`.
  */
 final class CountVariance
 {
     /**
      * 409 `count_changed` unless the count is posted.
      *
-     * @return array{rows: list<array<string, mixed>>, totals?: array{shortage_amount: string, surplus_amount: string}}
+     * @return array{rows: list<array<string, mixed>>, totals?: array{shortage_amount: string, surplus_amount: string, shortage_amount_partial: bool, surplus_amount_partial: bool}}
      */
     public function of(StockCount $count, bool $money): array
     {
@@ -80,6 +82,8 @@ final class CountVariance
         $zero = BigDecimal::zero();
         $shortage = $zero;
         $surplus = $zero;
+        $shortagePartial = false;
+        $surplusPartial = false;
 
         $rows = [];
         foreach ($lines as $line) {
@@ -128,6 +132,9 @@ final class CountVariance
                 if ($line->unit_cost !== null) {
                     $amount = $variance->multipliedBy((string) $line->unit_cost)->toScale(2, RoundingMode::HalfUp);
                     $amount->isNegative() ? $surplus = $surplus->plus($amount->abs()) : $shortage = $shortage->plus($amount);
+                } elseif (!$variance->isZero()) {
+                    // No price was frozen with the line: its variance is in neither total
+                    $variance->isNegative() ? $surplusPartial = true : $shortagePartial = true;
                 }
             }
             if ($money) {
@@ -138,7 +145,10 @@ final class CountVariance
 
         $report = ['rows' => CountView::byName($rows)];
         if ($money) {
-            $report['totals'] = ['shortage_amount' => StockView::money($shortage), 'surplus_amount' => StockView::money($surplus)];
+            $report['totals'] = [
+                'shortage_amount' => StockView::money($shortage), 'surplus_amount' => StockView::money($surplus),
+                'shortage_amount_partial' => $shortagePartial, 'surplus_amount_partial' => $surplusPartial,
+            ];
         }
 
         return $report;

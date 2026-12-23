@@ -18,6 +18,16 @@ export function formatStock(value: string, language: Language, signed = false): 
   return format.format(value as unknown as number);
 }
 
+// Next to a so'm figure that is the priced part only: something in it had no price when it was written down
+export function PartialNote() {
+  const { t } = useI18n();
+  return (
+    <span className="ml-1 text-footnote font-normal text-fg-muted" title={t('sc_amountPartialHint')}>
+      {t('sc_amountPartial')}
+    </span>
+  );
+}
+
 export const isBelowZero = (value: string): boolean => value.startsWith('-') && /[1-9]/.test(value);
 
 export interface StockContext {

@@ -8,7 +8,7 @@ import { useI18n } from '../../I18nProvider';
 import { exactMoney } from '../../costing/ingredients/shared';
 import { describeError } from '../../menu/serverError';
 import { DataTable, Pill, Td, Th } from '../../reports/ui';
-import { formatStock, LoadError } from '../balances/shared';
+import { formatStock, LoadError, PartialNote } from '../balances/shared';
 
 // The write-offs of a period, newest first. Only stock.adjust may void one
 export function WriteoffList({ period, canVoid, onVoided }: { period: StockPeriodQuery; canVoid: boolean; onVoided: (already: boolean) => void }) {
@@ -59,7 +59,12 @@ export function WriteoffList({ period, canVoid, onVoided }: { period: StockPerio
                     ))}
                   </ul>
                 </Td>
-                {money && <Td numeric>{writeoff.total_amount == null ? '—' : exactMoney(writeoff.total_amount, language)}</Td>}
+                {money && (
+                  <Td numeric>
+                    {writeoff.total_amount == null ? '—' : exactMoney(writeoff.total_amount, language)}
+                    {writeoff.total_amount != null && writeoff.total_amount_partial && <PartialNote />}
+                  </Td>
+                )}
                 <Td muted>{writeoff.created_by_name ?? '—'}</Td>
                 <Td>
                   {writeoff.voided_at ? (

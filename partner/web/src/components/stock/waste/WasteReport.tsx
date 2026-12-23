@@ -6,7 +6,7 @@ import { unitLabel, useStockWaste, type StockPeriodQuery, type StockWaste, type 
 import { useI18n } from '../../I18nProvider';
 import { exactMoney } from '../../costing/ingredients/shared';
 import { DataTable, Td, Th } from '../../reports/ui';
-import { formatStock, LoadError } from '../balances/shared';
+import { formatStock, LoadError, PartialNote } from '../balances/shared';
 
 // The waste of a period in two sections that are never added into one figure: ingredients that left the store room, and
 // cooked food taken off a qozon (its ingredients left already). Leftovers ("unsold") are shown apart from losses.
@@ -24,23 +24,13 @@ export function WasteReport({ period }: { period: StockPeriodQuery }) {
   );
 }
 
-// The server's figure holds the priced part only: something in it was written off while it had no price
-function Partial() {
-  const { t } = useI18n();
-  return (
-    <span className="ml-1 text-footnote font-normal text-fg-muted" title={t('sc_amountPartialHint')}>
-      {t('sc_amountPartial')}
-    </span>
-  );
-}
-
 function Total({ label, amount, partial }: { label: string; amount: string | null | undefined; partial?: boolean }) {
   const { language } = useI18n();
   if (amount == null) return null;
   return (
     <p className="text-body font-bold text-fg">
       {label}: {exactMoney(amount, language)}
-      {partial && <Partial />}
+      {partial && <PartialNote />}
     </p>
   );
 }
@@ -74,7 +64,7 @@ function Ingredients({ report }: { report: StockWaste }) {
                 {money && (
                   <Td numeric>
                     {row.amount == null ? '—' : exactMoney(row.amount, language)}
-                    {row.amount != null && row.amount_partial && <Partial />}
+                    {row.amount != null && row.amount_partial && <PartialNote />}
                   </Td>
                 )}
               </tr>
@@ -98,12 +88,12 @@ function Dishes({ report }: { report: StockWaste }) {
       <p className="text-footnote text-fg-muted">{t('sc_wasteDishesHint')}</p>
       {report.dishes.length === 0 && <EmptyState icon={CookingPot} title={t('sc_wasteEmpty')} />}
       {losses.length > 0 && <DishTable rows={losses} money={money} caption={t('sc_wasteDishes')} />}
-      {money && losses.length > 0 && <Total label={t('sc_total')} amount={report.dishes_amount} />}
+      {money && losses.length > 0 && <Total label={t('sc_total')} amount={report.dishes_amount} partial={report.dishes_amount_partial} />}
       {unsold.length > 0 && (
         <>
           <h3 className="text-body font-bold text-fg">{t('sc_reason_unsold')}</h3>
           <DishTable rows={unsold} money={money} caption={t('sc_reason_unsold')} />
-          {money && <Total label={t('sc_unsoldTotal')} amount={report.unsold_amount} />}
+          {money && <Total label={t('sc_unsoldTotal')} amount={report.unsold_amount} partial={report.unsold_amount_partial} />}
         </>
       )}
     </Card>
@@ -130,7 +120,12 @@ function DishTable({ rows, money, caption }: { rows: StockWasteDishRow[]; money:
             <Td numeric>
               {formatStock(row.quantity, language)} {t(`sc_unit_${row.unit}`)}
             </Td>
-            {money && <Td numeric>{row.amount == null ? '—' : exactMoney(row.amount, language)}</Td>}
+            {money && (
+              <Td numeric>
+                {row.amount == null ? '—' : exactMoney(row.amount, language)}
+                {row.amount != null && row.amount_partial && <PartialNote />}
+              </Td>
+            )}
           </tr>
         ))}
       </tbody>

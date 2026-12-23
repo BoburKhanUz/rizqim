@@ -198,7 +198,7 @@ class StockControlTenancyTest extends TestCase
             $this->assertSame([$this->meat->id], array_keys($this->lowStock()->of($this->store->id, $this->branch->id)));
 
             // The writers work as the tenant: a count through all its states, a write-off and its void, a threshold
-            $count = $this->counts()->post($this->counts()->submit($this->mine, $this->manager), $this->owner)['count'];
+            $count = $this->counts()->post($this->counts()->submit($this->mine, $this->owner), $this->owner)['count'];
             $this->assertSame(['9.000000', '-1.000000', '8.000000'], [$this->line($count, $this->meat)->expected_quantity, $this->line($count, $this->meat)->difference, $this->held($this->meat)[0]]);
             $this->assertTrue($this->writeoffs()->void($this->writeoff, 'Xato', $this->owner)['writeoff']->isVoided());
             $this->assertCount(1, $this->thresholds()->set($this->branch, [['ingredient_id' => $this->rice->id, 'min_quantity' => '500', 'unit' => 'g']], $this->manager));

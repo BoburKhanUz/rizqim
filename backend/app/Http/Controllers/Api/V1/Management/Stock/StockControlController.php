@@ -100,12 +100,14 @@ class StockControlController extends StockController
      * `unsold_amount` (the leftovers, on their own). An ingredient row also has `amount_partial`: true when some of
      * what the row adds up was written off while the ingredient had no price, so `amount` is the priced part only;
      * `ingredients_amount_partial` is true when `ingredients_amount` lacks any such quantity (show the figure as
-     * approximate: "≈ qisman").
+     * approximate: "≈ qisman"). The same for the qozon section: a dish row's `amount_partial` is true when some of
+     * the write-offs it adds up could not be costed (no recipe, or an ingredient without a price), and
+     * `dishes_amount_partial` / `unsold_amount_partial` are true when that total lacks any write-off.
      */
     #[QueryParameter('branch_id', description: 'The branch (a branch-bound caller: their own).', type: 'int', required: false)]
     #[QueryParameter('from', description: 'First day (YYYY-MM-DD).', type: 'string', required: false)]
     #[QueryParameter('to', description: 'Last day (YYYY-MM-DD), included.', type: 'string', required: false)]
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{branch_id: int, sees_money: bool, from: string, to: string, ingredients: list<' . StockShapes::WASTE_INGREDIENT . '>, dishes: list<' . StockShapes::WASTE_DISH . '>, ingredients_amount?: string, ingredients_amount_partial?: bool, dishes_amount?: string, unsold_amount?: string}}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{branch_id: int, sees_money: bool, from: string, to: string, ingredients: list<' . StockShapes::WASTE_INGREDIENT . '>, dishes: list<' . StockShapes::WASTE_DISH . '>, ingredients_amount?: string, ingredients_amount_partial?: bool, dishes_amount?: string, dishes_amount_partial?: bool, unsold_amount?: string, unsold_amount_partial?: bool}}')]
     public function waste(Request $request): JsonResponse
     {
         $branch = $this->stockBranch($request);

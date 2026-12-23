@@ -66,6 +66,9 @@ final class StockCounts
     /** How many of the largest differences the audit line of a posting names */
     public const AUDIT_LARGEST = 3;
 
+    /** The most line changes one audit row holds: a larger change is written as several rows (`part` of `parts`) */
+    public const AUDIT_LINES = 200;
+
     public function __construct(
         private readonly StockLedger $ledger,
         private readonly StockBalances $balances,
@@ -123,7 +126,8 @@ final class StockCounts
      * Only the count's opener and the owner type: 403 `not_own_draft` for anybody else, an approver included (they
      * send the count back with a reason instead). A line is written only when its quantity changes, so `entered_by`
      * is whoever set the figure the line holds; whoever changed anything is kept in the count's `editors` (also when
-     * their line is removed later), and the change is audited with old and new (`stock.count_lines_changed`).
+     * their line is removed later), and the change is audited with old and new (`stock.count_lines_changed`; a call
+     * that changes more than AUDIT_LINES lines writes several rows, `part` of `parts`, and drops nothing).
      *
      * 422 (ValidationException): `lines`, `lines.N.ingredient_id | quantity | unit`. 409 `count_changed` when the
      * count is not a draft.
@@ -217,8 +221,12 @@ final class StockCounts
                 $fill['editors'] = array_values(array_unique([...self::editors($count), (int) $actor->id]));
             }
             $count->forceFill($fill)->save();
-            if ($changes !== []) {
-                $this->record('stock.count_lines_changed', $count, $actor, [], [], ['changed' => count($changes), 'lines' => $changes]);
+            // Every change is kept. A call may change 500 lines: above AUDIT_LINES the entries go into several rows of
+            // the same action, each saying which part of how many it is (`changed` is the whole call's number)
+            $parts = array_chunk($changes, self::AUDIT_LINES);
+            foreach ($parts as $i => $part) {
+                $this->record('stock.count_lines_changed', $count, $actor, [], [], ['changed' => count($changes), 'lines' => $part]
+                    + (count($parts) > 1 ? ['part' => $i + 1, 'parts' => count($parts)] : []));
             }
 
             return $count;
@@ -229,6 +237,10 @@ final class StockCounts
      * Sends a draft in for approval: `counted_at` becomes the server's clock, the instant the count refers to.
      * Nothing is posted. A count already submitted is answered as it is (its instant is not moved).
      *
+     * Only the count's opener and the owner send it in, as with its lines: 403 `not_own_draft` for anybody else, an
+     * approver included. They could not approve it afterwards (`own_count`), and sending it in would freeze the
+     * counter's work in progress.
+     *
      * 422 `lines` when nothing was counted; 409 `count_changed` when the count is posted or cancelled.
      */
     public function submit(StockCount $count, User $actor): StockCount
@@ -236,6 +248,9 @@ final class StockCounts
         return $this->changing($count, function (StockCount $count) use ($actor) {
             if ($count->status === StockCountStatus::SUBMITTED) {
                 return $count;
+            }
+            if ((int) $count->created_by !== (int) $actor->id && !self::isOwner($actor)) {
+                throw PosActionException::forbidden('not_own_draft', "Sanoqni faqat uni ochgan odam yoki do'kon egasi tasdiqlashga yuboradi.");
             }
             $this->needs($count, StockCountStatus::DRAFT);
             $lines = StockCountLine::where('store_id', $count->store_id)->where('count_id', $count->id)->count();
@@ -504,15 +519,18 @@ final class StockCounts
 
     /**
      * For the audit line of a posting (an owner's page): the largest differences by quantity, and what the shortages
-     * and the surpluses are worth, each on its own (never netted).
+     * and the surpluses are worth, each on its own (never netted). A sum that lacks a difference whose ingredient had
+     * no price says so (`shortage_amount_partial`, `surplus_amount_partial`).
      *
      * @param  array<int, array{expected: numeric-string, difference: numeric-string, unit_cost: numeric-string|null}>  $figures
-     * @return array{largest: list<array{ingredient: string, difference: string, unit: string|null}>, shortage_amount: string, surplus_amount: string}
+     * @return array{largest: list<array{ingredient: string, difference: string, unit: string|null}>, shortage_amount: string, surplus_amount: string, shortage_amount_partial: bool, surplus_amount_partial: bool}
      */
     private function summary(int $storeId, array $figures): array
     {
         $shortage = BigDecimal::zero();
         $surplus = BigDecimal::zero();
+        $shortagePartial = false;
+        $surplusPartial = false;
         $differing = [];
         foreach ($figures as $id => $figure) {
             $difference = BigDecimal::of($figure['difference']);
@@ -520,7 +538,12 @@ final class StockCounts
                 continue;
             }
             $differing[$id] = $difference;
-            $worth = $difference->abs()->multipliedBy($figure['unit_cost'] ?? '0');
+            if ($figure['unit_cost'] === null) {
+                $difference->isNegative() ? $shortagePartial = true : $surplusPartial = true;
+
+                continue;
+            }
+            $worth = $difference->abs()->multipliedBy($figure['unit_cost']);
             $difference->isNegative() ? $shortage = $shortage->plus($worth) : $surplus = $surplus->plus($worth);
         }
         uasort($differing, fn (BigDecimal $a, BigDecimal $b) => $b->abs()->compareTo($a->abs()));
@@ -541,6 +564,8 @@ final class StockCounts
             'largest' => $largest,
             'shortage_amount' => (string) $shortage->toScale(2, RoundingMode::HalfUp),
             'surplus_amount' => (string) $surplus->toScale(2, RoundingMode::HalfUp),
+            'shortage_amount_partial' => $shortagePartial,
+            'surplus_amount_partial' => $surplusPartial,
         ];
     }
 

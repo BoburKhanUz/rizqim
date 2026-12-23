@@ -95,9 +95,11 @@ class StockCountTest extends TestCase
 
         // Submitted: the instant of the count is the server's clock at the submit
         $this->travelTo(Carbon::parse('2026-12-20 09:30:15'));
-        $count = $this->counts()->submit($count, $cook);
+        // Not by a stranger: only the opener and the owner send a draft in (wave R)
+        $this->assertRefusal('not_own_draft', 403, fn () => $this->counts()->submit($count, $cook));
+        $count = $this->counts()->submit($count, $this->manager);
         $this->assertSame(
-            [StockCountStatus::SUBMITTED, '2026-12-20 09:30:15', '2026-12-20 09:30:15', $cook->id],
+            [StockCountStatus::SUBMITTED, '2026-12-20 09:30:15', '2026-12-20 09:30:15', $this->manager->id],
             [$count->status, $count->counted_at->toDateTimeString(), $count->submitted_at->toDateTimeString(), $count->submitted_by],
         );
         // A second submit (a retried request) changes nothing: the instant is not moved
@@ -368,14 +370,15 @@ class StockCountTest extends TestCase
         $this->assertSame(false, $this->counts()->post($count, $other)['already']);
         $this->assertSame('9.000000', $this->held($this->meat)[0]);
 
-        // Sent back and sent in again by somebody else: neither the one who opened and typed it nor the one who
-        // sent it in approves (security review B1); a third person does
+        // Sent back and sent in again by somebody else (only the owner may, wave R; another manager is refused): the
+        // one who opened and typed it still does not approve (security review B1); a third person does
         $count = $this->submitted([[$this->meat, '8']], $other);
         $this->assertRefusal('own_count', 403, fn () => $this->counts()->post($count, $other));
-        $count = $this->counts()->submit($this->counts()->reopen($count, 'Qayta sanang', $this->owner), $this->manager);
-        $this->assertRefusal('own_count', 403, fn () => $this->counts()->post($count, $this->manager));
+        $count = $this->counts()->reopen($count, 'Qayta sanang', $this->owner);
+        $this->assertRefusal('not_own_draft', 403, fn () => $this->counts()->submit($count, $this->manager));
+        $count = $this->counts()->submit($count, $this->owner);
         $this->assertRefusal('own_count', 403, fn () => $this->counts()->post($count, $other));
-        $this->assertSame(false, $this->counts()->post($count, $this->makeStaff(UserRole::MANAGER))['already']);
+        $this->assertSame(false, $this->counts()->post($count, $this->manager)['already']);
 
         // The owner counts and approves alone
         $count = $this->submitted([[$this->meat, '7.5']], $this->owner);

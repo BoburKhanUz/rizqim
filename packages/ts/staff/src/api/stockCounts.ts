@@ -51,7 +51,10 @@ type VarianceData = OkData<'stockCount.variance'>;
 // write-offs explain.
 export type StockVarianceRow = Narrow<VarianceData['rows'][number], { base_unit: StockBaseUnit | null }>;
 
-export type StockCountVariance = Narrow<VarianceData, { count: StockCount; rows: StockVarianceRow[] }>;
+// *_amount_partial: that total lacks a row whose line had no price when the count was approved
+export type StockVarianceTotals = NonNullable<VarianceData['totals']> & { shortage_amount_partial?: boolean; surplus_amount_partial?: boolean };
+
+export type StockCountVariance = Narrow<VarianceData, { count: StockCount; rows: StockVarianceRow[]; totals?: StockVarianceTotals }>;
 
 // quantity null removes the line
 export type StockCountLineInput = Narrow<Required<JsonRequest<'stockCount.lines'>['lines'][number]>, { unit: StockUnitKey }>;

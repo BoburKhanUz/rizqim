@@ -891,7 +891,7 @@ $owner = [
         // review B1), so the manager is answered 403 not_own_draft
         'ok' => $o(200, 403, 403),
     ],
-    'POST api/v1/owner/stock/counts/{uuid}/submit' => ['params' => $uuid('stock_count'), 'ok' => $o(200, 200, 403)],
+    'POST api/v1/owner/stock/counts/{uuid}/submit' => ['params' => $uuid('stock_count'), 'ok' => $o(200, 403, 403)],
     'POST api/v1/owner/stock/counts/{uuid}/cancel' => ['params' => $uuid('stock_count'), 'body' => fn (array $s) => ['reason' => 'Xato ochilgan'], 'ok' => $o(200, 200, 403)],
     'POST api/v1/owner/stock/counts/{uuid}/reopen' => ['params' => $uuid('stock_count'), 'body' => fn (array $s) => ['reason' => 'Qayta sanang'], 'ok' => $o(409, 409, 403)],
     'GET api/v1/owner/stock/counts/{uuid}/review' => ['params' => $uuid('stock_count'), 'ok' => $o(409, 409, 403)],

@@ -35,7 +35,8 @@ type ListedWriteoff = WriteoffsData['writeoffs'][number];
 
 export type StockWriteoffLine = Narrow<ListedWriteoff['lines'][number], { base_unit: StockBaseUnit | null }>;
 
-export type StockWriteoff = Narrow<ListedWriteoff, { reason: StockWriteoffReason; lines: StockWriteoffLine[] }>;
+// total_amount_partial: some line had no price, so total_amount is the priced part only (sent with the so'm fields)
+export type StockWriteoff = Narrow<ListedWriteoff, { reason: StockWriteoffReason; lines: StockWriteoffLine[]; total_amount_partial?: boolean }>;
 
 export type StockWriteoffsPage = Narrow<WriteoffsData, { writeoffs: StockWriteoff[] }>;
 
@@ -89,9 +90,14 @@ type WasteData = OkData<'stockControl.waste'>;
 export type StockWasteIngredientRow = Narrow<WasteData['ingredients'][number], { reason: StockWasteReasonKey; base_unit: StockBaseUnit | null }>;
 
 // A cooked dish written off a qozon (`unsold` is a leftover, not a loss); product_variant_id null: no variant
-export type StockWasteDishRow = Narrow<WasteData['dishes'][number], { reason: StockWriteoffReason | 'unsold'; unit: 'portion' | 'kg' | 'l' }>;
+// amount_partial: some of the qozon write-offs the row adds up could not be costed, so amount is a part only
+export type StockWasteDishRow = Narrow<WasteData['dishes'][number], { reason: StockWriteoffReason | 'unsold'; unit: 'portion' | 'kg' | 'l'; amount_partial?: boolean }>;
 
-export type StockWaste = Narrow<WasteData, { ingredients: StockWasteIngredientRow[]; dishes: StockWasteDishRow[] }>;
+// *_amount_partial: that total lacks rows without a price (sent with the so'm fields)
+export type StockWaste = Narrow<
+  WasteData,
+  { ingredients: StockWasteIngredientRow[]; dishes: StockWasteDishRow[]; dishes_amount_partial?: boolean; unsold_amount_partial?: boolean }
+>;
 
 export async function fetchStockWaste(api: StaffApi, query: StockPeriodQuery): Promise<StockWaste> {
   return unwrap(await api.client.GET('/v1/owner/stock/waste', { params: { query } })).data as StockWaste;
