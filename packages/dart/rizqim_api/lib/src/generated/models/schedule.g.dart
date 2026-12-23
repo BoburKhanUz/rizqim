@@ -8,7 +8,7 @@ part of 'schedule.dart';
 
 Schedule _$ScheduleFromJson(Map<String, dynamic> json) => Schedule(
   event: Event7.fromJson(json['event'] as Map<String, dynamic>),
-  summary: Summary14.fromJson(json['summary'] as Map<String, dynamic>),
+  summary: Summary15.fromJson(json['summary'] as Map<String, dynamic>),
   rows: (json['rows'] as List<dynamic>)
       .map((e) => Rows16.fromJson(e as Map<String, dynamic>))
       .toList(),

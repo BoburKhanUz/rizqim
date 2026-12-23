@@ -4,98 +4,42 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'hall4.dart';
-import 'table2.dart';
-import 'waiter5.dart';
-import 'queue3.dart';
-import 'pickup3.dart';
-import 'online2.dart';
+import 'account6.dart';
+import 'entries11.dart';
 
 part 'data346.g.dart';
 
 @JsonSerializable()
 class Data346 {
   const Data346({
-    required this.uuid,
-    required this.shortCode,
-    required this.status,
-    required this.channel,
-    required this.type,
-    required this.branchId,
-    required this.version,
-    required this.hall,
-    required this.table,
-    required this.hallRef,
-    required this.tableRef,
-    required this.tableLabel,
-    required this.guestsCount,
-    required this.waiter,
-    required this.itemsCount,
-    required this.subtotal,
-    required this.totalPrice,
-    required this.paymentStatus,
-    required this.billLocked,
-    required this.billRequested,
-    required this.fiscalPending,
-    required this.bookingId,
-    required this.businessDate,
-    required this.queue,
-    required this.pickup,
-    required this.openedAt,
-    required this.closedAt,
-    required this.updatedAt,
-    required this.online,
+    required this.account,
+    required this.from,
+    required this.to,
+    required this.openingBalance,
+    required this.closingBalance,
+    required this.chargesTotal,
+    required this.repaymentsTotal,
+    required this.adjustmentsTotal,
+    required this.entries,
   });
 
   factory Data346.fromJson(Map<String, Object?> json) =>
       _$Data346FromJson(json);
 
-  final String uuid;
-  @JsonKey(name: 'short_code')
-  final String? shortCode;
-  final String status;
-  final String channel;
-  final String type;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final int version;
-  final Hall4? hall;
-  final Table2? table;
-  @JsonKey(name: 'hall_ref')
-  final String? hallRef;
-  @JsonKey(name: 'table_ref')
-  final String? tableRef;
-  @JsonKey(name: 'table_label')
-  final String? tableLabel;
-  @JsonKey(name: 'guests_count')
-  final int? guestsCount;
-  final Waiter5? waiter;
-  @JsonKey(name: 'items_count')
-  final int itemsCount;
-  final String subtotal;
-  @JsonKey(name: 'total_price')
-  final String totalPrice;
-  @JsonKey(name: 'payment_status')
-  final String paymentStatus;
-  @JsonKey(name: 'bill_locked')
-  final bool billLocked;
-  @JsonKey(name: 'bill_requested')
-  final bool billRequested;
-  @JsonKey(name: 'fiscal_pending')
-  final bool fiscalPending;
-  @JsonKey(name: 'booking_id')
-  final int? bookingId;
-  @JsonKey(name: 'business_date')
-  final String? businessDate;
-  final Queue3? queue;
-  final Pickup3? pickup;
-  @JsonKey(name: 'opened_at')
-  final String? openedAt;
-  @JsonKey(name: 'closed_at')
-  final String? closedAt;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
-  final Online2? online;
+  final Account6 account;
+  final String from;
+  final String to;
+  @JsonKey(name: 'opening_balance')
+  final String openingBalance;
+  @JsonKey(name: 'closing_balance')
+  final String closingBalance;
+  @JsonKey(name: 'charges_total')
+  final String chargesTotal;
+  @JsonKey(name: 'repayments_total')
+  final String repaymentsTotal;
+  @JsonKey(name: 'adjustments_total')
+  final String adjustmentsTotal;
+  final List<Entries11> entries;
 
   Map<String, Object?> toJson() => _$Data346ToJson(this);
 }

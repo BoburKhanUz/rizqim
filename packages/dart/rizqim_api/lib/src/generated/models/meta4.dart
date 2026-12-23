@@ -8,11 +8,22 @@ part 'meta4.g.dart';
 
 @JsonSerializable()
 class Meta4 {
-  const Meta4({required this.truncated});
+  const Meta4({
+    required this.currentPage,
+    required this.lastPage,
+    required this.perPage,
+    required this.total,
+  });
 
   factory Meta4.fromJson(Map<String, Object?> json) => _$Meta4FromJson(json);
 
-  final bool truncated;
+  @JsonKey(name: 'current_page')
+  final int currentPage;
+  @JsonKey(name: 'last_page')
+  final int lastPage;
+  @JsonKey(name: 'per_page')
+  final int perPage;
+  final int total;
 
   Map<String, Object?> toJson() => _$Meta4ToJson(this);
 }

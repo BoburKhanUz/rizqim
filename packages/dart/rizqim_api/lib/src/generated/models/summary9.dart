@@ -9,34 +9,19 @@ part 'summary9.g.dart';
 @JsonSerializable()
 class Summary9 {
   const Summary9({
-    required this.total,
-    required this.waiting,
-    required this.seated,
-    required this.canceled,
-    required this.noShow,
-    required this.partySizeTotal,
-    required this.avgQuotedWaitMinutes,
-    required this.avgSeatedWaitMinutes,
-    required this.longestWaitingMinutes,
+    required this.count,
+    required this.negative,
+    this.value,
+    this.unpriced,
   });
 
   factory Summary9.fromJson(Map<String, Object?> json) =>
       _$Summary9FromJson(json);
 
-  final int total;
-  final int waiting;
-  final int seated;
-  final int canceled;
-  @JsonKey(name: 'no_show')
-  final int noShow;
-  @JsonKey(name: 'party_size_total')
-  final int partySizeTotal;
-  @JsonKey(name: 'avg_quoted_wait_minutes')
-  final int? avgQuotedWaitMinutes;
-  @JsonKey(name: 'avg_seated_wait_minutes')
-  final int? avgSeatedWaitMinutes;
-  @JsonKey(name: 'longest_waiting_minutes')
-  final int? longestWaitingMinutes;
+  final int count;
+  final int negative;
+  final String? value;
+  final int? unpriced;
 
   Map<String, Object?> toJson() => _$Summary9ToJson(this);
 }

@@ -7,39 +7,23 @@ part of 'data287.dart';
 // **************************************************************************
 
 Data287 _$Data287FromJson(Map<String, dynamic> json) => Data287(
-  event: Event12.fromJson(json['event'] as Map<String, dynamic>),
-  guests: Guests5.fromJson(json['guests'] as Map<String, dynamic>),
-  lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines33.fromJson(e as Map<String, dynamic>))
+  event: Event5.fromJson(json['event'] as Map<String, dynamic>),
+  summary: Summary13.fromJson(json['summary'] as Map<String, dynamic>),
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows13.fromJson(e as Map<String, dynamic>))
       .toList(),
-  packageTotal: json['package_total'] as String,
-  hallTotal: json['hall_total'] as String,
-  extrasTotal: json['extras_total'] as String,
-  orders: Orders5.fromJson(json['orders'] as Map<String, dynamic>),
-  total: json['total'] as String,
-  advances: Advances4.fromJson(json['advances'] as Map<String, dynamic>),
-  due: json['due'] as String,
-  excess: json['excess'] as String,
-  settlement: json['settlement'] == null
+  entries: (json['entries'] as List<dynamic>)
+      .map((e) => Entries6.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  cancellation: json['cancellation'] == null
       ? null
-      : Settlement6.fromJson(json['settlement'] as Map<String, dynamic>),
-  warnings: (json['warnings'] as List<dynamic>)
-      .map((e) => Warnings20.fromJson(e as Map<String, dynamic>))
-      .toList(),
+      : Cancellation3.fromJson(json['cancellation'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data287ToJson(Data287 instance) => <String, dynamic>{
   'event': instance.event,
-  'guests': instance.guests,
-  'lines': instance.lines,
-  'package_total': instance.packageTotal,
-  'hall_total': instance.hallTotal,
-  'extras_total': instance.extrasTotal,
-  'orders': instance.orders,
-  'total': instance.total,
-  'advances': instance.advances,
-  'due': instance.due,
-  'excess': instance.excess,
-  'settlement': instance.settlement,
-  'warnings': instance.warnings,
+  'summary': instance.summary,
+  'rows': instance.rows,
+  'entries': instance.entries,
+  'cancellation': instance.cancellation,
 };

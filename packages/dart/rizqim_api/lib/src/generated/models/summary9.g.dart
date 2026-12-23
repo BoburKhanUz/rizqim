@@ -7,25 +7,15 @@ part of 'summary9.dart';
 // **************************************************************************
 
 Summary9 _$Summary9FromJson(Map<String, dynamic> json) => Summary9(
-  total: (json['total'] as num).toInt(),
-  waiting: (json['waiting'] as num).toInt(),
-  seated: (json['seated'] as num).toInt(),
-  canceled: (json['canceled'] as num).toInt(),
-  noShow: (json['no_show'] as num).toInt(),
-  partySizeTotal: (json['party_size_total'] as num).toInt(),
-  avgQuotedWaitMinutes: (json['avg_quoted_wait_minutes'] as num?)?.toInt(),
-  avgSeatedWaitMinutes: (json['avg_seated_wait_minutes'] as num?)?.toInt(),
-  longestWaitingMinutes: (json['longest_waiting_minutes'] as num?)?.toInt(),
+  count: (json['count'] as num).toInt(),
+  negative: (json['negative'] as num).toInt(),
+  value: json['value'] as String?,
+  unpriced: (json['unpriced'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Summary9ToJson(Summary9 instance) => <String, dynamic>{
-  'total': instance.total,
-  'waiting': instance.waiting,
-  'seated': instance.seated,
-  'canceled': instance.canceled,
-  'no_show': instance.noShow,
-  'party_size_total': instance.partySizeTotal,
-  'avg_quoted_wait_minutes': instance.avgQuotedWaitMinutes,
-  'avg_seated_wait_minutes': instance.avgSeatedWaitMinutes,
-  'longest_waiting_minutes': instance.longestWaitingMinutes,
+  'count': instance.count,
+  'negative': instance.negative,
+  'value': instance.value,
+  'unpriced': instance.unpriced,
 };

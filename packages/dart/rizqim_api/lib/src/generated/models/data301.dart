@@ -4,18 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'bookings.dart';
-
 part 'data301.g.dart';
 
 @JsonSerializable()
 class Data301 {
-  const Data301({required this.bookings});
+  const Data301({required this.requestId, required this.claimed});
 
   factory Data301.fromJson(Map<String, Object?> json) =>
       _$Data301FromJson(json);
 
-  final List<Bookings> bookings;
+  @JsonKey(name: 'request_id')
+  final String requestId;
+  final bool claimed;
 
   Map<String, Object?> toJson() => _$Data301ToJson(this);
 }

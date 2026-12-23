@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data397.dart';
+import 'data404.dart';
 
 part 'post_v1_pos_sync_errors_op_id_resolve_response.g.dart';
 
@@ -22,7 +22,7 @@ class PostV1PosSyncErrorsOpIdResolveResponse {
 
   final bool success;
   final String message;
-  final Data397 data;
+  final Data404 data;
 
   Map<String, Object?> toJson() =>
       _$PostV1PosSyncErrorsOpIdResolveResponseToJson(this);

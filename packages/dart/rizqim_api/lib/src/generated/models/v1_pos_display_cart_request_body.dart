@@ -5,7 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'state.dart';
-import 'lines45.dart';
+import 'lines50.dart';
 import 'payment4.dart';
 
 part 'v1_pos_display_cart_request_body.g.dart';
@@ -30,7 +30,7 @@ class V1PosDisplayCartRequestBody {
   final State state;
   final int seq;
   final String? session;
-  final List<Lines45> lines;
+  final List<Lines50> lines;
   final String subtotal;
   final String? discount;
   final String total;

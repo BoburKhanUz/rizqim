@@ -6,20 +6,9 @@ part of 'data389.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data389 _$Data389FromJson(Map<String, dynamic> json) => Data389(
-  shift: json['shift'] == null
-      ? null
-      : Shift2.fromJson(json['shift'] as Map<String, dynamic>),
-  report: json['report'] == null
-      ? null
-      : Report.fromJson(json['report'] as Map<String, dynamic>),
-  shifts: (json['shifts'] as List<dynamic>)
-      .map((e) => Shifts5.fromJson(e as Map<String, dynamic>))
-      .toList(),
-);
+Data389 _$Data389FromJson(Map<String, dynamic> json) =>
+    Data389(qr: Qr6.fromJson(json['qr'] as Map<String, dynamic>));
 
 Map<String, dynamic> _$Data389ToJson(Data389 instance) => <String, dynamic>{
-  'shift': instance.shift,
-  'report': instance.report,
-  'shifts': instance.shifts,
+  'qr': instance.qr,
 };

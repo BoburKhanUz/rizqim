@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data342.dart';
+import 'data349.dart';
 
 part 'get_v1_pos_display_state_response.g.dart';
 
@@ -21,7 +21,7 @@ class GetV1PosDisplayStateResponse {
 
   final bool success;
   final String message;
-  final Data342 data;
+  final Data349 data;
 
   Map<String, Object?> toJson() => _$GetV1PosDisplayStateResponseToJson(this);
 }

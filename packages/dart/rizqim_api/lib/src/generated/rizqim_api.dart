@@ -68,6 +68,7 @@ import 'owner_service_fees/owner_service_fees_api.dart';
 import 'owner_settings/owner_settings_api.dart';
 import 'owner_staff/owner_staff_api.dart';
 import 'owner_staff_pay/owner_staff_pay_api.dart';
+import 'owner_stock/owner_stock_api.dart';
 import 'owner_stop_list/owner_stop_list_api.dart';
 import 'pos_billing/pos_billing_api.dart';
 import 'pos_banquets/pos_banquets_api.dart';
@@ -177,6 +178,7 @@ class RizqimApi {
   OwnerSettingsApi? _ownerSettings;
   OwnerStaffApi? _ownerStaff;
   OwnerStaffPayApi? _ownerStaffPay;
+  OwnerStockApi? _ownerStock;
   OwnerStopListApi? _ownerStopList;
   PosBillingApi? _posBilling;
   PosBanquetsApi? _posBanquets;
@@ -398,6 +400,9 @@ class RizqimApi {
 
   OwnerStaffPayApi get ownerStaffPay =>
       _ownerStaffPay ??= OwnerStaffPayApi(_dio, baseUrl: _baseUrl);
+
+  OwnerStockApi get ownerStock =>
+      _ownerStock ??= OwnerStockApi(_dio, baseUrl: _baseUrl);
 
   OwnerStopListApi get ownerStopList =>
       _ownerStopList ??= OwnerStopListApi(_dio, baseUrl: _baseUrl);

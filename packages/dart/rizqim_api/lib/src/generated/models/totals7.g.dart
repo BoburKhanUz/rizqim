@@ -16,6 +16,9 @@ Totals7 _$Totals7FromJson(Map<String, dynamic> json) => Totals7(
   marginPercent: json['margin_percent'] as String?,
   coveragePercent: json['coverage_percent'] as String?,
   uncosted: Uncosted.fromJson(json['uncosted'] as Map<String, dynamic>),
+  costSources: CostSources.fromJson(
+    json['cost_sources'] as Map<String, dynamic>,
+  ),
   discount: json['discount'] as String,
   costedDiscount: json['costed_discount'] as String,
   profitAfterDiscount: json['profit_after_discount'] as String,
@@ -31,6 +34,7 @@ Map<String, dynamic> _$Totals7ToJson(Totals7 instance) => <String, dynamic>{
   'margin_percent': instance.marginPercent,
   'coverage_percent': instance.coveragePercent,
   'uncosted': instance.uncosted,
+  'cost_sources': instance.costSources,
   'discount': instance.discount,
   'costed_discount': instance.costedDiscount,
   'profit_after_discount': instance.profitAfterDiscount,

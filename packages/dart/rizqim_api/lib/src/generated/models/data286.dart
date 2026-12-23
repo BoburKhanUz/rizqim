@@ -4,13 +4,11 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'event11.dart';
-import 'guests4.dart';
-import 'lines32.dart';
-import 'orders4.dart';
-import 'advances3.dart';
-import 'settlement5.dart';
-import 'warnings19.dart';
+import 'event4.dart';
+import 'summary12.dart';
+import 'rows12.dart';
+import 'entries5.dart';
+import 'cancellation2.dart';
 
 part 'data286.g.dart';
 
@@ -18,39 +16,20 @@ part 'data286.g.dart';
 class Data286 {
   const Data286({
     required this.event,
-    required this.guests,
-    required this.lines,
-    required this.packageTotal,
-    required this.hallTotal,
-    required this.extrasTotal,
-    required this.orders,
-    required this.total,
-    required this.advances,
-    required this.due,
-    required this.excess,
-    required this.settlement,
-    required this.warnings,
+    required this.summary,
+    required this.rows,
+    required this.entries,
+    required this.cancellation,
   });
 
   factory Data286.fromJson(Map<String, Object?> json) =>
       _$Data286FromJson(json);
 
-  final Event11 event;
-  final Guests4 guests;
-  final List<Lines32> lines;
-  @JsonKey(name: 'package_total')
-  final String packageTotal;
-  @JsonKey(name: 'hall_total')
-  final String hallTotal;
-  @JsonKey(name: 'extras_total')
-  final String extrasTotal;
-  final Orders4 orders;
-  final String total;
-  final Advances3 advances;
-  final String due;
-  final String excess;
-  final Settlement5? settlement;
-  final List<Warnings19> warnings;
+  final Event4 event;
+  final Summary12 summary;
+  final List<Rows12> rows;
+  final List<Entries5> entries;
+  final Cancellation2? cancellation;
 
   Map<String, Object?> toJson() => _$Data286ToJson(this);
 }

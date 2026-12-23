@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data413.dart';
-import 'meta5.dart';
+import 'data420.dart';
+import 'meta7.dart';
 
 part 'get_v1_staff_orders_response.g.dart';
 
@@ -23,8 +23,8 @@ class GetV1StaffOrdersResponse {
 
   final bool success;
   final String message;
-  final List<Data413> data;
-  final Meta5 meta;
+  final List<Data420> data;
+  final Meta7 meta;
 
   Map<String, Object?> toJson() => _$GetV1StaffOrdersResponseToJson(this);
 }

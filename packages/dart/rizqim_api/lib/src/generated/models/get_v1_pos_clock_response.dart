@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data321.dart';
+import 'data328.dart';
 
 part 'get_v1_pos_clock_response.g.dart';
 
@@ -21,7 +21,7 @@ class GetV1PosClockResponse {
 
   final bool success;
   final String message;
-  final Data321 data;
+  final Data328 data;
 
   Map<String, Object?> toJson() => _$GetV1PosClockResponseToJson(this);
 }

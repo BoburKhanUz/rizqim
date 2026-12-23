@@ -6,16 +6,9 @@ part of 'data426.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data426 _$Data426FromJson(Map<String, dynamic> json) => Data426(
-  user: User.fromJson(json['user'] as Map<String, dynamic>),
-  store: json['store'] == null
-      ? null
-      : Store.fromJson(json['store'] as Map<String, dynamic>),
-  smsVerificationRequired: json['sms_verification_required'] as bool,
-);
+Data426 _$Data426FromJson(Map<String, dynamic> json) =>
+    Data426(received: json['received'] as bool);
 
 Map<String, dynamic> _$Data426ToJson(Data426 instance) => <String, dynamic>{
-  'user': instance.user,
-  'store': instance.store,
-  'sms_verification_required': instance.smsVerificationRequired,
+  'received': instance.received,
 };
