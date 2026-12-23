@@ -29,6 +29,10 @@ use Tests\TestCase;
  * A1 (F4, owner's decision 3): the profit message of the nightly Telegram report — off by default; switched on only
  * by somebody who may see costs, audited; sent to the owners' private chats only (never the store's group, never
  * the staff), once; no profit figure with a low coverage; each store its own figures.
+ *
+ * Owner's decision 23.12.2026: the managers who hold a cost permission get it too, in private — a store-wide manager
+ * the owners' message, a manager bound to a branch that branch's figures only (what GET /owner/reports/profit gives
+ * them); never a floor role, whatever it was granted.
  */
 class DailyProfitNoteTest extends TestCase
 {
@@ -132,8 +136,7 @@ class DailyProfitNoteTest extends TestCase
         $coOwner = $this->makeStaff(UserRole::OWNER);
         $blocked = $this->makeStaff(UserRole::OWNER);
         $blocked->forceFill(['blocked_at' => now()])->save();
-        // A manager who may even see costs in the panel, and the floor staff: none of them gets it in Telegram
-        app(PermissionService::class)->setOverride($this->store, UserRole::MANAGER, Permission::COSTS_VIEW, true, $this->owner);
+        // The managers (no cost permission: the default) and the floor staff: none of them gets it in Telegram
         $staff = [$this->manager, $this->cashier, $this->waiter, $this->makeStaff(UserRole::MANAGER), $blocked];
         $this->daySales();
         $this->setting(['include_profit' => true]);
@@ -330,5 +333,265 @@ class DailyProfitNoteTest extends TestCase
         $this->assertSame(['include_profit' => true], AuditLog::where('action', 'reports.daily_settings.updated')->orderByDesc('id')->first()->before);
         $this->api($this->owner, 'PUT', $valid + ['include_profit' => true])->assertForbidden();
         $this->api($this->owner, 'PUT', $valid + ['include_profit' => 'yes'])->assertStatus(422);
+    }
+
+    // --- Owner's decision 23.12.2026: managers who may see costs ----------------------------------------------------
+
+    private function grantCosts(?bool $allowed = true, Permission $permission = Permission::COSTS_VIEW): void
+    {
+        app(PermissionService::class)->setOverride($this->store, UserRole::MANAGER, $permission, $allowed, $this->owner);
+    }
+
+    /** 1 burger 50 000 (cost 17 000) in the second branch: with daySales() the store's profit is 99 000. */
+    private function secondBranchSales(): void
+    {
+        $this->sold($this->shiftOn(self::DAY, $this->otherBranch->id), [['Cheeseburger', '1', '50000', $this->variant->id]], self::DAY . ' 09:00:00');
+    }
+
+    /** @return list<string> */
+    private function profitChatsOf(User ...$users): array
+    {
+        $chats = array_column($this->profitMessages(), 'chat');
+
+        return array_values(array_filter(array_map(fn (User $user) => (string) $user->telegram_id, $users), fn (string $chat) => in_array($chat, $chats, true)));
+    }
+
+    public function test_a_store_wide_manager_with_costs_view_gets_the_owners_message(): void
+    {
+        $this->store->forceFill(['telegram_admin_chat_id' => self::GROUP])->save();
+        $manager = $this->makeStaff(UserRole::MANAGER);
+        $this->grantCosts();
+        $this->daySales();
+        $this->secondBranchSales();
+        $this->setting(['include_profit' => true, 'recipients' => 'store_chat']);
+
+        $this->dispatch();
+
+        // The report: the group only. The profit: the owner and the store-wide manager, in private, the same text
+        // (the fixtures' manager is tied to the main branch: that branch's message, see the branch tests)
+        $profit = $this->profitMessages();
+        $this->assertSame([(string) $this->owner->telegram_id, (string) $this->manager->telegram_id, (string) $manager->telegram_id], array_column($profit, 'chat'));
+        $this->assertSame($profit[0]['text'], $profit[2]['text']);
+        $this->assertStringContainsString("{$this->store->name}\nTaxminiy foyda: 99 000 so'm · food cost 34 % · qamrov 90,9 %", $profit[2]['text']);
+        $this->assertSame([self::GROUP], array_values(array_diff(array_column($this->sent, 'chat'), array_column($profit, 'chat'))));
+        // The daily report itself still goes to no manager
+        $reports = array_values(array_filter($this->sent, fn (array $message) => str_starts_with($message['text'], 'Kunlik hisobot — ')));
+        $this->assertSame([self::GROUP], array_column($reports, 'chat'));
+
+        // Once: the same job again sends nothing
+        $run = OwnerReportRun::where('store_id', $this->store->id)->sole();
+        $this->assertSame(OwnerReportRun::SENT, $run->status);
+        $this->sent = [];
+        Bus::dispatch(new SendOwnerDailyReport(SendOwnerDailyReport::DAILY, $this->store->id, self::DAY, $run->id));
+        $this->assertSame([], $this->sent);
+    }
+
+    public function test_costs_manage_alone_lets_a_manager_get_it_as_it_lets_them_read_the_profit_report(): void
+    {
+        $manager = $this->makeStaff(UserRole::MANAGER);
+        $this->grantCosts(true, Permission::COSTS_MANAGE);
+        $this->daySales();
+        $this->setting(['include_profit' => true]);
+
+        $this->dispatch();
+
+        $this->assertSame([(string) $manager->telegram_id], $this->profitChatsOf($manager));
+    }
+
+    public function test_a_manager_without_the_permission_gets_nothing_and_a_revoked_grant_stops_it(): void
+    {
+        $manager = $this->makeStaff(UserRole::MANAGER);
+        $chats = fn () => array_column(app(OwnerDailyReports::class)->profitRecipients($this->store), 'chat');
+        $this->daySales();
+        $this->setting(['include_profit' => true]);
+
+        // Not in a manager's defaults
+        $this->assertSame([(string) $this->owner->telegram_id], $chats());
+        $this->grantCosts();
+        $this->assertContains((string) $manager->telegram_id, $chats());
+        // Taken away again (an explicit "no", then the default): gone at once
+        $this->grantCosts(false);
+        $this->assertSame([(string) $this->owner->telegram_id], $chats());
+        $this->grantCosts(true);
+        $this->grantCosts(null);
+        $this->assertSame([(string) $this->owner->telegram_id], $chats());
+
+        $this->dispatch();
+
+        $this->assertSame([(string) $this->owner->telegram_id], array_column($this->profitMessages(), 'chat'));
+        $this->assertSame([], $this->profitChatsOf($manager, $this->manager));
+    }
+
+    public function test_the_setting_off_sends_no_manager_anything(): void
+    {
+        $manager = $this->makeStaff(UserRole::MANAGER);
+        $this->grantCosts();
+        $this->daySales();
+        $this->setting();
+
+        $this->dispatch();
+
+        $this->assertSame([(string) $this->owner->telegram_id], array_column($this->sent, 'chat'));
+        $this->assertSame([], $this->profitMessages());
+    }
+
+    public function test_a_blocked_or_unlinked_manager_and_another_stores_manager_get_nothing(): void
+    {
+        $this->grantCosts();
+        $blocked = $this->makeStaff(UserRole::MANAGER);
+        $blocked->forceFill(['blocked_at' => now()])->save();
+        $invited = $this->makeStaff(UserRole::MANAGER, null, null, ['telegram_id' => 'temp_' . Str::random(8)]);
+        $appOnly = $this->makeStaff(UserRole::MANAGER, null, null, ['telegram_id' => null]);
+        $group = $this->makeStaff(UserRole::MANAGER, null, null, ['telegram_id' => '-100777']);
+        // A manager who left the store: the row is a customer's now
+        $former = $this->makeStaff(UserRole::MANAGER);
+        $former->forceFill(['role' => UserRole::CUSTOMER->value, 'store_id' => null])->save();
+        $other = $this->makeStore('Qo\'shni');
+        $theirs = $this->makeStaff(UserRole::MANAGER, null, $other);
+        $ok = $this->makeStaff(UserRole::MANAGER);
+        $this->daySales();
+        $this->setting(['include_profit' => true]);
+
+        $this->dispatch();
+
+        $this->assertSame([(string) $this->owner->telegram_id, (string) $this->manager->telegram_id, (string) $ok->telegram_id], array_column($this->profitMessages(), 'chat'));
+        $this->assertCount(4, $this->sent);
+        $this->assertSame([], $this->profitChatsOf($blocked, $former, $theirs));
+        $this->assertNotContains('-100777', array_column($this->sent, 'chat'));
+        unset($invited, $appOnly, $group);
+    }
+
+    public function test_a_floor_role_never_gets_it_even_with_a_stray_grant(): void
+    {
+        $this->grantCosts();
+        $floor = [];
+        foreach ([UserRole::CASHIER, UserRole::WAITER, UserRole::COOK, UserRole::COURIER] as $role) {
+            // The service refuses such a grant; a row written past it still gives the role nothing here
+            \App\Models\RolePermissionOverride::create(['store_id' => $this->store->id, 'role' => $role->value, 'permission' => Permission::COSTS_VIEW->value, 'allowed' => true]);
+            \App\Models\RolePermissionOverride::create(['store_id' => $this->store->id, 'role' => $role->value, 'permission' => Permission::COSTS_MANAGE->value, 'allowed' => true]);
+            $floor[] = $this->makeStaff($role);
+        }
+        $floor = [...$floor, $this->cashier, $this->waiter, $this->courier];
+        $this->assertTrue(app(PermissionService::class)->has($floor[0], Permission::COSTS_VIEW));
+        $this->daySales();
+        $this->setting(['include_profit' => true]);
+
+        $this->dispatch();
+
+        // The owner and the branch manager of the fixtures (granted above); nobody of the floor
+        $this->assertSame([(string) $this->owner->telegram_id, (string) $this->manager->telegram_id], array_column($this->profitMessages(), 'chat'));
+        $this->assertSame([], $this->profitChatsOf(...$floor));
+        foreach ($floor as $user) {
+            $this->assertNotContains((string) $user->telegram_id, array_column($this->sent, 'chat'));
+        }
+    }
+
+    public function test_a_branch_bound_manager_gets_their_own_branch_only_as_the_profit_report_gives_it(): void
+    {
+        $this->grantCosts();
+        $second = $this->makeStaff(UserRole::MANAGER, $this->otherBranch);
+        $idle = $this->makeStaff(UserRole::MANAGER, $this->makeBranch($this->store, 'Third Branch'));
+        // A branch that is not the store's (a stale row): nothing, never the whole store
+        $stray = $this->makeStaff(UserRole::MANAGER, $this->makeBranch($this->makeStore('Begona'), 'Elsewhere'));
+        $this->daySales();
+        $this->secondBranchSales();
+        $this->setting(['include_profit' => true]);
+
+        // What the API gives each of them: their branch, and a 403 for another one
+        $this->sweep();
+        $api = function (User $user, array $query = []) {
+            $this->app['auth']->forgetGuards();
+            $this->flushHeaders();
+
+            return $this->actingAs($user, 'sanctum')->getJson('/api/v1/owner/reports/profit?' . http_build_query($query + ['from' => self::DAY, 'to' => self::DAY, 'group_by' => 'day']));
+        };
+        $api($this->manager)->assertOk()->assertJsonPath('data.branch_id', $this->branch->id)->assertJsonPath('data.totals.profit', '66000.00');
+        $api($second)->assertOk()->assertJsonPath('data.branch_id', $this->otherBranch->id)->assertJsonPath('data.totals.profit', '33000.00');
+        $api($second, ['branch_id' => $this->branch->id])->assertForbidden();
+
+        $this->dispatch();
+
+        $profit = array_column($this->profitMessages(), 'text', 'chat');
+        $this->assertSame([(string) $this->owner->telegram_id, (string) $this->manager->telegram_id, (string) $second->telegram_id], array_map('strval', array_keys($profit)));
+        // The owner: the whole store
+        $this->assertStringContainsString("{$this->store->name}\nTaxminiy foyda: 99 000 so'm · food cost 34 % · qamrov 90,9 %", $profit[(string) $this->owner->telegram_id]);
+        // Each branch manager: that branch, named, and no figure of the store or of the other branch
+        $mine = $profit[(string) $this->manager->telegram_id];
+        $this->assertSame(
+            "Foyda — 14.12.2026\n{$this->store->name} — Main Branch\n"
+            . "Taxminiy foyda: 66 000 so'm · food cost 34 % · qamrov 87 %\n"
+            . "Tannarxi noma'lum sotuvlar: 15 000 so'm — foydaga qo'shilmagan.\n"
+            . 'Faqat taom tannarxi ayirilgan: chegirma, ish haqi, ijara va boshqa xarajatlar hisobga olinmagan.',
+            $mine,
+        );
+        $theirs = $profit[(string) $second->telegram_id];
+        $this->assertStringContainsString("{$this->store->name} — Second Branch\nTaxminiy foyda: 33 000 so'm · food cost 34 % · qamrov 100 %", $theirs);
+        foreach ([$mine, $theirs] as $text) {
+            $this->assertStringNotContainsString('99 000', $text);
+            $this->assertStringNotContainsString('90,9', $text);
+        }
+        $this->assertStringNotContainsString('33 000', $mine);
+        $this->assertStringNotContainsString('66 000', $theirs);
+        // A branch without sales says nothing; the stale binding gets nothing
+        $this->assertSame([], $this->profitChatsOf($idle, $stray));
+        $run = OwnerReportRun::where('store_id', $this->store->id)->sole();
+        $this->assertSame(OwnerReportRun::SENT, $run->status);
+        $this->assertCount(3, $run->totals['delivered']['profit']);
+
+        // The same job again: nothing a second time
+        $this->sent = [];
+        Bus::dispatch(new SendOwnerDailyReport(SendOwnerDailyReport::DAILY, $this->store->id, self::DAY, $run->id));
+        $this->assertSame([], $this->sent);
+    }
+
+    public function test_a_branch_the_report_leaves_out_is_not_sent_to_its_manager(): void
+    {
+        $this->grantCosts();
+        $second = $this->makeStaff(UserRole::MANAGER, $this->otherBranch);
+        $wide = $this->makeStaff(UserRole::MANAGER);
+        $this->daySales();
+        $this->secondBranchSales();
+        // The report is about the main branch only
+        $this->setting(['include_profit' => true, 'branch_ids' => [$this->branch->id]]);
+
+        $this->dispatch();
+
+        $profit = array_column($this->profitMessages(), 'text', 'chat');
+        $this->assertSame([(string) $this->owner->telegram_id, (string) $this->manager->telegram_id, (string) $wide->telegram_id], array_map('strval', array_keys($profit)));
+        $this->assertSame([], $this->profitChatsOf($second));
+        // The owner and the store-wide manager: the report's branches, as before
+        $this->assertStringContainsString("Taxminiy foyda: 66 000 so'm", $profit[(string) $this->owner->telegram_id]);
+        $this->assertSame($profit[(string) $this->owner->telegram_id], $profit[(string) $wide->telegram_id]);
+        $this->assertStringContainsString("{$this->store->name} — Main Branch\nTaxminiy foyda: 66 000 so'm", $profit[(string) $this->manager->telegram_id]);
+    }
+
+    public function test_the_owners_get_exactly_what_they_got_before(): void
+    {
+        // An owner tied to a branch is still store-wide; a co-owner and a blocked one as before
+        $coOwner = $this->makeStaff(UserRole::OWNER, $this->otherBranch);
+        $blocked = $this->makeStaff(UserRole::OWNER);
+        $blocked->forceFill(['blocked_at' => now()])->save();
+        $this->grantCosts();
+        $this->daySales();
+        $this->secondBranchSales();
+        $this->setting(['include_profit' => true]);
+
+        $this->assertSame(
+            [['chat' => (string) $this->owner->telegram_id, 'branch_id' => null], ['chat' => (string) $coOwner->telegram_id, 'branch_id' => null], ['chat' => (string) $this->manager->telegram_id, 'branch_id' => $this->branch->id]],
+            app(OwnerDailyReports::class)->profitRecipients($this->store),
+        );
+        // The settings' count is of the owners, as it was
+        $this->assertSame(2, $this->api($this->owner, 'GET')->assertOk()->json('data.owners_with_telegram'));
+
+        $this->dispatch();
+
+        $profit = array_column($this->profitMessages(), 'text', 'chat');
+        $expected = "Foyda — 14.12.2026\n{$this->store->name}\n"
+            . "Taxminiy foyda: 99 000 so'm · food cost 34 % · qamrov 90,9 %\n"
+            . "Tannarxi noma'lum sotuvlar: 15 000 so'm — foydaga qo'shilmagan.\n"
+            . 'Faqat taom tannarxi ayirilgan: chegirma, ish haqi, ijara va boshqa xarajatlar hisobga olinmagan.';
+        $this->assertSame($expected, $profit[(string) $this->owner->telegram_id]);
+        $this->assertSame($expected, $profit[(string) $coOwner->telegram_id]);
+        $this->assertSame([], $this->profitChatsOf($blocked));
     }
 }

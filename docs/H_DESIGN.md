@@ -303,4 +303,4 @@ Yuqoridagi dizayndan amalga oshirishda chetga chiqilgan joylar (qolgani o'zgarma
 - **Runlar 400 kundan keyin** `model:prune` bilan o'chadi.
 - **B1** (eski CSV hisobot, `OrderReportService`): mijoz ismi va telefoni ustunlari faqat so'ragan xodimning shaxsiy chatiga boradigan faylda qoladi; do'kon guruhiga ketadigan faylda yo'q (`SendOrderReport::$withCustomer`, standart `false`). Izohdagi "XLSX" — "CSV"; kategoriyasi yo'q qator "Drinks/Burgers" deb taxmin qilinmaydi.
 - **B2**: monitoring qoidasi `owner_reports` (chegaralar qoidada: 60 daqiqada 3 ta `failed`/`unknown`, `next_due_at` 15 daqiqa kechikishi); do'kon kartasida `daily_report` bloki.
-- **A1 (tannarx kartasi):** foyda xabari — kunlik hisobotdan keyin egalarning shaxsiy chatiga boradigan **alohida** xabar (standart o'chiq), hisobot matniga qo'shilmagan ([COSTING.md](COSTING.md) §6).
+- **A1 (tannarx kartasi):** foyda xabari — kunlik hisobotdan keyin egalarning va (23.12.2026 qarori) tannarx huquqi bor menejerlarning shaxsiy chatiga boradigan **alohida** xabar (standart o'chiq), hisobot matniga qo'shilmagan ([COSTING.md](COSTING.md) §6).

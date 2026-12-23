@@ -59,8 +59,10 @@ class DailyReportSettingsController extends ManagementController
      * (`reports.daily_settings.updated`).
      *
      * `include_profit` (A1, off by default): after the report, a profit message of the day (recorded profit, food
-     * cost %, recipe coverage %; with a low coverage it says so and gives no profit figure). It goes ONLY to the
-     * owners' private chats, never to the store's group, whatever `recipients` is. Absent or null: kept as it is.
+     * cost %, recipe coverage %; with a low coverage it says so and gives no profit figure). It goes ONLY to
+     * private chats — the owners, and the managers who hold `costs.view` or `costs.manage` (a manager tied to a
+     * branch: that branch's figures only) — never to the store's group, whatever `recipients` is. Absent or null:
+     * kept as it is.
      * Switching it on needs `costs.view` or `costs.manage` (403 `costs_permission_required`).
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . OwnerDailyReports::SETTINGS . '}')]

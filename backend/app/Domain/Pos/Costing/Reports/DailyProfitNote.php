@@ -18,8 +18,10 @@ use Throwable;
  * recorded profit of one business day, its food cost % and the recipe coverage %, from ProfitReport (basis
  * `recorded`: what each line cost when it was sold).
  *
- * Sent only when the owner switched it on (owner_report_settings.include_profit, off by default) and only to the
- * owners' private chats (OwnerDailyReports::profitChats), never to the store's group. Built by the worker of the
+ * Sent only when the owner switched it on (owner_report_settings.include_profit, off by default) and only in private
+ * (OwnerDailyReports::profitRecipients): to the owners and, by the owner's decision of 23.12.2026, to the managers
+ * who hold costs.view or costs.manage — a manager tied to a branch gets that branch's figures alone. Never to the
+ * store's group, never to a floor role. Built by the worker of the
  * `reports` queue, like the report itself: nothing on the till's path calls this.
  *
  * Says nothing (null) for a store without recipes or a day without sales. With a coverage under
@@ -72,11 +74,12 @@ final class DailyProfitNote
     }
 
     /**
-     * The message, or null when there is nothing to say (no recipes, no sales).
+     * The message, or null when there is nothing to say (no recipes, no sales). $named: the one branch the message
+     * is about (a manager tied to it), put after the store's name.
      *
      * @param  list<Branch>  $branches
      */
-    public function text(Store $store, array $branches, bool $wholeStore, string $businessDate): ?string
+    public function text(Store $store, array $branches, bool $wholeStore, string $businessDate, ?Branch $named = null): ?string
     {
         $figures = $this->figures($store, $branches, $wholeStore, $businessDate);
         if ($figures === null || $figures['coverage_percent'] === null) {
@@ -85,7 +88,7 @@ final class DailyProfitNote
 
         $lines = [
             'Foyda — ' . CarbonImmutable::parse($businessDate, 'UTC')->format('d.m.Y'),
-            (string) $store->name,
+            (string) $store->name . ($named !== null ? ' — ' . mb_substr((string) $named->name, 0, 60) : ''),
         ];
         $coverage = self::percent($figures['coverage_percent']);
         $minimum = max(0, min(100, (int) config('reports.daily.profit_min_coverage_percent', 50)));

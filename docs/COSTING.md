@@ -157,7 +157,13 @@ A separate message after the nightly owner report ([H_DESIGN.md](H_DESIGN.md)), 
 
 - **Off by default** (`owner_report_settings.include_profit`). Switching it on needs a cost permission
   (403 `costs_permission_required`).
-- Goes **only to the private chats of owners**, never to the store's group, whatever `recipients` says.
+- Goes **only to private chats**, never to the store's group, whatever `recipients` says: to the owners and
+  (owner's decision 23.12.2026) to the **managers who hold `costs.view` or `costs.manage`** — not blocked, with a linked
+  Telegram account. A manager whose grant is taken away stops getting it. No other role ever gets it, whatever it was
+  granted. The daily report itself still goes to no manager.
+- A manager **not tied to a branch** gets the owners' message. A manager **tied to a branch** gets that branch's
+  figures only (the branch is named), as `/owner/reports/profit` shows them their own branch only; nothing when the
+  report's branches (`branch_ids`) leave their branch out or the branch had no sales.
 - The store is swept first, then the recorded profit of the business day is read for the report's branches.
 - It gives the profit (before discount), food cost % and coverage. With **coverage under 50 %**
   (`reports.daily.profit_min_coverage_percent`) it gives **no profit figure**, only says that coverage is low.

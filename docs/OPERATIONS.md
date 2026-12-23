@@ -1948,8 +1948,15 @@ CSV hisobotlar ham shu navbatda. Yangi xizmat kerak emas; faqat `queue-reports` 
 **Foyda xabari (A1, tannarx kartasi).** `owner_report_settings.include_profit` — **sukut bo'yicha o'chiq**. Egasi paneldagi
 «Kunlik hisobot Telegramga» kartasida «Foyda xabarini ham yuborish» ni yoqadi (yoqish uchun `costs.view` yoki `costs.manage`
 kerak, aks holda 403 `costs_permission_required`; o'zgarish `reports.daily_settings.updated` auditiga yoziladi). Yoqilganda
-hisobotdan keyin alohida xabar boradi: kunning yozilgan foydasi, food cost % va retsept qamrovi %. U **faqat egalarning shaxsiy
-chatiga** boradi — hisobot do'kon guruhiga (`store_chat`) yuborilsa ham guruhga va xodimlarga hech qachon bormaydi. Retsepti
+hisobotdan keyin alohida xabar boradi: kunning yozilgan foydasi, food cost % va retsept qamrovi %. U **faqat shaxsiy chatga**
+boradi: egalarga va (egasi qarori, 23.12.2026) `costs.view` yoki `costs.manage` huquqi berilgan **menejerlarga** — hisobot do'kon
+guruhiga (`store_chat`) yuborilsa ham guruhga hech qachon bormaydi. Menejer oladi, agar: shu do'kon menejeri bo'lsa, bloklanmagan
+bo'lsa, Telegrami ulangan bo'lsa va rolida tannarx huquqi bo'lsa (sukut bo'yicha yo'q; egasi «Rollar va huquqlar» da beradi,
+huquq olib qo'yilsa keyingi xabardan boshlab bormaydi). Filialga biriktirilmagan menejer egalar oladigan xabarni oladi;
+**filialga biriktirilgan menejer faqat o'z filialining** raqamlarini oladi (xabarda filial nomi yoziladi; `/owner/reports/profit`
+unga ko'rsatadigani bilan bir xil), hisobot filiallari (`branch_ids`) orasida uning filiali bo'lmasa yoki filialda savdo
+bo'lmasa — hech narsa. Kassir, ofitsiant, oshpaz, kuryer va boshqa rollar hech qachon olmaydi (huquq yozuvi bo'lsa ham).
+Kunlik hisobotning o'zi menejerlarga bormaydi; sinov yuborish (`/daily-settings/test`) ham shu qoidaga amal qiladi. Retsepti
 yo'q do'kon yoki savdosiz kun uchun xabar yo'q. Yuborishdan oldin ishchi shu do'kon uchun `costing:sweep` ishini o'zi bajaradi
 (kunning oxirgi sotuvlari ham tannarxlansin). Xabar qo'shimcha: u yetib bormasa hisobot holati (`sent`) o'zgarmaydi, faqat logga
 yoziladi («Daily profit note not delivered»); ketgan xabar `owner_report_runs.totals.delivered.profit` da saqlanadi va qayta

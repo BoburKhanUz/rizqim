@@ -101,7 +101,7 @@ describe('Kunlik', () => {
     expect(callsTo(calls, 'owner/reports/daily-settings')).toHaveLength(0);
   });
 
-  it('offers the profit message only with a costs permission: off by default, owners private chats only', async () => {
+  it('offers the profit message only with a costs permission: off by default, private chats of the owners and the managers who may see costs', async () => {
     const { calls } = mockFetch(
       routes({ 'PUT /api/v1/owner/reports/daily-settings': () => json(ok({ ...dailySettings, include_profit: true })) }, [...OWNER_PERMISSIONS, 'reports.view', 'settings.manage', 'costs.view']),
     );
@@ -110,7 +110,7 @@ describe('Kunlik', () => {
     const card = within(await screen.findByRole('region', { name: 'Kunlik hisobot Telegramga' }));
     const toggle = card.getByRole('switch', { name: 'Foyda xabarini ham yuborish' });
     expect(toggle).not.toBeChecked();
-    expect(card.getByText(/Faqat egalarning shaxsiy chatiga yuboriladi/)).toBeInTheDocument();
+    expect(card.getByText(/Faqat shaxsiy chatga yuboriladi: egalarga va tannarxni ko'rish huquqi berilgan menejerlarga/)).toBeInTheDocument();
 
     await userEvent.click(toggle);
     await userEvent.click(card.getByRole('button', { name: 'Saqlash' }));
