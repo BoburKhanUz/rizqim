@@ -27,6 +27,7 @@ Future<ReasonResult?> showReasonDialog(
   bool required = true,
   bool askRestock = false,
   bool danger = true,
+  String cancelLabel = 'Bekor qilish',
 }) => showDialog<ReasonResult>(
   context: context,
   builder: (BuildContext context) => _ReasonDialog(
@@ -37,6 +38,7 @@ Future<ReasonResult?> showReasonDialog(
     required: required,
     askRestock: askRestock,
     danger: danger,
+    cancelLabel: cancelLabel,
   ),
 );
 
@@ -49,6 +51,7 @@ class _ReasonDialog extends StatefulWidget {
     required this.required,
     required this.askRestock,
     required this.danger,
+    required this.cancelLabel,
   });
 
   final String title;
@@ -58,6 +61,9 @@ class _ReasonDialog extends StatefulWidget {
   final bool required;
   final bool askRestock;
   final bool danger;
+
+  /// The button that leaves things as they are
+  final String cancelLabel;
 
   @override
   State<_ReasonDialog> createState() => _ReasonDialogState();
@@ -136,7 +142,7 @@ class _ReasonDialogState extends State<_ReasonDialog> {
       ),
       actions: <Widget>[
         RzButton(
-          label: 'Bekor qilish',
+          label: widget.cancelLabel,
           variant: RzButtonVariant.ghost,
           onPressed: () => Navigator.of(context).pop(),
         ),

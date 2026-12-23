@@ -537,6 +537,10 @@ ledger is never changed.
   server — the void itself is taken, `void_restock` is stored `false`, the audit row carries `restock_ignored: true`
   and the line is posted as cooked-void `waste` like any other (§11). Only a line still `sent` (cooking) can be given
   back.
+  **A combo** counts as cooked as soon as ONE of its parts is `ready` or `served` (the combo line itself turns
+  `ready` only when every part is): the combo is voided whole, so the whole combo is not returned — the combo line and
+  every part get `void_restock = false`, and the sweep writes off every part that was sent, the ones still cooking
+  too. A combo none of whose parts is made yet can still be given back.
 - The database refuses a `stock_writeoffs.reason` outside the form's five, and a `stock_movements` row whose source
   is `count` with a kind other than `adjust`, or `writeoff` with a kind other than `waste`.
 - Low stock is read when looked at and at report time; there is no push alert and no till warning. A store that sets

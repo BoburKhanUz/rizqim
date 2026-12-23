@@ -138,7 +138,7 @@ Namuna: [.env.example](.env.example). "Standart" ustunida `.env.example` qiymati
 | `telegram:poll` | Lokal long polling: botning webhookini o'chiradi va yangilanishlarni `http://127.0.0.1:8000/api/v1/telegram/webhook` ga secret bilan yuboradi (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` kerak). Productionda ishlatmang |
 | `queue:work --queue=default,broadcasts --tries=3 --max-time=3600` | Asosiy navbat ishchisi (Docker'dagi `queue` xizmati shu flaglar bilan). `broadcasts`: Reverb eventlari (`app/Events/Broadcast`, bir urinish), `default` dan keyin olinadi |
 | `queue:work --queue=reports --memory=512 --timeout=150 --tries=1 --max-time=3600` | `reports` navbati ishchisi (Docker'da `queue-reports` xizmati; PHP `memory_limit=768M` bilan). `SendOrderReport` shu navbatga qo'yiladi |
-| `queue:work --queue=sweep --memory=512 --timeout=250 --tries=1 --max-time=3600` | `sweep` navbati ishchisi (Docker'da `queue-sweep` xizmati; PHP `memory_limit=768M` bilan). Tannarx va ombor hisobi (`CostSoldLines`, `costing:sweep` har 5 daqiqada) shu navbatda |
+| `queue:work sweep --queue=sweep --memory=512 --timeout=250 --tries=1 --max-time=3600` | `sweep` navbati ishchisi (Docker'da `queue-sweep` xizmati; PHP `memory_limit=768M` bilan). Tannarx va ombor hisobi (`CostSoldLines`, `costing:sweep` har 5 daqiqada) shu navbatda |
 | `schedule:work` / `schedule:run` | Scheduler: lokal/Docker'da `schedule:work` |
 | `queue:restart`, `queue:failed`, `queue:retry all` | Deploydan keyin ishchilarni yangilash (ikkala ishchini ham); muvaffaqiyatsiz joblarni ko'rish va qayta urinish |
 | `migrate --force`, `storage:link`, `config:cache`, `route:cache`, `view:cache` | Deploy qadamlari (tartibi [../docs/DEPLOY.md](../docs/DEPLOY.md) da) |

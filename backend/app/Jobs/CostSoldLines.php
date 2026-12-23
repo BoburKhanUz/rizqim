@@ -59,6 +59,8 @@ class CostSoldLines implements ShouldBeUnique, ShouldQueue
         public int $storeId,
         public ?string $from = null,
     ) {
+        // Review S1: the connection with a retry_after longer than $timeout (config/queue.php, `connections.sweep`)
+        $this->onConnection(self::connectionName());
         $this->onQueue(self::queueName());
     }
 
@@ -71,6 +73,18 @@ class CostSoldLines implements ShouldBeUnique, ShouldQueue
         $name = (string) config('queue.sweep.queue', 'sweep');
 
         return $name !== '' ? $name : 'sweep';
+    }
+
+    /**
+     * The `sweep` connection: the default one (the same Redis or jobs table) with a retry_after above $timeout, so a
+     * second sweep worker never takes a sweep that is still running. A configuration without it falls back to the
+     * default connection (null).
+     */
+    public static function connectionName(): ?string
+    {
+        $name = (string) config('queue.sweep.connection', 'sweep');
+
+        return $name !== '' && config("queue.connections.{$name}") !== null ? $name : null;
     }
 
     public function uniqueId(): string

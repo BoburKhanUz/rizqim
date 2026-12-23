@@ -2868,6 +2868,17 @@ Dalil: [scale/RESULTS_A.md](scale/RESULTS_A.md), 6-bo'lim, 5- va 6-tuzatish.
 - **Navbat nomi:** `backend/.env` dagi `SWEEP_QUEUE` (standart `sweep`; `config/queue.php` → `sweep.queue`). Uni
   o'zgartirsangiz `queue-sweep` buyrug'idagi `--queue=` ni ham o'zgartiring (`docker-compose.override.yml`). O'zgartirish
   odatda kerak emas.
+- **`sweep` ulanishi (`retry_after`).** Navbat band qilingan vazifani `retry_after` soniyadan keyin boshqa ishchiga
+  qayta beradi. Standart ulanishda bu 180 s (`REDIS_QUEUE_RETRY_AFTER`, `SendOrderReport` 120 s ga mo'ljallangan), sweep
+  vazifasi esa 240 s gacha ishlashi mumkin: ikki sweep ishchisi bo'lsa uzoq ishlayotgan vazifa ikkinchi marta olinib,
+  `MaxAttemptsExceeded` bilan yiqilar va do'konning yagona qulfi bo'shar edi. Shuning uchun `queue-sweep` alohida
+  ulanish orqali o'qiydi: `queue:work sweep --queue=sweep`. `sweep` ulanishi (`backend/config/queue.php`) standart
+  ulanishning o'zi (`QUEUE_CONNECTION` ga ergashadi: o'sha Redis, o'sha ro'yxatlar yoki `jobs` jadvali), faqat
+  `retry_after` = `SWEEP_QUEUE_RETRY_AFTER` (standart **300 s**; 300 dan kichik qiymat 300 deb olinadi). Tartib:
+  vazifa 240 s < ishchi `--timeout` 250 s < `stop_grace_period` 260 s < `retry_after` 300 s. `/health` va Monitoring
+  navbatni avvalgidek ko'radi (kalitlar o'zgarmagan). `docker-compose.override.yml` da `queue-sweep` ning `command` ini
+  o'zgartirgan bo'lsangiz, unga `sweep` ulanish nomini qo'shing (`queue:work sweep ...`), `--timeout` ni esa
+  `retry_after` dan kamida 30 s kichik saqlang.
 - **`queue-sweep` ishlamasa** sotuv, to'lov, yopish va cheklar to'xtamaydi (ular sweep'ni chaqirmaydi va kutmaydi). Faqat
   tannarx va ombor qoldig'i orqada qoladi; ishchi qaytgach hisob o'zi yetib oladi (5 daqiqalik ish oxirgi kunlarni,
   04:17 dagi `--catch-up` 35 kunni ko'radi). Har do'konga bir vaqtda bitta vazifa turadi, shuning uchun navbat cheksiz
@@ -2896,7 +2907,20 @@ Dalil: [scale/RESULTS_A.md](scale/RESULTS_A.md), 6-bo'lim, 5- va 6-tuzatish.
 
 **Orqaga qaytarish (ishchisiz):** `backend/.env` da `SWEEP_QUEUE=reports`, so'ng
 `docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler`: sweep yana `reports` navbatiga
-tushadi va uni `queue-reports` bajaradi (avvalgidek); `queue-sweep` bo'sh turadi.
+tushadi va uni `queue-reports` bajaradi (avvalgidek); `queue-sweep` bo'sh turadi. `queue-reports` standart ulanish
+orqali o'qiydi (`retry_after` 180 s): **bitta** `queue-reports` ishchisi bilan bu xavfsiz (band vazifani boshqa hech kim
+olmaydi); bir nechta `queue-reports` ishchisi ishlatsangiz `backend/.env` ga `REDIS_QUEUE_RETRY_AFTER=300` ham yozing.
+
+**Sweep ishchisi yo'q kodga (S to'lqinidan oldingi relizga) qaytish:** `infra/deploy/deploy.sh rollback` eski compose
+fayllarini ham qaytaradi, ularda `queue-sweep` yo'q, eski kod esa `sweep` navbatini o'qimaydi. Qaytishdan **oldin**
+`backend/.env` da `SWEEP_QUEUE=reports` qilib `scheduler` ni qayta yarating
+(`docker compose up -d --force-recreate scheduler`) va `sweep` navbati bo'shashini kuting (`/health` da
+`sweep_backlog` 0: `queue-sweep` ularni bajarib, qulflarini bo'shatadi). Kutib bo'lmasa navbatni qo'lda bo'shatish
+mumkin: `docker compose exec -u www-data backend php artisan queue:clear redis --queue=sweep --force`.
+Bajarilmay qolgan yoki qo'lda o'chirilgan vazifaning yagona qulfi (do'konga bittadan, `CostSoldLines::UNIQUE_SECONDS`)
+bo'shamaydi: u o'sha do'kon uchun yangi sweep navbatga qo'yilishini **bir soatgacha** to'sadi (`costing:sweep`
+«already waiting» deydi). Sotuv, to'lov va cheklarga ta'siri yo'q; bir soatdan keyin navbatdagi 5 daqiqalik ish o'zi
+yetib oladi (04:17 dagi `--catch-up` 35 kunni ko'radi).
 
 ### 45.3. Protsessor chegarasi (4 yadro / 8 GB server)
 

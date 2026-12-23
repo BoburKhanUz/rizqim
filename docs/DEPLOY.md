@@ -299,6 +299,14 @@ Qadamlari batafsil (2FA, jamoa, rollar): [guides/boshqaruv-markazi.md](guides/bo
 > `docker compose logs --tail=20 queue-sweep` da `CostSoldLines ... DONE`. Serverda compose fayllari (`docker-compose.yml`,
 > `docker-compose.images.yml`, staging'da `docker-compose.staging.yml`) ham yangilangan bo'lishi shart: aks holda sweep
 > vazifalarini hech kim o'qimaydi. To'liq ro'yxat, orqaga qaytarish va chegaralar: [OPERATIONS.md](OPERATIONS.md), 45-bo'lim.
+>
+> **Orqaga qaytarish (sweep ishchisi yo'q kodga).** S to'lqinidan oldingi relizga qaytishdan **oldin** `backend/.env` da
+> `SWEEP_QUEUE=reports` qiling va `docker compose up -d --force-recreate scheduler` (yangi sweep vazifalari `reports` ga
+> tushadi, uni eski kod ham o'qiydi), so'ng `sweep` navbati bo'shashini kuting (`/health`: `sweep_backlog` 0) yoki uni
+> bo'shating (`php artisan queue:clear redis --queue=sweep --force`). Eski kod `sweep` navbatini o'qimaydi: unda qolgan
+> (yoki qo'lda o'chirilgan) vazifalarning yagona qulflari bo'shamaydi va o'sha do'konlar uchun yangi sweep navbatga
+> qo'yilishini **bir soatgacha** to'sadi (tannarx va ombor qoldig'i shu vaqt orqada qoladi; sotuv, to'lov va cheklar
+> to'xtamaydi). Batafsil: [OPERATIONS.md](OPERATIONS.md), 45.2.
 
 **Yangilash:** `git pull && docker compose up -d --build` (deploy qadamlari: yuqoridagi jadval). Migratsiya oldidan zaxira oling (`backup` xizmati bilan: `docker compose exec backup sh /usr/local/bin/backup.sh`, yoki oddiy SQL dump):
 

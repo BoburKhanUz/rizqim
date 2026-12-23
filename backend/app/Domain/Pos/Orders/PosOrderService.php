@@ -348,6 +348,7 @@ class PosOrderService implements PosOrderOpener
      * kazan portion go back. Once sent (or after the bill was printed): orders.void_item or a manager's approval token,
      * a reason is required, and the portion goes back only when $restock says so (it was not cooked yet). A line the
      * kitchen already made (`ready` or `served`) never goes back: a $restock asked for it is ignored, the void is taken.
+     * A combo counts as made as soon as one of its parts is.
      *
      * A counter order whose number is already `ready` but that is not paid (not closed) takes a void by the same
      * rules: it is neither closed nor cancelled, and a wrong line must not force the whole order to be cancelled.
@@ -381,6 +382,15 @@ class PosOrderService implements PosOrderOpener
             // it back" cannot be true for it, so a restock asked for is ignored (never refused: the void goes through)
             // and the line is written off as a cooked void (docs/STOCK.md 11)
             $cooked = $sent && in_array($was, [KitchenItemStatus::READY, KitchenItemStatus::SERVED], true);
+            // A combo line is `ready` only when every part is (ComboKitchen::rollUp), so with one part made and one
+            // still cooking it reads `sent`. One cooked part is enough: the combo is voided whole (its parts take
+            // its void_restock, ComboKitchen::cascade), so the whole combo is not returned and the stock sweep writes
+            // off every part that was sent, the ones still cooking too (docs/STOCK.md 11)
+            if ($sent && !$cooked && $item->isComboLine()) {
+                $cooked = $item->comboChildren()->get()->contains(
+                    fn (OrderItem $part) => in_array($part->kitchen_status, [KitchenItemStatus::READY, KitchenItemStatus::SERVED], true),
+                );
+            }
             $restockIgnored = $cooked && $restock === true;
             // Whether the stock and the portion go back; kept on the line (void_restock) as the audit row says it
             $returned = $cooked ? false : ($restock ?? !$sent);

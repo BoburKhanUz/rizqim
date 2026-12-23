@@ -84,6 +84,77 @@ class BackgroundQueueSplitTest extends TestCase
         $this->assertSame(5, config('reports.daily.rate_per_second'));
     }
 
+    /**
+     * Review S1: a queue hands a reserved job to another worker `retry_after` seconds after it was taken. The default
+     * (180 s, sized for SendOrderReport's 120 s) is shorter than a sweep may run (CostSoldLines::$timeout, 240 s): with
+     * two sweep workers a long run was taken a second time, failed with MaxAttemptsExceeded (tries 1) and gave its
+     * unique lock back. The sweep worker reads through a connection of its own (`sweep`: the default connection's
+     * settings, the same Redis or table, a longer retry_after).
+     */
+    public function test_the_sweep_connection_keeps_a_reserved_job_longer_than_the_job_and_its_worker_may_run(): void
+    {
+        $timeout = (new CostSoldLines(7))->timeout;
+        $retryAfter = config('queue.connections.sweep.retry_after');
+        $this->assertIsInt($retryAfter);
+        $this->assertGreaterThanOrEqual($timeout + 30, $retryAfter);
+        $this->assertSame('sweep', (new CostSoldLines(7))->connection);
+        // A repair by hand too
+        $this->assertSame('sweep', (new CostSoldLines(7, '2026-12-01 00:00:00'))->connection);
+
+        // The worker of the compose file reads that connection, and its own --timeout lies between the two
+        $compose = (string) file_get_contents(base_path('../docker-compose.yml'));
+        $this->assertSame(1, preg_match('/^  queue-sweep:\n(?:    .*\n)*?    command: \[(.+)\]$/m', $compose, $match));
+        $command = array_map(fn (string $part) => trim($part, ' "'), explode(',', $match[1]));
+        $this->assertSame(['queue:work', 'sweep'], array_slice($command, array_search('queue:work', $command, true), 2));
+        $this->assertContains('--queue=sweep', $command);
+        $workerTimeout = (int) substr((string) collect($command)->first(fn (string $part) => str_starts_with($part, '--timeout=')), 10);
+        $this->assertGreaterThan($timeout, $workerTimeout);
+        $this->assertGreaterThanOrEqual($workerTimeout + 30, $retryAfter);
+    }
+
+    public function test_the_sweep_connection_is_the_default_one_with_its_own_retry_after(): void
+    {
+        $load = function (array $env): array {
+            $before = [];
+            foreach ($env as $name => $value) {
+                $before[$name] = [$_ENV[$name] ?? null, $_SERVER[$name] ?? null];
+                $_ENV[$name] = $_SERVER[$name] = $value;
+            }
+            try {
+                return require config_path('queue.php');
+            } finally {
+                foreach ($before as $name => [$envValue, $serverValue]) {
+                    if ($envValue === null) {
+                        unset($_ENV[$name]);
+                    } else {
+                        $_ENV[$name] = $envValue;
+                    }
+                    if ($serverValue === null) {
+                        unset($_SERVER[$name]);
+                    } else {
+                        $_SERVER[$name] = $serverValue;
+                    }
+                }
+            }
+        };
+
+        // Production: Redis. Same Redis connection, same lists (queues:<name>), pushed after the commit like the rest
+        $redis = $load(['QUEUE_CONNECTION' => 'redis']);
+        $this->assertEquals(['retry_after' => 300] + $redis['connections']['redis'], $redis['connections']['sweep']);
+        $this->assertSame(180, $redis['connections']['redis']['retry_after']);
+        $this->assertTrue($redis['connections']['sweep']['after_commit']);
+
+        // The fallback (QUEUE_CONNECTION=database): the same jobs table
+        $database = $load(['QUEUE_CONNECTION' => 'database', 'SWEEP_QUEUE_RETRY_AFTER' => '420']);
+        $this->assertEquals(['retry_after' => 420] + $database['connections']['database'], $database['connections']['sweep']);
+
+        // Never below what the job needs, whatever the env says
+        $this->assertSame(300, $load(['QUEUE_CONNECTION' => 'redis', 'SWEEP_QUEUE_RETRY_AFTER' => '60'])['connections']['sweep']['retry_after']);
+
+        // The suite itself: sync, the job runs in place
+        $this->assertSame('sync', config('queue.connections.sweep.driver'));
+    }
+
     public function test_monitoring_lists_both_background_queues(): void
     {
         $names = app(QueueInspector::class)->names();

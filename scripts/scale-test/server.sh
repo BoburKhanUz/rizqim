@@ -127,7 +127,7 @@ start_rt() {
   # service `queue-sweep`), SWEEP_WORKERS of them (1, as compose): the same wrapper, role and job log as the reports
   # worker, so load.mjs reads its jobs and counts its CPU under `reports` as before
   for w in $(seq 1 "${SWEEP_WORKERS:-1}"); do
-    bg "queue-sweep$w" php -d memory_limit=768M "$SC/php/rt/reports-worker.php" queue:work redis --queue=sweep --memory=512 --timeout=250 --tries=1 --sleep=1
+    bg "queue-sweep$w" php -d memory_limit=768M "$SC/php/rt/reports-worker.php" queue:work sweep --queue=sweep --memory=512 --timeout=250 --tries=1 --sleep=1
   done
   echo "real-time on: reverb :$REVERB_PORT, queue worker, scheduler, ${REPORTS_WORKERS:-1} reports worker(s), ${SWEEP_WORKERS:-1} sweep worker(s)"
 }

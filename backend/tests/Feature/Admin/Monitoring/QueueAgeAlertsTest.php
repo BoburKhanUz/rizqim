@@ -149,18 +149,68 @@ class QueueAgeAlertsTest extends TestCase
         $this->assertCount(1, $this->unresolved(AlertKind::SWEEP_QUEUE_AGE));
     }
 
-    public function test_on_redis_the_age_is_read_from_the_head_of_the_queues_list(): void
+    /**
+     * The head of the list as Laravel itself writes it (RedisQueue::createPayload), pushed `$minutes` ago. A payload
+     * written by hand hid that Laravel's key is `createdAt` (`pushedAt` is Horizon's, which is not installed).
+     */
+    private function redisPayload(int $minutes): string
+    {
+        $queue = new \Illuminate\Queue\RedisQueue(app('redis'), 'default');
+        $queue->setContainer(app());
+        $create = new \ReflectionMethod($queue, 'createPayload');
+
+        $this->travel(-$minutes)->minutes();
+        try {
+            return (string) $create->invoke($queue, new \App\Jobs\CostSoldLines(1), 'sweep', '');
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    private function redisHead(string $queue, ?string $payload): void
     {
         config(['queue.default' => 'redis']);
+        $connection = \Mockery::mock();
+        $connection->shouldReceive('lindex')->with("queues:{$queue}", 0)->andReturn($payload);
+        Redis::shouldReceive('connection')->andReturn($connection);
+    }
+
+    public function test_on_redis_the_age_is_read_from_the_head_of_the_queues_list(): void
+    {
+        $payload = $this->redisPayload(17);
+        // Laravel 12 without Horizon: whole seconds under `createdAt`, and no `pushedAt`
+        $decoded = json_decode($payload, true);
+        $this->assertArrayNotHasKey('pushedAt', $decoded);
+        $this->assertIsInt($decoded['createdAt']);
+
         $this->onlyRule(AlertKind::SWEEP_QUEUE_AGE);
         Queue::shouldReceive('size')->with('sweep')->andReturn(4);
-        $connection = \Mockery::mock();
-        $connection->shouldReceive('lindex')->with('queues:sweep', 0)->andReturn(json_encode(['pushedAt' => (string) (microtime(true) - 17 * 60)]));
-        Redis::shouldReceive('connection')->andReturn($connection);
+        $this->redisHead('sweep', $payload);
 
         $this->assertSame(1, $this->run_()['opened']);
         $alert = $this->unresolved(AlertKind::SWEEP_QUEUE_AGE)->sole();
         $this->assertSame(['warning', 4], [$alert->severity, $alert->details['size']]);
         $this->assertStringContainsString('17 daqiqadan beri', $alert->title);
+    }
+
+    public function test_on_redis_the_backlog_rule_sees_the_age_of_the_oldest_job_too(): void
+    {
+        $this->redisHead('default', $this->redisPayload(12));
+        $age = app(\App\Services\Admin\Monitoring\QueueInspector::class)->oldestAgeSeconds('default');
+        $this->assertGreaterThanOrEqual(12 * 60, $age);
+        $this->assertLessThan(12 * 60 + 30, $age);
+    }
+
+    public function test_on_redis_a_horizon_payload_is_read_by_its_pushed_at(): void
+    {
+        $this->redisHead('sweep', json_encode(['uuid' => 'x', 'pushedAt' => (string) (microtime(true) - 300)]));
+        $inspector = app(\App\Services\Admin\Monitoring\QueueInspector::class);
+        $this->assertEqualsWithDelta(300, $inspector->oldestAgeSeconds('sweep'), 2);
+    }
+
+    public function test_on_redis_an_empty_queue_or_an_unreadable_head_has_no_age(): void
+    {
+        $this->redisHead('sweep', null);
+        $this->assertNull(app(\App\Services\Admin\Monitoring\QueueInspector::class)->oldestAgeSeconds('sweep'));
     }
 }

@@ -6,7 +6,8 @@ import 'support/order_helpers.dart';
 
 /// Wave S: the last live line of a `ready`, unpaid order is voided. The order would stay `ready` with a total of 0
 /// (its number on the customers' board, billing answers `nothing_to_bill`), so the cashier is asked
-/// "Buyurtmani bekor qilasizmi?" and the ordinary cancel flow (reason, manager) follows.
+/// "Buyurtmani bekor qilasizmi?" in the cancel flow's own reason dialog (one dialog, not a question and then a second
+/// dialog for the reason; review N1), and the manager's approval follows.
 void main() {
   Future<int> voidOnlyLine(
     WidgetTester tester,
@@ -29,7 +30,7 @@ void main() {
   }
 
   testWidgets(
-    'voiding the last line of a ready order offers to cancel it; yes runs the cancel flow',
+    'voiding the last line of a ready order asks once, in the cancel reason dialog; a reason and yes cancel it',
     (WidgetTester tester) async {
       final CashierHarness h = CashierHarness();
       final String uuid = h.state.seedOrder(
@@ -41,17 +42,27 @@ void main() {
       await openPlace(tester, '1-xona');
 
       await voidOnlyLine(tester, h, uuid);
+      // ONE dialog for the one decision (review N1): the cancel flow's own reason dialog, asked as the question
       expect(find.text('Buyurtmani bekor qilasizmi?'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.textContaining("Buyurtmada taom qolmadi"), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Xato ochildi'), findsOneWidget);
+      expect(buttonLabeled('Qoldirish'), findsOneWidget);
       expect(h.state.orders[uuid]!['status'], 'ready');
 
+      // A reason is required before the cancel can be confirmed
       await tester.tap(buttonLabeled('Bekor qilish'));
       await tester.pumpAndSettle();
-      // The existing cancel flow: its reason dialog, then the manager's approval
-      expect(find.text('Buyurtmani bekor qilish'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(h.state.orders[uuid]!['status'], 'ready');
+
       await tester.tap(find.widgetWithText(ChoiceChip, 'Xato ochildi'));
       await tester.pumpAndSettle();
-      await tester.tap(buttonLabeled('Bekor qilish').last);
+      await tester.tap(buttonLabeled('Bekor qilish'));
       await tester.pumpAndSettle();
+      // No second question: straight to the manager's approval
+      expect(find.widgetWithText(ChoiceChip, 'Xato ochildi'), findsNothing);
+      expect(find.text('Buyurtmani bekor qilasizmi?'), findsNothing);
       await typePin(tester, '5926');
       await tester.pumpAndSettle();
       expect(h.state.orders[uuid]!['status'], 'canceled');

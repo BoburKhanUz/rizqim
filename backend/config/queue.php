@@ -1,6 +1,16 @@
 <?php
 
-return [
+/*
+| The `sweep` connection (wave S, review S1), built below from the default connection: the same Redis (or jobs table)
+| and the same lists, so the health check and Monitoring read its queue as before; only `retry_after` differs. A queue
+| hands a reserved job to another worker retry_after seconds after it was taken, and the default (180 s) is shorter than
+| App\Jobs\CostSoldLines may run (240 s; the worker's --timeout is 250): with two sweep workers a long sweep was taken a
+| second time, failed with MaxAttemptsExceeded and gave back its unique lock. Never below 300, whatever the env says.
+| What counts is the connection the WORKER reads through (`queue:work sweep --queue=sweep`, compose `queue-sweep`).
+*/
+$sweepRetryAfter = max(300, (int) env('SWEEP_QUEUE_RETRY_AFTER', 300));
+
+$queue = [
 
     /*
     |--------------------------------------------------------------------------
@@ -139,6 +149,10 @@ return [
     | App\Jobs\CostSoldLines (`costing:sweep`, every five minutes: what the sold lines cost and what left the store
     | room) goes to this queue, served by a worker of its own (the compose service `queue-sweep`), so the owners'
     | nightly reports and the rollups on the `reports` queue (config('orders.reports.queue')) never make a sweep wait.
+    | The worker reads through the `sweep` connection (top of this file: a longer retry_after than the default's).
+    | SWEEP_QUEUE=reports (a server without the sweep worker) puts the jobs on `reports` again: `queue-reports` runs
+    | them through the default connection, which is safe with ONE reports worker (nobody else takes a reserved job);
+    | with more than one set REDIS_QUEUE_RETRY_AFTER (or DB_QUEUE_RETRY_AFTER) to 300 as well.
     | A queue nobody listens to keeps its jobs: no sale waits for them, but costs and stock stand still until a worker
     | of `--queue=<this name>` runs (Monitoring: "Sweep navbati kechikmoqda").
     |
@@ -146,6 +160,13 @@ return [
 
     'sweep' => [
         'queue' => env('SWEEP_QUEUE', 'sweep'),
+        // The connection the job is pushed to and its worker reads through (connections.sweep, top of this file)
+        'connection' => 'sweep',
     ],
 
 ];
+
+$default = $queue['connections'][$queue['default']] ?? $queue['connections']['database'];
+$queue['connections']['sweep'] = ['retry_after' => $sweepRetryAfter] + $default;
+
+return $queue;

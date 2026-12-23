@@ -324,11 +324,14 @@ services:
   # do'konda kechki hisobotlar (8-10 daqiqa) sweep'ni kuttirar edi. Endi o'z navbati va o'z ishchisi. Navbat nomi
   # backend/.env dagi SWEEP_QUEUE (standart `sweep`) bilan bir xil bo'lishi shart. Job vaqt chegarasi 240 s, shuning
   # uchun --timeout va to'xtash muddati undan uzun (o'ldirilgan job do'konning navbatini bir soatgacha band qiladi).
+  # `queue:work sweep`: ishchi `sweep` ulanishi orqali o'qiydi (backend/config/queue.php: standart ulanishning o'zi,
+  # o'sha Redis, faqat retry_after 300 s). Standart ulanishda retry_after 180 s, ya'ni jobdan (240 s) qisqa: ikki
+  # sweep ishchisi bo'lsa uzoq ishlayotgan job ikkinchi marta olinib, MaxAttemptsExceeded bilan yiqilar edi.
   # Bu ishchi ishlamasa sotuv, to'lov va cheklar to'xtamaydi: faqat tannarx va ombor qoldig'i orqada qoladi
   # (Monitoring: «Sweep navbati kechikmoqda», 15 daqiqa DIQQAT, 60 daqiqa KRITIK).
   queue-sweep:
     <<: *queue-worker
-    command: ["php", "-d", "memory_limit=768M", "artisan", "queue:work", "--queue=sweep", "--memory=512", "--timeout=250", "--tries=1", "--max-time=3600"]
+    command: ["php", "-d", "memory_limit=768M", "artisan", "queue:work", "sweep", "--queue=sweep", "--memory=512", "--timeout=250", "--tries=1", "--max-time=3600"]
     stop_grace_period: 260s
     cpus: 0.5
     cpu_shares: 256

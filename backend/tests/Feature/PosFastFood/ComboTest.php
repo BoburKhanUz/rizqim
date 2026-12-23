@@ -243,6 +243,57 @@ class ComboTest extends TestCase
         $this->assertSame('0.00', \App\Support\Money::of($order->refresh()->subtotal)->toString());
     }
 
+    /**
+     * Wave S (review S2): a combo line is rolled up to `ready` only when every part is done, so while one part still
+     * cooks the combo line itself reads `sent`. A part the kitchen already made cannot be "given back": the combo is
+     * voided as cooked (void_restock false on the combo and on every part, whatever `restock` asked), and the stock
+     * sweep posts its sent parts as cooked-void waste (docs/STOCK.md 11). The void itself is never refused.
+     */
+    public function test_a_combo_with_a_part_already_cooked_is_voided_as_not_returned_even_when_restock_is_asked(): void
+    {
+        $this->makeCombo();
+        $cook = $this->makeCook();
+        $uuid = $this->counterOrder([$this->comboLine(), ['variant_id' => $this->tea->uuid, 'quantity' => 1]])->assertCreated()->json('data.uuid');
+        $order = Order::where('uuid', $uuid)->firstOrFail();
+        $combo = OrderItem::where('order_id', $order->id)->whereNotNull('combo_parts')->firstOrFail();
+        $parts = $combo->comboChildren()->get();
+        $this->actingAs($cook, 'sanctum')->postJson("/api/v1/staff/orders/{$uuid}/items/{$parts[0]->id}/ready")->assertOk();
+        // One part made, the other still cooking: the combo line is not ready
+        $this->assertSame('sent', $combo->refresh()->kitchen_status->value);
+        $this->assertSame(['ready', 'sent'], $combo->comboChildren()->get()->map(fn (OrderItem $part) => $part->kitchen_status->value)->all());
+
+        $this->tillAs('POST', "/pos/orders/{$uuid}/items/{$combo->id}/void", [
+            'version' => (int) $order->refresh()->version, 'reason' => 'Mijoz voz kechdi', 'restock' => true, 'approval_token' => $this->managerApproval('orders.void_item'),
+        ])->assertOk();
+
+        $this->assertTrue($combo->refresh()->isVoid());
+        $this->assertFalse($combo->void_restock);
+        $this->assertTrue($combo->comboChildren()->get()->every(fn (OrderItem $part) => $part->isVoid() && $part->void_restock === false));
+        $audit = \App\Models\AuditLog::where('action', 'pos.item_voided')->where('model_id', $order->id)->firstOrFail();
+        $this->assertFalse($audit->payload_json['restocked']);
+        $this->assertTrue($audit->payload_json['restock_ignored']);
+        // The rest of the order is as it was: the tea alone is owed
+        $this->assertSame(\App\Support\Money::of($this->tea->price)->toString(), \App\Support\Money::of($order->refresh()->subtotal)->toString());
+    }
+
+    public function test_a_combo_none_of_whose_parts_is_cooked_is_still_given_back_when_restock_is_asked(): void
+    {
+        $this->makeCombo();
+        $uuid = $this->counterOrder([$this->comboLine()])->assertCreated()->json('data.uuid');
+        $order = Order::where('uuid', $uuid)->firstOrFail();
+        $combo = OrderItem::where('order_id', $order->id)->firstOrFail();
+
+        $this->tillAs('POST', "/pos/orders/{$uuid}/items/{$combo->id}/void", [
+            'version' => (int) $order->version, 'reason' => 'Xato kiritildi', 'restock' => true, 'approval_token' => $this->managerApproval('orders.void_item'),
+        ])->assertOk();
+
+        $this->assertTrue($combo->refresh()->void_restock);
+        $this->assertTrue($combo->comboChildren()->get()->every(fn (OrderItem $part) => $part->isVoid() && $part->void_restock === true));
+        $audit = \App\Models\AuditLog::where('action', 'pos.item_voided')->where('model_id', $order->id)->firstOrFail();
+        $this->assertTrue($audit->payload_json['restocked']);
+        $this->assertArrayNotHasKey('restock_ignored', $audit->payload_json);
+    }
+
     public function test_the_receipt_preview_and_the_fiscal_mode_setting(): void
     {
         $combo = $this->makeCombo();
