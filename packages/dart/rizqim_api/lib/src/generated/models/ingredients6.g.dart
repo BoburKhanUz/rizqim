@@ -14,6 +14,7 @@ Ingredients6 _$Ingredients6FromJson(Map<String, dynamic> json) => Ingredients6(
   baseUnit: json['base_unit'] as String?,
   quantity: json['quantity'] as String,
   amount: json['amount'] as String?,
+  amountPartial: json['amount_partial'] as bool?,
 );
 
 Map<String, dynamic> _$Ingredients6ToJson(Ingredients6 instance) =>
@@ -25,4 +26,5 @@ Map<String, dynamic> _$Ingredients6ToJson(Ingredients6 instance) =>
       'base_unit': instance.baseUnit,
       'quantity': instance.quantity,
       'amount': instance.amount,
+      'amount_partial': instance.amountPartial,
     };

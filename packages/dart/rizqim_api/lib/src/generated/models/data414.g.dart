@@ -43,7 +43,7 @@ Data414 _$Data414FromJson(Map<String, dynamic> json) => Data414(
   note: json['note'] as String?,
   enteredBy: json['entered_by'] == null
       ? null
-      : EnteredBy4.fromJson(json['entered_by'] as Map<String, dynamic>),
+      : EnteredBy5.fromJson(json['entered_by'] as Map<String, dynamic>),
   alertedAt: json['alerted_at'] as String?,
   createdAt: json['created_at'] as String?,
   updatedAt: json['updated_at'] as String?,

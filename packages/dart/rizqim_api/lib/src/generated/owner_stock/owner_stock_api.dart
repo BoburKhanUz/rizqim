@@ -105,7 +105,8 @@ abstract class OwnerStockApi {
   ///
   /// Opens a draft for the branch; `note` is optional. A branch has ONE open count: while it has a draft or a.
   /// submitted one the answer is 409 `count_open` with `data.uuid` (and `data.status`) of that count. For a caller.
-  /// who does not approve and did not open that count the 409 carries the reason only (no `uuid`, no `status`).
+  /// who does not approve and did not open that count the 409 carries the reason only (no `uuid`, no `status`); so.
+  /// does a retry with the key of a count such a caller may not read.
   ///
   /// The key (`Idempotency-Key` header, or `idempotency_key` in the body) is a new UUID per count and the same one.
   /// on a retry: a retry answers the first count (200, `replayed` true) and writes nothing. Without one: 428. 409.
@@ -134,7 +135,8 @@ abstract class OwnerStockApi {
   ///
   /// `reason` is required. An approver (the owner or a manager with stock.adjust) cancels any draft or submitted.
   /// count of the branch. Somebody who only counts cancels a DRAFT they opened themselves; their own count in.
-  /// another state is 403 `not_own_draft`, somebody else's is 404. A count already cancelled is answered as it is; 409 `count_changed` for a posted one.
+  /// another state is 403 `not_own_draft`, somebody else's is 404. A count already cancelled is answered as it is.
+  /// (one's own too: a retry is safe); 409 `count_changed` for a posted one.
   @POST('/v1/owner/stock/counts/{uuid}/cancel')
   Future<PostV1OwnerStockCountsUuidCancelResponse> stockCountCancel({
     @Path('uuid') required String uuid,
@@ -149,6 +151,9 @@ abstract class OwnerStockApi {
   /// Each line replaces the count's line of that ingredient; ingredients not named are left as they are, so the page.
   /// saves row by row. A draft only: 409 `count_changed` otherwise. 422: `lines`, `lines.N.ingredient_id`,.
   /// `lines.N.quantity`, `lines.N.unit`. Answers `count` and `lines` as GET /owner/stock/counts/{uuid}.
+  ///
+  /// Only whoever opened the count and the owner type its lines: 403 `not_own_draft` for an approver who did not.
+  /// open it (they send it back with a reason: POST .../reopen). Every change is written to the audit log.
   @PUT('/v1/owner/stock/counts/{uuid}/lines')
   Future<PutV1OwnerStockCountsUuidLinesResponse> stockCountLines({
     @Path('uuid') required String uuid,
@@ -158,8 +163,9 @@ abstract class OwnerStockApi {
   /// Tasdiqlash: approve (post) a count.
   ///
   /// Posts an `adjust` movement for every line whose count differs from what the books held at `counted_at` and.
-  /// freezes the count. The owner or a manager with stock.adjust; 403 `own_count`: a manager does not approve a.
-  /// count they submitted themselves (the owner does). Safe to repeat: a count already posted answers 200 with.
+  /// freezes the count. The sales paid since the last five-minute sweep are deducted first, so a sale from just.
+  /// before the count is not taken twice. The owner or a manager with stock.adjust; 403 `own_count`: a manager does not approve a.
+  /// count they opened, sent in or typed a line of (the owner does). Safe to repeat: a count already posted answers 200 with.
   /// `already` true and writes nothing (an Idempotency-Key is accepted and not needed). 409 `count_changed`: the.
   /// count is not submitted (sent back or cancelled meanwhile); 409 `stock_busy`: the ledger is busy, try again.
   ///
@@ -184,8 +190,9 @@ abstract class OwnerStockApi {
   /// Tekshirish: what approving would do.
   ///
   /// The approver's page of a submitted count: `lines[]` by name with `counted`, `expected` (what the books held at.
-  /// `counted_at`: the balance now minus everything that happened after it; computed now, so it moves while late.
-  /// sales arrive) and `difference` (counted − expected: what the approval will post). `after_count`: the.
+  /// `counted_at`: the balance now minus everything that happened after it; computed now, after the sales paid.
+  /// since the last five-minute sweep are deducted, so it moves while late sales arrive), `difference` (counted − expected: what the approval will post) and `entered_by` ({id, name}:.
+  /// who set the line's figure). `after_count`: the.
   /// `receipts[]` and `writeoffs[]` of the branch entered with a time after the count (`uuid`, `occurred_at`,.
   /// `lines[]`): goods that were already on the shelf when it was counted are counted twice, so send the count back.
   /// or void them. Of a posted count: the frozen figures. Quantities only. The owner or a manager with stock.adjust.
@@ -427,7 +434,10 @@ abstract class OwnerStockApi {
   /// With a cost permission (`sees_money`) also `amount` per row (ingredients: quantity × what a unit was worth.
   /// when written off; dishes: portions × the dish's cost by the recipe and prices in force when the qozon was.
   /// started; null where unknown), `ingredients_amount`, `dishes_amount` (the losses, without `unsold`) and.
-  /// `unsold_amount` (the leftovers, on their own).
+  /// `unsold_amount` (the leftovers, on their own). An ingredient row also has `amount_partial`: true when some of.
+  /// what the row adds up was written off while the ingredient had no price, so `amount` is the priced part only;.
+  /// `ingredients_amount_partial` is true when `ingredients_amount` lacks any such quantity (show the figure as.
+  /// approximate: "≈ qisman").
   ///
   /// [branchId] - The branch (a branch-bound caller: their own).
   ///

@@ -19,6 +19,7 @@ class Data279 {
     required this.ingredients,
     required this.dishes,
     this.ingredientsAmount,
+    this.ingredientsAmountPartial,
     this.dishesAmount,
     this.unsoldAmount,
   });
@@ -36,6 +37,8 @@ class Data279 {
   final List<Dishes5> dishes;
   @JsonKey(name: 'ingredients_amount')
   final String? ingredientsAmount;
+  @JsonKey(name: 'ingredients_amount_partial')
+  final bool? ingredientsAmountPartial;
   @JsonKey(name: 'dishes_amount')
   final String? dishesAmount;
   @JsonKey(name: 'unsold_amount')

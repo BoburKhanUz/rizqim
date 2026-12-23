@@ -105505,7 +105505,7 @@
             },
             "post": {
                 "operationId": "stockCount.store",
-                "description": "Opens a draft for the branch; `note` is optional. A branch has ONE open count: while it has a draft or a\nsubmitted one the answer is 409 `count_open` with `data.uuid` (and `data.status`) of that count. For a caller\nwho does not approve and did not open that count the 409 carries the reason only (no `uuid`, no `status`).\n\nThe key (`Idempotency-Key` header, or `idempotency_key` in the body) is a new UUID per count and the same one\non a retry: a retry answers the first count (200, `replayed` true) and writes nothing. Without one: 428. 409\n`idempotency_key_reused`: the key opened another branch's count.",
+                "description": "Opens a draft for the branch; `note` is optional. A branch has ONE open count: while it has a draft or a\nsubmitted one the answer is 409 `count_open` with `data.uuid` (and `data.status`) of that count. For a caller\nwho does not approve and did not open that count the 409 carries the reason only (no `uuid`, no `status`); so\ndoes a retry with the key of a count such a caller may not read.\n\nThe key (`Idempotency-Key` header, or `idempotency_key` in the body) is a new UUID per count and the same one\non a retry: a retry answers the first count (200, `replayed` true) and writes nothing. Without one: 428. 409\n`idempotency_key_reused`: the key opened another branch's count.",
                 "summary": "Yangi sanoq: open a count",
                 "tags": [
                     "Owner: stock"
@@ -106290,7 +106290,7 @@
         "/v1/owner/stock/counts/{uuid}/cancel": {
             "post": {
                 "operationId": "stockCount.cancel",
-                "description": "`reason` is required. An approver (the owner or a manager with stock.adjust) cancels any draft or submitted\ncount of the branch. Somebody who only counts cancels a DRAFT they opened themselves; their own count in\nanother state is 403 `not_own_draft`, somebody else's is 404. A count already cancelled is answered as it is; 409 `count_changed` for a posted one.",
+                "description": "`reason` is required. An approver (the owner or a manager with stock.adjust) cancels any draft or submitted\ncount of the branch. Somebody who only counts cancels a DRAFT they opened themselves; their own count in\nanother state is 403 `not_own_draft`, somebody else's is 404. A count already cancelled is answered as it is\n(one's own too: a retry is safe); 409 `count_changed` for a posted one.",
                 "summary": "Bekor qilish: cancel a count",
                 "tags": [
                     "Owner: stock"
@@ -106550,7 +106550,7 @@
         "/v1/owner/stock/counts/{uuid}/lines": {
             "put": {
                 "operationId": "stockCount.lines",
-                "description": "`lines[]` (at most 500 a call): `ingredient_id` (a raw, active ingredient with a base unit), `quantity` (a\ndecimal string, 0 or above: a count of nothing is a count; null: take the line out) and `unit` (g | kg | ml |\nl | piece, of the ingredient's family; converted to the base unit, at most 6 decimals and 100 000 base units).\nEach line replaces the count's line of that ingredient; ingredients not named are left as they are, so the page\nsaves row by row. A draft only: 409 `count_changed` otherwise. 422: `lines`, `lines.N.ingredient_id`,\n`lines.N.quantity`, `lines.N.unit`. Answers `count` and `lines` as GET /owner/stock/counts/{uuid}.",
+                "description": "`lines[]` (at most 500 a call): `ingredient_id` (a raw, active ingredient with a base unit), `quantity` (a\ndecimal string, 0 or above: a count of nothing is a count; null: take the line out) and `unit` (g | kg | ml |\nl | piece, of the ingredient's family; converted to the base unit, at most 6 decimals and 100 000 base units).\nEach line replaces the count's line of that ingredient; ingredients not named are left as they are, so the page\nsaves row by row. A draft only: 409 `count_changed` otherwise. 422: `lines`, `lines.N.ingredient_id`,\n`lines.N.quantity`, `lines.N.unit`. Answers `count` and `lines` as GET /owner/stock/counts/{uuid}.\n\nOnly whoever opened the count and the owner type its lines: 403 `not_own_draft` for an approver who did not\nopen it (they send it back with a reason: POST .../reopen). Every change is written to the audit log.",
                 "summary": "Type lines into a draft",
                 "tags": [
                     "Owner: stock"
@@ -106872,7 +106872,7 @@
         "/v1/owner/stock/counts/{uuid}/post": {
             "post": {
                 "operationId": "stockCount.post",
-                "description": "Posts an `adjust` movement for every line whose count differs from what the books held at `counted_at` and\nfreezes the count. The owner or a manager with stock.adjust; 403 `own_count`: a manager does not approve a\ncount they submitted themselves (the owner does). Safe to repeat: a count already posted answers 200 with\n`already` true and writes nothing (an Idempotency-Key is accepted and not needed). 409 `count_changed`: the\ncount is not submitted (sent back or cancelled meanwhile); 409 `stock_busy`: the ledger is busy, try again.",
+                "description": "Posts an `adjust` movement for every line whose count differs from what the books held at `counted_at` and\nfreezes the count. The sales paid since the last five-minute sweep are deducted first, so a sale from just\nbefore the count is not taken twice. The owner or a manager with stock.adjust; 403 `own_count`: a manager does not approve a\ncount they opened, sent in or typed a line of (the owner does). Safe to repeat: a count already posted answers 200 with\n`already` true and writes nothing (an Idempotency-Key is accepted and not needed). 409 `count_changed`: the\ncount is not submitted (sent back or cancelled meanwhile); 409 `stock_busy`: the ledger is busy, try again.",
                 "summary": "Tasdiqlash: approve (post) a count",
                 "tags": [
                     "Owner: stock"
@@ -107381,7 +107381,7 @@
         "/v1/owner/stock/counts/{uuid}/review": {
             "get": {
                 "operationId": "stockCount.review",
-                "description": "The approver's page of a submitted count: `lines[]` by name with `counted`, `expected` (what the books held at\n`counted_at`: the balance now minus everything that happened after it; computed now, so it moves while late\nsales arrive) and `difference` (counted − expected: what the approval will post). `after_count`: the\n`receipts[]` and `writeoffs[]` of the branch entered with a time after the count (`uuid`, `occurred_at`,\n`lines[]`): goods that were already on the shelf when it was counted are counted twice, so send the count back\nor void them. Of a posted count: the frozen figures. Quantities only. The owner or a manager with stock.adjust.\n409 `count_changed` for a draft or a cancelled count.",
+                "description": "The approver's page of a submitted count: `lines[]` by name with `counted`, `expected` (what the books held at\n`counted_at`: the balance now minus everything that happened after it; computed now, after the sales paid\nsince the last five-minute sweep are deducted, so it moves while late sales arrive), `difference` (counted − expected: what the approval will post) and `entered_by` ({id, name}:\nwho set the line's figure). `after_count`: the\n`receipts[]` and `writeoffs[]` of the branch entered with a time after the count (`uuid`, `occurred_at`,\n`lines[]`): goods that were already on the shelf when it was counted are counted twice, so send the count back\nor void them. Of a posted count: the frozen figures. Quantities only. The owner or a manager with stock.adjust.\n409 `count_changed` for a draft or a cancelled count.",
                 "summary": "Tekshirish: what approving would do",
                 "tags": [
                     "Owner: stock"
@@ -107622,6 +107622,27 @@
                                                             },
                                                             "difference": {
                                                                 "type": "string"
+                                                            },
+                                                            "entered_by": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "id",
+                                                                    "name"
+                                                                ]
                                                             }
                                                         },
                                                         "required": [
@@ -107630,7 +107651,8 @@
                                                             "base_unit",
                                                             "counted",
                                                             "expected",
-                                                            "difference"
+                                                            "difference",
+                                                            "entered_by"
                                                         ]
                                                     }
                                                 },
@@ -110119,7 +110141,7 @@
         "/v1/owner/stock/waste": {
             "get": {
                 "operationId": "stockControl.waste",
-                "description": "`from` / `to`: days of the store's time zone, at most 93 apart (default: the last 30 days). Two sections that\nare NEVER added together:\n\n`ingredients[]` (what left the store room): by reason and ingredient: `reason` (spoiled | expired | dropped |\nstaff_meal | other: the manual write-offs that are not voided; voided_cooked: lines that reached the kitchen\nand were voided before payment), `reason_label`, `ingredient_id`, `name`, `base_unit`, `quantity` (base unit,\nabove zero).\n\n`dishes[]` (ready food taken off a qozon; its ingredients left the store room when the qozon was started, so\nnothing is deducted again): by dish and reason: `product_id`, `product_variant_id`, `product_name`,\n`variant_name`, `reason` (unsold | spoiled | staff_meal | dropped | expired | other), `reason_label`,\n`quantity` (3 decimals) and `unit` (portion | kg | l).\n\nWith a cost permission (`sees_money`) also `amount` per row (ingredients: quantity × what a unit was worth\nwhen written off; dishes: portions × the dish's cost by the recipe and prices in force when the qozon was\nstarted; null where unknown), `ingredients_amount`, `dishes_amount` (the losses, without `unsold`) and\n`unsold_amount` (the leftovers, on their own).",
+                "description": "`from` / `to`: days of the store's time zone, at most 93 apart (default: the last 30 days). Two sections that\nare NEVER added together:\n\n`ingredients[]` (what left the store room): by reason and ingredient: `reason` (spoiled | expired | dropped |\nstaff_meal | other: the manual write-offs that are not voided; voided_cooked: lines that reached the kitchen\nand were voided before payment), `reason_label`, `ingredient_id`, `name`, `base_unit`, `quantity` (base unit,\nabove zero).\n\n`dishes[]` (ready food taken off a qozon; its ingredients left the store room when the qozon was started, so\nnothing is deducted again): by dish and reason: `product_id`, `product_variant_id`, `product_name`,\n`variant_name`, `reason` (unsold | spoiled | staff_meal | dropped | expired | other), `reason_label`,\n`quantity` (3 decimals) and `unit` (portion | kg | l).\n\nWith a cost permission (`sees_money`) also `amount` per row (ingredients: quantity × what a unit was worth\nwhen written off; dishes: portions × the dish's cost by the recipe and prices in force when the qozon was\nstarted; null where unknown), `ingredients_amount`, `dishes_amount` (the losses, without `unsold`) and\n`unsold_amount` (the leftovers, on their own). An ingredient row also has `amount_partial`: true when some of\nwhat the row adds up was written off while the ingredient had no price, so `amount` is the priced part only;\n`ingredients_amount_partial` is true when `ingredients_amount` lacks any such quantity (show the figure as\napproximate: \"≈ qisman\").",
                 "summary": "Chiqit hisoboti: the waste of a branch in a period",
                 "tags": [
                     "Owner: stock"
@@ -110213,6 +110235,9 @@
                                                                     "string",
                                                                     "null"
                                                                 ]
+                                                            },
+                                                            "amount_partial": {
+                                                                "type": "boolean"
                                                             }
                                                         },
                                                         "required": [
@@ -110284,6 +110309,9 @@
                                                 },
                                                 "ingredients_amount": {
                                                     "type": "string"
+                                                },
+                                                "ingredients_amount_partial": {
+                                                    "type": "boolean"
                                                 },
                                                 "dishes_amount": {
                                                     "type": "string"
