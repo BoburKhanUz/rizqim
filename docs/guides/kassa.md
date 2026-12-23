@@ -399,6 +399,10 @@ yuborish, "berildi" va mehmonlar soni o'zi takrorlanadi; qolganlarini qaytadan b
 4. **O'chirish** → menejer PIN'i.
 5. Sexga **O'CHIRILDI** markasi chiqadi, oshxona ekranida qizil **O'CHIRILDI** belgisi paydo bo'ladi. Oshpaz taomni pishirmasin.
 
+**Tez kassada raqami "Tayyor" bo'lgan buyurtma.** Hali to'lanmagan, lekin oshxona hamma taomini tayyor qilgan (raqami
+**Tayyor** ga o'tgan) buyurtmadan bitta taomni o'chirib bo'lmaydi: kassa "Buyurtma yopilgan yoki bekor qilingan: uni
+o'zgartirib bo'lmaydi." deydi. Bunday buyurtmani butunlay bekor qiling (quyida) va to'g'risini qaytadan uring.
+
 **Butun buyurtmani bekor qilish:** hamma taom o'chadi, yuborilganlari uchun **O'CHIRILDI** markasi chiqadi, joy bo'shaydi. Sabab:
 "Mehmonlar ketdi", "Xato ochildi", "Takroriy buyurtma". Agar buyurtmada **to'lov bo'lsa**, avval pulni qaytaring
 ([14-bo'lim](#14-pulni-qaytarish)), keyin bekor qiling.

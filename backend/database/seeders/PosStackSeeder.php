@@ -124,6 +124,13 @@ use RuntimeException;
  * the ingredients "Tovuq" and "Pishloq" linked across brands, the aggregator commission, a Telegram customer, two
  * aggregator orders of today, its staff, the till and the kitchen display; under `darkkitchen`.
  *
+ * Wave R (pilot readiness): eight more stores, one per format profile no scenario covered and one for the "full day
+ * with stock" drill, all made by pilotStore() from a short description (PILOT_STORES): a kafe, a qahvaxona, a
+ * lagmonxona, a tamaddixona, a somsaxona, a kabobxona, a baliqxona, and a restaurant whose day is followed through
+ * the recipes, the stock ledger, a count and the nightly owner report. Their branches carry NO format: each test
+ * starts with the owner choosing it over the owner API, as a pilot owner does on the first day. In the seed file
+ * under `kafe`, `qahvaxona`, `lagmonxona`, `tamaddixona`, `somsaxona`, `kabobxona`, `baliqxona` and `stockday`.
+ *
  * Test-only: it refuses to run in any environment but local, testing and e2e, so it can never put known PINs and
  * tokens into a staging or production database. Everything the test needs (ids, PINs, the terminals as
  * `POST /devices/pair` answers them, the customer's and the owner's tokens) is written as JSON to E2E_POS_SEED_FILE (default
@@ -216,6 +223,226 @@ class PosStackSeeder extends Seeder
         'manager' => '2738',
         'cashier' => '3849',
         'cook' => '4951',
+    ];
+
+    /**
+     * Wave R: the pilot-day stores (e2e/pos/test/*_day_test.dart, full_day_stock_test.dart), each its own store. Per
+     * key: name, slug, tin, branch, phone block (+9989011NNN0x), staff [key => [role, name, pin, extra]], stations
+     * [key => [name, kind, on the kitchen display]], categories [name => station key|null], menu [dish => [category,
+     * variant, price, variant attributes, product attributes]], modifiers, sets, tables, devices [key => [type, name]], service
+     * [percent, rules|null].
+     */
+    private const PILOT_STORES = [
+        'kafe' => [
+            'name' => 'Rizqim Kafe', 'slug' => 'rizqim-kafe', 'tin' => '301234575', 'branch' => 'Mirobod kafesi', 'phones' => 110,
+            'staff' => [
+                'owner' => ['owner', 'Kamol Kafeyev', null],
+                'manager' => ['manager', 'Zarina Menejer', '3162'],
+                'cashier' => ['cashier', 'Nilufar Kassir', '4273'],
+                'waiter1' => ['waiter', 'Farrux Ofitsiant', '5384'],
+                'waiter2' => ['waiter', 'Sanobar Ofitsiant', '6495'],
+                'cook' => ['cook', 'Ilhom Oshpaz', '7516'],
+            ],
+            'stations' => ['hot' => ['Oshxona', 'kitchen', true], 'bar' => ['Bar', 'other', true]],
+            'categories' => ['Taomlar' => 'hot', 'Desertlar' => 'hot', 'Ichimliklar' => 'bar'],
+            'menu' => [
+                'Sendvich' => ['Taomlar', 'Dona', '32000'],
+                'Pasta' => ['Taomlar', 'Porsiya', '46000'],
+                'Sezar salati' => ['Taomlar', 'Porsiya', '38000'],
+                'Chizkeyk' => ['Desertlar', "Bo'lak", '28000'],
+                'Kapuchino' => ['Ichimliklar', 'Stakan', '22000'],
+                'Limonad' => ['Ichimliklar', 'Stakan', '18000'],
+                'Choy' => ['Ichimliklar', 'Choynak', '8000', [], ['quick_add' => true]],
+            ],
+            'tables' => 6,
+            'devices' => ['till' => ['pos', 'Kassa'], 'waiter1' => ['pos', 'Ofitsiant 1 telefoni'], 'waiter2' => ['pos', 'Ofitsiant 2 telefoni'], 'kds' => ['kds', 'Oshxona ekrani'], 'display' => ['display', 'Raqamlar ekrani']],
+            // 10 % for a table a waiter serves, 5 % when the guest pays at the till and the dish is carried to the table
+            'service' => ['10', ['by_order_type' => ['hall' => '10.00', 'table_service' => '5.00', 'takeaway' => '0.00'], 'large_group_min_guests' => null, 'large_group_percent' => null, 'cover_amount' => null]],
+        ],
+        'qahvaxona' => [
+            'name' => 'Rizqim Qahvaxona', 'slug' => 'rizqim-qahvaxona', 'tin' => '301234576', 'branch' => 'Amir Temur qahvaxonasi', 'phones' => 120,
+            'staff' => [
+                'owner' => ['owner', 'Diyor Qahvachiyev', null],
+                'manager' => ['manager', 'Sevara Menejer', '4172'],
+                'cashier' => ['cashier', 'Aziza Kassir', '5283'],
+                'cook' => ['cook', 'Timur Barista', '6394'],
+            ],
+            'stations' => ['bar' => ['Barista', 'other', true], 'vitrina' => ['Vitrina', 'other', false]],
+            'categories' => ['Kofe' => 'bar', 'Shirinliklar' => 'vitrina'],
+            'menu' => [
+                'Espresso' => ['Kofe', 'Stakan', '15000'],
+                'Amerikano' => ['Kofe', 'Stakan', '18000'],
+                'Kapuchino' => ['Kofe', 'Stakan', '24000'],
+                'Latte' => ['Kofe', 'Stakan', '26000'],
+                'Kruassan' => ['Shirinliklar', 'Dona', '16000'],
+                'Chizkeyk' => ['Shirinliklar', "Bo'lak", '30000'],
+            ],
+            // The cup size (a one-tap size selector) and an optional syrup on the milk coffees
+            'modifiers' => [
+                'Hajm' => ['size', true, ['0,25 l' => ['0', true], '0,35 l' => ['4000', false], '0,45 l' => ['7000', false]], ['Kapuchino', 'Latte']],
+                'Sirop' => ['inline', false, ['Karamel' => ['5000', false], 'Vanil' => ['5000', false]], ['Kapuchino', 'Latte']],
+            ],
+            'tables' => 0,
+            'devices' => ['till' => ['pos', 'Kassa'], 'kds' => ['kds', 'Barista ekrani'], 'display' => ['display', 'Raqamlar ekrani']],
+            'service' => null,
+        ],
+        'lagmonxona' => [
+            'name' => "Rizqim Lag'monxona", 'slug' => 'rizqim-lagmonxona', 'tin' => '301234577', 'branch' => "Chorsu lag'monxonasi", 'phones' => 130,
+            'staff' => [
+                'owner' => ['owner', "Anvar Lag'monov", null],
+                'manager' => ['manager', 'Mohira Menejer', '5173'],
+                'cashier' => ['cashier', 'Shahnoza Kassir', '6284'],
+                'waiter1' => ['waiter', 'Javlon Ofitsiant', '7395'],
+                'cook' => ['cook', 'Abdulla Oshpaz', '8416'],
+            ],
+            'stations' => ['hot' => ['Oshxona', 'kitchen', true], 'choy' => ['Choyxona', 'tea', false]],
+            'categories' => ['Suyuq taomlar' => 'hot', 'Xamir taomlar' => 'hot', 'Salatlar' => 'hot', 'Non va choy' => 'choy'],
+            'menu' => [
+                "Lag'mon" => ['Suyuq taomlar', 'Kosa', '38000'],
+                "Qovurma lag'mon" => ['Suyuq taomlar', 'Porsiya', '42000'],
+                'Manti' => ['Xamir taomlar', '5 dona', '36000'],
+                'Chuchvara' => ['Xamir taomlar', 'Kosa', '30000'],
+                'Achichuk' => ['Salatlar', 'Porsiya', '10000'],
+                'Non' => ['Non va choy', 'Dona', '5000', [], ['quick_add' => true]],
+                'Choy' => ['Non va choy', 'Choynak', '6000', [], ['quick_add' => true]],
+            ],
+            'modifiers' => [
+                "Qo'shimcha" => ['inline', false, ["Qo'shimcha go'sht" => ['12000', false], 'Achchiq' => ['0', false]], ["Lag'mon"]],
+            ],
+            'tables' => 6,
+            'devices' => ['till' => ['pos', 'Kassa'], 'waiter1' => ['pos', 'Ofitsiant telefoni'], 'kds' => ['kds', 'Oshxona ekrani']],
+            'service' => ['10', ['by_order_type' => ['hall' => '10.00', 'takeaway' => '0.00'], 'large_group_min_guests' => null, 'large_group_percent' => null, 'cover_amount' => null]],
+        ],
+        'tamaddixona' => [
+            'name' => 'Rizqim Tamaddixona', 'slug' => 'rizqim-tamaddixona', 'tin' => '301234578', 'branch' => 'Bozor tamaddixonasi', 'phones' => 140,
+            'staff' => [
+                // The owner sells from a phone ("ega o'zi kassir"): an owner with a PIN
+                'owner' => ['owner', 'Hamid Tamaddiyev', '6174'],
+                'manager' => ['manager', 'Oysha Menejer', '7285'],
+                'cashier' => ['cashier', 'Bobur Kassir', '8396'],
+            ],
+            'stations' => ['hot' => ['Oshxona', 'kitchen', false]],
+            'categories' => ['Taomlar' => 'hot', 'Non va choy' => 'hot'],
+            'menu' => [
+                // By the bowl from the kazan the owner fills in the morning
+                "Sho'rva" => ['Taomlar', 'Kosa', '28000', [], ['batch_tracked' => true]],
+                'Norin' => ['Taomlar', 'Porsiya', '30000'],
+                'Manti' => ['Taomlar', '4 dona', '28000'],
+                'Non' => ['Non va choy', 'Dona', '5000', [], ['quick_add' => true]],
+                'Choy' => ['Non va choy', 'Choynak', '5000', [], ['quick_add' => true]],
+            ],
+            'tables' => 0,
+            'devices' => ['phone' => ['pos', 'Ega telefoni'], 'till' => ['pos', 'Kassa']],
+            'service' => null,
+        ],
+        'somsaxona' => [
+            'name' => 'Rizqim Somsaxona', 'slug' => 'rizqim-somsaxona', 'tin' => '301234579', 'branch' => 'Tandir somsaxonasi', 'phones' => 150,
+            'staff' => [
+                'owner' => ['owner', 'Tohir Somsachiyev', '7184'],
+                'manager' => ['manager', 'Lobar Menejer', '8295'],
+                'cashier' => ['cashier', 'Islom Kassir', '9316'],
+                'cook' => ['cook', 'Murod Tandirchi', '1427'],
+            ],
+            'stations' => ['tandir' => ['Tandir', 'other', false]],
+            'categories' => ['Somsa' => 'tandir', 'Ichimliklar' => 'tandir'],
+            'menu' => [
+                // By the piece from the tandir (a batch of each bake), with the ×2…×10 buttons
+                "Go'shtli somsa" => ['Somsa', 'Dona', '9000', [], ['batch_tracked' => true, 'quick_multipliers' => [2, 3, 5, 10]]],
+                'Qovoqli somsa' => ['Somsa', 'Dona', '6000', [], ['batch_tracked' => true, 'quick_multipliers' => [2, 3, 5, 10]]],
+                'Tovuqli somsa' => ['Somsa', 'Dona', '8000', [], ['quick_multipliers' => [2, 3, 5, 10]]],
+                'Ayron' => ['Ichimliklar', 'Stakan', '7000'],
+                'Choy' => ['Ichimliklar', 'Choynak', '5000', [], ['quick_add' => true]],
+            ],
+            'tables' => 0,
+            'devices' => ['till' => ['pos', 'Kassa'], 'phone' => ['pos', 'Ega telefoni']],
+            'service' => null,
+        ],
+        'kabobxona' => [
+            'name' => 'Rizqim Kabobxona', 'slug' => 'rizqim-kabobxona', 'tin' => '301234580', 'branch' => 'Qoratosh kabobxonasi', 'phones' => 160,
+            'staff' => [
+                'owner' => ['owner', 'Sobir Kabobchiyev', null],
+                'manager' => ['manager', 'Dilfuza Menejer', '8194'],
+                'cashier' => ['cashier', 'Umida Kassir', '9215'],
+                'waiter1' => ['waiter', 'Elyor Ofitsiant', '1326'],
+                'waiter2' => ['waiter', 'Sarvar Ofitsiant', '2437'],
+                'cook' => ['cook', "Yo'ldosh Mangalchi", '3548'],
+            ],
+            'stations' => ['grill' => ['Mangal', 'mangal', true], 'cold' => ['Sovuq sex', 'salad_bar', true], 'bar' => ['Bar', 'other', false]],
+            'categories' => ['Kabob' => 'grill', 'Salatlar' => 'cold', 'Non va ichimlik' => 'bar', 'Assorti' => null],
+            'menu' => [
+                // By the skewer with the ×2…×10 buttons and the grill's waiting time; and by the kg
+                "Qo'y kabob" => ['Kabob', 'Six', '24000', [], ['quick_multipliers' => [2, 3, 5, 10], 'wait_minutes' => 15]],
+                'Jaz' => ['Kabob', 'Six', '28000', [], ['quick_multipliers' => [2, 3, 5, 10], 'wait_minutes' => 15]],
+                'Qiyma kabob' => ['Kabob', 'Six', '20000', [], ['quick_multipliers' => [2, 3, 5, 10], 'wait_minutes' => 12]],
+                'Tandir kabob' => ['Kabob', 'kg', '260000', ['unit' => 'kg', 'unit_label' => 'kg', 'quantity_step' => '0.1', 'min_quantity' => '0.3'], ['wait_minutes' => 20]],
+                'Achichuk' => ['Salatlar', 'Porsiya', '12000'],
+                'Non' => ['Non va ichimlik', 'Dona', '5000', [], ['quick_add' => true]],
+                'Choy' => ['Non va ichimlik', 'Choynak', '8000', [], ['quick_add' => true]],
+                'Kabob assorti' => ['Assorti', 'Lagan', '130000'],
+            ],
+            // The assorti: a platter sold as one line at a fixed price (a kompleks, the `combo_meal` module), its
+            // skewers for the grill
+            'sets' => [
+                'Kabob assorti' => [["Qo'y kabob", '2'], ['Jaz', '2'], ['Qiyma kabob', '2']],
+            ],
+            'tables' => 8,
+            'devices' => ['till' => ['pos', 'Kassa'], 'waiter1' => ['pos', 'Ofitsiant 1 telefoni'], 'waiter2' => ['pos', 'Ofitsiant 2 telefoni'], 'kds' => ['kds', 'Mangal ekrani']],
+            'service' => ['10', null],
+        ],
+        'baliqxona' => [
+            'name' => 'Rizqim Baliqxona', 'slug' => 'rizqim-baliqxona', 'tin' => '301234581', 'branch' => 'Chirchiq baliqxonasi', 'phones' => 170,
+            'staff' => [
+                'owner' => ['owner', 'Ravshan Baliqchiyev', null],
+                'manager' => ['manager', 'Nargiza Menejer', '9184'],
+                'cashier' => ['cashier', 'Komila Kassir', '1295'],
+                'waiter1' => ['waiter', 'Azamat Ofitsiant', '2316'],
+                'waiter2' => ['waiter', 'Jahongir Ofitsiant', '3427'],
+                'cook' => ['cook', 'Erkin Oshpaz', '4538'],
+            ],
+            'stations' => ['fry' => ['Qovurish', 'kitchen', true], 'cold' => ['Sovuq sex', 'salad_bar', true], 'bar' => ['Bar', 'other', false]],
+            'categories' => ['Baliq' => 'fry', 'Suyuq taomlar' => 'fry', 'Salatlar' => 'cold', 'Non va ichimlik' => 'bar'],
+            'menu' => [
+                // The guest chooses a fish, the kitchen weighs it raw on the scale, the waiter types the kg
+                'Sazan' => ['Baliq', 'Qovurilgan', '180000', ['unit' => 'kg', 'unit_label' => 'kg', 'quantity_step' => '0.05', 'min_quantity' => '0.5'], ['weight_mode' => 'raw', 'wait_minutes' => 25]],
+                'Sudak' => ['Baliq', 'Qovurilgan', '220000', ['unit' => 'kg', 'unit_label' => 'kg', 'quantity_step' => '0.05', 'min_quantity' => '0.5'], ['weight_mode' => 'raw', 'wait_minutes' => 25]],
+                "Baliq sho'rva" => ['Suyuq taomlar', 'Kosa', '35000'],
+                'Achichuk' => ['Salatlar', 'Porsiya', '15000'],
+                'Non' => ['Non va ichimlik', 'Dona', '5000', [], ['quick_add' => true]],
+                'Limonad' => ['Non va ichimlik', 'Grafin', '25000'],
+            ],
+            'tables' => 6,
+            'devices' => ['till' => ['pos', 'Kassa'], 'waiter1' => ['pos', 'Ofitsiant 1 telefoni'], 'waiter2' => ['pos', 'Ofitsiant 2 telefoni'], 'kds' => ['kds', 'Oshxona ekrani']],
+            'service' => ['12', null],
+        ],
+        // The "full day with stock" drill: a restaurant whose recipes, prices, stock-in, count and write-off the test
+        // enters over the owner API (nothing of them is seeded)
+        'stockday' => [
+            'name' => 'Rizqim Ombor Restoran', 'slug' => 'rizqim-ombor-restoran', 'tin' => '301234582', 'branch' => 'Sergeli restorani', 'phones' => 180,
+            'staff' => [
+                // The owner's private Telegram chat gets the nightly report, the profit and the stock message
+                'owner' => ['owner', 'Bahrom Omborov', null, ['telegram_id' => '920000181']],
+                'manager' => ['manager', 'Munira Menejer', '1385', ['telegram_id' => '920000182']],
+                'cashier' => ['cashier', 'Gulbahor Kassir', '2496'],
+                'waiter1' => ['waiter', 'Doston Ofitsiant', '3517'],
+                'cook' => ['cook', 'Qodir Oshpaz', '4628'],
+            ],
+            // The partner web sign-ins of the people who count and approve (a count is typed in the panel, not at a till)
+            'web' => ['manager', 'cook'],
+            'stations' => ['hot' => ['Issiq sex', 'kitchen', true], 'grill' => ['Mangal', 'mangal', true], 'bar' => ['Bar', 'other', false]],
+            'categories' => ['Issiq taomlar' => 'hot', 'Mangal' => 'grill', 'Salatlar' => 'hot', 'Non va ichimlik' => 'bar'],
+            'menu' => [
+                'Osh' => ['Issiq taomlar', 'Porsiya', '40000'],
+                "Lag'mon" => ['Issiq taomlar', 'Porsiya', '45000'],
+                "Qo'y kabob" => ['Mangal', 'Six', '25000', [], ['quick_multipliers' => [2, 3, 5, 10]]],
+                'Achichuk' => ['Salatlar', 'Porsiya', '12000'],
+                'Non' => ['Non va ichimlik', 'Dona', '5000', [], ['quick_add' => true]],
+                // Sold all day and never given a recipe: the "retsepti yo'q" list
+                'Limonad' => ['Non va ichimlik', 'Grafin', '25000'],
+            ],
+            'tables' => 6,
+            'devices' => ['till' => ['pos', 'Kassa'], 'waiter1' => ['pos', 'Ofitsiant telefoni'], 'kds' => ['kds', 'Oshxona ekrani']],
+            'service' => ['10', null],
+        ],
     ];
 
     private Store $store;
@@ -348,7 +575,174 @@ class PosStackSeeder extends Seeder
             'stolovaya' => $this->stolovaya(),
             'toyxona' => $this->toyxona(),
             'darkkitchen' => $this->darkKitchen(),
+        ] + array_map(fn (array $spec) => $this->pilotStore($spec), self::PILOT_STORES));
+    }
+
+    /**
+     * Wave R: one pilot-day store from its description (PILOT_STORES): fiscal on the sandbox driver, a branch WITHOUT a
+     * format (the test's owner chooses it over the owner API), the staff with PINs, the stations and their routes, the
+     * menu (modifier groups and a kompleks where described), a hall of tables, the service charge and the paired
+     * devices.
+     *
+     * @param  array<string, mixed>  $spec
+     * @return array<string, mixed> the store's section of the seed file (the same shape as the top level)
+     */
+    private function pilotStore(array $spec): array
+    {
+        $slug = (string) $spec['slug'];
+        $store = Store::forceCreate([
+            'name' => $spec['name'],
+            'slug' => $slug,
+            'status' => 'active',
+            'is_open' => true,
+            'open_time' => '00:00:00',
+            'close_time' => '00:00:00',
+            'commission_rate' => 10,
+            'tin' => $spec['tin'],
+            'tax_regime' => 'vat',
+            'payment_settings' => ['cash' => ['enabled' => true], 'delivery_enabled' => false, 'pickup_enabled' => true, 'delivery_fee' => 0],
+            'fiscal_settings' => ['enabled' => true, 'driver' => 'sandbox', 'charges' => ['service_charge' => ['mxik' => '10202002005000009']]],
         ]);
+        $branch = Branch::create([
+            'store_id' => $store->id,
+            'name' => $spec['branch'],
+            'latitude' => 41.3,
+            'longitude' => 69.25,
+            'radius_km' => 6,
+            'status' => BranchStatus::ACTIVE->value,
+            'business_day_starts_at' => '05:00:00',
+        ]);
+
+        $staff = [];
+        $seedStaff = [];
+        $number = 0;
+        foreach ($spec['staff'] as $key => $row) {
+            $role = UserRole::from($row[0]);
+            $user = User::create(($row[3] ?? []) + [
+                'name' => $row[1],
+                'phone' => sprintf('+9989011%03d%02d', $spec['phones'], ++$number),
+                'password' => bcrypt('pos-e2e-staff-not-used'),
+                'store_id' => $store->id,
+                'branch_id' => $role === UserRole::OWNER ? null : $branch->id,
+                'role' => $role->value,
+            ]);
+            if ($row[2] !== null) {
+                app(StaffPinService::class)->setPin($user, $row[2], null);
+            }
+            $staff[$key] = $user->refresh();
+            $seedStaff[$key] = ['id' => $user->id, 'name' => $user->name, 'pin' => $row[2]];
+        }
+        foreach (array_merge(['owner'], $spec['web'] ?? []) as $key) {
+            $seedStaff[$key]['token'] = $staff[$key]->createToken("pos-e2e-{$slug}-{$key}")->plainTextToken;
+        }
+
+        $stations = [];
+        foreach ($spec['stations'] as $key => [$name, $kind, $kds]) {
+            $stations[$key] = KitchenStation::create([
+                'store_id' => $store->id,
+                'branch_id' => $branch->id,
+                'name' => $name,
+                'kind' => $kind,
+                'sort_order' => count($stations) + 1,
+                'show_on_kds' => $kds,
+            ]);
+        }
+        $categories = [];
+        foreach ($spec['categories'] as $name => $station) {
+            $categories[$name] = Category::create(['name' => $name, 'slug' => "pos-e2e-{$slug}-" . mb_strtolower(preg_replace('/\W+/u', '-', $name)), 'is_active' => true]);
+            if ($station !== null) {
+                KitchenStationRoute::create(['store_id' => $store->id, 'branch_id' => $branch->id, 'station_id' => $stations[$station]->id, 'category_id' => $categories[$name]->id, 'product_id' => null]);
+            }
+        }
+
+        $menu = [];
+        $products = [];
+        foreach ($spec['menu'] as $name => $row) {
+            $products[$name] = Product::create(($row[4] ?? []) + [
+                'store_id' => $store->id,
+                'category_id' => $categories[$row[0]]->id,
+                'name' => $name,
+                'slug' => "pos-e2e-{$slug}-" . mb_strtolower(preg_replace('/\W+/u', '-', $name)),
+                'status' => 'active',
+                'mxik_code' => sprintf('102020010%02d0%05d', intdiv((int) $spec['phones'], 10), count($menu) + 1),
+            ]);
+            $menu[$name] = ProductVariant::create(($row[3] ?? []) + ['product_id' => $products[$name]->id, 'name' => $row[1], 'price' => $row[2], 'stock' => 100000, 'is_active' => true]);
+        }
+        foreach ($spec['modifiers'] ?? [] as $name => [$display, $required, $options, $dishes]) {
+            $group = ModifierGroup::create(['store_id' => $store->id, 'name' => $name, 'min_select' => $required ? 1 : 0, 'max_select' => $required ? 1 : count($options), 'is_required' => $required, 'display_mode' => $display]);
+            foreach ($options as $option => [$delta, $default]) {
+                $group->modifiers()->create(['name' => $option, 'price_delta' => $delta, 'sort_order' => $group->modifiers()->count() + 1, 'is_default' => $default]);
+            }
+            foreach ($dishes as $dish) {
+                $products[$dish]->modifierGroups()->attach($group->id, ['sort_order' => 1]);
+            }
+        }
+        foreach ($spec['sets'] ?? [] as $name => $parts) {
+            app(MealSets::class)->save((int) $store->id, $products[$name], array_map(fn (array $part) => ['variant_id' => $menu[$part[0]]->id, 'quantity' => $part[1]], $parts), true, $staff['owner']);
+        }
+
+        if ($spec['tables'] > 0) {
+            $hall = Hall::create(['store_id' => $store->id, 'branch_id' => $branch->id, 'name' => 'Asosiy zal', 'sort_order' => 1]);
+            foreach (range(1, $spec['tables']) as $table) {
+                DiningTable::create([
+                    'store_id' => $store->id,
+                    'branch_id' => $branch->id,
+                    'hall_id' => $hall->id,
+                    'name' => "Stol {$table}",
+                    'kind' => 'table',
+                    'seats' => 4,
+                    'sort_order' => $table,
+                    'layout_x' => (($table - 1) % 4) * 5,
+                    'layout_y' => intdiv($table - 1, 4) * 4,
+                    'layout_w' => 4,
+                    'layout_h' => 3,
+                ]);
+            }
+        }
+        if ($spec['service'] !== null) {
+            ServiceFeeSetting::create([
+                'store_id' => $store->id,
+                'branch_id' => $branch->id,
+                'service_charge_percent' => $spec['service'][0],
+                'place_fee_amount' => '0',
+                'place_fee_mode' => 'per_person',
+                'service_charge_rules' => $spec['service'][1],
+            ]);
+        }
+
+        $pairing = app(DevicePairingService::class);
+        $terminals = [];
+        $devices = [];
+        foreach ($spec['devices'] as $key => [$type, $name]) {
+            $type = DeviceType::from($type);
+            // A customer display follows the first till
+            $code = $pairing->createCode($store, $branch, $type, $name, $staff['owner'], $type === DeviceType::DISPLAY ? reset($devices) : null)['code'];
+            $paired = $pairing->pair($code, ['platform' => 'linux']);
+            $devices[$key] = $paired['device'];
+            $terminals[$key] = [
+                'token' => $paired['token'],
+                'device' => [
+                    'uuid' => $paired['device']->uuid,
+                    'type' => $type->value,
+                    'name' => $name,
+                    'platform' => 'linux',
+                    'app_version' => null,
+                    'store_id' => $store->id,
+                    'branch_id' => $branch->id,
+                ],
+                'store' => ['id' => $store->id, 'name' => $store->name],
+                'branch' => ['id' => $branch->id, 'name' => $branch->name],
+            ];
+        }
+
+        return [
+            'store' => ['id' => $store->id, 'name' => $store->name, 'tin' => $spec['tin']],
+            'branch' => ['id' => $branch->id, 'name' => $branch->name],
+            'staff' => $seedStaff,
+            'terminals' => $terminals,
+            'products' => array_map(fn (ProductVariant $variant) => ['product_id' => (int) $variant->product_id, 'variant_id' => (int) $variant->id], $menu),
+            'stations' => array_map(fn (KitchenStation $station) => (int) $station->id, $stations),
+        ];
     }
 
     /**
