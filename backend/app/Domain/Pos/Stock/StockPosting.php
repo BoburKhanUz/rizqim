@@ -27,6 +27,9 @@ final class StockPosting
      *                                 price to adopt as the average when the branch has none yet
      * @param  string|null  $amount  signed money, `in` rows only
      * @param  string|null  $sourceQuantity  menu_batches.quantity_produced this posting brings the ledger up to
+     * @param  string|null  $fallbackAverage  for the reversal of a priced stock-in line: the journal price the
+     *                                        average goes back to when the formula cannot apply and no earlier
+     *                                        average exists (AverageCost::voidIn). Not stored as such
      */
     public function __construct(
         public readonly int $branchId,
@@ -42,6 +45,7 @@ final class StockPosting
         public readonly ?string $sourceQuantity = null,
         public readonly ?int $createdBy = null,
         public readonly ?string $note = null,
+        public readonly ?string $fallbackAverage = null,
     ) {
         $moved = BigDecimal::of($quantity);
         if ($moved->isZero() || $moved->getScale() > AverageCost::QUANTITY_SCALE || $moved->abs()->isGreaterThan(self::MAX_QUANTITY)) {
@@ -77,9 +81,10 @@ final class StockPosting
     /**
      * The reversal of a posted stock-in row (its receipt is voided): -quantity, -amount, the same unit cost.
      * `$seq` must differ from every row the receipt already has for that ingredient (the unique key): number the
-     * reversal rows after the receipt's highest seq.
+     * reversal rows after the receipt's highest seq. `$fallbackAverage`: see the constructor (the ingredient's
+     * journal price after the void put it back). `$at`: when it is voided (default: now).
      */
-    public static function voidIn(StockMovement $in, int $seq, ?int $createdBy = null, ?string $note = null): self
+    public static function voidIn(StockMovement $in, int $seq, ?int $createdBy = null, ?string $note = null, ?string $fallbackAverage = null, ?CarbonInterface $at = null): self
     {
         if ($in->kind !== StockMovementKind::IN || !BigDecimal::of($in->quantity)->isPositive()) {
             throw new InvalidArgumentException('Only a stock-in row can be voided.');
@@ -87,9 +92,9 @@ final class StockPosting
 
         return new self(
             $in->branch_id, $in->ingredient_id, StockMovementKind::IN, BigDecimal::of($in->quantity)->negated()->__toString(),
-            StockMovement::SOURCE_RECEIPT, $in->source_id, now(),
+            StockMovement::SOURCE_RECEIPT, $in->source_id, $at ?? now(),
             $in->amount === null ? null : $in->unit_cost, $in->amount === null ? null : BigDecimal::of($in->amount)->negated()->__toString(),
-            $seq, null, $createdBy, $note,
+            $seq, null, $createdBy, $note, $in->amount === null ? null : $fallbackAverage,
         );
     }
 

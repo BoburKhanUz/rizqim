@@ -13,7 +13,9 @@ use App\Models\Store;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\AsSchemaOwner;
 use Tests\TestCase;
 
@@ -34,14 +36,18 @@ class StockSweepSafetyTest extends TestCase
     }
 
     /** A trigger of this test alone: the ledger refuses every row of one ingredient (rolled back with the test). */
-    private function refuseLedgerRowsOf(int $ingredientId): void
+    private function refuseLedgerRowsOf(int $ingredientId, string $sqlState = '23514'): void
     {
-        DB::unprepared("CREATE FUNCTION a2_test_refuse_move() RETURNS trigger LANGUAGE plpgsql AS \$\$ BEGIN IF NEW.ingredient_id = {$ingredientId} THEN RAISE EXCEPTION 'refused by the test' USING ERRCODE = '23514'; END IF; RETURN NEW; END \$\$;"
+        DB::unprepared("CREATE FUNCTION a2_test_refuse_move() RETURNS trigger LANGUAGE plpgsql AS \$\$ BEGIN IF NEW.ingredient_id = {$ingredientId} THEN RAISE EXCEPTION 'refused by the test' USING ERRCODE = '{$sqlState}'; END IF; RETURN NEW; END \$\$;"
             . ' CREATE TRIGGER a2_test_refuse_move BEFORE INSERT ON stock_movements FOR EACH ROW EXECUTE FUNCTION a2_test_refuse_move()');
     }
 
-    #[AsSchemaOwner]
-    public function test_the_row_by_row_fallback_writes_a_lines_cost_row_and_movements_together_or_not_at_all(): void
+    /**
+     * Three lines in one bill; the middle one takes an ingredient whose ledger rows the database refuses.
+     *
+     * @return array{0: \App\Models\OrderItem, 1: \App\Models\OrderItem, 2: \App\Models\OrderItem, 3: \App\Models\Ingredient}
+     */
+    private function threeLinesOneRefused(string $sqlState): array
     {
         $this->at('2026-12-10 07:00:00');
         $poison = $this->ingredient('Ziravor', 'kg', '50000');
@@ -53,7 +59,18 @@ class StockSweepSafetyTest extends TestCase
             ['Achchiq kabob', '1', '60000', $spicy->id],
             ['Cheeseburger', '1', '50000', $this->variant->id],
         ], '2026-12-14 08:00:00');
-        $this->refuseLedgerRowsOf($poison->id);
+        $this->refuseLedgerRowsOf($poison->id, $sqlState);
+
+        return [$first, $refused, $last, $poison];
+    }
+
+    /** A passing failure (a deadlock, a timeout): the line gets NEITHER, and the next run writes both. */
+    #[AsSchemaOwner]
+    #[DataProvider('passingFailures')]
+    public function test_the_row_by_row_fallback_writes_a_lines_cost_row_and_movements_together_or_not_at_all(string $sqlState): void
+    {
+        [$first, $refused, $last, $poison] = $this->threeLinesOneRefused($sqlState);
+        Log::spy();
 
         // The batch is refused as a whole, then written line by line: the two burgers go through
         $sweeper = app(CostSweeper::class);
@@ -68,6 +85,7 @@ class StockSweepSafetyTest extends TestCase
         $this->assertNull($this->costOf($refused));
         $this->assertSame([], $this->moves($refused));
         $this->assertSame([4, '-0.300000', null], [$this->ledgerRows(), $this->onHand($this->meat), $this->onHand($poison)]);
+        Log::shouldNotHaveReceived('error');
 
         // The next run tries it again, writes nothing and ends
         $this->assertSame(0, $this->sweep()['lines']);
@@ -79,6 +97,56 @@ class StockSweepSafetyTest extends TestCase
         $this->assertSame(['costed', '10500.0000', '0.00', '10500.00'], $this->costOf($refused));
         $this->assertSame([$this->meat->id => ['-0.100000', '100000.0000'], $poison->id => ['-0.010000', '50000.0000']], $this->moves($refused));
         $this->assertSame([6, '-0.400000'], [$this->ledgerRows(), $this->onHand($this->meat)]);
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function passingFailures(): array
+    {
+        // 40001 (serialization failure) is not here: inside the test's outer transaction Laravel rethrows it as a
+        // DeadlockException that ends the whole run (nothing is written, the job runs again), which is stricter still
+        return ['deadlock' => ['40P01'], 'lock timeout' => ['55P03'], 'statement timeout' => ['57014'], 'connection' => ['08006']];
+    }
+
+    /**
+     * Money review S3: movements the database refuses for an integrity reason would be refused for ever, and the
+     * line would stay uncosted for ever: after the two whole attempts its cost row is written alone, with an error
+     * for a person. The ledger holds nothing of the line, and never will.
+     */
+    #[AsSchemaOwner]
+    #[DataProvider('integrityRefusals')]
+    public function test_a_line_whose_movements_are_refused_for_good_is_costed_alone_and_logged_as_an_error(string $sqlState): void
+    {
+        [$first, $refused, $last, $poison] = $this->threeLinesOneRefused($sqlState);
+        Log::spy();
+
+        $sweeper = app(CostSweeper::class);
+        $done = DB::transaction(fn () => $sweeper->sweep($this->store->id));
+        $this->assertSame([3, 3], [$done['lines'], $done['costed']]);
+        $this->assertSame(4, $sweeper->stock()['movements']);
+        $this->assertSame(['costed', '10500.0000', '0.00', '10500.00'], $this->costOf($refused));
+        // Not a row of it in the ledger: not even the meat the ledger would have taken
+        $this->assertSame([], $this->moves($refused));
+        $this->assertSame([4, '-0.300000', null], [$this->ledgerRows(), $this->onHand($this->meat), $this->onHand($poison)]);
+        foreach ([$first, $last] as $line) {
+            $this->assertSame([$this->meat->id => ['-0.150000', '100000.0000'], $this->bun->id => ['-1.000000', '2000.0000']], $this->moves($line));
+        }
+        Log::shouldHaveReceived('error')->once()->withArgs(fn (string $message, array $context) => str_contains($message, 'WITHOUT its stock movements')
+            && $context['store_id'] === $this->store->id && $context['order_item_id'] === $refused->id);
+
+        // The line is final: later runs neither cost nor deduct it, whatever the ledger would take by then
+        DB::unprepared('DROP TRIGGER a2_test_refuse_move ON stock_movements');
+        $this->assertSame(0, $this->sweep()['lines']);
+        $this->assertSame([4, 3], [$this->ledgerRows(), OrderItemCost::count()]);
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function integrityRefusals(): array
+    {
+        return ['check' => ['23514'], 'numeric overflow' => ['22003']];
     }
 
     #[AsSchemaOwner]

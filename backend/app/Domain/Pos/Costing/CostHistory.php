@@ -14,9 +14,13 @@ use Carbon\CarbonInterface;
  * instant outside the window it was loaded for is refused.
  *
  * A2 (ombor daftari): at($instant, $branchId) prices a raw ingredient at the later of (a) the branch's last moving
- * average posted up to the instant (stock_movements.avg_cost_after, posted_at <= t) and (b) the journal row in force
- * (effective_from <= t); when both are of the same second the average wins. Deterministic for the instant: a late
- * sweep reads the rows an on-time sweep read. Without a branch the book holds journal prices only, as in A1.
+ * average posted up to the instant (stock_movements.avg_cost_after, posted_at <= t) and (b) the last journal row
+ * TYPED BY HAND up to it (source manual, effective_from <= t); when both are of the same second the average wins.
+ * A journal row written by a receipt (source receipt: a stock-in of any branch, a void putting a price back) never
+ * competes with a branch's average (money review B2: branch A's purchase must not reprice branch B's shelf, and a
+ * receipt's own journal row must not outrun its own average). Where the branch has no average for the ingredient,
+ * the journal row in force prices it, whatever wrote it. Deterministic for the instant: a late sweep reads the rows
+ * an on-time sweep read. Without a branch the book holds journal prices only, as in A1.
  */
 final class CostHistory
 {
@@ -25,7 +29,7 @@ final class CostHistory
 
     /**
      * @param  array<int, array{kind: IngredientKind, base_unit: MenuUnit|null}>  $ingredients
-     * @param  array<int, list<array{at: int, price: BigDecimal}>>  $prices  by ingredient id, oldest first
+     * @param  array<int, list<array{at: int, price: BigDecimal, manual?: bool}>>  $prices  by ingredient id, oldest first; `manual`: typed by hand (default), false: written by a receipt
      * @param  list<array{from: int, to: int|null, recipe: RecipeData}>  $recipes
      * @param  array<int, array{product_id: int, batch_consumption: BigDecimal, unit: MenuUnit, batch_tracked?: bool}>  $variants
      * @param  array<int, array<int, list<array{at: int, price: BigDecimal}>>>  $averages  by branch id, then ingredient id, oldest first
@@ -53,6 +57,25 @@ final class CostHistory
     }
 
     /**
+     * The first moment after $instant (and inside the window) at which one of these recipe targets got a version;
+     * null: none did. For a qozon started before its dish had a recipe (StockSweep::batches, money review S4).
+     *
+     * @param  list<string>  $keys  RecipeData::key()
+     */
+    public function firstRecipeAfter(CarbonInterface $instant, array $keys): ?int
+    {
+        $first = null;
+        foreach ($this->recipes as $version) {
+            if ($version['from'] > $instant->getTimestamp() && $version['from'] <= $this->to
+                && in_array(RecipeData::key($version['recipe']->target, $version['recipe']->targetId), $keys, true)) {
+                $first = $first === null ? $version['from'] : min($first, $version['from']);
+            }
+        }
+
+        return $first;
+    }
+
+    /**
      * @param  int|null  $branchId  the branch whose moving averages price the book; null: journal prices only
      */
     public function at(CarbonInterface $instant, ?int $branchId = null): CostBook
@@ -71,7 +94,8 @@ final class CostHistory
         }
 
         $prices = [];
-        $since = [];
+        // The last hand-typed row of each ingredient up to $t: [at, price]
+        $typed = [];
         foreach ($this->prices as $ingredientId => $rows) {
             // Oldest first: the last row not later than $t wins (same second: the later id, which comes later)
             foreach ($rows as $row) {
@@ -79,7 +103,9 @@ final class CostHistory
                     break;
                 }
                 $prices[$ingredientId] = $row['price'];
-                $since[$ingredientId] = $row['at'];
+                if ($row['manual'] ?? true) {
+                    $typed[$ingredientId] = $row;
+                }
             }
         }
 
@@ -92,10 +118,16 @@ final class CostHistory
                 }
                 $last = $row;
             }
-            // The later of the two rows; a tie goes to the average (a receipt writes both in one second)
-            if ($last !== null && $last['at'] >= ($since[$ingredientId] ?? PHP_INT_MIN)) {
+            if ($last === null) {
+                continue;
+            }
+            // The later of the average and the last hand-typed price; a tie goes to the average. A receipt's journal
+            // row is not asked: the branch's own average already holds what this branch paid
+            if ($last['at'] >= ($typed[$ingredientId]['at'] ?? PHP_INT_MIN)) {
                 $prices[$ingredientId] = $last['price'];
                 $averaged[$ingredientId] = true;
+            } else {
+                $prices[$ingredientId] = $typed[$ingredientId]['price'];
             }
         }
 

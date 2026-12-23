@@ -77,7 +77,7 @@ final class StockBalances
         return $this->ledger->locked($storeId, function () use ($storeId, $write) {
             $replayed = [];
             $movements = DB::table('stock_movements')->where('store_id', $storeId)->orderBy('id')
-                ->select(['id', 'branch_id', 'ingredient_id', 'kind', 'quantity', 'unit_cost', 'amount', 'posted_at'])
+                ->select(['id', 'branch_id', 'ingredient_id', 'kind', 'quantity', 'unit_cost', 'amount', 'avg_cost_after', 'posted_at'])
                 ->cursor();
             foreach ($movements as $row) {
                 $key = $row->branch_id . ':' . $row->ingredient_id;
@@ -87,6 +87,8 @@ final class StockBalances
                     $kind, $before['quantity'], $before['avg_cost'], (string) $row->quantity,
                     $row->amount === null ? null : (string) $row->amount,
                     $row->unit_cost === null ? null : (string) $row->unit_cost,
+                    // What a void restored when its formula could not apply (B1): stored on the row, read back here
+                    $row->avg_cost_after === null ? null : (string) $row->avg_cost_after,
                 );
                 $replayed[$key] = [
                     'branch_id' => (int) $row->branch_id,

@@ -59,7 +59,16 @@ The average changes only on `in` rows.
 | stock-in without an amount (opening balance, a gift) | Q + q | A; if unknown, the journal price; if there is none, unknown |
 | sale or qozon of x | Q − x | A |
 | return of x | Q + x | A |
-| void of a receipt line (q, a) | Q − q | (Q·A − a) / (Q − q) when Q − q > 0 and the result > 0; otherwise A |
+| void of a receipt line (q, a) | Q − q | (Q·A − a) / (Q − q) when Q − q > 0 and the result > 0; otherwise the **restored** average (below) |
+
+- **Void with nothing left.** When the formula cannot apply (nothing is left, or what is left would be worth nothing),
+  the voided line's own price must not stay the average. The average goes back to the last `avg_cost_after` of that
+  branch and ingredient that this receipt did not set; without one, to the journal price (the void puts the earlier
+  journal price back first); without that, it stays. The figure is written as the reversal row's `avg_cost_after`,
+  and `stock:rebuild` reads it from there for exactly this case, so the replay stays exact.
+- **`avg_cost_after`** is written only on `in` rows that carry an amount. An unpriced stock-in that adopted the
+  journal price values the balance (`ingredient_stocks.avg_cost`, used for weighting the next receipt) but writes no
+  `avg_cost_after`: that figure is the journal's, not a purchase.
 
 - **Negative stock** is allowed everywhere. What was sold while Q ≤ 0 keeps the cost it was written with: nothing is
   costed backwards.
@@ -92,16 +101,34 @@ stops a deduction. A line of an order without a branch is costed and not deducte
 
 **Repair and failures.** A line whose cost row was removed for a repair but whose movements exist is costed again and
 **not deducted twice**. A refused batch is retried line by line, each line's row and movements together, then once more
-without cost figures; a line refused even then is logged and left.
+without cost figures. A line refused even then:
+
+- after an **integrity** refusal (SQLSTATE class 22 or 23: the same rows would be refused for ever) of a line that has
+  movements, its **cost row is written alone** and an error is logged with the store and order item ids. This is the
+  one case of a cost row without its deduction; the line is not deducted later.
+- after a passing failure (deadlock `40P01`, serialization `40001`, lock or statement timeout `55P03` / `57014`, a
+  lost connection) nothing is written and the next run takes the line whole.
 
 **Qozon (`batch_open`).** A qozon's ingredients leave when it is filled, not per portion. The sweep **reconciles to the
 batch's total**: for batches that are open, or started within the lookback, whose `menu_batches.quantity_produced` is
 above what the ledger already holds, it posts `(produced − posted) × unit recipe in force at started_at` (the
 variant's recipe, else dish recipe ÷ yield). So a top-up posts only the difference. Write-offs and closing move
-nothing. A batch with no recipe at its start posts nothing.
+nothing.
 
-**Returns.** A line that was deducted, then voided with `sent_at IS NULL` (it never reached the kitchen), and is on a
-paid bill of the swept shifts, gets the exact negation of its `sale` rows, once. A line that was sent stays deducted.
+- **Go-live floor.** A qozon started before the store's ledger went live is never posted, and neither are its
+  top-ups. "Live" is the earliest event of the store's first posting: the moment of the first stock-in, or the
+  earliest sale or qozon start the first sweep posted. So the nightly 35-day catch-up cannot take qozons cooked
+  before the opening count out of the opening balance. A store with no ledger row yet is reached only as far back as
+  the five-minute run reaches (72 h), whichever run it is.
+- **Qozon before its recipe.** A batch whose dish (and variant) had no recipe at `started_at` posts nothing until one
+  is written; from then on the batch, and every later top-up, follows the **first recipe version written after it
+  was started**, priced by the book of that version's first moment. `occurred_at` stays `started_at`.
+
+**Returns.** A line that was deducted, then voided with `fire_mode IS NOT NULL` and `sent_at IS NULL` (a till line
+that never reached the kitchen), and is on a paid bill of the swept shifts, gets the exact negation of its `sale`
+rows, once. A line that was sent stays deducted, and so does a line without a `fire_mode` (an online order's line is
+in the kitchen from the start). The candidate reads of the qozon and return passes run under the sweeper's
+`statement_timeout`, like the lines'.
 A line voided before payment was never deducted. Refunds move nothing: the food was served.
 
 **Offline and online.** Till and sync code are unchanged. Offline lines are posted by the next sweep after they arrive:
@@ -110,19 +137,26 @@ deducted by the same rules at its branch.
 
 ## 5. Where a line's cost comes from
 
-`CostHistory::at($instant, $branchId)` prices a raw ingredient at the **later** of
+`CostHistory::at($instant, $branchId)` prices a raw ingredient **the branch has an average for** at the **later** of
 
 1. the branch's last `avg_cost_after` with `posted_at <= instant`, and
-2. the price journal row with `effective_from <= instant`.
+2. the last journal row **typed by hand** (`ingredient_prices.source = manual`) with `effective_from <= instant`.
 
-A tie goes to the average (a receipt writes both in one second). Without an average the journal price is used, so a
-store that never enters stock-in keeps its A1 figures. A journal row newer than the average wins until the next
-receipt. That includes a price typed by hand, and the price a receipt of **another branch** wrote (the journal is per
-store).
+A tie goes to the average. A journal row with `source = receipt` (a stock-in of this or another branch, or the row a
+void puts back) **never competes with a branch's average**: the journal is per store, and one branch's purchase must
+not reprice another branch's shelf. Such a row prices only the branches that have no average for the ingredient, the
+menu table and what-if. A price typed by hand after a branch's last receipt prices that branch until its next
+receipt; a later receipt elsewhere does not undo it. A receipt's journal row and its ledger rows carry the same
+instant.
+
+Where the branch has no `avg_cost_after` for the ingredient, the journal row in force is used whatever wrote it, so a
+store that never enters stock-in keeps its A1 figures. An unpriced first receipt writes no `avg_cost_after` (§3), so
+its ingredients stay `recipe_price` until a priced receipt arrives.
 
 `order_item_costs.cost_source`: `ledger_average` (every priced ingredient came from an average), `recipe_price` (none
 did) or `mixed`. Rows written before A2 are `recipe_price` and are not recomputed. The profit report's
-`totals.cost_sources` gives the `cost` and `share` of each; no formula changed. With `basis=current` everything is
+`totals.cost_sources` gives the `cost` and `share` of each; no formula changed. The three parts are rounded alike and
+the largest takes the rounding remainder, so they add up to the cost and a report of one source shows 0.00 elsewhere. With `basis=current` everything is
 `recipe_price`; the menu table and what-if use the journal price. The panel shows the `ledger_average` share as
 "Haqiqiy xarid narxida".
 
@@ -133,7 +167,8 @@ piece, optional `amount`), optional `note`, `cash_movement_uuid`, `confirm`.
 
 - `amount` is what was **paid for the line**, not a unit price. Empty: an opening balance or a gift. A typed 0 is
   refused.
-- Only active raw ingredients with a base unit. At most 50 lines, 100 000 base units per line.
+- Only active raw ingredients with a base unit. At most 50 lines, 100 000 base units per line. A line's amount and
+  the receipt's total are at most 999 999 999 999.99 (422 on `lines.N.amount` / `lines`).
 - A priced line also writes `ingredient_prices` with `source = receipt` (an unchanged price writes nothing).
 - **Idempotency:** `Idempotency-Key` header or `idempotency_key` in the body; without one 428. The same key answers the
   first receipt (200, `replayed`) and writes nothing; a key of another branch's receipt: 409
@@ -147,8 +182,8 @@ piece, optional `amount`), optional `note`, `cash_movement_uuid`, `confirm`.
   received under such an expense.
 - **Void** (`POST /owner/stock/receipts/{uuid}/void` with a `reason`): posts the reversal of every line and marks the
   header; the balance may go below zero. Where an ingredient's current price is still the one this receipt wrote, the
-  price before it is put back (a new journal row); a price changed since, or an ingredient with no earlier price, is
-  left alone. Repeating a void writes nothing (`already`). Sales already costed are unchanged.
+  price before it is put back (a new journal row, `source = receipt`); a price changed since, or an ingredient with no
+  earlier price, is left alone. Where nothing is left on the shelf, the average is restored (§3). Repeating a void writes nothing (`already`). Sales already costed are unchanged.
 - Audit: `stock.received`, `stock.receipt_voided` (and `ingredient.price_changed`).
 
 ## 7. Permissions
@@ -183,11 +218,22 @@ ledger is never changed.
   other units than the batch counts deducts wrongly by that factor.
 - A wrong or missing recipe is not corrected backwards. Lines older than 35 days, and everything costed before A2,
   never reach the ledger.
-- A line whose movements the database always refuses stays without a cost row ("pending" in the report) until it
-  leaves the 35-day window.
+- A line whose movements the database refuses for an integrity reason is costed **without** being deducted (§4); the
+  error log names it. Nothing deducts it later.
+- A qozon started before the store's ledger went live is never deducted, even when it is topped up afterwards. The
+  floor is per store, not per branch: a branch that starts counting later than the store's first posting has no
+  floor of its own.
+- A qozon opened before its recipe is deducted in full once a recipe is written, by that first version, also for the
+  part cooked before the recipe existed. Its portions sold before the recipe stay `no_recipe`.
+- When a voided receipt leaves nothing on the shelf, the restored average is a past figure (or the journal price),
+  not a recomputation; sales costed while the wrong receipt stood keep its price.
+- A store with no recipe at all is not swept: nothing is deducted, only stock-in moves its balances.
 - The average is in posting order: a stock-in entered while sales are still unposted computes it on a quantity that
   lacks them.
-- An unpriced first receipt that adopts the journal price counts as `ledger_average` afterwards.
+- An unpriced first receipt values the balance at the journal price of that moment; sales stay `recipe_price` (the
+  journal as it changes) until a priced receipt. The balance's value and the sales' cost may therefore differ.
+- A price typed by hand does not change a branch's `ingredient_stocks.avg_cost`: it prices the sales until the next
+  receipt, which weighs with the stored average again.
 - A cook granted `stock.manage` knows what they typed, can void any receipt of their branch, and changes the store's
   price journal through a priced line. It is audited; the owner chooses who gets the grant.
 - The ledger is not partitioned. Its queries and the sweep have **not been measured** on the M4 large data set.

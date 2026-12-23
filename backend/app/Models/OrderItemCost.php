@@ -8,7 +8,9 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Wave A1 (tannarx kartasi, design 3.2): what one sold line cost (migration 2026_12_29_100300), written once by the
  * sweeper of the `reports` queue (App\Domain\Pos\Costing\Sweep\CostSweeper) and never recomputed. Read-only for
- * Eloquent: the sweeper writes with the query builder (INSERT ... ON CONFLICT DO NOTHING). Under row-level security
+ * Eloquent: the sweeper writes with the query builder, a plain INSERT of the lines that have no row yet, read under
+ * the store's stock-ledger lock (A2: a row that is there after all raises, and the line's stock movements roll back
+ * with it). Under row-level security
  * (TenantRls::TABLES); no foreign keys.
  *
  * @property int $order_item_id

@@ -190,7 +190,7 @@ final class ProfitReport
                     'price_missing' => $total['price_missing']->toString(),
                     'pending' => $total['pending']->toString(),
                 ],
-                'cost_sources' => self::costSources($total['cost'], $total['cost_ledger_average'], $total['cost_mixed']),
+                'cost_sources' => self::costSources($total['cost'], $total['cost_ledger_average'], $total['cost_mixed'], $total['cost_recipe_price']),
                 'discount' => $discount->toString(),
                 'costed_discount' => $total['costed_discount']->toString(),
                 'profit_after_discount' => Money::of($figures['profit'])->minus($total['costed_discount'])->toString(),
@@ -225,21 +225,36 @@ final class ProfitReport
     }
 
     /**
-     * The cost by where its prices came from. The average and the mixed part are summed exactly and rounded once;
-     * the journal part is the rest, so the three add up to the cost.
+     * The cost by where its prices came from. The three parts are summed exactly and rounded alike; the largest one
+     * takes what rounding left (the cost itself is a sum of rounded group sums), so the three add up to the cost and
+     * a report whose every line is of one source shows 0.00 in the other two.
      *
      * @return array{ledger_average: array{cost: string, share: string|null}, mixed: array{cost: string, share: string|null}, recipe_price: array{cost: string, share: string|null}}
      */
-    private static function costSources(Money $cost, BigDecimal $average, BigDecimal $mixed): array
+    private static function costSources(Money $cost, BigDecimal $average, BigDecimal $mixed, BigDecimal $journal): array
     {
-        $average = Money::min($cost, Money::of($average->toScale(2, RoundingMode::HalfUp)));
-        $mixed = Money::min($cost->minus($average), Money::of($mixed->toScale(2, RoundingMode::HalfUp)));
+        $exact = ['ledger_average' => $average, 'mixed' => $mixed, 'recipe_price' => $journal];
+        $largest = 'recipe_price';
+        foreach ($exact as $source => $amount) {
+            if ($amount->isGreaterThan($exact[$largest])) {
+                $largest = $source;
+            }
+        }
+        $rest = $cost;
+        $parts = [];
+        foreach ($exact as $source => $amount) {
+            if ($source !== $largest) {
+                $parts[$source] = Money::min($rest, Money::of($amount->isNegative() ? '0' : $amount->toScale(2, RoundingMode::HalfUp)->__toString()));
+                $rest = $rest->minus($parts[$source]);
+            }
+        }
+        $parts[$largest] = $rest;
         $part = fn (Money $amount) => ['cost' => $amount->toString(), 'share' => self::percent($amount, $cost)];
 
         return [
-            'ledger_average' => $part($average),
-            'mixed' => $part($mixed),
-            'recipe_price' => $part($cost->minus($average)->minus($mixed)),
+            'ledger_average' => $part($parts['ledger_average']),
+            'mixed' => $part($parts['mixed']),
+            'recipe_price' => $part($parts['recipe_price']),
         ];
     }
 
@@ -364,6 +379,7 @@ final class ProfitReport
             . sprintf(self::COST_SHARE, $quantity) . ' as cost, '
             . sprintf(self::COST_BY_SOURCE, CostBook::SOURCE_LEDGER_AVERAGE, $quantity) . ' as cost_ledger_average, '
             . sprintf(self::COST_BY_SOURCE, CostBook::SOURCE_MIXED, $quantity) . ' as cost_mixed, '
+            . sprintf(self::COST_BY_SOURCE, CostBook::SOURCE_RECIPE_PRICE, $quantity) . ' as cost_recipe_price, '
             . "round(coalesce(sum({$discount}), 0), 2) as discount, "
             . "round(coalesce(sum(case when c.status = 'costed' then {$discount} end), 0), 2) as costed_discount, "
             . "coalesce(sum(case when c.status = 'no_recipe' or (c.order_item_id is null and not ({$pending})) then {$amount} end), 0) as no_recipe, "
@@ -389,6 +405,7 @@ final class ProfitReport
             'cost' => Money::of($row->cost),
             'cost_ledger_average' => BigDecimal::of((string) $row->cost_ledger_average),
             'cost_mixed' => BigDecimal::of((string) $row->cost_mixed),
+            'cost_recipe_price' => BigDecimal::of((string) $row->cost_recipe_price),
             'discount' => Money::of($row->discount),
             'costed_discount' => Money::of($row->costed_discount),
             'no_recipe' => Money::of($row->no_recipe),
@@ -414,7 +431,7 @@ final class ProfitReport
                 $line[$key] = Money::zero();
             }
             // Today's journal price: nothing of this estimate is a ledger average
-            $line['cost_ledger_average'] = $line['cost_mixed'] = BigDecimal::zero();
+            $line['cost_ledger_average'] = $line['cost_mixed'] = $line['cost_recipe_price'] = BigDecimal::zero();
             $variantId = $line['product_variant_id'];
             $cost = $variantId === null || $line['composite'] ? null : ($costs[$variantId] ??= $calculator->variant($variantId));
             if ($cost === null || $cost->status === CostStatus::NO_RECIPE) {
@@ -426,6 +443,7 @@ final class ProfitReport
                 $line['costed_revenue'] = $line['revenue'];
                 $line['costed_discount'] = $line['discount'];
                 $line['cost'] = Money::of($amount->isNegative() ? '0' : $amount->__toString());
+                $line['cost_recipe_price'] = $amount->isNegative() ? BigDecimal::zero() : $amount;
             }
             $lines[$k] = $line;
         }
@@ -488,25 +506,26 @@ final class ProfitReport
     }
 
     /**
-     * @return array{quantity: BigDecimal, revenue: Money, costed_revenue: Money, cost: Money, cost_ledger_average: BigDecimal, cost_mixed: BigDecimal, costed_discount: Money, no_recipe: Money, price_missing: Money, pending: Money}
+     * @return array{quantity: BigDecimal, revenue: Money, costed_revenue: Money, cost: Money, cost_ledger_average: BigDecimal, cost_mixed: BigDecimal, cost_recipe_price: BigDecimal, costed_discount: Money, no_recipe: Money, price_missing: Money, pending: Money}
      */
     private static function blank(): array
     {
         $zero = Money::zero();
 
-        return ['quantity' => BigDecimal::zero(), 'revenue' => $zero, 'costed_revenue' => $zero, 'cost' => $zero, 'cost_ledger_average' => BigDecimal::zero(), 'cost_mixed' => BigDecimal::zero(), 'costed_discount' => $zero, 'no_recipe' => $zero, 'price_missing' => $zero, 'pending' => $zero];
+        return ['quantity' => BigDecimal::zero(), 'revenue' => $zero, 'costed_revenue' => $zero, 'cost' => $zero, 'cost_ledger_average' => BigDecimal::zero(), 'cost_mixed' => BigDecimal::zero(), 'cost_recipe_price' => BigDecimal::zero(), 'costed_discount' => $zero, 'no_recipe' => $zero, 'price_missing' => $zero, 'pending' => $zero];
     }
 
     /**
-     * @param  array{quantity: BigDecimal, revenue: Money, costed_revenue: Money, cost: Money, cost_ledger_average: BigDecimal, cost_mixed: BigDecimal, costed_discount: Money, no_recipe: Money, price_missing: Money, pending: Money}  $sums
+     * @param  array{quantity: BigDecimal, revenue: Money, costed_revenue: Money, cost: Money, cost_ledger_average: BigDecimal, cost_mixed: BigDecimal, cost_recipe_price: BigDecimal, costed_discount: Money, no_recipe: Money, price_missing: Money, pending: Money}  $sums
      * @param  array<string, mixed>  $line
-     * @return array{quantity: BigDecimal, revenue: Money, costed_revenue: Money, cost: Money, cost_ledger_average: BigDecimal, cost_mixed: BigDecimal, costed_discount: Money, no_recipe: Money, price_missing: Money, pending: Money}
+     * @return array{quantity: BigDecimal, revenue: Money, costed_revenue: Money, cost: Money, cost_ledger_average: BigDecimal, cost_mixed: BigDecimal, cost_recipe_price: BigDecimal, costed_discount: Money, no_recipe: Money, price_missing: Money, pending: Money}
      */
     private static function add(array $sums, array $line): array
     {
         $sums['quantity'] = $sums['quantity']->plus($line['quantity']);
         $sums['cost_ledger_average'] = $sums['cost_ledger_average']->plus($line['cost_ledger_average']);
         $sums['cost_mixed'] = $sums['cost_mixed']->plus($line['cost_mixed']);
+        $sums['cost_recipe_price'] = $sums['cost_recipe_price']->plus($line['cost_recipe_price']);
         foreach (['revenue', 'costed_revenue', 'cost', 'costed_discount', 'no_recipe', 'price_missing', 'pending'] as $key) {
             $sums[$key] = $sums[$key]->plus($line[$key]);
         }

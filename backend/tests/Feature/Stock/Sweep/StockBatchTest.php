@@ -82,6 +82,11 @@ class StockBatchTest extends TestCase
 
     public function test_a_variant_qozon_an_old_open_one_and_one_without_a_recipe(): void
     {
+        // The store's ledger has been live since the 10th (money review S2: nothing started before that is posted)
+        $this->at('2026-12-10 07:30:00');
+        $this->stockIn($this->rice, '100', null);
+        $this->at('2026-12-14 12:00:00');
+        $beforeLive = $this->qozon($this->makeProduct('Lag\'mon', ['batch_tracked' => true]), null, '10', '2026-12-10 07:00:00');
         // A qozon of the small portion alone: 10 x 0.7 of a portion
         $ofVariant = $this->qozon($this->osh, $this->small, '10', '2026-12-14 07:00:00');
         // Started long before the sweeper's window and still open: posted; closed back then: left alone
@@ -90,14 +95,17 @@ class StockBatchTest extends TestCase
         $soup = $this->makeProduct('Mastava', ['batch_tracked' => true]);
         // A qozon of a dish nobody wrote a recipe for: nothing to post
         $noRecipe = $this->qozon($this->makeProduct('Sho\'rva', ['batch_tracked' => true]), null, '30', '2026-12-14 07:00:00');
-        // The soup gets its recipe only now: a qozon started before it is not posted backwards
+        // The soup gets its recipe only now: a qozon started before it follows the first recipe written after (S4)
         $this->recipe(RecipeTarget::PRODUCT, $soup->id, [[$this->meat, 4, 'kg']], 20);
         $before = $this->qozon($soup, null, '20', '2026-12-14 07:00:00');
+        // And a dish with a recipe today, cooked before the ledger knew the store: never posted
+        $this->recipe(RecipeTarget::PRODUCT, $beforeLive->product_id, [[$this->meat, 1, 'kg']], 10);
 
-        $this->assertSame(4, $this->sweepStock()['batch_postings']);
+        $this->assertSame(5, $this->sweepStock()['batch_postings']);
         $this->assertSame([[0, $this->meat->id, '-1.400000', '10.000'], [0, $this->rice->id, '-0.700000', '10.000']], $this->qozonMoves($ofVariant));
         $this->assertSame([[0, $this->meat->id, '-1.000000', '5.000'], [0, $this->rice->id, '-0.500000', '5.000']], $this->qozonMoves($stillOpen));
-        foreach ([$closedLongAgo, $noRecipe, $before] as $batch) {
+        $this->assertSame([[0, $this->meat->id, '-4.000000', '20.000']], $this->qozonMoves($before));
+        foreach ([$closedLongAgo, $noRecipe, $beforeLive] as $batch) {
             $this->assertSame([], $this->qozonMoves($batch));
         }
         $this->assertSame(0, $this->sweepStock()['batch_postings']);

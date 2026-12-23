@@ -175,7 +175,8 @@ class StockLedgerTest extends TestCase
             StockPosting::in($this->branch->id, $this->meat->id, '4', null, $opening->id, now()),
             StockPosting::in($this->branch->id, $this->rice->id, '20', null, $opening->id, now(), 0, null, null, '18000.0000'),
         ]);
-        $this->assertSame([[null, null, null], ['18000.0000', null, '18000.0000']], array_map(fn (StockMovement $row) => [$row->unit_cost, $row->amount, $row->avg_cost_after], $rows));
+        // The adopted journal price values the balance; no row says it set an average (money review S1)
+        $this->assertSame([[null, null, null], ['18000.0000', null, null]], array_map(fn (StockMovement $row) => [$row->unit_cost, $row->amount, $row->avg_cost_after], $rows));
         $this->assertSame(['4.000000', null], $this->held($this->meat));
         $this->assertSame(['20.000000', '18000.0000'], $this->held($this->rice));
 

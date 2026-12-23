@@ -80,6 +80,33 @@ class AverageCostTest extends TestCase
         $this->assertSame(['quantity' => '10.000000', 'average' => null], AverageCost::voidIn('15', null, '5', '500000'));
     }
 
+    /** Money review B1: where the formula cannot apply, the voided line's price must not stay the average. */
+    public function test_voiding_a_line_with_nothing_left_goes_back_to_the_average_to_restore(): void
+    {
+        // -1 @ 95 000, a typo of 10 for 9 500 000 (9 @ 950 000), voided: nothing is left, back to 95 000
+        $this->assertSame(['quantity' => '-1.000000', 'average' => '95000.0000'], AverageCost::voidIn('9', '950000', '10', '9500000', '95000.0000'));
+        $this->assertSame(['quantity' => '0.000000', 'average' => '95000.0000'], AverageCost::voidIn('10', '950000', '10', '9500000', '95000'));
+        // What is left would be worth nothing or less: restored too
+        $this->assertSame(['quantity' => '1.000000', 'average' => '40000.0000'], AverageCost::voidIn('6', '50000', '5', '500000', '40000'));
+        // Nothing to restore: the average stays, as before
+        $this->assertSame(['quantity' => '-1.000000', 'average' => '950000.0000'], AverageCost::voidIn('9', '950000', '10', '9500000', null));
+        // Where the formula applies, the figure to restore is not used
+        $this->assertSame(['quantity' => '10.000000', 'average' => '90000.0000'], AverageCost::voidIn('15', '93333.3333', '5', '500000', '1'));
+        // An unpriced line never touched the average
+        $this->assertSame(['quantity' => '-5.000000', 'average' => '90000.0000'], AverageCost::voidIn('0', '90000', '5', null, '1'));
+
+        $this->assertTrue(AverageCost::voidNeedsRestore('9', '950000', '10', '9500000'));
+        $this->assertTrue(AverageCost::voidNeedsRestore('10', '950000', '10', '9500000'));
+        $this->assertTrue(AverageCost::voidNeedsRestore('6', '50000', '5', '500000'));
+        $this->assertFalse(AverageCost::voidNeedsRestore('15', '93333.3333', '5', '500000'));
+        $this->assertFalse(AverageCost::voidNeedsRestore('0', '90000', '5', null));
+        $this->assertFalse(AverageCost::voidNeedsRestore('9', null, '10', '9500000'));
+
+        // A stored reversal row replays with the figure it stored (stock:rebuild)
+        $this->assertSame(['quantity' => '-1.000000', 'average' => '95000.0000', 'priced' => true], AverageCost::apply(StockMovementKind::IN, '9', '950000.0000', '-10.000000', '-9500000.00', '950000.0000', '95000.0000'));
+        $this->assertSame(['quantity' => '10.000000', 'average' => '90000.0000', 'priced' => true], AverageCost::apply(StockMovementKind::IN, '15', '93333.3333', '-5.000000', '-500000.00', '100000.0000', '90000.0000'));
+    }
+
     public function test_a_stored_row_is_applied_by_its_kind_and_sign(): void
     {
         $in = AverageCost::apply(StockMovementKind::IN, '10', '90000', '5.000000', '500000.00', '100000.0000');
@@ -88,8 +115,9 @@ class AverageCostTest extends TestCase
         $void = AverageCost::apply(StockMovementKind::IN, '15', '93333.3333', '-5.000000', '-500000.00', '100000.0000');
         $this->assertSame(['quantity' => '10.000000', 'average' => '90000.0000', 'priced' => true], $void);
 
-        // Without an amount: the unit cost is the fallback, used only when there is no average; such a row sets one
-        $this->assertSame(['quantity' => '5.000000', 'average' => '120000.0000', 'priced' => true], AverageCost::apply(StockMovementKind::IN, '0', null, '5', null, '120000'));
+        // Without an amount: the unit cost is the fallback, used only when there is no average. The balance is valued
+        // at it, but the row does not say it set an average (money review S1: that figure is the journal's)
+        $this->assertSame(['quantity' => '5.000000', 'average' => '120000.0000', 'priced' => false], AverageCost::apply(StockMovementKind::IN, '0', null, '5', null, '120000'));
         $this->assertSame(['quantity' => '15.000000', 'average' => '90000.0000', 'priced' => false], AverageCost::apply(StockMovementKind::IN, '10', '90000.0000', '5', null, null));
         $this->assertSame(['quantity' => '5.000000', 'average' => null, 'priced' => false], AverageCost::apply(StockMovementKind::IN, '0', null, '5', null, null));
         // The void of a line without an amount

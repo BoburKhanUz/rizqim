@@ -193,8 +193,13 @@ A separate message after the nightly owner report ([H_DESIGN.md](H_DESIGN.md)), 
   counts for it; of two prices in one second the later row wins.
 - **Offline lines added in a later sync** have no time of their own and are costed at that sync's time.
 - The workbook's "Sotuv" sheet, unlike the profit report, does not filter out lines voided after their bill was paid.
-- A newer journal row beats a branch's older average: a price typed by hand, or one written by another branch's
-  receipt, prices the branch's sales until its next stock-in.
+- A price **typed by hand** after a branch's last priced stock-in beats that branch's average and prices its sales
+  until its next stock-in. A journal row written by a receipt (any branch's, or put back by a void) never does: it
+  prices only branches without an average, the menu table and what-if ([STOCK.md](STOCK.md) §5).
+- An unpriced first stock-in sets no average for the cost book: those sales stay `recipe_price`.
+- A line whose stock movements the database refuses for an integrity reason gets its cost row alone, with an error in
+  the log ([STOCK.md](STOCK.md) §4).
+- `totals.cost_sources`: the three parts are rounded alike and the largest takes the remainder.
 - **Done in A2** ([STOCK.md](STOCK.md), with its own limits): stock and movements, costs from the ledger average, and
   the database-level guarantee that a recipe's store is its target's store.
 - **Still deferred:** real qozon output instead of the planned yield; one source for the osh norms and recipes.

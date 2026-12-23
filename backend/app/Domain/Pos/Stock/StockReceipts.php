@@ -19,6 +19,7 @@ use Brick\Math\BigDecimal;
 use Brick\Math\BigRational;
 use Brick\Math\Exception\MathException;
 use Brick\Math\RoundingMode;
+use Carbon\CarbonInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Validation\ValidationException;
 
@@ -135,7 +136,7 @@ final class StockReceipts
                 // and the other branches read the last purchase price). An unchanged price writes nothing
                 foreach ($lines as $index => $line) {
                     if ($line['unit_price'] !== null) {
-                        $this->prices->set($line['ingredient'], $line['unit_price'], self::priceNote($receipt), $actor, "lines.{$index}.amount", IngredientPrice::SOURCE_RECEIPT);
+                        $this->prices->set($line['ingredient'], $line['unit_price'], self::priceNote($receipt), $actor, "lines.{$index}.amount", IngredientPrice::SOURCE_RECEIPT, $now);
                     }
                 }
 
@@ -190,16 +191,21 @@ final class StockReceipts
             $lines = $this->ledger->receiptRows($storeId, (int) $receipt->id)
                 ->filter(fn (StockMovement $row) => $row->kind === StockMovementKind::IN && BigDecimal::of((string) $row->quantity)->isPositive())
                 ->values();
+            $now = now();
+            // The journal first (money review B1): where the void leaves nothing to take the line's money out of and
+            // the branch had no average before this receipt, the average goes back to the price put back here
+            $restored = $this->restorePrices($receipt, $lines->all(), $actor, $now);
             $postings = [];
             foreach ($lines as $line) {
-                $postings[] = StockPosting::voidIn($line, self::VOID_SEQ + (int) $line->seq, (int) $actor->id, $reason);
+                $journal = $line->amount === null ? null : IngredientPrice::where('store_id', $storeId)->where('ingredient_id', $line->ingredient_id)
+                    ->orderByDesc('effective_from')->orderByDesc('id')->value('price');
+                $postings[] = StockPosting::voidIn($line, self::VOID_SEQ + (int) $line->seq, (int) $actor->id, $reason, $journal === null ? null : (string) $journal, $now);
             }
             if ($postings !== []) {
-                $this->ledger->post($storeId, $postings);
+                $this->ledger->post($storeId, $postings, $now);
             }
 
-            $receipt->forceFill(['voided_at' => now(), 'voided_by' => $actor->id, 'void_reason' => $reason])->save();
-            $restored = $this->restorePrices($receipt, $lines->all(), $actor);
+            $receipt->forceFill(['voided_at' => $now, 'voided_by' => $actor->id, 'void_reason' => $reason])->save();
 
             $this->audit->record(
                 'stock.receipt_voided',
@@ -249,6 +255,7 @@ final class StockReceipts
         $ingredients = Ingredient::where('store_id', $storeId)->whereIn('id', array_unique($ids))->get()->keyBy('id');
 
         $lines = [];
+        $total = BigDecimal::zero();
         foreach ($rows as $i => $row) {
             $row = is_array($row) ? $row : [];
             $ingredient = $ingredients->get((int) ($row['ingredient_id'] ?? 0));
@@ -281,6 +288,11 @@ final class StockReceipts
                 }
             }
             $lines[] = ['ingredient' => $ingredient, 'quantity' => $quantity, 'amount' => $amount, 'unit_price' => $unitPrice];
+            $total = $total->plus($amount ?? '0');
+        }
+        // stock_receipts.total_amount is decimal(14,2) like a line's amount: a sum it cannot hold is a typing slip
+        if ($total->isGreaterThan(self::MAX_AMOUNT)) {
+            throw ValidationException::withMessages(['lines' => "Kirimning jami summasi juda katta. Summalarni tekshiring."]);
         }
 
         return $lines;
@@ -324,6 +336,9 @@ final class StockReceipts
             throw ValidationException::withMessages([$field => "Summa so'mda, 0 dan katta son bo'lsin (ko'pi bilan 2 xona kasr)."]);
         }
         $amount = BigDecimal::of($text);
+        if ($amount->isGreaterThan(self::MAX_AMOUNT)) {
+            throw ValidationException::withMessages([$field => 'Summa juda katta. Summani tekshiring.']);
+        }
         if (!$amount->isPositive()) {
             throw ValidationException::withMessages([$field => "Summa 0 dan katta bo'lsin; to'lanmagan bo'lsa bo'sh qoldiring."]);
         }
@@ -414,7 +429,7 @@ final class StockReceipts
      * @param  array<int, StockMovement>  $lines
      * @return list<string> names of the ingredients whose price was put back
      */
-    private function restorePrices(StockReceipt $receipt, array $lines, User $actor): array
+    private function restorePrices(StockReceipt $receipt, array $lines, User $actor, CarbonInterface $now): array
     {
         $restored = [];
         $seen = [];
@@ -440,7 +455,7 @@ final class StockReceipts
                 continue;
             }
             try {
-                if ($this->prices->set($ingredient, (string) $before->price, self::priceNote($receipt) . ' bekor qilindi', $actor, 'price', IngredientPrice::SOURCE_RECEIPT) !== null) {
+                if ($this->prices->set($ingredient, (string) $before->price, self::priceNote($receipt) . ' bekor qilindi', $actor, 'price', IngredientPrice::SOURCE_RECEIPT, $now) !== null) {
                     $restored[] = (string) $ingredient->name;
                 }
             } catch (ValidationException) {

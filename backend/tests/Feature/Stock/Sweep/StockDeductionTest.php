@@ -331,8 +331,9 @@ class StockDeductionTest extends TestCase
     public function test_a_voided_unsent_line_gets_its_ingredients_back_once_and_a_sent_one_stays_deducted(): void
     {
         $shift = $this->shiftOn('2026-12-14');
-        $burger = ['Cheeseburger', '1', '50000', $this->variant->id];
-        [$bill, [$unsent, $sent, $kept]] = $this->sold($shift, [$burger, $burger + [4 => ['sent_at' => '2026-12-14 08:01:00']], $burger], '2026-12-14 08:00:00');
+        // Till lines: they carry a fire_mode (a line without one is an online order's, in the kitchen from the start)
+        $burger = ['Cheeseburger', '1', '50000', $this->variant->id, ['fire_mode' => 'now']];
+        [$bill, [$unsent, $sent, $kept]] = $this->sold($shift, [$burger, array_replace($burger, [4 => ['fire_mode' => 'now', 'sent_at' => '2026-12-14 08:01:00']]), $burger], '2026-12-14 08:00:00');
         // Voided before the sweeper ever came: never final, never deducted, nothing to give back
         [, [$never]] = $this->sold($shift, [$burger], '2026-12-14 08:00:00');
         $never->forceFill(['voided_at' => '2026-12-14 08:02:00', 'void_reason' => 'xato'])->saveQuietly();

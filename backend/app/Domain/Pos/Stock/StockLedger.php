@@ -108,7 +108,10 @@ final class StockLedger
             $isIn = $posting->kind === StockMovementKind::IN;
             // An `in` row without an amount carries the journal price only when the average starts at it
             $unitCost = $isIn && $posting->amount === null && $before['avg_cost'] !== null ? null : $posting->unitCost;
-            $after = AverageCost::apply($posting->kind, $before['quantity'], $before['avg_cost'], $posting->quantity, $posting->amount, $unitCost);
+            $restored = $isIn && $posting->amount !== null && str_starts_with($posting->quantity, '-')
+                && AverageCost::voidNeedsRestore($before['quantity'], $before['avg_cost'], ltrim($posting->quantity, '-'), ltrim($posting->amount, '-'))
+                ? $this->averageBefore($storeId, $posting) : null;
+            $after = AverageCost::apply($posting->kind, $before['quantity'], $before['avg_cost'], $posting->quantity, $posting->amount, $unitCost, $restored);
             if ($isIn && $posting->amount === null && $after['average'] === null) {
                 $unitCost = null;
             }
@@ -264,6 +267,25 @@ final class StockLedger
             throw $e;
         }
         DB::statement("SET LOCAL lock_timeout = '" . (preg_match('/^\d+\s*(us|ms|s|min|h|d)?\z/', $previous) === 1 ? $previous : '0') . "'");
+    }
+
+    /**
+     * Money review B1: what the average goes back to when a priced receipt line is voided and nothing is left to
+     * take its money out of: the last average of the branch and ingredient that this receipt did not set (the one in
+     * force before it, or what a later receipt made of it), else the posting's fallback (the journal price). Null:
+     * neither exists, the average stays. Read under the store's lock, on the partial index of the rows that set an
+     * average; the answer is stored as the row's avg_cost_after, which is what the replay reads.
+     */
+    private function averageBefore(int $storeId, StockPosting $posting): ?string
+    {
+        $earlier = DB::table('stock_movements')
+            ->where('store_id', $storeId)->where('branch_id', $posting->branchId)->where('ingredient_id', $posting->ingredientId)
+            ->whereNotNull('avg_cost_after')
+            ->whereNot(fn ($own) => $own->where('source_type', $posting->sourceType)->where('source_id', $posting->sourceId))
+            ->orderByDesc('posted_at')->orderByDesc('id')
+            ->value('avg_cost_after');
+
+        return $earlier !== null ? (string) $earlier : $posting->fallbackAverage;
     }
 
     /**

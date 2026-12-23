@@ -24,6 +24,10 @@ boshlagan kuni qiling.
 - Bu mahsulot uchun hozir pul to'lamayotgan bo'lsangiz, **to'langan summa** ni bo'sh qoldiring. Narx o'zgarmaydi.
 - Agar qoldiqda allaqachon minus tursa (sotuvlar ayrilib bo'lgan), sanaganingizga shu minusni qo'shib yozing. Masalan,
   guruch qoldig'i **−3 kg**, omborda esa 20 kg bor: **23 kg** kirim qiling.
+- Birinchi kirimdan **oldin** ochilgan qozonlar ombordan ayrilmaydi (keyin ustiga qo'shilsa ham): ularning masallig'i
+  siz sanashingizdan oldin ketgan.
+- Summasiz kiritilgan qoldiq qo'lda yozilgan narxda baholanadi. Foyda hisobotida bu **haqiqiy xarid narxi**
+  hisoblanmaydi — birinchi summali kirimgacha.
 
 ## 3. Har kungi kirim (bozorlik)
 
@@ -102,7 +106,9 @@ Misol: osh qozoni porsiyada sanaladi. Retsept: **Chiqishi — 50 porsiya**: guru
 Xato misol: qozon **kg** da sanalsa-yu, retseptda **Chiqishi — 50** porsiya deb yozilsa, ombordan noto'g'ri miqdor
 ketadi. Birinchi qozondan keyin **Harakatlar** da **Qozonga** qatorlarini tekshirib ko'ring.
 
-Qozon ochishdan **oldin** retsept yozilgan bo'lishi kerak.
+Qozon ochishdan **oldin** retsept yozilgan bo'lishi kerak. Retseptsiz ochilgan qozon retsept yozilgunicha ombordan
+hech narsa ayirmaydi; retsept yozilgach, butun qozon (keyingi qo'shimchalari ham) o'sha birinchi retsept bo'yicha
+ayriladi. Retseptdan oldin sotilgan porsiyalar hisobotda "retseptsiz" bo'lib qoladi.
 
 ## 7. Kim nimani ko'radi
 
@@ -130,11 +136,22 @@ to'g'risini qaytadan kiriting.
 - Butun kirim bekor bo'ladi, bitta qatori emas.
 - Miqdor ombordan qaytarib olinadi (qoldiq minusga tushishi mumkin). Kirim o'chmaydi, tarixda qoladi.
 - Shu kirim yozgan narx hali o'zgarmagan bo'lsa, oldingi narx qaytadi.
+- Bekor qilingach omborda shu masalliqdan hech narsa qolmasa, o'rtacha narx xato kirimdan **oldingi** o'rtacha narxga
+  qaytadi (u bo'lmasa — masalliqning yozilgan narxiga). Xato summa keyingi sotuvlar tannarxiga o'tmaydi.
 - Bekor qilishdan oldin sotilgan taomlarning tannarxi o'zgarmaydi.
 
 ## 9. Ombor va tannarx
 
-Kirim yozilgach, yangi sotuvlarning tannarxi **haqiqiy o'rtacha xarid narxidan** hisoblanadi. Foyda hisobotida
-**Haqiqiy xarid narxida** foizi shuni ko'rsatadi. Kirimdan keyin narxni qo'lda o'zgartirsangiz (yoki boshqa filial yangi
-narxda kirim qilsa), keyingi kirimgacha o'sha yangi narx ishlatiladi. Kirim yozmaydigan do'konda hech narsa o'zgarmaydi.
+Summali kirim yozilgach, shu filialdagi yangi sotuvlarning tannarxi **haqiqiy o'rtacha xarid narxidan** hisoblanadi.
+Foyda hisobotida **Haqiqiy xarid narxida** foizi shuni ko'rsatadi.
+
+- **Narxni qo'lda o'zgartirsangiz** (Tannarx → Masalliqlar), shu filialning keyingi kirimigacha o'sha narx ishlatiladi.
+- **Boshqa filialning kirimi** sizning filialingiz narxini o'zgartirmaydi: har filial o'zi sotib olgan narxda
+  hisoblanadi. Kirim masalliqning umumiy narxini yangilaydi, lekin bu narx faqat hali kirim qilmagan filiallarda,
+  menyu jadvalida va "narx o'zgarsa" hisobida ishlatiladi.
+- **Summasiz kirim** (boshlang'ich qoldiq, sovg'a) o'rtacha xarid narxini o'zgartirmaydi.
+- Kirim yozmaydigan do'konda hech narsa o'zgarmaydi. Birorta ham retsepti yo'q do'konda sotuvlar ombordan ayrilmaydi.
+- Kamdan-kam holatda dastur sotilgan taomni ombordan ayira olmasa, uning tannarxi baribir yoziladi, ombordagi farq
+  esa keyingi sanoqda to'g'rilanadi.
+
 Batafsil: [tannarx.md](tannarx.md).

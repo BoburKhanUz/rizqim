@@ -79,7 +79,8 @@ use Illuminate\Support\Facades\Log;
  *   its sale instant) are written in ONE transaction under the store's ledger lock (StockLedger::locked). "Has a cost
  *   row" is "was deducted": there is no second candidate query. A line without a recipe, or of an order without a
  *   branch, has a cost row and no movement. In the row-by-row fallback a line's cost row and its movements still share
- *   a transaction: both are written or neither;
+ *   a transaction: both are written or neither. The one exception (money review S3): a line whose movements the
+ *   database refuses for an integrity reason, twice, gets its cost row alone and an error in the log (write());
  * - the price of a raw ingredient is the later of the branch's moving average and the journal price at the sale
  *   instant (CostHistory::at with the branch); `cost_source` says which the line's cost came from: `ledger_average`,
  *   `recipe_price` or `mixed`. A store that never enters stock-in keeps its A1 figures;
@@ -161,7 +162,7 @@ final class CostSweeper
         // A2: the qozons first (their ingredients left when they were filled), the voided lines last
         $this->stockPass('batches', $storeId, fn () => $this->stock['batch_postings'] = $this->stockSweep->batches($storeId, $paidSince));
         $done = $this->lines($storeId, $paidSince, $placedSince, $now, $maxBatches, $done);
-        $this->stockPass('returns', $storeId, fn () => $this->stock['returns'] = $this->stockSweep->returns($storeId, $this->reading(fn () => $this->shiftIds($storeId, $paidSince))));
+        $this->stockPass('returns', $storeId, fn () => $this->stock['returns'] = $this->stockSweep->returns($storeId, self::reading(fn () => $this->shiftIds($storeId, $paidSince))));
 
         return $done;
     }
@@ -189,14 +190,14 @@ final class CostSweeper
 
         $previous = null;
         while ($done['batches'] < $maxBatches) {
-            $ids = $this->reading(fn () => $this->candidates($storeId, $paidSince, $placedSince));
+            $ids = self::reading(fn () => $this->candidates($storeId, $paidSince, $placedSince));
             // Nothing left, or the same lines again (their rows could not be written): never loop on them
             if ($ids === [] || $ids === $previous) {
                 return $done;
             }
             $previous = $ids;
 
-            [$rows, $postings] = $this->reading(fn () => $this->cost($storeId, $ids, $zone, $dayStarts, $now));
+            [$rows, $postings] = self::reading(fn () => $this->cost($storeId, $ids, $zone, $dayStarts, $now));
             $rows = $this->write($storeId, $rows, $postings);
             foreach ($rows as $row) {
                 $done['lines']++;
@@ -451,7 +452,10 @@ final class CostSweeper
      * transaction under the store's ledger lock (a savepoint inside an outer transaction), so a refusal does not
      * poison the caller's and never leaves a cost row without its movements. A refused batch is written line by
      * line, each line's cost row and movements in a transaction of their own (both or neither); a refused line once
-     * more without its figures (its movements need no price), and a line refused even then is logged and skipped.
+     * more without its figures (its movements need no price). A line refused even then: when the refusal was an
+     * integrity one (isIntegrityRefusal(): the same rows would be refused for ever) and the line has movements, its
+     * cost row is written ALONE and an error is logged (the one case of a cost row without its deduction); after a
+     * passing failure (a deadlock, a timeout) nothing is written and the next run takes the line whole.
      *
      * @param  list<array<string, mixed>>  $rows
      * @param  array<int, list<StockPosting>>  $postings  by order item id
@@ -472,6 +476,7 @@ final class CostSweeper
 
         $written = [];
         foreach ($rows as $row) {
+            $refusal = null;
             foreach ([$row, self::withoutFigures($row)] as $attempt) {
                 try {
                     $this->stock['movements'] += $this->ledger->locked($storeId, fn () => $this->store($storeId, [$attempt], $postings));
@@ -479,12 +484,42 @@ final class CostSweeper
 
                     continue 2;
                 } catch (QueryException $e) {
+                    $refusal = $e;
                     Log::warning('A cost row was refused', ['store_id' => $storeId, 'order_item_id' => $row['order_item_id'], 'error' => mb_substr($e->getMessage(), 0, 300)]);
+                }
+            }
+            // Money review S3: a line whose MOVEMENTS the database refuses for good (an integrity rule) must not stay
+            // uncosted for ever: its cost row is written alone, and the missing deduction is an error for a person
+            if (isset($postings[(int) $row['order_item_id']]) && self::isIntegrityRefusal($refusal)) {
+                foreach ([$row, self::withoutFigures($row)] as $attempt) {
+                    try {
+                        $this->ledger->locked($storeId, fn () => $this->store($storeId, [$attempt], []));
+                        $written[] = $attempt;
+                        Log::error('A sold line was costed WITHOUT its stock movements: the ledger refused them', [
+                            'store_id' => $storeId, 'order_item_id' => $row['order_item_id'], 'error' => mb_substr($refusal->getMessage(), 0, 300),
+                        ]);
+
+                        continue 2;
+                    } catch (QueryException $e) {
+                        Log::warning('A cost row was refused without its movements too', ['store_id' => $storeId, 'order_item_id' => $row['order_item_id'], 'error' => mb_substr($e->getMessage(), 0, 300)]);
+                    }
                 }
             }
         }
 
         return $written;
+    }
+
+    /**
+     * Whether the database refused the DATA (SQLSTATE class 22: data exception, 23: integrity constraint violation):
+     * the same rows will be refused again. Anything else (a deadlock 40P01, a serialization failure 40001, a lock or
+     * statement timeout 55P03 / 57014, a lost connection 08xxx) is of the moment: the next run tries the line whole.
+     */
+    private static function isIntegrityRefusal(QueryException $e): bool
+    {
+        $state = (string) ($e->errorInfo[0] ?? $e->getCode());
+
+        return preg_match('/^(22|23)[0-9A-Z]{3}\z/', $state) === 1;
     }
 
     /**
@@ -621,7 +656,7 @@ final class CostSweeper
      * @param  callable(): T  $read
      * @return T
      */
-    private function reading(callable $read): mixed
+    public static function reading(callable $read): mixed
     {
         if (DB::getDriverName() !== 'pgsql') {
             return $read();

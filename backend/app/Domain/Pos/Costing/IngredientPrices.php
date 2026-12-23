@@ -43,15 +43,18 @@ final class IngredientPrices
      *
      * `$source` (A2): IngredientPrice::SOURCE_MANUAL, or SOURCE_RECEIPT when a stock-in line set the price (what was
      * paid / what was bought, given with at most 4 decimals: AverageCost::unitPrice()).
+     *
+     * `$at` (A2 money review B2): the instant the row is in force from, for a stock-in only: the receipt's own
+     * moment, so that its journal row and its ledger rows carry one timestamp. Default: now. Never a way to backdate.
      */
-    public function set(Ingredient $ingredient, int|string $price, ?string $note = null, ?User $actor = null, string $field = 'price', string $source = IngredientPrice::SOURCE_MANUAL): ?IngredientPrice
+    public function set(Ingredient $ingredient, int|string $price, ?string $note = null, ?User $actor = null, string $field = 'price', string $source = IngredientPrice::SOURCE_MANUAL, ?CarbonInterface $at = null): ?IngredientPrice
     {
         $price = self::parse($price, $field);
         if (!in_array($source, IngredientPrice::SOURCES, true)) {
             throw new \InvalidArgumentException("Unknown price source: {$source}");
         }
 
-        return DB::transaction(function () use ($ingredient, $price, $note, $actor, $field, $source) {
+        return DB::transaction(function () use ($ingredient, $price, $note, $actor, $field, $source, $at) {
             // One writer per ingredient at a time: the journal's order is the order of the saves
             $ingredient = Ingredient::where('store_id', $ingredient->store_id)->whereKey($ingredient->id)->lockForUpdate()->firstOrFail();
             if ($ingredient->isArchived()) {
@@ -73,7 +76,7 @@ final class IngredientPrices
                 'store_id' => $ingredient->store_id,
                 'ingredient_id' => $ingredient->id,
                 'price' => $price->__toString(),
-                'effective_from' => now(),
+                'effective_from' => $at ?? now(),
                 'source' => $source,
                 'note' => $note === null || trim($note) === '' ? null : mb_substr(trim($note), 0, 255),
                 'created_by' => $actor?->id,

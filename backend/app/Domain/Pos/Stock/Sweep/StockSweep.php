@@ -3,10 +3,15 @@
 namespace App\Domain\Pos\Stock\Sweep;
 
 use App\Domain\Pos\Billing\BillStatus;
+use App\Domain\Pos\Costing\CostBook;
 use App\Domain\Pos\Costing\CostBooks;
+use App\Domain\Pos\Costing\CostHistory;
+use App\Domain\Pos\Costing\RecipeData;
+use App\Domain\Pos\Costing\Sweep\CostSweeper;
 use App\Domain\Pos\Stock\Consumption;
 use App\Domain\Pos\Stock\StockLedger;
 use App\Domain\Pos\Stock\StockPosting;
+use App\Enums\RecipeTarget;
 use App\Enums\StockMovementKind;
 use App\Models\StockMovement;
 use Brick\Math\BigDecimal;
@@ -27,11 +32,16 @@ use Illuminate\Support\Facades\Log;
  * quantity_produced only grows (open, then top-ups), so the ledger is brought up to that total: what was produced
  * minus what was already posted for the batch (the highest source_quantity), times the unit recipe in force when the
  * batch was started, as `batch_open` rows (seq = the number of earlier postings, occurred_at = started_at). Write-offs
- * and closing move nothing. A batch whose dish had no recipe then posts nothing.
+ * and closing move nothing. A batch whose dish had no recipe then follows the first recipe written after it was
+ * started, and posts nothing until one is written (batchBook()). A batch started before the store's ledger went live
+ * is never posted (liveSince()).
  *
- * returns(): a line voided AFTER it was deducted and before it ever reached the kitchen (sent_at IS NULL: the very
- * test PosOrderService::cancelRefunded uses to give a qozon portion back) gets its ingredients back: the exact
- * negation of its `sale` rows, once. A line that was sent stays deducted (it was cooked); a refund moves nothing.
+ * returns(): a line voided AFTER it was deducted and before it ever reached the kitchen (a POS line, fire_mode IS NOT
+ * NULL, with sent_at IS NULL: the test PosOrderService::cancelRefunded uses to give a qozon portion back) gets its
+ * ingredients back: the exact negation of its `sale` rows, once. A line that was sent stays deducted (it was cooked),
+ * and so does a line without a fire_mode (an online order's: in the kitchen from the start); a refund moves nothing.
+ *
+ * The candidate reads of both run under the sweeper's statement_timeout (CostSweeper::reading), like the lines'.
  *
  * Both are idempotent twice over: the state is read again under the lock before anything is written, and the
  * ledger's unique key refuses a second posting (the transaction then rolls back: nothing is counted twice). A
@@ -49,17 +59,21 @@ final class StockSweep
 
     /**
      * Brings the ledger up to what the store's batches have produced: those still open, and those started since
-     * $since. Returns the number of ledger rows written.
+     * $since; none started before the store's ledger went live (liveSince()). Returns the number of ledger rows
+     * written.
      */
     public function batches(int $storeId, CarbonImmutable $since): int
     {
-        $batches = DB::table('menu_batches as mb')
+        $now = CarbonImmutable::now('UTC');
+        $live = $this->liveSince($storeId, $now)->format('Y-m-d H:i:s');
+        $batches = CostSweeper::reading(fn () => DB::table('menu_batches as mb')
             ->where('mb.store_id', $storeId)
-            ->where(fn (Builder $live) => $live->whereNull('mb.closed_at')->orWhere('mb.started_at', '>=', $since->format('Y-m-d H:i:s')))
+            ->where('mb.started_at', '>=', $live)
+            ->where(fn (Builder $recent) => $recent->whereNull('mb.closed_at')->orWhere('mb.started_at', '>=', $since->format('Y-m-d H:i:s')))
             // Only what the ledger is behind on (the ledger's unique key starts with source_type, source_id, kind)
             ->whereRaw('mb.quantity_produced > coalesce((select max(m.source_quantity) from stock_movements as m where m.source_type = ? and m.source_id = mb.id and m.kind = ?), 0)', [StockMovement::SOURCE_MENU_BATCH, StockMovementKind::BATCH_OPEN->value])
             ->orderBy('mb.id')
-            ->get(['mb.id', 'mb.branch_id', 'mb.product_id', 'mb.product_variant_id', 'mb.quantity_produced', 'mb.started_at']);
+            ->get(['mb.id', 'mb.branch_id', 'mb.product_id', 'mb.product_variant_id', 'mb.quantity_produced', 'mb.started_at']));
         if ($batches->isEmpty()) {
             return 0;
         }
@@ -70,7 +84,8 @@ final class StockSweep
         foreach ($batches as $batch) {
             $starts[(int) $batch->id] = CarbonImmutable::parse((string) $batch->started_at, 'UTC');
         }
-        $history = $this->books->history($storeId, min($starts), max($starts));
+        // Up to now: a qozon started before its dish had a recipe follows the first version written after (S4)
+        $history = $this->books->history($storeId, min($starts), max($now, max($starts)));
 
         // Per batch: the state the postings were computed from, and the postings
         $plan = [];
@@ -82,7 +97,7 @@ final class StockSweep
             if (!$more->isPositive()) {
                 continue;
             }
-            $book = $history->at($starts[$id], (int) $batch->branch_id);
+            $book = $this->batchBook($history, $starts[$id], (int) $batch->branch_id, (int) $batch->product_id, $batch->product_variant_id !== null ? (int) $batch->product_variant_id : null);
             $quantities = Consumption::quantities((new Consumption($book))->batch((int) $batch->product_id, $batch->product_variant_id !== null ? (int) $batch->product_variant_id : null, $more));
             ksort($quantities);
             $postings = [];
@@ -123,6 +138,53 @@ final class StockSweep
     }
 
     /**
+     * Money review S2: the moment the store's stock ledger went live: the earliest event of its first posting (the
+     * opening count typed as a stock-in: that moment; a first sweep: the earliest sale or qozon start it posted). A
+     * qozon started before that left the store room before the ledger knew the store: deducting it later (the daily
+     * catch-up looks 35 days back) would take from the opening balance what was never in it. Such a qozon is never
+     * posted, its later top-ups neither.
+     *
+     * A store without a ledger row yet: the five-minute window (CostSweeper::LOOKBACK_HOURS), whatever the run: the
+     * catch-up reaches no further back for it than the regular run does.
+     */
+    private function liveSince(int $storeId, CarbonImmutable $now): CarbonImmutable
+    {
+        $first = null;
+        // Per branch, on the index (store_id, branch_id, posted_at): its first posting, and the events of that posting
+        foreach (DB::table('branches')->where('store_id', $storeId)->pluck('id') as $branchId) {
+            $rows = fn () => DB::table('stock_movements')->where('store_id', $storeId)->where('branch_id', $branchId);
+            $posted = $rows()->min('posted_at');
+            if ($posted === null) {
+                continue;
+            }
+            $occurred = $rows()->where('posted_at', $posted)->min('occurred_at');
+            foreach ([(string) $posted, (string) ($occurred ?? $posted)] as $moment) {
+                $first = $first === null || $moment < $first ? $moment : $first;
+            }
+        }
+
+        return $first !== null ? CarbonImmutable::parse($first, 'UTC') : $now->subHours(CostSweeper::LOOKBACK_HOURS);
+    }
+
+    /**
+     * The book a qozon is deducted by: the one in force when it was started. Money review S4: when its dish had no
+     * recipe at all then (the qozon was opened before anybody wrote one), the book of the first moment a recipe of
+     * the dish (or of the batch's variant) existed, so that the qozon and its top-ups are deducted once the recipe
+     * is written, always by that same first version. The rows still say the qozon left when it was started.
+     */
+    private function batchBook(CostHistory $history, CarbonImmutable $startedAt, int $branchId, int $productId, ?int $variantId): CostBook
+    {
+        $book = $history->at($startedAt, $branchId);
+        if ($book->recipe(RecipeTarget::PRODUCT, $productId) !== null || ($variantId !== null && $book->recipe(RecipeTarget::VARIANT, $variantId) !== null)) {
+            return $book;
+        }
+        $keys = [RecipeData::key(RecipeTarget::PRODUCT, $productId), ...($variantId !== null ? [RecipeData::key(RecipeTarget::VARIANT, $variantId)] : [])];
+        $first = $history->firstRecipeAfter($startedAt, $keys);
+
+        return $first === null ? $book : $history->at(CarbonImmutable::createFromTimestampUTC($first), $branchId);
+    }
+
+    /**
      * Gives back the ingredients of the lines on paid bills of the shifts $shiftIds (the cost sweeper's own set) that
      * were voided after they were deducted and never reached the kitchen. Returns the number of ledger rows written.
      *
@@ -135,18 +197,21 @@ final class StockSweep
         }
         $movement = fn (StockMovementKind $kind) => fn (Builder $rows) => $rows->selectRaw('1')->from('stock_movements as m')
             ->where('m.source_type', StockMovement::SOURCE_ORDER_ITEM)->whereColumn('m.source_id', 'oi.id')->where('m.kind', $kind->value);
-        $ids = DB::table('order_bills as b')
+        $ids = CostSweeper::reading(fn () => DB::table('order_bills as b')
             ->join('order_bill_items as bi', 'bi.bill_id', '=', 'b.id')
             ->join('order_items as oi', 'oi.id', '=', 'bi.order_item_id')
             ->where('b.store_id', $storeId)
             ->whereIn('b.shift_id', $shiftIds)
             ->where('b.status', BillStatus::PAID->value)
             ->whereNotNull('oi.voided_at')
+            // Never reached the kitchen: a POS line (it has a fire_mode) that was not sent. A line without a
+            // fire_mode (an online order's) is in the kitchen from the start (OrderItem::isSent()): it stays deducted
             ->whereNull('oi.sent_at')
+            ->whereNotNull('oi.fire_mode')
             ->whereNull('oi.combo_parent_id')
             ->whereExists($movement(StockMovementKind::SALE))
             ->whereNotExists($movement(StockMovementKind::RETURN))
-            ->distinct()->limit(self::RETURNS_BATCH)->pluck('oi.voided_at', 'oi.id')->all();
+            ->distinct()->limit(self::RETURNS_BATCH)->pluck('oi.voided_at', 'oi.id')->all());
         if ($ids === []) {
             return 0;
         }
