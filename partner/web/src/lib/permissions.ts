@@ -112,8 +112,8 @@ export interface NavItem {
   icon: LucideIcon;
   // The path the section owns when `href` is only its first page
   base?: string;
-  // Pages of the section, listed under it in the sidebar
-  children?: ReadonlyArray<{ href: string; label: MessageKey }>;
+  // Pages of the section, listed under it in the sidebar; with `anyOf` a page shows only with one of them
+  children?: ReadonlyArray<{ href: string; label: MessageKey; anyOf?: readonly string[] }>;
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -170,17 +170,22 @@ export const NAV_ITEMS: readonly NavItem[] = [
       { href: '/costing/profit', label: 'cost_navProfit' },
     ],
   },
-  // A2 "Ombor": balances, movements and stock-in (stock.manage implies reading)
+  // A2 "Ombor": balances, movements and stock-in (stock.manage implies reading). A3: counts, waste and dishes without a
+  // recipe; each page shows with its own permissions, and the section starts at the first one the person has
   {
     key: 'stock',
     href: '/stock',
+    base: '/stock',
     label: 'rcpt_nav',
-    anyOf: ['stock.view', 'stock.manage'],
+    anyOf: ['stock.view', 'stock.manage', 'stock.count', 'stock.adjust', 'costs.view', 'costs.manage'],
     icon: Warehouse,
     children: [
-      { href: '/stock', label: 'rcpt_navBalances' },
-      { href: '/stock/movements', label: 'rcpt_navMovements' },
-      { href: '/stock/receipts', label: 'rcpt_navReceipts' },
+      { href: '/stock', label: 'rcpt_navBalances', anyOf: ['stock.view', 'stock.manage'] },
+      { href: '/stock/movements', label: 'rcpt_navMovements', anyOf: ['stock.view', 'stock.manage'] },
+      { href: '/stock/receipts', label: 'rcpt_navReceipts', anyOf: ['stock.view', 'stock.manage'] },
+      { href: '/stock/counts', label: 'cnt_navCounts', anyOf: ['stock.count', 'stock.adjust'] },
+      { href: '/stock/waste', label: 'sc_navWaste', anyOf: ['stock.view', 'stock.manage'] },
+      { href: '/stock/no-recipe', label: 'sc_navNoRecipe', anyOf: ['stock.view', 'stock.manage', 'costs.view', 'costs.manage'] },
     ],
   },
   { key: 'finance', href: '/finance', label: 'nav_finance', anyOf: ['finance.view'], icon: Wallet },
@@ -192,8 +197,17 @@ export const hasAny = (permissions: readonly string[], required: readonly string
 
 export const canOpen = (item: NavItem, permissions: readonly string[]): boolean => hasAny(permissions, item.anyOf);
 
+// Only the pages `permissions` opens; a section whose first page is closed starts at its first open one
+function withOpenChildren(item: NavItem, permissions: readonly string[]): NavItem {
+  if (!item.children) return item;
+  const children = item.children.filter((child) => !child.anyOf || hasAny(permissions, child.anyOf));
+  const href = children.some((child) => child.href === item.href) ? item.href : (children[0]?.href ?? item.href);
+  return { ...item, href, children };
+}
+
 // The sections `permissions` opens, in menu order
-export const visibleNav = (permissions: readonly string[]): NavItem[] => NAV_ITEMS.filter((item) => canOpen(item, permissions));
+export const visibleNav = (permissions: readonly string[]): NavItem[] =>
+  NAV_ITEMS.filter((item) => canOpen(item, permissions)).map((item) => withOpenChildren(item, permissions));
 
 const inPath = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 const inSection = (pathname: string, item: NavItem) => inPath(pathname, item.base ?? item.href);

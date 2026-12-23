@@ -48,7 +48,8 @@ const openForm = async (user: ReturnType<typeof userEvent.setup>, button = 'Yang
 
 describe('Ombor navigation', () => {
   it('shows the section with a stock permission and owns its pages', () => {
-    expect(visibleNav(['costs.manage']).some((item) => item.key === 'stock')).toBe(false);
+    // A3: a cost permission opens the section for "Retseptsiz taomlar" only
+    expect(visibleNav(['costs.manage']).find((item) => item.key === 'stock')?.children?.map((child) => child.href)).toEqual(['/stock/no-recipe']);
     expect(visibleNav(['stock.view']).some((item) => item.key === 'stock')).toBe(true);
     expect(sectionOf('/stock/receipts')?.key).toBe('stock');
   });
