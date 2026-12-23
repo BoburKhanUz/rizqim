@@ -827,7 +827,8 @@ PIN sessiyasidan emas (`not-staff-session`); filialga biriktirilgan menejer doim
   `skipped_paused`, `missed`). Sozlama saqlanmagan do'kon uchun standart qiymatlar qaytadi. Butun do'kon uchun: bitta filialga
   biriktirilgan chaqiruvchi 403 (`store_wide_only`) oladi.
 - `PUT /owner/reports/daily-settings` (`settings.manage`) — `enabled`, `send_time` (20:00–11:00, yarim soatlik qadam),
-  `recipients`, `branch_ids`, `per_branch`. Obuna qulflangan bo'lsa ham ishlaydi (hisobotni o'chirish mumkin). Har o'zgarish
+  `recipients`, `branch_ids`, `per_branch`, `include_low_stock` (A3, standart yoqiq: hisobotdan keyin so'msiz ombor xabari,
+  [Ombor nazorati](#ombor-nazorati-a3)). Obuna qulflangan bo'lsa ham ishlaydi (hisobotni o'chirish mumkin). Har o'zgarish
   auditga yoziladi: `reports.daily_settings.updated`. Hisobot yuborilayotgan kun — yuborish lahzasidan 12 soat oldingi kun
   (23:30 — bugun, 06:00 — kecha).
 - `POST /owner/reports/daily-settings/test` (`settings.manage`, soatiga 6 ta) — hisobotni hozir yuborish: `{date?}` (ko'pi bilan 7 kun
@@ -6868,3 +6869,41 @@ shakllari OpenAPI spetsifikatsiyasida ("Owner: stock").
 - Bekor qilishni takrorlash xavfsiz (`already: true`).
 - `GET /owner/reports/profit` javobida `totals.cost_sources` qo'shildi (`ledger_average`, `mixed`, `recipe_price`).
 
+## Ombor nazorati (A3)
+
+Sanoq, hisobdan chiqarish, "kam qoldi" va retseptsiz taomlar. Texnik tavsif: [STOCK.md](STOCK.md) §7–§12. Kirish shartlari
+A2 dagidek (faqat veb panel yoki Mini App tokeni, bitta filial, boshqa filial 403, boshqa do'kon 404).
+
+| Endpoint | Ruxsat | Nima |
+|---|---|---|
+| `GET /owner/stock/balances` | `stock.view` yoki `stock.manage` | A3: qatorlarda `min_quantity`, `low`, `days_left`; `low=1` filtri; `meta.low_count` |
+| `PUT /owner/stock/thresholds` | `stock.manage` | chegaralar (`items[]`; `min_quantity: null` — o'chirish) |
+| `GET /owner/stock/writeoffs` | `stock.view` yoki `stock.manage` | hisobdan chiqarishlar (`from`, `to`, `voided`, kursor) |
+| `POST /owner/stock/writeoffs` | `stock.manage` | hisobdan chiqarish (`reason`, `note`, `lines[]`, `confirm`) |
+| `POST /owner/stock/writeoffs/{uuid}/void` | `stock.adjust` + ega yoki menejer | bekor qilish (`reason`) |
+| `GET /owner/stock/waste` | `stock.view` yoki `stock.manage` | chiqit hisoboti: `ingredients[]` va `dishes[]` |
+| `GET /owner/stock/no-recipe` | `stock.view`, `stock.manage`, yoki ega/menejerda `costs.*` | retseptsiz sotilgan taomlar va qozonlar |
+| `GET /owner/stock/counts` | `stock.count` yoki `stock.adjust` | sanoqlar (`status`, kursor) |
+| `POST /owner/stock/counts` | shu | sanoq ochish (`note`) |
+| `GET /owner/stock/counts/{uuid}` | shu | sarlavha, yozilgan qatorlar, masalliqlar ro'yxati |
+| `PUT /owner/stock/counts/{uuid}/lines` | shu | qatorlarni yozish (`quantity: null` — o'chirish) |
+| `POST /owner/stock/counts/{uuid}/submit` | shu | tasdiqqa yuborish |
+| `POST /owner/stock/counts/{uuid}/cancel` | shu (faqat sanovchi: o'z qoralamasi) | bekor qilish (`reason`) |
+| `POST /owner/stock/counts/{uuid}/reopen` | `stock.adjust` + ega yoki menejer | qaytarish (`reason`) |
+| `GET /owner/stock/counts/{uuid}/review` | shu | sanaldi, daftarda, farq, sanoqdan keyin kiritilganlar |
+| `POST /owner/stock/counts/{uuid}/post` | shu | tasdiqlash |
+| `GET /owner/stock/counts/{uuid}/variance` | shu | farq hisoboti (tasdiqlangan sanoq) |
+
+- Faqat `stock.count` bor chaqiruvchi **faqat o'zi ochgan** sanoqlarni ko'radi (boshqanikiga 404; boshqa odam ochgan
+  sanoq uchun `count_open` javobida `uuid` va holat yo'q); javoblarda kutilgan qoldiq, farq,
+  `differing_lines` va so'm yo'q.
+- `POST /counts` va `POST /writeoffs`: `Idempotency-Key` sarlavhasi yoki `idempotency_key` maydoni majburiy (428;
+  takrorda 200 `replayed: true`; 409 `idempotency_key_reused`). Tasdiqlash va bekor qilishni takrorlash xavfsiz
+  (`already: true`).
+- Kodlar (`data.reason`): 409 `count_open` (`data.uuid`, faqat tasdiqlovchiga yoki sanoqni ochgan odamga), 409 `count_changed`, 403 `own_count` (menejer o'zi yuborgan
+  sanoqni tasdiqlay olmaydi), 403 `not_own_draft`, 422 `large_writeoff` (`data.lines[] {index, name}`; `confirm: true`),
+  409 `stock_busy`.
+- So'mdagi maydonlar (`amount`, `total_amount`, `ingredients_amount`, `dishes_amount`, `unsold_amount`, `revenue`,
+  `variance_amount`, `totals`) faqat tannarx ruxsati bor ega yoki menejerga keladi.
+- `GET /owner/stock/movements`: `kind` ga `adjust` va `waste`, `source_type` ga `count` va `writeoff` qo'shildi.
+- Kassa (Flutter) va Mini App o'zgarmaydi.

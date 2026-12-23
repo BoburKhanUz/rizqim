@@ -72,7 +72,8 @@ nothing stored) use the same calculator at today's prices.
 A sold line's cost is written **once, after the sale**, by `Sweep\CostSweeper`, run by the job `CostSoldLines` on the
 `reports` queue. It only reads the order tables (under `statement_timeout`, no row locks). The rows are inserted
 under the store's stock ledger lock, after a check for existing ones, together with the line's stock movements
-([STOCK.md](STOCK.md) §4). Only stores that have a recipe are swept.
+([STOCK.md](STOCK.md) §4). Only stores that have a recipe are swept. The same run writes off lines that were cooked
+and voided unpaid ([STOCK.md](STOCK.md) §10).
 
 **Which lines are final** (not deleted, not voided, not a combo's part line, no cost row yet):
 
@@ -208,4 +209,6 @@ A separate message after the nightly owner report ([H_DESIGN.md](H_DESIGN.md)), 
 - `totals.cost_sources`: the three parts are rounded alike and the largest takes the remainder.
 - **Done in A2** ([STOCK.md](STOCK.md), with its own limits): stock and movements, costs from the ledger average, and
   the database-level guarantee that a recipe's store is its target's store.
+- **Done in A3** ([STOCK.md](STOCK.md) §7–§12): counts and variance, write-offs and cooked voids as waste, and the
+  list of dishes sold without a recipe. None of them writes `order_item_costs`, so no profit figure changed.
 - **Still deferred:** real qozon output instead of the planned yield; one source for the osh norms and recipes.
