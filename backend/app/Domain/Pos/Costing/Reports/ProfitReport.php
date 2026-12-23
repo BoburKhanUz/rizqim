@@ -3,6 +3,7 @@
 namespace App\Domain\Pos\Costing\Reports;
 
 use App\Domain\Pos\Billing\BillStatus;
+use App\Domain\Pos\Costing\CostBook;
 use App\Domain\Pos\Costing\CostBooks;
 use App\Domain\Pos\Costing\CostCalculator;
 use App\Domain\Pos\Costing\Sweep\CostSweeper;
@@ -53,6 +54,12 @@ use Illuminate\Support\Facades\DB;
  * is channel commission; charges of a bill that are not lines (service charge, room and place fees, packaging,
  * banquet packages) are not revenue here.
  *
+ * A2 (ombor daftari, owner decision 4): `totals.cost_sources` splits the recorded cost by where its prices came from
+ * (order_item_costs.cost_source): `ledger_average` (every priced ingredient at the branch's moving average: real
+ * purchase prices), `recipe_price` (the hand-written journal price) and `mixed`; each with its `cost` and its `share`
+ * of the cost in percent. No formula changed and the rows written before A2 are `recipe_price`. With basis `current`
+ * the whole cost is `recipe_price` (today's journal price).
+ *
  * Money and quantities are decimal strings; percents have one decimal and are null when their base is zero. Reads
  * only.
  */
@@ -66,6 +73,12 @@ final class ProfitReport
      */
     public const COST_SHARE = "round(coalesce(sum(case when c.status = 'costed' then c.cost_total * %s / nullif(c.quantity, 0) end), 0), 2)";
 
+    /**
+     * SQL (first %s = a cost_source of our own constants, second = the quantity as in COST_SHARE): the cost shares of
+     * the lines whose prices came from that source, exact (not rounded: the totals round once).
+     */
+    public const COST_BY_SOURCE = "coalesce(sum(case when c.status = 'costed' and c.cost_source = '%s' then c.cost_total * %s / nullif(c.quantity, 0) end), 0)";
+
     /** SQL (%s = the amount this row bills): the amount whose line has a recorded cost. */
     public const COSTED_AMOUNT = "coalesce(sum(case when c.status = 'costed' then %s end), 0)";
 
@@ -73,7 +86,9 @@ final class ProfitReport
 
     public const ROW = 'array{key: string, date: string|null, product_variant_id: int|null, name: string, variant_name: string|null, category_id: int|null, category_name: string|null, unit: string|null, quantity: string|null, ' . self::FIGURES . '}';
 
-    public const SHAPE = 'array{period: array{from: string, to: string, days: int, timezone: string, basis: string}, branch_id: int|null, group_by: string, basis: string, basis_label: string, estimate: bool, has_recipes: bool, totals: array{' . self::FIGURES . ', uncosted: array{no_recipe: string, price_missing: string, pending: string}, discount: string, costed_discount: string, profit_after_discount: string}, rows: list<' . self::ROW . '>, limits: list<string>, generated_at: string}';
+    public const COST_SOURCE = 'array{cost: string, share: string|null}';
+
+    public const SHAPE = 'array{period: array{from: string, to: string, days: int, timezone: string, basis: string}, branch_id: int|null, group_by: string, basis: string, basis_label: string, estimate: bool, has_recipes: bool, totals: array{' . self::FIGURES . ', uncosted: array{no_recipe: string, price_missing: string, pending: string}, cost_sources: array{ledger_average: ' . self::COST_SOURCE . ', mixed: ' . self::COST_SOURCE . ', recipe_price: ' . self::COST_SOURCE . '}, discount: string, costed_discount: string, profit_after_discount: string}, rows: list<' . self::ROW . '>, limits: list<string>, generated_at: string}';
 
     public const LIMITS = [
         "Foyda faqat tannarxi ma'lum sotuvlar bo'yicha hisoblanadi: retseptsiz yoki narxi kiritilmagan sotuvlarning tushumi alohida ko'rsatiladi va foydaga qo'shilmaydi. Qamrov % — tushumning tannarxi ma'lum qismi.",
@@ -84,6 +99,7 @@ final class ProfitReport
         "Qaytarilgan to'lovlar (vozvrat) ayirilmagan: to'langan schyot sotuv bo'lib qoladi, chunki taom berilgan. Qaytarilgan summani kunlik hisobot va buxgalteriya faylidan ko'ring. To'lovdan keyin bekor qilinib o'chirilgan taomlar bu hisobotga kirmaydi.",
         "Xizmat haqi, xona va joy haqi, qadoq hamda banket paketlari tushumga kirmaydi: bu yerda faqat taom qatorlari.",
         "Kun — biznes kun (filialning kun boshi bo'yicha): kassadagi sotuv to'langan smena kuniga, onlayn buyurtma berilgan kuniga yoziladi.",
+        "Masalliq narxi: omborga kirim qilingan masalliqlar sotuv paytidagi filialning o'rtacha xarid narxida, kirim qilinmaganlari qo'lda yozilgan narxda hisoblanadi. \"Haqiqiy xarid narxida\" ulushi — tannarxning to'liq o'rtacha xarid narxidan chiqqan qismi.",
         "Tannarx sotuvdan keyin bir necha daqiqa ichida yoziladi: eng so'nggi sotuvlar qisqa vaqt \"kutilmoqda\" bo'lib turishi mumkin. " . CostSweeper::CATCH_UP_DAYS . " kundan eski, tannarxi yozilmagan sotuvlar \"retseptsiz\" deb ko'rsatiladi.",
     ];
 
@@ -174,6 +190,7 @@ final class ProfitReport
                     'price_missing' => $total['price_missing']->toString(),
                     'pending' => $total['pending']->toString(),
                 ],
+                'cost_sources' => self::costSources($total['cost'], $total['cost_ledger_average'], $total['cost_mixed']),
                 'discount' => $discount->toString(),
                 'costed_discount' => $total['costed_discount']->toString(),
                 'profit_after_discount' => Money::of($figures['profit'])->minus($total['costed_discount'])->toString(),
@@ -204,6 +221,25 @@ final class ProfitReport
             'food_cost_percent' => self::percent($sums['cost'], $sums['costed_revenue']),
             'margin_percent' => self::percent($profit, $sums['costed_revenue']),
             'coverage_percent' => self::percent($sums['costed_revenue'], $sums['revenue']),
+        ];
+    }
+
+    /**
+     * The cost by where its prices came from. The average and the mixed part are summed exactly and rounded once;
+     * the journal part is the rest, so the three add up to the cost.
+     *
+     * @return array{ledger_average: array{cost: string, share: string|null}, mixed: array{cost: string, share: string|null}, recipe_price: array{cost: string, share: string|null}}
+     */
+    private static function costSources(Money $cost, BigDecimal $average, BigDecimal $mixed): array
+    {
+        $average = Money::min($cost, Money::of($average->toScale(2, RoundingMode::HalfUp)));
+        $mixed = Money::min($cost->minus($average), Money::of($mixed->toScale(2, RoundingMode::HalfUp)));
+        $part = fn (Money $amount) => ['cost' => $amount->toString(), 'share' => self::percent($amount, $cost)];
+
+        return [
+            'ledger_average' => $part($average),
+            'mixed' => $part($mixed),
+            'recipe_price' => $part($cost->minus($average)->minus($mixed)),
         ];
     }
 
@@ -326,6 +362,8 @@ final class ProfitReport
         return "sum({$quantity}) as quantity, coalesce(sum({$amount}), 0) as revenue, "
             . sprintf(self::COSTED_AMOUNT, $amount) . ' as costed_revenue, '
             . sprintf(self::COST_SHARE, $quantity) . ' as cost, '
+            . sprintf(self::COST_BY_SOURCE, CostBook::SOURCE_LEDGER_AVERAGE, $quantity) . ' as cost_ledger_average, '
+            . sprintf(self::COST_BY_SOURCE, CostBook::SOURCE_MIXED, $quantity) . ' as cost_mixed, '
             . "round(coalesce(sum({$discount}), 0), 2) as discount, "
             . "round(coalesce(sum(case when c.status = 'costed' then {$discount} end), 0), 2) as costed_discount, "
             . "coalesce(sum(case when c.status = 'no_recipe' or (c.order_item_id is null and not ({$pending})) then {$amount} end), 0) as no_recipe, "
@@ -349,6 +387,8 @@ final class ProfitReport
             'revenue' => Money::of($row->revenue),
             'costed_revenue' => Money::of($row->costed_revenue),
             'cost' => Money::of($row->cost),
+            'cost_ledger_average' => BigDecimal::of((string) $row->cost_ledger_average),
+            'cost_mixed' => BigDecimal::of((string) $row->cost_mixed),
             'discount' => Money::of($row->discount),
             'costed_discount' => Money::of($row->costed_discount),
             'no_recipe' => Money::of($row->no_recipe),
@@ -373,6 +413,8 @@ final class ProfitReport
             foreach (['costed_revenue', 'cost', 'costed_discount', 'no_recipe', 'price_missing', 'pending'] as $key) {
                 $line[$key] = Money::zero();
             }
+            // Today's journal price: nothing of this estimate is a ledger average
+            $line['cost_ledger_average'] = $line['cost_mixed'] = BigDecimal::zero();
             $variantId = $line['product_variant_id'];
             $cost = $variantId === null || $line['composite'] ? null : ($costs[$variantId] ??= $calculator->variant($variantId));
             if ($cost === null || $cost->status === CostStatus::NO_RECIPE) {
@@ -446,23 +488,25 @@ final class ProfitReport
     }
 
     /**
-     * @return array{quantity: BigDecimal, revenue: Money, costed_revenue: Money, cost: Money, costed_discount: Money, no_recipe: Money, price_missing: Money, pending: Money}
+     * @return array{quantity: BigDecimal, revenue: Money, costed_revenue: Money, cost: Money, cost_ledger_average: BigDecimal, cost_mixed: BigDecimal, costed_discount: Money, no_recipe: Money, price_missing: Money, pending: Money}
      */
     private static function blank(): array
     {
         $zero = Money::zero();
 
-        return ['quantity' => BigDecimal::zero(), 'revenue' => $zero, 'costed_revenue' => $zero, 'cost' => $zero, 'costed_discount' => $zero, 'no_recipe' => $zero, 'price_missing' => $zero, 'pending' => $zero];
+        return ['quantity' => BigDecimal::zero(), 'revenue' => $zero, 'costed_revenue' => $zero, 'cost' => $zero, 'cost_ledger_average' => BigDecimal::zero(), 'cost_mixed' => BigDecimal::zero(), 'costed_discount' => $zero, 'no_recipe' => $zero, 'price_missing' => $zero, 'pending' => $zero];
     }
 
     /**
-     * @param  array{quantity: BigDecimal, revenue: Money, costed_revenue: Money, cost: Money, costed_discount: Money, no_recipe: Money, price_missing: Money, pending: Money}  $sums
+     * @param  array{quantity: BigDecimal, revenue: Money, costed_revenue: Money, cost: Money, cost_ledger_average: BigDecimal, cost_mixed: BigDecimal, costed_discount: Money, no_recipe: Money, price_missing: Money, pending: Money}  $sums
      * @param  array<string, mixed>  $line
-     * @return array{quantity: BigDecimal, revenue: Money, costed_revenue: Money, cost: Money, costed_discount: Money, no_recipe: Money, price_missing: Money, pending: Money}
+     * @return array{quantity: BigDecimal, revenue: Money, costed_revenue: Money, cost: Money, cost_ledger_average: BigDecimal, cost_mixed: BigDecimal, costed_discount: Money, no_recipe: Money, price_missing: Money, pending: Money}
      */
     private static function add(array $sums, array $line): array
     {
         $sums['quantity'] = $sums['quantity']->plus($line['quantity']);
+        $sums['cost_ledger_average'] = $sums['cost_ledger_average']->plus($line['cost_ledger_average']);
+        $sums['cost_mixed'] = $sums['cost_mixed']->plus($line['cost_mixed']);
         foreach (['revenue', 'costed_revenue', 'cost', 'costed_discount', 'no_recipe', 'price_missing', 'pending'] as $key) {
             $sums[$key] = $sums[$key]->plus($line[$key]);
         }

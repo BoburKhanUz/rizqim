@@ -9,6 +9,11 @@ use App\Domain\Pos\Costing\CostResult;
 use App\Domain\Pos\Costing\SoldLineCost;
 use App\Domain\Pos\Setup\PosSettings;
 use App\Domain\Pos\Shifts\ShiftStatus;
+use App\Domain\Pos\Stock\Consumption;
+use App\Domain\Pos\Stock\StockLedger;
+use App\Domain\Pos\Stock\StockPosting;
+use App\Domain\Pos\Stock\Sweep\LineStock;
+use App\Domain\Pos\Stock\Sweep\StockSweep;
 use App\Enums\CostStatus;
 use App\Enums\MenuUnit;
 use App\Enums\OrderChannel;
@@ -29,7 +34,7 @@ use Illuminate\Support\Facades\Log;
  * Wave A1 (tannarx kartasi, design 3.2): writes what the sold lines of ONE store cost into order_item_costs, after
  * the sale, from the `reports` queue (App\Jobs\CostSoldLines) or the console (`costing:sweep`). Nothing on the sale,
  * payment, close, receipt or sync path calls this or queues it; on the order tables it only reads (plain selects, no
- * row locks, under statement_timeout) and its one write is an INSERT ... ON CONFLICT DO NOTHING into its own table.
+ * row locks, under statement_timeout); it writes its own table and, since A2, the stock ledger (see the end).
  *
  * Which lines ("the sale is final"), by indexes that exist already and stay inside the store:
  * - the lines on a PAID bill of the store's recent shifts: pos_shifts (branch_id, business_date) / (branch_id,
@@ -68,6 +73,22 @@ use Illuminate\Support\Facades\Log;
  * One line never stops the store (money review S1): figures that do not fit are not written, and a batch the
  * database refuses is written row by row, each in its own savepoint; a row that is refused even without figures is
  * logged and left (the run ends when a batch brings nothing new).
+ *
+ * Wave A2 (ombor daftari, design D2: one pass, one anchor). The same run deducts stock:
+ * - a line's cost row and its `sale` movements (LineStock: what the line takes from the store room, by the recipes of
+ *   its sale instant) are written in ONE transaction under the store's ledger lock (StockLedger::locked). "Has a cost
+ *   row" is "was deducted": there is no second candidate query. A line without a recipe, or of an order without a
+ *   branch, has a cost row and no movement. In the row-by-row fallback a line's cost row and its movements still share
+ *   a transaction: both are written or neither;
+ * - the price of a raw ingredient is the later of the branch's moving average and the journal price at the sale
+ *   instant (CostHistory::at with the branch); `cost_source` says which the line's cost came from: `ledger_average`,
+ *   `recipe_price` or `mixed`. A store that never enters stock-in keeps its A1 figures;
+ * - a line whose cost row was removed for a repair but whose movements are in the ledger is costed again and NOT
+ *   deducted twice;
+ * - before the lines, the store's batches (qozon) are brought up to what they produced, and after them the lines
+ *   voided after deduction and never sent to the kitchen get their ingredients back (StockSweep). A failure of
+ *   either pass is logged and never stops the costing.
+ * It writes to its own table and through StockLedger only; the sale path stays untouched (SalePathUntouchedTest).
  */
 final class CostSweeper
 {
@@ -101,7 +122,24 @@ final class CostSweeper
      */
     public const OFFLINE_MAX_AGE_HOURS = 48;
 
-    public function __construct(private readonly CostBooks $books) {}
+    /** @var array{movements: int, batch_postings: int, returns: int} what the last sweep() wrote to the stock ledger */
+    private array $stock = ['movements' => 0, 'batch_postings' => 0, 'returns' => 0];
+
+    public function __construct(
+        private readonly CostBooks $books,
+        private readonly StockLedger $ledger,
+        private readonly StockSweep $stockSweep,
+    ) {}
+
+    /**
+     * The ledger rows the last sweep() wrote: `sale` rows of the lines it costed, `batch_open` rows, `return` rows.
+     *
+     * @return array{movements: int, batch_postings: int, returns: int}
+     */
+    public function stock(): array
+    {
+        return $this->stock;
+    }
 
     /**
      * @param  CarbonInterface|null  $from  a repair: look back to this moment instead of the lookback windows
@@ -110,6 +148,7 @@ final class CostSweeper
     public function sweep(int $storeId, ?CarbonInterface $from = null, int $maxBatches = self::MAX_BATCHES): array
     {
         $done = ['lines' => 0, 'costed' => 0, 'partial' => 0, 'no_recipe' => 0, 'batches' => 0, 'more' => false];
+        $this->stock = ['movements' => 0, 'batch_postings' => 0, 'returns' => 0];
         // A store that never wrote a recipe has nothing to cost: its report shows 0 % coverage
         if (!$this->books->storeHasRecipes($storeId)) {
             return $done;
@@ -118,6 +157,33 @@ final class CostSweeper
         $now = CarbonImmutable::now('UTC');
         $paidSince = $from !== null ? CarbonImmutable::instance($from)->utc() : $now->subHours(self::LOOKBACK_HOURS);
         $placedSince = $from !== null ? CarbonImmutable::instance($from)->utc() : $now->subHours(self::ONLINE_LOOKBACK_HOURS);
+
+        // A2: the qozons first (their ingredients left when they were filled), the voided lines last
+        $this->stockPass('batches', $storeId, fn () => $this->stock['batch_postings'] = $this->stockSweep->batches($storeId, $paidSince));
+        $done = $this->lines($storeId, $paidSince, $placedSince, $now, $maxBatches, $done);
+        $this->stockPass('returns', $storeId, fn () => $this->stock['returns'] = $this->stockSweep->returns($storeId, $this->reading(fn () => $this->shiftIds($storeId, $paidSince))));
+
+        return $done;
+    }
+
+    /** A stock pass never stops the costing: what it could not do is logged and left for the next run. */
+    private function stockPass(string $pass, int $storeId, callable $run): void
+    {
+        try {
+            $run();
+        } catch (\Throwable $e) {
+            Log::error("Stock sweep: the {$pass} pass failed", ['store_id' => $storeId, 'error' => mb_substr($e->getMessage(), 0, 300)]);
+        }
+    }
+
+    /**
+     * The sold lines: their cost rows and their stock movements.
+     *
+     * @param  array{lines: int, costed: int, partial: int, no_recipe: int, batches: int, more: bool}  $done
+     * @return array{lines: int, costed: int, partial: int, no_recipe: int, batches: int, more: bool}
+     */
+    private function lines(int $storeId, CarbonImmutable $paidSince, CarbonImmutable $placedSince, CarbonImmutable $now, int $maxBatches, array $done): array
+    {
         $zone = StoreTimezone::orDefault(DB::table('stores')->where('id', $storeId)->value('timezone'));
         $dayStarts = DB::table('branches')->where('store_id', $storeId)->pluck('business_day_starts_at', 'id')->all();
 
@@ -130,7 +196,8 @@ final class CostSweeper
             }
             $previous = $ids;
 
-            $rows = $this->write($this->reading(fn () => $this->cost($storeId, $ids, $zone, $dayStarts, $now)));
+            [$rows, $postings] = $this->reading(fn () => $this->cost($storeId, $ids, $zone, $dayStarts, $now));
+            $rows = $this->write($storeId, $rows, $postings);
             foreach ($rows as $row) {
                 $done['lines']++;
                 $done[$row['status']]++;
@@ -248,15 +315,16 @@ final class CostSweeper
     }
 
     /**
-     * The order_item_costs rows of the lines $ids.
+     * The order_item_costs rows of the lines $ids, and what each line takes from the store room (its `sale`
+     * postings, by order item id; a line that takes nothing has no entry).
      *
      * @param  list<int>  $ids
      * @param  array<int|string, mixed>  $dayStarts  branch id => business_day_starts_at
-     * @return list<array<string, mixed>>
+     * @return array{0: list<array<string, mixed>>, 1: array<int, list<StockPosting>>}
      */
     private function cost(int $storeId, array $ids, string $zone, array $dayStarts, CarbonImmutable $now): array
     {
-        $columns = ['oi.id', 'oi.order_id', 'oi.product_variant_id', 'oi.quantity', 'oi.unit', 'oi.modifiers', 'oi.set_parts', 'oi.combo_parent_id', 'oi.created_at'];
+        $columns = ['oi.id', 'oi.order_id', 'oi.product_variant_id', 'oi.quantity', 'oi.unit', 'oi.modifiers', 'oi.set_parts', 'oi.combo_parent_id', 'oi.batch_id', 'oi.created_at'];
         $lines = DB::table('order_items as oi')
             ->join('orders as o', 'o.id', '=', 'oi.order_id')
             // The store is named again: a line of another store's order is never costed with this store's recipes
@@ -266,7 +334,7 @@ final class CostSweeper
             ->orderBy('oi.id')
             ->get([...$columns, 'o.branch_id', 'o.business_date', 'o.offline_created_at', 'o.created_at as order_created_at']);
         if ($lines->isEmpty()) {
-            return [];
+            return [[], []];
         }
 
         // The kitchen lines of the combos' parts (index order_items.combo_parent_id): a combo costs what they cost
@@ -285,12 +353,24 @@ final class CostSweeper
         $history = $this->books->history($storeId, min($instants), max($instants));
 
         $rows = [];
+        $postings = [];
         foreach ($lines as $line) {
             $instant = $instants[(int) $line->id];
-            $calculator = new CostCalculator($history->at($instant));
-            $cost = $parts->has($line->id)
-                ? self::combo($calculator, $parts->get($line->id)->all(), (string) $line->quantity)
-                : self::line($calculator, $line);
+            $branchId = $line->branch_id !== null ? (int) $line->branch_id : null;
+            // The book of the line's own branch: its moving average where it has one, else the journal price
+            $book = $history->at($instant, $branchId);
+            $calculator = new CostCalculator($book);
+            $consumption = new Consumption($book);
+            [$cost, $taken, $priced] = $parts->has($line->id)
+                ? self::combo($calculator, $consumption, $parts->get($line->id)->all(), (string) $line->quantity)
+                : self::line($calculator, $consumption, $line);
+            // Stock is kept per branch: a line of an order without one is costed and not deducted
+            if ($branchId !== null) {
+                $moves = LineStock::postings($book, $branchId, (int) $line->id, $instant, $taken);
+                if ($moves !== []) {
+                    $postings[(int) $line->id] = $moves;
+                }
+            }
 
             // An online order has no business day: the one it was PLACED on (as the profit report groups it), by its
             // branch's day start (02:00 with a 05:00 start is still yesterday)
@@ -299,7 +379,7 @@ final class CostSweeper
                 'order_item_id' => (int) $line->id,
                 'order_id' => (int) $line->order_id,
                 'store_id' => $storeId,
-                'branch_id' => $line->branch_id !== null ? (int) $line->branch_id : null,
+                'branch_id' => $branchId,
                 'product_variant_id' => $line->product_variant_id !== null ? (int) $line->product_variant_id : null,
                 'business_date' => $line->business_date !== null
                     ? (string) $line->business_date
@@ -315,12 +395,13 @@ final class CostSweeper
                     CostStatus::PRICE_MISSING => OrderItemCost::PARTIAL,
                     CostStatus::NO_RECIPE => OrderItemCost::NO_RECIPE,
                 },
-                'cost_source' => OrderItemCost::SOURCE_RECIPE_PRICE,
+                // Which prices the cost came from: the branch's average, the journal, or both
+                'cost_source' => $book->costSource($priced),
                 'computed_at' => $now->format('Y-m-d H:i:s'),
             ]);
         }
 
-        return $rows;
+        return [$rows, $postings];
     }
 
     /**
@@ -365,37 +446,40 @@ final class CostSweeper
     }
 
     /**
-     * Writes the rows (idempotent: a line another worker has costed meanwhile keeps that row) and returns those that
-     * were written or were there already. The batch runs in its own transaction (a savepoint inside an outer one),
-     * so a refusal does not poison the caller's; a refused batch is written row by row, a refused row once more
-     * without its figures, and a row refused even then is logged and skipped.
+     * Writes the rows and the lines' stock movements, and returns the rows that were written or were there already.
+     * Idempotent: a line another worker has costed meanwhile keeps that row and its movements. The batch runs in ONE
+     * transaction under the store's ledger lock (a savepoint inside an outer transaction), so a refusal does not
+     * poison the caller's and never leaves a cost row without its movements. A refused batch is written line by
+     * line, each line's cost row and movements in a transaction of their own (both or neither); a refused line once
+     * more without its figures (its movements need no price), and a line refused even then is logged and skipped.
      *
      * @param  list<array<string, mixed>>  $rows
+     * @param  array<int, list<StockPosting>>  $postings  by order item id
      * @return list<array<string, mixed>>
      */
-    private function write(array $rows): array
+    private function write(int $storeId, array $rows, array $postings): array
     {
         if ($rows === []) {
             return [];
         }
         try {
-            DB::transaction(fn () => DB::table('order_item_costs')->insertOrIgnore($rows));
+            $this->stock['movements'] += $this->ledger->locked($storeId, fn () => $this->store($storeId, $rows, $postings));
 
             return $rows;
         } catch (QueryException $e) {
-            Log::warning('A batch of cost rows was refused: writing row by row', ['store_id' => $rows[0]['store_id'], 'error' => mb_substr($e->getMessage(), 0, 300)]);
+            Log::warning('A batch of cost rows was refused: writing row by row', ['store_id' => $storeId, 'error' => mb_substr($e->getMessage(), 0, 300)]);
         }
 
         $written = [];
         foreach ($rows as $row) {
             foreach ([$row, self::withoutFigures($row)] as $attempt) {
                 try {
-                    DB::transaction(fn () => DB::table('order_item_costs')->insertOrIgnore([$attempt]));
+                    $this->stock['movements'] += $this->ledger->locked($storeId, fn () => $this->store($storeId, [$attempt], $postings));
                     $written[] = $attempt;
 
                     continue 2;
                 } catch (QueryException $e) {
-                    Log::warning('A cost row was refused', ['store_id' => $row['store_id'], 'order_item_id' => $row['order_item_id'], 'error' => mb_substr($e->getMessage(), 0, 300)]);
+                    Log::warning('A cost row was refused', ['store_id' => $storeId, 'order_item_id' => $row['order_item_id'], 'error' => mb_substr($e->getMessage(), 0, 300)]);
                 }
             }
         }
@@ -403,54 +487,104 @@ final class CostSweeper
         return $written;
     }
 
-    /** A plain line (its variant's recipe and its modifiers) or a daily set (its parts as sold). */
-    private static function line(CostCalculator $calculator, object $line): SoldLineCost
+    /**
+     * Inside the store's ledger lock: the cost rows of the lines that have none yet, and their movements. Every
+     * sweeper of the store waits for this lock, so what is read here cannot change before the commit:
+     * - a line that has a cost row by now is left alone, row and movements (another worker was first);
+     * - a line that has `sale` rows in the ledger but no cost row (the row was removed for a repair) gets its cost
+     *   row back and is not deducted again.
+     * Returns the number of ledger rows written.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @param  array<int, list<StockPosting>>  $postings
+     */
+    private function store(int $storeId, array $rows, array $postings): int
+    {
+        $ids = array_map(fn (array $row) => (int) $row['order_item_id'], $rows);
+        $costed = array_flip(DB::table('order_item_costs')->whereIn('order_item_id', $ids)->pluck('order_item_id')->map(fn ($id) => (int) $id)->all());
+        $fresh = array_values(array_filter($rows, fn (array $row) => !isset($costed[(int) $row['order_item_id']])));
+        if ($fresh === []) {
+            return 0;
+        }
+        // A plain insert: a row that is there after all raises, and the cost rows and movements roll back together
+        DB::table('order_item_costs')->insert($fresh);
+
+        $moving = array_values(array_filter(array_map(fn (array $row) => (int) $row['order_item_id'], $fresh), fn (int $id) => isset($postings[$id])));
+        if ($moving === []) {
+            return 0;
+        }
+        $deducted = $this->ledger->saleRows($storeId, $moving);
+        $moves = [];
+        foreach ($moving as $id) {
+            if (!$deducted->has($id)) {
+                $moves = [...$moves, ...$postings[$id]];
+            }
+        }
+
+        return $moves === [] ? 0 : count($this->ledger->post($storeId, $moves));
+    }
+
+    /**
+     * A plain line (its variant's recipe and its modifiers) or a daily set (its parts as sold): what it cost, what it
+     * takes from the store room (Consumption::quantities) and the raw ingredients its cost was priced by.
+     *
+     * @return array{0: SoldLineCost, 1: array<int, string>, 2: list<int>}
+     */
+    private static function line(CostCalculator $calculator, Consumption $consumption, object $line): array
+    {
+        [$cost, $taken, $priced] = self::exact($calculator, $consumption, $line);
+
+        return [$cost, Consumption::quantities($taken), $priced];
+    }
+
+    /**
+     * line() before its quantities are rounded (a combo sums its parts exactly and rounds once).
+     *
+     * @return array{0: SoldLineCost, 1: array<int, \Brick\Math\BigRational>, 2: list<int>}
+     */
+    private static function exact(CostCalculator $calculator, Consumption $consumption, object $line): array
     {
         $none = new SoldLineCost(CostStatus::NO_RECIPE, null, '0.00', null, null);
-        $setParts = self::json($line->set_parts);
+        $setParts = LineStock::setParts($line->set_parts);
         if ($setParts !== []) {
-            $parts = [];
-            foreach ($setParts as $part) {
-                if (is_array($part) && isset($part['variant_id'])) {
-                    $parts[] = ['variant_id' => (int) $part['variant_id'], 'quantity' => $part['quantity'] ?? 1];
-                }
-            }
-            $cost = $calculator->soldParts($parts, (string) $line->quantity);
+            $cost = $calculator->soldParts($setParts, (string) $line->quantity);
             if ($cost->status !== CostStatus::NO_RECIPE || $line->product_variant_id === null) {
-                return $cost;
+                return [$cost, ...LineStock::line($consumption, $line, true)];
             }
         }
         // A line whose variant is gone (or a hand-typed one) has nothing to be costed by
         if ($line->product_variant_id === null) {
-            return $none;
+            return [$none, [], []];
         }
 
-        $modifiers = [];
-        foreach (self::json($line->modifiers) as $modifier) {
-            if (is_array($modifier) && isset($modifier['id'])) {
-                $modifiers[] = ['id' => (int) $modifier['id'], 'quantity' => $modifier['quantity'] ?? 1];
-            }
-        }
-
-        return $calculator->soldLine((int) $line->product_variant_id, (string) $line->quantity, $modifiers, MenuUnit::tryFrom((string) $line->unit));
+        return [
+            $calculator->soldLine((int) $line->product_variant_id, (string) $line->quantity, LineStock::modifiers($line->modifiers), MenuUnit::tryFrom((string) $line->unit)),
+            ...LineStock::line($consumption, $line, false),
+        ];
     }
 
     /**
      * A combo line: the sum of its parts' kitchen lines (each costed by its own recipe, with its modifiers; their
      * quantities already hold the combo's quantity). `costed` when every part is; `no_recipe` when no part has a
-     * recipe; `partial` otherwise (the total is then the part that could be costed).
+     * recipe; `partial` otherwise (the total is then the part that could be costed). Its consumption is the sum of
+     * the parts' (a part served from a qozon gives nothing).
      *
      * @param  list<object>  $parts
+     * @return array{0: SoldLineCost, 1: array<int, string>, 2: list<int>}
      */
-    private static function combo(CostCalculator $calculator, array $parts, string $quantity): SoldLineCost
+    private static function combo(CostCalculator $calculator, Consumption $consumption, array $parts, string $quantity): array
     {
         $total = BigDecimal::zero();
         $modifiers = BigDecimal::zero();
         $missing = [];
         $withRecipe = 0;
         $complete = true;
+        $taken = [];
+        $priced = [];
         foreach ($parts as $part) {
-            $cost = self::line($calculator, $part);
+            [$cost, $takes, $by] = self::exact($calculator, $consumption, $part);
+            $taken[] = $takes;
+            $priced = [...$priced, ...$by];
             $complete = $complete && $cost->status === CostStatus::OK;
             $missing = array_merge($missing, $cost->missing);
             if ($cost->costTotal === null) {
@@ -460,32 +594,22 @@ final class CostSweeper
             $total = $total->plus($cost->costTotal);
             $modifiers = $modifiers->plus($cost->modifiersCost);
         }
+        $taken = Consumption::quantities(...$taken);
+        $priced = array_values(array_unique($priced));
         if ($withRecipe === 0) {
-            return new SoldLineCost(CostStatus::NO_RECIPE, null, '0.00', null, null);
+            return [new SoldLineCost(CostStatus::NO_RECIPE, null, '0.00', null, null), $taken, $priced];
         }
 
         $count = BigDecimal::of($quantity);
 
-        return new SoldLineCost(
+        return [new SoldLineCost(
             $complete ? CostStatus::OK : CostStatus::PRICE_MISSING,
             $count->isPositive() ? $total->dividedBy($count, CostResult::UNIT_SCALE, RoundingMode::HalfUp)->__toString() : null,
             $modifiers->toScale(CostResult::MONEY_SCALE, RoundingMode::HalfUp)->__toString(),
             $total->toScale(CostResult::MONEY_SCALE, RoundingMode::HalfUp)->__toString(),
             null,
             array_values(array_unique($missing)),
-        );
-    }
-
-    /**
-     * @return array<int|string, mixed>
-     */
-    private static function json(mixed $value): array
-    {
-        if (is_string($value) && $value !== '') {
-            $value = json_decode($value, true);
-        }
-
-        return is_array($value) ? $value : [];
+        ), $taken, $priced];
     }
 
     /**
