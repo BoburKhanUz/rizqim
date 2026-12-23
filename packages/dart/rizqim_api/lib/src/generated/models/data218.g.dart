@@ -15,6 +15,7 @@ Data218 _$Data218FromJson(Map<String, dynamic> json) => Data218(
       .toList(),
   perBranch: json['per_branch'] as bool,
   includeProfit: json['include_profit'] as bool,
+  includeLowStock: json['include_low_stock'] as bool,
   timezone: json['timezone'] as String,
   nextDueAt: json['next_due_at'] as String?,
   sendTimes: (json['send_times'] as List<dynamic>)
@@ -36,6 +37,7 @@ Map<String, dynamic> _$Data218ToJson(Data218 instance) => <String, dynamic>{
   'branch_ids': instance.branchIds,
   'per_branch': instance.perBranch,
   'include_profit': instance.includeProfit,
+  'include_low_stock': instance.includeLowStock,
   'timezone': instance.timezone,
   'next_due_at': instance.nextDueAt,
   'send_times': instance.sendTimes,

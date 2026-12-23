@@ -41,6 +41,8 @@ class BranchService
         'customer_accounts', 'customer_account_entries', 'order_bills', 'pos_refunds', 'vouchers', 'voucher_entries', 'fiscal_receipts',
         // A2: the stock ledger of the branch (receipts, movements, balances)
         'stock_receipts', 'stock_movements', 'ingredient_stocks',
+        // A3: counts, write-offs and the low-stock thresholds of the branch
+        'stock_counts', 'stock_count_lines', 'stock_writeoffs', 'stock_thresholds',
     ];
 
     public const HISTORY_REFUSAL = "Filialda kassa smenalari yoki pul harakatlari tarixi bor, uni o'chirib bo'lmaydi. O'rniga uni faol emas qiling.";

@@ -4,46 +4,27 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'count7.dart';
+import 'lines26.dart';
+import 'after_count.dart';
+
 part 'data268.g.dart';
 
 @JsonSerializable()
 class Data268 {
   const Data268({
-    required this.id,
-    required this.branchId,
-    required this.type,
-    required this.subjectId,
-    required this.subjectUuid,
-    required this.name,
-    required this.reason,
-    required this.until,
-    required this.createdBy,
-    required this.createdByName,
-    required this.createdAt,
+    required this.count,
+    required this.lines,
+    required this.afterCount,
   });
 
   factory Data268.fromJson(Map<String, Object?> json) =>
       _$Data268FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String type;
-  @JsonKey(name: 'subject_id')
-  final int subjectId;
-  @JsonKey(name: 'subject_uuid')
-  final dynamic subjectUuid;
-  final dynamic name;
-  final String? reason;
-  final String? until;
-  @JsonKey(name: 'created_by')
-  final int? createdBy;
-
-  /// The store's own staff only (a super admin's entry shows no name)
-  @JsonKey(name: 'created_by_name')
-  final String? createdByName;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final Count7 count;
+  final List<Lines26> lines;
+  @JsonKey(name: 'after_count')
+  final AfterCount afterCount;
 
   Map<String, Object?> toJson() => _$Data268ToJson(this);
 }

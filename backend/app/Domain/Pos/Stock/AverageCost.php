@@ -26,7 +26,13 @@ use InvalidArgumentException;
  *                                      set, else the journal price, looked up by StockLedger::post() and stored in
  *                                      the row's avg_cost_after); without one, A
  *
- * Only `in` changes the average. Which rows SAY they set one (stock_movements.avg_cost_after, what the cost book
+ *   adjust (a posted stock count, wave A3): d of either sign
+ *                                      Q + d, A; adding stock (d > 0) without an average: the price the row carries
+ *                                      (the journal price: a first count is the opening balance); without that, null
+ *   waste (a write-off, a cooked line voided, wave A3): x
+ *                                      Q - x, A; its void: Q + x, A
+ *
+ * Only `in` changes an average that exists. Which rows SAY they set one (stock_movements.avg_cost_after, what the cost book
  * reads as a branch's average): the `in` rows that carry an amount. An unpriced stock-in that adopted the journal
  * price values the balance at it and says nothing (money review S1: that figure is the journal's, not a purchase). Units sold while Q <= 0 keep the cost they were written with: nothing is costed
  * backwards. The arithmetic is exact (fractions); the average is rounded ONCE per event, half-up, to 4 decimals, and
@@ -146,7 +152,8 @@ final class AverageCost
      * an amount.
      *
      * For an `in` row without an amount, $unitCost is the fallback price (the journal price adopted as the average
-     * when there was none). For the reversal of a priced line, $restored is voidIn()'s: post() looks it up, the
+     * when there was none). For an `adjust` row it is the price the difference was valued at, adopted as the average
+     * only when stock is added and there was none; such a row never says it priced anything. For the reversal of a priced line, $restored is voidIn()'s: post() looks it up, the
      * replay passes the row's stored avg_cost_after (it is used in the very case it was stored for).
      *
      * @return array{quantity: string, average: string|null, priced: bool}
@@ -155,7 +162,11 @@ final class AverageCost
     {
         $moved = BigDecimal::of($signedQuantity);
         if ($kind !== StockMovementKind::IN) {
-            return self::state(BigDecimal::of($quantity)->plus($moved), $average) + ['priced' => false];
+            // A3 (design D4): a count that adds stock where there is no average is the opening balance, valued at the
+            // price the row carries (the journal price). Nothing else that is not a stock-in ever sets an average
+            $adopted = $kind === StockMovementKind::ADJUST && $average === null && $moved->isPositive() ? $unitCost : $average;
+
+            return self::state(BigDecimal::of($quantity)->plus($moved), $adopted) + ['priced' => false];
         }
 
         $next = $moved->isNegative()

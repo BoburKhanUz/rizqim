@@ -56,14 +56,14 @@ describe('BalancesView', () => {
   });
 
   it('says when there is nothing yet', async () => {
-    mockFetch({ ...stockRoutes(), 'GET /api/v1/owner/stock/balances': () => ok({ sees_money: true, balances: [] }) });
+    mockFetch({ ...stockRoutes(), 'GET /api/v1/owner/stock/balances': () => ok({ sees_money: true, balances: [] }, { low_count: 0 }) });
     renderPage(<BalancesView />);
     expect(await screen.findByText("Omborda hali hech narsa yo'q")).toBeInTheDocument();
   });
 
   it("shows the server's error and reads again", async () => {
     let fail = true;
-    mockFetch({ ...stockRoutes(), 'GET /api/v1/owner/stock/balances': () => (fail ? json({ success: false, message: 'Ombor band' }, 422) : ok({ sees_money: true, balances: [] })) });
+    mockFetch({ ...stockRoutes(), 'GET /api/v1/owner/stock/balances': () => (fail ? json({ success: false, message: 'Ombor band' }, 422) : ok({ sees_money: true, balances: [] }, { low_count: 0 })) });
     const user = userEvent.setup();
     renderPage(<BalancesView />);
     await screen.findByText('Ombor band');

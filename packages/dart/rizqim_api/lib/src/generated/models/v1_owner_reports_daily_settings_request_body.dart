@@ -18,6 +18,7 @@ class V1OwnerReportsDailySettingsRequestBody {
     this.branchIds,
     this.perBranch,
     this.includeProfit,
+    this.includeLowStock,
   });
 
   factory V1OwnerReportsDailySettingsRequestBody.fromJson(
@@ -34,6 +35,8 @@ class V1OwnerReportsDailySettingsRequestBody {
   final bool? perBranch;
   @JsonKey(name: 'include_profit')
   final bool? includeProfit;
+  @JsonKey(name: 'include_low_stock')
+  final bool? includeLowStock;
 
   Map<String, Object?> toJson() =>
       _$V1OwnerReportsDailySettingsRequestBodyToJson(this);

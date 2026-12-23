@@ -72,8 +72,7 @@ function Movements({ branchId, money, initialIngredient }: StockContext & { init
             allLabel={t('stock_allKinds')}
             value={kind}
             onChange={(value) => setKind(value as StockMovementKindKey | '')}
-            // adjust and waste are not written yet
-            options={STOCK_MOVEMENT_KINDS.filter((value) => value !== 'adjust' && value !== 'waste').map((value) => ({ value, label: t(`stock_kind_${value}`) }))}
+            options={STOCK_MOVEMENT_KINDS.map((value) => ({ value, label: t(`stock_kind_${value}`) }))}
           />
         </HistoryFilters>
         {long && (
@@ -141,6 +140,22 @@ const storeDay = (iso: string): string => inZone(iso, STORE_TIME_ZONE)?.day ?? i
 // Days of posting: the list's order and the date filter's. A sale that arrived later (an offline till) shows its own date.
 const dayOf = (row: StockMovementRow): string => storeDay(row.posted_at);
 
+// Where the source of a row is shown; an order's line (a sale, a cooked void) has no page of its own here
+function sourceHref(row: StockMovementRow): string | null {
+  switch (row.source_type) {
+    case 'receipt':
+      return '/stock/receipts';
+    case 'menu_batch':
+      return '/stoplist/batches';
+    case 'count':
+      return row.source_uuid ? `/stock/counts/${row.source_uuid}` : '/stock/counts';
+    case 'writeoff':
+      return '/stock/waste';
+    default:
+      return null;
+  }
+}
+
 function MovementRow({ row, money }: { row: StockMovementRow; money: boolean }) {
   const { t, language } = useI18n();
   const unit = row.base_unit ? ` ${unitLabel(row.base_unit, language)}` : '';
@@ -149,7 +164,7 @@ function MovementRow({ row, money }: { row: StockMovementRow; money: boolean }) 
   const source = row.source_label ?? `${t(`stock_source_${row.source_type}`)} #${row.source_id}`;
   const happened = inZone(row.occurred_at, STORE_TIME_ZONE);
   const otherDay = happened !== null && happened.day !== dayOf(row);
-  const href = row.source_type === 'receipt' ? '/stock/receipts' : row.source_type === 'menu_batch' ? '/stoplist/batches' : null;
+  const href = sourceHref(row);
   return (
     <tr>
       <Td muted>

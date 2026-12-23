@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property numeric-string|null $amount what was paid (`in` rows only; negative on a reversal)
  * @property numeric-string $quantity_after the branch's balance after this row
  * @property numeric-string|null $avg_cost_after the moving average after this row; set only on the `in` rows that priced it
- * @property string $source_type order_item | menu_batch | receipt (no foreign key)
+ * @property string $source_type order_item | menu_batch | receipt | count | writeoff (no foreign key)
  * @property int $source_id
  * @property int $seq
  * @property numeric-string|null $source_quantity menu_batches.quantity_produced this posting brought the ledger up to
@@ -41,6 +41,15 @@ class StockMovement extends Model
     public const SOURCE_MENU_BATCH = 'menu_batch';
 
     public const SOURCE_RECEIPT = 'receipt';
+
+    /** A3: a posted stock count (stock_counts.id); kind `adjust` */
+    public const SOURCE_COUNT = 'count';
+
+    /** A3: a manual write-off (stock_writeoffs.id); kind `waste` */
+    public const SOURCE_WRITEOFF = 'writeoff';
+
+    /** Every value stock_movements.source_type accepts (the CHECK of migration 2026_12_31_100110) */
+    public const SOURCES = [self::SOURCE_ORDER_ITEM, self::SOURCE_MENU_BATCH, self::SOURCE_RECEIPT, self::SOURCE_COUNT, self::SOURCE_WRITEOFF];
 
     public $timestamps = false;
 

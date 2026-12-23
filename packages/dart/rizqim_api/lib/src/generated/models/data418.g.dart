@@ -7,23 +7,25 @@ part of 'data418.dart';
 // **************************************************************************
 
 Data418 _$Data418FromJson(Map<String, dynamic> json) => Data418(
-  status: json['status'] as String,
-  live: json['live'] as bool,
-  heartbeatSeconds: (json['heartbeat_seconds'] as num).toInt(),
-  silenceSeconds: (json['silence_seconds'] as num).toInt(),
-  pollSeconds: PollSeconds.fromJson(
-    json['poll_seconds'] as Map<String, dynamic>,
-  ),
-  reverb: json['reverb'] == null
-      ? null
-      : Reverb.fromJson(json['reverb'] as Map<String, dynamic>),
+  serverTime: json['server_time'] as String,
+  clockSkewSeconds: (json['clock_skew_seconds'] as num?)?.toInt(),
+  clockWarning: json['clock_warning'] as bool,
+  stoppedAt: (json['stopped_at'] as num?)?.toInt(),
+  results: (json['results'] as List<dynamic>)
+      .map((e) => Results2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  unreadable: (json['unreadable'] as List<dynamic>)
+      .map((e) => Unreadable.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  device: Device21.fromJson(json['device'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data418ToJson(Data418 instance) => <String, dynamic>{
-  'status': instance.status,
-  'live': instance.live,
-  'heartbeat_seconds': instance.heartbeatSeconds,
-  'silence_seconds': instance.silenceSeconds,
-  'poll_seconds': instance.pollSeconds,
-  'reverb': instance.reverb,
+  'server_time': instance.serverTime,
+  'clock_skew_seconds': instance.clockSkewSeconds,
+  'clock_warning': instance.clockWarning,
+  'stopped_at': instance.stoppedAt,
+  'results': instance.results,
+  'unreadable': instance.unreadable,
+  'device': instance.device,
 };

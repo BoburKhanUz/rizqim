@@ -16,7 +16,7 @@ trait PurgesStores
 {
     /**
      * Removes the stores for good: their rows in every table of TenantRls::TABLES (children before the tables they
-     * reference; audit lines and the stock ledger with their append-only trigger off for that moment), the money records of their orders,
+     * reference; audit lines, the stock ledger and closed stock counts with their guarding trigger off for that moment), the money records of their orders,
      * the stores (what is left goes with them by its own ON DELETE CASCADE) and then the users: the stores' staff and
      * $userIds (customers, referrers), with the audit lines that name them and no store.
      *
@@ -66,13 +66,15 @@ trait PurgesStores
 
                 continue;
             }
-            if ($table === 'stock_movements') {
-                // Wave A2: the stock ledger is append-only too
-                $this->purgeAsOwner('ALTER TABLE stock_movements DISABLE TRIGGER stock_movements_append_only');
+            // Wave A2: the stock ledger is append-only too. Wave A3: a posted or cancelled stock count and its lines
+            // never change either (migration 2026_12_31_100100)
+            $guard = ['stock_movements' => 'stock_movements_append_only', 'stock_counts' => 'stock_counts_frozen', 'stock_count_lines' => 'stock_count_lines_frozen'][$table] ?? null;
+            if ($guard !== null) {
+                $this->purgeAsOwner("ALTER TABLE {$table} DISABLE TRIGGER {$guard}");
                 try {
-                    DB::table('stock_movements')->whereIn('store_id', $storeIds)->delete();
+                    DB::table($table)->whereIn('store_id', $storeIds)->delete();
                 } finally {
-                    $this->purgeAsOwner('ALTER TABLE stock_movements ENABLE TRIGGER stock_movements_append_only');
+                    $this->purgeAsOwner("ALTER TABLE {$table} ENABLE TRIGGER {$guard}");
                 }
 
                 continue;

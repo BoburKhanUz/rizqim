@@ -878,6 +878,40 @@ $owner = [
     ],
     'GET api/v1/owner/stock/receipts/{uuid}' => ['params' => $uuid('stock_receipt'), 'ok' => $o(200, 200, 403)],
     'POST api/v1/owner/stock/receipts/{uuid}/void' => ['params' => $uuid('stock_receipt'), 'body' => fn (array $s) => ['reason' => 'Xato kiritilgan'], 'ok' => $o(200, 200, 403)],
+    // Wave A3 (nazorat): counts, write-offs, thresholds and their reports. The world's count is an open draft with one
+    // line, so the approver's calls answer 409 count_changed and a second count 409 count_open (listed in `uncovered`: another
+    // store's count in the state they need is 404 in StockControlPermissionsTest)
+    'GET api/v1/owner/stock/counts' => ['body' => $branch, 'ok' => $o(200, 200, 403)],
+    'POST api/v1/owner/stock/counts' => ['body' => fn (array $s) => ['branch_id' => $s['branch']->id, 'idempotency_key' => '5b1e9d7c-3a2f-4e6b-8c1d-7f9a0b2c4d6e'], 'ok' => $o(409, 409, 403)],
+    'GET api/v1/owner/stock/counts/{uuid}' => ['params' => $uuid('stock_count'), 'ok' => $o(200, 200, 403)],
+    'PUT api/v1/owner/stock/counts/{uuid}/lines' => [
+        'params' => $uuid('stock_count'),
+        'body' => fn (array $s) => ['lines' => [['ingredient_id' => $s['ingredient']->id, 'quantity' => '3', 'unit' => 'kg']]],
+        // The world's count was opened by the owner: only the opener and the owner type its lines (A3 security
+        // review B1), so the manager is answered 403 not_own_draft
+        'ok' => $o(200, 403, 403),
+    ],
+    'POST api/v1/owner/stock/counts/{uuid}/submit' => ['params' => $uuid('stock_count'), 'ok' => $o(200, 200, 403)],
+    'POST api/v1/owner/stock/counts/{uuid}/cancel' => ['params' => $uuid('stock_count'), 'body' => fn (array $s) => ['reason' => 'Xato ochilgan'], 'ok' => $o(200, 200, 403)],
+    'POST api/v1/owner/stock/counts/{uuid}/reopen' => ['params' => $uuid('stock_count'), 'body' => fn (array $s) => ['reason' => 'Qayta sanang'], 'ok' => $o(409, 409, 403)],
+    'GET api/v1/owner/stock/counts/{uuid}/review' => ['params' => $uuid('stock_count'), 'ok' => $o(409, 409, 403)],
+    'POST api/v1/owner/stock/counts/{uuid}/post' => ['params' => $uuid('stock_count'), 'ok' => $o(409, 409, 403)],
+    'GET api/v1/owner/stock/counts/{uuid}/variance' => ['params' => $uuid('stock_count'), 'ok' => $o(409, 409, 403)],
+    'GET api/v1/owner/stock/writeoffs' => ['body' => $branch, 'ok' => $o(200, 200, 403)],
+    'POST api/v1/owner/stock/writeoffs' => [
+        'body' => fn (array $s) => [
+            'branch_id' => $s['branch']->id, 'idempotency_key' => '8c4f2a6e-1d3b-4a5c-9e7f-2b4d6f8a0c1e', 'reason' => 'spoiled', 'confirm' => true,
+            'lines' => [['ingredient_id' => $s['ingredient']->id, 'quantity' => '1', 'unit' => 'kg']],
+        ],
+        'ok' => $o(201, 201, 403),
+    ],
+    'POST api/v1/owner/stock/writeoffs/{uuid}/void' => ['params' => $uuid('stock_writeoff'), 'body' => fn (array $s) => ['reason' => 'Xato kiritilgan'], 'ok' => $o(200, 200, 403)],
+    'PUT api/v1/owner/stock/thresholds' => [
+        'body' => fn (array $s) => ['branch_id' => $s['branch']->id, 'items' => [['ingredient_id' => $s['ingredient']->id, 'min_quantity' => '5', 'unit' => 'kg']]],
+        'ok' => $o(200, 200, 403),
+    ],
+    'GET api/v1/owner/stock/waste' => ['body' => $branch, 'ok' => $o(200, 200, 403)],
+    'GET api/v1/owner/stock/no-recipe' => ['body' => $branch, 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/stop-list' => ['body' => $branch, 'filter' => true, 'ok' => $o(200)],
     'POST api/v1/owner/stop-list' => ['body' => fn (array $s) => ['branch_id' => $s['branch']->id, 'type' => 'variant', 'id' => $s['tea']->id], 'ok' => $o(201, 201, 403)],
     'DELETE api/v1/owner/stop-list/{id}' => ['params' => $id('stop_entry'), 'ok' => $o(200, 200, 403)],
@@ -1004,6 +1038,11 @@ return [
         'POST api/v1/pos/customer-accounts/{uuid}/reminder' => 'needs a customer of the bot with the debtor\'s phone (422 no_telegram: the account is found, nothing is sent). Another store\'s and another branch\'s account are 404 in tests/Feature/Pos/DebtReminderTest.php',
         'POST api/v1/staff/orders/{uuid}/assembled' => 'needs an expo station and an order every station has finished (422 assembly_not_required)',
         'POST api/v1/orders/{uuid}/cancel' => 'the customer\'s own cancel: staff of the store are refused (403) for its own orders too; the customer is not a store actor',
+        'POST api/v1/owner/stock/counts' => 'one open count per branch: the world keeps a draft count open for the other count routes (A\'s call answers 409 count_open). Another store\'s branch is 404 in tests/Feature/Stock/Api/StockControlPermissionsTest.php',
+        'POST api/v1/owner/stock/counts/{uuid}/reopen' => 'needs a submitted count; the world\'s count is a draft (409 count_changed). StockControlPermissionsTest::test_another_store_reaches_nothing_of_this_one proves the 404 for a count of another store in the state the route needs',
+        'GET api/v1/owner/stock/counts/{uuid}/review' => 'needs a submitted count; the world\'s count is a draft (409 count_changed). StockControlPermissionsTest::test_another_store_reaches_nothing_of_this_one proves the 404 for a count of another store in the state the route needs',
+        'POST api/v1/owner/stock/counts/{uuid}/post' => 'needs a submitted count; the world\'s count is a draft (409 count_changed). StockControlPermissionsTest::test_another_store_reaches_nothing_of_this_one proves the 404 for a count of another store in the state the route needs',
+        'GET api/v1/owner/stock/counts/{uuid}/variance' => 'needs a posted count; the world\'s count is a draft (409 count_changed). StockControlPermissionsTest::test_another_store_reaches_nothing_of_this_one proves the 404 for a count of another store in the state the route needs',
     ],
     'routes' => $pos + $owner + $rest,
 ];

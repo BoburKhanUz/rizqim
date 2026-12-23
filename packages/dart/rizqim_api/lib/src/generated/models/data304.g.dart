@@ -7,13 +7,23 @@ part of 'data304.dart';
 // **************************************************************************
 
 Data304 _$Data304FromJson(Map<String, dynamic> json) => Data304(
-  bill: Bill5.fromJson(json['bill'] as Map<String, dynamic>),
-  copy: json['copy'] as bool,
-  order: Order8.fromJson(json['order'] as Map<String, dynamic>),
+  event: Event6.fromJson(json['event'] as Map<String, dynamic>),
+  summary: Summary14.fromJson(json['summary'] as Map<String, dynamic>),
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows16.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  entries: (json['entries'] as List<dynamic>)
+      .map((e) => Entries7.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  cancellation: json['cancellation'] == null
+      ? null
+      : Cancellation4.fromJson(json['cancellation'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data304ToJson(Data304 instance) => <String, dynamic>{
-  'bill': instance.bill,
-  'copy': instance.copy,
-  'order': instance.order,
+  'event': instance.event,
+  'summary': instance.summary,
+  'rows': instance.rows,
+  'entries': instance.entries,
+  'cancellation': instance.cancellation,
 };

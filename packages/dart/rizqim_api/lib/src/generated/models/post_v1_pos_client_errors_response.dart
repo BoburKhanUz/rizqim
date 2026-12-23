@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data327.dart';
+import 'data343.dart';
 
 part 'post_v1_pos_client_errors_response.g.dart';
 
@@ -21,7 +21,7 @@ class PostV1PosClientErrorsResponse {
 
   final bool success;
   final String message;
-  final Data327 data;
+  final Data343 data;
 
   Map<String, Object?> toJson() => _$PostV1PosClientErrorsResponseToJson(this);
 }

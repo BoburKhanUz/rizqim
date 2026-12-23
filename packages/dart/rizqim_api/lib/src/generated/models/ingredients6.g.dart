@@ -7,18 +7,24 @@ part of 'ingredients6.dart';
 // **************************************************************************
 
 Ingredients6 _$Ingredients6FromJson(Map<String, dynamic> json) => Ingredients6(
-  key: json['key'] as String,
-  name: json['name'] as String,
-  unit: json['unit'] as String,
-  perKg: json['per_kg'] as String,
+  reason: json['reason'] as String,
+  reasonLabel: json['reason_label'] as String,
+  ingredientId: (json['ingredient_id'] as num).toInt(),
+  name: json['name'] as String?,
+  baseUnit: json['base_unit'] as String?,
   quantity: json['quantity'] as String,
+  amount: json['amount'] as String?,
+  amountPartial: json['amount_partial'] as bool?,
 );
 
 Map<String, dynamic> _$Ingredients6ToJson(Ingredients6 instance) =>
     <String, dynamic>{
-      'key': instance.key,
+      'reason': instance.reason,
+      'reason_label': instance.reasonLabel,
+      'ingredient_id': instance.ingredientId,
       'name': instance.name,
-      'unit': instance.unit,
-      'per_kg': instance.perKg,
+      'base_unit': instance.baseUnit,
       'quantity': instance.quantity,
+      'amount': instance.amount,
+      'amount_partial': instance.amountPartial,
     };

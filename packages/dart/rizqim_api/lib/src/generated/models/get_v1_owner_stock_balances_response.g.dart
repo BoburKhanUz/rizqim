@@ -12,6 +12,7 @@ GetV1OwnerStockBalancesResponse _$GetV1OwnerStockBalancesResponseFromJson(
   success: json['success'] as bool,
   message: json['message'] as String,
   data: Data260.fromJson(json['data'] as Map<String, dynamic>),
+  meta: Meta2.fromJson(json['meta'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerStockBalancesResponseToJson(
@@ -20,4 +21,5 @@ Map<String, dynamic> _$GetV1OwnerStockBalancesResponseToJson(
   'success': instance.success,
   'message': instance.message,
   'data': instance.data,
+  'meta': instance.meta,
 };

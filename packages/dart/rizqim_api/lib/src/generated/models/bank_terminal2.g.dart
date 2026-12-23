@@ -44,7 +44,7 @@ BankTerminal2 _$BankTerminal2FromJson(Map<String, dynamic> json) =>
       note: json['note'] as String?,
       enteredBy: json['entered_by'] == null
           ? null
-          : EnteredBy5.fromJson(json['entered_by'] as Map<String, dynamic>),
+          : EnteredBy6.fromJson(json['entered_by'] as Map<String, dynamic>),
       alertedAt: json['alerted_at'] as String?,
       createdAt: json['created_at'] as String?,
       updatedAt: json['updated_at'] as String?,

@@ -10,7 +10,7 @@ Settlement4 _$Settlement4FromJson(Map<String, dynamic> json) => Settlement4(
   event: Event10.fromJson(json['event'] as Map<String, dynamic>),
   guests: Guests3.fromJson(json['guests'] as Map<String, dynamic>),
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines35.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines45.fromJson(e as Map<String, dynamic>))
       .toList(),
   packageTotal: json['package_total'] as String,
   hallTotal: json['hall_total'] as String,

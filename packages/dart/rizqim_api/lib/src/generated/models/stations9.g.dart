@@ -10,7 +10,7 @@ Stations9 _$Stations9FromJson(Map<String, dynamic> json) => Stations9(
   stationId: (json['station_id'] as num?)?.toInt(),
   name: json['name'] as String,
   dishes: (json['dishes'] as List<dynamic>)
-      .map((e) => Dishes5.fromJson(e as Map<String, dynamic>))
+      .map((e) => Dishes7.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

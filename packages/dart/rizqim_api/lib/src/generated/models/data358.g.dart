@@ -7,17 +7,27 @@ part of 'data358.dart';
 // **************************************************************************
 
 Data358 _$Data358FromJson(Map<String, dynamic> json) => Data358(
-  order: Order11.fromJson(json['order'] as Map<String, dynamic>),
-  bills: (json['bills'] as List<dynamic>)
-      .map((e) => Bills3.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  refunds: (json['refunds'] as List<dynamic>)
-      .map((e) => Refunds5.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  uuid: json['uuid'] as String,
+  name: json['name'] as String,
+  phone: json['phone'] as String?,
+  code: json['code'] as String,
+  dailyLimit: json['daily_limit'] as String?,
+  mealsPerDay: (json['meals_per_day'] as num?)?.toInt(),
+  isActive: json['is_active'] as bool,
+  note: json['note'] as String?,
+  createdAt: json['created_at'] as String?,
+  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data358ToJson(Data358 instance) => <String, dynamic>{
-  'order': instance.order,
-  'bills': instance.bills,
-  'refunds': instance.refunds,
+  'uuid': instance.uuid,
+  'name': instance.name,
+  'phone': instance.phone,
+  'code': instance.code,
+  'daily_limit': instance.dailyLimit,
+  'meals_per_day': instance.mealsPerDay,
+  'is_active': instance.isActive,
+  'note': instance.note,
+  'created_at': instance.createdAt,
+  'updated_at': instance.updatedAt,
 };

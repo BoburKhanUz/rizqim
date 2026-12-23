@@ -7,23 +7,39 @@ part of 'data310.dart';
 // **************************************************************************
 
 Data310 _$Data310FromJson(Map<String, dynamic> json) => Data310(
-  branchId: (json['branch_id'] as num).toInt(),
-  from: json['from'] as String,
-  to: json['to'] as String,
-  timezone: json['timezone'] as String,
-  rooms: (json['rooms'] as List<dynamic>)
-      .map((e) => Rooms.fromJson(e as Map<String, dynamic>))
+  event: Event12.fromJson(json['event'] as Map<String, dynamic>),
+  guests: Guests5.fromJson(json['guests'] as Map<String, dynamic>),
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines48.fromJson(e as Map<String, dynamic>))
       .toList(),
-  unassigned: (json['unassigned'] as List<dynamic>)
-      .map((e) => Unassigned.fromJson(e as Map<String, dynamic>))
+  packageTotal: json['package_total'] as String,
+  hallTotal: json['hall_total'] as String,
+  extrasTotal: json['extras_total'] as String,
+  orders: Orders5.fromJson(json['orders'] as Map<String, dynamic>),
+  total: json['total'] as String,
+  advances: Advances4.fromJson(json['advances'] as Map<String, dynamic>),
+  due: json['due'] as String,
+  excess: json['excess'] as String,
+  settlement: json['settlement'] == null
+      ? null
+      : Settlement6.fromJson(json['settlement'] as Map<String, dynamic>),
+  warnings: (json['warnings'] as List<dynamic>)
+      .map((e) => Warnings20.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data310ToJson(Data310 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'from': instance.from,
-  'to': instance.to,
-  'timezone': instance.timezone,
-  'rooms': instance.rooms,
-  'unassigned': instance.unassigned,
+  'event': instance.event,
+  'guests': instance.guests,
+  'lines': instance.lines,
+  'package_total': instance.packageTotal,
+  'hall_total': instance.hallTotal,
+  'extras_total': instance.extrasTotal,
+  'orders': instance.orders,
+  'total': instance.total,
+  'advances': instance.advances,
+  'due': instance.due,
+  'excess': instance.excess,
+  'settlement': instance.settlement,
+  'warnings': instance.warnings,
 };

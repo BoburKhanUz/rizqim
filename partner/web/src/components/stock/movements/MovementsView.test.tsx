@@ -76,6 +76,23 @@ describe('MovementsView', () => {
     await waitFor(() => expect(queries(calls).at(-1)?.get('kind')).toBe('in'));
   });
 
+  it('names counts and write-offs and links to their pages', async () => {
+    mockFetch({
+      ...routes(),
+      'GET /api/v1/owner/stock/movements': () =>
+        page([
+          movement(4, { kind: 'adjust', source_type: 'count', source_uuid: 'c-1', source_label: 'Sanoq №1' }),
+          movement(3, { kind: 'waste', source_type: 'writeoff', source_uuid: 'w-1', source_label: 'Buzildi' }),
+        ]),
+    });
+    renderPage(<MovementsView />);
+    expect(await screen.findByText('Sanoq tuzatishi', { selector: 'span' })).toBeInTheDocument();
+    expect(screen.getByText('Chiqit', { selector: 'span' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sanoq №1' })).toHaveAttribute('href', '/stock/counts/c-1');
+    expect(screen.getByRole('link', { name: 'Buzildi' })).toHaveAttribute('href', '/stock/waste');
+    expect(screen.getByRole('option', { name: 'Chiqit' })).toBeInTheDocument();
+  });
+
   it('has no money columns without a cost permission', async () => {
     mockFetch(routes(['stock.view']));
     renderPage(<MovementsView />);

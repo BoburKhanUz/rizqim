@@ -6,18 +6,9 @@ part of 'data363.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data363 _$Data363FromJson(Map<String, dynamic> json) => Data363(
-  order: Order12.fromJson(json['order'] as Map<String, dynamic>),
-  bills: (json['bills'] as List<dynamic>)
-      .map((e) => Bills5.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  refunds: (json['refunds'] as List<dynamic>)
-      .map((e) => Refunds6.fromJson(e as Map<String, dynamic>))
-      .toList(),
-);
+Data363 _$Data363FromJson(Map<String, dynamic> json) =>
+    Data363(stored: json['stored'] as bool);
 
 Map<String, dynamic> _$Data363ToJson(Data363 instance) => <String, dynamic>{
-  'order': instance.order,
-  'bills': instance.bills,
-  'refunds': instance.refunds,
+  'stored': instance.stored,
 };

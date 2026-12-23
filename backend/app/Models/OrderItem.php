@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property \Illuminate\Support\Carbon|null $voided_at
  * @property int|null $voided_by
  * @property string|null $void_reason
+ * @property bool|null $void_restock whether the void gave the line's stock and portion back (null: not voided, or voided before A3)
  * @property int|null $seat_no
  * @property string|null $note
  *
@@ -62,14 +63,14 @@ class OrderItem extends Model
         'batch_quantity', 'kitchen_status', 'ready_at', 'round_no', 'fire_mode', 'station_id', 'sent_at', 'due_at',
         'added_by', 'voided_at', 'voided_by', 'void_reason', 'seat_no', 'note', 'client_line_id', 'price_source',
         'set_parts', 'course_no', 'weight_status', 'weight_basis', 'weighed_by', 'weighed_at', 'combo_parts',
-        'combo_parent_id', 'brand_id', 'brand', 'stock_taken', 'mxik_code', 'package_code', 'vat_rate',
+        'combo_parent_id', 'brand_id', 'brand', 'stock_taken', 'void_restock', 'mxik_code', 'package_code', 'vat_rate',
     ];
 
     /**
      * Not part of any response: the variant stock the line took (PosLineBuilder, CreateOrderAction) and the fiscal
      * snapshot (read by AccountingExport only).
      */
-    protected $hidden = ['stock_taken', 'mxik_code', 'package_code', 'vat_rate'];
+    protected $hidden = ['stock_taken', 'void_restock', 'mxik_code', 'package_code', 'vat_rate'];
 
     protected $casts = [
         'unit' => \App\Enums\MenuUnit::class,
@@ -87,6 +88,7 @@ class OrderItem extends Model
         'due_at' => 'datetime',
         'added_by' => 'integer',
         'voided_at' => 'datetime',
+        'void_restock' => 'boolean',
         'voided_by' => 'integer',
         'seat_no' => 'integer',
         // P6-21 / P6-25

@@ -41,6 +41,10 @@ final class RolePermissions
                 // price or an amount still needs costs.*. No floor role has either by default; the owner may grant
                 // both to any of them (a cook who enters the bozorlik)
                 P::STOCK_VIEW, P::STOCK_MANAGE,
+                // A3 (owner's decisions 23.12.2026): the manager counts the store room and approves counts (never one
+                // they sent in themselves: StockCounts::post, `own_count`), and voids a write-off. stock.count may be
+                // granted to any role (a cook counts blind); stock.adjust to a manager only (Permission::isGrantableTo)
+                P::STOCK_COUNT, P::STOCK_ADJUST,
             ],
             // Closes bills and takes payment; cancelling, refunds and voids need a manager. A discount up to the
             // branch's pos_settings.cashier_discount_max_percent comes with pos.take_payment (P3-37, PosOrderService)

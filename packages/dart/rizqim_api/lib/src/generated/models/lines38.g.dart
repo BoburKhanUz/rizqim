@@ -7,21 +7,17 @@ part of 'lines38.dart';
 // **************************************************************************
 
 Lines38 _$Lines38FromJson(Map<String, dynamic> json) => Lines38(
-  uuid: json['uuid'] as String,
-  kind: json['kind'] as String,
-  name: json['name'] as String,
-  unitPrice: json['unit_price'] as String,
-  quantity: json['quantity'] as String,
-  persons: (json['persons'] as num?)?.toInt(),
-  amount: json['amount'] as String,
+  type: json['type'] as String,
+  label: json['label'] as String,
+  quantity: (json['quantity'] as num).toInt(),
+  unitPrice: json['unit_price'] as num,
+  amount: json['amount'] as num,
 );
 
 Map<String, dynamic> _$Lines38ToJson(Lines38 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'kind': instance.kind,
-  'name': instance.name,
-  'unit_price': instance.unitPrice,
+  'type': instance.type,
+  'label': instance.label,
   'quantity': instance.quantity,
-  'persons': instance.persons,
+  'unit_price': instance.unitPrice,
   'amount': instance.amount,
 };

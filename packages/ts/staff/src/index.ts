@@ -235,3 +235,9 @@ export * from './hooks/stock';
 // A2 "Ombor": stock-in, the receipts and the bozorlik expenses
 export * from './api/stockReceipts';
 export * from './hooks/stockReceipts';
+// A3 "Nazorat": thresholds, write-offs, the waste report and the dishes without a recipe
+export * from './api/stockControl';
+export * from './hooks/stockControl';
+// A3 "Sanoq": stock counts, their review and variance
+export * from './api/stockCounts';
+export * from './hooks/stockCounts';

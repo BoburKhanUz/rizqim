@@ -373,16 +373,18 @@ class PosOrderService implements PosOrderOpener
             $approvedBy = $this->waiters->guard($order, $actor, $approvedBy === null ? $approvalToken : null, $approvedBy) ?? $approvedBy;
 
             $was = $item->kitchen_status;
+            // Whether the stock and the portion go back; kept on the line (void_restock) as the audit row says it
+            $returned = $restock ?? !$sent;
             $item->forceFill([
                 'kitchen_status' => KitchenItemStatus::VOID->value,
                 'voided_at' => now(),
                 'voided_by' => $actor->id,
                 'void_reason' => $reason,
+                'void_restock' => $returned,
             ])->save();
             // P6-21 (review C9): the last line its course still waited for may be this one
             app(PosCourses::class)->lineVoided($order, $item, $was);
 
-            $returned = $restock ?? !$sent;
             if ($returned) {
                 $this->lines->release($item);
             }
@@ -1053,6 +1055,8 @@ class PosOrderService implements PosOrderOpener
                     'voided_at' => now(),
                     'voided_by' => $actor->id,
                     'void_reason' => $reason,
+                    // A line the kitchen got stays taken; the others go back (release() below)
+                    'void_restock' => !$sent,
                 ])->save();
                 if ($sent) {
                     $sentItems[] = $item;
@@ -1155,6 +1159,7 @@ class PosOrderService implements PosOrderOpener
                 'voided_at' => now(),
                 'voided_by' => $actor->id,
                 'void_reason' => $reason,
+                'void_restock' => !$sent,
             ])->save();
             if (!$sent) {
                 $this->lines->release($item);

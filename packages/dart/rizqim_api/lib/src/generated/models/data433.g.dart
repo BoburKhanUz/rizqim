@@ -7,15 +7,19 @@ part of 'data433.dart';
 // **************************************************************************
 
 Data433 _$Data433FromJson(Map<String, dynamic> json) => Data433(
-  user: User.fromJson(json['user'] as Map<String, dynamic>),
-  store: json['store'] == null
-      ? null
-      : Store.fromJson(json['store'] as Map<String, dynamic>),
-  smsVerificationRequired: json['sms_verification_required'] as bool,
+  id: (json['id'] as num).toInt(),
+  code: json['code'] as String,
+  type: Type10.fromJson(json['type'] as String),
+  amount: json['amount'] as num,
+  discountAmount: json['discount_amount'] as num?,
+  description: json['description'] as String,
 );
 
 Map<String, dynamic> _$Data433ToJson(Data433 instance) => <String, dynamic>{
-  'user': instance.user,
-  'store': instance.store,
-  'sms_verification_required': instance.smsVerificationRequired,
+  'id': instance.id,
+  'code': instance.code,
+  'type': instance.type,
+  'amount': instance.amount,
+  'discount_amount': instance.discountAmount,
+  'description': instance.description,
 };

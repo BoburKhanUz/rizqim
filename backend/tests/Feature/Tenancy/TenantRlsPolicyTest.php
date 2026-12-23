@@ -115,7 +115,8 @@ class TenantRlsPolicyTest extends TestCase
                 } catch (QueryException $e) {
                     // stock_receipts (wave A2): its BEFORE INSERT trigger looks the row's cash movement up as the
                     // tenant role, cannot see store B's, and refuses the row before the policy is asked
-                    $byStockTrigger = $e->getCode() === '23514' && str_contains($e->getMessage(), 'stock_row_store_match()');
+                    // stock_count_lines (wave A3): the same with the line's parent count (stock_control_store_match)
+                    $byStockTrigger = $e->getCode() === '23514' && (str_contains($e->getMessage(), 'stock_row_store_match()') || str_contains($e->getMessage(), 'stock_control_store_match()'));
                     if (!$byStockTrigger && ($e->getCode() !== '42501' || !str_contains($e->getMessage(), 'row-level security'))) {
                         $problems[] = "{$table}: the insert of a row of store B failed, but not by the policy: " . mb_substr($e->getMessage(), 0, 200);
                     }

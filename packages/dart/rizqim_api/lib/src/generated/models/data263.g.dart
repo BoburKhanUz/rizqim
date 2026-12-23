@@ -7,17 +7,17 @@ part of 'data263.dart';
 // **************************************************************************
 
 Data263 _$Data263FromJson(Map<String, dynamic> json) => Data263(
-  branchId: (json['branch_id'] as num).toInt(),
-  seesMoney: json['sees_money'] as bool,
-  receipts: (json['receipts'] as List<dynamic>)
-      .map((e) => Receipts.fromJson(e as Map<String, dynamic>))
+  count: Count2.fromJson(json['count'] as Map<String, dynamic>),
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines23.fromJson(e as Map<String, dynamic>))
       .toList(),
-  nextCursor: json['next_cursor'] as String?,
+  ingredients: (json['ingredients'] as List<dynamic>)
+      .map((e) => Ingredients5.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data263ToJson(Data263 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'sees_money': instance.seesMoney,
-  'receipts': instance.receipts,
-  'next_cursor': instance.nextCursor,
+  'count': instance.count,
+  'lines': instance.lines,
+  'ingredients': instance.ingredients,
 };

@@ -386,6 +386,15 @@ trait TenancyWorld
             'lines' => [['ingredient_id' => $w['ingredient']->id, 'quantity' => '5', 'unit' => 'kg', 'amount' => $this->n('60000')]],
         ]);
         $w['stock_receipt'] = $latest(\App\Models\StockReceipt::class);
+        // Wave A3 (nazorat): a threshold, a write-off, an open stock count with a line (a posted one takes no UPDATE:
+        // its trigger refuses it) and the sweep's cursor row
+        app(\App\Domain\Pos\Stock\Control\StockThresholds::class)->set($w['branch'], [['ingredient_id' => $w['ingredient']->id, 'min_quantity' => '2', 'unit' => 'kg']], $w['owner']);
+        $w['stock_writeoff'] = app(\App\Domain\Pos\Stock\Control\StockWriteoffs::class)->create($w['branch'], [
+            'reason' => 'spoiled', 'note' => $p . 'Buzildi', 'lines' => [['ingredient_id' => $w['ingredient']->id, 'quantity' => '1', 'unit' => 'kg']],
+        ], (string) Str::uuid(), $w['owner'])['writeoff'];
+        $counts = app(\App\Domain\Pos\Stock\Control\StockCounts::class);
+        $w['stock_count'] = $counts->setLines($counts->open($w['branch'], $p . 'Sanoq', (string) Str::uuid(), $w['owner'])['count'], [['ingredient_id' => $w['ingredient']->id, 'quantity' => '4', 'unit' => 'kg']], $w['owner']);
+        \Illuminate\Support\Facades\DB::table('stock_sweep_cursors')->insert(['store_id' => $w['store']->id, 'void_cursor_at' => now(), 'void_cursor_id' => 0, 'updated_at' => now()]);
         $this->own($o, 'PUT', "/owner/ingredients/{$w['ingredient']->id}/products", ['links' => [['product_id' => $w['product']->id]]]);
         $this->own($o, 'POST', '/owner/brands', ['name' => $p . 'Brend', 'short_code' => $p === 'A-' ? 'AB' : 'ZB']);
         $w['brand'] = $latest(\App\Models\Brand::class);

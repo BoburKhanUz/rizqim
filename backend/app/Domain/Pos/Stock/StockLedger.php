@@ -18,7 +18,8 @@ use LogicException;
 
 /**
  * A2 (ombor daftari, design 1): THE writer of the stock ledger. Nothing else inserts into stock_movements or writes
- * ingredient_stocks (stock:rebuild, StockBalances::rebuild(), rewrites the latter from the former).
+ * ingredient_stocks (stock:rebuild, StockBalances::rebuild(), rewrites the latter from the former). Wave A3: the
+ * stock count (`adjust`) and the write-off (`waste`) post through it as everything else does.
  *
  * One writer per store at a time (decision D7): every posting runs inside locked(), a transaction that holds the
  * store's pg_advisory_xact_lock (transaction-scoped: released at commit or rollback, safe behind PgBouncer). So the
@@ -234,6 +235,56 @@ final class StockLedger
     public function receiptRows(int $storeId, int $receiptId): EloquentCollection
     {
         return $this->rows($storeId, StockMovement::SOURCE_RECEIPT, [$receiptId])->orderBy('id')->get();
+    }
+
+    /**
+     * A3: every ledger row of a manual write-off, the reversal rows of a void included, in posting order.
+     *
+     * @return EloquentCollection<int, StockMovement>
+     */
+    public function writeoffRows(int $storeId, int $writeoffId): EloquentCollection
+    {
+        return $this->rows($storeId, StockMovement::SOURCE_WRITEOFF, [$writeoffId])->orderBy('id')->get();
+    }
+
+    /**
+     * A3: the `adjust` rows of a posted stock count, in posting order (a line whose count matched has none).
+     *
+     * @return EloquentCollection<int, StockMovement>
+     */
+    public function countRows(int $storeId, int $countId): EloquentCollection
+    {
+        return $this->rows($storeId, StockMovement::SOURCE_COUNT, [$countId])->orderBy('id')->get();
+    }
+
+    /**
+     * A3: what moved of these ingredients in a branch AFTER an instant, by when it happened (occurred_at), whenever
+     * it was posted: the signed sum per ingredient id. An ingredient that did not move is absent. A stock count
+     * takes this off the balance to know what the ledger held at the instant it refers to.
+     *
+     * @param  array<int, int>  $ingredientIds
+     * @return array<int, numeric-string>
+     */
+    public function movedAfter(int $storeId, int $branchId, array $ingredientIds, CarbonInterface $instant): array
+    {
+        if ($ingredientIds === []) {
+            return [];
+        }
+        $moved = [];
+        foreach (array_chunk(array_values(array_unique($ingredientIds)), 5000) as $ids) {
+            $rows = DB::table('stock_movements')->where('store_id', $storeId)->where('branch_id', $branchId)->whereIn('ingredient_id', $ids)
+                ->where('occurred_at', '>', Carbon::instance($instant)->utc()->format('Y-m-d H:i:s'))
+                ->groupBy('ingredient_id')
+                ->selectRaw('ingredient_id, sum(quantity) AS moved')
+                ->get();
+            foreach ($rows as $row) {
+                /** @var numeric-string $sum */
+                $sum = (string) $row->moved;
+                $moved[(int) $row->ingredient_id] = $sum;
+            }
+        }
+
+        return $moved;
     }
 
     /**

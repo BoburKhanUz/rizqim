@@ -10,7 +10,7 @@ import 'rizqim_breakdown3.dart';
 import 'transactions4.dart';
 import 'unmatched3.dart';
 import 'history3.dart';
-import 'entered_by3.dart';
+import 'entered_by4.dart';
 
 part 'bank_terminal.g.dart';
 
@@ -85,7 +85,7 @@ class BankTerminal {
   final List<History3> history;
   final String? note;
   @JsonKey(name: 'entered_by')
-  final EnteredBy3? enteredBy;
+  final EnteredBy4? enteredBy;
   @JsonKey(name: 'alerted_at')
   final String? alertedAt;
   @JsonKey(name: 'created_at')

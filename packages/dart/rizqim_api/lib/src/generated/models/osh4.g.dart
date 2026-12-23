@@ -10,7 +10,7 @@ Osh4 _$Osh4FromJson(Map<String, dynamic> json) => Osh4(
   persons: (json['persons'] as num).toInt(),
   oshKg: json['osh_kg'] as String,
   ingredients: (json['ingredients'] as List<dynamic>)
-      .map((e) => Ingredients6.fromJson(e as Map<String, dynamic>))
+      .map((e) => Ingredients8.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

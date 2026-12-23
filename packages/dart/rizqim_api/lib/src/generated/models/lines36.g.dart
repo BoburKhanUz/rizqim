@@ -7,31 +7,13 @@ part of 'lines36.dart';
 // **************************************************************************
 
 Lines36 _$Lines36FromJson(Map<String, dynamic> json) => Lines36(
-  name: json['name'] as String,
-  mxikCode: json['mxik_code'] as String,
-  packageCode: json['package_code'] as String?,
-  unit: json['unit'] as String,
+  ingredientId: (json['ingredient_id'] as num).toInt(),
   quantity: json['quantity'] as String,
-  unitPrice: json['unit_price'] as String,
-  amount: json['amount'] as String,
-  vatRate: json['vat_rate'] as String,
-  vatAmount: json['vat_amount'] as String,
-  noVat: json['no_vat'] as bool,
-  commissionerTin: json['commissioner_tin'] as String?,
-  markingCode: json['marking_code'] as String?,
+  unit: RecipeUnit.fromJson(json['unit'] as String),
 );
 
 Map<String, dynamic> _$Lines36ToJson(Lines36 instance) => <String, dynamic>{
-  'name': instance.name,
-  'mxik_code': instance.mxikCode,
-  'package_code': instance.packageCode,
-  'unit': instance.unit,
+  'ingredient_id': instance.ingredientId,
   'quantity': instance.quantity,
-  'unit_price': instance.unitPrice,
-  'amount': instance.amount,
-  'vat_rate': instance.vatRate,
-  'vat_amount': instance.vatAmount,
-  'no_vat': instance.noVat,
-  'commissioner_tin': instance.commissionerTin,
-  'marking_code': instance.markingCode,
+  'unit': instance.unit,
 };

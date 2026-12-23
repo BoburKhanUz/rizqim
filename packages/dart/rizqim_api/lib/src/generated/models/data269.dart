@@ -4,30 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'subscription.dart';
-import 'terminals.dart';
-import 'next_invoice.dart';
+import 'count8.dart';
 
 part 'data269.g.dart';
 
 @JsonSerializable()
 class Data269 {
-  const Data269({
-    required this.subscription,
-    required this.commissionRate,
-    required this.terminals,
-    required this.nextInvoice,
-  });
+  const Data269({required this.count});
 
   factory Data269.fromJson(Map<String, Object?> json) =>
       _$Data269FromJson(json);
 
-  final Subscription? subscription;
-  @JsonKey(name: 'commission_rate')
-  final num commissionRate;
-  final Terminals terminals;
-  @JsonKey(name: 'next_invoice')
-  final NextInvoice? nextInvoice;
+  final Count8 count;
 
   Map<String, Object?> toJson() => _$Data269ToJson(this);
 }

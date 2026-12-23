@@ -40,7 +40,7 @@ Online4 _$Online4FromJson(Map<String, dynamic> json) => Online4(
   itemsTotal: (json['items_total'] as num).toInt(),
   itemsReady: (json['items_ready'] as num).toInt(),
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items57.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items58.fromJson(e as Map<String, dynamic>))
       .toList(),
   createdAt: json['created_at'] as String?,
   updatedAt: json['updated_at'] as String?,

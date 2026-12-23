@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'paid_by6.dart';
-import 'fiscal19.dart';
+import 'paid_by5.dart';
+import 'fiscal16.dart';
 
 part 'rows17.g.dart';
 
@@ -58,8 +58,8 @@ class Rows17 {
   @JsonKey(name: 'paid_at')
   final String? paidAt;
   @JsonKey(name: 'paid_by')
-  final PaidBy6? paidBy;
-  final Fiscal19 fiscal;
+  final PaidBy5? paidBy;
+  final Fiscal16 fiscal;
   @JsonKey(name: 'refunded_amount')
   final String refundedAmount;
   @JsonKey(name: 'retained_amount')

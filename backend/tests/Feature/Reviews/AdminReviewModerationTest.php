@@ -236,6 +236,8 @@ class AdminReviewModerationTest extends TestCase
             ->sort()->values()->all();
         $this->assertSame([
             'GET api/v1/admin/stores/{id}/reviews',
+            // A stock count's review page, not a customer review
+            'GET api/v1/owner/stock/counts/{uuid}/review',
             'POST api/v1/admin/store-reviews/{id}/hide',
             'POST api/v1/admin/store-reviews/{id}/unhide',
             'POST api/v1/stores/{id}/rate',

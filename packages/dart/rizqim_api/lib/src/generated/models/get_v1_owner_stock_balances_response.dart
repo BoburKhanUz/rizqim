@@ -5,6 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'data260.dart';
+import 'meta2.dart';
 
 part 'get_v1_owner_stock_balances_response.g.dart';
 
@@ -14,6 +15,7 @@ class GetV1OwnerStockBalancesResponse {
     required this.success,
     required this.message,
     required this.data,
+    required this.meta,
   });
 
   factory GetV1OwnerStockBalancesResponse.fromJson(Map<String, Object?> json) =>
@@ -22,6 +24,7 @@ class GetV1OwnerStockBalancesResponse {
   final bool success;
   final String message;
   final Data260 data;
+  final Meta2 meta;
 
   Map<String, Object?> toJson() =>
       _$GetV1OwnerStockBalancesResponseToJson(this);

@@ -18,6 +18,9 @@ class Balances {
     required this.moved,
     required this.lastInAt,
     required this.lastMovementAt,
+    required this.minQuantity,
+    required this.low,
+    required this.daysLeft,
     this.avgCost,
     this.value,
   });
@@ -38,6 +41,11 @@ class Balances {
   final String? lastInAt;
   @JsonKey(name: 'last_movement_at')
   final String? lastMovementAt;
+  @JsonKey(name: 'min_quantity')
+  final String? minQuantity;
+  final bool low;
+  @JsonKey(name: 'days_left')
+  final String? daysLeft;
   @JsonKey(name: 'avg_cost')
   final String? avgCost;
   final String? value;

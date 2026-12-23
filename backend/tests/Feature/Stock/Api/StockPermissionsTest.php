@@ -120,6 +120,10 @@ class StockPermissionsTest extends TestCase
                 continue;
             }
             foreach (array_diff($route->methods(), ['HEAD']) as $method) {
+                // A3's routes (counts, write-offs, thresholds, reports) have their own matrix: StockControlPermissionsTest
+                if (isset(StockControlPermissionsTest::ROUTES["{$method} {$route->uri()}"])) {
+                    continue;
+                }
                 $routes[] = "{$method} {$route->uri()}";
                 $middleware = $route->gatherMiddleware();
                 // A signed-in member of a store's staff, bound to the tenant, never a PIN session of a till

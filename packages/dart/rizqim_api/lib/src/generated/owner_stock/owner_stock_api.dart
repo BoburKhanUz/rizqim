@@ -6,14 +6,37 @@ import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
 import '../models/get_v1_owner_stock_balances_response.dart';
+import '../models/get_v1_owner_stock_counts_response.dart';
+import '../models/get_v1_owner_stock_counts_uuid_response.dart';
+import '../models/get_v1_owner_stock_counts_uuid_review_response.dart';
+import '../models/get_v1_owner_stock_counts_uuid_variance_response.dart';
 import '../models/get_v1_owner_stock_movements_response.dart';
+import '../models/get_v1_owner_stock_no_recipe_response.dart';
 import '../models/get_v1_owner_stock_purchases_response.dart';
 import '../models/get_v1_owner_stock_receipts_response.dart';
 import '../models/get_v1_owner_stock_receipts_uuid_response.dart';
+import '../models/get_v1_owner_stock_waste_response.dart';
+import '../models/get_v1_owner_stock_writeoffs_response.dart';
+import '../models/post_v1_owner_stock_counts_response.dart';
+import '../models/post_v1_owner_stock_counts_uuid_cancel_response.dart';
+import '../models/post_v1_owner_stock_counts_uuid_post_response.dart';
+import '../models/post_v1_owner_stock_counts_uuid_reopen_response.dart';
+import '../models/post_v1_owner_stock_counts_uuid_submit_response.dart';
 import '../models/post_v1_owner_stock_receipts_response.dart';
 import '../models/post_v1_owner_stock_receipts_uuid_void_response.dart';
+import '../models/post_v1_owner_stock_writeoffs_response.dart';
+import '../models/post_v1_owner_stock_writeoffs_uuid_void_response.dart';
+import '../models/put_v1_owner_stock_counts_uuid_lines_response.dart';
+import '../models/put_v1_owner_stock_thresholds_response.dart';
+import '../models/v1_owner_stock_counts_request_body.dart';
+import '../models/v1_owner_stock_counts_uuid_cancel_request_body.dart';
+import '../models/v1_owner_stock_counts_uuid_lines_request_body.dart';
+import '../models/v1_owner_stock_counts_uuid_reopen_request_body.dart';
 import '../models/v1_owner_stock_receipts_request_body.dart';
 import '../models/v1_owner_stock_receipts_uuid_void_request_body.dart';
+import '../models/v1_owner_stock_thresholds_request_body.dart';
+import '../models/v1_owner_stock_writeoffs_request_body.dart';
+import '../models/v1_owner_stock_writeoffs_uuid_void_request_body.dart';
 
 part 'owner_stock_api.g.dart';
 
@@ -30,16 +53,184 @@ abstract class OwnerStockApi {
   /// average, 2 decimals; a minus is worth 0; null without an average). `summary`: `count`, `negative`, and with a.
   /// cost permission `value` (the sum) and `unpriced` (ingredients on the shelf without an average).
   ///
+  /// A3 ("kam qoldi"): each row also has `min_quantity` (the branch's threshold in the base unit, null: none set;.
+  /// PUT /owner/stock/thresholds), `low` (a threshold is set and quantity <= it; no balance counts as 0) and.
+  /// `days_left` (a hint: for how many days what is held lasts at the last 7 days' use, one decimal; null when.
+  /// nothing is held or nothing was used). `low` 1: the low ones only. `meta.low_count`: how many of the listed.
+  /// ingredients are low, whatever the `low` filter. Evaluated when read: stock leaves the ledger a few.
+  /// minutes after the payment, so this is never real time.
+  ///
   /// [branchId] - The branch (a branch-bound caller: their own).
   ///
   /// [only] - negative: below zero only; moved: only those the ledger holds.
   ///
   /// [search] - Part of the name.
+  ///
+  /// [low] - 1: only the ingredients at or below their threshold.
   @GET('/v1/owner/stock/balances')
   Future<GetV1OwnerStockBalancesResponse> stockBalances({
     @Query('branch_id') int? branchId,
     @Query('only') String? only,
     @Query('search') String? search,
+    @Query('low') bool? low,
+  });
+
+  /// Sanoqlar: the counts of a branch.
+  ///
+  /// Newest first, cursor pages (`cursor` from `next_cursor`, `per_page` 1–200, default 50). `status`: draft |.
+  /// submitted | posted | cancelled. Headers only: `uuid`, `branch_id`, `branch_name`, `status`, `status_label`,.
+  /// `note`, `lines_count`, `created_at`, `created_by` ({id, name}), `submitted_at`, `submitted_by`, `counted_at`.
+  /// (the instant the count refers to: the server's clock at the submit), `posted_at`, `posted_by`, `cancelled_at`,.
+  /// `cancelled_by`, `cancel_reason`, `reopen_reason` (why the approver sent it back). For an approver also.
+  /// `differing_lines` (of a posted count: the lines whose count differed from the books; null before).
+  /// `next_cursor` is also repeated at the top level as `meta.next_cursor`. Somebody who only counts (no.
+  /// approver's stock.adjust) is listed the counts they opened themselves, nobody else's.
+  ///
+  /// [branchId] - The branch (a branch-bound caller: their own).
+  ///
+  /// [status] - draft | submitted | posted | cancelled.
+  ///
+  /// [cursor] - next_cursor of the previous page.
+  ///
+  /// [perPage] - 1–200, default 50.
+  @GET('/v1/owner/stock/counts')
+  Future<GetV1OwnerStockCountsResponse> stockCountIndex({
+    @Query('branch_id') int? branchId,
+    @Query('status') String? status,
+    @Query('cursor') String? cursor,
+    @Query('per_page') int? perPage,
+  });
+
+  /// Yangi sanoq: open a count.
+  ///
+  /// Opens a draft for the branch; `note` is optional. A branch has ONE open count: while it has a draft or a.
+  /// submitted one the answer is 409 `count_open` with `data.uuid` (and `data.status`) of that count. For a caller.
+  /// who does not approve and did not open that count the 409 carries the reason only (no `uuid`, no `status`); so.
+  /// does a retry with the key of a count such a caller may not read.
+  ///
+  /// The key (`Idempotency-Key` header, or `idempotency_key` in the body) is a new UUID per count and the same one.
+  /// on a retry: a retry answers the first count (200, `replayed` true) and writes nothing. Without one: 428. 409.
+  /// `idempotency_key_reused`: the key opened another branch's count.
+  ///
+  /// [idempotencyKey] - A new UUID per count, the same one when retrying it (or `idempotency_key` in the body). 428 without either.
+  @POST('/v1/owner/stock/counts')
+  Future<PostV1OwnerStockCountsResponse> stockCountStore({
+    @Header('Idempotency-Key') String? idempotencyKey,
+    @Body() V1OwnerStockCountsRequestBody? body,
+  });
+
+  /// One count.
+  ///
+  /// `count` (the header of GET /owner/stock/counts), `lines[]` (what was typed, by name: `ingredient_id`, `name`,.
+  /// `base_unit`, `quantity` in the base unit) and `ingredients[]` (the pick list: every active raw ingredient with.
+  /// a base unit: `id`, `name`, `base_unit`). No balance and no expected quantity, for anybody: the entry page is.
+  /// blind. Another store's count: 404; another branch's for a branch-bound caller: 403. For somebody who only.
+  /// counts, a count somebody else opened is 404 as well, in any state (here and on lines, submit and cancel).
+  @GET('/v1/owner/stock/counts/{uuid}')
+  Future<GetV1OwnerStockCountsUuidResponse> stockCountShow({
+    @Path('uuid') required String uuid,
+  });
+
+  /// Bekor qilish: cancel a count.
+  ///
+  /// `reason` is required. An approver (the owner or a manager with stock.adjust) cancels any draft or submitted.
+  /// count of the branch. Somebody who only counts cancels a DRAFT they opened themselves; their own count in.
+  /// another state is 403 `not_own_draft`, somebody else's is 404. A count already cancelled is answered as it is.
+  /// (one's own too: a retry is safe); 409 `count_changed` for a posted one.
+  @POST('/v1/owner/stock/counts/{uuid}/cancel')
+  Future<PostV1OwnerStockCountsUuidCancelResponse> stockCountCancel({
+    @Path('uuid') required String uuid,
+    @Body() required V1OwnerStockCountsUuidCancelRequestBody body,
+  });
+
+  /// Type lines into a draft.
+  ///
+  /// `lines[]` (at most 500 a call): `ingredient_id` (a raw, active ingredient with a base unit), `quantity` (a.
+  /// decimal string, 0 or above: a count of nothing is a count; null: take the line out) and `unit` (g | kg | ml |.
+  /// l | piece, of the ingredient's family; converted to the base unit, at most 6 decimals and 100 000 base units).
+  /// Each line replaces the count's line of that ingredient; ingredients not named are left as they are, so the page.
+  /// saves row by row. A draft only: 409 `count_changed` otherwise. 422: `lines`, `lines.N.ingredient_id`,.
+  /// `lines.N.quantity`, `lines.N.unit`. Answers `count` and `lines` as GET /owner/stock/counts/{uuid}.
+  ///
+  /// Only whoever opened the count and the owner type its lines: 403 `not_own_draft` for an approver who did not.
+  /// open it (they send it back with a reason: POST .../reopen). Every change is written to the audit log.
+  @PUT('/v1/owner/stock/counts/{uuid}/lines')
+  Future<PutV1OwnerStockCountsUuidLinesResponse> stockCountLines({
+    @Path('uuid') required String uuid,
+    @Body() required V1OwnerStockCountsUuidLinesRequestBody body,
+  });
+
+  /// Tasdiqlash: approve (post) a count.
+  ///
+  /// Posts an `adjust` movement for every line whose count differs from what the books held at `counted_at` and.
+  /// freezes the count. The sales paid since the last five-minute sweep are deducted first, so a sale from just.
+  /// before the count is not taken twice. The owner or a manager with stock.adjust; 403 `own_count`: a manager does not approve a.
+  /// count they opened, sent in or typed a line of (the owner does). Safe to repeat: a count already posted answers 200 with.
+  /// `already` true and writes nothing (an Idempotency-Key is accepted and not needed). 409 `count_changed`: the.
+  /// count is not submitted (sent back or cancelled meanwhile); 409 `stock_busy`: the ledger is busy, try again.
+  ///
+  /// [idempotencyKey] - Optional: the approval is safe to repeat without it.
+  @POST('/v1/owner/stock/counts/{uuid}/post')
+  Future<PostV1OwnerStockCountsUuidPostResponse> stockCountPost({
+    @Path('uuid') required String uuid,
+    @Header('Idempotency-Key') String? idempotencyKey,
+  });
+
+  /// Qaytarish: send a submitted count back.
+  ///
+  /// The approver sends the count back to its draft with a `reason` the counter is shown (`reopen_reason`); the.
+  /// count's instant is forgotten and the next submit sets a new one. The owner or a manager with stock.adjust.
+  /// 409 `count_changed` unless the count is submitted.
+  @POST('/v1/owner/stock/counts/{uuid}/reopen')
+  Future<PostV1OwnerStockCountsUuidReopenResponse> stockCountReopen({
+    @Path('uuid') required String uuid,
+    @Body() required V1OwnerStockCountsUuidReopenRequestBody body,
+  });
+
+  /// Tekshirish: what approving would do.
+  ///
+  /// The approver's page of a submitted count: `lines[]` by name with `counted`, `expected` (what the books held at.
+  /// `counted_at`: the balance now minus everything that happened after it; computed now, after the sales paid.
+  /// since the last five-minute sweep are deducted, so it moves while late sales arrive), `difference` (counted − expected: what the approval will post) and `entered_by` ({id, name}:.
+  /// who set the line's figure). `after_count`: the.
+  /// `receipts[]` and `writeoffs[]` of the branch entered with a time after the count (`uuid`, `occurred_at`,.
+  /// `lines[]`): goods that were already on the shelf when it was counted are counted twice, so send the count back.
+  /// or void them. Of a posted count: the frozen figures. Quantities only. The owner or a manager with stock.adjust.
+  /// 409 `count_changed` for a draft or a cancelled count.
+  @GET('/v1/owner/stock/counts/{uuid}/review')
+  Future<GetV1OwnerStockCountsUuidReviewResponse> stockCountReview({
+    @Path('uuid') required String uuid,
+  });
+
+  /// Yuborish: submit a count for approval.
+  ///
+  /// The count's instant (`counted_at`) becomes the server's clock now: the approval compares the typed quantities.
+  /// with what the books held at that instant, so what is sold or received afterwards stays applied. Nothing is.
+  /// posted. Needs at least one line (422 `lines`). A count already submitted is answered as it is; 409.
+  /// `count_changed` for a posted or cancelled one.
+  @POST('/v1/owner/stock/counts/{uuid}/submit')
+  Future<PostV1OwnerStockCountsUuidSubmitResponse> stockCountSubmit({
+    @Path('uuid') required String uuid,
+  });
+
+  /// Farq hisoboti: the variance of a posted count.
+  ///
+  /// Per ingredient, between the previous posted count of that ingredient (C0) and this one (C1), over the.
+  /// movements that happened in between: `opening` (the previous count), `receipts`, `theoretical` (what recipes.
+  /// say was used: sales and qozons, less returns), `waste` (write-offs and cooked voids), `closing` (this count),.
+  /// `actual_usage` = opening + receipts − closing, `variance` = actual_usage − theoretical − waste (above zero:.
+  /// "kamomad", more left the shelf than is explained; below: "ortiqcha"), `variance_percent` (of theoretical, one.
+  /// decimal; null unless theoretical is above zero). Also `expected`, `counted`, `difference` (the frozen figures.
+  /// of the approval) and the flags `first_count` (no previous count: only those three figures, the rest null),.
+  /// `negative_before` (the books were below zero: a stock-in was probably never entered), `no_receipts` (a surplus.
+  /// without any receipt in the period) and `late_postings` (movements of the period posted after the approval: an.
+  /// offline till). Computed when read. With a cost permission (`sees_money`) also `variance_amount` per row.
+  /// (variance × the unit cost frozen at the approval; null without a price) and `totals`: `shortage_amount` and.
+  /// `surplus_amount`, each on its own, both positive. The owner or a manager with stock.adjust. 409.
+  /// `count_changed` unless the count is posted.
+  @GET('/v1/owner/stock/counts/{uuid}/variance')
+  Future<GetV1OwnerStockCountsUuidVarianceResponse> stockCountVariance({
+    @Path('uuid') required String uuid,
   });
 
   /// Harakatlar: the ledger of a branch.
@@ -49,7 +240,8 @@ abstract class OwnerStockApi {
   /// store's time zone by the posting time, at most 93 days apart. Each row: `id`, `ingredient_id`,.
   /// `ingredient_name`, `base_unit`, `kind`, `kind_label`, `quantity` (signed: + in, − out), `quantity_after` (the.
   /// balance after it), `occurred_at` (the sale, the qozon's start, the receipt), `posted_at`, `source_type`.
-  /// (order_item | menu_batch | receipt), `source_id`, `source_uuid` (the order's, batch's or receipt's), `source_label`,.
+  /// (order_item | menu_batch | receipt | count | writeoff), `source_id`, `source_uuid` (the order's, batch's,.
+  /// receipt's, count's or write-off's), `source_label` ("Sanoq", "Chiqit: Buzildi", ...),.
   /// `created_by_name`, `note`. With a cost permission also `unit_cost`, `amount`, `avg_cost_after`.
   /// `next_cursor` is also repeated at the top level as `meta.next_cursor`.
   ///
@@ -75,6 +267,32 @@ abstract class OwnerStockApi {
     @Query('to') String? to,
     @Query('cursor') String? cursor,
     @Query('per_page') int? perPage,
+  });
+
+  /// Retseptsiz taomlar: dishes sold without a recipe.
+  ///
+  /// `from` / `to`: business days, at most 93 apart (default: the last 30 days). Nothing was deducted for these.
+  /// and they have no cost, so the stock and the profit figures miss them.
+  ///
+  /// `dishes[]`: the sold lines the costing marked "no recipe", by dish, the most sold first:.
+  /// `product_variant_id`, `product_name`, `variant_name`, `quantity` (3 decimals), `lines`, `last_sold_at`. With a.
+  /// cost permission (`sees_money`) also `revenue` (what they were sold for, before discount). `batches[]`: the.
+  /// qozons started in the period that took nothing from the store room and whose dish still has no recipe:.
+  /// `product_id`, `product_variant_id`, `product_name`, `variant_name`, `batches`. `store_has_recipes` false:.
+  /// nobody wrote a recipe yet, so nothing is listed (write the first recipe in Tannarx).
+  ///
+  /// stock.view or stock.manage; or the owner or a manager holding costs.view or costs.manage.
+  ///
+  /// [branchId] - The branch (a branch-bound caller: their own).
+  ///
+  /// [from] - First day (YYYY-MM-DD).
+  ///
+  /// [to] - Last day (YYYY-MM-DD), included.
+  @GET('/v1/owner/stock/no-recipe')
+  Future<GetV1OwnerStockNoRecipeResponse> stockControlNoRecipe({
+    @Query('branch_id') int? branchId,
+    @Query('from') String? from,
+    @Query('to') String? to,
   });
 
   /// Bozorlik chiqimlari: the shopping expenses of a branch.
@@ -180,6 +398,129 @@ abstract class OwnerStockApi {
   Future<PostV1OwnerStockReceiptsUuidVoidResponse> stockReceiptVoid({
     @Path('uuid') required String uuid,
     @Body() required V1OwnerStockReceiptsUuidVoidRequestBody body,
+    @Header('Idempotency-Key') String? idempotencyKey,
+  });
+
+  /// Chegaralar: set the "kam qoldi" thresholds of a branch.
+  ///
+  /// `items[]` (1–200): `ingredient_id`, `min_quantity` (a decimal string above zero; null: clear the threshold) and.
+  /// `unit` (g | kg | ml | l | piece, of the ingredient's family; converted to the base unit; not needed to clear).
+  /// Only an active raw ingredient with a base unit takes a threshold. Ingredients not named are left as they are.
+  /// An ingredient is low when the branch holds its threshold or less (GET /owner/stock/balances: `low`); the.
+  /// nightly Telegram report lists them. stock.manage. Audited (`stock.threshold_changed`, old → new).
+  ///
+  /// Answers `changed[]`: only what changed, in the order sent (`ingredient_id`, `min_quantity` and `previous` in.
+  /// the base unit, null: none). 422: `items`, `items.N.ingredient_id`, `items.N.min_quantity`, `items.N.unit`.
+  @PUT('/v1/owner/stock/thresholds')
+  Future<PutV1OwnerStockThresholdsResponse> stockControlThresholds({
+    @Body() required V1OwnerStockThresholdsRequestBody body,
+  });
+
+  /// Chiqit hisoboti: the waste of a branch in a period.
+  ///
+  /// `from` / `to`: days of the store's time zone, at most 93 apart (default: the last 30 days). Two sections that.
+  /// are NEVER added together:.
+  ///
+  /// `ingredients[]` (what left the store room): by reason and ingredient: `reason` (spoiled | expired | dropped |.
+  /// staff_meal | other: the manual write-offs that are not voided; voided_cooked: lines that reached the kitchen.
+  /// and were voided before payment), `reason_label`, `ingredient_id`, `name`, `base_unit`, `quantity` (base unit,.
+  /// above zero).
+  ///
+  /// `dishes[]` (ready food taken off a qozon; its ingredients left the store room when the qozon was started, so.
+  /// nothing is deducted again): by dish and reason: `product_id`, `product_variant_id`, `product_name`,.
+  /// `variant_name`, `reason` (unsold | spoiled | staff_meal | dropped | expired | other), `reason_label`,.
+  /// `quantity` (3 decimals) and `unit` (portion | kg | l).
+  ///
+  /// With a cost permission (`sees_money`) also `amount` per row (ingredients: quantity × what a unit was worth.
+  /// when written off; dishes: portions × the dish's cost by the recipe and prices in force when the qozon was.
+  /// started; null where unknown), `ingredients_amount`, `dishes_amount` (the losses, without `unsold`) and.
+  /// `unsold_amount` (the leftovers, on their own). An ingredient row also has `amount_partial`: true when some of.
+  /// what the row adds up was written off while the ingredient had no price, so `amount` is the priced part only;.
+  /// `ingredients_amount_partial` is true when `ingredients_amount` lacks any such quantity (show the figure as.
+  /// approximate: "≈ qisman").
+  ///
+  /// [branchId] - The branch (a branch-bound caller: their own).
+  ///
+  /// [from] - First day (YYYY-MM-DD).
+  ///
+  /// [to] - Last day (YYYY-MM-DD), included.
+  @GET('/v1/owner/stock/waste')
+  Future<GetV1OwnerStockWasteResponse> stockControlWaste({
+    @Query('branch_id') int? branchId,
+    @Query('from') String? from,
+    @Query('to') String? to,
+  });
+
+  /// Hisobdan chiqarilganlar: the write-offs of a branch.
+  ///
+  /// Newest first, cursor pages (`cursor` from `next_cursor`, `per_page` 1–200, default 50); `from` / `to`: days of.
+  /// the store's time zone, at most 93 apart; `voided`: 1 only voided, 0 only live. Each: `uuid`, `branch_id`,.
+  /// `reason` (spoiled | expired | dropped | staff_meal | other), `reason_label`, `note`, `written_at`,.
+  /// `created_by_name`, `voided_at`, `voided_by_name`, `void_reason`, `lines[]` (`ingredient_id`, `name`,.
+  /// `base_unit`, `quantity` written off, in the base unit, above zero). With a cost permission also per line.
+  /// `amount` (quantity × what a unit was worth then: the branch's average, else the typed price; null without.
+  /// either) and `total_amount` (the priced lines; null when none is). `next_cursor` is also repeated at the top.
+  /// level as `meta.next_cursor`.
+  ///
+  /// [branchId] - The branch (a branch-bound caller: their own).
+  ///
+  /// [from] - First day (YYYY-MM-DD).
+  ///
+  /// [to] - Last day (YYYY-MM-DD), included.
+  ///
+  /// [voided] - 1: voided only; 0: live only.
+  ///
+  /// [cursor] - next_cursor of the previous page.
+  ///
+  /// [perPage] - 1–200, default 50.
+  @GET('/v1/owner/stock/writeoffs')
+  Future<GetV1OwnerStockWriteoffsResponse> stockWriteoffIndex({
+    @Query('branch_id') int? branchId,
+    @Query('from') String? from,
+    @Query('to') String? to,
+    @Query('voided') bool? voided,
+    @Query('cursor') String? cursor,
+    @Query('per_page') int? perPage,
+  });
+
+  /// Hisobdan chiqarish: write ingredients off.
+  ///
+  /// `reason` (required): spoiled | expired | dropped | staff_meal | other; `note` (optional; required with.
+  /// `other`). `lines[]` (1–50): `ingredient_id` (a raw, active ingredient with a base unit), `quantity` (a decimal.
+  /// string above zero) and `unit` (g | kg | ml | l | piece, of the ingredient's family; converted to the base unit,.
+  /// at most 6 decimals and 100 000 base units). No sum is typed: the server values each line at the branch's.
+  /// average (else the typed price). The average itself does not change.
+  ///
+  /// The key (`Idempotency-Key` header, or `idempotency_key` in the body) is a new UUID per write-off and the same.
+  /// one on a retry: a retry answers the first write-off (200, `replayed` true) and writes nothing. Without: 428.
+  ///
+  /// 422 `large_writeoff`: the lines take more of an ingredient than the branch holds (while it holds any): the.
+  /// unit was probably slipped. `data.lines[]`: `index` (the line's place in what was sent) and `name`; send the.
+  /// same body again with `confirm` true. Other 422: field errors (`reason`, `note`, `lines`,.
+  /// `lines.N.ingredient_id`, `lines.N.quantity`, `lines.N.unit`, `idempotency_key`). 409 `stock_busy`: the ledger.
+  /// is busy, try again; 409 `idempotency_key_reused`.
+  ///
+  /// Answers the write-off (as GET /owner/stock/writeoffs) with `replayed`.
+  ///
+  /// [idempotencyKey] - A new UUID per write-off, the same one when retrying it (or `idempotency_key` in the body). 428 without either.
+  @POST('/v1/owner/stock/writeoffs')
+  Future<PostV1OwnerStockWriteoffsResponse> stockWriteoffStore({
+    @Body() required V1OwnerStockWriteoffsRequestBody body,
+    @Header('Idempotency-Key') String? idempotencyKey,
+  });
+
+  /// Void a write-off.
+  ///
+  /// `reason` is required. Posts the exact reversal of every line (the stock comes back; the average is not.
+  /// touched) and marks the write-off voided. The owner or a manager with stock.adjust. Safe to repeat: a write-off.
+  /// already voided answers 200 with `already` true and writes nothing (an Idempotency-Key is accepted and not.
+  /// needed). 409 `stock_busy`: try again.
+  ///
+  /// [idempotencyKey] - Optional: the void is safe to repeat without it.
+  @POST('/v1/owner/stock/writeoffs/{uuid}/void')
+  Future<PostV1OwnerStockWriteoffsUuidVoidResponse> stockWriteoffVoid({
+    @Path('uuid') required String uuid,
+    @Body() required V1OwnerStockWriteoffsUuidVoidRequestBody body,
     @Header('Idempotency-Key') String? idempotencyKey,
   });
 }

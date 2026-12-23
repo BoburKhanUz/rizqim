@@ -73,6 +73,11 @@ enum Permission: string
     // (manage implies view). A so'm figure still needs a costs.* permission and the owner's or a manager's role
     case STOCK_VIEW = 'stock.view';
     case STOCK_MANAGE = 'stock.manage';
+    // A3 (nazorat, owner decisions 23.12.2026): stock.count enters and submits a stock count of one's branch (blind:
+    // it opens no balance); stock.adjust approves or cancels a count, voids a write-off and reads the variance.
+    // Thresholds and write-offs are stock.manage. stock.adjust is the owner's and a manager's only
+    case STOCK_COUNT = 'stock.count';
+    case STOCK_ADJUST = 'stock.adjust';
 
     public function label(): string
     {
@@ -123,6 +128,8 @@ enum Permission: string
             self::COSTS_MANAGE => 'Masalliq narxi va retseptlar', // A1
             self::STOCK_VIEW => "Ombor qoldig'ini ko'rish (narxsiz)", // A2
             self::STOCK_MANAGE => 'Omborga kirim qilish', // A2
+            self::STOCK_COUNT => 'Omborni sanash', // A3
+            self::STOCK_ADJUST => 'Sanoqni tasdiqlash va tuzatish', // A3
         };
     }
 
@@ -154,12 +161,18 @@ enum Permission: string
             return false;
         }
 
-        return !in_array($this, self::costReaders(), true) || $role === UserRole::MANAGER;
+        // A3 (owner decision 1, 23.12.2026): approving a stock count is a second person's check on whoever counted;
+        // it goes to a manager only, never to the floor that counts
+        return (!in_array($this, self::costReaders(), true) && $this !== self::STOCK_ADJUST) || $role === UserRole::MANAGER;
     }
 
     /** The Uzbek refusal for a grant that isGrantableTo() forbids. */
     public function notGrantableMessage(): string
     {
+        if ($this === self::STOCK_ADJUST) {
+            return "Sanoqni tasdiqlash ruxsati faqat menejerga beriladi: sanagan xodim o'z sanog'ini o'zi tasdiqlamaydi.";
+        }
+
         return in_array($this, self::costReaders(), true)
             ? "Tannarx va foyda ruxsati faqat menejerga beriladi: kassir, ofitsiant, oshpaz, hostes va kuryer tannarxni ko'rmaydi."
             : "Bu ruxsatni faqat do'kon egasi bajaradi.";
@@ -193,6 +206,17 @@ enum Permission: string
     public static function stockReaders(): array
     {
         return [self::STOCK_VIEW, self::STOCK_MANAGE];
+    }
+
+    /**
+     * A3: the permissions that open the stock count pages. stock.count alone is a BLIND count: the person types what
+     * is on the shelf and is shown no balance, no expected quantity and no difference; those need stock.adjust.
+     *
+     * @return list<self>
+     */
+    public static function stockCounters(): array
+    {
+        return [self::STOCK_COUNT, self::STOCK_ADJUST];
     }
 
     /**

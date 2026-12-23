@@ -18,5 +18,5 @@ export const stockRoutes = (permissions: string[] = ['stock.view', 'costs.view']
   'GET /api/v1/me/permissions': () => permissionsAnswer(permissions),
   'GET /api/v1/owner/branches': () => ok([{ id: 1, name: 'Chilonzor' }, { id: 2, name: 'Yunusobod' }]),
   'GET /api/v1/owner/stock/balances': () =>
-    ok({ sees_money: permissions.includes('costs.view'), balances: [balance(1, "Go'sht"), balance(2, 'Guruch', { quantity: '-3.250000', avg_cost: null, value: null }), balance(3, 'Tuz', { quantity: '0.000000', last_in_at: null, last_movement_at: null, moved: false })] }),
+    ok({ sees_money: permissions.includes('costs.view'), balances: [balance(1, "Go'sht"), balance(2, 'Guruch', { quantity: '-3.250000', avg_cost: null, value: null }), balance(3, 'Tuz', { quantity: '0.000000', last_in_at: null, last_movement_at: null, moved: false })] }, { low_count: 0 }),
 });

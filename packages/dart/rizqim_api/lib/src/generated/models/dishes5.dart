@@ -10,24 +10,33 @@ part 'dishes5.g.dart';
 class Dishes5 {
   const Dishes5({
     required this.productId,
-    required this.name,
-    required this.unit,
-    required this.quantityPerPerson,
+    required this.productVariantId,
+    required this.productName,
+    required this.variantName,
+    required this.reason,
+    required this.reasonLabel,
     required this.quantity,
-    required this.kg,
+    required this.unit,
+    this.amount,
   });
 
   factory Dishes5.fromJson(Map<String, Object?> json) =>
       _$Dishes5FromJson(json);
 
   @JsonKey(name: 'product_id')
-  final int? productId;
-  final String name;
-  final String unit;
-  @JsonKey(name: 'quantity_per_person')
-  final String? quantityPerPerson;
+  final int productId;
+  @JsonKey(name: 'product_variant_id')
+  final int? productVariantId;
+  @JsonKey(name: 'product_name')
+  final String? productName;
+  @JsonKey(name: 'variant_name')
+  final String? variantName;
+  final String reason;
+  @JsonKey(name: 'reason_label')
+  final String reasonLabel;
   final String quantity;
-  final String? kg;
+  final String unit;
+  final String? amount;
 
   Map<String, Object?> toJson() => _$Dishes5ToJson(this);
 }

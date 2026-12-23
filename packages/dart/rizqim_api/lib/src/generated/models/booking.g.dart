@@ -47,7 +47,7 @@ Booking _$BookingFromJson(Map<String, dynamic> json) => Booking(
   depositRequired: json['deposit_required'] as String,
   depositMissing: json['deposit_missing'] as String,
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items21.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items22.fromJson(e as Map<String, dynamic>))
       .toList(),
   createdBy: (json['created_by'] as num?)?.toInt(),
 );

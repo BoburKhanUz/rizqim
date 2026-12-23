@@ -25,23 +25,40 @@ export interface StockContext {
   branchId: number;
   // The so'm columns: only with costs.view or costs.manage (the server leaves the fields out otherwise)
   money: boolean;
+  // stock.manage: thresholds and write-offs
+  canManage: boolean;
+  // The owner or a manager with stock.adjust: voiding a write-off
+  canAdjust: boolean;
+  // costs.view or costs.manage: the recipe editor may be opened
+  canCosting: boolean;
 }
+
+const STOCK_READERS: readonly string[] = ['stock.view', 'stock.manage'];
 
 // The pages open with stock.view or stock.manage, on one branch: the top bar's, else the page's own picker (starting at
 // `initialBranch`, the branch a link came from). A branch-bound person who may not list the branches still sees theirs.
-export function StockGate({ initialBranch, children }: { initialBranch?: number; children: (context: StockContext) => ReactNode }) {
+export function StockGate({ initialBranch, anyOf = STOCK_READERS, children }: { initialBranch?: number; anyOf?: readonly string[]; children: (context: StockContext) => ReactNode }) {
   const { t } = useI18n();
   const access = useMenuAccess();
   if (access.isPending) return <CardSkeletons count={2} lines={2} label={t('loading')} />;
-  if (!access.can('stock.view') && !access.can('stock.manage')) return <EmptyState icon={Lock} title={t('stock_forbidden')} />;
+  if (!anyOf.some((permission) => access.can(permission))) return <EmptyState icon={Lock} title={t('stock_forbidden')} />;
   return (
-    <BranchGate initialBranch={initialBranch} ownBranch={access.branchScoped ? access.branchId : null} money={access.can('costs.view') || access.can('costs.manage')}>
+    <BranchGate
+      initialBranch={initialBranch}
+      ownBranch={access.branchScoped ? access.branchId : null}
+      rights={{
+        money: access.can('costs.view') || access.can('costs.manage'),
+        canManage: access.can('stock.manage'),
+        canAdjust: access.approves,
+        canCosting: access.can('costs.view') || access.can('costs.manage'),
+      }}
+    >
       {children}
     </BranchGate>
   );
 }
 
-function BranchGate({ initialBranch, ownBranch, money, children }: { initialBranch?: number; ownBranch: number | null; money: boolean; children: (context: StockContext) => ReactNode }) {
+function BranchGate({ initialBranch, ownBranch, rights, children }: { initialBranch?: number; ownBranch: number | null; rights: Omit<StockContext, 'branchId'>; children: (context: StockContext) => ReactNode }) {
   const { t } = useI18n();
   const choice = useBranchChoice();
   const [picked, setPicked] = useState(false);
@@ -67,7 +84,7 @@ function BranchGate({ initialBranch, ownBranch, money, children }: { initialBran
           className="max-w-sm"
         />
       )}
-      {children({ branchId, money })}
+      {children({ branchId, ...rights })}
     </div>
   );
 }

@@ -116,6 +116,10 @@ export const permissions = defineSection({
     perm_stock_view_hint: "Masalliq qoldig'i va harakatlarini kg va donada ko'radi; narx va summa ko'rinmaydi",
     perm_stock_manage: 'Omborga kirim qilish',
     perm_stock_manage_hint: "Kelgan masalliqni kiritadi va xato kirimni bekor qiladi. Xarid summasini o'zi yozadi: u butun do'kon uchun masalliq narxini o'rnatishi mumkin. Bozorlik chiqimlari ro'yxatini ko'radi",
+    perm_stock_count: 'Omborni sanash',
+    perm_stock_count_hint: "Masalliqlarni sanab yozadi va tasdiqqa yuboradi, qoldiqni o'zgartirmaydi. Ko'r sanoq uchun faqat shu huquqni bering: qoldiqni ko'rish huquqi bor odam daftardagi sonni biladi",
+    perm_stock_adjust: 'Sanoqni tasdiqlash va tuzatish',
+    perm_stock_adjust_hint: "Sanoqni tasdiqlaydi yoki qaytaradi, farq hisobotini ko'radi va hisobdan chiqarishni bekor qiladi. O'zi sanagan sanoqni tasdiqlay olmaydi (egadan tashqari)",
   },
   ru: {
     perm_subtitle: 'Определите, что каждая должность может делать сама на кассе и в панели',
@@ -229,6 +233,10 @@ export const permissions = defineSection({
     perm_stock_view_hint: 'Видит остатки и движения продуктов в кг и штуках; цены и суммы не видны',
     perm_stock_manage: 'Приход на склад',
     perm_stock_manage_hint: 'Вводит пришедшие продукты и отменяет ошибочный приход. Сам вводит суммы закупа: они могут установить цену продукта для всего магазина. Видит список расходов на закуп',
+    perm_stock_count: 'Инвентаризация склада',
+    perm_stock_count_hint: 'Пересчитывает продукты и отправляет на подтверждение, остатки не меняет. Для слепого пересчёта давайте только это право: с правом видеть остатки человек знает цифры учёта',
+    perm_stock_adjust: 'Подтверждение пересчёта и корректировки',
+    perm_stock_adjust_hint: 'Подтверждает или возвращает пересчёт, видит отчёт о расхождениях и отменяет списания. Свой пересчёт подтвердить не может (кроме владельца)',
   },
   en: {
     perm_subtitle: 'Set what each role may do alone at the till and in the panel',
@@ -342,5 +350,9 @@ export const permissions = defineSection({
     perm_stock_view_hint: 'Sees ingredient balances and movements in kg and pieces; no prices or sums',
     perm_stock_manage: 'Stock-in',
     perm_stock_manage_hint: "Enters what was bought and voids a wrong stock-in. Types the purchase sums, which can set the ingredient's price for the whole store. Sees the list of bazaar expenses",
+    perm_stock_count: 'Counting stock',
+    perm_stock_count_hint: 'Counts ingredients and sends the count for approval; changes no balance. For a blind count give only this: someone who sees balances knows the figures in the books',
+    perm_stock_adjust: 'Approving counts and adjusting',
+    perm_stock_adjust_hint: 'Approves or sends back a count, reads the variance report and voids write-offs. Cannot approve their own count (the owner can)',
   },
 });

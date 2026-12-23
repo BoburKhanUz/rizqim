@@ -12,7 +12,7 @@ GetV1StoresStoreZonesResponse _$GetV1StoresStoreZonesResponseFromJson(
   success: json['success'] as bool,
   message: json['message'] as String,
   data: (json['data'] as List<dynamic>)
-      .map((e) => Data429.fromJson(e as Map<String, dynamic>))
+      .map((e) => Data445.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

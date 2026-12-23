@@ -9,32 +9,25 @@ part 'batches4.g.dart';
 @JsonSerializable()
 class Batches4 {
   const Batches4({
-    required this.id,
-    required this.uuid,
     required this.productId,
     required this.productVariantId,
-    required this.label,
-    required this.quantityProduced,
-    required this.quantityLeft,
-    required this.startedAt,
+    required this.productName,
+    required this.variantName,
+    required this.batches,
   });
 
   factory Batches4.fromJson(Map<String, Object?> json) =>
       _$Batches4FromJson(json);
 
-  final int id;
-  final String uuid;
   @JsonKey(name: 'product_id')
   final int productId;
   @JsonKey(name: 'product_variant_id')
   final int? productVariantId;
-  final String? label;
-  @JsonKey(name: 'quantity_produced')
-  final num? quantityProduced;
-  @JsonKey(name: 'quantity_left')
-  final num? quantityLeft;
-  @JsonKey(name: 'started_at')
-  final String startedAt;
+  @JsonKey(name: 'product_name')
+  final String productName;
+  @JsonKey(name: 'variant_name')
+  final String? variantName;
+  final int batches;
 
   Map<String, Object?> toJson() => _$Batches4ToJson(this);
 }

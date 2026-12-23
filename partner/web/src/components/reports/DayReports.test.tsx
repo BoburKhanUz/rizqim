@@ -145,7 +145,7 @@ describe('Kunlik', () => {
     await userEvent.click(card.getByRole('button', { name: 'Saqlash' }));
 
     await waitFor(() => expect(callsTo(calls, 'owner/reports/daily-settings', 'PUT')).toHaveLength(1));
-    expect(await callsTo(calls, 'owner/reports/daily-settings', 'PUT')[0]!.json()).toEqual({ enabled: true, send_time: '22:00', recipients: 'store_chat', branch_ids: [2], per_branch: false });
+    expect(await callsTo(calls, 'owner/reports/daily-settings', 'PUT')[0]!.json()).toEqual({ enabled: true, send_time: '22:00', recipients: 'store_chat', branch_ids: [2], per_branch: false, include_low_stock: true });
     expect(await screen.findByText('Sozlamalar saqlandi.')).toBeInTheDocument();
   });
 
