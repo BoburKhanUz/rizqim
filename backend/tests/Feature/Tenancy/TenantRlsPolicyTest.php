@@ -26,8 +26,11 @@ class TenantRlsPolicyTest extends TestCase
     use RefreshDatabase;
     use TenancyWorld;
 
-    /** A trigger refuses every UPDATE of a visible row (migration 2026_11_01_100600): no own-row update to compare with */
-    private const APPEND_ONLY = ['audit_logs'];
+    /**
+     * A trigger refuses every UPDATE of a visible row (migration 2026_11_01_100600; the stock ledger of wave A2:
+     * 2026_12_30_100100): no own-row update to compare with
+     */
+    private const APPEND_ONLY = ['audit_logs', 'stock_movements'];
 
     protected function setUp(): void
     {
@@ -101,7 +104,8 @@ class TenantRlsPolicyTest extends TestCase
                 $forged = json_decode((string) $foreignRow, true);
                 foreach (['uuid' => (string) Str::uuid(), 'idempotency_key' => 'rls-forged-' . Str::random(12)] as $column => $fresh) {
                     if (array_key_exists($column, $forged)) {
-                        $forged[$column] = $fresh;
+                        // stock_receipts (wave A2) keeps its idempotency key in a uuid column
+                        $forged[$column] = is_string($forged[$column]) && Str::isUuid($forged[$column]) ? (string) Str::uuid() : $fresh;
                     }
                 }
                 DB::beginTransaction();
@@ -109,7 +113,10 @@ class TenantRlsPolicyTest extends TestCase
                     DB::insert("INSERT INTO {$table} SELECT * FROM jsonb_populate_record(NULL::{$table}, ?::jsonb)", [json_encode($forged)]);
                     $problems[] = "{$table}: the tenant role of store A inserted a row of store B";
                 } catch (QueryException $e) {
-                    if ($e->getCode() !== '42501' || !str_contains($e->getMessage(), 'row-level security')) {
+                    // stock_receipts (wave A2): its BEFORE INSERT trigger looks the row's cash movement up as the
+                    // tenant role, cannot see store B's, and refuses the row before the policy is asked
+                    $byStockTrigger = $e->getCode() === '23514' && str_contains($e->getMessage(), 'stock_row_store_match()');
+                    if (!$byStockTrigger && ($e->getCode() !== '42501' || !str_contains($e->getMessage(), 'row-level security'))) {
                         $problems[] = "{$table}: the insert of a row of store B failed, but not by the policy: " . mb_substr($e->getMessage(), 0, 200);
                     }
                 } finally {

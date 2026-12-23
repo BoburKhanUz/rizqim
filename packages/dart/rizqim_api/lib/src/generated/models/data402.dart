@@ -4,64 +4,38 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch20.dart';
-import 'sale5.dart';
-import 'buyer5.dart';
-import 'fiscal40.dart';
-import 'blocked6.dart';
-import 'print5.dart';
+import 'results2.dart';
+import 'unreadable.dart';
+import 'device21.dart';
 
 part 'data402.g.dart';
 
 @JsonSerializable()
 class Data402 {
   const Data402({
-    required this.uuid,
-    required this.code,
-    required this.kind,
-    required this.faceValue,
-    required this.balance,
-    required this.currency,
-    required this.validFrom,
-    required this.validUntil,
-    required this.status,
-    required this.statusLabel,
-    required this.branch,
-    required this.sale,
-    required this.buyer,
-    required this.note,
-    required this.fiscal,
-    required this.blocked,
-    required this.print,
-    required this.createdAt,
+    required this.serverTime,
+    required this.clockSkewSeconds,
+    required this.clockWarning,
+    required this.stoppedAt,
+    required this.results,
+    required this.unreadable,
+    required this.device,
   });
 
   factory Data402.fromJson(Map<String, Object?> json) =>
       _$Data402FromJson(json);
 
-  final String uuid;
-  final String code;
-  final String kind;
-  @JsonKey(name: 'face_value')
-  final String faceValue;
-  final String balance;
-  final String currency;
-  @JsonKey(name: 'valid_from')
-  final String validFrom;
-  @JsonKey(name: 'valid_until')
-  final String? validUntil;
-  final String status;
-  @JsonKey(name: 'status_label')
-  final String statusLabel;
-  final Branch20? branch;
-  final Sale5 sale;
-  final Buyer5 buyer;
-  final String? note;
-  final Fiscal40 fiscal;
-  final Blocked6? blocked;
-  final Print5? print;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
+  @JsonKey(name: 'clock_skew_seconds')
+  final int? clockSkewSeconds;
+  @JsonKey(name: 'clock_warning')
+  final bool clockWarning;
+  @JsonKey(name: 'stopped_at')
+  final int? stoppedAt;
+  final List<Results2> results;
+  final List<Unreadable> unreadable;
+  final Device21 device;
 
   Map<String, Object?> toJson() => _$Data402ToJson(this);
 }

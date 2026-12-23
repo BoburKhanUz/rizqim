@@ -4,38 +4,67 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'results2.dart';
-import 'unreadable.dart';
-import 'device21.dart';
+import 'device14.dart';
+import 'opened_by2.dart';
+import 'closed_by5.dart';
 
 part 'data395.g.dart';
 
 @JsonSerializable()
 class Data395 {
   const Data395({
-    required this.serverTime,
-    required this.clockSkewSeconds,
-    required this.clockWarning,
-    required this.stoppedAt,
-    required this.results,
-    required this.unreadable,
+    required this.uuid,
+    required this.status,
+    required this.branchId,
     required this.device,
+    required this.businessDate,
+    required this.openedAt,
+    required this.openedBy,
+    required this.openingCash,
+    required this.closedAt,
+    required this.closedBy,
+    required this.expectedCash,
+    required this.countedCash,
+    required this.countedBreakdown,
+    required this.difference,
+    required this.zNumber,
+    required this.forceClosed,
+    required this.closeNote,
   });
 
   factory Data395.fromJson(Map<String, Object?> json) =>
       _$Data395FromJson(json);
 
-  @JsonKey(name: 'server_time')
-  final String serverTime;
-  @JsonKey(name: 'clock_skew_seconds')
-  final int? clockSkewSeconds;
-  @JsonKey(name: 'clock_warning')
-  final bool clockWarning;
-  @JsonKey(name: 'stopped_at')
-  final int? stoppedAt;
-  final List<Results2> results;
-  final List<Unreadable> unreadable;
-  final Device21 device;
+  final String uuid;
+  final String status;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final Device14? device;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  @JsonKey(name: 'opened_at')
+  final String openedAt;
+  @JsonKey(name: 'opened_by')
+  final OpenedBy2? openedBy;
+  @JsonKey(name: 'opening_cash')
+  final String openingCash;
+  @JsonKey(name: 'closed_at')
+  final String? closedAt;
+  @JsonKey(name: 'closed_by')
+  final ClosedBy5? closedBy;
+  @JsonKey(name: 'expected_cash')
+  final String? expectedCash;
+  @JsonKey(name: 'counted_cash')
+  final String? countedCash;
+  @JsonKey(name: 'counted_breakdown')
+  final Map<String, int>? countedBreakdown;
+  final String? difference;
+  @JsonKey(name: 'z_number')
+  final int? zNumber;
+  @JsonKey(name: 'force_closed')
+  final bool forceClosed;
+  @JsonKey(name: 'close_note')
+  final String? closeNote;
 
   Map<String, Object?> toJson() => _$Data395ToJson(this);
 }

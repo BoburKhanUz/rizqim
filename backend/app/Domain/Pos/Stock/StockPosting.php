@@ -1,0 +1,141 @@
+<?php
+
+namespace App\Domain\Pos\Stock;
+
+use App\Enums\StockMovementKind;
+use App\Models\StockMovement;
+use Brick\Math\BigDecimal;
+use Carbon\CarbonInterface;
+use InvalidArgumentException;
+
+/**
+ * A2 (ombor daftari): one ledger row to be written by StockLedger::post(): one ingredient of one branch, one event.
+ * The balance and the average after it are the ledger's to compute, not the caller's.
+ *
+ * `quantity` is SIGNED and in the ingredient's base unit (at most 6 decimals): in and return > 0, sale and
+ * batch_open < 0, a reversal the opposite of its kind. The named constructors take POSITIVE quantities and put the
+ * sign themselves.
+ */
+final class StockPosting
+{
+    /** numeric(16,6) */
+    private const MAX_QUANTITY = '9999999999.999999';
+
+    /**
+     * @param  string  $quantity  signed, base unit
+     * @param  string|null  $unitCost  so'm per base unit (4 decimals). For an `in` WITHOUT an amount: the journal
+     *                                 price to adopt as the average when the branch has none yet
+     * @param  string|null  $amount  signed money, `in` rows only
+     * @param  string|null  $sourceQuantity  menu_batches.quantity_produced this posting brings the ledger up to
+     * @param  string|null  $fallbackAverage  for the reversal of a priced stock-in line: the journal price the
+     *                                        average goes back to when the formula cannot apply and no earlier
+     *                                        average exists (AverageCost::voidIn). Not stored as such
+     */
+    public function __construct(
+        public readonly int $branchId,
+        public readonly int $ingredientId,
+        public readonly StockMovementKind $kind,
+        public readonly string $quantity,
+        public readonly string $sourceType,
+        public readonly int $sourceId,
+        public readonly CarbonInterface $occurredAt,
+        public readonly ?string $unitCost = null,
+        public readonly ?string $amount = null,
+        public readonly int $seq = 0,
+        public readonly ?string $sourceQuantity = null,
+        public readonly ?int $createdBy = null,
+        public readonly ?string $note = null,
+        public readonly ?string $fallbackAverage = null,
+    ) {
+        $moved = BigDecimal::of($quantity);
+        if ($moved->isZero() || $moved->getScale() > AverageCost::QUANTITY_SCALE || $moved->abs()->isGreaterThan(self::MAX_QUANTITY)) {
+            throw new InvalidArgumentException("A stock posting needs a quantity other than zero, with at most 6 decimals: {$quantity}");
+        }
+        if ($amount !== null && $kind !== StockMovementKind::IN) {
+            throw new InvalidArgumentException('Only a stock-in row carries an amount.');
+        }
+        if ($amount !== null && BigDecimal::of($amount)->getScale() > 2) {
+            throw new InvalidArgumentException("An amount has at most 2 decimals: {$amount}");
+        }
+        if ($amount !== null && BigDecimal::of($amount)->isNegative() !== $moved->isNegative() && !BigDecimal::of($amount)->isZero()) {
+            throw new InvalidArgumentException('The amount of a stock-in row has the sign of its quantity.');
+        }
+        if (!in_array($sourceType, [StockMovement::SOURCE_ORDER_ITEM, StockMovement::SOURCE_MENU_BATCH, StockMovement::SOURCE_RECEIPT], true)) {
+            throw new InvalidArgumentException("Unknown stock source: {$sourceType}");
+        }
+    }
+
+    /**
+     * A stock-in line of a receipt: $quantity (> 0) bought for $amount (null: an opening balance or a gift, nothing
+     * was paid). `$seq`: the line's place in the receipt (the same ingredient may be on two lines).
+     * `$fallbackPrice`: for a line without an amount, the journal price the branch's average starts at when it has none.
+     */
+    public static function in(int $branchId, int $ingredientId, string $quantity, ?string $amount, int $receiptId, CarbonInterface $at, int $seq = 0, ?int $createdBy = null, ?string $note = null, ?string $fallbackPrice = null): self
+    {
+        return new self(
+            $branchId, $ingredientId, StockMovementKind::IN, self::positive($quantity), StockMovement::SOURCE_RECEIPT, $receiptId, $at,
+            $amount === null ? $fallbackPrice : AverageCost::unitPrice($amount, $quantity), $amount, $seq, null, $createdBy, $note,
+        );
+    }
+
+    /**
+     * The reversal of a posted stock-in row (its receipt is voided): -quantity, -amount, the same unit cost.
+     * `$seq` must differ from every row the receipt already has for that ingredient (the unique key): number the
+     * reversal rows after the receipt's highest seq. `$fallbackAverage`: see the constructor (the ingredient's
+     * journal price after the void put it back). `$at`: when it is voided (default: now).
+     */
+    public static function voidIn(StockMovement $in, int $seq, ?int $createdBy = null, ?string $note = null, ?string $fallbackAverage = null, ?CarbonInterface $at = null): self
+    {
+        if ($in->kind !== StockMovementKind::IN || !BigDecimal::of($in->quantity)->isPositive()) {
+            throw new InvalidArgumentException('Only a stock-in row can be voided.');
+        }
+
+        return new self(
+            $in->branch_id, $in->ingredient_id, StockMovementKind::IN, BigDecimal::of($in->quantity)->negated()->__toString(),
+            StockMovement::SOURCE_RECEIPT, $in->source_id, $at ?? now(),
+            $in->amount === null ? null : $in->unit_cost, $in->amount === null ? null : BigDecimal::of($in->amount)->negated()->__toString(),
+            $seq, null, $createdBy, $note, $in->amount === null ? null : $fallbackAverage,
+        );
+    }
+
+    /** What a sold line took of one ingredient ($quantity > 0), at the price its cost row used ($unitCost; null: none). */
+    public static function sale(int $branchId, int $ingredientId, string $quantity, int $orderItemId, CarbonInterface $soldAt, ?string $unitCost = null): self
+    {
+        return new self($branchId, $ingredientId, StockMovementKind::SALE, '-' . self::positive($quantity), StockMovement::SOURCE_ORDER_ITEM, $orderItemId, $soldAt, $unitCost);
+    }
+
+    /**
+     * What a qozon took of one ingredient ($quantity > 0) when it was opened (seq 0) or topped up (seq 1, 2, ...).
+     * `$sourceQuantity`: the batch's quantity_produced after this posting.
+     */
+    public static function batchOpen(int $branchId, int $ingredientId, string $quantity, int $batchId, CarbonInterface $startedAt, int $seq, string $sourceQuantity, ?string $unitCost = null): self
+    {
+        return new self($branchId, $ingredientId, StockMovementKind::BATCH_OPEN, '-' . self::positive($quantity), StockMovement::SOURCE_MENU_BATCH, $batchId, $startedAt, $unitCost, null, $seq, $sourceQuantity);
+    }
+
+    /**
+     * A posted line voided before it reached the kitchen: the exact negation of one of its `sale` rows, with that
+     * row's unit cost. `$occurredAt`: when the line was voided (default: now).
+     */
+    public static function returned(StockMovement $sale, ?CarbonInterface $occurredAt = null): self
+    {
+        if ($sale->kind !== StockMovementKind::SALE || !BigDecimal::of($sale->quantity)->isNegative()) {
+            throw new InvalidArgumentException('Only a sale row can be returned.');
+        }
+
+        return new self(
+            $sale->branch_id, $sale->ingredient_id, StockMovementKind::RETURN, BigDecimal::of($sale->quantity)->negated()->__toString(),
+            StockMovement::SOURCE_ORDER_ITEM, $sale->source_id, $occurredAt ?? now(), $sale->unit_cost, null, $sale->seq,
+        );
+    }
+
+    private static function positive(string $quantity): string
+    {
+        $value = BigDecimal::of($quantity);
+        if (!$value->isPositive()) {
+            throw new InvalidArgumentException("The quantity must be above zero: {$quantity}");
+        }
+
+        return $value->__toString();
+    }
+}

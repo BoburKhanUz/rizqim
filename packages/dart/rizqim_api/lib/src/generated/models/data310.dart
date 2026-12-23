@@ -4,19 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'channel4.dart';
+import 'rooms.dart';
+import 'unassigned.dart';
 
 part 'data310.g.dart';
 
 @JsonSerializable()
 class Data310 {
-  const Data310({required this.channel, required this.queued});
+  const Data310({
+    required this.branchId,
+    required this.from,
+    required this.to,
+    required this.timezone,
+    required this.rooms,
+    required this.unassigned,
+  });
 
   factory Data310.fromJson(Map<String, Object?> json) =>
       _$Data310FromJson(json);
 
-  final Channel4 channel;
-  final bool queued;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final String from;
+  final String to;
+  final String timezone;
+  final List<Rooms> rooms;
+  final List<Unassigned> unassigned;
 
   Map<String, Object?> toJson() => _$Data310ToJson(this);
 }

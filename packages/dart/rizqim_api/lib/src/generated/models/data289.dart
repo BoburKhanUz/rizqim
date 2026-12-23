@@ -4,18 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'staff11.dart';
+import 'schedule.dart';
+import 'entry.dart';
 
 part 'data289.g.dart';
 
 @JsonSerializable()
 class Data289 {
-  const Data289({required this.staff});
+  const Data289({required this.schedule, required this.entry});
 
   factory Data289.fromJson(Map<String, Object?> json) =>
       _$Data289FromJson(json);
 
-  final List<Staff11> staff;
+  final Schedule schedule;
+  final Entry entry;
 
   Map<String, Object?> toJson() => _$Data289ToJson(this);
 }

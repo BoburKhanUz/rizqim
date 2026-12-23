@@ -9945,8 +9945,10 @@ export interface paths {
          *     (`reports.daily_settings.updated`).
          *
          *     `include_profit` (A1, off by default): after the report, a profit message of the day (recorded profit, food
-         *     cost %, recipe coverage %; with a low coverage it says so and gives no profit figure). It goes ONLY to the
-         *     owners' private chats, never to the store's group, whatever `recipients` is. Absent or null: kept as it is.
+         *     cost %, recipe coverage %; with a low coverage it says so and gives no profit figure). It goes ONLY to
+         *     private chats — the owners, and the managers who hold `costs.view` or `costs.manage` (a manager tied to a
+         *     branch: that branch's figures only) — never to the store's group, whatever `recipients` is. Absent or null:
+         *     kept as it is.
          *     Switching it on needs `costs.view` or `costs.manage` (403 `costs_permission_required`).
          */
         put: operations["dailyReportSettings.update"];
@@ -10876,6 +10878,176 @@ export interface paths {
         /** PUT /owner/staff/{id}/role {role, branch_id?}: owner only (staff.manage); never the owner's own account */
         put: operations["staffAccess.updateRole"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/balances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Qoldiq: balances of a branch
+         * @description `balances[]`: every active raw ingredient with a base unit, and any other one the branch's ledger holds, by
+         *     name: `ingredient_id`, `name`, `base_unit` (kg | l | piece), `archived`, `quantity` (6 decimals, may be
+         *     negative), `negative`, `moved` (false: never moved here, quantity 0), `last_in_at`, `last_movement_at`. With a
+         *     cost permission also `avg_cost` (so'm per base unit, 4 decimals; null: not priced yet) and `value` (quantity x
+         *     average, 2 decimals; a minus is worth 0; null without an average). `summary`: `count`, `negative`, and with a
+         *     cost permission `value` (the sum) and `unpriced` (ingredients on the shelf without an average).
+         */
+        get: operations["stock.balances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Harakatlar: the ledger of a branch
+         * @description Newest first, cursor pages (`cursor` from `next_cursor`, `per_page` 1–200, default 50). `ingredient_id`: one
+         *     ingredient's history; `kind`: in | sale | batch_open | return | adjust | waste; `from` / `to`: days of the
+         *     store's time zone by the posting time, at most 93 days apart. Each row: `id`, `ingredient_id`,
+         *     `ingredient_name`, `base_unit`, `kind`, `kind_label`, `quantity` (signed: + in, − out), `quantity_after` (the
+         *     balance after it), `occurred_at` (the sale, the qozon's start, the receipt), `posted_at`, `source_type`
+         *     (order_item | menu_batch | receipt), `source_id`, `source_uuid` (the order's, batch's or receipt's), `source_label`,
+         *     `created_by_name`, `note`. With a cost permission also `unit_cost`, `amount`, `avg_cost_after`.
+         *     `next_cursor` is also repeated at the top level as `meta.next_cursor`.
+         */
+        get: operations["stock.movements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bozorlik chiqimlari: the shopping expenses of a branch
+         * @description The cash the cashiers took from the drawer for shopping (shift cash movements of type purchase, categories
+         *     bazaar, meat, bread, other; not supplies), those nothing was received for first, then the newest first, at most
+         *     300. `from` / `to`: days of the store's time zone, at most 93 apart (default: the last 7 days). Each: `uuid`
+         *     (pass it as `cash_movement_uuid` of a receipt), `category`, `note`, `created_at`, `user_name`, `receipts` (its
+         *     live receipts), `received`, `suggested_ingredient_id` (meat, bread: the ingredient last received under such an
+         *     expense). With a cost permission also `amount`, `received_amount` (the sum of its live receipts) and
+         *     `remaining_amount` (may be negative). The expense itself is never changed.
+         */
+        get: operations["stockReceipt.purchases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kirimlar: the receipts of a branch
+         * @description Newest first, cursor pages (`cursor` from `next_cursor`, `per_page` 1–200, default 50); `from` / `to`: days of
+         *     the store's time zone, at most 93 apart; `voided`: 1 only voided, 0 only live. Each: `uuid`, `branch_id`,
+         *     `received_at`, `note`, `created_by_name`, `cash_movement_uuid` and `cash_movement_category` (the bozorlik expense
+         *     it was entered from), `voided_at`, `voided_by_name`, `void_reason`, `lines[]` (`ingredient_id`, `name`,
+         *     `base_unit`, `quantity` in the base unit). With a cost permission also `total_amount` and per line `amount`,
+         *     `unit_cost`. `next_cursor` is also repeated at the top level as `meta.next_cursor`.
+         */
+        get: operations["stockReceipt.index"];
+        put?: never;
+        /**
+         * Kirim qilish: enter a receipt
+         * @description `lines[]` (1–50): `ingredient_id` (a raw, active ingredient with a base unit), `quantity` (a decimal string
+         *     above zero), `unit` (g | kg | ml | l | piece, of the ingredient's family; converted to the base unit, which
+         *     must come out with at most 6 decimals and at most 100 000 base units), `amount` (optional: what was PAID for
+         *     the line in so'm, above zero, at most 2 decimals; empty: an opening balance or a gift, the average is not
+         *     changed). The server computes the unit price; a priced line also sets the ingredient's price (journal source
+         *     `receipt`). From a caller without a cost permission the price is taken only when the ingredient has none yet
+         *     or the new one is within 3 times of it; otherwise it is held (the stock and the branch's average still move,
+         *     the answer is the same, the audit row says `price_held`). `cash_movement_uuid` (optional): the branch's bozorlik expense (GET /owner/stock/purchases) the
+         *     goods were bought with; the sum of the lines may be below or above it. `note` (optional).
+         *
+         *     The key (`Idempotency-Key` header, or `idempotency_key` in the body) is a new UUID per receipt and the same one
+         *     on a retry: a retry answers the first receipt (200, `replayed` true) and writes nothing. Without one: 428.
+         *
+         *     422 `price_jump`: a line's unit price is more than 3 times, or less than a third of, the known one
+         *     (`data.lines[]`: `index`, `ingredient_id`, `name`, and with a cost permission `current_price`, `new_price`;
+         *     without one, "known" is only the last sum the caller typed themselves in a receipt that is not voided);
+         *     send the same body again with `confirm` true. Other 422: field errors (`lines`, `lines.N.ingredient_id`,
+         *     `lines.N.quantity`, `lines.N.unit`, `lines.N.amount`, `cash_movement_uuid`, `idempotency_key`). 409
+         *     `stock_busy`: the ledger is busy, try again; 409 `idempotency_key_reused`.
+         *
+         *     Answers the receipt (as GET /owner/stock/receipts/{uuid}) with `replayed`.
+         */
+        post: operations["stockReceipt.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/receipts/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One receipt
+         * @description The row of GET /owner/stock/receipts. Another store's receipt: 404; another branch's for a branch-bound caller: 403.
+         */
+        get: operations["stockReceipt.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/receipts/{uuid}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Void a receipt
+         * @description `reason` is required. Posts the reversal of every line (the balance may go below zero: shown, never refused),
+         *     marks the receipt voided, and where the ingredient's price is this receipt's puts back the newest price that
+         *     was typed by hand or written by a receipt that is not voided. Safe to repeat: a receipt already voided answers 200 with `already` true and writes nothing (an
+         *     Idempotency-Key is accepted and not needed). 409 `stock_busy`: try again.
+         */
+        post: operations["stockReceipt.void"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16242,7 +16414,7 @@ export interface components {
          * @description What a store staff member may do. Each role gets a default set (App\Services\Auth\RolePermissions) that an owner can adjust per store (role_permission_overrides); App\Services\Auth\PermissionService resolves the effective set, and the Gate answers `$user->can('orders.cancel', $order)` with it (branch scoping included).
          * @enum {string}
          */
-        Permission: "orders.view" | "orders.manage" | "orders.cancel" | "orders.discount" | "orders.void_item" | "orders.assign_courier" | "orders.refund" | "kitchen.manage" | "deliveries.manage" | "tables.manage" | "menu.view" | "menu.manage" | "stoplist.manage" | "batches.manage" | "staff.view" | "staff.manage" | "staff.pin" | "devices.view" | "devices.manage" | "reports.view" | "finance.view" | "finance.manage" | "settings.manage" | "zones.manage" | "audit.view" | "permissions.manage" | "pos.open_shift" | "pos.close_shift" | "pos.cash_in_out" | "pos.take_payment" | "pos.reprint_bill" | "branches.manage" | "bookings.manage" | "customer_accounts.manage" | "pos.refund" | "orders.transfer" | "hostess.manage" | "staff_pay.view" | "staff_pay.manage" | "tips.manage" | "vouchers.manage" | "banquets.manage" | "costs.view" | "costs.manage";
+        Permission: "orders.view" | "orders.manage" | "orders.cancel" | "orders.discount" | "orders.void_item" | "orders.assign_courier" | "orders.refund" | "kitchen.manage" | "deliveries.manage" | "tables.manage" | "menu.view" | "menu.manage" | "stoplist.manage" | "batches.manage" | "staff.view" | "staff.manage" | "staff.pin" | "devices.view" | "devices.manage" | "reports.view" | "finance.view" | "finance.manage" | "settings.manage" | "zones.manage" | "audit.view" | "permissions.manage" | "pos.open_shift" | "pos.close_shift" | "pos.cash_in_out" | "pos.take_payment" | "pos.reprint_bill" | "branches.manage" | "bookings.manage" | "customer_accounts.manage" | "pos.refund" | "orders.transfer" | "hostess.manage" | "staff_pay.view" | "staff_pay.manage" | "tips.manage" | "vouchers.manage" | "banquets.manage" | "costs.view" | "costs.manage" | "stock.view" | "stock.manage";
         /**
          * PickupStatus
          * @description P6-13 (A2): where a counter order with a queue number is for the customer waiting for it (orders.pickup_status, PickupQueue): `preparing` (the kitchen has it, the number shows under "Tayyorlanmoqda"), `ready` (called: the number shows under "Tayyor" and is announced), `handed` (the customer took it). Null: the order is not in the pickup queue (a table order, a delivery, a POS counter order before its lines went to the kitchen, an online pickup order of a branch without `queue_calling`). A POS counter order is tracked in every format (its kitchen lines outlive a payment taken first); only where `queue_calling` is on is it shown on the board and announced.
@@ -16555,6 +16727,12 @@ export interface components {
          * @enum {string}
          */
         StatementSummaryRow: "collected_by_platform" | "commission" | "commission_returned" | "refund_clawback" | "referral_legacy" | "subscriptions" | "subscription_voids" | "store_topups" | "payout_netting" | "payouts" | "adjustments";
+        /**
+         * StockMovementKind
+         * @description A2 (ombor daftari): what a row of the stock ledger (stock_movements.kind) is. - IN: stock-in ("kirim"); quantity > 0. Its reversal (a voided receipt) is an IN row with a negative quantity. - SALE: what a sold line took, by its recipe; quantity < 0. - BATCH_OPEN: what a qozon took when it was opened or topped up; quantity < 0. - RETURN: a posted line voided before it reached the kitchen: the exact negation of its SALE rows; quantity > 0. - ADJUST, WASTE: reserved for the stock count and the write-off (wave A3). The table accepts them, nothing in A2   writes them.  Only IN changes the moving average; the others move the quantity at the average in force.
+         * @enum {string}
+         */
+        StockMovementKind: "in" | "sale" | "batch_open" | "return" | "adjust" | "waste";
         /** Store */
         Store: {
             id: number;
@@ -47689,6 +47867,20 @@ export interface operations {
                                     price_missing: string;
                                     pending: string;
                                 };
+                                cost_sources: {
+                                    ledger_average: {
+                                        cost: string;
+                                        share: string | null;
+                                    };
+                                    mixed: {
+                                        cost: string;
+                                        share: string | null;
+                                    };
+                                    recipe_price: {
+                                        cost: string;
+                                        share: string | null;
+                                    };
+                                };
                                 discount: string;
                                 costed_discount: string;
                                 profit_after_discount: string;
@@ -50249,6 +50441,454 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "stock.balances": {
+        parameters: {
+            query?: {
+                /** @description The branch (a branch-bound caller: their own). */
+                branch_id?: number;
+                /** @description negative: below zero only; moved: only those the ledger holds. */
+                only?: string;
+                /** @description Part of the name. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            branch_id: number;
+                            sees_money: boolean;
+                            balances: {
+                                ingredient_id: number;
+                                name: string;
+                                base_unit: string | null;
+                                archived: boolean;
+                                quantity: string;
+                                negative: boolean;
+                                moved: boolean;
+                                last_in_at: string | null;
+                                last_movement_at: string | null;
+                                avg_cost?: string | null;
+                                value?: string | null;
+                            }[];
+                            summary: {
+                                count: number;
+                                negative: number;
+                                value?: string;
+                                unpriced?: number;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "stock.movements": {
+        parameters: {
+            query?: {
+                /** @description The branch (a branch-bound caller: their own). */
+                branch_id?: number;
+                /** @description One ingredient only. */
+                ingredient_id?: number;
+                /** @description in | sale | batch_open | return | adjust | waste. */
+                kind?: string;
+                /** @description First day (YYYY-MM-DD). */
+                from?: string;
+                /** @description Last day (YYYY-MM-DD), included. */
+                to?: string;
+                /** @description next_cursor of the previous page. */
+                cursor?: string;
+                /** @description 1–200, default 50. */
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            branch_id: number;
+                            sees_money: boolean;
+                            movements: {
+                                id: number;
+                                ingredient_id: number;
+                                ingredient_name: string | null;
+                                base_unit: string | null;
+                                kind: string;
+                                kind_label: string;
+                                quantity: string;
+                                quantity_after: string;
+                                occurred_at: string;
+                                posted_at: string;
+                                source_type: string;
+                                source_id: number;
+                                source_uuid: string | null;
+                                source_label: string | null;
+                                created_by_name: string | null;
+                                note: string | null;
+                                unit_cost?: string | null;
+                                amount?: string | null;
+                                avg_cost_after?: string | null;
+                            }[];
+                            next_cursor: string | null;
+                        };
+                        meta: {
+                            next_cursor: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "stockReceipt.purchases": {
+        parameters: {
+            query?: {
+                /** @description The branch (a branch-bound caller: their own). */
+                branch_id?: number;
+                /** @description First day (YYYY-MM-DD). */
+                from?: string;
+                /** @description Last day (YYYY-MM-DD), included. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            branch_id: number;
+                            sees_money: boolean;
+                            from: string;
+                            to: string;
+                            purchases: {
+                                uuid: string;
+                                category: string;
+                                note: string | null;
+                                created_at: string;
+                                user_name: string | null;
+                                receipts: number;
+                                received: boolean;
+                                suggested_ingredient_id: number | null;
+                                amount?: string;
+                                received_amount?: string;
+                                remaining_amount?: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "stockReceipt.index": {
+        parameters: {
+            query?: {
+                /** @description The branch (a branch-bound caller: their own). */
+                branch_id?: number;
+                /** @description First day (YYYY-MM-DD). */
+                from?: string;
+                /** @description Last day (YYYY-MM-DD), included. */
+                to?: string;
+                /** @description 1: voided only; 0: live only. */
+                voided?: boolean;
+                /** @description next_cursor of the previous page. */
+                cursor?: string;
+                /** @description 1–200, default 50. */
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            branch_id: number;
+                            sees_money: boolean;
+                            receipts: {
+                                uuid: string;
+                                branch_id: number;
+                                received_at: string;
+                                note: string | null;
+                                created_by_name: string | null;
+                                cash_movement_uuid: string | null;
+                                cash_movement_category: string | null;
+                                voided_at: string | null;
+                                voided_by_name: string | null;
+                                void_reason: string | null;
+                                lines: {
+                                    ingredient_id: number;
+                                    name: string | null;
+                                    base_unit: string | null;
+                                    quantity: string;
+                                    amount?: string | null;
+                                    unit_cost?: string | null;
+                                }[];
+                                total_amount?: string;
+                            }[];
+                            next_cursor: string | null;
+                        };
+                        meta: {
+                            next_cursor: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "stockReceipt.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A new UUID per receipt, the same one when retrying it (or `idempotency_key` in the body). 428 without either. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    branch_id?: number | null;
+                    /** Format: uuid */
+                    idempotency_key?: string | null;
+                    note?: string | null;
+                    /** Format: uuid */
+                    cash_movement_uuid?: string | null;
+                    confirm?: boolean | null;
+                    lines: {
+                        ingredient_id: number;
+                        quantity: string;
+                        unit: components["schemas"]["RecipeUnit"];
+                        amount?: string | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description A retry with a key already used: the first receipt, nothing written. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            replayed: boolean;
+                            receipt: {
+                                uuid: string;
+                                branch_id: number;
+                                received_at: string;
+                                note: string | null;
+                                created_by_name: string | null;
+                                cash_movement_uuid: string | null;
+                                cash_movement_category: string | null;
+                                voided_at: string | null;
+                                voided_by_name: string | null;
+                                void_reason: string | null;
+                                lines: {
+                                    ingredient_id: number;
+                                    name: string | null;
+                                    base_unit: string | null;
+                                    quantity: string;
+                                    amount?: string | null;
+                                    unit_cost?: string | null;
+                                }[];
+                                total_amount?: string;
+                            };
+                        };
+                    };
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            replayed: boolean;
+                            receipt: {
+                                uuid: string;
+                                branch_id: number;
+                                received_at: string;
+                                note: string | null;
+                                created_by_name: string | null;
+                                cash_movement_uuid: string | null;
+                                cash_movement_category: string | null;
+                                voided_at: string | null;
+                                voided_by_name: string | null;
+                                void_reason: string | null;
+                                lines: {
+                                    ingredient_id: number;
+                                    name: string | null;
+                                    base_unit: string | null;
+                                    quantity: string;
+                                    amount?: string | null;
+                                    unit_cost?: string | null;
+                                }[];
+                                total_amount?: string;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "stockReceipt.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            branch_id: number;
+                            received_at: string;
+                            note: string | null;
+                            created_by_name: string | null;
+                            cash_movement_uuid: string | null;
+                            cash_movement_category: string | null;
+                            voided_at: string | null;
+                            voided_by_name: string | null;
+                            void_reason: string | null;
+                            lines: {
+                                ingredient_id: number;
+                                name: string | null;
+                                base_unit: string | null;
+                                quantity: string;
+                                amount?: string | null;
+                                unit_cost?: string | null;
+                            }[];
+                            total_amount?: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "stockReceipt.void": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: the void is safe to repeat without it. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            already: boolean;
+                            receipt: {
+                                uuid: string;
+                                branch_id: number;
+                                received_at: string;
+                                note: string | null;
+                                created_by_name: string | null;
+                                cash_movement_uuid: string | null;
+                                cash_movement_category: string | null;
+                                voided_at: string | null;
+                                voided_by_name: string | null;
+                                void_reason: string | null;
+                                lines: {
+                                    ingredient_id: number;
+                                    name: string | null;
+                                    base_unit: string | null;
+                                    quantity: string;
+                                    amount?: string | null;
+                                    unit_cost?: string | null;
+                                }[];
+                                total_amount?: string;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
         };
     };

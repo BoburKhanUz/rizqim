@@ -170,6 +170,8 @@ final class CostingIngredients
             DB::table('ingredient_prices')->where('store_id', $storeId)->whereIn('ingredient_id', $ids)->distinct()->pluck('ingredient_id')->all(),
             DB::table('recipe_lines')->where('store_id', $storeId)->whereIn('ingredient_id', $ids)->distinct()->pluck('ingredient_id')->all(),
             DB::table('recipes')->where('store_id', $storeId)->whereIn('ingredient_id', $ids)->distinct()->pluck('ingredient_id')->all(),
+            // A2: it has moved in the stock ledger (a balance row exists for every ingredient that ever did)
+            DB::table('ingredient_stocks')->where('store_id', $storeId)->whereIn('ingredient_id', $ids)->distinct()->pluck('ingredient_id')->all(),
         ));
 
         $calculator = $this->books->calculator($storeId);

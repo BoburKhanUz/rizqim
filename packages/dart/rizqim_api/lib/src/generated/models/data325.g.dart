@@ -7,55 +7,91 @@ part of 'data325.dart';
 // **************************************************************************
 
 Data325 _$Data325FromJson(Map<String, dynamic> json) => Data325(
-  uuid: json['uuid'] as String,
-  name: json['name'] as String,
-  phone: json['phone'] as String?,
-  groupName: json['group_name'] as String?,
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  creditLimit: json['credit_limit'] as String?,
-  balance: json['balance'] as String,
-  availableCredit: json['available_credit'] as String?,
-  isBlocked: json['is_blocked'] as bool,
-  note: json['note'] as String?,
-  kind: CustomerAccountKind.fromJson(json['kind'] as String),
-  kindLabel: json['kind_label'] as String,
-  companyName: json['company_name'] as String?,
-  inn: json['inn'] as String?,
-  contactName: json['contact_name'] as String?,
-  contactPhone: json['contact_phone'] as String?,
-  invoiceEmail: json['invoice_email'] as String?,
-  monthlyLimit: json['monthly_limit'] as String?,
-  chargeApproval: json['charge_approval'] as bool,
-  talonMode: TalonMode.fromJson(json['talon_mode'] as String),
-  membersCount: (json['members_count'] as num).toInt(),
-  lastRemindedAt: json['last_reminded_at'] as String?,
-  createdAt: json['created_at'] as String?,
-  updatedAt: json['updated_at'] as String?,
+  serverTime: json['server_time'] as String,
+  menuVersion: json['menu_version'] as String,
+  store: Store4.fromJson(json['store'] as Map<String, dynamic>),
+  branch: Branch17.fromJson(json['branch'] as Map<String, dynamic>),
+  device: json['device'] == null
+      ? null
+      : Device11.fromJson(json['device'] as Map<String, dynamic>),
+  user: User23.fromJson(json['user'] as Map<String, dynamic>),
+  stations: (json['stations'] as List<dynamic>)
+      .map((e) => Stations10.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  stationRoutes: StationRoutes.fromJson(
+    json['station_routes'] as Map<String, dynamic>,
+  ),
+  printers: (json['printers'] as List<dynamic>)
+      .map((e) => Printers.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  staff: (json['staff'] as List<dynamic>)
+      .map((e) => Staff20.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  halls: (json['halls'] as List<dynamic>)
+      .map((e) => Halls11.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  tables: (json['tables'] as List<dynamic>)
+      .map((e) => Tables5.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  shift: json['shift'] == null
+      ? null
+      : Shift.fromJson(json['shift'] as Map<String, dynamic>),
+  quickItems: (json['quick_items'] as List<dynamic>)
+      .map((e) => QuickItems.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  offline: Offline3.fromJson(json['offline'] as Map<String, dynamic>),
+  terminalFlow: json['terminal_flow'] == null
+      ? null
+      : TerminalFlow.fromJson(json['terminal_flow'] as Map<String, dynamic>),
+  staffPay: json['staff_pay'] == null
+      ? null
+      : StaffPay.fromJson(json['staff_pay'] as Map<String, dynamic>),
+  format: Format2.fromJson(json['format'] as Map<String, dynamic>),
+  tips: Tips7.fromJson(json['tips'] as Map<String, dynamic>),
+  entitlements: Entitlements.fromJson(
+    json['entitlements'] as Map<String, dynamic>,
+  ),
+  queue: Queue2.fromJson(json['queue'] as Map<String, dynamic>),
+  bookingRules: json['booking_rules'] == null
+      ? null
+      : BookingRules.fromJson(json['booking_rules'] as Map<String, dynamic>),
+  labels: json['labels'] == null
+      ? null
+      : Labels.fromJson(json['labels'] as Map<String, dynamic>),
+  takeaway: Takeaway.fromJson(json['takeaway'] as Map<String, dynamic>),
+  lan: json['lan'] == null
+      ? null
+      : Lan.fromJson(json['lan'] as Map<String, dynamic>),
+  banquet: json['banquet'] == null
+      ? null
+      : Banquet.fromJson(json['banquet'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data325ToJson(Data325 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'name': instance.name,
-  'phone': instance.phone,
-  'group_name': instance.groupName,
-  'branch_id': instance.branchId,
-  'credit_limit': instance.creditLimit,
-  'balance': instance.balance,
-  'available_credit': instance.availableCredit,
-  'is_blocked': instance.isBlocked,
-  'note': instance.note,
-  'kind': instance.kind,
-  'kind_label': instance.kindLabel,
-  'company_name': instance.companyName,
-  'inn': instance.inn,
-  'contact_name': instance.contactName,
-  'contact_phone': instance.contactPhone,
-  'invoice_email': instance.invoiceEmail,
-  'monthly_limit': instance.monthlyLimit,
-  'charge_approval': instance.chargeApproval,
-  'talon_mode': instance.talonMode,
-  'members_count': instance.membersCount,
-  'last_reminded_at': instance.lastRemindedAt,
-  'created_at': instance.createdAt,
-  'updated_at': instance.updatedAt,
+  'server_time': instance.serverTime,
+  'menu_version': instance.menuVersion,
+  'store': instance.store,
+  'branch': instance.branch,
+  'device': instance.device,
+  'user': instance.user,
+  'stations': instance.stations,
+  'station_routes': instance.stationRoutes,
+  'printers': instance.printers,
+  'staff': instance.staff,
+  'halls': instance.halls,
+  'tables': instance.tables,
+  'shift': instance.shift,
+  'quick_items': instance.quickItems,
+  'offline': instance.offline,
+  'terminal_flow': instance.terminalFlow,
+  'staff_pay': instance.staffPay,
+  'format': instance.format,
+  'tips': instance.tips,
+  'entitlements': instance.entitlements,
+  'queue': instance.queue,
+  'booking_rules': instance.bookingRules,
+  'labels': instance.labels,
+  'takeaway': instance.takeaway,
+  'lan': instance.lan,
+  'banquet': instance.banquet,
 };

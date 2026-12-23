@@ -25,6 +25,10 @@ use Illuminate\Support\Facades\Cache;
  * counts. Safe to run again at any time: a line that has a cost row is never touched. A job is unique per store and
  * window (App\Jobs\CostSoldLines): one that is already waiting is not queued twice, and the command says how many
  * were really queued.
+ *
+ * Wave A2 (ombor daftari): the same job deducts stock (CostSweeper: a line's movements with its cost row, the qozons,
+ * the returns of voided lines); `--sync` prints the ledger rows written. A repair with `--from` never deducts a line
+ * twice (a line that has movements keeps them).
  */
 class CostingSweep extends Command
 {
@@ -76,7 +80,9 @@ class CostingSweep extends Command
             }
             do {
                 $done = $sweeper->sweep($storeId, $from !== null ? CarbonImmutable::parse($from, 'UTC') : null);
-                $this->line("store {$storeId}: {$done['lines']} line(s): {$done['costed']} costed, {$done['partial']} partial, {$done['no_recipe']} without a recipe");
+                $stock = $sweeper->stock();
+                $this->line("store {$storeId}: {$done['lines']} line(s): {$done['costed']} costed, {$done['partial']} partial, {$done['no_recipe']} without a recipe"
+                    . "; stock ledger: {$stock['movements']} sale row(s), {$stock['batch_postings']} batch row(s), {$stock['returns']} return row(s)");
             } while ($done['more']);
         }
         if ($this->option('sync')) {

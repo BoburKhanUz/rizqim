@@ -11,7 +11,7 @@ PostV1PosClientErrorsResponse _$PostV1PosClientErrorsResponseFromJson(
 ) => PostV1PosClientErrorsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data320.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data327.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1PosClientErrorsResponseToJson(

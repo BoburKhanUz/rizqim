@@ -11,6 +11,8 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), refres
 beforeEach(signIn);
 afterEach(() => setSession(null));
 
+// As the API sends it: every role for most permissions, none for an owner-only one, the manager only for the cost figures
+const ROLES = ['manager', 'cashier', 'waiter', 'cook', 'hostess', 'courier'];
 const LISTED = [
   { key: 'orders.view', label: "Buyurtmalarni ko'rish", grantable: true },
   { key: 'orders.cancel', label: 'Buyurtmani bekor qilish yoki rad etish', grantable: true },
@@ -20,7 +22,7 @@ const LISTED = [
   { key: 'pos.refund', label: 'Smena ichida pulni qaytarish', grantable: true },
   { key: 'finance.manage', label: "Pul yechish va to'ldirish", grantable: false },
   { key: 'something.new', label: 'Yangi imkoniyat', grantable: true },
-];
+].map((permission) => ({ ...permission, grantable_roles: permission.grantable ? ROLES : [] }));
 
 // The cashier's defaults after P3-37: reprints the bill and moves cash alone, refund and cancel with a manager's PIN
 const CASHIER_DEFAULTS: Record<string, boolean> = { 'orders.view': true, 'pos.reprint_bill': true, 'pos.cash_in_out': true };
@@ -83,17 +85,17 @@ describe('Huquqlar: the checklist of a role', () => {
     expect(screen.queryByText("O'zgartirilgan")).not.toBeInTheDocument();
   });
 
-  it('offers the "Tannarx" group to the manager only', async () => {
+  it('offers the "Tannarx" group to the manager only and "Ombor" to every role, as grantable_roles says', async () => {
     const typing = userEvent.setup();
-    const roles = ['manager', 'cashier', 'waiter', 'cook', 'hostess', 'courier'];
-    const off = { 'orders.view': true, 'costs.view': false, 'costs.manage': false };
-    const matrix = Object.fromEntries(roles.map((role) => [role, off]));
+    const off = { 'orders.view': true, 'costs.view': false, 'costs.manage': false, 'stock.view': false, 'stock.manage': false };
+    const matrix = Object.fromEntries(ROLES.map((role) => [role, off]));
+    const listed = (key: string, roles: string[]) => ({ key, label: key, grantable: true, grantable_roles: roles });
     mockFetch({
       'GET /api/v1/me/permissions': () => permissions(['permissions.manage']),
       'GET /api/v1/owner/permissions': () =>
         ok({
-          roles: roles.map((role) => ({ role, label: role, editable: true })),
-          permissions: [LISTED[0], { key: 'costs.view', label: 'x', grantable: true }, { key: 'costs.manage', label: 'y', grantable: true }],
+          roles: ROLES.map((role) => ({ role, label: role, editable: true })),
+          permissions: [LISTED[0], listed('costs.view', ['manager']), listed('costs.manage', ['manager']), listed('stock.view', ROLES), listed('stock.manage', ROLES)],
           matrix,
           defaults: matrix,
         }),
@@ -108,6 +110,7 @@ describe('Huquqlar: the checklist of a role', () => {
       expect(screen.getByRole('switch', { name: "Buyurtmalarni ko'rish" })).toBeInTheDocument();
       expect(screen.queryByRole('heading', { name: 'Tannarx' })).not.toBeInTheDocument();
       expect(screen.queryByRole('switch', { name: "Tannarx va foydani ko'rish" })).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Ombor' })).toBeInTheDocument();
     }
   });
 

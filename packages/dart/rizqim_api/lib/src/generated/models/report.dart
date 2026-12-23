@@ -22,7 +22,7 @@ import 'tips11.dart';
 import 'vouchers2.dart';
 import 'banquets.dart';
 import 'cash3.dart';
-import 'movements.dart';
+import 'movements2.dart';
 
 part 'report.g.dart';
 
@@ -81,7 +81,7 @@ class Report {
   final Vouchers2 vouchers;
   final Banquets banquets;
   final Cash3 cash;
-  final List<Movements> movements;
+  final List<Movements2> movements;
 
   Map<String, Object?> toJson() => _$ReportToJson(this);
 }

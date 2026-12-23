@@ -79,7 +79,8 @@ class CostBooksTest extends TestCase
         }
         $this->assertSame($loaded, count(DB::getQueryLog()), 'costing an instant of a loaded window asks the database nothing');
         DB::disableQueryLog();
-        $this->assertLessThanOrEqual(7, $loaded);
+        // Wave A2: two of them read the branches' moving averages from the stock ledger
+        $this->assertLessThanOrEqual(9, $loaded);
         $this->assertTrue($history->hasRecipes());
         $this->assertTrue($history->covers(Carbon::parse('2026-12-10 00:00:00')));
         $this->assertFalse($history->covers(Carbon::parse('2026-12-21 00:00:00')));

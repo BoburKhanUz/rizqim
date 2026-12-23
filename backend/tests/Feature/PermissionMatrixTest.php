@@ -46,7 +46,8 @@ class PermissionMatrixTest extends TestCase
                 'tips.manage', // P6-22
                 'vouchers.manage', // P6-43
                 'banquets.manage', // P6-51
-                'staff_pay.view'], // P6-23
+                'staff_pay.view', // P6-23
+                'stock.view', 'stock.manage'], // A2 (owner decision 23.12.2026): quantities and stock-in; no cost figure
             'cashier' => ['orders.view', 'orders.manage', 'tables.manage', 'menu.view', 'pos.open_shift', 'pos.close_shift', 'pos.take_payment',
                 'bookings.manage', // P3-17
                 'pos.reprint_bill', 'pos.cash_in_out'], // P3-37

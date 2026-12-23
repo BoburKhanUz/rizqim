@@ -5,6 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'uncosted.dart';
+import 'cost_sources.dart';
 
 part 'totals7.g.dart';
 
@@ -20,6 +21,7 @@ class Totals7 {
     required this.marginPercent,
     required this.coveragePercent,
     required this.uncosted,
+    required this.costSources,
     required this.discount,
     required this.costedDiscount,
     required this.profitAfterDiscount,
@@ -42,6 +44,8 @@ class Totals7 {
   @JsonKey(name: 'coverage_percent')
   final String? coveragePercent;
   final Uncosted uncosted;
+  @JsonKey(name: 'cost_sources')
+  final CostSources costSources;
   final String discount;
   @JsonKey(name: 'costed_discount')
   final String costedDiscount;

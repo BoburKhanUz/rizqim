@@ -32,6 +32,7 @@ import {
   UtensilsCrossed,
   Users,
   Wallet,
+  Warehouse,
   type LucideIcon,
 } from 'lucide-react';
 import type { MessageKey } from '@/i18n';
@@ -99,6 +100,7 @@ export type NavKey =
   | 'reports'
   | 'marketing'
   | 'costing'
+  | 'stock'
   | 'finance'
   | 'billing';
 
@@ -166,6 +168,19 @@ export const NAV_ITEMS: readonly NavItem[] = [
       { href: '/costing/prices', label: 'cost_navPrices' },
       { href: '/costing/recipes', label: 'cost_navRecipes' },
       { href: '/costing/profit', label: 'cost_navProfit' },
+    ],
+  },
+  // A2 "Ombor": balances, movements and stock-in (stock.manage implies reading)
+  {
+    key: 'stock',
+    href: '/stock',
+    label: 'rcpt_nav',
+    anyOf: ['stock.view', 'stock.manage'],
+    icon: Warehouse,
+    children: [
+      { href: '/stock', label: 'rcpt_navBalances' },
+      { href: '/stock/movements', label: 'rcpt_navMovements' },
+      { href: '/stock/receipts', label: 'rcpt_navReceipts' },
     ],
   },
   { key: 'finance', href: '/finance', label: 'nav_finance', anyOf: ['finance.view'], icon: Wallet },

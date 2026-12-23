@@ -96,6 +96,12 @@ class ProfitReportTest extends TestCase
             // 300 000 / 395 000
             'coverage_percent' => '75.9',
             'uncosted' => ['no_recipe' => '15000.00', 'price_missing' => '30000.00', 'pending' => '50000.00'],
+            // A2: no stock-in in this store, so the whole cost is at the hand-written journal prices
+            'cost_sources' => [
+                'ledger_average' => ['cost' => '0.00', 'share' => '0.0'],
+                'mixed' => ['cost' => '0.00', 'share' => '0.0'],
+                'recipe_price' => ['cost' => '102000.00', 'share' => '100.0'],
+            ],
             // Discounts are not shown per dish: the part on the costed lines (here all of it) is subtracted once, here
             'discount' => '15000.00',
             'costed_discount' => '15000.00',

@@ -14,15 +14,15 @@ Movements3 _$Movements3FromJson(Map<String, dynamic> json) => Movements3(
   note: json['note'] as String?,
   employee: json['employee'] == null
       ? null
-      : Employee3.fromJson(json['employee'] as Map<String, dynamic>),
+      : Employee2.fromJson(json['employee'] as Map<String, dynamic>),
   user: json['user'] == null
       ? null
-      : User30.fromJson(json['user'] as Map<String, dynamic>),
+      : User29.fromJson(json['user'] as Map<String, dynamic>),
   approvedBy: (json['approved_by'] as num?)?.toInt(),
   createdAt: json['created_at'] as String?,
   approver: json['approver'] == null
       ? null
-      : Approver3.fromJson(json['approver'] as Map<String, dynamic>),
+      : Approver2.fromJson(json['approver'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Movements3ToJson(Movements3 instance) =>

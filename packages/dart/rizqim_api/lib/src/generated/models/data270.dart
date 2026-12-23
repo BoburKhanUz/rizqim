@@ -4,9 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'events4.dart';
-import 'dishes4.dart';
-import 'osh4.dart';
+import 'entries3.dart';
+import 'summary10.dart';
 
 part 'data270.g.dart';
 
@@ -16,9 +15,8 @@ class Data270 {
     required this.branchId,
     required this.from,
     required this.to,
-    required this.events,
-    required this.dishes,
-    required this.osh,
+    required this.entries,
+    required this.summary,
   });
 
   factory Data270.fromJson(Map<String, Object?> json) =>
@@ -28,9 +26,8 @@ class Data270 {
   final int branchId;
   final String from;
   final String to;
-  final List<Events4> events;
-  final List<Dishes4> dishes;
-  final Osh4 osh;
+  final List<Entries3> entries;
+  final Summary10 summary;
 
   Map<String, Object?> toJson() => _$Data270ToJson(this);
 }

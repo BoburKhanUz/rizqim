@@ -82,6 +82,9 @@ export const audit = defineSection({
     audit_a_branch_created: 'Filial yaratildi',
     audit_a_branch_updated: "Filial o'zgardi",
     audit_a_branch_deleted: "Filial o'chirildi",
+    audit_a_stock_received: 'Omborga kirim qilindi',
+    audit_a_stock_receipt_voided: 'Kirim bekor qilindi',
+    audit_a_ingredient_price_changed: "Masalliq narxi o'zgardi",
   },
   ru: {
     audit_subtitle: 'Важные действия в магазине: кто, когда и что сделал. Номера телефонов скрыты.',
@@ -162,6 +165,9 @@ export const audit = defineSection({
     audit_a_branch_created: 'Филиал создан',
     audit_a_branch_updated: 'Филиал изменён',
     audit_a_branch_deleted: 'Филиал удалён',
+    audit_a_stock_received: 'Приход на склад',
+    audit_a_stock_receipt_voided: 'Приход отменён',
+    audit_a_ingredient_price_changed: 'Цена продукта изменена',
   },
   en: {
     audit_subtitle: 'Important actions in the store: who did what and when. Phone numbers are masked.',
@@ -242,5 +248,8 @@ export const audit = defineSection({
     audit_a_branch_created: 'Branch created',
     audit_a_branch_updated: 'Branch updated',
     audit_a_branch_deleted: 'Branch deleted',
+    audit_a_stock_received: 'Stock received',
+    audit_a_stock_receipt_voided: 'Stock-in voided',
+    audit_a_ingredient_price_changed: 'Ingredient price changed',
   },
 });

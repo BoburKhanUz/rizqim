@@ -35,6 +35,11 @@ Kundalik bozor narxlari uchun **Bozor narxlari** sahifasi qulay: faqat o'zgargan
 - O'chirilgan masalliq narxi yoki retseptda ishlatilgan bo'lsa **Arxiv** ga o'tadi va qaytarish mumkin.
 - Stop-list sahifasining **Ingredientlar** bo'limidan o'chirilgan masalliq ham, retseptda ishlatilgan yoki narxi bo'lsa, butunlay o'chmaydi: arxivga o'tadi. Uni **Tannarx** → **Masalliqlar** → **Arxiv** dan qaytarasiz.
 
+Agar siz [omborga kirim](ombor.md) yozsangiz, tannarx **haqiqiy o'rtacha xarid narxidan** hisoblanadi: tizim kelgan
+masalliq uchun to'langan pulni oladi, uni bu yerga alohida yozish shart emas. Narxli kirim shu sahifadagi narxni ham
+yangilaydi. Kirim yozilmagan masalliqlar qo'lda yozilgan narxda qoladi. Bu faqat kirimdan keyingi sotuvlarga ta'sir
+qiladi.
+
 ## 3. Retsept yozish
 
 **Tannarx** → **Retseptlar** (yoki **Taomlar foydasi** jadvalida taom qatorini bosing).

@@ -30,8 +30,8 @@ use Throwable;
  *   `unknown` — the report may have arrived, so it is NOT sent again;
  * - nothing to send: `skipped_empty`, `skipped_no_chat`, `skipped_paused`.
  *
- * Wave A1: after the report, the profit message (sendProfit) when the owner switched it on — to the owners' private
- * chats only, never to the store's group.
+ * Wave A1: after the report, the profit message (sendProfit) when the owner switched it on — in private, to the owners
+ * and to the managers who may see costs (OwnerDailyReports::profitRecipients), never to the store's group.
  *
  * Nothing here can fail or slow a sale: a report's error ends in its run row and the log.
  */
@@ -190,7 +190,7 @@ class SendOwnerDailyReport extends SendTelegramRequest
             }
         }
 
-        // A1: the profit message, when the owner switched it on — to the owners' private chats only
+        // A1: the profit message, when the owner switched it on — in private: the owners, the managers who may see costs
         if ($this->kind !== self::CORRECTION && $messages !== [] && $this->sendProfit($telegram, $reports, $store, $setting, $run, $refusedChats)) {
             return;
         }
@@ -200,8 +200,9 @@ class SendOwnerDailyReport extends SendTelegramRequest
 
     /**
      * Wave A1 (owner's decision 3): the profit message of the day (OwnerDailyReports::profitNote), after the report,
-     * to OwnerDailyReports::profitChats only — the owners' private chats, never the store's group, also when the
-     * report itself goes to the group. Off unless the owner switched it on.
+     * to OwnerDailyReports::profitRecipients only — the private chats of the owners and (owner's decision 23.12.2026)
+     * of the managers who may see costs; a manager tied to a branch gets that branch's message. Never the store's
+     * group, also when the report itself goes to the group. Off unless the owner switched it on.
      *
      * An extra: it never decides the run's state. What went out is kept in the run (`totals.delivered.profit`) and
      * not sent again; a refusal is logged; an outage is tried again with the job while it can be (true: the job was
@@ -214,19 +215,25 @@ class SendOwnerDailyReport extends SendTelegramRequest
         if (!$setting->include_profit) {
             return false;
         }
-        $chats = array_values(array_diff($reports->profitChats($store), $skip));
         $sent = array_values(array_filter((array) ($run?->totals['delivered']['profit'] ?? []), 'is_string'));
         $key = fn (string $chat) => substr(hash('sha256', $chat . '|profit'), 0, 16);
-        $chats = array_values(array_filter($chats, fn (string $chat) => !in_array($key($chat), $sent, true)));
-        if ($chats === []) {
-            return false;
-        }
-        $text = $reports->profitNote($store, $setting, $this->businessDate);
-        if ($text === null) {
-            return false;
-        }
+        $recipients = array_values(array_filter(
+            $reports->profitRecipients($store),
+            fn (array $recipient) => !in_array($recipient['chat'], $skip, true) && !in_array($key($recipient['chat']), $sent, true),
+        ));
+        // One text per audience: null — the report's branches; a branch — its own figures (a manager tied to it)
+        $texts = [];
 
-        foreach ($chats as $chat) {
+        foreach ($recipients as $recipient) {
+            $chat = $recipient['chat'];
+            $audience = $recipient['branch_id'] ?? 0;
+            if (!array_key_exists($audience, $texts)) {
+                $texts[$audience] = $reports->profitNote($store, $setting, $this->businessDate, $recipient['branch_id'], $texts === []);
+            }
+            $text = $texts[$audience];
+            if ($text === null) {
+                continue;
+            }
             try {
                 $response = $telegram->call('sendMessage', ['chat_id' => $chat, 'text' => $text]);
                 $retryable = !$response->successful() && $telegram->isRetryable($response);

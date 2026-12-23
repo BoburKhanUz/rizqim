@@ -7,19 +7,25 @@ part of 'data275.dart';
 // **************************************************************************
 
 Data275 _$Data275FromJson(Map<String, dynamic> json) => Data275(
-  contractNo: json['contract_no'] as String?,
-  text: json['text'] as String,
-  lines: (json['lines'] as List<dynamic>).map((e) => e as String).toList(),
-  fields: Map<String, String>.from(json['fields'] as Map),
-  warnings: (json['warnings'] as List<dynamic>)
-      .map((e) => Warnings13.fromJson(e as Map<String, dynamic>))
+  packages: (json['packages'] as List<dynamic>)
+      .map((e) => Packages2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  extras: (json['extras'] as List<dynamic>)
+      .map((e) => Extras3.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  halls: (json['halls'] as List<dynamic>)
+      .map((e) => Halls6.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  settings: Settings6.fromJson(json['settings'] as Map<String, dynamic>),
+  eventTypes: (json['event_types'] as List<dynamic>)
+      .map((e) => EventTypes2.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data275ToJson(Data275 instance) => <String, dynamic>{
-  'contract_no': instance.contractNo,
-  'text': instance.text,
-  'lines': instance.lines,
-  'fields': instance.fields,
-  'warnings': instance.warnings,
+  'packages': instance.packages,
+  'extras': instance.extras,
+  'halls': instance.halls,
+  'settings': instance.settings,
+  'event_types': instance.eventTypes,
 };

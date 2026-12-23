@@ -4,26 +4,26 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period17.dart';
-import 'sales8.dart';
-import 'by_tender6.dart';
-import 'cards4.dart';
-import 'qr_providers4.dart';
-import 'by_channel6.dart';
-import 'by_waiter5.dart';
-import 'discounts5.dart';
-import 'continued4.dart';
-import 'voids5.dart';
-import 'batch_writeoffs5.dart';
-import 'refunds10.dart';
-import 'deposits4.dart';
-import 'credit7.dart';
-import 'tips14.dart';
-import 'vouchers5.dart';
-import 'banquets4.dart';
-import 'cash6.dart';
+import 'period16.dart';
+import 'sales6.dart';
+import 'by_tender5.dart';
+import 'cards3.dart';
+import 'qr_providers3.dart';
+import 'by_channel5.dart';
+import 'by_waiter4.dart';
+import 'discounts4.dart';
+import 'continued3.dart';
+import 'voids4.dart';
+import 'batch_writeoffs4.dart';
+import 'refunds9.dart';
+import 'deposits3.dart';
+import 'credit6.dart';
+import 'tips13.dart';
+import 'vouchers4.dart';
+import 'banquets3.dart';
+import 'cash5.dart';
 import 'movements4.dart';
-import 'pending_receipts2.dart';
+import 'pending_receipts.dart';
 
 part 'summary17.g.dart';
 
@@ -62,34 +62,34 @@ class Summary17 {
   final String shiftUuid;
   @JsonKey(name: 'generated_at')
   final String generatedAt;
-  final Period17 period;
-  final Sales8 sales;
+  final Period16 period;
+  final Sales6 sales;
   @JsonKey(name: 'by_tender')
-  final List<ByTender6> byTender;
-  final List<Cards4> cards;
+  final List<ByTender5> byTender;
+  final List<Cards3> cards;
   @JsonKey(name: 'qr_providers')
-  final List<QrProviders4> qrProviders;
+  final List<QrProviders3> qrProviders;
   @JsonKey(name: 'by_channel')
-  final List<ByChannel6> byChannel;
+  final List<ByChannel5> byChannel;
   @JsonKey(name: 'by_waiter')
-  final List<ByWaiter5> byWaiter;
-  final Discounts5 discounts;
-  final Continued4? continued;
-  final Voids5 voids;
+  final List<ByWaiter4> byWaiter;
+  final Discounts4 discounts;
+  final Continued3? continued;
+  final Voids4 voids;
   @JsonKey(name: 'batch_writeoffs')
-  final BatchWriteoffs5 batchWriteoffs;
-  final Refunds10 refunds;
-  final Deposits4 deposits;
-  final Credit7 credit;
-  final Tips14 tips;
-  final Vouchers5 vouchers;
-  final Banquets4 banquets;
-  final Cash6 cash;
+  final BatchWriteoffs4 batchWriteoffs;
+  final Refunds9 refunds;
+  final Deposits3 deposits;
+  final Credit6 credit;
+  final Tips13 tips;
+  final Vouchers4 vouchers;
+  final Banquets3 banquets;
+  final Cash5 cash;
   final List<Movements4> movements;
   @JsonKey(name: 'open_orders')
   final List<String>? openOrders;
   @JsonKey(name: 'pending_receipts')
-  final PendingReceipts2? pendingReceipts;
+  final PendingReceipts? pendingReceipts;
 
   Map<String, Object?> toJson() => _$Summary17ToJson(this);
 }

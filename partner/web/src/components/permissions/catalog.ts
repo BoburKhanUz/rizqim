@@ -11,6 +11,7 @@ export const PERMISSION_GROUPS = [
   { id: 'team', keys: ['staff.view', 'staff.pin', 'devices.view', 'devices.manage'] },
   { id: 'reports', keys: ['reports.view', 'finance.view'] },
   { id: 'costs', keys: ['costs.view', 'costs.manage'] },
+  { id: 'stock', keys: ['stock.view', 'stock.manage'] },
   { id: 'venue', keys: ['branches.manage', 'bookings.manage', 'customer_accounts.manage'] },
   // The owner keeps these: they cannot be given to another role (Permission::isGrantable), and show only where a role has one
   { id: 'owner', keys: ['orders.refund', 'finance.manage', 'settings.manage', 'zones.manage', 'staff.manage', 'audit.view', 'permissions.manage'] },
@@ -31,11 +32,9 @@ export const RISKY_PERMISSIONS: ReadonlySet<string> = new Set([
 
 export const isRisky = (key: string): boolean => RISKY_PERMISSIONS.has(key);
 
-// Owner's decision (A1): cost figures may be given to a manager only, to no other role. The API has no per-role flag, so
-// the rule is written here; the server refuses the grant itself.
-const MANAGER_ONLY: ReadonlySet<string> = new Set(['costs.view', 'costs.manage']);
-
-export const isOfferedTo = (role: string, key: string): boolean => role === 'manager' || !MANAGER_ONLY.has(key);
+// The server says which roles a permission may be given to (`grantable_roles`: none for an owner-only one, only the
+// manager for the cost figures); it refuses any other grant itself.
+export const isOfferedTo = (role: string, permission: ListedPermission): boolean => permission.grantable_roles.includes(role);
 
 const textKey = (key: string, suffix = '') => `perm_${key.replace(/\./g, '_')}${suffix}`;
 
@@ -54,6 +53,7 @@ export interface ListedPermission {
   key: string;
   label: string;
   grantable: boolean;
+  grantable_roles: readonly string[];
 }
 
 export interface PermissionSection {
@@ -61,7 +61,7 @@ export interface PermissionSection {
   rows: ListedPermission[];
 }
 
-// The server's permissions in the page's groups. A row shows when the role may be given it (grantable) or already has it
+// The server's permissions in the page's groups. A row shows when the role may be given it (isOfferedTo) or already has it
 // (so an owner-only permission a role somehow holds can be taken away); nothing else is worth a switch that cannot be turned.
 export function sectionsOf(listed: readonly ListedPermission[], visible: (permission: ListedPermission) => boolean): PermissionSection[] {
   const byKey = new Map(listed.map((permission) => [permission.key, permission]));

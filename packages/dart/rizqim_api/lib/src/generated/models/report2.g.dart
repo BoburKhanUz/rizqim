@@ -39,7 +39,7 @@ Report2 _$Report2FromJson(Map<String, dynamic> json) => Report2(
   banquets: Banquets2.fromJson(json['banquets'] as Map<String, dynamic>),
   cash: Cash4.fromJson(json['cash'] as Map<String, dynamic>),
   movements: (json['movements'] as List<dynamic>)
-      .map((e) => Movements2.fromJson(e as Map<String, dynamic>))
+      .map((e) => Movements3.fromJson(e as Map<String, dynamic>))
       .toList(),
   continued: json['continued'] == null
       ? null

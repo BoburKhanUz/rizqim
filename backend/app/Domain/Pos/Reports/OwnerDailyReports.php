@@ -126,7 +126,8 @@ final class OwnerDailyReports
             'recipients' => (string) $setting->recipients,
             'branch_ids' => $setting->branch_ids !== null ? array_map('intval', $setting->branch_ids) : null,
             'per_branch' => (bool) $setting->per_branch,
-            // A1: the profit message, to the owners' private chats only (never the store's group); off by default
+            // A1: the profit message, to the private chats of the owners and of the managers who may see costs (never the
+            // store's group); off by default
             'include_profit' => (bool) $setting->include_profit,
             'timezone' => StoreTimezone::of($store),
             'next_due_at' => $setting->enabled ? ($setting->next_due_at ?? self::nextDueAt((string) $setting->send_time, StoreTimezone::of($store), now()))->toIso8601String() : null,
@@ -493,32 +494,63 @@ final class OwnerDailyReports
     }
 
     /**
-     * Wave A1 (owner's decision 3): the chats the profit message goes to — the private chats of the store's owners
-     * who may see costs (costs.view or costs.manage; an owner holds both). Never the store's group, whatever
-     * `recipients` says, and nobody else of the staff: a group's id (negative) and the linked group are left out even
-     * if a user row carried one.
+     * Wave A1 (owner's decision 3; managers: owner's decision 23.12.2026): who the profit message goes to, each in
+     * private — the store's owners, and its managers, who may see costs (costs.view or costs.manage: the rule of
+     * GET /owner/reports/profit; an owner holds both, a manager only by the owner's grant, so taking the grant away
+     * stops the message). Nobody blocked, nobody without a linked Telegram account, and no other role whatever it
+     * was granted (Permission::roleMaySeeCosts, the routes' role:owner,manager). Never the store's group, whatever
+     * `recipients` says: a group's id (negative) and the linked group are left out even if a user row carried one.
+     *
+     * `branch_id`: null — the message of the report's branches (the owners, and a manager who is not tied to a
+     * branch); a manager tied to a branch gets that branch's figures only, as the profit report gives them theirs
+     * (PermissionService::isBranchScoped; see profitNote). Owners first, then managers; a chat is taken once.
+     *
+     * @return list<array{chat: string, branch_id: int|null}>
+     */
+    public function profitRecipients(Store $store): array
+    {
+        $permissions = app(PermissionService::class);
+        $group = filled($store->telegram_admin_chat_id) ? (string) $store->telegram_admin_chat_id : null;
+        $users = User::where('store_id', $store->id)->whereIn('role', [UserRole::OWNER->value, UserRole::MANAGER->value])->orderBy('id')->get()
+            ->sortBy(fn (User $user) => $user->role === UserRole::OWNER ? 0 : 1)->values();
+
+        $recipients = [];
+        foreach ($users as $user) {
+            $chat = (string) $user->telegram_id;
+            if (!Permission::roleMaySeeCosts($user->role) || !$user->hasTelegram() || $user->isBlocked()
+                || $chat === $group || preg_match('/^[1-9][0-9]*$/', $chat) !== 1 || isset($recipients[$chat])) {
+                continue;
+            }
+            $held = $permissions->permissionsFor($user);
+            if (array_intersect(array_map(fn (Permission $permission) => $permission->value, Permission::costReaders()), array_map(fn (Permission $permission) => $permission->value, $held)) === []) {
+                continue;
+            }
+            $recipients[$chat] = ['chat' => $chat, 'branch_id' => $permissions->isBranchScoped($user) ? (int) $user->branch_id : null];
+        }
+
+        return array_values($recipients);
+    }
+
+    /**
+     * The chats of profitRecipients().
      *
      * @return list<string>
      */
     public function profitChats(Store $store): array
     {
-        $permissions = app(PermissionService::class);
-        $group = filled($store->telegram_admin_chat_id) ? (string) $store->telegram_admin_chat_id : null;
-
-        return array_values(User::where('store_id', $store->id)->where('role', UserRole::OWNER->value)->orderBy('id')->get()
-            ->filter(fn (User $owner) => $owner->hasTelegram() && !$owner->isBlocked()
-                && ($permissions->has($owner, Permission::COSTS_VIEW) || $permissions->has($owner, Permission::COSTS_MANAGE)))
-            ->map(fn (User $owner) => (string) $owner->telegram_id)
-            ->filter(fn (string $chat) => $chat !== $group && preg_match('/^[1-9][0-9]*$/', $chat) === 1)
-            ->unique()->all());
+        return array_column($this->profitRecipients($store), 'chat');
     }
 
     /**
      * Wave A1: the profit message of $businessDate (DailyProfitNote), or null — the setting is off (the default), the
      * store has no recipes, the day has no sales, or it could not be built (logged: the report itself is never held
-     * up by it). The lines sold since the sweeper's last run are costed first. For the branches the report is about.
+     * up by it). The lines sold since the sweeper's last run are costed first ($sweep: once per send is enough).
+     *
+     * $branchId null: for the branches the report is about. A branch (a manager tied to it, profitRecipients): that
+     * branch's figures alone, named in the message — and null when the report is not about that branch or it is not
+     * the store's: such a manager is never told more than the report says or than the profit report would show them.
      */
-    public function profitNote(Store $store, OwnerReportSetting $setting, string $businessDate): ?string
+    public function profitNote(Store $store, OwnerReportSetting $setting, string $businessDate, ?int $branchId = null, bool $sweep = true): ?string
     {
         if (!$setting->include_profit) {
             return null;
@@ -526,12 +558,22 @@ final class OwnerDailyReports
 
         try {
             $note = app(DailyProfitNote::class);
-            $note->sweep($store);
+            if ($sweep) {
+                $note->sweep($store);
+            }
 
-            return $this->reading(function () use ($note, $store, $setting, $businessDate) {
+            return $this->reading(function () use ($note, $store, $setting, $businessDate, $branchId) {
                 [$branches, $wholeStore] = $this->branches($store, $setting);
+                if ($branchId === null) {
+                    return $note->text($store, $branches, $wholeStore, $businessDate);
+                }
+                foreach ($branches as $branch) {
+                    if ((int) $branch->id === $branchId) {
+                        return $note->text($store, [$branch], false, $businessDate, $branch);
+                    }
+                }
 
-                return $note->text($store, $branches, $wholeStore, $businessDate);
+                return null;
             });
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Daily profit note could not be built', ['store_id' => (int) $store->id, 'date' => $businessDate, 'error' => mb_substr($e->getMessage(), 0, 300)]);

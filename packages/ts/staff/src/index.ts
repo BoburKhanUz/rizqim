@@ -228,3 +228,10 @@ export * from './hooks/costingReports';
 // A1 "Tannarx kartasi": ingredients, their prices and recipes (the reports of it are api/costingReports.ts)
 export * from './api/costing';
 export * from './hooks/costing';
+
+// A2 "Ombor": stock balances and movements
+export * from './api/stock';
+export * from './hooks/stock';
+// A2 "Ombor": stock-in, the receipts and the bozorlik expenses
+export * from './api/stockReceipts';
+export * from './hooks/stockReceipts';

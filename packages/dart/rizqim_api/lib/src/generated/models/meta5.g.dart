@@ -7,11 +7,15 @@ part of 'meta5.dart';
 // **************************************************************************
 
 Meta5 _$Meta5FromJson(Map<String, dynamic> json) => Meta5(
-  nextCursor: json['next_cursor'] as String?,
+  currentPage: (json['current_page'] as num).toInt(),
+  lastPage: (json['last_page'] as num).toInt(),
   perPage: (json['per_page'] as num).toInt(),
+  total: (json['total'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Meta5ToJson(Meta5 instance) => <String, dynamic>{
-  'next_cursor': instance.nextCursor,
+  'current_page': instance.currentPage,
+  'last_page': instance.lastPage,
   'per_page': instance.perPage,
+  'total': instance.total,
 };

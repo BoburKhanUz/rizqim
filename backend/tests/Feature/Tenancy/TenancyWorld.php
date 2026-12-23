@@ -376,6 +376,16 @@ trait TenancyWorld
         $w['ingredient'] = $latest(\App\Models\Ingredient::class);
         // Wave A1: with a base unit, so that the costing routes can price it and write it into a recipe
         $w['ingredient']->forceFill(['base_unit' => 'kg'])->save();
+        // Wave A2: a bozorlik expense of the shift and a stock receipt entered from it (the /owner/stock routes)
+        $w['purchase'] = \App\Models\CashMovement::create([
+            'store_id' => $w['store']->id, 'branch_id' => $branch, 'shift_id' => $w['shift']->id, 'type' => 'purchase', 'category' => 'bazaar',
+            'amount' => $this->n('90000'), 'note' => $p . 'Bozorlik', 'user_id' => $w['cashier']->id,
+        ]);
+        $this->own($o, 'POST', '/owner/stock/receipts', [
+            'branch_id' => $branch, 'idempotency_key' => (string) Str::uuid(), 'note' => $p . 'Kirim', 'cash_movement_uuid' => $w['purchase']->uuid,
+            'lines' => [['ingredient_id' => $w['ingredient']->id, 'quantity' => '5', 'unit' => 'kg', 'amount' => $this->n('60000')]],
+        ]);
+        $w['stock_receipt'] = $latest(\App\Models\StockReceipt::class);
         $this->own($o, 'PUT', "/owner/ingredients/{$w['ingredient']->id}/products", ['links' => [['product_id' => $w['product']->id]]]);
         $this->own($o, 'POST', '/owner/brands', ['name' => $p . 'Brend', 'short_code' => $p === 'A-' ? 'AB' : 'ZB']);
         $w['brand'] = $latest(\App\Models\Brand::class);

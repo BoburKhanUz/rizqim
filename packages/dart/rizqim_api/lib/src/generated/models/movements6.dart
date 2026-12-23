@@ -1,0 +1,45 @@
+// coverage:ignore-file
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, unused_import, invalid_annotation_target, unnecessary_import
+
+import 'package:json_annotation/json_annotation.dart';
+
+import 'employee6.dart';
+import 'user33.dart';
+import 'approver6.dart';
+
+part 'movements6.g.dart';
+
+@JsonSerializable()
+class Movements6 {
+  const Movements6({
+    required this.uuid,
+    required this.type,
+    required this.category,
+    required this.amount,
+    required this.note,
+    required this.employee,
+    required this.user,
+    required this.approvedBy,
+    required this.createdAt,
+    this.approver,
+  });
+
+  factory Movements6.fromJson(Map<String, Object?> json) =>
+      _$Movements6FromJson(json);
+
+  final String uuid;
+  final String type;
+  final String? category;
+  final String amount;
+  final String? note;
+  final Employee6? employee;
+  final User33? user;
+  @JsonKey(name: 'approved_by')
+  final int? approvedBy;
+  final Approver6? approver;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
+
+  Map<String, Object?> toJson() => _$Movements6ToJson(this);
+}

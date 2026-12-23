@@ -1,9 +1,14 @@
 'use client';
 
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Card, cx, formatDateTime, formatMoney, Pill } from '@rizqim/ui';
 import type { Shift, ShiftReport } from '@rizqim/staff';
+import { inZone } from '@/lib/storeTime';
+import { useAccess } from '../AuthProvider';
 import { useI18n } from '../I18nProvider';
+import { useCan } from '../management/access';
+import { DEFAULT_TIMEZONE } from '../reports/period';
 import { labelFor } from '../reports/format';
 import { DataTable, Td, Th } from '../reports/ui';
 import { readShiftWriteOffs, ShiftWriteOffs } from '../dailymenu/ShiftWriteOffs';
@@ -48,6 +53,13 @@ export function ShiftReportView({ shift, report, branchName }: { shift: Shift; r
   // P6-15: the portions written off at this till (null when there were none)
   const writeOffs = readShiftWriteOffs(report);
   const continued = report.continued;
+  // A2: a bozorlik expense can be written into the stock from here
+  const canReceive = useCan().can('stock.manage');
+  const timezone = useAccess()?.timezone ?? DEFAULT_TIMEZONE;
+  const receiveLink = (uuid: string, at: string | null) => {
+    const day = at ? inZone(at, timezone)?.day : undefined;
+    return `/stock/receipts?expense=${uuid}&branch=${shift.branch_id}${day ? `&day=${day}` : ''}`;
+  };
 
   return (
     <article className="flex flex-col gap-4" aria-label={title}>
@@ -262,6 +274,11 @@ export function ShiftReportView({ shift, report, branchName }: { shift: Shift; r
                   <Td>
                     {labelFor(t, 'shift_move_', movement.type)}
                     {movement.category ? <span className="block text-caption text-fg-muted">{movement.category}</span> : null}
+                    {canReceive && movement.type === 'purchase' && movement.category !== 'supplies' && (
+                      <Link className="block text-footnote font-bold underline print:hidden" href={receiveLink(movement.uuid, movement.created_at)}>
+                        {t('rcpt_receive')}
+                      </Link>
+                    )}
                   </Td>
                   <Td numeric className="whitespace-nowrap font-bold">
                     {money(movement.amount)}

@@ -361,6 +361,10 @@
             "description": "Tannarx kartasi: masalliqlar va narxlari, retseptlar, taomlar foydasi (A1)."
         },
         {
+            "name": "Owner: stock",
+            "description": "Ombor daftari: qoldiq, harakatlar, kirim (A2)."
+        },
+        {
             "name": "Admin",
             "description": "Boshqaruv markazi (RIZQIM jamoasi): kirish, 2FA, jamoa, rollar, jurnal, qidiruv. Alohida `admin` token."
         },
@@ -93663,7 +93667,7 @@
             },
             "put": {
                 "operationId": "dailyReportSettings.update",
-                "description": "`send_time` is the store's local time, one of `send_times` (20:00–11:00, half-hour steps); the report sent at\nit is about the business day twelve hours earlier (23:30: today, 06:00: yesterday). `per_branch`: one message\nper branch instead of one for the store. Works with a locked subscription too. Audited\n(`reports.daily_settings.updated`).\n\n`include_profit` (A1, off by default): after the report, a profit message of the day (recorded profit, food\ncost %, recipe coverage %; with a low coverage it says so and gives no profit figure). It goes ONLY to the\nowners' private chats, never to the store's group, whatever `recipients` is. Absent or null: kept as it is.\nSwitching it on needs `costs.view` or `costs.manage` (403 `costs_permission_required`).",
+                "description": "`send_time` is the store's local time, one of `send_times` (20:00–11:00, half-hour steps); the report sent at\nit is about the business day twelve hours earlier (23:30: today, 06:00: yesterday). `per_branch`: one message\nper branch instead of one for the store. Works with a locked subscription too. Audited\n(`reports.daily_settings.updated`).\n\n`include_profit` (A1, off by default): after the report, a profit message of the day (recorded profit, food\ncost %, recipe coverage %; with a low coverage it says so and gives no profit figure). It goes ONLY to\nprivate chats — the owners, and the managers who hold `costs.view` or `costs.manage` (a manager tied to a\nbranch: that branch's figures only) — never to the store's group, whatever `recipients` is. Absent or null:\nkept as it is.\nSwitching it on needs `costs.view` or `costs.manage` (403 `costs_permission_required`).",
                 "summary": "Change the nightly Telegram report settings",
                 "tags": [
                     "Owner: reports"
@@ -96048,6 +96052,70 @@
                                                                 "pending"
                                                             ]
                                                         },
+                                                        "cost_sources": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "ledger_average": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "cost": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "share": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "cost",
+                                                                        "share"
+                                                                    ]
+                                                                },
+                                                                "mixed": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "cost": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "share": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "cost",
+                                                                        "share"
+                                                                    ]
+                                                                },
+                                                                "recipe_price": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "cost": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "share": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "cost",
+                                                                        "share"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "ledger_average",
+                                                                "mixed",
+                                                                "recipe_price"
+                                                            ]
+                                                        },
                                                         "discount": {
                                                             "type": "string"
                                                         },
@@ -96068,6 +96136,7 @@
                                                         "margin_percent",
                                                         "coverage_percent",
                                                         "uncosted",
+                                                        "cost_sources",
                                                         "discount",
                                                         "costed_discount",
                                                         "profit_after_discount"
@@ -104911,6 +104980,1605 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/owner/stock/balances": {
+            "get": {
+                "operationId": "stock.balances",
+                "description": "`balances[]`: every active raw ingredient with a base unit, and any other one the branch's ledger holds, by\nname: `ingredient_id`, `name`, `base_unit` (kg | l | piece), `archived`, `quantity` (6 decimals, may be\nnegative), `negative`, `moved` (false: never moved here, quantity 0), `last_in_at`, `last_movement_at`. With a\ncost permission also `avg_cost` (so'm per base unit, 4 decimals; null: not priced yet) and `value` (quantity x\naverage, 2 decimals; a minus is worth 0; null without an average). `summary`: `count`, `negative`, and with a\ncost permission `value` (the sum) and `unpriced` (ingredients on the shelf without an average).",
+                "summary": "Qoldiq: balances of a branch",
+                "tags": [
+                    "Owner: stock"
+                ],
+                "parameters": [
+                    {
+                        "name": "branch_id",
+                        "in": "query",
+                        "description": "The branch (a branch-bound caller: their own).",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "only",
+                        "in": "query",
+                        "description": "negative: below zero only; moved: only those the ledger holds.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "description": "Part of the name.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "branch_id": {
+                                                    "type": "integer"
+                                                },
+                                                "sees_money": {
+                                                    "type": "boolean"
+                                                },
+                                                "balances": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "ingredient_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "base_unit": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "archived": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "quantity": {
+                                                                "type": "string"
+                                                            },
+                                                            "negative": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "moved": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "last_in_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "last_movement_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "avg_cost": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "value": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "ingredient_id",
+                                                            "name",
+                                                            "base_unit",
+                                                            "archived",
+                                                            "quantity",
+                                                            "negative",
+                                                            "moved",
+                                                            "last_in_at",
+                                                            "last_movement_at"
+                                                        ]
+                                                    }
+                                                },
+                                                "summary": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "negative": {
+                                                            "type": "integer"
+                                                        },
+                                                        "value": {
+                                                            "type": "string"
+                                                        },
+                                                        "unpriced": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "count",
+                                                        "negative"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "branch_id",
+                                                "sees_money",
+                                                "balances",
+                                                "summary"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/owner/stock/movements": {
+            "get": {
+                "operationId": "stock.movements",
+                "description": "Newest first, cursor pages (`cursor` from `next_cursor`, `per_page` 1–200, default 50). `ingredient_id`: one\ningredient's history; `kind`: in | sale | batch_open | return | adjust | waste; `from` / `to`: days of the\nstore's time zone by the posting time, at most 93 days apart. Each row: `id`, `ingredient_id`,\n`ingredient_name`, `base_unit`, `kind`, `kind_label`, `quantity` (signed: + in, − out), `quantity_after` (the\nbalance after it), `occurred_at` (the sale, the qozon's start, the receipt), `posted_at`, `source_type`\n(order_item | menu_batch | receipt), `source_id`, `source_uuid` (the order's, batch's or receipt's), `source_label`,\n`created_by_name`, `note`. With a cost permission also `unit_cost`, `amount`, `avg_cost_after`.\n`next_cursor` is also repeated at the top level as `meta.next_cursor`.",
+                "summary": "Harakatlar: the ledger of a branch",
+                "tags": [
+                    "Owner: stock"
+                ],
+                "parameters": [
+                    {
+                        "name": "branch_id",
+                        "in": "query",
+                        "description": "The branch (a branch-bound caller: their own).",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "ingredient_id",
+                        "in": "query",
+                        "description": "One ingredient only.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "kind",
+                        "in": "query",
+                        "description": "in | sale | batch_open | return | adjust | waste.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First day (YYYY-MM-DD).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last day (YYYY-MM-DD), included.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "description": "next_cursor of the previous page.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "1–200, default 50.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "branch_id": {
+                                                    "type": "integer"
+                                                },
+                                                "sees_money": {
+                                                    "type": "boolean"
+                                                },
+                                                "movements": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "ingredient_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "ingredient_name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "base_unit": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "kind": {
+                                                                "type": "string"
+                                                            },
+                                                            "kind_label": {
+                                                                "type": "string"
+                                                            },
+                                                            "quantity": {
+                                                                "type": "string"
+                                                            },
+                                                            "quantity_after": {
+                                                                "type": "string"
+                                                            },
+                                                            "occurred_at": {
+                                                                "type": "string"
+                                                            },
+                                                            "posted_at": {
+                                                                "type": "string"
+                                                            },
+                                                            "source_type": {
+                                                                "type": "string"
+                                                            },
+                                                            "source_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "source_uuid": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "source_label": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "created_by_name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "note": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "unit_cost": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "amount": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "avg_cost_after": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "ingredient_id",
+                                                            "ingredient_name",
+                                                            "base_unit",
+                                                            "kind",
+                                                            "kind_label",
+                                                            "quantity",
+                                                            "quantity_after",
+                                                            "occurred_at",
+                                                            "posted_at",
+                                                            "source_type",
+                                                            "source_id",
+                                                            "source_uuid",
+                                                            "source_label",
+                                                            "created_by_name",
+                                                            "note"
+                                                        ]
+                                                    }
+                                                },
+                                                "next_cursor": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "branch_id",
+                                                "sees_money",
+                                                "movements",
+                                                "next_cursor"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "next_cursor": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "next_cursor"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/owner/stock/purchases": {
+            "get": {
+                "operationId": "stockReceipt.purchases",
+                "description": "The cash the cashiers took from the drawer for shopping (shift cash movements of type purchase, categories\nbazaar, meat, bread, other; not supplies), those nothing was received for first, then the newest first, at most\n300. `from` / `to`: days of the store's time zone, at most 93 apart (default: the last 7 days). Each: `uuid`\n(pass it as `cash_movement_uuid` of a receipt), `category`, `note`, `created_at`, `user_name`, `receipts` (its\nlive receipts), `received`, `suggested_ingredient_id` (meat, bread: the ingredient last received under such an\nexpense). With a cost permission also `amount`, `received_amount` (the sum of its live receipts) and\n`remaining_amount` (may be negative). The expense itself is never changed.",
+                "summary": "Bozorlik chiqimlari: the shopping expenses of a branch",
+                "tags": [
+                    "Owner: stock"
+                ],
+                "parameters": [
+                    {
+                        "name": "branch_id",
+                        "in": "query",
+                        "description": "The branch (a branch-bound caller: their own).",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First day (YYYY-MM-DD).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last day (YYYY-MM-DD), included.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "branch_id": {
+                                                    "type": "integer"
+                                                },
+                                                "sees_money": {
+                                                    "type": "boolean"
+                                                },
+                                                "from": {
+                                                    "type": "string"
+                                                },
+                                                "to": {
+                                                    "type": "string"
+                                                },
+                                                "purchases": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "uuid": {
+                                                                "type": "string"
+                                                            },
+                                                            "category": {
+                                                                "type": "string"
+                                                            },
+                                                            "note": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "created_at": {
+                                                                "type": "string"
+                                                            },
+                                                            "user_name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "receipts": {
+                                                                "type": "integer"
+                                                            },
+                                                            "received": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "suggested_ingredient_id": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "amount": {
+                                                                "type": "string"
+                                                            },
+                                                            "received_amount": {
+                                                                "type": "string"
+                                                            },
+                                                            "remaining_amount": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "uuid",
+                                                            "category",
+                                                            "note",
+                                                            "created_at",
+                                                            "user_name",
+                                                            "receipts",
+                                                            "received",
+                                                            "suggested_ingredient_id"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "branch_id",
+                                                "sees_money",
+                                                "from",
+                                                "to",
+                                                "purchases"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/owner/stock/receipts": {
+            "get": {
+                "operationId": "stockReceipt.index",
+                "description": "Newest first, cursor pages (`cursor` from `next_cursor`, `per_page` 1–200, default 50); `from` / `to`: days of\nthe store's time zone, at most 93 apart; `voided`: 1 only voided, 0 only live. Each: `uuid`, `branch_id`,\n`received_at`, `note`, `created_by_name`, `cash_movement_uuid` and `cash_movement_category` (the bozorlik expense\nit was entered from), `voided_at`, `voided_by_name`, `void_reason`, `lines[]` (`ingredient_id`, `name`,\n`base_unit`, `quantity` in the base unit). With a cost permission also `total_amount` and per line `amount`,\n`unit_cost`. `next_cursor` is also repeated at the top level as `meta.next_cursor`.",
+                "summary": "Kirimlar: the receipts of a branch",
+                "tags": [
+                    "Owner: stock"
+                ],
+                "parameters": [
+                    {
+                        "name": "branch_id",
+                        "in": "query",
+                        "description": "The branch (a branch-bound caller: their own).",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First day (YYYY-MM-DD).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last day (YYYY-MM-DD), included.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "voided",
+                        "in": "query",
+                        "description": "1: voided only; 0: live only.",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "description": "next_cursor of the previous page.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "1–200, default 50.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "branch_id": {
+                                                    "type": "integer"
+                                                },
+                                                "sees_money": {
+                                                    "type": "boolean"
+                                                },
+                                                "receipts": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "uuid": {
+                                                                "type": "string"
+                                                            },
+                                                            "branch_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "received_at": {
+                                                                "type": "string"
+                                                            },
+                                                            "note": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "created_by_name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "cash_movement_uuid": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "cash_movement_category": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "voided_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "voided_by_name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "void_reason": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "lines": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "ingredient_id": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "name": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "base_unit": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "quantity": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "amount": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "unit_cost": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "ingredient_id",
+                                                                        "name",
+                                                                        "base_unit",
+                                                                        "quantity"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "total_amount": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "uuid",
+                                                            "branch_id",
+                                                            "received_at",
+                                                            "note",
+                                                            "created_by_name",
+                                                            "cash_movement_uuid",
+                                                            "cash_movement_category",
+                                                            "voided_at",
+                                                            "voided_by_name",
+                                                            "void_reason",
+                                                            "lines"
+                                                        ]
+                                                    }
+                                                },
+                                                "next_cursor": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "branch_id",
+                                                "sees_money",
+                                                "receipts",
+                                                "next_cursor"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "next_cursor": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "next_cursor"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "stockReceipt.store",
+                "description": "`lines[]` (1–50): `ingredient_id` (a raw, active ingredient with a base unit), `quantity` (a decimal string\nabove zero), `unit` (g | kg | ml | l | piece, of the ingredient's family; converted to the base unit, which\nmust come out with at most 6 decimals and at most 100 000 base units), `amount` (optional: what was PAID for\nthe line in so'm, above zero, at most 2 decimals; empty: an opening balance or a gift, the average is not\nchanged). The server computes the unit price; a priced line also sets the ingredient's price (journal source\n`receipt`). From a caller without a cost permission the price is taken only when the ingredient has none yet\nor the new one is within 3 times of it; otherwise it is held (the stock and the branch's average still move,\nthe answer is the same, the audit row says `price_held`). `cash_movement_uuid` (optional): the branch's bozorlik expense (GET /owner/stock/purchases) the\ngoods were bought with; the sum of the lines may be below or above it. `note` (optional).\n\nThe key (`Idempotency-Key` header, or `idempotency_key` in the body) is a new UUID per receipt and the same one\non a retry: a retry answers the first receipt (200, `replayed` true) and writes nothing. Without one: 428.\n\n422 `price_jump`: a line's unit price is more than 3 times, or less than a third of, the known one\n(`data.lines[]`: `index`, `ingredient_id`, `name`, and with a cost permission `current_price`, `new_price`;\nwithout one, \"known\" is only the last sum the caller typed themselves in a receipt that is not voided);\nsend the same body again with `confirm` true. Other 422: field errors (`lines`, `lines.N.ingredient_id`,\n`lines.N.quantity`, `lines.N.unit`, `lines.N.amount`, `cash_movement_uuid`, `idempotency_key`). 409\n`stock_busy`: the ledger is busy, try again; 409 `idempotency_key_reused`.\n\nAnswers the receipt (as GET /owner/stock/receipts/{uuid}) with `replayed`.",
+                "summary": "Kirim qilish: enter a receipt",
+                "tags": [
+                    "Owner: stock"
+                ],
+                "parameters": [
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "A new UUID per receipt, the same one when retrying it (or `idempotency_key` in the body). 428 without either.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "branch_id": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "minimum": 1
+                                    },
+                                    "idempotency_key": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "uuid"
+                                    },
+                                    "note": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 255
+                                    },
+                                    "cash_movement_uuid": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "uuid"
+                                    },
+                                    "confirm": {
+                                        "type": [
+                                            "boolean",
+                                            "null"
+                                        ]
+                                    },
+                                    "lines": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "ingredient_id": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "quantity": {
+                                                    "type": "string",
+                                                    "pattern": "^\\d{1,9}(\\.\\d{1,6})?$"
+                                                },
+                                                "unit": {
+                                                    "$ref": "#/components/schemas/RecipeUnit"
+                                                },
+                                                "amount": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "pattern": "^\\d{1,12}(\\.\\d{1,2})?$"
+                                                }
+                                            },
+                                            "required": [
+                                                "ingredient_id",
+                                                "quantity",
+                                                "unit"
+                                            ]
+                                        },
+                                        "minItems": 1,
+                                        "maxItems": 50
+                                    }
+                                },
+                                "required": [
+                                    "lines"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "A retry with a key already used: the first receipt, nothing written.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "replayed": {
+                                                    "type": "boolean"
+                                                },
+                                                "receipt": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "uuid": {
+                                                            "type": "string"
+                                                        },
+                                                        "branch_id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "received_at": {
+                                                            "type": "string"
+                                                        },
+                                                        "note": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "created_by_name": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "cash_movement_uuid": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "cash_movement_category": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "voided_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "voided_by_name": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "void_reason": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "lines": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "ingredient_id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "base_unit": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "quantity": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "amount": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "unit_cost": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "ingredient_id",
+                                                                    "name",
+                                                                    "base_unit",
+                                                                    "quantity"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "total_amount": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "uuid",
+                                                        "branch_id",
+                                                        "received_at",
+                                                        "note",
+                                                        "created_by_name",
+                                                        "cash_movement_uuid",
+                                                        "cash_movement_category",
+                                                        "voided_at",
+                                                        "voided_by_name",
+                                                        "void_reason",
+                                                        "lines"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "replayed",
+                                                "receipt"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "replayed": {
+                                                    "type": "boolean"
+                                                },
+                                                "receipt": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "uuid": {
+                                                            "type": "string"
+                                                        },
+                                                        "branch_id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "received_at": {
+                                                            "type": "string"
+                                                        },
+                                                        "note": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "created_by_name": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "cash_movement_uuid": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "cash_movement_category": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "voided_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "voided_by_name": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "void_reason": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "lines": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "ingredient_id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "base_unit": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "quantity": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "amount": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "unit_cost": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "ingredient_id",
+                                                                    "name",
+                                                                    "base_unit",
+                                                                    "quantity"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "total_amount": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "uuid",
+                                                        "branch_id",
+                                                        "received_at",
+                                                        "note",
+                                                        "created_by_name",
+                                                        "cash_movement_uuid",
+                                                        "cash_movement_category",
+                                                        "voided_at",
+                                                        "voided_by_name",
+                                                        "void_reason",
+                                                        "lines"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "replayed",
+                                                "receipt"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/owner/stock/receipts/{uuid}": {
+            "get": {
+                "operationId": "stockReceipt.show",
+                "description": "The row of GET /owner/stock/receipts. Another store's receipt: 404; another branch's for a branch-bound caller: 403.",
+                "summary": "One receipt",
+                "tags": [
+                    "Owner: stock"
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "uuid": {
+                                                    "type": "string"
+                                                },
+                                                "branch_id": {
+                                                    "type": "integer"
+                                                },
+                                                "received_at": {
+                                                    "type": "string"
+                                                },
+                                                "note": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "created_by_name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "cash_movement_uuid": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "cash_movement_category": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "voided_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "voided_by_name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "void_reason": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "lines": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "ingredient_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "base_unit": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "quantity": {
+                                                                "type": "string"
+                                                            },
+                                                            "amount": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "unit_cost": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "ingredient_id",
+                                                            "name",
+                                                            "base_unit",
+                                                            "quantity"
+                                                        ]
+                                                    }
+                                                },
+                                                "total_amount": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "uuid",
+                                                "branch_id",
+                                                "received_at",
+                                                "note",
+                                                "created_by_name",
+                                                "cash_movement_uuid",
+                                                "cash_movement_category",
+                                                "voided_at",
+                                                "voided_by_name",
+                                                "void_reason",
+                                                "lines"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/owner/stock/receipts/{uuid}/void": {
+            "post": {
+                "operationId": "stockReceipt.void",
+                "description": "`reason` is required. Posts the reversal of every line (the balance may go below zero: shown, never refused),\nmarks the receipt voided, and where the ingredient's price is this receipt's puts back the newest price that\nwas typed by hand or written by a receipt that is not voided. Safe to repeat: a receipt already voided answers 200 with `already` true and writes nothing (an\nIdempotency-Key is accepted and not needed). 409 `stock_busy`: try again.",
+                "summary": "Void a receipt",
+                "tags": [
+                    "Owner: stock"
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional: the void is safe to repeat without it.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "reason": {
+                                        "type": "string",
+                                        "minLength": 2,
+                                        "maxLength": 255
+                                    }
+                                },
+                                "required": [
+                                    "reason"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "already": {
+                                                    "type": "boolean"
+                                                },
+                                                "receipt": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "uuid": {
+                                                            "type": "string"
+                                                        },
+                                                        "branch_id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "received_at": {
+                                                            "type": "string"
+                                                        },
+                                                        "note": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "created_by_name": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "cash_movement_uuid": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "cash_movement_category": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "voided_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "voided_by_name": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "void_reason": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "lines": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "ingredient_id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "base_unit": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "quantity": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "amount": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "unit_cost": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "ingredient_id",
+                                                                    "name",
+                                                                    "base_unit",
+                                                                    "quantity"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "total_amount": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "uuid",
+                                                        "branch_id",
+                                                        "received_at",
+                                                        "note",
+                                                        "created_by_name",
+                                                        "cash_movement_uuid",
+                                                        "cash_movement_category",
+                                                        "voided_at",
+                                                        "voided_by_name",
+                                                        "void_reason",
+                                                        "lines"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "already",
+                                                "receipt"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -199818,7 +201486,9 @@
                     "vouchers.manage",
                     "banquets.manage",
                     "costs.view",
-                    "costs.manage"
+                    "costs.manage",
+                    "stock.view",
+                    "stock.manage"
                 ],
                 "title": "Permission"
             },
@@ -201057,6 +202727,19 @@
                     "adjustments"
                 ],
                 "title": "StatementSummaryRow"
+            },
+            "StockMovementKind": {
+                "type": "string",
+                "description": "A2 (ombor daftari): what a row of the stock ledger (stock_movements.kind) is. - IN: stock-in (\"kirim\"); quantity > 0. Its reversal (a voided receipt) is an IN row with a negative quantity. - SALE: what a sold line took, by its recipe; quantity < 0. - BATCH_OPEN: what a qozon took when it was opened or topped up; quantity < 0. - RETURN: a posted line voided before it reached the kitchen: the exact negation of its SALE rows; quantity > 0. - ADJUST, WASTE: reserved for the stock count and the write-off (wave A3). The table accepts them, nothing in A2   writes them.  Only IN changes the moving average; the others move the quantity at the average in force.\n",
+                "enum": [
+                    "in",
+                    "sale",
+                    "batch_open",
+                    "return",
+                    "adjust",
+                    "waste"
+                ],
+                "title": "StockMovementKind"
             },
             "Store": {
                 "type": "object",

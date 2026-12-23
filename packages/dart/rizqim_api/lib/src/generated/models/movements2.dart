@@ -4,9 +4,9 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'employee2.dart';
-import 'user29.dart';
-import 'approver2.dart';
+import 'employee.dart';
+import 'user28.dart';
+import 'approver.dart';
 
 part 'movements2.g.dart';
 
@@ -33,11 +33,11 @@ class Movements2 {
   final String? category;
   final String amount;
   final String? note;
-  final Employee2? employee;
-  final User29? user;
+  final Employee? employee;
+  final User28? user;
   @JsonKey(name: 'approved_by')
   final int? approvedBy;
-  final Approver2? approver;
+  final Approver? approver;
   @JsonKey(name: 'created_at')
   final String? createdAt;
 

@@ -1,7 +1,7 @@
 # Costing (tannarx kartasi, wave A1)
 
-Recipes, ingredient prices and the profit of what was sold, **without a warehouse** (stock is wave A2,
-[INVENTORY_ANALYSIS.md](INVENTORY_ANALYSIS.md) §7). On every plan and in every format: no module, no plan gate.
+Recipes, ingredient prices and the profit of what was sold. It works **without a warehouse**; a store that enters
+stock-in also gets the stock ledger (wave A2, [STOCK.md](STOCK.md)) and costs at its real purchase prices. On every plan and in every format: no module, no plan gate.
 Nothing on the sale, payment, close, receipt or sync path calls costing. Paths are under `backend/` unless said
 otherwise. The owner's guide (Uzbek) is [guides/tannarx.md](guides/tannarx.md); the request and response shapes are
 in the OpenAPI spec (`/owner/costing/*`, `/owner/reports/profit`).
@@ -17,9 +17,11 @@ Money and quantities are decimal strings (brick/math), never floats. A browser n
 | `ingredient_prices` | price journal, **append-only**: `price` (so'm per base unit, 4 dp), `effective_from` (server time, no backdating), `source`, `note`, `created_by` |
 | `recipes` | **one row is one version**: target (exactly one of dish, variant, modifier, prepared ingredient), `version_no`, `valid_from`, `valid_to` (null = current), `yield_quantity`, `yield_unit`, `source` (`manual`, `copy`, `osh_calculator`) |
 | `recipe_lines` | `ingredient_id`, `quantity`, `unit` (`g`, `kg`, `ml`, `l`, `piece`), `loss_percent`, `store_id` |
-| `order_item_costs` | what one sold line cost: `order_item_id` (primary key), `sold_at`, `quantity`, `unit_cost`, `modifiers_cost`, `cost_total`, `recipe_id`, `status` (`costed` \| `partial` \| `no_recipe`), `cost_source` (`recipe_price`) |
+| `order_item_costs` | what one sold line cost: `order_item_id` (primary key), `sold_at`, `quantity`, `unit_cost`, `modifiers_cost`, `cost_total`, `recipe_id`, `status` (`costed` \| `partial` \| `no_recipe`), `cost_source` (`recipe_price` \| `ledger_average` \| `mixed`) |
 
 - The current price is the latest journal row; the price at instant t is the latest row with `effective_from <= t`.
+  A priced stock-in writes a row too (`source = receipt`). A sold line may be priced by the branch's stock average
+  instead (§3).
   A wrong price is corrected by a new row; lines already costed keep the old one. The same price again writes nothing.
 - Saving a recipe closes the current version and inserts the next one (`expected_version`, 409 on a mismatch). An
   identical save writes nothing. Removing closes without a successor. Versions are never edited.
@@ -68,8 +70,9 @@ nothing stored) use the same calculator at today's prices.
 ## 3. The sweeper (historical cost)
 
 A sold line's cost is written **once, after the sale**, by `Sweep\CostSweeper`, run by the job `CostSoldLines` on the
-`reports` queue. It only reads the order tables (under `statement_timeout`, no row locks) and inserts with
-`ON CONFLICT DO NOTHING`. Only stores that have a recipe are swept.
+`reports` queue. It only reads the order tables (under `statement_timeout`, no row locks). The rows are inserted
+under the store's stock ledger lock, after a check for existing ones, together with the line's stock movements
+([STOCK.md](STOCK.md) §4). Only stores that have a recipe are swept.
 
 **Which lines are final** (not deleted, not voided, not a combo's part line, no cost row yet):
 
@@ -87,6 +90,11 @@ own creation time.
 |---|---|
 | `costing:sweep`, every 5 minutes | paid bills: shifts with a business day within 72 h (plus one day of slack) or still open; online: orders placed within 168 h |
 | `costing:sweep --catch-up`, daily at 04:17 Asia/Tashkent | 35 days: after a queue outage, a bill paid late in an old shift, an order delivered more than a week after it was placed |
+
+**Price of an ingredient:** the later of the branch's moving average from the stock ledger (`posted_at <=` the sale
+instant) and the journal row (`effective_from <=` the instant); a tie goes to the average. A branch without stock-in
+has no average, so its figures are the journal's. `cost_source` records the result: `ledger_average` (every priced
+ingredient from an average), `recipe_price` (none), `mixed` ([STOCK.md](STOCK.md) §5).
 
 A row is never recomputed: a later recipe, price or refund does not change it, and a line sold before its dish had a
 recipe stays `no_recipe`. Figures that do not fit the columns are written as `partial` **without figures** and logged;
@@ -126,6 +134,9 @@ Nothing is costed backwards.
 `costed_discount` (the part on covered lines: the bill items' own discount; an online order's by the share of its
 covered lines) and `profit_after_discount = profit - costed_discount`.
 
+**`totals.cost_sources`** splits the recorded cost by `cost_source` (`ledger_average`, `mixed`, `recipe_price`: each
+with `cost` and `share` in percent). The formulas are unchanged.
+
 **`basis=current`** is an estimate (`estimate: true`): quantity sold x the variant's unit cost by today's recipe and
 prices. It is the only figure for sales made before the recipes. Limits: modifiers are not counted, and combos and
 daily sets are not covered.
@@ -146,7 +157,13 @@ A separate message after the nightly owner report ([H_DESIGN.md](H_DESIGN.md)), 
 
 - **Off by default** (`owner_report_settings.include_profit`). Switching it on needs a cost permission
   (403 `costs_permission_required`).
-- Goes **only to the private chats of owners**, never to the store's group, whatever `recipients` says.
+- Goes **only to private chats**, never to the store's group, whatever `recipients` says: to the owners and
+  (owner's decision 23.12.2026) to the **managers who hold `costs.view` or `costs.manage`** — not blocked, with a linked
+  Telegram account. A manager whose grant is taken away stops getting it. No other role ever gets it, whatever it was
+  granted. The daily report itself still goes to no manager.
+- A manager **not tied to a branch** gets the owners' message. A manager **tied to a branch** gets that branch's
+  figures only (the branch is named), as `/owner/reports/profit` shows them their own branch only; nothing when the
+  report's branches (`branch_ids`) leave their branch out or the branch had no sales.
 - The store is swept first, then the recorded profit of the business day is read for the report's branches.
 - It gives the profit (before discount), food cost % and coverage. With **coverage under 50 %**
   (`reports.daily.profit_min_coverage_percent`) it gives **no profit figure**, only says that coverage is low.
@@ -182,6 +199,13 @@ A separate message after the nightly owner report ([H_DESIGN.md](H_DESIGN.md)), 
   counts for it; of two prices in one second the later row wins.
 - **Offline lines added in a later sync** have no time of their own and are costed at that sync's time.
 - The workbook's "Sotuv" sheet, unlike the profit report, does not filter out lines voided after their bill was paid.
-- **Deferred to A2:** stock and movements; `ledger_average` costs in the same `order_item_costs` rows; real qozon
-  output instead of the planned yield; a database-level guarantee that a recipe's store is its target's store; one
-  source for the osh norms and recipes.
+- A price **typed by hand** after a branch's last priced stock-in beats that branch's average and prices its sales
+  until its next stock-in. A journal row written by a receipt (any branch's, or put back by a void) never does: it
+  prices only branches without an average, the menu table and what-if ([STOCK.md](STOCK.md) §5).
+- An unpriced first stock-in sets no average for the cost book: those sales stay `recipe_price`.
+- A line whose stock movements the database refuses for an integrity reason gets its cost row alone, with an error in
+  the log ([STOCK.md](STOCK.md) §4).
+- `totals.cost_sources`: the three parts are rounded alike and the largest takes the remainder.
+- **Done in A2** ([STOCK.md](STOCK.md), with its own limits): stock and movements, costs from the ledger average, and
+  the database-level guarantee that a recipe's store is its target's store.
+- **Still deferred:** real qozon output instead of the planned yield; one source for the osh norms and recipes.

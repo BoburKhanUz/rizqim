@@ -1948,8 +1948,15 @@ CSV hisobotlar ham shu navbatda. Yangi xizmat kerak emas; faqat `queue-reports` 
 **Foyda xabari (A1, tannarx kartasi).** `owner_report_settings.include_profit` — **sukut bo'yicha o'chiq**. Egasi paneldagi
 «Kunlik hisobot Telegramga» kartasida «Foyda xabarini ham yuborish» ni yoqadi (yoqish uchun `costs.view` yoki `costs.manage`
 kerak, aks holda 403 `costs_permission_required`; o'zgarish `reports.daily_settings.updated` auditiga yoziladi). Yoqilganda
-hisobotdan keyin alohida xabar boradi: kunning yozilgan foydasi, food cost % va retsept qamrovi %. U **faqat egalarning shaxsiy
-chatiga** boradi — hisobot do'kon guruhiga (`store_chat`) yuborilsa ham guruhga va xodimlarga hech qachon bormaydi. Retsepti
+hisobotdan keyin alohida xabar boradi: kunning yozilgan foydasi, food cost % va retsept qamrovi %. U **faqat shaxsiy chatga**
+boradi: egalarga va (egasi qarori, 23.12.2026) `costs.view` yoki `costs.manage` huquqi berilgan **menejerlarga** — hisobot do'kon
+guruhiga (`store_chat`) yuborilsa ham guruhga hech qachon bormaydi. Menejer oladi, agar: shu do'kon menejeri bo'lsa, bloklanmagan
+bo'lsa, Telegrami ulangan bo'lsa va rolida tannarx huquqi bo'lsa (sukut bo'yicha yo'q; egasi «Rollar va huquqlar» da beradi,
+huquq olib qo'yilsa keyingi xabardan boshlab bormaydi). Filialga biriktirilmagan menejer egalar oladigan xabarni oladi;
+**filialga biriktirilgan menejer faqat o'z filialining** raqamlarini oladi (xabarda filial nomi yoziladi; `/owner/reports/profit`
+unga ko'rsatadigani bilan bir xil), hisobot filiallari (`branch_ids`) orasida uning filiali bo'lmasa yoki filialda savdo
+bo'lmasa — hech narsa. Kassir, ofitsiant, oshpaz, kuryer va boshqa rollar hech qachon olmaydi (huquq yozuvi bo'lsa ham).
+Kunlik hisobotning o'zi menejerlarga bormaydi; sinov yuborish (`/daily-settings/test`) ham shu qoidaga amal qiladi. Retsepti
 yo'q do'kon yoki savdosiz kun uchun xabar yo'q. Yuborishdan oldin ishchi shu do'kon uchun `costing:sweep` ishini o'zi bajaradi
 (kunning oxirgi sotuvlari ham tannarxlansin). Xabar qo'shimcha: u yetib bormasa hisobot holati (`sent`) o'zgarmaydi, faqat logga
 yoziladi («Daily profit note not delivered»); ketgan xabar `owner_report_runs.totals.delivered.profit` da saqlanadi va qayta
@@ -2802,3 +2809,38 @@ bazada alohida sanaladi va to'qnashadi.
 - Xaridorning telefoni (`ExtraInfo`) OFDga ketadi va yuborilgan JSON bilan birga `ofd_marketplace_receipts` jurnalida
   qoladi. Bu fiskal hisob yozuvi sifatida saqlanadi: maxfiylik so'rovlari bilan o'chirilmaydi va avtomatik tozalanmaydi.
   API javoblarida ko'rsatilmaydi.
+
+## 44. A2 (ombor daftari) relizini joylashdan oldin
+
+`2026_12_30_100150_bind_recipes_to_their_store` migratsiyasi retsept, uning qatorlari va ular ko'rsatgan narsalar
+**bitta do'konniki** bo'lishini bazada majburlaydi. Buni buzadigan qator topilsa, migratsiya hech narsani o'zgartirmasdan
+xato bilan to'xtaydi va **backend konteyneri ishga tushmaydi**. Shuning uchun relizdan oldin production bazasida quyidagi
+(faqat o'qiydigan) so'rovlarni ishga tushiring:
+
+```bash
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+```sql
+-- recipe_lines of another store than their recipe
+SELECT l.id FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id WHERE l.store_id <> r.store_id ORDER BY 1 LIMIT 50;
+
+-- recipe_lines naming another store's ingredient
+SELECT l.id FROM recipe_lines l JOIN ingredients i ON i.id = l.ingredient_id WHERE l.store_id <> i.store_id ORDER BY 1 LIMIT 50;
+
+-- recipes of another store's prepared ingredient
+SELECT r.id FROM recipes r JOIN ingredients i ON i.id = r.ingredient_id WHERE r.store_id <> i.store_id ORDER BY 1 LIMIT 50;
+
+-- recipes of another store's dish
+SELECT r.id FROM recipes r JOIN products p ON p.id = r.product_id WHERE r.store_id <> p.store_id ORDER BY 1 LIMIT 50;
+
+-- recipes of another store's variant
+SELECT r.id FROM recipes r JOIN product_variants v ON v.id = r.product_variant_id JOIN products p ON p.id = v.product_id WHERE r.store_id <> p.store_id ORDER BY 1 LIMIT 50;
+
+-- recipes of another store's modifier
+SELECT r.id FROM recipes r JOIN modifiers m ON m.id = r.modifier_id JOIN modifier_groups g ON g.id = m.modifier_group_id WHERE r.store_id <> g.store_id ORDER BY 1 LIMIT 50;
+```
+
+Hammasi bo'sh bo'lsa, joylayvering. Biror so'rov `id` qaytarsa, **avval o'sha qatorlarni qo'lda tuzating** (har birining
+qaysi do'konga tegishli ekanini odam hal qiladi: migratsiya ham, bu qo'llanma ham avtomatik o'zgartirmaydi), so'rovlar
+bo'sh qaytishiga ishonch hosil qiling, keyin joylang.

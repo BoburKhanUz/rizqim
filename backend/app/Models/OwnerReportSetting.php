@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
  * Wave H (docs/H_DESIGN.md 3): a store's nightly Telegram report settings — on or off, the local send time, the
  * recipients (`owners` or `store_chat`), the branches (null: all), one message or one per branch, and the moment the
  * dispatcher takes the store next (`next_due_at`, UTC). One row per store. Wave A1: `include_profit` — the profit
- * message (off by default; the owners' private chats only).
+ * message (off by default; in private, to the owners and the managers who may see costs).
  *
  * @property int $store_id
  * @property bool $enabled

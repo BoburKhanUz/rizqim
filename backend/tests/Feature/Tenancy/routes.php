@@ -863,6 +863,21 @@ $owner = [
     'PUT api/v1/owner/staff/{id}/pin' => ['params' => $id('cook'), 'body' => fn (array $s) => ['pin' => '7351'], 'ok' => $o(200, 200, 403)],
     'DELETE api/v1/owner/staff/{id}/pin' => ['params' => $id('cashier'), 'ok' => $o(200, 200, 403)],
     'PUT api/v1/owner/staff/{id}/role' => ['params' => $id('cook'), 'body' => fn (array $s) => ['role' => 'waiter', 'branch_id' => $s['branch']->id], 'ok' => $o(200, 403, 403)],
+    // Wave A2 (ombor daftari): the stock pages. The owner and the manager hold stock.view and stock.manage by default; a
+    // cashier only by the owner's grant; a PIN session never reaches them
+    'GET api/v1/owner/stock/balances' => ['body' => $branch, 'ok' => $o(200, 200, 403)],
+    'GET api/v1/owner/stock/movements' => ['body' => fn (array $s) => ['branch_id' => $s['branch']->id, 'ingredient_id' => $s['ingredient']->id], 'filter' => true, 'ok' => $o(200, 200, 403)],
+    'GET api/v1/owner/stock/purchases' => ['body' => $period, 'ok' => $o(200, 200, 403)],
+    'GET api/v1/owner/stock/receipts' => ['body' => $period, 'ok' => $o(200, 200, 403)],
+    'POST api/v1/owner/stock/receipts' => [
+        'body' => fn (array $s) => [
+            'branch_id' => $s['branch']->id, 'idempotency_key' => '0d9c7b5e-6a1f-4c3b-9e2d-5f8a7b6c4d3e', 'confirm' => true, 'cash_movement_uuid' => $s['purchase']->uuid,
+            'lines' => [['ingredient_id' => $s['ingredient']->id, 'quantity' => '2', 'unit' => 'kg', 'amount' => '30000']],
+        ],
+        'ok' => $o(201, 201, 403),
+    ],
+    'GET api/v1/owner/stock/receipts/{uuid}' => ['params' => $uuid('stock_receipt'), 'ok' => $o(200, 200, 403)],
+    'POST api/v1/owner/stock/receipts/{uuid}/void' => ['params' => $uuid('stock_receipt'), 'body' => fn (array $s) => ['reason' => 'Xato kiritilgan'], 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/stop-list' => ['body' => $branch, 'filter' => true, 'ok' => $o(200)],
     'POST api/v1/owner/stop-list' => ['body' => fn (array $s) => ['branch_id' => $s['branch']->id, 'type' => 'variant', 'id' => $s['tea']->id], 'ok' => $o(201, 201, 403)],
     'DELETE api/v1/owner/stop-list/{id}' => ['params' => $id('stop_entry'), 'ok' => $o(200, 200, 403)],

@@ -101,11 +101,13 @@ class Ingredient extends Model
 
     /**
      * A1: whether a price row, a recipe line or a recipe of its own names it (then it is archived instead of deleted,
-     * and its base unit and kind are locked).
+     * and its base unit and kind are locked). A2: or a row of the stock ledger: its quantities are in the base unit,
+     * and the ledger's keys refuse the delete.
      */
     public function isReferenced(): bool
     {
-        return $this->prices()->exists() || $this->recipeLines()->exists() || $this->recipes()->exists();
+        return $this->prices()->exists() || $this->recipeLines()->exists() || $this->recipes()->exists()
+            || StockMovement::query()->where('store_id', $this->store_id)->where('ingredient_id', $this->id)->exists();
     }
 
     /**

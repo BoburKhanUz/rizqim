@@ -4,42 +4,68 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'employee.dart';
-import 'user28.dart';
-import 'approver.dart';
-
 part 'movements.g.dart';
 
 @JsonSerializable()
 class Movements {
   const Movements({
-    required this.uuid,
-    required this.type,
-    required this.category,
-    required this.amount,
+    required this.id,
+    required this.ingredientId,
+    required this.ingredientName,
+    required this.baseUnit,
+    required this.kind,
+    required this.kindLabel,
+    required this.quantity,
+    required this.quantityAfter,
+    required this.occurredAt,
+    required this.postedAt,
+    required this.sourceType,
+    required this.sourceId,
+    required this.sourceUuid,
+    required this.sourceLabel,
+    required this.createdByName,
     required this.note,
-    required this.employee,
-    required this.user,
-    required this.approvedBy,
-    required this.createdAt,
-    this.approver,
+    this.unitCost,
+    this.amount,
+    this.avgCostAfter,
   });
 
   factory Movements.fromJson(Map<String, Object?> json) =>
       _$MovementsFromJson(json);
 
-  final String uuid;
-  final String type;
-  final String? category;
-  final String amount;
+  final int id;
+  @JsonKey(name: 'ingredient_id')
+  final int ingredientId;
+  @JsonKey(name: 'ingredient_name')
+  final String? ingredientName;
+  @JsonKey(name: 'base_unit')
+  final String? baseUnit;
+  final String kind;
+  @JsonKey(name: 'kind_label')
+  final String kindLabel;
+  final String quantity;
+  @JsonKey(name: 'quantity_after')
+  final String quantityAfter;
+  @JsonKey(name: 'occurred_at')
+  final String occurredAt;
+  @JsonKey(name: 'posted_at')
+  final String postedAt;
+  @JsonKey(name: 'source_type')
+  final String sourceType;
+  @JsonKey(name: 'source_id')
+  final int sourceId;
+  @JsonKey(name: 'source_uuid')
+  final String? sourceUuid;
+  @JsonKey(name: 'source_label')
+  final String? sourceLabel;
+  @JsonKey(name: 'created_by_name')
+  final String? createdByName;
   final String? note;
-  final Employee? employee;
-  final User28? user;
-  @JsonKey(name: 'approved_by')
-  final int? approvedBy;
-  final Approver? approver;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  @JsonKey(name: 'unit_cost')
+  final String? unitCost;
+  final String? amount;
+  @JsonKey(name: 'avg_cost_after')
+  final String? avgCostAfter;
 
   Map<String, Object?> toJson() => _$MovementsToJson(this);
 }

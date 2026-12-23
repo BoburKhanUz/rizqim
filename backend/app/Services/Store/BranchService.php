@@ -39,6 +39,8 @@ class BranchService
     public const HISTORY_TABLES = [
         'pos_shifts', 'cash_movements', 'booking_payments', 'banquet_payments', 'banquet_payment_entries', 'pos_tips', 'pos_qr_payments', 'staff_pay_statements',
         'customer_accounts', 'customer_account_entries', 'order_bills', 'pos_refunds', 'vouchers', 'voucher_entries', 'fiscal_receipts',
+        // A2: the stock ledger of the branch (receipts, movements, balances)
+        'stock_receipts', 'stock_movements', 'ingredient_stocks',
     ];
 
     public const HISTORY_REFUSAL = "Filialda kassa smenalari yoki pul harakatlari tarixi bor, uni o'chirib bo'lmaydi. O'rniga uni faol emas qiling.";
