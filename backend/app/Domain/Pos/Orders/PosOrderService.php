@@ -347,6 +347,9 @@ class PosOrderService implements PosOrderOpener
      * Voids a line ("O'CHIRILDI", docs/POS_SPEC.md §2.10). Before it reached the kitchen: orders.manage, the stock and
      * kazan portion go back. Once sent (or after the bill was printed): orders.void_item or a manager's approval token,
      * a reason is required, and the portion goes back only when $restock says so (it was not cooked yet).
+     *
+     * A counter order whose number is already `ready` but that is not paid (not closed) takes a void by the same
+     * rules: it is neither closed nor cancelled, and a wrong line must not force the whole order to be cancelled.
      */
     public function void(Order $order, int $version, User $actor, int $itemId, ?string $reason, ?string $approvalToken, ?bool $restock = null): Order
     {
@@ -408,7 +411,7 @@ class PosOrderService implements PosOrderOpener
             }
 
             return ['voided', [(int) $item->id]];
-        }, null, false);
+        }, null, false, true);
     }
 
     /**
@@ -1223,15 +1226,18 @@ class PosOrderService implements PosOrderOpener
      * (WaiterAccess, with $approvalToken; an action that checks it itself passes $guardWaiter false), then the
      * change, then the version bump and the order.items_changed announcement. The closure returns [change, item ids]
      * and, optionally, further changes announced after it at the same version ([[change, item ids], ...]: a round sent
-     * at once is `round_added`, then `sent`).
+     * at once is `round_added`, then `sent`). $whenReady: the change is also taken by a counter order that is `ready`
+     * and not closed yet (a line void); every other change of such an order stays refused.
      *
      * @param  Closure(Order): array{0: string, 1: list<int>, 2?: list<array{0: string, 1: list<int>}>}  $change
      */
-    protected function mutate(Order $order, int $version, User $actor, Closure $change, ?string $approvalToken = null, bool $guardWaiter = true): Order
+    protected function mutate(Order $order, int $version, User $actor, Closure $change, ?string $approvalToken = null, bool $guardWaiter = true, bool $whenReady = false): Order
     {
-        return DB::transaction(function () use ($order, $version, $actor, $change, $approvalToken, $guardWaiter) {
+        return DB::transaction(function () use ($order, $version, $actor, $change, $approvalToken, $guardWaiter, $whenReady) {
             $locked = Order::whereKey($order->getKey())->lockForUpdate()->firstOrFail();
-            $this->assertMutable($locked);
+            if (!$whenReady || !$locked->channel->isPos() || $locked->status !== OrderStatus::READY || $locked->getAttribute('closed_at') !== null) {
+                $this->assertMutable($locked);
+            }
             if ((int) $locked->version !== $version) {
                 throw PosOrderException::versionConflict((int) $locked->version);
             }

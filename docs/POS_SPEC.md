@@ -704,7 +704,7 @@ Yangi holat qo'shilmaydi, mavjud `OrderStatus` ishlatiladi. Oshxona bosqichlari 
 |---|---|
 | `accepted` | xodim buyurtma ochdi (POS buyurtmasi qabul qilish bosqichisiz shu holatda yaratiladi) |
 | `preparing` | kamida bitta qator oshxonaga yuborilgan; zal stoli yopilguncha shu holatda qoladi (yangi qatorlar qo'shilsa ham) |
-| `ready` | olib ketish/fast food: hamma qator tayyor, mijoz chaqiriladi |
+| `ready` | olib ketish/fast food: hamma qator tayyor, mijoz chaqiriladi. To'lanmagan bo'lsa: schyot, to'lov, bekor qilish va **qatorni o'chirish** (yuborilgan qator qoidasi: sabab, `orders.void_item` yoki menejer tasdig'i) ishlaydi; boshqa o'zgarish (yangi qator, chegirma, mehmonlar soni) 422 `order_closed` |
 | `delivered` | hammasi to'langan va buyurtma yopilgan (stol bo'shadi / mijoz oldi) |
 | `canceled` | bekor qilindi (sabab bilan) |
 

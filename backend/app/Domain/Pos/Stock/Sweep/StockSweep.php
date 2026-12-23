@@ -268,6 +268,16 @@ final class StockSweep
     }
 
     /**
+     * Wave R: the cooked voids the five-minute run still leaves to settle, posted now (CookedVoids::unsettled: why
+     * that is safe). Only for a stock count about to be reviewed or approved; the cursor of the walk does not move.
+     * Returns the number of ledger rows written.
+     */
+    public function unsettledCookedVoids(int $storeId): int
+    {
+        return app(CookedVoids::class)->unsettled($storeId, CarbonImmutable::now('UTC'));
+    }
+
+    /**
      * Posts the whole plan in one transaction; when the database refuses it, entry by entry, each in its own (an
      * entry is all of one batch's or one line's rows: never a part of them). A refused entry is logged and left.
      *

@@ -260,6 +260,14 @@ transactions; not for a count that is posted already, nor for a caller the appro
 fails it is logged and the count goes on with the ledger as it is. An offline till that syncs after the approval is
 still outside this (§15).
 
+**Cooked voids too.** The sweep's cooked-void pass looks at a void only 2 minutes after it happened (§10). A count
+approved inside those 2 minutes would adjust the cooked food away, and the pass would then post the same plate as
+`waste` stamped before `counted_at`: deducted twice. So right after that sweep the review and the approval also post
+the cooked voids the pass has not reached yet, up to now (`CookedVoids::unsettled`, through
+`StockSweep::unsettledCookedVoids`): a void from before the count is in `expected`, one after it is part of `after`.
+The pass's cursor does not move; the five-minute run and the nightly repair skip what is already in the ledger. A
+failure is logged and the count goes on.
+
 A receipt or a write-off from before the count that is **voided** between submit and approval is not part of `after`
 (its reversal carries the time of the document, §6): the count sees the books without it.
 
@@ -384,6 +392,11 @@ consumption rules as a sale.
   run. The nightly catch-up (and `costing:sweep --from`) repairs what the cursor passed, never before the floor: at
   most 50 batches of 200 lines that have something to post. A batch of lines without a recipe (they never get a row,
   so they are read again every night) is passed without counting, up to 1 000 batches read in all.
+- **Why 2 minutes, and when not.** The wait protects the cursor only: it must not walk past a void whose transaction
+  has not committed. It is not a wait for a decision: `voided_at` and `void_restock` are written by one statement and
+  never change. So a pass that does not move the cursor may post a committed void at once, and the review and the
+  approval of a stock count do (§7), by the same rules (floor, restock mark, recipe of the send, `occurred_at =
+  voided_at`).
 - No `order_item_costs` row is written, so the profit report does not change.
 
 ## 11. Low stock and the nightly stock message
@@ -454,6 +467,10 @@ ledger is never changed.
   after a count that was started before it, are deducted again on top of the count: the balance stays too low by that
   until the next count. (A sale the till had already sent is not in this: the approval sweeps first, §7.) The same
   when the sweep before an approval fails, or stops at its batch limit on a large backlog.
+- A cooked void from before `counted_at` is in the count's figures even when it is seconds old (§7). Still outside:
+  a void whose request is in flight at the very moment of the approval, one the cursor walked past (left to the
+  nightly repair), and one made on a till that syncs after the approval; each is deducted on top of the count, like
+  the late sale above.
 - **One-second ties.** Every instant has one-second resolution and "after the count" is strictly later than
   `counted_at`. A sale, receipt or write-off stamped in the very second of the submit counts as **before** the count
   (part of `expected`, and of the period that ends with this count), although it may have happened just after the

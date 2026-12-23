@@ -119,8 +119,8 @@ Qo'llanmalar: [tez-kassa.md](guides/tez-kassa.md), [fast-food.md](guides/fast-fo
 | 11 | **X hisobot**. | Cheklar soni va to'lov turlari yozganlaringizga teng. |
 | 12 | **Smenani yopish (Z)**: naqdni sanang, **Bank terminali: kunlik jami** ni yozing. | **Farq yo'q**, karta bo'yicha ham. |
 
-Eslab qoling: raqami allaqachon **Tayyor** bo'lgan, lekin hali to'lanmagan buyurtmadan bitta taomni o'chirib bo'lmaydi
-(kassa "Buyurtma yopilgan yoki bekor qilingan" deydi). Bunday buyurtmani butunlay bekor qilib, qaytadan uring.
+Raqami allaqachon **Tayyor** bo'lgan, lekin hali to'lanmagan buyurtmadan ham bitta taomni o'chirish mumkin (sabab va
+menejer PIN'i bilan, boshqa yuborilgan taom kabi).
 
 ### 4.4. Osh markazi (qozon, "Tugadi", hisobdan chiqarish)
 
@@ -171,7 +171,8 @@ Ikki narsani bilib qo'ying:
 
 - Sotuv ombordan **darhol ayrilmaydi**, 5 daqiqagacha kechikadi. Yuborilgan, keyin to'lovdan oldin o'chirilgan (pishgan)
   taom masallig'i **Chiqit** ga yana ham kechroq, o'chirilgandan kamida 2 daqiqa o'tgach tushadi.
-- Shuning uchun sanoqni oshxona yopilgach, oxirgi sotuv va o'chirishdan kamida 10 daqiqa o'tib boshlang.
+- Sanoqni tasdiqlaganda tizim avval shu kechikkan sotuv va chiqitlarni o'zi yozadi, shuning uchun hech narsa ikki marta
+  ayrilmaydi. Baribir sanoqni oshxona yopilgach boshlash qulay: sanayotganda javondagi narsa o'zgarmaydi.
 
 ### 4.6. Sinov tugagach
 

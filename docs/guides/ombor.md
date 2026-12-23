@@ -219,7 +219,8 @@ ko'radi. Filialda boshqa odam ochgan sanoq tugamagan bo'lsa, yangisini ocha olma
 
 Tekshirish sahifasi ochilganda va tasdiqlashda dastur **avval oxirgi sotuvlarni ombordan ayiradi** (odatda bu har 5
 daqiqada bo'ladi), keyin solishtiradi. Shuning uchun sanoqdan bir-ikki daqiqa oldin sotilgan taom ikki marta
-ayrilmaydi va sanoqni yuborgan zahoti tasdiqlash mumkin. Internetsiz ishlagan kassaning sotuvlari bundan mustasno:
+ayrilmaydi va sanoqni yuborgan zahoti tasdiqlash mumkin. Sanoqdan sal oldin **pishirilib bekor qilingan taom** ham
+shu paytda chiqitga yoziladi: u ham ikki marta ayrilmaydi, kutish shart emas. Internetsiz ishlagan kassaning sotuvlari bundan mustasno:
 avval kassa ulanib, sotuvlarini yuborsin.
 
 Menejer o'zi ochgan, yuborgan yoki qator kiritgan sanoqni o'zi tasdiqlay olmaydi. Ega tasdiqlay oladi. Sanoq

@@ -8,6 +8,7 @@ use App\Domain\Pos\Stock\AverageCost;
 use App\Domain\Pos\Stock\StockBalances;
 use App\Domain\Pos\Stock\StockLedger;
 use App\Domain\Pos\Stock\StockPosting;
+use App\Domain\Pos\Stock\Sweep\StockSweep;
 use App\Enums\MenuUnit;
 use App\Enums\StockCountStatus;
 use App\Enums\UserRole;
@@ -38,7 +39,8 @@ use Illuminate\Validation\ValidationException;
  *   the count that the ledger has not seen yet would be adjusted away by the approval and then deducted again by
  *   the sweep. So review() and post() of a submitted count run the store's sweep once first (sweepFirst()), outside
  *   the ledger lock; when it fails it is logged and the count goes on. An offline till that syncs after the approval
- *   is still the accepted limit (the variance report flags it as a late posting).
+ *   is still the accepted limit (the variance report flags it as a late posting). Wave R: the cooked voids the
+ *   sweeper still leaves to settle are posted there too (sweepFirst()).
  * - The difference moves at the branch's average, which does not change. An ingredient the branch never priced that
  *   is counted in adopts the journal price as its average (a first count is the opening balance).
  * - Who may do what is the caller's to check (stock.count: open, type, submit, cancel one's own draft; stock.adjust:
@@ -444,6 +446,11 @@ final class StockCounts
      * every sale paid before the count. The sweeper's own short transactions, under the ledger lock it takes itself:
      * never called from inside locked(). Idempotent. A failure only leaves the ledger as late as it was: logged, and
      * the count goes on (an approval is never held up by the sweeper).
+     *
+     * Wave R: the sweeper's cooked-void walk looks at a void only CookedVoids::SETTLE_SECONDS after it happened. A
+     * count approved inside that window would adjust the cooked food away and the walk would then post it as waste
+     * stamped before the count: deducted twice. So the voids the walk has not reached are posted here too, up to now
+     * (StockSweep::unsettledCookedVoids), for the review and the approval alike.
      */
     private function sweepFirst(int $storeId): void
     {
@@ -452,6 +459,12 @@ final class StockCounts
             app(CostSweeper::class)->sweep($storeId);
         } catch (\Throwable $e) {
             Log::warning('Cost sweep before a stock count is reviewed or posted failed', ['store_id' => $storeId, 'error' => mb_substr($e->getMessage(), 0, 300)]);
+        }
+        try {
+            // After the sweep's own walk (it makes the store's cursor row): what that walk leaves to settle
+            app(StockSweep::class)->unsettledCookedVoids($storeId);
+        } catch (\Throwable $e) {
+            Log::warning('Posting the unsettled cooked voids before a stock count is reviewed or posted failed', ['store_id' => $storeId, 'error' => mb_substr($e->getMessage(), 0, 300)]);
         }
     }
 
