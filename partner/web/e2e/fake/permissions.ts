@@ -94,7 +94,13 @@ export class FakePermissions {
     if (req.method === 'GET') {
       return ok({
         roles: Object.keys(DEFAULTS).map((role) => ({ role, label: ROLE_LABELS[role], editable: role !== 'owner' })),
-        permissions: KEYS.map((key) => ({ key, label: LABELS[key], grantable: !OWNER_ONLY.includes(key) })),
+        permissions: KEYS.map((key) => ({
+          key,
+          label: LABELS[key],
+          grantable: !OWNER_ONLY.includes(key),
+          // Like the backend: none for an owner-only permission, the manager only for cost figures, else every editable role
+          grantable_roles: OWNER_ONLY.includes(key) ? [] : key.startsWith('costs.') ? ['manager'] : Object.keys(DEFAULTS).filter((role) => role !== 'owner'),
+        })),
         matrix: matrixOf((role, key) => this.effective(role, key)),
         defaults: matrixOf((role, key) => DEFAULTS[role].includes(key)),
       })
