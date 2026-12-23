@@ -145,16 +145,37 @@ class StockControlLeakGuardTest extends TestCase
     private function walkBlind(string $who, User $user, bool $stockPages = true): void
     {
         $branch = "branch_id={$this->branch->id}";
+        $refused = null;
         DB::beginTransaction();
         try {
             // Other people's counts of the branch: the header and what was typed, nothing of what the approval found
+            // Other people's counts of the branch do not exist for them: not listed, 404 like an unknown one, whatever
+            // their state (a posted count's typed quantity IS the balance of that instant)
             $list = $this->blind("{$who} GET /counts", $this->stock('GET', "/counts?{$branch}", [], $user));
-            $this->assertEqualsCanonicalizing([(string) $this->earlier->uuid, (string) $this->cancelled->uuid], array_column($list->json('data.counts'), 'uuid'));
-            $this->blind("{$who} GET /counts?status=posted", $this->stock('GET', "/counts?{$branch}&status=posted", [], $user));
+            $this->assertSame([], $list->json('data.counts'));
+            $this->assertSame([], $this->blind("{$who} GET /counts?status=posted", $this->stock('GET', "/counts?{$branch}&status=posted", [], $user))->json('data.counts'));
             $this->blind("{$who} GET /counts?status (bad)", $this->stock('GET', "/counts?{$branch}&status=all", [], $user), 422);
-            $this->blind("{$who} GET /counts/{posted}", $this->stock('GET', "/counts/{$this->earlier->uuid}", [], $user))->assertJsonPath('data.lines.0.quantity', '36.000000');
-            $this->blind("{$who} GET /counts/{cancelled}", $this->stock('GET', "/counts/{$this->cancelled->uuid}", [], $user));
-            $this->blind("{$who} GET /counts/{unknown}", $this->stock('GET', '/counts/' . Str::uuid(), [], $user), 404);
+            $unknown = $this->blind("{$who} GET /counts/{unknown}", $this->stock('GET', '/counts/' . Str::uuid(), [], $user), 404)->json();
+            foreach (['posted' => $this->earlier, 'cancelled' => $this->cancelled] as $state => $foreign) {
+                $this->assertSame($unknown, $this->blind("{$who} GET /counts/{{$state}}", $this->stock('GET', "/counts/{$foreign->uuid}", [], $user), 404)->json());
+                $this->assertSame($unknown, $this->blind("{$who} PUT lines ({$state})", $this->typeLines((string) $foreign->uuid, [[$this->rice, '1', 'kg']], $user), 404)->json());
+                $this->assertSame($unknown, $this->blind("{$who} POST submit ({$state})", $this->stock('POST', "/counts/{$foreign->uuid}/submit", [], $user), 404)->json());
+                $this->assertSame($unknown, $this->blind("{$who} POST cancel ({$state})", $this->stock('POST', "/counts/{$foreign->uuid}/cancel", ['reason' => 'Xato'], $user), 404)->json());
+            }
+
+            // Somebody else's OPEN count: they learn that one is open, not which one, and reach none of it
+            DB::beginTransaction();
+            try {
+                $theirs = $this->submittedCount([[$this->rice, '35', 'kg']], $this->manager);
+                $taken = $this->blind("{$who} POST /counts (somebody else's is open)", $this->openCount($user), 409)->assertJsonPath('data.reason', 'count_open');
+                $this->assertSame(['reason' => 'count_open'], $taken->json('data'));
+                $this->assertStringNotContainsString((string) $theirs->uuid, (string) $taken->getContent());
+                $this->assertSame([], $this->blind("{$who} GET /counts (somebody else's is open)", $this->stock('GET', "/counts?{$branch}", [], $user))->json('data.counts'));
+                $this->assertSame($unknown, $this->blind("{$who} GET /counts/{somebody else's}", $this->stock('GET', "/counts/{$theirs->uuid}", [], $user), 404)->json());
+                $this->assertSame($unknown, $this->blind("{$who} POST cancel (somebody else's)", $this->stock('POST', "/counts/{$theirs->uuid}/cancel", ['reason' => 'Xato'], $user), 404)->json());
+            } finally {
+                DB::rollBack();
+            }
 
             // Opening: without a key, with one, the retry, and a second count while the first is open
             $key = (string) Str::uuid();
@@ -162,7 +183,8 @@ class StockControlLeakGuardTest extends TestCase
             $this->blind("{$who} POST /counts (bad key)", $this->stock('POST', '/counts', ['branch_id' => $this->branch->id, 'idempotency_key' => 'x'], $user), 422);
             $uuid = (string) $this->blind("{$who} POST /counts", $this->openCount($user, null, $key), 201)->json('data.count.uuid');
             $this->blind("{$who} POST /counts (replay)", $this->openCount($user, null, $key))->assertJsonPath('data.replayed', true);
-            $this->blind("{$who} POST /counts (open)", $this->openCount($user), 409)->assertJsonPath('data.reason', 'count_open');
+            // Their own open count is named to them
+            $this->blind("{$who} POST /counts (open)", $this->openCount($user), 409)->assertJsonPath('data.reason', 'count_open')->assertJsonPath('data.uuid', $uuid);
             $this->blind("{$who} POST /counts (key of another branch)", $this->openCount($user, $this->otherBranch, $key), 403, 409);
 
             // Typing: the pick list, saved lines, every refusal
@@ -184,16 +206,21 @@ class StockControlLeakGuardTest extends TestCase
             $this->blind("{$who} POST submit (again)", $this->stock('POST', "/counts/{$uuid}/submit", [], $user));
             $this->blind("{$who} PUT lines (submitted)", $this->typeLines($uuid, [[$this->rice, '1', 'kg']], $user), 409);
             $this->blind("{$who} GET /counts/{submitted}", $this->stock('GET', "/counts/{$uuid}", [], $user));
-            $this->blind("{$who} GET /counts?status=submitted", $this->stock('GET', "/counts?{$branch}&status=submitted", [], $user));
+            $this->assertSame([$uuid], array_column($this->blind("{$who} GET /counts?status=submitted", $this->stock('GET', "/counts?{$branch}&status=submitted", [], $user))->json('data.counts'), 'uuid'));
             $this->blind("{$who} POST cancel (submitted)", $this->stock('POST', "/counts/{$uuid}/cancel", ['reason' => 'Xato'], $user), 403)->assertJsonPath('data.reason', 'not_own_draft');
             $this->blind("{$who} POST cancel (no reason)", $this->stock('POST', "/counts/{$uuid}/cancel", [], $user), 403, 422);
 
             // The approver's calls, on their own count and on an approved one
-            foreach ([$uuid, (string) $this->earlier->uuid] as $target) {
-                $this->blind("{$who} GET review", $this->stock('GET', "/counts/{$target}/review", [], $user), 403);
-                $this->blind("{$who} GET variance", $this->stock('GET', "/counts/{$target}/variance", [], $user), 403);
-                $this->blind("{$who} POST post", $this->stock('POST', "/counts/{$target}/post", [], $user), 403);
-                $this->blind("{$who} POST reopen", $this->stock('POST', "/counts/{$target}/reopen", ['reason' => 'Xato'], $user), 403);
+            // (refused before the count is looked up: the same answer for a count that does not exist)
+            foreach ([$uuid, (string) $this->earlier->uuid, (string) Str::uuid()] as $target) {
+                $refusals = [
+                    $this->blind("{$who} GET review", $this->stock('GET', "/counts/{$target}/review", [], $user), 403)->json(),
+                    $this->blind("{$who} GET variance", $this->stock('GET', "/counts/{$target}/variance", [], $user), 403)->json(),
+                    $this->blind("{$who} POST post", $this->stock('POST', "/counts/{$target}/post", [], $user), 403)->json(),
+                    $this->blind("{$who} POST reopen", $this->stock('POST', "/counts/{$target}/reopen", ['reason' => 'Xato'], $user), 403)->json(),
+                ];
+                $refused ??= $refusals;
+                $this->assertSame($refused, $refusals, "{$who}: {$target}");
             }
             $this->blind("{$who} POST /writeoffs/{uuid}/void", $this->stock('POST', "/writeoffs/{$this->writeoff->uuid}/void", ['reason' => 'Xato'], $user), 403);
             if ($stockPages) {
@@ -213,7 +240,7 @@ class StockControlLeakGuardTest extends TestCase
             $this->stock('POST', "/counts/{$uuid}/post")->assertOk()->assertJsonPath('data.count.differing_lines', 1);
             $posted = $this->blind("{$who} GET /counts/{own, posted}", $this->stock('GET', "/counts/{$uuid}", [], $user))->assertJsonPath('data.count.status', 'posted');
             $this->assertSame([['ingredient_id' => $this->rice->id, 'name' => 'Guruch', 'base_unit' => 'kg', 'quantity' => '36.500000'], ['ingredient_id' => $this->oil->id, 'name' => "Yog'", 'base_unit' => 'l', 'quantity' => '0.000000']], $posted->json('data.lines'));
-            $this->blind("{$who} GET /counts (after)", $this->stock('GET', "/counts?{$branch}", [], $user));
+            $this->assertSame([$uuid], array_column($this->blind("{$who} GET /counts (after)", $this->stock('GET', "/counts?{$branch}", [], $user))->json('data.counts'), 'uuid'));
             $this->blind("{$who} POST submit (posted)", $this->stock('POST', "/counts/{$uuid}/submit", [], $user), 409);
             $this->blind("{$who} POST cancel (posted)", $this->stock('POST', "/counts/{$uuid}/cancel", ['reason' => 'Xato'], $user), 403);
 

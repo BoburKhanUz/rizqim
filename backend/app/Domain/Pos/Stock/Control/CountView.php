@@ -36,9 +36,10 @@ final class CountView
     public function __construct(private readonly StockCounts $counts) {}
 
     /**
-     * Sanoqlar: the counts of a branch, newest first, a page at a time. Headers only.
+     * Sanoqlar: the counts of a branch, newest first, a page at a time. Headers only. `opened_by`: only the counts
+     * that user opened (what somebody who does not approve is shown).
      *
-     * @param  array{status?: ?string, cursor?: ?int, per_page?: ?int}  $filter
+     * @param  array{opened_by?: ?int, status?: ?string, cursor?: ?int, per_page?: ?int}  $filter
      * @return array{counts: list<array<string, mixed>>, next_cursor: string|null}
      */
     public function list(int $storeId, int $branchId, bool $adjust, array $filter = []): array
@@ -48,6 +49,7 @@ final class CountView
         $rows = StockCount::query()
             ->where('store_id', $storeId)
             ->where('branch_id', $branchId)
+            ->when(($filter['opened_by'] ?? null) !== null, fn ($query) => $query->where('created_by', (int) $filter['opened_by']))
             ->when(($filter['status'] ?? null) !== null, fn ($query) => $query->where('status', (string) $filter['status']))
             ->when(($filter['cursor'] ?? null) !== null, fn ($query) => $query->where('id', '<', (int) $filter['cursor']))
             ->orderByDesc('id')->limit($perPage + 1)->get();

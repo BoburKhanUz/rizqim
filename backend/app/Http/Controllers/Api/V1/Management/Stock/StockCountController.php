@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Management\Stock;
 
+use App\Domain\Pos\Billing\PosActionException;
 use App\Domain\Pos\Stock\Control\CountVariance;
 use App\Domain\Pos\Stock\Control\CountView;
 use App\Domain\Pos\Stock\Control\StockCounts;
@@ -48,7 +49,8 @@ class StockCountController extends StockController
      * (the instant the count refers to: the server's clock at the submit), `posted_at`, `posted_by`, `cancelled_at`,
      * `cancelled_by`, `cancel_reason`, `reopen_reason` (why the approver sent it back). For an approver also
      * `differing_lines` (of a posted count: the lines whose count differed from the books; null before).
-     * `next_cursor` is also repeated at the top level as `meta.next_cursor`.
+     * `next_cursor` is also repeated at the top level as `meta.next_cursor`. Somebody who only counts (no
+     * approver's stock.adjust) is listed the counts they opened themselves, nobody else's.
      */
     #[QueryParameter('branch_id', description: 'The branch (a branch-bound caller: their own).', type: 'int', required: false)]
     #[QueryParameter('status', description: 'draft | submitted | posted | cancelled.', type: 'string', required: false)]
@@ -65,7 +67,10 @@ class StockCountController extends StockController
         ]);
         $branch = $this->branch($request, $this->countPermission($request));
 
-        $page = app(CountView::class)->list($this->storeId($request), (int) $branch->id, $this->approves($request, $branch), [
+        $approves = $this->approves($request, $branch);
+        $page = app(CountView::class)->list($this->storeId($request), (int) $branch->id, $approves, [
+            // Somebody who only counts is shown the counts they opened, nobody else's
+            'opened_by' => $approves ? null : (int) $this->actor($request)->id,
             'status' => $data['status'] ?? null,
             'cursor' => isset($data['cursor']) ? (int) $data['cursor'] : null,
             'per_page' => isset($data['per_page']) ? (int) $data['per_page'] : null,
@@ -83,7 +88,8 @@ class StockCountController extends StockController
      * Yangi sanoq: open a count
      *
      * Opens a draft for the branch; `note` is optional. A branch has ONE open count: while it has a draft or a
-     * submitted one the answer is 409 `count_open` with `data.uuid` (and `data.status`) of that count.
+     * submitted one the answer is 409 `count_open` with `data.uuid` (and `data.status`) of that count. For a caller
+     * who does not approve and did not open that count the 409 carries the reason only (no `uuid`, no `status`).
      *
      * The key (`Idempotency-Key` header, or `idempotency_key` in the body) is a new UUID per count and the same one
      * on a retry: a retry answers the first count (200, `replayed` true) and writes nothing. Without one: 428. 409
@@ -102,7 +108,16 @@ class StockCountController extends StockController
         $key = $this->idempotencyKey($request, $data['idempotency_key'] ?? null, StockShapes::COUNT_KEY_REQUIRED);
         $branch = $this->branch($request, $this->countPermission($request));
 
-        $result = app(StockCounts::class)->open($branch, $data['note'] ?? null, $key, $this->actor($request));
+        $actor = $this->actor($request);
+        try {
+            $result = app(StockCounts::class)->open($branch, $data['note'] ?? null, $key, $actor);
+        } catch (PosActionException $e) {
+            // Somebody else's open count is not named to a caller who could not open it (it is 404 for them)
+            if ($e->reason !== 'count_open' || $this->approves($request, $branch) || $this->opened($e->context['uuid'] ?? null, $actor->id)) {
+                throw $e;
+            }
+            throw PosActionException::conflict('count_open', "Bu filialda ochiq sanoq bor. Uni menejer ochib ko'ra oladi.");
+        }
 
         return $this->success(
             ['replayed' => $result['replayed'], 'count' => app(CountView::class)->header($result['count'], $this->approves($request, $branch))],
@@ -117,7 +132,8 @@ class StockCountController extends StockController
      * `count` (the header of GET /owner/stock/counts), `lines[]` (what was typed, by name: `ingredient_id`, `name`,
      * `base_unit`, `quantity` in the base unit) and `ingredients[]` (the pick list: every active raw ingredient with
      * a base unit: `id`, `name`, `base_unit`). No balance and no expected quantity, for anybody: the entry page is
-     * blind. Another store's count: 404; another branch's for a branch-bound caller: 403.
+     * blind. Another store's count: 404; another branch's for a branch-bound caller: 403. For somebody who only
+     * counts, a count somebody else opened is 404 as well, in any state (here and on lines, submit and cancel).
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{count: ' . StockShapes::COUNT . ', lines: list<' . StockShapes::COUNT_LINE . '>, ingredients: list<' . StockShapes::COUNT_INGREDIENT . '>}}')]
     public function show(Request $request, string $uuid): JsonResponse
@@ -204,8 +220,8 @@ class StockCountController extends StockController
      * Bekor qilish: cancel a count
      *
      * `reason` is required. An approver (the owner or a manager with stock.adjust) cancels any draft or submitted
-     * count of the branch. Somebody who only counts cancels a DRAFT they opened themselves; anything else is 403
-     * `not_own_draft`. A count already cancelled is answered as it is; 409 `count_changed` for a posted one.
+     * count of the branch. Somebody who only counts cancels a DRAFT they opened themselves; their own count in
+     * another state is 403 `not_own_draft`, somebody else's is 404. A count already cancelled is answered as it is; 409 `count_changed` for a posted one.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{count: ' . StockShapes::COUNT . '}}')]
     public function cancel(Request $request, string $uuid): JsonResponse
@@ -301,7 +317,9 @@ class StockCountController extends StockController
     }
 
     /**
-     * The store's count (another store's: 404) in a branch the caller may count in (403 otherwise).
+     * The store's count (another store's: 404) in a branch the caller may count in (403 otherwise). For a caller who
+     * does not approve, only a count they opened themselves: anybody else's is 404, exactly like one that does not
+     * exist (a posted count's typed quantity is the balance of that instant).
      */
     private function count(Request $request, string $uuid): StockCount
     {
@@ -309,9 +327,18 @@ class StockCountController extends StockController
         if (!$count instanceof StockCount) {
             throw new HttpResponseException($this->error('Sanoq topilmadi.', [], 404));
         }
+        if (!$this->approves($request, $count) && (int) $count->created_by !== (int) $this->actor($request)->id) {
+            throw new HttpResponseException($this->error('Sanoq topilmadi.', [], 404));
+        }
         $this->authorizeFor($request, $this->countPermission($request), $count);
 
         return $count;
+    }
+
+    /** Whether the count named was opened by this user. */
+    private function opened(mixed $uuid, int $userId): bool
+    {
+        return is_string($uuid) && StockCount::where('uuid', $uuid)->where('created_by', $userId)->exists();
     }
 
     /**

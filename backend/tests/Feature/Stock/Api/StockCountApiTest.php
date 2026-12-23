@@ -216,16 +216,63 @@ class StockCountApiTest extends TestCase
         // Somebody who only counts cancels a draft they opened themselves, nobody else's
         $own = (string) $this->openCount($counter)->assertCreated()->json('data.count.uuid');
         $other = $this->counter(null, UserRole::WAITER);
-        $this->stock('POST', "/counts/{$own}/cancel", ['reason' => 'Boshqasi'], $other)->assertStatus(403)->assertJsonPath('data.reason', 'not_own_draft');
+        $this->stock('POST', "/counts/{$own}/cancel", ['reason' => 'Boshqasi'], $other)->assertStatus(404);
         $this->stock('POST', "/counts/{$own}/cancel", ['reason' => 'Adashib ochildi'], $counter)->assertOk()->assertJsonPath('data.count.status', 'cancelled');
         // A manager whose stock.adjust was taken away is a counter too
         $this->grant(UserRole::MANAGER, Permission::STOCK_ADJUST, false);
         $third = (string) $this->openCount($counter)->assertCreated()->json('data.count.uuid');
-        $this->stock('POST', "/counts/{$third}/cancel", ['reason' => 'Rahbar'], $this->manager)->assertStatus(403)->assertJsonPath('data.reason', 'not_own_draft');
+        $this->stock('POST', "/counts/{$third}/cancel", ['reason' => 'Rahbar'], $this->manager)->assertStatus(404);
         $this->stock('POST', "/counts/{$third}/reopen", ['reason' => 'Rahbar'], $this->manager)->assertStatus(403);
 
         $this->assertSame(0, StockMovement::where('kind', 'adjust')->count());
         $this->assertSame(['stock.count_cancelled', 'stock.count_cancelled', 'stock.count_opened', 'stock.count_opened', 'stock.count_opened', 'stock.count_reopened', 'stock.count_submitted', 'stock.count_submitted'], AuditLog::where('action', 'like', 'stock.count_%')->orderBy('action')->pluck('action')->all());
+    }
+
+    public function test_somebody_who_only_counts_reaches_only_the_counts_they_opened(): void
+    {
+        $counter = $this->counter();
+        $other = $this->counter(null, UserRole::WAITER);
+        $query = "branch_id={$this->branch->id}";
+        // An approved count of the manager's, an approved one of the counter's, and the other counter's open draft
+        $managers = $this->postedCount([[$this->rice, '49', 'kg']], $this->manager);
+        $own = $this->postedCount([[$this->rice, '48', 'kg']], $counter);
+        $theirs = (string) $this->openCount($other)->assertCreated()->json('data.count.uuid');
+        $this->typeLines($theirs, [[$this->rice, '47', 'kg']], $other)->assertOk();
+
+        // The list: their own only, also by status and by cursor
+        $this->assertSame([(string) $own->uuid], array_column($this->stock('GET', "/counts?{$query}", [], $counter)->assertOk()->json('data.counts'), 'uuid'));
+        $this->assertSame([(string) $own->uuid], array_column($this->stock('GET', "/counts?{$query}&status=posted", [], $counter)->assertOk()->json('data.counts'), 'uuid'));
+        $this->assertSame([], $this->stock('GET', "/counts?{$query}&status=draft", [], $counter)->assertOk()->json('data.counts'));
+        $this->stock('GET', "/counts?{$query}&per_page=1", [], $counter)->assertOk()->assertJsonPath('data.next_cursor', null);
+        $this->assertSame([$theirs], array_column($this->stock('GET', "/counts?{$query}", [], $other)->assertOk()->json('data.counts'), 'uuid'));
+
+        // Anybody else's count answers exactly what a count that does not exist answers, on every route they reach
+        $unknown = (string) Str::uuid();
+        foreach ([(string) $managers->uuid, $theirs] as $foreign) {
+            foreach ([['GET', '', []], ['PUT', '/lines', ['lines' => [['ingredient_id' => $this->rice->id, 'quantity' => '1', 'unit' => 'kg']]]], ['POST', '/submit', []], ['POST', '/cancel', ['reason' => 'Xato']]] as [$method, $path, $body]) {
+                $missing = $this->stock($method, "/counts/{$unknown}{$path}", $body, $counter)->assertStatus(404);
+                $this->assertSame($missing->json(), $this->stock($method, "/counts/{$foreign}{$path}", $body, $counter)->assertStatus(404)->json(), "{$method} {$path}");
+            }
+        }
+        $this->assertSame(['draft', 1], [StockCount::where('uuid', $theirs)->value('status')->value, StockCount::where('uuid', $theirs)->firstOrFail()->lines()->count()]);
+        $this->stock('GET', "/counts/{$own->uuid}", [], $counter)->assertOk()->assertJsonPath('data.lines.0.quantity', '48.000000');
+
+        // Somebody else's count is open: a second one is refused without naming it; whoever opened it is told which
+        $refused = $this->openCount($counter)->assertStatus(409);
+        $this->assertSame(['reason' => 'count_open'], $refused->json('data'));
+        $this->assertSame("Bu filialda ochiq sanoq bor. Uni menejer ochib ko'ra oladi.", $refused->json('message'));
+        $this->openCount($other)->assertStatus(409)->assertJsonPath('data.uuid', $theirs)->assertJsonPath('data.status', 'draft');
+        // An approver sees every count and is told which one is open
+        foreach ([$this->owner, $this->manager] as $approver) {
+            $this->assertSame([$theirs, (string) $own->uuid, (string) $managers->uuid], array_column($this->stock('GET', "/counts?{$query}", [], $approver)->assertOk()->json('data.counts'), 'uuid'));
+            $this->stock('GET', "/counts/{$theirs}", [], $approver)->assertOk()->assertJsonPath('data.lines.0.quantity', '47.000000');
+            $this->openCount($approver)->assertStatus(409)->assertJsonPath('data.uuid', $theirs);
+        }
+        // A manager without stock.adjust is a counter: the same rule
+        $this->grant(UserRole::MANAGER, Permission::STOCK_ADJUST, false);
+        $this->assertSame([(string) $managers->uuid], array_column($this->stock('GET', "/counts?{$query}", [], $this->manager)->assertOk()->json('data.counts'), 'uuid'));
+        $this->stock('GET', "/counts/{$own->uuid}", [], $this->manager)->assertStatus(404);
+        $this->assertSame(['reason' => 'count_open'], $this->openCount($this->manager)->assertStatus(409)->json('data'));
     }
 
     public function test_the_list_pages_by_cursor(): void

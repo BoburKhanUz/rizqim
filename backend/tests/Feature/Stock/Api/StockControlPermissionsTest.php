@@ -82,14 +82,15 @@ class StockControlPermissionsTest extends TestCase
         $this->writeoff = $this->writtenOff($this->writeOff([[$this->rice, '1', 'kg']]));
     }
 
-    /** A count of the branch in $state, taken by the author. */
-    private function state(string $state): StockCount
+    /** A count of the branch in $state, taken by $by (default: the author). */
+    private function state(string $state, ?User $by = null): StockCount
     {
+        $by ??= $this->author;
         $counts = app(StockCounts::class);
-        $count = $counts->open($this->branch, null, (string) Str::uuid(), $this->author)['count'];
-        $count = $counts->setLines($count, [['ingredient_id' => $this->rice->id, 'quantity' => '48', 'unit' => 'kg']], $this->author);
+        $count = $counts->open($this->branch, null, (string) Str::uuid(), $by)['count'];
+        $count = $counts->setLines($count, [['ingredient_id' => $this->rice->id, 'quantity' => '48', 'unit' => 'kg']], $by);
 
-        return $state === 'submitted' ? $counts->submit($count, $this->author) : $count;
+        return $state === 'submitted' ? $counts->submit($count, $by) : $count;
     }
 
     /**
@@ -131,11 +132,12 @@ class StockControlPermissionsTest extends TestCase
     private function statuses(User|string|null $user): array
     {
         $statuses = [];
-        foreach ($this->calls() as $key => [$method, $uri, $body, , $state]) {
+        foreach ($this->calls() as $key => [$method, $uri, $body, $kind, $state]) {
             DB::beginTransaction();
             try {
                 if ($state !== null) {
-                    $uri = str_replace('{uuid}', (string) $this->state($state)->uuid, $uri);
+                    // A counter reaches only the counts they opened; an approver's calls are on somebody else's count
+                    $uri = str_replace('{uuid}', (string) $this->state($state, $kind === 'count' && $user instanceof User ? $user : null)->uuid, $uri);
                 }
                 $this->app['auth']->forgetGuards();
                 $this->flushHeaders();
@@ -167,12 +169,16 @@ class StockControlPermissionsTest extends TestCase
     /**
      * @param  array<string, bool>  $expected
      */
-    private function assertMatrix(array $expected, User $user, string $who): void
+    private function assertMatrix(array $expected, User $user, string $who, ?bool $pastTheGate = null): void
     {
+        // Cancelling a submitted count somebody else took: the approver's; for anybody else who holds a count
+        // permission (past the route's gate, also when bound to another branch) that count does not exist
+        $cancel = 'POST api/v1/owner/stock/counts/{uuid}/cancel';
+        $counts = $pastTheGate ?? $expected['GET api/v1/owner/stock/counts'];
         foreach ($this->statuses($user) as $key => $status) {
             $expected[$key]
                 ? $this->assertContains($status, [200, 201], "{$who}: {$key}")
-                : $this->assertSame(403, $status, "{$who}: {$key}");
+                : $this->assertSame($key === $cancel && $counts ? 404 : 403, $status, "{$who}: {$key}");
         }
     }
 
@@ -224,7 +230,7 @@ class StockControlPermissionsTest extends TestCase
         $this->assertMatrix($all, $this->manager, 'branch manager');
         $this->assertMatrix($all, $this->makeStaff(UserRole::MANAGER), 'store-wide manager');
         // A manager of another branch: not this branch's counts, write-offs or reports
-        $this->assertMatrix($this->only([]), $this->makeStaff(UserRole::MANAGER, $this->otherBranch), "another branch's manager");
+        $this->assertMatrix($this->only([]), $this->makeStaff(UserRole::MANAGER, $this->otherBranch), "another branch's manager", true);
     }
 
     public function test_every_floor_role_gets_what_the_owner_granted_and_never_approves(): void
@@ -241,7 +247,7 @@ class StockControlPermissionsTest extends TestCase
             $this->grant($role, Permission::STOCK_COUNT);
             $this->assertMatrix($this->only(['count']), $bound, "{$role->value} with stock.count");
             $this->assertMatrix($this->only(['count']), $storeWide, "store-wide {$role->value} with stock.count");
-            $this->assertMatrix($this->only([]), $elsewhere, "{$role->value} of another branch with stock.count");
+            $this->assertMatrix($this->only([]), $elsewhere, "{$role->value} of another branch with stock.count", true);
             foreach (['/balances', '/movements', '/receipts', '/purchases'] as $uri) {
                 $this->stock('GET', "{$uri}?branch_id={$this->branch->id}", [], $bound)->assertStatus(403);
             }
