@@ -10985,14 +10985,17 @@ export interface paths {
          *     must come out with at most 6 decimals and at most 100 000 base units), `amount` (optional: what was PAID for
          *     the line in so'm, above zero, at most 2 decimals; empty: an opening balance or a gift, the average is not
          *     changed). The server computes the unit price; a priced line also sets the ingredient's price (journal source
-         *     `receipt`). `cash_movement_uuid` (optional): the branch's bozorlik expense (GET /owner/stock/purchases) the
+         *     `receipt`). From a caller without a cost permission the price is taken only when the ingredient has none yet
+         *     or the new one is within 3 times of it; otherwise it is held (the stock and the branch's average still move,
+         *     the answer is the same, the audit row says `price_held`). `cash_movement_uuid` (optional): the branch's bozorlik expense (GET /owner/stock/purchases) the
          *     goods were bought with; the sum of the lines may be below or above it. `note` (optional).
          *
          *     The key (`Idempotency-Key` header, or `idempotency_key` in the body) is a new UUID per receipt and the same one
          *     on a retry: a retry answers the first receipt (200, `replayed` true) and writes nothing. Without one: 428.
          *
          *     422 `price_jump`: a line's unit price is more than 3 times, or less than a third of, the known one
-         *     (`data.lines[]`: `index`, `ingredient_id`, `name`, and with a cost permission `current_price`, `new_price`);
+         *     (`data.lines[]`: `index`, `ingredient_id`, `name`, and with a cost permission `current_price`, `new_price`;
+         *     without one, "known" is only the last sum the caller typed themselves in a receipt that is not voided);
          *     send the same body again with `confirm` true. Other 422: field errors (`lines`, `lines.N.ingredient_id`,
          *     `lines.N.quantity`, `lines.N.unit`, `lines.N.amount`, `cash_movement_uuid`, `idempotency_key`). 409
          *     `stock_busy`: the ledger is busy, try again; 409 `idempotency_key_reused`.
@@ -11038,8 +11041,8 @@ export interface paths {
         /**
          * Void a receipt
          * @description `reason` is required. Posts the reversal of every line (the balance may go below zero: shown, never refused),
-         *     marks the receipt voided, and where a line's price is still the ingredient's price puts the previous price
-         *     back. Safe to repeat: a receipt already voided answers 200 with `already` true and writes nothing (an
+         *     marks the receipt voided, and where the ingredient's price is this receipt's puts back the newest price that
+         *     was typed by hand or written by a receipt that is not voided. Safe to repeat: a receipt already voided answers 200 with `already` true and writes nothing (an
          *     Idempotency-Key is accepted and not needed). 409 `stock_busy`: try again.
          */
         post: operations["stockReceipt.void"];
