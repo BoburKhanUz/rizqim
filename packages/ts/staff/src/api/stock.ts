@@ -15,7 +15,8 @@ export type StockBaseUnit = Schema<'MenuUnit'>;
 export type StockMovementKindKey = Schema<'StockMovementKind'>;
 export const STOCK_MOVEMENT_KINDS: readonly StockMovementKindKey[] = ['in', 'sale', 'batch_open', 'return', 'adjust', 'waste'];
 
-export type StockSourceType = 'order_item' | 'menu_batch' | 'receipt';
+// count and writeoff: A3 (TODO(A3): replace with generated schema types)
+export type StockSourceType = 'order_item' | 'menu_batch' | 'receipt' | 'count' | 'writeoff';
 
 type BalancesData = OkData<'stock.balances'>;
 type MovementsData = OkData<'stock.movements'>;
