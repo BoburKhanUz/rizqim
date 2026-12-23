@@ -207,6 +207,15 @@ void main() {
     Future<void> settle() =>
         Future<void>.delayed(const Duration(milliseconds: 20));
 
+    // Waits (bounded) for a condition instead of a fixed delay: the socket handshake can take longer than one
+    // settle on a busy CI runner.
+    Future<void> until(bool Function() ok) async {
+      final DateTime end = DateTime.now().add(const Duration(seconds: 3));
+      while (!ok() && DateTime.now().isBefore(end)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    }
+
     test('subscribes to private-pos-branch.{id} with the terminal token and goes live', () async {
       final List<PosLiveState> states = <PosLiveState>[];
       rt.states.listen(states.add);
@@ -214,7 +223,7 @@ void main() {
       rt.resubscribed.listen((_) => resyncs++);
       expect(rt.state, PosLiveState.off);
       rt.start();
-      await settle();
+      await until(() => rt.isLive && resyncs == 1);
       expect(rt.channel, 'private-pos-branch.1');
       expect(rt.isLive, isTrue);
       expect(
@@ -236,7 +245,7 @@ void main() {
 
     test('events from the API arrive typed', () async {
       rt.start();
-      await settle();
+      await until(() => rt.isLive);
       final List<PosEvent> events = <PosEvent>[];
       rt.events.listen(events.add);
       final PosOrder o = await h.pos.orders.open(
