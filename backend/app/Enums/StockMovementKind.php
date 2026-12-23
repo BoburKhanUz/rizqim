@@ -9,10 +9,12 @@ namespace App\Enums;
  * - SALE: what a sold line took, by its recipe; quantity < 0.
  * - BATCH_OPEN: what a qozon took when it was opened or topped up; quantity < 0.
  * - RETURN: a posted line voided before it reached the kitchen: the exact negation of its SALE rows; quantity > 0.
- * - ADJUST, WASTE: reserved for the stock count and the write-off (wave A3). The table accepts them, nothing in A2
- *   writes them.
+ * - ADJUST (wave A3): what a posted stock count corrected: counted minus expected; either sign.
+ * - WASTE (wave A3): raw ingredients written off (a manual write-off, or a line that was cooked and voided before
+ *   payment); quantity < 0. The reversal of a voided write-off is a WASTE row with a positive quantity.
  *
- * Only IN changes the moving average; the others move the quantity at the average in force.
+ * Only IN changes the moving average; the others move the quantity at the average in force. One exception: an ADJUST
+ * that adds stock where the branch has no average yet adopts the price it carries (AverageCost::apply).
  */
 enum StockMovementKind: string
 {
@@ -30,7 +32,7 @@ enum StockMovementKind: string
             self::SALE => 'Sotuv',
             self::BATCH_OPEN => 'Qozon',
             self::RETURN => 'Qaytarildi',
-            self::ADJUST => 'Tuzatish',
+            self::ADJUST => 'Sanoq tuzatishi',
             self::WASTE => 'Chiqit',
         };
     }

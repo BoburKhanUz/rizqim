@@ -12,9 +12,9 @@ use InvalidArgumentException;
  * A2 (ombor daftari): one ledger row to be written by StockLedger::post(): one ingredient of one branch, one event.
  * The balance and the average after it are the ledger's to compute, not the caller's.
  *
- * `quantity` is SIGNED and in the ingredient's base unit (at most 6 decimals): in and return > 0, sale and
- * batch_open < 0, a reversal the opposite of its kind. The named constructors take POSITIVE quantities and put the
- * sign themselves.
+ * `quantity` is SIGNED and in the ingredient's base unit (at most 6 decimals): in and return > 0, sale, batch_open
+ * and waste < 0, a reversal the opposite of its kind; adjust either sign. The named constructors take POSITIVE
+ * quantities and put the sign themselves (adjust() takes the signed difference).
  */
 final class StockPosting
 {
@@ -60,7 +60,7 @@ final class StockPosting
         if ($amount !== null && BigDecimal::of($amount)->isNegative() !== $moved->isNegative() && !BigDecimal::of($amount)->isZero()) {
             throw new InvalidArgumentException('The amount of a stock-in row has the sign of its quantity.');
         }
-        if (!in_array($sourceType, [StockMovement::SOURCE_ORDER_ITEM, StockMovement::SOURCE_MENU_BATCH, StockMovement::SOURCE_RECEIPT], true)) {
+        if (!in_array($sourceType, StockMovement::SOURCES, true)) {
             throw new InvalidArgumentException("Unknown stock source: {$sourceType}");
         }
     }
@@ -127,6 +127,53 @@ final class StockPosting
             $sale->branch_id, $sale->ingredient_id, StockMovementKind::RETURN, BigDecimal::of($sale->quantity)->negated()->__toString(),
             StockMovement::SOURCE_ORDER_ITEM, $sale->source_id, $occurredAt ?? now(), $sale->unit_cost, null, $sale->seq,
         );
+    }
+
+    /**
+     * A3: what a posted stock count corrects of one ingredient: $difference = counted - expected, of either sign
+     * (never zero: a line that matches writes no row). `$countedAt`: the instant the count refers to (the row's
+     * occurred_at). `$unitCost`: the branch's average, else the journal price, else null; where the branch has no
+     * average and stock is added, the balance adopts it (AverageCost::apply).
+     */
+    public static function adjust(int $branchId, int $ingredientId, string $difference, int $countId, CarbonInterface $countedAt, ?string $unitCost = null, ?int $createdBy = null): self
+    {
+        return new self($branchId, $ingredientId, StockMovementKind::ADJUST, BigDecimal::of($difference)->__toString(), StockMovement::SOURCE_COUNT, $countId, $countedAt, $unitCost, null, 0, null, $createdBy);
+    }
+
+    /**
+     * A3: a line of a manual write-off: $quantity (> 0) of an ingredient leaves the store room. `$seq`: the line's
+     * place in the write-off. `$unitCost`: what it was worth per base unit (the average, else the journal price).
+     */
+    public static function waste(int $branchId, int $ingredientId, string $quantity, int $writeoffId, CarbonInterface $at, int $seq = 0, ?string $unitCost = null, ?int $createdBy = null, ?string $note = null): self
+    {
+        return new self($branchId, $ingredientId, StockMovementKind::WASTE, '-' . self::positive($quantity), StockMovement::SOURCE_WRITEOFF, $writeoffId, $at, $unitCost, null, $seq, null, $createdBy, $note);
+    }
+
+    /**
+     * A3: the reversal of a posted write-off row (its write-off is voided): the exact negation, with that row's unit
+     * cost. `$seq` must differ from every row the write-off already has for that ingredient: number the reversal
+     * rows after the write-off's highest seq. `$at`: when it is voided (default: now).
+     */
+    public static function voidWaste(StockMovement $waste, int $seq, ?int $createdBy = null, ?string $note = null, ?CarbonInterface $at = null): self
+    {
+        if ($waste->kind !== StockMovementKind::WASTE || $waste->source_type !== StockMovement::SOURCE_WRITEOFF || !BigDecimal::of($waste->quantity)->isNegative()) {
+            throw new InvalidArgumentException('Only a write-off row can be voided.');
+        }
+
+        return new self(
+            $waste->branch_id, $waste->ingredient_id, StockMovementKind::WASTE, BigDecimal::of($waste->quantity)->negated()->__toString(),
+            StockMovement::SOURCE_WRITEOFF, $waste->source_id, $at ?? now(), $waste->unit_cost, null, $seq, null, $createdBy, $note,
+        );
+    }
+
+    /**
+     * A3: what a line that reached the kitchen and was voided before payment took of one ingredient ($quantity > 0):
+     * kind `waste`, source the order item. `$voidedAt`: when the line was voided. `$unitCost`: the price in force
+     * when it was cooked (null: none).
+     */
+    public static function cookedVoid(int $branchId, int $ingredientId, string $quantity, int $orderItemId, CarbonInterface $voidedAt, ?string $unitCost = null): self
+    {
+        return new self($branchId, $ingredientId, StockMovementKind::WASTE, '-' . self::positive($quantity), StockMovement::SOURCE_ORDER_ITEM, $orderItemId, $voidedAt, $unitCost);
     }
 
     private static function positive(string $quantity): string

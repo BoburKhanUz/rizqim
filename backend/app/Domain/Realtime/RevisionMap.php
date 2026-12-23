@@ -217,6 +217,13 @@ final class RevisionMap
         'stock_receipts' => [[self::NONE, 'stock-in headers: owner stock pages only, read live']],
         'stock_movements' => [[self::NONE, 'append-only stock ledger, written by stock-in and by the reports queue after the sale: owner stock pages only, read live']],
         'ingredient_stocks' => [[self::NONE, 'balance and moving average per branch and ingredient, kept beside the ledger: owner stock pages only, read live']],
+        // Wave A3 (nazorat): stock control is read by the owner's stock pages and the nightly Telegram message only,
+        // live and not revision-gated; no till, KDS, waiter, display or customer body holds any of it
+        'stock_thresholds' => [[self::NONE, 'low-stock line per branch and ingredient: owner stock pages only, read live']],
+        'stock_counts' => [[self::NONE, 'stock count headers: owner stock pages only, read live']],
+        'stock_count_lines' => [[self::NONE, 'lines of a stock count: owner stock pages only, read live']],
+        'stock_writeoffs' => [[self::NONE, 'write-off headers: owner stock pages only, read live']],
+        'stock_sweep_cursors' => [[self::NONE, 'cursor of the cooked-void sweep pass, written by the reports queue: no screen reads it']],
         'channel_prices' => [[self::STORE]],
         'brands' => [[self::STORE]],
         'branch_brands' => [[self::STORE]],

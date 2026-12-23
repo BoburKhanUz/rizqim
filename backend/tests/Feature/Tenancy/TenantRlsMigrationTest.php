@@ -33,6 +33,8 @@ class TenantRlsMigrationTest extends TestCase
         'ingredient_prices',
         // Wave A2 (2026_12_30_100100): the stock ledger
         'stock_receipts', 'stock_movements', 'ingredient_stocks',
+        // Wave A3 (2026_12_31_100100): stock control
+        'stock_thresholds', 'stock_counts', 'stock_count_lines', 'stock_writeoffs', 'stock_sweep_cursors',
     ];
 
     private function state(): array

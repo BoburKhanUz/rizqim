@@ -66,6 +66,10 @@ final class TenantRls
         // how much, and what it holds. Written by the owner's stock-in pages (a tenant request, its own store) and by
         // the sweeper of the reports queue (the login role); read by the stock pages and the sweeper
         'stock_receipts', 'stock_movements', 'ingredient_stocks',
+        // Wave A3 (migration 2026_12_31_100100_create_stock_control_tables): stock control beside the ledger: the low
+        // lines, the stock counts with their lines, the write-off headers and the cooked-void cursor of the sweep.
+        // Written by the owner's stock pages (a tenant request, its own store) and by the sweeper (the login role)
+        'stock_thresholds', 'stock_counts', 'stock_count_lines', 'stock_writeoffs', 'stock_sweep_cursors',
     ];
 
     /** The policy's expression, as the migration writes it (setupProblems() compares what the catalog holds with it) */

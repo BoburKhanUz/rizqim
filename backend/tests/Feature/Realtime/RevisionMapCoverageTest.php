@@ -129,6 +129,11 @@ class RevisionMapCoverageTest extends TestCase
             // stock-in form and by the reports queue after the sale; read by the owner's stock pages when they open
             // (plain GET, no ETag, no poll, no live channel). No till, KDS, waiter or customer body holds a stock figure
             'stock_receipts', 'stock_movements', 'ingredient_stocks',
+            // Wave A3 (nazorat): the low-stock lines, the stock counts and their lines, the write-off headers and the
+            // sweep's cooked-void cursor. Written by the owner's stock pages and by the reports queue; read by the
+            // owner's stock pages when they open (plain GET, no ETag, no poll, no live channel) and by the nightly
+            // Telegram message. No till, KDS, waiter or customer body holds any of it (owner decision 4: no till warning)
+            'stock_thresholds', 'stock_counts', 'stock_count_lines', 'stock_writeoffs', 'stock_sweep_cursors',
         ];
         foreach (RevisionMap::TABLES as $table => $rules) {
             if ($rules[0][0] !== RevisionMap::NONE) {

@@ -56,6 +56,43 @@ final class StockBalances
     }
 
     /**
+     * A3: what one base unit of each of these ingredients is worth in a branch now, for a row that moves stock
+     * without a price of its own (a count's adjustment, a write-off): the branch's moving average; where it has none,
+     * the ingredient's journal price in force; where there is none either, null. Every id asked for is a key.
+     *
+     * This is MONEY: never shown to somebody who may not see costs (StockView::seesMoney).
+     *
+     * @param  array<int, int>  $ingredientIds
+     * @return array<int, numeric-string|null>
+     */
+    public function unitCosts(int $storeId, int $branchId, array $ingredientIds): array
+    {
+        $ids = array_values(array_unique(array_map('intval', $ingredientIds)));
+        if ($ids === []) {
+            return [];
+        }
+        $costs = array_fill_keys($ids, null);
+        foreach ($this->of($storeId, $branchId, $ids) as $ingredientId => $balance) {
+            $costs[$ingredientId] = $balance['avg_cost'];
+        }
+        $unpriced = array_keys(array_filter($costs, fn (?string $cost) => $cost === null));
+        foreach (array_chunk($unpriced, 5000) as $chunk) {
+            // The newest journal row of each ingredient, as IngredientPrices::current()
+            $rows = DB::table('ingredient_prices')->where('store_id', $storeId)->whereIn('ingredient_id', $chunk)
+                ->orderBy('ingredient_id')->orderByDesc('effective_from')->orderByDesc('id')
+                ->selectRaw('DISTINCT ON (ingredient_id) ingredient_id, price')
+                ->get();
+            foreach ($rows as $row) {
+                /** @var numeric-string $price */
+                $price = AverageCost::cost((string) $row->price);
+                $costs[(int) $row->ingredient_id] = $price;
+            }
+        }
+
+        return $costs;
+    }
+
+    /**
      * The balance rows of a branch, to filter, join and page (the owner's "Qoldiq" list).
      *
      * @return Builder<IngredientStock>
