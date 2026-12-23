@@ -78,6 +78,6 @@ WALL=$(node -e "console.log(JSON.parse(require('fs').readFileSync('$R/$LABEL.jso
 { redis-cli -p "$REDIS_PORT" info stats | grep -E "total_commands|instantaneous|total_net|keyspace"; redis-cli -p "$REDIS_PORT" info memory | grep -E "^used_memory_human|^used_memory_peak_human"
   redis-cli -p "$REDIS_PORT" info commandstats | sort -t= -k2 -rn | head -25; redis-cli -p "$REDIS_PORT" dbsize; } > "$R/$LABEL.redis.txt"
 if [ "${RT:-0}" = 1 ]; then { echo "== reverb log (tail)"; tail -5 "$L/reverb.log"; echo "== queue log: jobs"; grep -cE "DONE" "$L/queue.log"; grep -E "FAIL" "$L/queue.log" | awk '{print $NF, $(NF-1), $(NF-2)}' | sort | uniq -c | head; } >> "$R/$LABEL.redis.txt"; fi
-if [ "${RT:-0}" = 1 ]; then cp "$L/reports-jobs.jsonl" "$R/$LABEL.jobs.jsonl" 2>/dev/null; { echo "== reports worker log: jobs done / failed"; grep -cE "DONE" "$L/queue-reports1.log"; grep -E "FAIL|ERROR" "$L/queue-reports1.log" | head -5; } >> "$R/$LABEL.redis.txt"; fi
+if [ "${RT:-0}" = 1 ]; then cp "$L/reports-jobs.jsonl" "$R/$LABEL.jobs.jsonl" 2>/dev/null; { echo "== reports worker log: jobs done / failed"; cat "$L/queue-reports1.log" "$L/queue-sweep1.log" 2>/dev/null | grep -cE "DONE"; cat "$L/queue-reports1.log" "$L/queue-sweep1.log" 2>/dev/null | grep -E "FAIL|ERROR" | head -5; } >> "$R/$LABEL.redis.txt"; fi
 ./server.sh stop >/dev/null 2>&1; ./pgbouncer.sh stop >/dev/null 2>&1
 sed -n 4p "$R/$LABEL.txt" | cut -c1-400

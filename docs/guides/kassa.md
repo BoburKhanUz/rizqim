@@ -396,6 +396,8 @@ yuborish, "berildi" va mehmonlar soni o'zi takrorlanadi; qolganlarini qaytadan b
 1. Qatorni bosing → **O'chirish**.
 2. **Sabab**ni tanlang yoki yozing: "Xato kiritildi", "Mehmon voz kechdi", "Uzoq kutdi", "Taom sifatsiz".
 3. Taom hali pishmagan bo'lsa, **Taom pishmagan: qoldiqqa qaytarish** belgisini qo'ying (qozon yoki zaxira qoldig'i qaytadi).
+   Oshxona taomni allaqachon **tayyor** qilgan yoki u **berilgan** bo'lsa, bu belgi hisobga olinmaydi: taom pishgan,
+   shuning uchun u isrof sifatida yoziladi (o'chirishning o'zi bajariladi).
 4. **O'chirish** → menejer PIN'i.
 5. Sexga **O'CHIRILDI** markasi chiqadi, oshxona ekranida qizil **O'CHIRILDI** belgisi paydo bo'ladi. Oshpaz taomni pishirmasin.
 
@@ -403,7 +405,10 @@ yuborish, "berildi" va mehmonlar soni o'zi takrorlanadi; qolganlarini qaytadan b
 **Tayyor** ga o'tgan) buyurtmadan ham taom xuddi shunday o'chiriladi: sabab va menejer tasdig'i bilan. Raqam
 **Tayyor** da qoladi, schyot qolgan taomlar bo'yicha chiqadi. Bunday buyurtmaga yangi taom qo'shib bo'lmaydi: kerak
 bo'lsa, yangi buyurtma oching. To'langan (yopilgan) buyurtmadan taom o'chirilmaydi: pulni qaytaring
-([14-bo'lim](#14-pulni-qaytarish)).
+([14-bo'lim](#14-pulni-qaytarish)). Bunday buyurtmaning **oxirgi taomi** o'chirilsa, kassa **Buyurtmani bekor
+qilasizmi?** deb so'raydi: **Bekor qilish** ni bosing (sabab va menejer tasdig'i), shunda raqam mijozlar ekranidan
+olinadi. **Qoldirish** bosilsa buyurtma summasi 0 bo'lib, raqami ekranda qoladi (schyot chiqmaydi); keyin ham
+menyudan **Bekor qilish** orqali yopish mumkin.
 
 **Butun buyurtmani bekor qilish:** hamma taom o'chadi, yuborilganlari uchun **O'CHIRILDI** markasi chiqadi, joy bo'shaydi. Sabab:
 "Mehmonlar ketdi", "Xato ochildi", "Takroriy buyurtma". Agar buyurtmada **to'lov bo'lsa**, avval pulni qaytaring

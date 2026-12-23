@@ -107,8 +107,8 @@ start_rt() {
   if [ "${RT_SCHEDULER:-heartbeat}" = full ]; then bg scheduler php artisan schedule:work
   else bg scheduler php "$SC/php/rt/heartbeat.php" schedule:heartbeat; fi
   for _ in $(seq 1 40); do (echo > "/dev/tcp/127.0.0.1/$REVERB_PORT") 2>/dev/null && break; sleep 0.25; done
-  # Waves A1-A3: the `reports` queue worker (the compose service `queue-reports`: the cost and stock sweep
-  # App\Jobs\CostSoldLines, the nightly owner report), REPORTS_WORKERS of them (1, as compose). Its own role scale_rep and
+  # Waves A1-A3: the `reports` queue worker (the compose service `queue-reports`: the nightly owner report; until
+  # wave S also the cost and stock sweep App\Jobs\CostSoldLines, see the sweep worker below), REPORTS_WORKERS of them (1, as compose). Its own role scale_rep and
   # config cache (cache/config-rep.php), so its statements and backend CPU are told apart from the web's and the
   # broadcast jobs'. It runs through php/rt/reports-worker.php: the real queue:work plus a Telegram sink and one JSON
   # line per job in logs/reports-jobs.jsonl (wall, statements, SQL ms, wait for the store's stock ledger lock)
@@ -123,10 +123,16 @@ start_rt() {
   local w; for w in $(seq 1 "${REPORTS_WORKERS:-1}"); do
     bg "queue-reports$w" php -d memory_limit=768M "$SC/php/rt/reports-worker.php" queue:work redis --queue=reports --memory=512 --timeout=150 --tries=1 --sleep=1
   done
-  echo "real-time on: reverb :$REVERB_PORT, queue worker, scheduler, ${REPORTS_WORKERS:-1} reports worker(s)"
+  # Wave S: the cost and stock sweep (App\Jobs\CostSoldLines) has its own queue `sweep` and its own worker (the compose
+  # service `queue-sweep`), SWEEP_WORKERS of them (1, as compose): the same wrapper, role and job log as the reports
+  # worker, so load.mjs reads its jobs and counts its CPU under `reports` as before
+  for w in $(seq 1 "${SWEEP_WORKERS:-1}"); do
+    bg "queue-sweep$w" php -d memory_limit=768M "$SC/php/rt/reports-worker.php" queue:work sweep --queue=sweep --memory=512 --timeout=250 --tries=1 --sleep=1
+  done
+  echo "real-time on: reverb :$REVERB_PORT, queue worker, scheduler, ${REPORTS_WORKERS:-1} reports worker(s), ${SWEEP_WORKERS:-1} sweep worker(s)"
 }
 # the scheduler's schedule:run children go with it (killtree)
-stop_rt() { stop_pid "$PIDS/reverb.pid" "reverb:start"; stop_pid "$PIDS/queue.pid" "queue:work"; stop_pid "$PIDS/scheduler.pid" "schedule:"; local f; for f in "$PIDS"/queue-reports*.pid; do [ -f "$f" ] && stop_pid "$f" "reports-worker.php"; done; return 0; }
+stop_rt() { stop_pid "$PIDS/reverb.pid" "reverb:start"; stop_pid "$PIDS/queue.pid" "queue:work"; stop_pid "$PIDS/scheduler.pid" "schedule:"; local f; for f in "$PIDS"/queue-reports*.pid "$PIDS"/queue-sweep*.pid; do [ -f "$f" ] && stop_pid "$f" "reports-worker.php"; done; return 0; }
 
 case "$1" in
 start)

@@ -390,14 +390,14 @@ class CostSweeperTest extends TestCase
         $this->assertSame(['no_recipe', null, '0.00', null], $this->costOf($old));
     }
 
-    public function test_the_command_queues_one_job_per_store_with_recipes_on_the_reports_queue(): void
+    public function test_the_command_queues_one_job_per_store_with_recipes_on_the_sweep_queue(): void
     {
         Queue::fake();
         $without = $this->makeStore('No Recipes');
 
         $this->artisan('costing:sweep')->assertSuccessful();
 
-        Queue::assertPushedOn('reports', CostSoldLines::class);
+        Queue::assertPushedOn('sweep', CostSoldLines::class);
         Queue::assertPushed(CostSoldLines::class, 1);
         Queue::assertPushed(CostSoldLines::class, fn (CostSoldLines $job) => $job->storeId === $this->store->id && $job->from === null && $job->uniqueId() === (string) $this->store->id);
         Queue::assertNotPushed(CostSoldLines::class, fn (CostSoldLines $job) => $job->storeId === $without->id);

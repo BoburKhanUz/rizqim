@@ -116,6 +116,7 @@ Namuna: [.env.example](.env.example). "Standart" ustunida `.env.example` qiymati
 | `ORDERS_UNPAID_ONLINE_TTL_MINUTES` | `30` | to'lanmagan onlayn buyurtma shuncha daqiqadan keyin bekor qilinadi, `0` — o'chirilgan (scheduler kerak) |
 | `ORDERS_SETTLEMENT_RETRY_MAX_ATTEMPTS` | `12` | xato bergan settlement'ni `RetryFailedSettlementsJob` necha marta qayta urinadi; keyin `orders:retry-settlements` bilan qo'lda |
 | `ORDERS_REPORTS_QUEUE` | `reports` | hisobot eksporti navbati; shu navbatni tinglaydigan worker bo'lmasa eksportlar navbatda qoladi |
+| `SWEEP_QUEUE` | `sweep` | tannarx va ombor hisobi (`costing:sweep`, `CostSoldLines`) navbati; o'z ishchisi kerak (Docker'da `queue-sweep`). `reports` qilinsa hisobotlar ishchisi bajaradi |
 | `ORDERS_CASH_PICKUP_BAN_WINDOW_DAYS` | `30` | naqd + olib ketish taqiqi oynasi (kun), `0` — muddatsiz (`.env.example` da yo'q) |
 | `ORDERS_CASH_PICKUP_BAN_THRESHOLD` | `1` | taqiq uchun bekor qilingan buyurtmalar soni, `0` — taqiq o'chirilgan (`.env.example` da yo'q) |
 | `GEOCODING_PROVIDER` | `nominatim` | hozircha faqat `nominatim` |
@@ -137,6 +138,7 @@ Namuna: [.env.example](.env.example). "Standart" ustunida `.env.example` qiymati
 | `telegram:poll` | Lokal long polling: botning webhookini o'chiradi va yangilanishlarni `http://127.0.0.1:8000/api/v1/telegram/webhook` ga secret bilan yuboradi (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` kerak). Productionda ishlatmang |
 | `queue:work --queue=default,broadcasts --tries=3 --max-time=3600` | Asosiy navbat ishchisi (Docker'dagi `queue` xizmati shu flaglar bilan). `broadcasts`: Reverb eventlari (`app/Events/Broadcast`, bir urinish), `default` dan keyin olinadi |
 | `queue:work --queue=reports --memory=512 --timeout=150 --tries=1 --max-time=3600` | `reports` navbati ishchisi (Docker'da `queue-reports` xizmati; PHP `memory_limit=768M` bilan). `SendOrderReport` shu navbatga qo'yiladi |
+| `queue:work sweep --queue=sweep --memory=512 --timeout=250 --tries=1 --max-time=3600` | `sweep` navbati ishchisi (Docker'da `queue-sweep` xizmati; PHP `memory_limit=768M` bilan). Tannarx va ombor hisobi (`CostSoldLines`, `costing:sweep` har 5 daqiqada) shu navbatda |
 | `schedule:work` / `schedule:run` | Scheduler: lokal/Docker'da `schedule:work` |
 | `queue:restart`, `queue:failed`, `queue:retry all` | Deploydan keyin ishchilarni yangilash (ikkala ishchini ham); muvaffaqiyatsiz joblarni ko'rish va qayta urinish |
 | `migrate --force`, `storage:link`, `config:cache`, `route:cache`, `view:cache` | Deploy qadamlari (tartibi [../docs/DEPLOY.md](../docs/DEPLOY.md) da) |

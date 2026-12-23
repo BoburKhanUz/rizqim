@@ -151,15 +151,18 @@ class HealthReport
     {
         $default = $this->backlog('default');
         $reports = $this->backlog((string) config('orders.reports.queue', 'reports'));
+        // Wave S: the cost and stock sweep has its own queue (and worker)
+        $sweep = $this->backlog(\App\Jobs\CostSoldLines::queueName());
 
         $status = 'ok';
-        if ($default === null || $reports === null) {
+        if ($default === null || $reports === null || $sweep === null) {
             $status = 'unknown';
-        } elseif ($default > (int) config('health.queue_backlog_warn') || $reports > (int) config('health.reports_backlog_warn')) {
+        } elseif ($default > (int) config('health.queue_backlog_warn') || $reports > (int) config('health.reports_backlog_warn')
+            || $sweep > (int) config('health.sweep_backlog_warn', 2000)) {
             $status = 'backlog';
         }
 
-        return ['status' => $status, 'default_backlog' => $default, 'reports_backlog' => $reports];
+        return ['status' => $status, 'default_backlog' => $default, 'reports_backlog' => $reports, 'sweep_backlog' => $sweep];
     }
 
     /** Jobs waiting in a queue, null if the size could not be read (also P4-15: Monitoring → Holat). */

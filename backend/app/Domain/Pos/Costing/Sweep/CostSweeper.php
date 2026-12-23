@@ -128,6 +128,12 @@ final class CostSweeper
     /** @var array{movements: int, batch_postings: int, returns: int} what the last sweep() wrote to the stock ledger */
     private array $stock = ['movements' => 0, 'batch_postings' => 0, 'returns' => 0];
 
+    /** @var array<string, list<int>> the shift ids of this sweep() by "store:since": read once, used by the lines and the returns pass */
+    private array $shifts = [];
+
+    /** @var array<int, true> order item ids the last write() left alone: the ledger holds them as `waste` (store()) */
+    private array $wasted = [];
+
     public function __construct(
         private readonly CostBooks $books,
         private readonly StockLedger $ledger,
@@ -152,6 +158,7 @@ final class CostSweeper
     {
         $done = ['lines' => 0, 'costed' => 0, 'partial' => 0, 'no_recipe' => 0, 'batches' => 0, 'more' => false];
         $this->stock = ['movements' => 0, 'batch_postings' => 0, 'returns' => 0];
+        $this->shifts = [];
         // A store that never wrote a recipe has nothing to cost: its report shows 0 % coverage
         if (!$this->books->storeHasRecipes($storeId)) {
             return $done;
@@ -164,7 +171,8 @@ final class CostSweeper
         // A2: the qozons first (their ingredients left when they were filled), the voided lines last
         $this->stockPass('batches', $storeId, fn () => $this->stock['batch_postings'] = $this->stockSweep->batches($storeId, $paidSince));
         $done = $this->lines($storeId, $paidSince, $placedSince, $now, $maxBatches, $done);
-        $this->stockPass('returns', $storeId, fn () => $this->stock['returns'] = $this->stockSweep->returns($storeId, self::reading(fn () => $this->shiftIds($storeId, $paidSince))));
+        // The shifts the lines pass read (wave S: one read a sweep; a run that read none, maxBatches 0, reads them here)
+        $this->stockPass('returns', $storeId, fn () => $this->stock['returns'] = $this->stockSweep->returns($storeId, $this->shifts[self::shiftKey($storeId, $paidSince)] ?? self::reading(fn () => $this->shiftIds($storeId, $paidSince))));
         // A3: the lines that were cooked and voided unpaid leave the store room as waste (a run with a window: the repair)
         $this->stockPass('cooked voids', $storeId, fn () => $this->stockSweep->cookedVoids($storeId, $from !== null ? $paidSince : null));
 
@@ -189,8 +197,8 @@ final class CostSweeper
      */
     private function lines(int $storeId, CarbonImmutable $paidSince, CarbonImmutable $placedSince, CarbonImmutable $now, int $maxBatches, array $done): array
     {
-        $zone = StoreTimezone::orDefault(DB::table('stores')->where('id', $storeId)->value('timezone'));
-        $dayStarts = DB::table('branches')->where('store_id', $storeId)->pluck('business_day_starts_at', 'id')->all();
+        $zone = null;
+        $dayStarts = [];
 
         $previous = null;
         while ($done['batches'] < $maxBatches) {
@@ -200,6 +208,11 @@ final class CostSweeper
                 return $done;
             }
             $previous = $ids;
+            // Wave S: only a run that has lines to cost reads the store's zone and its branches' day starts
+            if ($zone === null) {
+                $zone = StoreTimezone::orDefault(DB::table('stores')->where('id', $storeId)->value('timezone'));
+                $dayStarts = DB::table('branches')->where('store_id', $storeId)->pluck('business_day_starts_at', 'id')->all();
+            }
 
             [$rows, $postings] = self::reading(fn () => $this->cost($storeId, $ids, $zone, $dayStarts, $now));
             $rows = $this->write($storeId, $rows, $postings);
@@ -263,7 +276,7 @@ final class CostSweeper
                 ->join('order_items as oi', 'oi.id', '=', 'bi.order_item_id')
                 ->where('b.store_id', $storeId)
                 ->whereIn('b.shift_id', $shiftIds)
-                ->where('b.status', BillStatus::PAID->value))
+                ->where('b.status', BillStatus::PAID->value), 'bi.order_item_id')
                 ->distinct()->limit(self::BATCH)->pluck('oi.id')->map(fn ($id) => (int) $id)->all();
         }
         if (count($ids) >= self::BATCH) {
@@ -287,36 +300,54 @@ final class CostSweeper
         return array_values(array_unique([...$ids, ...$online]));
     }
 
-    /** The live, money-carrying lines of $query (alias oi) that have no cost row. */
-    private function uncosted(Builder $query): Builder
+    /**
+     * The live, money-carrying lines of $query (alias oi) that have no cost row.
+     *
+     * $itemId (wave S): the column the cost row is looked up by, equal to oi.id in $query. The paid-bill read names
+     * the bill item's order_item_id: the planner may then take the anti-join on order_item_costs' primary key (an
+     * index-only probe) BEFORE it fetches the order_items row, so a run with nothing new never touches order_items.
+     * With `oi.id` it must fetch every line of the window first (an anti-join's condition is not carried over the
+     * equality). The same rows either way: bi.order_item_id = oi.id is the join.
+     */
+    private function uncosted(Builder $query, string $itemId = 'oi.id'): Builder
     {
         return $query
             ->whereNull('oi.deleted_at')
             ->whereNull('oi.voided_at')
             ->whereNull('oi.combo_parent_id')
-            ->whereNotExists(fn (Builder $cost) => $cost->selectRaw('1')->from('order_item_costs as c')->whereColumn('c.order_item_id', 'oi.id'));
+            ->whereNotExists(fn (Builder $cost) => $cost->selectRaw('1')->from('order_item_costs as c')->whereColumn('c.order_item_id', $itemId));
     }
 
     /**
      * The store's shifts a bill may have been paid in since $since: by business day (a day of slack for the time
-     * zone and the day's start), and every shift that is still open.
+     * zone and the day's start), and every shift that is still open. Read once a sweep() (wave S): a shift opened
+     * while the sweep runs is the next run's, five minutes later, as a bill paid while it runs is.
      *
      * @return list<int>
      */
     private function shiftIds(int $storeId, CarbonImmutable $since): array
     {
+        $key = self::shiftKey($storeId, $since);
+        if (isset($this->shifts[$key])) {
+            return $this->shifts[$key];
+        }
         $branchIds = DB::table('branches')->where('store_id', $storeId)->pluck('id')->all();
         if ($branchIds === []) {
-            return [];
+            return $this->shifts[$key] = [];
         }
 
-        return DB::table('pos_shifts')
+        return $this->shifts[$key] = DB::table('pos_shifts')
             ->where('store_id', $storeId)
             ->whereIn('branch_id', $branchIds)
             ->where(fn (Builder $recent) => $recent
                 ->where('business_date', '>=', $since->subDay()->toDateString())
                 ->orWhere('status', ShiftStatus::OPEN->value))
             ->pluck('id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    private static function shiftKey(int $storeId, CarbonImmutable $since): string
+    {
+        return $storeId . ':' . $since->getTimestamp();
     }
 
     /**
@@ -470,10 +501,11 @@ final class CostSweeper
         if ($rows === []) {
             return [];
         }
+        $this->wasted = [];
         try {
             $this->stock['movements'] += $this->ledger->locked($storeId, fn () => $this->store($storeId, $rows, $postings));
 
-            return $rows;
+            return $this->kept($rows);
         } catch (QueryException $e) {
             Log::warning('A batch of cost rows was refused: writing row by row', ['store_id' => $storeId, 'error' => mb_substr($e->getMessage(), 0, 300)]);
         }
@@ -511,7 +543,19 @@ final class CostSweeper
             }
         }
 
-        return $written;
+        return $this->kept($written);
+    }
+
+    /**
+     * The rows without the lines store() left alone because the ledger holds them as `waste`: nothing was written
+     * for those.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function kept(array $rows): array
+    {
+        return $this->wasted === [] ? $rows : array_values(array_filter($rows, fn (array $row) => !isset($this->wasted[(int) $row['order_item_id']])));
     }
 
     /**
@@ -531,7 +575,13 @@ final class CostSweeper
      * sweeper of the store waits for this lock, so what is read here cannot change before the commit:
      * - a line that has a cost row by now is left alone, row and movements (another worker was first);
      * - a line that has `sale` rows in the ledger but no cost row (the row was removed for a repair) gets its cost
-     *   row back and is not deducted again.
+     *   row back and is not deducted again;
+     * - a line that has `waste` rows (wave S) is left alone, row and movements. The candidates were read without the
+     *   lock: the line was paid and not voided then. Since then it was cancelled and a pass that does not wait for
+     *   the settle window (CookedVoids::unsettled, before a stock count is approved) posted the plate as waste. A
+     *   `sale` on top would take it from the store room twice. Only a voided line has such rows, and a voided line
+     *   is never costed (candidates()): no cost row either, as when the void had come before the read. The reverse
+     *   is CookedVoids::store(), which stands back from a line that has `sale` rows.
      * Returns the number of ledger rows written.
      *
      * @param  list<array<string, mixed>>  $rows
@@ -544,6 +594,18 @@ final class CostSweeper
         $fresh = array_values(array_filter($rows, fn (array $row) => !isset($costed[(int) $row['order_item_id']])));
         if ($fresh === []) {
             return 0;
+        }
+        // One read on the ledger's unique key (source_type, source_id, kind)
+        $wasted = array_flip($this->ledger->wastedIds($storeId, array_map(fn (array $row) => (int) $row['order_item_id'], $fresh)));
+        if ($wasted !== []) {
+            foreach (array_keys($wasted) as $id) {
+                $this->wasted[(int) $id] = true;
+            }
+            Log::info('Cost sweep: lines voided and written off as waste since they were read are neither costed nor deducted', ['store_id' => $storeId, 'order_item_ids' => array_keys($wasted)]);
+            $fresh = array_values(array_filter($fresh, fn (array $row) => !isset($wasted[(int) $row['order_item_id']])));
+            if ($fresh === []) {
+                return 0;
+            }
         }
         // A plain insert: a row that is there after all raises, and the cost rows and movements roll back together
         DB::table('order_item_costs')->insert($fresh);
@@ -667,6 +729,12 @@ final class CostSweeper
         }
 
         return DB::transaction(function () use ($read) {
+            // Wave S: a transaction of its own ends with the SET LOCAL: nothing to read first, nothing to put back
+            if (DB::transactionLevel() === 1) {
+                DB::statement('SET LOCAL statement_timeout = ' . self::STATEMENT_TIMEOUT_MS);
+
+                return $read();
+            }
             $previous = (string) DB::selectOne("SELECT current_setting('statement_timeout') AS v")->v;
             DB::statement('SET LOCAL statement_timeout = ' . self::STATEMENT_TIMEOUT_MS);
             $result = $read();

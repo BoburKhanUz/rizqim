@@ -79,6 +79,15 @@ final class ProfitReport
      */
     public const COST_BY_SOURCE = "coalesce(sum(case when c.status = 'costed' and c.cost_source = '%s' then c.cost_total * %s / nullif(c.quantity, 0) end), 0)";
 
+    /**
+     * SQL (alias l = the rows of sums(), one per dish and shift or day): the same figures added up over the dishes.
+     * Every figure is added as sums() left it (the cost rounded per dish and shift, as the rows by day always were),
+     * so the result is what adding the rows up one by one gives.
+     */
+    private const SUMMED = 'sum(l.quantity) as quantity, sum(l.revenue) as revenue, sum(l.costed_revenue) as costed_revenue, sum(l.cost) as cost, '
+        . 'sum(l.cost_ledger_average) as cost_ledger_average, sum(l.cost_mixed) as cost_mixed, sum(l.cost_recipe_price) as cost_recipe_price, '
+        . 'sum(l.discount) as discount, sum(l.costed_discount) as costed_discount, sum(l.no_recipe) as no_recipe, sum(l.price_missing) as price_missing, sum(l.pending) as pending';
+
     /** SQL (%s = the amount this row bills): the amount whose line has a recorded cost. */
     public const COSTED_AMOUNT = "coalesce(sum(case when c.status = 'costed' then %s end), 0)";
 
@@ -123,7 +132,10 @@ final class ProfitReport
         // Since when a line without a cost row is still "pending" (a run of the sweeper will take it); null: never
         $pendingSince = $hasRecipes ? CostSweeper::catchUpSince() : null;
 
-        $lines = [...$this->billed($store, $branches->all(), $from, $to, $byDay, $pendingSince), ...$this->online($store, $branches->all(), $from, $to, $branch === null, $zone, $byDay, $pendingSince)];
+        // By day with the recorded cost nothing needs the dishes: the database adds the lines up to one row per shift
+        // or day. The estimate at today's cost is computed per variant, so it keeps the dishes
+        $daySums = $byDay && $basis === ProfitBasis::RECORDED;
+        $lines = [...$this->billed($store, $branches->all(), $from, $to, $byDay, $pendingSince, $daySums), ...$this->online($store, $branches->all(), $from, $to, $branch === null, $zone, $byDay, $pendingSince, $daySums)];
         if ($basis === ProfitBasis::CURRENT) {
             $lines = $this->atCurrentCost((int) $store->id, $lines);
         }
@@ -274,7 +286,7 @@ final class ProfitReport
      * @param  list<Branch>  $branches
      * @return list<array<string, mixed>>
      */
-    private function billed(Store $store, array $branches, string $from, string $to, bool $byDay, ?CarbonImmutable $pendingSince): array
+    private function billed(Store $store, array $branches, string $from, string $to, bool $byDay, ?CarbonImmutable $pendingSince, bool $daySums = false): array
     {
         if ($branches === []) {
             return [];
@@ -299,7 +311,7 @@ final class ProfitReport
         // Integers of our own query, written into the statement (SELECT's bindings would have to be ordered by hand)
         $pending = $recent === [] ? 'false' : 'oi.deleted_at is null and b.shift_id in (' . implode(',', $recent) . ')';
 
-        $rows = DB::table('order_bill_items as bi')
+        $query = DB::table('order_bill_items as bi')
             ->join('order_bills as b', 'b.id', '=', 'bi.bill_id')
             ->join('order_items as oi', 'oi.id', '=', 'bi.order_item_id')
             // The store is named on the cost rows too (the tenant policy does the same for a tenant transaction)
@@ -311,12 +323,36 @@ final class ProfitReport
             ->whereNull('oi.combo_parent_id')
             // Voided after its bill was paid (a refunded order cancelled while cooking): not served, not a sale
             ->whereNull('oi.voided_at')
-            ->groupBy('oi.product_variant_id', 'oi.product_name', 'oi.variant_name', 'oi.unit')
-            ->groupByRaw('(oi.combo_parts is not null or oi.set_parts is not null)')
-            ->when($byDay, fn ($query) => $query->groupBy('b.shift_id')->addSelect('b.shift_id'))
-            ->selectRaw('oi.product_variant_id, oi.product_name, oi.variant_name, oi.unit, (oi.combo_parts is not null or oi.set_parts is not null) as composite, '
-                . self::sums('bi.quantity', 'bi.amount', 'coalesce(bi.discount_amount, 0)', $pending))
-            ->get();
+            ->when($byDay, fn ($query) => $query->groupBy('b.shift_id')->addSelect('b.shift_id'));
+
+        if (!$daySums) {
+            return $query
+                ->groupBy('oi.product_variant_id', 'oi.product_name', 'oi.variant_name', 'oi.unit')
+                ->groupByRaw('(oi.combo_parts is not null or oi.set_parts is not null)')
+                ->selectRaw('oi.product_variant_id, oi.product_name, oi.variant_name, oi.unit, (oi.combo_parts is not null or oi.set_parts is not null) as composite, '
+                    . self::sums('bi.quantity', 'bi.amount', 'coalesce(bi.discount_amount, 0)', $pending))
+                ->get()->map(fn (object $row) => self::lineOf($row, $byDay ? $shifts[(int) $row->shift_id] : null))->all();
+        }
+
+        // One row per shift, with the figures the rows per dish and shift add up to. The only figure that is rounded
+        // per dish and shift is the cost (COST_SHARE), and only a line billed in part has a share that is not whole
+        // tiyin (a line billed whole costs its cost_total): round(whole + parts) = whole + round(parts). So only the
+        // lines billed in part keep their dish in the grouping; a month is then a few hundred groups, not one per
+        // dish and shift (10 000). The equation needs shares that are not negative: `odd` reports a negative
+        // quantity (no code path bills one), and such a period is added up the long way
+        $part = "c.status = 'costed' and bi.quantity is distinct from c.quantity";
+        $dish = array_map(
+            fn (string $key) => "(case when {$part} then {$key} end)",
+            ['oi.product_variant_id', 'oi.product_name', 'oi.variant_name', 'oi.unit', '(oi.combo_parts is not null or oi.set_parts is not null)'],
+        );
+        $query->groupByRaw(implode(', ', $dish))->selectRaw(
+            self::sums('bi.quantity', 'bi.amount', 'coalesce(bi.discount_amount, 0)', $pending)
+            . ", coalesce(bool_or(c.status = 'costed' and (bi.quantity < 0 or c.quantity < 0)), false) as odd",
+        );
+        $rows = DB::query()->fromSub($query, 'l')->groupBy('l.shift_id')->selectRaw('l.shift_id, bool_or(l.odd) as odd, ' . self::SUMMED)->get();
+        if ($rows->contains(fn (object $row) => (bool) $row->odd)) {
+            return $this->billed($store, $branches, $from, $to, $byDay, $pendingSince);
+        }
 
         return $rows->map(fn (object $row) => self::lineOf($row, $byDay ? $shifts[(int) $row->shift_id] : null))->all();
     }
@@ -327,13 +363,22 @@ final class ProfitReport
      * @param  list<Branch>  $branches
      * @return list<array<string, mixed>>
      */
-    private function online(Store $store, array $branches, string $from, string $to, bool $wholeStore, string $zone, bool $byDay, ?CarbonImmutable $pendingSince): array
+    private function online(Store $store, array $branches, string $from, string $to, bool $wholeStore, string $zone, bool $byDay, ?CarbonImmutable $pendingSince, bool $daySums = false): array
     {
         // A moment of our own making (Y-m-d H:i:s), written into the statement
         $pending = $pendingSince === null ? 'false' : "orders.created_at >= '" . $pendingSince->format('Y-m-d H:i:s') . "'";
         // The order's discount by the line's share of the order's live lines
-        $discount = 'coalesce(orders.discount, 0) * oi.total_price / nullif((select sum(x.total_price) from order_items x'
-            . ' where x.order_id = orders.id and x.deleted_at is null and x.voided_at is null and x.combo_parent_id is null), 0)';
+        $discount = 'coalesce(orders.discount, 0) * oi.total_price / nullif(oi.order_lines, 0)';
+        // The live lines of ONE order, each with the sum of them all (what the discount is shared among). LATERAL: it
+        // is read per order, through the index on order_items (order_id). Written as a plain join PostgreSQL chose,
+        // for a month of one store's online orders, to read every line of every store instead
+        $live = DB::table('order_items as i')
+            ->whereColumn('i.order_id', 'orders.id')
+            ->whereNull('i.deleted_at')
+            ->whereNull('i.voided_at')
+            ->whereNull('i.combo_parent_id')
+            ->selectRaw('i.id, i.product_variant_id, i.product_name, i.variant_name, i.unit, (i.combo_parts is not null or i.set_parts is not null) as composite, '
+                . 'i.quantity, i.total_price, sum(i.total_price) over () as order_lines');
 
         $starts = [0 => PosSettings::timeOf(null)];
         foreach ($branches as $branch) {
@@ -343,14 +388,10 @@ final class ProfitReport
         $lines = [];
         foreach ($this->days->onlineScopes($store, $branches, $from, $to, $wholeStore) as $branchId => $scope) {
             $query = $scope(DB::table('orders'))
-                ->join('order_items as oi', 'oi.order_id', '=', 'orders.id')
+                ->joinLateral($live, 'oi')
                 ->leftJoin('order_item_costs as c', fn ($join) => $join->on('c.order_item_id', '=', 'oi.id')->where('c.store_id', '=', $store->id))
-                ->whereNull('oi.deleted_at')
-                ->whereNull('oi.voided_at')
-                ->whereNull('oi.combo_parent_id')
-                ->groupBy('oi.product_variant_id', 'oi.product_name', 'oi.variant_name', 'oi.unit')
-                ->groupByRaw('(oi.combo_parts is not null or oi.set_parts is not null)')
-                ->selectRaw('oi.product_variant_id, oi.product_name, oi.variant_name, oi.unit, (oi.combo_parts is not null or oi.set_parts is not null) as composite, '
+                ->groupBy('oi.product_variant_id', 'oi.product_name', 'oi.variant_name', 'oi.unit', 'oi.composite')
+                ->selectRaw('oi.product_variant_id, oi.product_name, oi.variant_name, oi.unit, oi.composite, '
                     . self::sums('oi.quantity', 'oi.total_price', $discount, $pending));
             if ($byDay) {
                 // The business day an order was placed on: its local moment minus the branch's day start. The zone
@@ -359,7 +400,10 @@ final class ProfitReport
                 $day = sprintf("((((orders.created_at at time zone 'UTC') at time zone '%s') - interval '%s:00')::date)::text", str_replace("'", "''", $zone), preg_replace('/[^0-9:]/', '', $starts[$branchId]));
                 $query->selectRaw("{$day} as day")->groupByRaw($day);
             }
-            foreach ($query->get() as $row) {
+            $rows = $daySums
+                ? DB::query()->fromSub($query, 'l')->groupBy('l.day')->selectRaw('l.day, ' . self::SUMMED)->get()
+                : $query->get();
+            foreach ($rows as $row) {
                 $lines[] = self::lineOf($row, $byDay ? (string) $row->day : null);
             }
         }
@@ -394,11 +438,12 @@ final class ProfitReport
     {
         return [
             'day' => $day,
-            'product_variant_id' => $row->product_variant_id !== null ? (int) $row->product_variant_id : null,
-            'product_name' => (string) $row->product_name,
+            // A row summed by day (SUMMED) names no dish
+            'product_variant_id' => ($row->product_variant_id ?? null) !== null ? (int) $row->product_variant_id : null,
+            'product_name' => (string) ($row->product_name ?? ''),
             'variant_name' => (string) ($row->variant_name ?? ''),
             'unit' => (string) ($row->unit ?? ''),
-            'composite' => (bool) $row->composite,
+            'composite' => (bool) ($row->composite ?? false),
             'quantity' => BigDecimal::of((string) $row->quantity),
             'revenue' => Money::of($row->revenue),
             'costed_revenue' => Money::of($row->costed_revenue),

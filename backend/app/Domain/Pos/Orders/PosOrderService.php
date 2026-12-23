@@ -346,7 +346,9 @@ class PosOrderService implements PosOrderOpener
     /**
      * Voids a line ("O'CHIRILDI", docs/POS_SPEC.md §2.10). Before it reached the kitchen: orders.manage, the stock and
      * kazan portion go back. Once sent (or after the bill was printed): orders.void_item or a manager's approval token,
-     * a reason is required, and the portion goes back only when $restock says so (it was not cooked yet).
+     * a reason is required, and the portion goes back only when $restock says so (it was not cooked yet). A line the
+     * kitchen already made (`ready` or `served`) never goes back: a $restock asked for it is ignored, the void is taken.
+     * A combo counts as made as soon as one of its parts is.
      *
      * A counter order whose number is already `ready` but that is not paid (not closed) takes a void by the same
      * rules: it is neither closed nor cancelled, and a wrong line must not force the whole order to be cancelled.
@@ -376,8 +378,22 @@ class PosOrderService implements PosOrderOpener
             $approvedBy = $this->waiters->guard($order, $actor, $approvedBy === null ? $approvalToken : null, $approvedBy) ?? $approvedBy;
 
             $was = $item->kitchen_status;
+            // Wave S: a line the kitchen already bumped (ready) or handed over (served) was cooked. "Not cooked: give
+            // it back" cannot be true for it, so a restock asked for is ignored (never refused: the void goes through)
+            // and the line is written off as a cooked void (docs/STOCK.md 11)
+            $cooked = $sent && in_array($was, [KitchenItemStatus::READY, KitchenItemStatus::SERVED], true);
+            // A combo line is `ready` only when every part is (ComboKitchen::rollUp), so with one part made and one
+            // still cooking it reads `sent`. One cooked part is enough: the combo is voided whole (its parts take
+            // its void_restock, ComboKitchen::cascade), so the whole combo is not returned and the stock sweep writes
+            // off every part that was sent, the ones still cooking too (docs/STOCK.md 11)
+            if ($sent && !$cooked && $item->isComboLine()) {
+                $cooked = $item->comboChildren()->get()->contains(
+                    fn (OrderItem $part) => in_array($part->kitchen_status, [KitchenItemStatus::READY, KitchenItemStatus::SERVED], true),
+                );
+            }
+            $restockIgnored = $cooked && $restock === true;
             // Whether the stock and the portion go back; kept on the line (void_restock) as the audit row says it
-            $returned = $restock ?? !$sent;
+            $returned = $cooked ? false : ($restock ?? !$sent);
             $item->forceFill([
                 'kitchen_status' => KitchenItemStatus::VOID->value,
                 'voided_at' => now(),
@@ -402,6 +418,7 @@ class PosOrderService implements PosOrderOpener
                 'reason' => $reason,
                 'approved_by' => $approvedBy,
                 'restocked' => $returned,
+                'restock_ignored' => $restockIgnored ? true : null,
             ], fn ($value) => $value !== null), ['actor' => $actor]);
 
             if ($sent) {
@@ -1227,7 +1244,7 @@ class PosOrderService implements PosOrderOpener
      * change, then the version bump and the order.items_changed announcement. The closure returns [change, item ids]
      * and, optionally, further changes announced after it at the same version ([[change, item ids], ...]: a round sent
      * at once is `round_added`, then `sent`). $whenReady: the change is also taken by a counter order that is `ready`
-     * and not closed yet (a line void); every other change of such an order stays refused.
+     * and not closed yet (a line void, isReadyUnpaidCounterOrder); every other change of such an order stays refused.
      *
      * @param  Closure(Order): array{0: string, 1: list<int>, 2?: list<array{0: string, 1: list<int>}>}  $change
      */
@@ -1235,7 +1252,7 @@ class PosOrderService implements PosOrderOpener
     {
         return DB::transaction(function () use ($order, $version, $actor, $change, $approvalToken, $guardWaiter, $whenReady) {
             $locked = Order::whereKey($order->getKey())->lockForUpdate()->firstOrFail();
-            if (!$whenReady || !$locked->channel->isPos() || $locked->status !== OrderStatus::READY || $locked->getAttribute('closed_at') !== null) {
+            if (!$whenReady || !$this->isReadyUnpaidCounterOrder($locked)) {
                 $this->assertMutable($locked);
             }
             if ((int) $locked->version !== $version) {
@@ -1263,6 +1280,22 @@ class PosOrderService implements PosOrderOpener
 
             return $locked;
         });
+    }
+
+    /**
+     * The case mutate()'s $whenReady opens: a POS counter order whose number is `ready` and that is not paid yet. Only
+     * an order that is not dine-in (a takeaway) is made `ready` by the kitchen or the pickup queue; a hall order keeps
+     * its open status until it is paid. The one dine-in order that is `ready` and not closed is a banquet event's,
+     * opened again by BanquetSettlementService::reopenForSettlement for the settlement's bill: it is not this case
+     * (its lines are on bills already paid; before wave S it was let in here and only refused later, by
+     * assertPaidBillsFit), so it stays closed to line changes: 422 `order_closed`.
+     */
+    protected function isReadyUnpaidCounterOrder(Order $order): bool
+    {
+        return $order->channel->isPos()
+            && $order->order_type !== OrderType::DINE_IN
+            && $order->status === OrderStatus::READY
+            && $order->getAttribute('closed_at') === null;
     }
 
     /**

@@ -1,0 +1,1296 @@
+{
+    "&group_by=dish&basis=recorded": {
+        "totals": {
+            "revenue": "1025000.00",
+            "costed_revenue": "800000.00",
+            "uncosted_revenue": "225000.00",
+            "cost": "272000.80",
+            "profit": "527999.20",
+            "food_cost_percent": "34.0",
+            "margin_percent": "66.0",
+            "coverage_percent": "78.0",
+            "uncosted": {
+                "no_recipe": "35000.00",
+                "price_missing": "90000.00",
+                "pending": "100000.00"
+            },
+            "cost_sources": {
+                "ledger_average": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "mixed": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "recipe_price": {
+                    "cost": "272000.80",
+                    "share": "100.0"
+                }
+            },
+            "discount": "28346.22",
+            "costed_discount": "23288.61",
+            "profit_after_discount": "504710.59"
+        },
+        "rows": [
+            {
+                "key": "v:#|Cheeseburger||piece",
+                "date": null,
+                "product_variant_id": "#",
+                "name": "Cheeseburger",
+                "variant_name": null,
+                "category_id": "#",
+                "category_name": "Burgers",
+                "unit": "piece",
+                "quantity": "18",
+                "revenue": "900000.00",
+                "costed_revenue": "800000.00",
+                "uncosted_revenue": "100000.00",
+                "cost": "272000.80",
+                "profit": "527999.20",
+                "food_cost_percent": "34.0",
+                "margin_percent": "66.0",
+                "coverage_percent": "88.9"
+            },
+            {
+                "key": "v:#|Mastava|Katta|piece",
+                "date": null,
+                "product_variant_id": "#",
+                "name": "Mastava",
+                "variant_name": "Katta",
+                "category_id": "#",
+                "category_name": "Burgers",
+                "unit": "piece",
+                "quantity": "3",
+                "revenue": "90000.00",
+                "costed_revenue": "0.00",
+                "uncosted_revenue": "90000.00",
+                "cost": "0.00",
+                "profit": "0.00",
+                "food_cost_percent": null,
+                "margin_percent": null,
+                "coverage_percent": "0.0"
+            },
+            {
+                "key": "v:0|Choy||piece",
+                "date": null,
+                "product_variant_id": null,
+                "name": "Choy",
+                "variant_name": null,
+                "category_id": null,
+                "category_name": null,
+                "unit": "piece",
+                "quantity": "4",
+                "revenue": "35000.00",
+                "costed_revenue": "0.00",
+                "uncosted_revenue": "35000.00",
+                "cost": "0.00",
+                "profit": "0.00",
+                "food_cost_percent": null,
+                "margin_percent": null,
+                "coverage_percent": "0.0"
+            }
+        ]
+    },
+    "&group_by=dish&basis=current": {
+        "totals": {
+            "revenue": "1025000.00",
+            "costed_revenue": "900000.00",
+            "uncosted_revenue": "125000.00",
+            "cost": "306000.90",
+            "profit": "593999.10",
+            "food_cost_percent": "34.0",
+            "margin_percent": "66.0",
+            "coverage_percent": "87.8",
+            "uncosted": {
+                "no_recipe": "35000.00",
+                "price_missing": "90000.00",
+                "pending": "0.00"
+            },
+            "cost_sources": {
+                "ledger_average": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "mixed": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "recipe_price": {
+                    "cost": "306000.90",
+                    "share": "100.0"
+                }
+            },
+            "discount": "28346.22",
+            "costed_discount": "23288.61",
+            "profit_after_discount": "570710.49"
+        },
+        "rows": [
+            {
+                "key": "v:#|Cheeseburger||piece",
+                "date": null,
+                "product_variant_id": "#",
+                "name": "Cheeseburger",
+                "variant_name": null,
+                "category_id": "#",
+                "category_name": "Burgers",
+                "unit": "piece",
+                "quantity": "18",
+                "revenue": "900000.00",
+                "costed_revenue": "900000.00",
+                "uncosted_revenue": "0.00",
+                "cost": "306000.90",
+                "profit": "593999.10",
+                "food_cost_percent": "34.0",
+                "margin_percent": "66.0",
+                "coverage_percent": "100.0"
+            },
+            {
+                "key": "v:#|Mastava|Katta|piece",
+                "date": null,
+                "product_variant_id": "#",
+                "name": "Mastava",
+                "variant_name": "Katta",
+                "category_id": "#",
+                "category_name": "Burgers",
+                "unit": "piece",
+                "quantity": "3",
+                "revenue": "90000.00",
+                "costed_revenue": "0.00",
+                "uncosted_revenue": "90000.00",
+                "cost": "0.00",
+                "profit": "0.00",
+                "food_cost_percent": null,
+                "margin_percent": null,
+                "coverage_percent": "0.0"
+            },
+            {
+                "key": "v:0|Choy||piece",
+                "date": null,
+                "product_variant_id": null,
+                "name": "Choy",
+                "variant_name": null,
+                "category_id": null,
+                "category_name": null,
+                "unit": "piece",
+                "quantity": "4",
+                "revenue": "35000.00",
+                "costed_revenue": "0.00",
+                "uncosted_revenue": "35000.00",
+                "cost": "0.00",
+                "profit": "0.00",
+                "food_cost_percent": null,
+                "margin_percent": null,
+                "coverage_percent": "0.0"
+            }
+        ]
+    },
+    "&group_by=day&basis=recorded": {
+        "totals": {
+            "revenue": "1025000.00",
+            "costed_revenue": "800000.00",
+            "uncosted_revenue": "225000.00",
+            "cost": "272000.81",
+            "profit": "527999.19",
+            "food_cost_percent": "34.0",
+            "margin_percent": "66.0",
+            "coverage_percent": "78.0",
+            "uncosted": {
+                "no_recipe": "35000.00",
+                "price_missing": "90000.00",
+                "pending": "100000.00"
+            },
+            "cost_sources": {
+                "ledger_average": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "mixed": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "recipe_price": {
+                    "cost": "272000.81",
+                    "share": "100.0"
+                }
+            },
+            "discount": "28346.22",
+            "costed_discount": "23288.61",
+            "profit_after_discount": "504710.58"
+        },
+        "rows": [
+            {
+                "key": "2026-12-14",
+                "date": "2026-12-14",
+                "product_variant_id": null,
+                "name": "2026-12-14",
+                "variant_name": null,
+                "category_id": null,
+                "category_name": null,
+                "unit": null,
+                "quantity": null,
+                "revenue": "598333.34",
+                "costed_revenue": "583333.34",
+                "uncosted_revenue": "15000.00",
+                "cost": "198322.59",
+                "profit": "385010.75",
+                "food_cost_percent": "34.0",
+                "margin_percent": "66.0",
+                "coverage_percent": "97.5"
+            },
+            {
+                "key": "2026-12-15",
+                "date": "2026-12-15",
+                "product_variant_id": null,
+                "name": "2026-12-15",
+                "variant_name": null,
+                "category_id": null,
+                "category_name": null,
+                "unit": null,
+                "quantity": null,
+                "revenue": "426666.66",
+                "costed_revenue": "216666.66",
+                "uncosted_revenue": "210000.00",
+                "cost": "73678.22",
+                "profit": "142988.44",
+                "food_cost_percent": "34.0",
+                "margin_percent": "66.0",
+                "coverage_percent": "50.8"
+            }
+        ]
+    },
+    "&group_by=day&basis=current": {
+        "totals": {
+            "revenue": "1025000.00",
+            "costed_revenue": "900000.00",
+            "uncosted_revenue": "125000.00",
+            "cost": "306000.91",
+            "profit": "593999.09",
+            "food_cost_percent": "34.0",
+            "margin_percent": "66.0",
+            "coverage_percent": "87.8",
+            "uncosted": {
+                "no_recipe": "35000.00",
+                "price_missing": "90000.00",
+                "pending": "0.00"
+            },
+            "cost_sources": {
+                "ledger_average": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "mixed": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "recipe_price": {
+                    "cost": "306000.91",
+                    "share": "100.0"
+                }
+            },
+            "discount": "28346.22",
+            "costed_discount": "23288.61",
+            "profit_after_discount": "570710.48"
+        },
+        "rows": [
+            {
+                "key": "2026-12-14",
+                "date": "2026-12-14",
+                "product_variant_id": null,
+                "name": "2026-12-14",
+                "variant_name": null,
+                "category_id": null,
+                "category_name": null,
+                "unit": null,
+                "quantity": null,
+                "revenue": "598333.34",
+                "costed_revenue": "583333.34",
+                "uncosted_revenue": "15000.00",
+                "cost": "198322.59",
+                "profit": "385010.75",
+                "food_cost_percent": "34.0",
+                "margin_percent": "66.0",
+                "coverage_percent": "97.5"
+            },
+            {
+                "key": "2026-12-15",
+                "date": "2026-12-15",
+                "product_variant_id": null,
+                "name": "2026-12-15",
+                "variant_name": null,
+                "category_id": null,
+                "category_name": null,
+                "unit": null,
+                "quantity": null,
+                "revenue": "426666.66",
+                "costed_revenue": "316666.66",
+                "uncosted_revenue": "110000.00",
+                "cost": "107678.32",
+                "profit": "208988.34",
+                "food_cost_percent": "34.0",
+                "margin_percent": "66.0",
+                "coverage_percent": "74.2"
+            }
+        ]
+    },
+    "&group_by=category&basis=recorded": {
+        "totals": {
+            "revenue": "1025000.00",
+            "costed_revenue": "800000.00",
+            "uncosted_revenue": "225000.00",
+            "cost": "272000.80",
+            "profit": "527999.20",
+            "food_cost_percent": "34.0",
+            "margin_percent": "66.0",
+            "coverage_percent": "78.0",
+            "uncosted": {
+                "no_recipe": "35000.00",
+                "price_missing": "90000.00",
+                "pending": "100000.00"
+            },
+            "cost_sources": {
+                "ledger_average": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "mixed": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "recipe_price": {
+                    "cost": "272000.80",
+                    "share": "100.0"
+                }
+            },
+            "discount": "28346.22",
+            "costed_discount": "23288.61",
+            "profit_after_discount": "504710.59"
+        },
+        "rows": [
+            {
+                "key": "c:#",
+                "date": null,
+                "product_variant_id": null,
+                "name": "Burgers",
+                "variant_name": null,
+                "category_id": "#",
+                "category_name": "Burgers",
+                "unit": null,
+                "quantity": null,
+                "revenue": "990000.00",
+                "costed_revenue": "800000.00",
+                "uncosted_revenue": "190000.00",
+                "cost": "272000.80",
+                "profit": "527999.20",
+                "food_cost_percent": "34.0",
+                "margin_percent": "66.0",
+                "coverage_percent": "80.8"
+            },
+            {
+                "key": "c:0",
+                "date": null,
+                "product_variant_id": null,
+                "name": "Boshqa",
+                "variant_name": null,
+                "category_id": null,
+                "category_name": null,
+                "unit": null,
+                "quantity": null,
+                "revenue": "35000.00",
+                "costed_revenue": "0.00",
+                "uncosted_revenue": "35000.00",
+                "cost": "0.00",
+                "profit": "0.00",
+                "food_cost_percent": null,
+                "margin_percent": null,
+                "coverage_percent": "0.0"
+            }
+        ]
+    },
+    "&group_by=category&basis=current": {
+        "totals": {
+            "revenue": "1025000.00",
+            "costed_revenue": "900000.00",
+            "uncosted_revenue": "125000.00",
+            "cost": "306000.90",
+            "profit": "593999.10",
+            "food_cost_percent": "34.0",
+            "margin_percent": "66.0",
+            "coverage_percent": "87.8",
+            "uncosted": {
+                "no_recipe": "35000.00",
+                "price_missing": "90000.00",
+                "pending": "0.00"
+            },
+            "cost_sources": {
+                "ledger_average": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "mixed": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "recipe_price": {
+                    "cost": "306000.90",
+                    "share": "100.0"
+                }
+            },
+            "discount": "28346.22",
+            "costed_discount": "23288.61",
+            "profit_after_discount": "570710.49"
+        },
+        "rows": [
+            {
+                "key": "c:#",
+                "date": null,
+                "product_variant_id": null,
+                "name": "Burgers",
+                "variant_name": null,
+                "category_id": "#",
+                "category_name": "Burgers",
+                "unit": null,
+                "quantity": null,
+                "revenue": "990000.00",
+                "costed_revenue": "900000.00",
+                "uncosted_revenue": "90000.00",
+                "cost": "306000.90",
+                "profit": "593999.10",
+                "food_cost_percent": "34.0",
+                "margin_percent": "66.0",
+                "coverage_percent": "90.9"
+            },
+            {
+                "key": "c:0",
+                "date": null,
+                "product_variant_id": null,
+                "name": "Boshqa",
+                "variant_name": null,
+                "category_id": null,
+                "category_name": null,
+                "unit": null,
+                "quantity": null,
+                "revenue": "35000.00",
+                "costed_revenue": "0.00",
+                "uncosted_revenue": "35000.00",
+                "cost": "0.00",
+                "profit": "0.00",
+                "food_cost_percent": null,
+                "margin_percent": null,
+                "coverage_percent": "0.0"
+            }
+        ]
+    },
+    "&group_by=dish&basis=recorded&branch_id=MAIN": {
+        "totals": {
+            "revenue": "825000.00",
+            "costed_revenue": "600000.00",
+            "uncosted_revenue": "225000.00",
+            "cost": "204000.60",
+            "profit": "395999.40",
+            "food_cost_percent": "34.0",
+            "margin_percent": "66.0",
+            "coverage_percent": "72.7",
+            "uncosted": {
+                "no_recipe": "35000.00",
+                "price_missing": "90000.00",
+                "pending": "100000.00"
+            },
+            "cost_sources": {
+                "ledger_average": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "mixed": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "recipe_price": {
+                    "cost": "204000.60",
+                    "share": "100.0"
+                }
+            },
+            "discount": "27345.67",
+            "costed_discount": "22288.06",
+            "profit_after_discount": "373711.34"
+        },
+        "rows": [
+            {
+                "key": "v:#|Cheeseburger||piece",
+                "date": null,
+                "product_variant_id": "#",
+                "name": "Cheeseburger",
+                "variant_name": null,
+                "category_id": "#",
+                "category_name": "Burgers",
+                "unit": "piece",
+                "quantity": "14",
+                "revenue": "700000.00",
+                "costed_revenue": "600000.00",
+                "uncosted_revenue": "100000.00",
+                "cost": "204000.60",
+                "profit": "395999.40",
+                "food_cost_percent": "34.0",
+                "margin_percent": "66.0",
+                "coverage_percent": "85.7"
+            },
+            {
+                "key": "v:#|Mastava|Katta|piece",
+                "date": null,
+                "product_variant_id": "#",
+                "name": "Mastava",
+                "variant_name": "Katta",
+                "category_id": "#",
+                "category_name": "Burgers",
+                "unit": "piece",
+                "quantity": "3",
+                "revenue": "90000.00",
+                "costed_revenue": "0.00",
+                "uncosted_revenue": "90000.00",
+                "cost": "0.00",
+                "profit": "0.00",
+                "food_cost_percent": null,
+                "margin_percent": null,
+                "coverage_percent": "0.0"
+            },
+            {
+                "key": "v:0|Choy||piece",
+                "date": null,
+                "product_variant_id": null,
+                "name": "Choy",
+                "variant_name": null,
+                "category_id": null,
+                "category_name": null,
+                "unit": "piece",
+                "quantity": "4",
+                "revenue": "35000.00",
+                "costed_revenue": "0.00",
+                "uncosted_revenue": "35000.00",
+                "cost": "0.00",
+                "profit": "0.00",
+                "food_cost_percent": null,
+                "margin_percent": null,
+                "coverage_percent": "0.0"
+            }
+        ]
+    },
+    "&group_by=dish&basis=current&branch_id=MAIN": {
+        "totals": {
+            "revenue": "825000.00",
+            "costed_revenue": "700000.00",
+            "uncosted_revenue": "125000.00",
+            "cost": "238000.70",
+            "profit": "461999.30",
+            "food_cost_percent": "34.0",
+            "margin_percent": "66.0",
+            "coverage_percent": "84.8",
+            "uncosted": {
+                "no_recipe": "35000.00",
+                "price_missing": "90000.00",
+                "pending": "0.00"
+            },
+            "cost_sources": {
+                "ledger_average": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "mixed": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "recipe_price": {
+                    "cost": "238000.70",
+                    "share": "100.0"
+                }
+            },
+            "discount": "27345.67",
+            "costed_discount": "22288.06",
+            "profit_after_discount": "439711.24"
+        },
+        "rows": [
+            {
+                "key": "v:#|Cheeseburger||piece",
+                "date": null,
+                "product_variant_id": "#",
+                "name": "Cheeseburger",
+                "variant_name": null,
+                "category_id": "#",
+                "category_name": "Burgers",
+                "unit": "piece",
+                "quantity": "14",
+                "revenue": "700000.00",
+                "costed_revenue": "700000.00",
+                "uncosted_revenue": "0.00",
+                "cost": "238000.70",
+                "profit": "461999.30",
+                "food_cost_percent": "34.0",
+                "margin_percent": "66.0",
+                "coverage_percent": "100.0"
+            },
+            {
+                "key": "v:#|Mastava|Katta|piece",
+                "date": null,
+                "product_variant_id": "#",
+                "name": "Mastava",
+                "variant_name": "Katta",
+                "category_id": "#",
+                "category_name": "Burgers",
+                "unit": "piece",
+                "quantity": "3",
+                "revenue": "90000.00",
+                "costed_revenue": "0.00",
+                "uncosted_revenue": "90000.00",
+                "cost": "0.00",
+                "profit": "0.00",
+                "food_cost_percent": null,
+                "margin_percent": null,
+                "coverage_percent": "0.0"
+            },
+            {
+                "key": "v:0|Choy||piece",
+                "date": null,
+                "product_variant_id": null,
+                "name": "Choy",
+                "variant_name": null,
+                "category_id": null,
+                "category_name": null,
+                "unit": "piece",
+                "quantity": "4",
+                "revenue": "35000.00",
+                "costed_revenue": "0.00",
+                "uncosted_revenue": "35000.00",
+                "cost": "0.00",
+                "profit": "0.00",
+                "food_cost_percent": null,
+                "margin_percent": null,
+                "coverage_percent": "0.0"
+            }
+        ]
+    },
+    "&group_by=day&basis=recorded&branch_id=MAIN": {
+        "totals": {
+            "revenue": "825000.00",
+            "costed_revenue": "600000.00",
+            "uncosted_revenue": "225000.00",
+            "cost": "204000.61",
+            "profit": "395999.39",
+            "food_cost_percent": "34.0",
+            "margin_percent": "66.0",
+            "coverage_percent": "72.7",
+            "uncosted": {
+                "no_recipe": "35000.00",
+                "price_missing": "90000.00",
+                "pending": "100000.00"
+            },
+            "cost_sources": {
+                "ledger_average": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "mixed": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "recipe_price": {
+                    "cost": "204000.61",
+                    "share": "100.0"
+                }
+            },
+            "discount": "27345.67",
+            "costed_discount": "22288.06",
+            "profit_after_discount": "373711.33"
+        },
+        "rows": [
+            {
+                "key": "2026-12-14",
+                "date": "2026-12-14",
+                "product_variant_id": null,
+                "name": "2026-12-14",
+                "variant_name": null,
+                "category_id": null,
+                "category_name": null,
+                "unit": null,
+                "quantity": null,
+                "revenue": "448333.34",
+                "costed_revenue": "433333.34",
+                "uncosted_revenue": "15000.00",
+                "cost": "147322.44",
+                "profit": "286010.90",
+                "food_cost_percent": "34.0",
+                "margin_percent": "66.0",
+                "coverage_percent": "96.7"
+            },
+            {
+                "key": "2026-12-15",
+                "date": "2026-12-15",
+                "product_variant_id": null,
+                "name": "2026-12-15",
+                "variant_name": null,
+                "category_id": null,
+                "category_name": null,
+                "unit": null,
+                "quantity": null,
+                "revenue": "376666.66",
+                "costed_revenue": "166666.66",
+                "uncosted_revenue": "210000.00",
+                "cost": "56678.17",
+                "profit": "109988.49",
+                "food_cost_percent": "34.0",
+                "margin_percent": "66.0",
+                "coverage_percent": "44.2"
+            }
+        ]
+    },
+    "&group_by=day&basis=current&branch_id=MAIN": {
+        "totals": {
+            "revenue": "825000.00",
+            "costed_revenue": "700000.00",
+            "uncosted_revenue": "125000.00",
+            "cost": "238000.71",
+            "profit": "461999.29",
+            "food_cost_percent": "34.0",
+            "margin_percent": "66.0",
+            "coverage_percent": "84.8",
+            "uncosted": {
+                "no_recipe": "35000.00",
+                "price_missing": "90000.00",
+                "pending": "0.00"
+            },
+            "cost_sources": {
+                "ledger_average": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "mixed": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "recipe_price": {
+                    "cost": "238000.71",
+                    "share": "100.0"
+                }
+            },
+            "discount": "27345.67",
+            "costed_discount": "22288.06",
+            "profit_after_discount": "439711.23"
+        },
+        "rows": [
+            {
+                "key": "2026-12-14",
+                "date": "2026-12-14",
+                "product_variant_id": null,
+                "name": "2026-12-14",
+                "variant_name": null,
+                "category_id": null,
+                "category_name": null,
+                "unit": null,
+                "quantity": null,
+                "revenue": "448333.34",
+                "costed_revenue": "433333.34",
+                "uncosted_revenue": "15000.00",
+                "cost": "147322.44",
+                "profit": "286010.90",
+                "food_cost_percent": "34.0",
+                "margin_percent": "66.0",
+                "coverage_percent": "96.7"
+            },
+            {
+                "key": "2026-12-15",
+                "date": "2026-12-15",
+                "product_variant_id": null,
+                "name": "2026-12-15",
+                "variant_name": null,
+                "category_id": null,
+                "category_name": null,
+                "unit": null,
+                "quantity": null,
+                "revenue": "376666.66",
+                "costed_revenue": "266666.66",
+                "uncosted_revenue": "110000.00",
+                "cost": "90678.27",
+                "profit": "175988.39",
+                "food_cost_percent": "34.0",
+                "margin_percent": "66.0",
+                "coverage_percent": "70.8"
+            }
+        ]
+    },
+    "&group_by=category&basis=recorded&branch_id=MAIN": {
+        "totals": {
+            "revenue": "825000.00",
+            "costed_revenue": "600000.00",
+            "uncosted_revenue": "225000.00",
+            "cost": "204000.60",
+            "profit": "395999.40",
+            "food_cost_percent": "34.0",
+            "margin_percent": "66.0",
+            "coverage_percent": "72.7",
+            "uncosted": {
+                "no_recipe": "35000.00",
+                "price_missing": "90000.00",
+                "pending": "100000.00"
+            },
+            "cost_sources": {
+                "ledger_average": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "mixed": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "recipe_price": {
+                    "cost": "204000.60",
+                    "share": "100.0"
+                }
+            },
+            "discount": "27345.67",
+            "costed_discount": "22288.06",
+            "profit_after_discount": "373711.34"
+        },
+        "rows": [
+            {
+                "key": "c:#",
+                "date": null,
+                "product_variant_id": null,
+                "name": "Burgers",
+                "variant_name": null,
+                "category_id": "#",
+                "category_name": "Burgers",
+                "unit": null,
+                "quantity": null,
+                "revenue": "790000.00",
+                "costed_revenue": "600000.00",
+                "uncosted_revenue": "190000.00",
+                "cost": "204000.60",
+                "profit": "395999.40",
+                "food_cost_percent": "34.0",
+                "margin_percent": "66.0",
+                "coverage_percent": "75.9"
+            },
+            {
+                "key": "c:0",
+                "date": null,
+                "product_variant_id": null,
+                "name": "Boshqa",
+                "variant_name": null,
+                "category_id": null,
+                "category_name": null,
+                "unit": null,
+                "quantity": null,
+                "revenue": "35000.00",
+                "costed_revenue": "0.00",
+                "uncosted_revenue": "35000.00",
+                "cost": "0.00",
+                "profit": "0.00",
+                "food_cost_percent": null,
+                "margin_percent": null,
+                "coverage_percent": "0.0"
+            }
+        ]
+    },
+    "&group_by=category&basis=current&branch_id=MAIN": {
+        "totals": {
+            "revenue": "825000.00",
+            "costed_revenue": "700000.00",
+            "uncosted_revenue": "125000.00",
+            "cost": "238000.70",
+            "profit": "461999.30",
+            "food_cost_percent": "34.0",
+            "margin_percent": "66.0",
+            "coverage_percent": "84.8",
+            "uncosted": {
+                "no_recipe": "35000.00",
+                "price_missing": "90000.00",
+                "pending": "0.00"
+            },
+            "cost_sources": {
+                "ledger_average": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "mixed": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "recipe_price": {
+                    "cost": "238000.70",
+                    "share": "100.0"
+                }
+            },
+            "discount": "27345.67",
+            "costed_discount": "22288.06",
+            "profit_after_discount": "439711.24"
+        },
+        "rows": [
+            {
+                "key": "c:#",
+                "date": null,
+                "product_variant_id": null,
+                "name": "Burgers",
+                "variant_name": null,
+                "category_id": "#",
+                "category_name": "Burgers",
+                "unit": null,
+                "quantity": null,
+                "revenue": "790000.00",
+                "costed_revenue": "700000.00",
+                "uncosted_revenue": "90000.00",
+                "cost": "238000.70",
+                "profit": "461999.30",
+                "food_cost_percent": "34.0",
+                "margin_percent": "66.0",
+                "coverage_percent": "88.6"
+            },
+            {
+                "key": "c:0",
+                "date": null,
+                "product_variant_id": null,
+                "name": "Boshqa",
+                "variant_name": null,
+                "category_id": null,
+                "category_name": null,
+                "unit": null,
+                "quantity": null,
+                "revenue": "35000.00",
+                "costed_revenue": "0.00",
+                "uncosted_revenue": "35000.00",
+                "cost": "0.00",
+                "profit": "0.00",
+                "food_cost_percent": null,
+                "margin_percent": null,
+                "coverage_percent": "0.0"
+            }
+        ]
+    },
+    "&group_by=dish&basis=recorded&branch_id=OTHER": {
+        "totals": {
+            "revenue": "150000.00",
+            "costed_revenue": "150000.00",
+            "uncosted_revenue": "0.00",
+            "cost": "51000.15",
+            "profit": "98999.85",
+            "food_cost_percent": "34.0",
+            "margin_percent": "66.0",
+            "coverage_percent": "100.0",
+            "uncosted": {
+                "no_recipe": "0.00",
+                "price_missing": "0.00",
+                "pending": "0.00"
+            },
+            "cost_sources": {
+                "ledger_average": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "mixed": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "recipe_price": {
+                    "cost": "51000.15",
+                    "share": "100.0"
+                }
+            },
+            "discount": "1000.55",
+            "costed_discount": "1000.55",
+            "profit_after_discount": "97999.30"
+        },
+        "rows": [
+            {
+                "key": "v:#|Cheeseburger||piece",
+                "date": null,
+                "product_variant_id": "#",
+                "name": "Cheeseburger",
+                "variant_name": null,
+                "category_id": "#",
+                "category_name": "Burgers",
+                "unit": "piece",
+                "quantity": "3",
+                "revenue": "150000.00",
+                "costed_revenue": "150000.00",
+                "uncosted_revenue": "0.00",
+                "cost": "51000.15",
+                "profit": "98999.85",
+                "food_cost_percent": "34.0",
+                "margin_percent": "66.0",
+                "coverage_percent": "100.0"
+            }
+        ]
+    },
+    "&group_by=dish&basis=current&branch_id=OTHER": {
+        "totals": {
+            "revenue": "150000.00",
+            "costed_revenue": "150000.00",
+            "uncosted_revenue": "0.00",
+            "cost": "51000.15",
+            "profit": "98999.85",
+            "food_cost_percent": "34.0",
+            "margin_percent": "66.0",
+            "coverage_percent": "100.0",
+            "uncosted": {
+                "no_recipe": "0.00",
+                "price_missing": "0.00",
+                "pending": "0.00"
+            },
+            "cost_sources": {
+                "ledger_average": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "mixed": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "recipe_price": {
+                    "cost": "51000.15",
+                    "share": "100.0"
+                }
+            },
+            "discount": "1000.55",
+            "costed_discount": "1000.55",
+            "profit_after_discount": "97999.30"
+        },
+        "rows": [
+            {
+                "key": "v:#|Cheeseburger||piece",
+                "date": null,
+                "product_variant_id": "#",
+                "name": "Cheeseburger",
+                "variant_name": null,
+                "category_id": "#",
+                "category_name": "Burgers",
+                "unit": "piece",
+                "quantity": "3",
+                "revenue": "150000.00",
+                "costed_revenue": "150000.00",
+                "uncosted_revenue": "0.00",
+                "cost": "51000.15",
+                "profit": "98999.85",
+                "food_cost_percent": "34.0",
+                "margin_percent": "66.0",
+                "coverage_percent": "100.0"
+            }
+        ]
+    },
+    "&group_by=day&basis=recorded&branch_id=OTHER": {
+        "totals": {
+            "revenue": "150000.00",
+            "costed_revenue": "150000.00",
+            "uncosted_revenue": "0.00",
+            "cost": "51000.15",
+            "profit": "98999.85",
+            "food_cost_percent": "34.0",
+            "margin_percent": "66.0",
+            "coverage_percent": "100.0",
+            "uncosted": {
+                "no_recipe": "0.00",
+                "price_missing": "0.00",
+                "pending": "0.00"
+            },
+            "cost_sources": {
+                "ledger_average": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "mixed": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "recipe_price": {
+                    "cost": "51000.15",
+                    "share": "100.0"
+                }
+            },
+            "discount": "1000.55",
+            "costed_discount": "1000.55",
+            "profit_after_discount": "97999.30"
+        },
+        "rows": [
+            {
+                "key": "2026-12-14",
+                "date": "2026-12-14",
+                "product_variant_id": null,
+                "name": "2026-12-14",
+                "variant_name": null,
+                "category_id": null,
+                "category_name": null,
+                "unit": null,
+                "quantity": null,
+                "revenue": "150000.00",
+                "costed_revenue": "150000.00",
+                "uncosted_revenue": "0.00",
+                "cost": "51000.15",
+                "profit": "98999.85",
+                "food_cost_percent": "34.0",
+                "margin_percent": "66.0",
+                "coverage_percent": "100.0"
+            }
+        ]
+    },
+    "&group_by=day&basis=current&branch_id=OTHER": {
+        "totals": {
+            "revenue": "150000.00",
+            "costed_revenue": "150000.00",
+            "uncosted_revenue": "0.00",
+            "cost": "51000.15",
+            "profit": "98999.85",
+            "food_cost_percent": "34.0",
+            "margin_percent": "66.0",
+            "coverage_percent": "100.0",
+            "uncosted": {
+                "no_recipe": "0.00",
+                "price_missing": "0.00",
+                "pending": "0.00"
+            },
+            "cost_sources": {
+                "ledger_average": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "mixed": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "recipe_price": {
+                    "cost": "51000.15",
+                    "share": "100.0"
+                }
+            },
+            "discount": "1000.55",
+            "costed_discount": "1000.55",
+            "profit_after_discount": "97999.30"
+        },
+        "rows": [
+            {
+                "key": "2026-12-14",
+                "date": "2026-12-14",
+                "product_variant_id": null,
+                "name": "2026-12-14",
+                "variant_name": null,
+                "category_id": null,
+                "category_name": null,
+                "unit": null,
+                "quantity": null,
+                "revenue": "150000.00",
+                "costed_revenue": "150000.00",
+                "uncosted_revenue": "0.00",
+                "cost": "51000.15",
+                "profit": "98999.85",
+                "food_cost_percent": "34.0",
+                "margin_percent": "66.0",
+                "coverage_percent": "100.0"
+            }
+        ]
+    },
+    "&group_by=category&basis=recorded&branch_id=OTHER": {
+        "totals": {
+            "revenue": "150000.00",
+            "costed_revenue": "150000.00",
+            "uncosted_revenue": "0.00",
+            "cost": "51000.15",
+            "profit": "98999.85",
+            "food_cost_percent": "34.0",
+            "margin_percent": "66.0",
+            "coverage_percent": "100.0",
+            "uncosted": {
+                "no_recipe": "0.00",
+                "price_missing": "0.00",
+                "pending": "0.00"
+            },
+            "cost_sources": {
+                "ledger_average": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "mixed": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "recipe_price": {
+                    "cost": "51000.15",
+                    "share": "100.0"
+                }
+            },
+            "discount": "1000.55",
+            "costed_discount": "1000.55",
+            "profit_after_discount": "97999.30"
+        },
+        "rows": [
+            {
+                "key": "c:#",
+                "date": null,
+                "product_variant_id": null,
+                "name": "Burgers",
+                "variant_name": null,
+                "category_id": "#",
+                "category_name": "Burgers",
+                "unit": null,
+                "quantity": null,
+                "revenue": "150000.00",
+                "costed_revenue": "150000.00",
+                "uncosted_revenue": "0.00",
+                "cost": "51000.15",
+                "profit": "98999.85",
+                "food_cost_percent": "34.0",
+                "margin_percent": "66.0",
+                "coverage_percent": "100.0"
+            }
+        ]
+    },
+    "&group_by=category&basis=current&branch_id=OTHER": {
+        "totals": {
+            "revenue": "150000.00",
+            "costed_revenue": "150000.00",
+            "uncosted_revenue": "0.00",
+            "cost": "51000.15",
+            "profit": "98999.85",
+            "food_cost_percent": "34.0",
+            "margin_percent": "66.0",
+            "coverage_percent": "100.0",
+            "uncosted": {
+                "no_recipe": "0.00",
+                "price_missing": "0.00",
+                "pending": "0.00"
+            },
+            "cost_sources": {
+                "ledger_average": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "mixed": {
+                    "cost": "0.00",
+                    "share": "0.0"
+                },
+                "recipe_price": {
+                    "cost": "51000.15",
+                    "share": "100.0"
+                }
+            },
+            "discount": "1000.55",
+            "costed_discount": "1000.55",
+            "profit_after_discount": "97999.30"
+        },
+        "rows": [
+            {
+                "key": "c:#",
+                "date": null,
+                "product_variant_id": null,
+                "name": "Burgers",
+                "variant_name": null,
+                "category_id": "#",
+                "category_name": "Burgers",
+                "unit": null,
+                "quantity": null,
+                "revenue": "150000.00",
+                "costed_revenue": "150000.00",
+                "uncosted_revenue": "0.00",
+                "cost": "51000.15",
+                "profit": "98999.85",
+                "food_cost_percent": "34.0",
+                "margin_percent": "66.0",
+                "coverage_percent": "100.0"
+            }
+        ]
+    }
+}

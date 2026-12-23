@@ -1,4 +1,4 @@
-# Rizqim: postgres + pgbouncer + redis + backend (nginx/php-fpm) + queue + queue-reports + scheduler + reverb (WebSocket) + frontend (nginx)
+# Rizqim: postgres + pgbouncer + redis + backend (nginx/php-fpm) + queue + queue-reports + queue-sweep + scheduler + reverb (WebSocket) + frontend (nginx)
 # + partner-web (hamkor veb-panel, Next.js) + platform-admin (RIZQIM boshqaruv markazi, Next.js).
 # Ishga tushirish va yangilash: docker compose up -d --build
 # Monitoring: GET /health (JSON), loglar JSON/stderr'da, zaxira `backup` xizmatida: docs/OPERATIONS.md.
@@ -95,7 +95,7 @@ x-pitr-environment: &pitr-environment
   PITR_S3_RETENTION_FULL: ${PITR_S3_RETENTION_FULL:-4}
   PITR_ARCHIVE_QUEUE_MAX: ${PITR_ARCHIVE_QUEUE_MAX:-4GiB}
 
-# Ikkala navbat ishchisi uchun umumiy qism: backend sog'lom bo'lgach (migratsiyalar tugagach) ishga tushadi.
+# Navbat ishchilari (queue, queue-reports, queue-sweep) uchun umumiy qism: backend sog'lom bo'lgach (migratsiyalar tugagach) ishga tushadi.
 # SIGTERM'da ishchi joriy jobni tugatib chiqadi; eng uzun job (SendOrderReport) 120 s, shuning uchun standart 10 s emas.
 x-queue-worker: &queue-worker
   <<: *backend
@@ -294,19 +294,47 @@ services:
       retries: 6
       start_period: 120s
 
-  # Navbat ishchilari QUEUE_CONNECTION ga ergashadi (redis; 'database' zaxira). Ikki ishchi: og'ir hisobotlar (SendOrderReport, `reports` navbati)
+  # Navbat ishchilari QUEUE_CONNECTION ga ergashadi (redis; 'database' zaxira). Uch ishchi (uchinchisi queue-sweep, pastda): og'ir hisobotlar (SendOrderReport, `reports` navbati)
   # Telegram xabarlari (`default` navbati) ortidan navbat kutib qolmasin va xotira cheklovi bilan ajratilgan bo'lsin.
   # `broadcasts` (Reverb real-time eventlari, bir urinish) shu ishchida, `default` dan keyin: Reverb ishlamay qolsa ham
-  # Telegram joblari oldinda turadi. queue:restart (entrypoint) ikkalasini ham yangilaydi.
+  # Telegram joblari oldinda turadi. queue:restart (entrypoint) hammasini yangilaydi.
   queue:
     <<: *queue-worker
     command: ["php", "artisan", "queue:work", "--queue=default,broadcasts", "--tries=3", "--max-time=3600"]
 
-  # `reports` navbati: SendOrderReport (CSV hisobot, job timeout 120 s). --memory=512 ishchining yumshoq chegarasi
-  # (job tugagach chiqadi), -d memory_limit=768M esa PHP'ning qattiq chegarasi (standart 128M bo'lsa --memory ma'nosiz).
+  # `reports` navbati: SendOrderReport (CSV hisobot, job timeout 120 s), egalarning kechki Telegram hisobotlari
+  # (SendOwnerDailyReport, soniyasiga 5 ta: REPORTS_DAILY_RATE_PER_SECOND) va statistika yig'malari. --memory=512
+  # ishchining yumshoq chegarasi (job tugagach chiqadi), -d memory_limit=768M esa PHP'ning qattiq chegarasi (standart
+  # 128M bo'lsa --memory ma'nosiz).
+  # S to'lqini, protsessor chegarasi (fon ishchilari kassani sekinlashtirmasin; 4 yadro / 8 GB serverga mo'ljallangan,
+  # docs/SERVER_SETUP.md): 100 do'konda php-fpm ~2 yadro va baza ~0,7 yadro oladi, zaxira ~1,3 yadro. Ikki fon ishchisi
+  # birga shu zaxiradan oshmaydi: queue-reports 0,75 + queue-sweep 0,5 = 1,25 yadro (`cpus`, qattiq chegara). Ishchi bitta
+  # jarayon, shuning uchun `cpus: 1` hech narsani cheklamas edi. `cpu_shares: 256` (standart 1024): server band bo'lganda
+  # backend (php-fpm) va postgres bu ishchilardan 4 barobar ustun turadi; server bo'sh bo'lsa ta'siri yo'q. backend,
+  # postgres va `queue` (Telegram xabarlari) cheklanmagan. Kattaroq serverda qiymatlarni docker-compose.override.yml da
+  # oshiring (docs/OPERATIONS.md, «Fon ishchilari»).
   queue-reports:
     <<: *queue-worker
     command: ["php", "-d", "memory_limit=768M", "artisan", "queue:work", "--queue=reports", "--memory=512", "--timeout=150", "--tries=1", "--max-time=3600"]
+    cpus: 0.75
+    cpu_shares: 256
+
+  # S to'lqini. `sweep` navbati: tannarx va ombor hisobi (App\Jobs\CostSoldLines; `costing:sweep` har 5 daqiqada, har
+  # retseptli do'konga bitta job). Avval `reports` navbatida, kechki hisobotlar bilan bitta ishchida edi: yuzlab
+  # do'konda kechki hisobotlar (8-10 daqiqa) sweep'ni kuttirar edi. Endi o'z navbati va o'z ishchisi. Navbat nomi
+  # backend/.env dagi SWEEP_QUEUE (standart `sweep`) bilan bir xil bo'lishi shart. Job vaqt chegarasi 240 s, shuning
+  # uchun --timeout va to'xtash muddati undan uzun (o'ldirilgan job do'konning navbatini bir soatgacha band qiladi).
+  # `queue:work sweep`: ishchi `sweep` ulanishi orqali o'qiydi (backend/config/queue.php: standart ulanishning o'zi,
+  # o'sha Redis, faqat retry_after 300 s). Standart ulanishda retry_after 180 s, ya'ni jobdan (240 s) qisqa: ikki
+  # sweep ishchisi bo'lsa uzoq ishlayotgan job ikkinchi marta olinib, MaxAttemptsExceeded bilan yiqilar edi.
+  # Bu ishchi ishlamasa sotuv, to'lov va cheklar to'xtamaydi: faqat tannarx va ombor qoldig'i orqada qoladi
+  # (Monitoring: «Sweep navbati kechikmoqda», 15 daqiqa DIQQAT, 60 daqiqa KRITIK).
+  queue-sweep:
+    <<: *queue-worker
+    command: ["php", "-d", "memory_limit=768M", "artisan", "queue:work", "sweep", "--queue=sweep", "--memory=512", "--timeout=250", "--tries=1", "--max-time=3600"]
+    stop_grace_period: 260s
+    cpus: 0.5
+    cpu_shares: 256
 
   # To'lanmagan onlayn buyurtmalarni bekor qilish kabi rejalashtirilgan vazifalar uchun.
   scheduler:

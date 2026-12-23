@@ -27,6 +27,7 @@ class QueueInspector
             'default',
             \App\Events\Broadcast\OrderBroadcast::QUEUE,
             (string) config('orders.reports.queue', 'reports'),
+            \App\Jobs\CostSoldLines::queueName(),
             (string) config('menu.images.queue', 'default'),
             (string) config('fiscal.retry.queue', 'default'),
         ], fn (string $name) => $name !== '')));
@@ -67,7 +68,10 @@ class QueueInspector
             if ($driver === 'redis') {
                 $redis = Redis::connection((string) config("queue.connections.{$connection}.connection", 'default'));
                 $head = $redis->lindex("queues:{$queue}", 0);
-                $pushedAt = is_string($head) ? (json_decode($head, true)['pushedAt'] ?? null) : null;
+                $payload = is_string($head) ? json_decode($head, true) : null;
+                // Laravel writes `createdAt` (whole seconds, Queue::createPayload); `pushedAt` (a float as a string)
+                // is Horizon's key, read only as a fallback: Horizon is not installed
+                $pushedAt = is_array($payload) ? ($payload['createdAt'] ?? $payload['pushedAt'] ?? null) : null;
 
                 return is_numeric($pushedAt) ? max(0, time() - (int) floor((float) $pushedAt)) : null;
             }

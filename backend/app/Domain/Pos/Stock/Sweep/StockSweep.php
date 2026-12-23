@@ -68,15 +68,20 @@ final class StockSweep
     public function batches(int $storeId, CarbonImmutable $since): int
     {
         $now = CarbonImmutable::now('UTC');
-        $live = $this->liveSince($storeId, $now)->format('Y-m-d H:i:s');
         $batches = CostSweeper::reading(fn () => DB::table('menu_batches as mb')
             ->where('mb.store_id', $storeId)
-            ->where('mb.started_at', '>=', $live)
             ->where(fn (Builder $recent) => $recent->whereNull('mb.closed_at')->orWhere('mb.started_at', '>=', $since->format('Y-m-d H:i:s')))
             // Only what the ledger is behind on (the ledger's unique key starts with source_type, source_id, kind)
             ->whereRaw('mb.quantity_produced > coalesce((select max(m.source_quantity) from stock_movements as m where m.source_type = ? and m.source_id = mb.id and m.kind = ?), 0)', [StockMovement::SOURCE_MENU_BATCH, StockMovementKind::BATCH_OPEN->value])
             ->orderBy('mb.id')
             ->get(['mb.id', 'mb.branch_id', 'mb.product_id', 'mb.product_variant_id', 'mb.quantity_produced', 'mb.started_at']));
+        if ($batches->isEmpty()) {
+            return 0;
+        }
+        // None started before the ledger went live. Wave S: that moment is read only when a batch is behind (a run
+        // with nothing to post, nearly every one, does not ask the ledger for it), and the same rule is applied here
+        $live = $this->liveSince($storeId, $now)->startOfSecond();
+        $batches = $batches->filter(fn (object $batch) => CarbonImmutable::parse((string) $batch->started_at, 'UTC')->greaterThanOrEqualTo($live))->values();
         if ($batches->isEmpty()) {
             return 0;
         }

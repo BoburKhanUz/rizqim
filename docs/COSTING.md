@@ -70,7 +70,7 @@ nothing stored) use the same calculator at today's prices.
 ## 3. The sweeper (historical cost)
 
 A sold line's cost is written **once, after the sale**, by `Sweep\CostSweeper`, run by the job `CostSoldLines` on the
-`reports` queue. It only reads the order tables (under `statement_timeout`, no row locks). The rows are inserted
+`sweep` queue (its own worker, `queue-sweep`; OPERATIONS §45). It only reads the order tables (under `statement_timeout`, no row locks). The rows are inserted
 under the store's stock ledger lock, after a check for existing ones, together with the line's stock movements
 ([STOCK.md](STOCK.md) §4). Only stores that have a recipe are swept. The same run writes off lines that were cooked
 and voided unpaid ([STOCK.md](STOCK.md) §10).
@@ -144,6 +144,28 @@ daily sets are not covered.
 
 **Not included:** refunds (a paid bill stays a sale; the food was served), channel commission, wages, rent and other
 costs, and bill charges that are not lines (service charge, room and place fees, packaging, banquet packages).
+
+**How it is read (wave S, speed).** The report is computed from the sale rows on every request: there is no summary
+table and no cache, so a late posting, a line voided after payment, a cost row written by a later sweep or by a
+`costing:sweep --from` repair, and today's sales are in the next answer without any invalidation. What changed is the
+shape of the queries; the figures did not move (`ProfitReportSameNumbersTest` holds the answers of the old code for a
+mixed data set):
+
+- **Online part.** "No paid or refunded payment on a shift" (`DayReport::paidOnAShift`, also used by the day report,
+  the hourly sales and the workbook) names the store on `payments` and is served by the partial index
+  `payments_shift_store_order_index (store_id, order_id) WHERE shift_id IS NOT NULL AND status IN ('paid', 'refunded')`:
+  it reads this store's till payments from the index instead of every store's payments. The order's live lines are
+  read per order (`LATERAL`, the index on `order_items (order_id)`), with the sum the discount is shared among in the
+  same pass.
+- **Rows by day** (recorded cost) are added up in the database: PHP gets one row per shift and one per online day
+  instead of one per dish and shift (10 000 for a month). The cost stays rounded per dish and shift, as before: only a
+  line billed in part has a share that is not whole tiyin, so only those lines keep their dish in the grouping
+  (`round(whole + parts) = whole + round(parts)`). A negative billed quantity (no code writes one) would break that
+  equation; such a period is added up per dish and shift, the old way. The estimate (`basis=current`) by day still
+  reads per dish: it needs the variants.
+- A daily summary table or a cache of closed days was **not** built: a closed day is not final (a bill paid late in an
+  old shift, a void after payment, a late or repeated sweep), and nothing cheaper than the report's own joins tells
+  that a day changed. Measured figures: [scale/RESULTS_A.md](scale/RESULTS_A.md) §6 (before) and the wave S report.
 
 ## 5. Accountant's workbook
 

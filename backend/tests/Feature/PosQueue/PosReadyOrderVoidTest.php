@@ -94,16 +94,47 @@ class PosReadyOrderVoidTest extends TestCase
             ->assertStatus(422)->assertJsonPath('data.reason', 'order_closed');
     }
 
-    public function test_a_manager_voids_a_line_of_a_ready_order_with_restock_and_the_version_is_still_checked(): void
+    /**
+     * Wave S (review R NIT b): a line the kitchen already cooked (`ready` or `served`) cannot be "given back" — the
+     * food was made. A `restock: true` sent with its void is ignored: the void goes through, the line is kept as not
+     * returned (void_restock false) and the stock sweep posts it as cooked-void waste (docs/STOCK.md 11).
+     */
+    public function test_a_cooked_line_is_voided_as_not_returned_even_when_restock_is_asked_and_the_version_is_still_checked(): void
     {
         [$order, , $tea] = $this->readyUnpaid();
         $uri = "/pos/orders/{$order->uuid}/items/{$tea}/void";
         $token = $this->pinSession($this->till, $this->manager, self::MANAGER_PIN);
+        $this->assertSame(KitchenItemStatus::READY, $order->items()->findOrFail($tea)->kitchen_status);
 
         $this->tillAs('POST', $uri, ['version' => (int) $order->version + 5, 'reason' => 'Xato kiritildi'], $token)->assertStatus(409)->assertJsonPath('data.reason', 'version_conflict');
+        // Not refused: the void itself is taken, only the "not cooked" mark is not
         $this->tillAs('POST', $uri, ['version' => (int) $order->version, 'reason' => 'Xato kiritildi', 'restock' => true], $token)->assertOk();
-        $this->assertTrue($order->items()->findOrFail($tea)->void_restock);
+        $line = $order->items()->findOrFail($tea);
+        $this->assertTrue($line->isVoid());
+        $this->assertFalse($line->void_restock);
+        $audit = AuditLog::where('action', 'pos.item_voided')->where('model_id', $order->id)->firstOrFail();
+        $this->assertFalse($audit->payload_json['restocked']);
+        $this->assertTrue($audit->payload_json['restock_ignored']);
         $this->tillAs('POST', $uri, ['version' => (int) $order->version + 1, 'reason' => 'Xato kiritildi'], $token)->assertStatus(422)->assertJsonPath('data.reason', 'already_void');
+    }
+
+    public function test_a_sent_line_still_cooking_is_given_back_when_restock_is_asked(): void
+    {
+        $uuid = (string) $this->tillAs('POST', '/pos/orders', [
+            'channel' => 'pos_takeaway',
+            'items' => [['variant_id' => $this->tea->uuid, 'quantity' => 1]],
+            'send' => true,
+        ])->assertCreated()->json('data.uuid');
+        $order = Order::where('uuid', $uuid)->firstOrFail();
+        $tea = (int) $order->items()->value('id');
+        $token = $this->pinSession($this->till, $this->manager, self::MANAGER_PIN);
+        $this->assertSame(KitchenItemStatus::SENT, $order->items()->findOrFail($tea)->kitchen_status);
+
+        $this->tillAs('POST', "/pos/orders/{$uuid}/items/{$tea}/void", ['version' => (int) $order->version, 'reason' => 'Xato kiritildi', 'restock' => true], $token)->assertOk();
+        $this->assertTrue($order->items()->findOrFail($tea)->void_restock);
+        $audit = AuditLog::where('action', 'pos.item_voided')->where('model_id', $order->id)->firstOrFail();
+        $this->assertTrue($audit->payload_json['restocked']);
+        $this->assertArrayNotHasKey('restock_ignored', $audit->payload_json);
     }
 
     public function test_a_ready_order_still_takes_no_other_change_and_a_cancelled_one_no_void(): void

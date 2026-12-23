@@ -404,15 +404,24 @@ class _OrderPageState extends State<OrderPage> {
       ],
       confirmLabel: "O'chirish",
       required: needsReason,
-      askRestock: sent,
+      // A cooked line (ready or served) is written off as waste: the server ignores `restock` for it
+      askRestock:
+          sent &&
+          item.kitchenStatus != PosKitchenStatus.ready &&
+          item.kitchenStatus != PosKitchenStatus.served,
     );
     if (r == null || !mounted) return;
-    await ctl.voidItem(
+    final bool ok = await ctl.voidItem(
       item,
       reason: r.reason.isEmpty ? null : r.reason,
       restock: r.restock == true ? true : null,
       approve: _approve,
     );
+    if (!ok || !mounted || !ctl.readyWithNothingLeft) return;
+    // Wave S: the last line of a ready, unpaid counter order is gone. The order would stay `ready` with a total of 0:
+    // its number on the customers' board, nothing to bill (409 nothing_to_bill). Offer the ordinary cancel: one
+    // dialog (the cancel flow's reason dialog asks the question), not a question and then a second dialog
+    await _cancelOrder(emptied: true);
   }
 
   Future<void> _submit(bool send) async {
@@ -565,12 +574,19 @@ class _OrderPageState extends State<OrderPage> {
     await ctl.merge(src, approve: _approve);
   }
 
-  Future<void> _cancelOrder() async {
+  /// [emptied]: asked after the last line of a ready, unpaid order was voided (see [_void]); the same flow, worded
+  /// as the question it then is, and "Qoldirish" leaves the order as it is.
+  Future<void> _cancelOrder({bool emptied = false}) async {
     final OrderController ctl = _ctl!;
     final ReasonResult? r = await showReasonDialog(
       context,
-      title: 'Buyurtmani bekor qilish',
-      message: "Hamma taom o'chiriladi, oshxonaga yuborilganlari uchun «O'CHIRILDI» markasi chiqadi, joy bo'shaydi. Menejer tasdig'i kerak.",
+      title: emptied
+          ? 'Buyurtmani bekor qilasizmi?'
+          : 'Buyurtmani bekor qilish',
+      message: emptied
+          ? "Buyurtmada taom qolmadi, lekin raqami «Tayyor» bo'lib mijozlar ekranida turibdi. Bekor qilinsa raqam ekrandan olinadi. Menejer tasdig'i kerak."
+          : "Hamma taom o'chiriladi, oshxonaga yuborilganlari uchun «O'CHIRILDI» markasi chiqadi, joy bo'shaydi. Menejer tasdig'i kerak.",
+      cancelLabel: emptied ? 'Qoldirish' : 'Bekor qilish',
       presets: const <String>[
         'Mehmonlar ketdi',
         'Xato ochildi',

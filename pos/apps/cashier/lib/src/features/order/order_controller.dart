@@ -111,6 +111,16 @@ class OrderController extends ChangeNotifier {
 
   bool get isOpen => _order == null ? _uuid == null : _order!.isOpen;
 
+  /// Wave S: a `ready` order (a counter order whose number is on the customers' board, not paid) that has no live line
+  /// left: nothing to bill, and the number would stay on the board. The order page offers to cancel it.
+  bool get readyWithNothingLeft {
+    final PosOrder? o = _order;
+    return o != null &&
+        o.status == 'ready' &&
+        o.items.isNotEmpty &&
+        o.items.every((PosOrderItem i) => i.isVoid);
+  }
+
   /// Oshxonaga hali yuborilmagan "hozir" qatorlar (bosqich saqlangan, yuborilmagan).
   List<PosOrderItem> get unsentNow => <PosOrderItem>[
     for (final PosOrderItem i in _order?.unsentItems ?? const <PosOrderItem>[])

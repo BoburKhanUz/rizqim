@@ -177,7 +177,9 @@ raqamlari shovqin ichida (3-bo'lim). Ega so'rovlari `default` hovuzida, kassa `c
 shu vaqt ichida 5 daqiqalik sweep ishlari o'sha navbatda kutadi (kechikadi, yo'qolmaydi). Sinovda Telegram darhol
 javob beradi; haqiqiysi har xabarga 0,1–0,3 s qo'shadi (1000 do'konda yana 2–6 daqiqa ishchi vaqti, taxmin).
 
-## 6. Tavsiya qilinadigan tuzatishlar (bajarilmagan; dalil bilan)
+## 6. Tavsiya qilinadigan tuzatishlar (dalil bilan)
+
+Holat (S to'lqini, 2027-01): 1, 2, 3 (so'rov shakli bilan; yig'ma jadvalsiz), 4a, 5, 6 va 7 (bo'sh tekshiruv arzonlashtirildi) bajarildi; 4b (bo'laklash) reja sifatida [STOCK.md](../STOCK.md) §16 da.
 
 | # | Nima | Dalil (o'lchangan) | Qachon |
 |---|---|---|---|

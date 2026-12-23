@@ -747,7 +747,7 @@ function fastSampler(everyMs) {
 }
 
 // e1) the scheduler's `costing:sweep` (routes/console.php: every five minutes; --catch-up at 04:17): the command queues one
-// App\Jobs\CostSoldLines per store that has a recipe on the `reports` queue, the kit's reports worker runs them
+// App\Jobs\CostSoldLines per store that has a recipe on the `sweep` queue (wave S; it was `reports`), the kit's sweep worker runs them
 const sweepRuns = [];
 async function sweepLoop(c) {
   // a backlog: the swept stores' cost rows of the last days go (their ledger rows stay: a line that has movements is never deducted twice)

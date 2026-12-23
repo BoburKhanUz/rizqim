@@ -177,24 +177,30 @@ class AdminMonitoringEvaluatorTest extends TestCase
         $this->onlyRule(AlertKind::QUEUE_BACKLOG, ['threshold' => 5, 'threshold_secondary' => 10]);
 
         $job = fn (string $queue, int $availableAt) => ['queue' => $queue, 'payload' => '{}', 'attempts' => 0, 'reserved_at' => null, 'available_at' => $availableAt, 'created_at' => $availableAt];
-        // default: 6 fresh jobs (too many); reports: 1 job waiting 11 minutes (too old); broadcasts: 2 fresh jobs (fine)
+        // default: 6 fresh jobs (too many); broadcasts: 1 job waiting 11 minutes (too old), 1 fresh. Wave S: the waiting
+        // time of `reports` and `sweep` has rules of its own (QueueAgeAlertsTest), so their old jobs open nothing here
         DB::table('jobs')->insert(array_map(fn () => $job('default', time()), range(1, 6)));
-        DB::table('jobs')->insert([$job('reports', time() - 11 * 60)]);
-        DB::table('jobs')->insert([$job('broadcasts', time()), $job('broadcasts', time())]);
+        DB::table('jobs')->insert([$job('broadcasts', time() - 11 * 60), $job('broadcasts', time())]);
+        DB::table('jobs')->insert([$job('reports', time() - 11 * 60), $job('sweep', time() - 11 * 60)]);
 
         $this->assertSame(2, $this->run_()['opened']);
 
         $alerts = $this->alerts()->keyBy('subject_key');
-        $this->assertSame(['default', 'reports'], $alerts->keys()->all());
+        $this->assertSame(['default', 'broadcasts'], $alerts->keys()->all());
         $this->assertStringContainsString('6 ta vazifa', $alerts['default']->title);
         $this->assertSame(6, $alerts['default']->details['size']);
-        $this->assertStringContainsString('11 daqiqadan beri kutmoqda', $alerts['reports']->title);
-        $this->assertGreaterThanOrEqual(660, $alerts['reports']->details['oldest_age_seconds']);
+        $this->assertStringContainsString('11 daqiqadan beri kutmoqda', $alerts['broadcasts']->title);
+        $this->assertGreaterThanOrEqual(660, $alerts['broadcasts']->details['oldest_age_seconds']);
 
         DB::table('jobs')->where('queue', 'default')->delete();
         $this->assertSame(1, $this->run_()['resolved']);
         $this->assertSame('resolved', $alerts['default']->refresh()->state);
-        $this->assertSame('open', $alerts['reports']->refresh()->state);
+        $this->assertSame('open', $alerts['broadcasts']->refresh()->state);
+
+        // Their size is still watched here
+        DB::table('jobs')->insert(array_map(fn () => $job('sweep', time()), range(1, 6)));
+        $this->assertSame(1, $this->run_()['opened']);
+        $this->assertStringContainsString('"sweep" navbatida 7 ta vazifa', $this->alerts()->firstWhere('subject_key', 'sweep')->title);
     }
 
     public function test_pos_device_offline_counts_only_the_stores_business_hours(): void

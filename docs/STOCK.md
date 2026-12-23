@@ -130,6 +130,44 @@ without cost figures. A line refused even then:
 - after a passing failure (deadlock `40P01`, serialization `40001`, lock or statement timeout `55P03` / `57014`, a
   lost connection) nothing is written and the next run takes the line whole.
 
+**A line leaves once: as a sale or as waste, never both (wave S).** The lines pass reads its candidates
+(`voided_at IS NULL`) before it takes the store's ledger lock. Between that read and the write a refund-and-cancel may
+void the line and the approval of a stock count may post it as cooked-void `waste` (§7, §10). So under the lock,
+before anything is written, the sweeper asks the ledger which of its lines already carry a `waste` row
+(`StockLedger::wastedIds`) and **skips them whole**: no `sale` rows and no `order_item_costs` row (as §10's "paid, then
+voided before the sweep ran": the food is in the waste report, not in the profit report's cost). The reverse was
+already so: under the same lock the cooked-void pass skips a line that has a `sale` or a `waste` row. Both are tested
+with the other writer placed exactly between the read and the write (`SaleAndWasteRaceTest`).
+
+**The idle tick (wave S).** A store where nothing was paid, voided or refunded since the last run still has to be
+*asked*: the run reads the paid lines of its window that have no cost row. That read is now 11 statements and about
+6 800 buffers on the kit's M store (it was 27 statements and 16 200 buffers; the candidate query alone 16 117 → 6 713
+buffers, 8.1 → 2.6 ms), by changes that select **exactly the same rows**:
+
+- the "has no cost row" test compares the cost row with `order_bill_items.order_item_id` (equal to `order_items.id`
+  by the join), so the planner drops a costed line on `order_item_costs`' primary key **before** it fetches the
+  `order_items` row;
+- the store's shifts of the window are read once a run (the lines pass and the returns pass asked twice);
+- the store's time zone, the branches' day starts and the ledger's go-live moment are read only when there is a line
+  or a qozon to work on; the recipe plan of the cooked-void pass only when a void was found;
+- inside the run's own transaction the read timeout is one `SET LOCAL` (it ends with the transaction).
+
+**Why there is no "nothing new, skip the store" shortcut.** It was looked for and not added, because none is exact
+without a new write on the sale path (which this module never adds, §1):
+
+- *a high-water mark by time* (`paid_at`, `voided_at`, `updated_at` after the last run) misses a transaction that
+  stamped its time before the last run and committed after it, and an offline till's order, which arrives days later
+  carrying the till's own, older, clock;
+- *a high-water mark by id* misses the same late commit (ids are taken before the commit), and a refund or a void
+  makes no new row at all: it changes an old one;
+- *a count or a checksum of the window* costs the read it was meant to save;
+- *the realtime revision of the store* (Redis) changes on every sale, but it is written after the commit and may be
+  lost with a Redis restart: good for a screen, not for "was this sale deducted".
+
+So every tick still asks the database, by the predicates and windows above, unchanged: a late offline order, a
+refund-and-cancel and a void are found exactly as before, and `IdleSweepReadsTest` holds both halves (the idle run's
+reads, and that the next run takes a new sale and a new return).
+
 **Qozon (`batch_open`).** A qozon's ingredients leave when it is filled, not per portion. The sweep **reconciles to the
 batch's total**: for batches that are open, or started within the lookback, whose `menu_batches.quantity_produced` is
 above what the ledger already holds, it posts `(produced − posted) × unit recipe in force at started_at` (the
@@ -237,7 +275,7 @@ ledger. Code: `Control/StockCounts`, `Control/CountView`.
 |---|---|---|
 | open | `POST /counts` (`Idempotency-Key`) | a draft. While the branch has a draft or a submitted count: 409 `count_open` |
 | type | `PUT /counts/{uuid}/lines` | upsert by ingredient (g / kg / ml / l / piece, converted to the base unit). `0` is a count; `null` removes the line. An ingredient without a line is **not counted and not touched**. At most 500 lines, 100 000 base units each. Only **the count's opener and the owner** type or remove lines: anybody else, an approver included, gets 403 `not_own_draft` |
-| submit | `POST …/submit` | needs a line; `counted_at` = the server's clock now (no backdating). Only **the count's opener and the owner** send a draft in: anybody else, an approver included, gets 403 `not_own_draft` (a counter who did not open it: 404). A count already submitted is answered as it is |
+| submit | `POST …/submit` | needs a line; `counted_at` = the server's clock now (no backdating). Only **the count's opener and the owner** send a draft in: anybody else, an approver included, gets 403 `not_own_draft` (a counter who did not open it: 404). A count already submitted is answered as it is. A count already **posted or cancelled** is 409 `count_changed` (with its `status`) for everybody who can see it, the opener or not: the state is checked before the opener rule (wave S; a non-opener used to get 403 there) |
 | send back | `POST …/reopen` (`reason`) | approver; back to draft, `counted_at` cleared, the reason is shown to the counter |
 | review | `GET …/review` | approver; runs the store's sweep first (below), then counted, expected, difference and `entered_by` (who set the line's figure), and the receipts and write-offs stamped after `counted_at` |
 | approve | `POST …/post` | approver; runs the store's sweep first, then posts the adjustments and freezes the count |
@@ -398,6 +436,9 @@ consumption rules as a sale.
   approval of a stock count do (§7), by the same rules (floor, restock mark, recipe of the send, `occurred_at =
   voided_at`).
 - No `order_item_costs` row is written, so the profit report does not change.
+- **Against the sale pass:** a line is posted here only when the ledger, read under the store's lock, holds neither a
+  `sale` nor a `waste` row for it; and the sale pass skips a line that holds a `waste` row (§4). Whichever of the two
+  takes the lock first posts the line; the other one finds the row and leaves it.
 
 ## 11. Low stock and the nightly stock message
 
@@ -491,7 +532,15 @@ ledger is never changed.
   and the nightly message are the control.
 - The nightly stock message in a **group chat** carries names and thresholds only, never the held quantity.
 - A void with "Taom pishmagan: qoldiqqa qaytarish" (`restock: true`) is **not waste**: nothing is written off. That
-  mark is decided by whoever may void the line; nobody in the store room confirms it.
+  mark is decided by whoever may void the line; nobody in the store room confirms it. **Except a cooked line (wave
+  S):** when the kitchen already bumped the line `ready` or handed it over (`served`), the mark is ignored by the
+  server — the void itself is taken, `void_restock` is stored `false`, the audit row carries `restock_ignored: true`
+  and the line is posted as cooked-void `waste` like any other (§11). Only a line still `sent` (cooking) can be given
+  back.
+  **A combo** counts as cooked as soon as ONE of its parts is `ready` or `served` (the combo line itself turns
+  `ready` only when every part is): the combo is voided whole, so the whole combo is not returned — the combo line and
+  every part get `void_restock = false`, and the sweep writes off every part that was sent, the ones still cooking
+  too. A combo none of whose parts is made yet can still be given back.
 - The database refuses a `stock_writeoffs.reason` outside the form's five, and a `stock_movements` row whose source
   is `count` with a kind other than `adjust`, or `writeoff` with a kind other than `waste`.
 - Low stock is read when looked at and at report time; there is no push alert and no till warning. A store that sets
@@ -529,5 +578,145 @@ ledger is never changed.
   application moves a branch, an ingredient or a cash movement to another store (`branches.store_id`,
   `ingredients.store_id`, `cash_movements.store_id`, `products.store_id`), and a statement that did so would leave
   the stock rows behind without a refusal.
-- The ledger is not partitioned. Its queries and the sweep have **not been measured** on the M4 large data set.
+- The ledger is not partitioned (§16 says when it must be, and how). Its queries and the sweep were measured on the
+  load kit's M and L profiles ([scale/RESULTS_A.md](scale/RESULTS_A.md)), not on the M4 large data set.
+- "Harakatlar" of a whole branch **without any filter** has no index of its own: it walks the ledger's primary key
+  backwards and passes the other stores' rows until it has its page. That is a page of work while the store is
+  selling; for a store that has been quiet while a thousand others sold, it is every row they wrote since. The
+  one-ingredient, the one-kind (other than `sale`) and the dated pages are indexed (§16). An index
+  `(branch_id, id)` would close it (about 30 bytes a row); it was left out of wave S because the kit's six stores
+  cannot show the planner choosing it.
 - **Later:** B-stages ([INVENTORY_ANALYSIS.md](INVENTORY_ANALYSIS.md) §7).
+
+## 16. Indexes, growth and when to partition (wave S)
+
+### Indexes
+
+Every ledger row a sold line writes is also written into each index below that takes it, so an index here is paid
+for by every sale. `LedgerIndexesTest` holds the list: it is changed on purpose, with the query it is for.
+
+| Index | Columns | Read by |
+|---|---|---|
+| `stock_movements_pkey` | `id` | "Harakatlar" of a branch without a filter (backwards, §15); `stock:rebuild` |
+| `stock_movements_source_unique` | `source_type, source_id, kind, ingredient_id, seq` UNIQUE | idempotency of every posting; every "was this event posted" read: a line's `sale` / `return` / `waste` rows, a qozon's posted total, a receipt's, a write-off's and a count's rows, the sums a stock-in form shows its own typist |
+| `stock_movements_occurred_index` | `store_id, branch_id, ingredient_id, occurred_at` | posting a count ("moved after the count"), the variance report, low stock's "used in N days", `Ingredient::isReferenced` |
+| `stock_movements_ingredient_history_index` | `ingredient_id, id` | "Harakatlar" of one ingredient, newest first, a page at a time (also with a kind or dates); the foreign-key check when an ingredient is deleted |
+| `stock_movements_store_id_branch_id_posted_at_index` | `store_id, branch_id, posted_at` | the ledger's go-live moment, "Harakatlar" by dates, `stock:rebuild` of one store |
+| `stock_movements_average_index` | `store_id, branch_id, ingredient_id, posted_at DESC, id DESC` WHERE `avg_cost_after IS NOT NULL` | the average in force at an instant (`CostBooks`), the average before a voided receipt |
+| `stock_movements_waste_index` | `store_id, branch_id, occurred_at` WHERE `kind = 'waste'` | both halves of the waste report (§9) |
+| `stock_movements_other_kinds_index` | `store_id, branch_id, id` WHERE `kind <> 'sale'` | "Harakatlar" of one kind other than `sale` |
+| statistics `stock_movements_scope_statistics` | dependencies on `store_id, branch_id, ingredient_id` | not an index: tells the planner that an ingredient and a branch name their store, so the one-ingredient page reads one page of the history index instead of every row of the ingredient |
+| `ingredient_stocks_pkey` | `branch_id, ingredient_id` | every balance read and the upsert of a posting |
+| `ingredient_stocks_store_id_branch_id_index` | `store_id, branch_id` | the balances list of a branch |
+| `ingredient_stocks_ingredient_id_index` | `ingredient_id` | the foreign-key check of an ingredient delete, balances of one ingredient |
+| `order_item_costs_pkey` | `order_item_id` | the sweep's "has no cost row", the profit report's and the accounting export's join by line |
+| `order_item_costs_store_id_business_date_index` | `store_id, business_date` | dishes sold without a recipe (§12) |
+
+**What wave S changed** (migrations `2027_01_02_100200` and `2027_01_02_100210`, all built and dropped
+`CONCURRENTLY`: no read and no insert waits, no quiet hour needed):
+
+- `stock_movements_history_index (store_id, branch_id, ingredient_id, id DESC)` and
+  `stock_movements_ingredient_id_index (ingredient_id)` became the one `(ingredient_id, id)`: an ingredient belongs
+  to one store, so the leading column is enough. Kit M (509 000 rows): 42 MB + 4 MB → 15 MB rebuilt (about 18 MB
+  once it has grown by inserts); the ledger's indexes 145 MB → 114 MB against a 69 MB heap. On the L profile's
+  figures that is about 550 MB → 440 MB. In a store with several branches the page of one branch skips the rows the
+  other branches wrote for the same ingredient.
+- the two partial indexes are new and tiny (16 kB and 56 kB on kit M: they hold no `sale` row). Waste report, cooked
+  half: 79 128 rows read and thrown away, 2 880 buffers, 14.9 ms → 8 buffers, 0.16 ms. "Harakatlar" of `in`:
+  78 888 rows thrown away, 2 874 buffers, 18.1 ms → 7 buffers, 0.05 ms.
+- `order_item_costs_store_id_sold_at_index` is gone: nothing filters or orders cost rows by `sold_at`.
+- Kept although they look alike: the occurred index and the history index answer different orders (by when a thing
+  happened, by id) and neither can stand in for the other.
+
+### Growth
+
+Measured on the load kit's L profile (22 stores, 30 days, 660 sold lines a store a day): 1 929 000 ledger rows,
+810 MB with indexes before wave S. Per store:
+
+| | a month | a year |
+|---|---|---|
+| ledger rows | about 88 000 | about 1 050 000 |
+| heap | about 12 MB | about 140 MB |
+| indexes (after wave S) | about 20 MB (was 25 MB) | about 240 MB |
+| `order_item_costs` (heap and indexes) | about 6 MB | about 70 MB |
+
+A busy store is therefore about 32 MB of ledger a month (37 MB before wave S). A hundred such stores: 3 GB a month,
+38 GB a year. A thousand: 32 GB a month. Small cafés write a tenth of this.
+
+Nothing reads the whole ledger on a request: every read above is by one store and an index, and its cost follows
+the store's own rows in the period asked, not the table. What does grow with the table: the indexes that no longer
+fit in memory (every sale's insert touches a random page of the unique key, the occurred index and the history
+index), `VACUUM` (the table is append-only, so it only freezes and sets visibility), a backup and a restore, and
+`stock:rebuild` of one store (its whole history).
+
+### When
+
+Partition (or archive) when the first of these is near; until then a plain table is simpler and faster:
+
+- the ledger's **indexes pass half of the database server's memory** (`pg_indexes_size('stock_movements')`): sales
+  start waiting on index pages read from disk. With 16 GB that is about 8 GB of indexes: about 33 busy-store-years
+  (a hundred busy stores for four months);
+- the table passes about **50 GB**, or a nightly backup or a restore drill no longer fits its window;
+- an owner asks for a period **older than the reports keep** (today everything is kept).
+
+`db:partitions:status` does not watch this table yet; the size above is the thing to watch
+(`SELECT pg_size_pretty(pg_total_relation_size('stock_movements'))`).
+
+### How (recommended; not built)
+
+**Monthly range partitions on `posted_at`**, the way `audit_logs`, `fiscal_receipts` and `notification_logs` already
+are (`App\Support\Partitions`, [OPERATIONS.md](OPERATIONS.md) §20), then **archive the months older than N** once a
+balance snapshot stands in for them.
+
+Why `posted_at` and not `occurred_at`:
+
+| | `posted_at` (recommended) | `occurred_at` |
+|---|---|---|
+| where a new row lands | always the current month: old months are closed, read-only, can be frozen, detached and archived whole | wherever it happened: an offline till, a late void or the nightly 35-day catch-up writes into last month |
+| reads by `occurred_at` (waste report, variance, low stock) | must look at this month and the next one or two (a row is posted at or after it happened, as a rule within 35 days): add `posted_at >= from` to those queries, or they scan every month's index | prune by themselves |
+| reads by `id` ("Harakatlar"), by source (idempotency) | every partition's index is probed unless the query also bounds `posted_at` | the same |
+| archiving a month | the month's rows are exactly what was written then: the balance at its end is known | a month can still receive rows after it was "closed" |
+
+What it costs, with either key:
+
+- **The unique key.** A unique index on a partitioned table must contain the partition column, so
+  `(source_type, source_id, kind, ingredient_id, seq)` becomes unique **per month** only. Idempotency then rests on
+  what already guards it in code: every posting runs under the store's lock and reads the source's rows first
+  (`saleRows`, `wastedIds`, the qozon's posted total, the receipt's and the count's own rows); the unique key is the
+  second line of defence, and it would still hold inside a month. With `occurred_at` as the key it would hold fully
+  (one event always carries one `occurred_at`), which is the one argument for that key. A posting whose "read first"
+  is missing must get one before the conversion, and the conversion is the moment to test each of them with the
+  unique key dropped.
+- **The primary key** becomes `(id, posted_at)`. `ingredient_stocks.last_movement_id` and
+  `stock_count_lines.movement_id` hold ledger ids without a foreign key already; nothing references the ledger by
+  key, so nothing else changes. The ledger's own foreign keys (store, branch, ingredient, user) stay, declared on
+  the parent.
+- **RLS** stays one policy on the parent (the tenant role is granted nothing on a partition, as for the three
+  partitioned journals). The **triggers** (append-only, store match) are declared on the parent and are cloned to
+  every partition by Postgres.
+- **Indexes** are per partition: this month's are small and in memory; `CREATE INDEX CONCURRENTLY` does not work on
+  the parent (`ConcurrentIndex::createPartitioned` does it month by month). The extended statistics are per
+  partition too: create them on each month when it is made.
+- **The conversion** rewrites the table once. `PartitionConverter::convertInline` copies about 140 000 rows a second
+  with writes to the table waiting: at 50 million rows that is six minutes during which sweeps and stock-in wait
+  (sales do not: nothing on the sale path writes the ledger; a stock-in typed in those minutes waits or is refused and
+  typed again).
+  Do it at night, before the table is large; that is the reason not to wait for the last moment.
+
+Archiving after that, per month and per store's balances:
+
+1. write an **opening row** per branch and ingredient for the first kept month (quantity and average at the end of
+   the archived month: a new movement kind, e.g. `opening`, which `stock:rebuild` starts from);
+2. detach the month, dump it, verify the dump, drop it (the existing `db:partitions:archive` flow). The append-only
+   trigger is not in the way: a partition is detached, no row is deleted.
+
+What archiving takes away, and must be decided with the owner before N is chosen: "Harakatlar" and the variance
+report cannot reach into an archived month; a receipt, a write-off or a count older than N can no longer be voided
+or re-read with its lines; `stock:rebuild --check` proves the balances only from the opening rows on; the average
+"before" a voided receipt cannot look behind the opening row. N = 13 months keeps a year-on-year comparison and
+every flow above for all practical purposes.
+
+**The alternative, archiving without partitions** (copy rows older than N to an archive table, then delete them),
+is not recommended: the ledger refuses `DELETE` by design, a mass delete bloats the table and its five large
+indexes and needs the very `VACUUM` work partitions avoid, and it has to be repeated every month for ever.
+

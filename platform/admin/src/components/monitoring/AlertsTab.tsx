@@ -29,6 +29,9 @@ const KINDS = [
   'statement_unbalanced',
   // Wave F: RIZQIM's own marketplace receipts (OFD): certificate, key, komitents, daily report
   'ofd_marketplace',
+  // Wave S: the age of the oldest job in the cost/stock sweep's queue and in the reports queue
+  'sweep_queue_age',
+  'reports_queue_age',
 ] as const;
 
 // Ogohlantirishlar: open ones first (critical before the rest), each with who took it; "Faol" is open + acknowledged together,
