@@ -13,7 +13,9 @@ return new class extends Migration
 
     private const NAME = 'stock_movements_source_type_check';
 
-    private const WIDE = "source_type IN ('order_item', 'menu_batch', 'receipt', 'count', 'writeoff')";
+    // The two new sources each carry one kind: a count's rows are `adjust`, a write-off's (and its void's) `waste`
+    private const WIDE = "source_type IN ('order_item', 'menu_batch', 'receipt', 'count', 'writeoff')"
+        . " AND (source_type <> 'count' OR kind = 'adjust') AND (source_type <> 'writeoff' OR kind = 'waste')";
 
     private const NARROW = "source_type IN ('order_item', 'menu_batch', 'receipt')";
 
@@ -22,7 +24,8 @@ return new class extends Migration
     /**
      * Wave A3 (nazorat, design 2.3): the stock ledger accepts two more sources: `count` (the `adjust` rows of a
      * posted stock count) and `writeoff` (the `waste` rows of a manual write-off). No new kind: `adjust` and `waste`
-     * passed the kind CHECK since A2.
+     * passed the kind CHECK since A2. The same CHECK pairs each new source with its kind (count: `adjust`, writeoff:
+     * `waste`), so no other kind can be written under a count's or a write-off's name.
      *
      * The CHECK is swapped without a long lock: the wider one is added NOT VALID (a brief lock, no scan), validated
      * (a scan under a lock that lets reads and writes go on), then the old one is dropped and the new one takes its
@@ -32,7 +35,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        $this->swap(self::WIDE, 'count');
+        // The marker is the pairing: a database that holds the wide list without it is swapped again
+        $this->swap(self::WIDE, 'adjust');
     }
 
     /** Fails while a `count` or `writeoff` row exists: the ledger is append-only, such rows are not removed here. */

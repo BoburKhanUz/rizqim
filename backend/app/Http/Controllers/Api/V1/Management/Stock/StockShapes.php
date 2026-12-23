@@ -50,7 +50,7 @@ final class StockShapes
 
     public const COUNT_INGREDIENT = 'array{id: int, name: string, base_unit: string}';
 
-    public const COUNT_REVIEW_LINE = 'array{ingredient_id: int, name: string|null, base_unit: string|null, counted: string, expected: string, difference: string}';
+    public const COUNT_REVIEW_LINE = 'array{ingredient_id: int, name: string|null, base_unit: string|null, counted: string, expected: string, difference: string, entered_by: array{id: int, name: string|null}|null}';
 
     public const COUNT_AFTER_ENTRY = 'array{uuid: string, occurred_at: string, lines: list<' . self::COUNT_LINE . '>}';
 

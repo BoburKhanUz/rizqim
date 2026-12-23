@@ -35,8 +35,11 @@ use Illuminate\Validation\ValidationException;
  * - The difference moves at the branch's average, which does not change. An ingredient the branch never priced that
  *   is counted in adopts the journal price as its average (a first count is the opening balance).
  * - Who may do what is the caller's to check (stock.count: open, type, submit, cancel one's own draft; stock.adjust:
- *   reopen, cancel, post). One rule lives here because it needs the count's own row: nobody but the owner posts a
- *   count they submitted themselves (403 `own_count`).
+ *   reopen, cancel, post). Two rules live here because they need the count's own rows (security review B1):
+ *   only the count's opener and the owner type or remove its lines (403 `not_own_draft`: an approver who did not
+ *   open it corrects by sending it back with a reason), and nobody but the owner posts a count they had a hand in:
+ *   opened, sent in, or typed a line of, a line removed since included (403 `own_count`).
+ * - Every change of a line is audited (`stock.count_lines_changed`: ingredient, old and new quantity).
  * - A count whose state is not what the action needs answers 409 `count_changed`. A posted or cancelled count never
  *   changes (the database refuses it too).
  * - Serialized with the sweeper and the stock-in form by the store's ledger lock, waited for at most LOCK_WAIT_MS
@@ -110,6 +113,11 @@ final class StockCounts
      * `quantity` null takes the line out; ingredients not named are left alone. `quantity` is the string the client
      * sent, in `unit`; 0 is a count. Only active raw ingredients with a base unit can be counted.
      *
+     * Only the count's opener and the owner type: 403 `not_own_draft` for anybody else, an approver included (they
+     * send the count back with a reason instead). A line is written only when its quantity changes, so `entered_by`
+     * is whoever set the figure the line holds; whoever changed anything is kept in the count's `editors` (also when
+     * their line is removed later), and the change is audited with old and new (`stock.count_lines_changed`).
+     *
      * 422 (ValidationException): `lines`, `lines.N.ingredient_id | quantity | unit`. 409 `count_changed` when the
      * count is not a draft.
      *
@@ -123,6 +131,9 @@ final class StockCounts
         }
 
         return $this->changing($count, function (StockCount $count) use ($rows, $actor) {
+            if ((int) $count->created_by !== (int) $actor->id && !self::isOwner($actor)) {
+                throw PosActionException::forbidden('not_own_draft', "Sanoq qatorlarini faqat uni ochgan odam yoki do'kon egasi o'zgartiradi. Tuzatish kerak bo'lsa, sanoqni sababi bilan qaytaring.");
+            }
             $this->needs($count, StockCountStatus::DRAFT);
             $storeId = (int) $count->store_id;
 
@@ -131,11 +142,21 @@ final class StockCounts
                 $ids[] = is_array($row) ? (int) ($row['ingredient_id'] ?? 0) : 0;
             }
             $ingredients = Ingredient::where('store_id', $storeId)->whereIn('id', array_unique($ids))->get()->keyBy('id');
+            $held = StockCountLine::where('store_id', $storeId)->where('count_id', $count->id)->whereIn('ingredient_id', array_unique($ids))
+                ->pluck('counted_quantity', 'ingredient_id')->all();
 
             $now = now();
             $seen = [];
             $typed = [];
             $removed = [];
+            $changes = [];
+            $change = fn (Ingredient $ingredient, ?string $old, ?string $new) => [
+                'ingredient_id' => (int) $ingredient->id,
+                'ingredient' => (string) $ingredient->name,
+                'unit' => $ingredient->base_unit instanceof MenuUnit ? $ingredient->base_unit->value : null,
+                'old' => $old === null ? null : AverageCost::quantity($old),
+                'new' => $new === null ? null : AverageCost::quantity($new),
+            ];
             foreach ($rows as $i => $row) {
                 $row = is_array($row) ? $row : [];
                 $ingredient = $ingredients->get((int) ($row['ingredient_id'] ?? 0));
@@ -146,18 +167,28 @@ final class StockCounts
                     throw ValidationException::withMessages(["lines.{$i}.ingredient_id" => "{$ingredient->name}: ikki marta kiritilgan."]);
                 }
                 $seen[$ingredient->id] = true;
+                $old = isset($held[$ingredient->id]) ? (string) $held[$ingredient->id] : null;
                 if (($row['quantity'] ?? null) === null) {
                     // Taking a line out needs nothing of the ingredient (it may have been archived meanwhile)
-                    $removed[] = (int) $ingredient->id;
+                    if ($old !== null) {
+                        $removed[] = (int) $ingredient->id;
+                        $changes[] = $change($ingredient, $old, null);
+                    }
 
                     continue;
                 }
+                $quantity = StockQuantity::line($ingredient, $row, "lines.{$i}", 'sanalmaydi', true, self::MAX_QUANTITY);
+                if ($old !== null && BigDecimal::of($old)->isEqualTo($quantity)) {
+                    // The figure the line already holds: it stays whoever's it is
+                    continue;
+                }
+                $changes[] = $change($ingredient, $old, $quantity);
                 $typed[] = [
                     'count_id' => $count->id,
                     'store_id' => $storeId,
                     'branch_id' => $count->branch_id,
                     'ingredient_id' => $ingredient->id,
-                    'counted_quantity' => StockQuantity::line($ingredient, $row, "lines.{$i}", 'sanalmaydi', true, self::MAX_QUANTITY),
+                    'counted_quantity' => $quantity,
                     'entered_by' => $actor->id,
                     'created_at' => $now,
                     'updated_at' => $now,
@@ -174,7 +205,14 @@ final class StockCounts
             if ($held > self::MAX_LINES) {
                 throw ValidationException::withMessages(['lines' => 'Bitta sanoqda ko\'pi bilan ' . self::MAX_LINES . ' ta masalliq bo\'ladi.']);
             }
-            $count->forceFill(['lines_count' => $held])->save();
+            $fill = ['lines_count' => $held];
+            if ($changes !== []) {
+                $fill['editors'] = array_values(array_unique([...self::editors($count), (int) $actor->id]));
+            }
+            $count->forceFill($fill)->save();
+            if ($changes !== []) {
+                $this->record('stock.count_lines_changed', $count, $actor, [], [], ['changed' => count($changes), 'lines' => $changes]);
+            }
 
             return $count;
         });
@@ -261,8 +299,9 @@ final class StockCounts
      * `counted_at`, the lines' frozen figures, then the header. A count already posted is answered as it is
      * (`already` true): nothing is written twice.
      *
-     * 403 `own_count`: the actor submitted this count and is not the owner. 409 `count_changed`: the count is not
-     * submitted (sent back or cancelled meanwhile). 409 `stock_busy`: the ledger lock was not free in time.
+     * 403 `own_count`: the actor is not the owner and had a hand in this count: opened it, sent it in, or typed a
+     * line of it (a line replaced or removed since included). 409 `count_changed`: the count is not submitted (sent
+     * back or cancelled meanwhile). 409 `stock_busy`: the ledger lock was not free in time.
      *
      * @return array{count: StockCount, already: bool}
      */
@@ -276,8 +315,8 @@ final class StockCounts
                 return ['count' => $count, 'already' => true];
             }
             $this->needs($count, StockCountStatus::SUBMITTED);
-            if ((int) $count->submitted_by === (int) $actor->id && !self::isOwner($actor)) {
-                throw PosActionException::forbidden('own_count', "O'zingiz yuborgan sanoqni boshqa odam tasdiqlashi kerak.");
+            if (!self::isOwner($actor) && $this->hadHandIn($count, $actor)) {
+                throw PosActionException::forbidden('own_count', "O'zingiz sanagan yoki yuborgan sanoqni boshqa odam tasdiqlashi kerak.");
             }
             $countedAt = $count->counted_at ?? throw self::changed($count);
 
@@ -340,7 +379,9 @@ final class StockCounts
      *
      * 409 `count_changed` for a draft or a cancelled count (there is no instant to compare with).
      *
-     * @return list<array{line_id: int, ingredient_id: int, counted: numeric-string, expected: numeric-string, difference: numeric-string, unit_cost: numeric-string|null}>
+     * `entered_by`: the user who set the figure the line holds.
+     *
+     * @return list<array{line_id: int, ingredient_id: int, entered_by: int|null, counted: numeric-string, expected: numeric-string, difference: numeric-string, unit_cost: numeric-string|null}>
      */
     public function review(StockCount $count): array
     {
@@ -349,7 +390,8 @@ final class StockCounts
         if ($count->status === StockCountStatus::POSTED) {
             foreach ($lines as $line) {
                 $rows[] = [
-                    'line_id' => (int) $line->id, 'ingredient_id' => (int) $line->ingredient_id, 'counted' => $line->counted_quantity,
+                    'line_id' => (int) $line->id, 'ingredient_id' => (int) $line->ingredient_id, 'entered_by' => $line->entered_by === null ? null : (int) $line->entered_by,
+                    'counted' => $line->counted_quantity,
                     'expected' => $line->expected_quantity ?? AverageCost::quantity('0'), 'difference' => $line->difference ?? AverageCost::quantity('0'), 'unit_cost' => $line->unit_cost,
                 ];
             }
@@ -359,7 +401,10 @@ final class StockCounts
         $this->needs($count, StockCountStatus::SUBMITTED);
         $figures = $this->figures($count, $lines);
         foreach ($lines as $line) {
-            $rows[] = ['line_id' => (int) $line->id, 'ingredient_id' => (int) $line->ingredient_id, 'counted' => $line->counted_quantity] + $figures[(int) $line->ingredient_id];
+            $rows[] = [
+                'line_id' => (int) $line->id, 'ingredient_id' => (int) $line->ingredient_id, 'entered_by' => $line->entered_by === null ? null : (int) $line->entered_by,
+                'counted' => $line->counted_quantity,
+            ] + $figures[(int) $line->ingredient_id];
         }
 
         return $rows;
@@ -522,6 +567,33 @@ final class StockCounts
     private function record(string $action, StockCount $count, User $actor, array $before, array $after, array $meta): void
     {
         $this->audit->record($action, $count, $before, $after, ['count' => (string) $count->uuid] + $meta, ['actor' => $actor, 'store_id' => (int) $count->store_id, 'branch_id' => (int) $count->branch_id]);
+    }
+
+    /**
+     * Whether $actor had a hand in the count: opened it, sent it in, typed a line it holds, or changed a line at any
+     * time (`editors`: a line replaced or removed since is remembered there).
+     */
+    private function hadHandIn(StockCount $count, User $actor): bool
+    {
+        $id = (int) $actor->id;
+        if (in_array($id, [(int) $count->created_by, (int) $count->submitted_by], true) || in_array($id, self::editors($count), true)) {
+            return true;
+        }
+
+        return StockCountLine::where('store_id', $count->store_id)->where('count_id', $count->id)->where('entered_by', $id)->exists();
+    }
+
+    /**
+     * @return list<int>
+     */
+    private static function editors(StockCount $count): array
+    {
+        $editors = [];
+        foreach ((array) $count->getAttribute('editors') as $id) {
+            $editors[] = (int) $id;
+        }
+
+        return $editors;
     }
 
     /** The store's owner approves alone (owner decision 1, 23.12.2026); so does the platform's super admin. */

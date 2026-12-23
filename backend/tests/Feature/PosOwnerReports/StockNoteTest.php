@@ -228,6 +228,53 @@ class StockNoteTest extends TestCase
         $this->assertNoMoney($this->sent[1]['text']);
     }
 
+    /**
+     * Security review S1: the floor reads the group, and a count is blind. The group is told which ingredients are
+     * low and their thresholds, by name; never what is held (no quantity, no "minusda", no order of urgency).
+     */
+    public function test_the_stores_group_is_told_names_and_thresholds_but_never_what_is_held(): void
+    {
+        $this->store->forceFill(['telegram_admin_chat_id' => self::GROUP])->save();
+        $this->daySales();
+        $this->stockToTalkAbout();
+        $this->setting(['recipients' => 'store_chat']);
+
+        $this->dispatch();
+
+        $stock = $this->stockMessages();
+        $this->assertSame([self::GROUP], array_column($stock, 'chat'));
+        $this->assertSame(
+            "📦 Ombor — {$this->branch->name}\n"
+            . "Kam qoldi:\n"
+            . "• Go'sht (chegara 5 kg)\n"
+            . "• Paxta yog'i (chegara 3 l)\n"
+            . "Tasdiq kutayotgan sanoq: 1 ta\n"
+            . 'Bugun hisobdan chiqarildi: 3 ta yozuv',
+            $stock[0]['text'],
+        );
+        foreach (['3,2', '1,2', '−', 'minusda', 'holat'] as $held) {
+            $this->assertStringNotContainsString($held, $stock[0]['text']);
+        }
+
+        // The same evening to the owners in private: the quantities are there
+        $this->setting(['recipients' => 'owners']);
+        OwnerReportRun::query()->delete();
+        $this->telegram();
+        $this->dispatch();
+        $private = $this->stockMessages();
+        $this->assertSame([(string) $this->owner->telegram_id], array_column($private, 'chat'));
+        $this->assertStringContainsString("• Paxta yog'i: −1,2 l (chegara 3 l) — minusda\n• Go'sht: 3,2 kg (chegara 5 kg)", $private[0]['text']);
+
+        // A group id that got onto an owner's row is a group all the same
+        $this->owner->forceFill(['telegram_id' => '-100777'])->save();
+        OwnerReportRun::query()->delete();
+        $this->telegram();
+        $this->dispatch();
+        foreach ($this->stockMessages() as $message) {
+            $this->assertStringNotContainsString('3,2', $message['text'], $message['chat']);
+        }
+    }
+
     public function test_switched_off_or_with_nothing_to_say_no_message_is_sent(): void
     {
         $this->daySales();

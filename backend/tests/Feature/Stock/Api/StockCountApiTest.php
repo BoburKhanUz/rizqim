@@ -136,8 +136,8 @@ class StockCountApiTest extends TestCase
         $review = $this->stock('GET', "/counts/{$uuid}/review")->assertOk();
         $review->assertJsonPath('data.count.uuid', $uuid);
         $this->assertSame([
-            ['ingredient_id' => $this->rice->id, 'name' => 'Guruch', 'base_unit' => 'kg', 'counted' => '48.000000', 'expected' => '49.000000', 'difference' => '-1.000000'],
-            ['ingredient_id' => $this->oil->id, 'name' => "Yog'", 'base_unit' => 'l', 'counted' => '3.000000', 'expected' => '0.000000', 'difference' => '3.000000'],
+            ['ingredient_id' => $this->rice->id, 'name' => 'Guruch', 'base_unit' => 'kg', 'counted' => '48.000000', 'expected' => '49.000000', 'difference' => '-1.000000', 'entered_by' => ['id' => $this->manager->id, 'name' => $this->manager->name]],
+            ['ingredient_id' => $this->oil->id, 'name' => "Yog'", 'base_unit' => 'l', 'counted' => '3.000000', 'expected' => '0.000000', 'difference' => '3.000000', 'entered_by' => ['id' => $this->manager->id, 'name' => $this->manager->name]],
         ], $review->json('data.lines'));
         $this->assertSame([
             'receipts' => [['uuid' => (string) $receipt->uuid, 'occurred_at' => "{$day}T09:10:00.000000Z", 'lines' => [['ingredient_id' => $this->rice->id, 'name' => 'Guruch', 'base_unit' => 'kg', 'quantity' => '10.000000']]]],
@@ -225,7 +225,7 @@ class StockCountApiTest extends TestCase
         $this->stock('POST', "/counts/{$third}/reopen", ['reason' => 'Rahbar'], $this->manager)->assertStatus(403);
 
         $this->assertSame(0, StockMovement::where('kind', 'adjust')->count());
-        $this->assertSame(['stock.count_cancelled', 'stock.count_cancelled', 'stock.count_opened', 'stock.count_opened', 'stock.count_opened', 'stock.count_reopened', 'stock.count_submitted', 'stock.count_submitted'], AuditLog::where('action', 'like', 'stock.count_%')->orderBy('action')->pluck('action')->all());
+        $this->assertSame(['stock.count_cancelled', 'stock.count_cancelled', 'stock.count_lines_changed', 'stock.count_lines_changed', 'stock.count_opened', 'stock.count_opened', 'stock.count_opened', 'stock.count_reopened', 'stock.count_submitted', 'stock.count_submitted'], AuditLog::where('action', 'like', 'stock.count_%')->orderBy('action')->pluck('action')->all());
     }
 
     public function test_somebody_who_only_counts_reaches_only_the_counts_they_opened(): void

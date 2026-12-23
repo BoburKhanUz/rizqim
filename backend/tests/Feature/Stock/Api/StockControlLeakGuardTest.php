@@ -287,8 +287,13 @@ class StockControlLeakGuardTest extends TestCase
         $this->assertTrue(app(PermissionService::class)->has($cook, Permission::COSTS_VIEW));
 
         $this->walkBlind('cook with stock.count and stray rows', $cook);
-        // stock.adjust alone passes the count pages' permission check: still a counter there
-        $this->walkBlind('waiter with stray rows only', $waiter);
+        // stock.adjust alone passes the route's permission check and opens nothing (security review S2): on a floor
+        // role it counts for nothing, the count pages ask them for stock.count
+        $this->stock('GET', "/counts?branch_id={$this->branch->id}", [], $waiter)->assertStatus(403);
+        $this->openCount($waiter)->assertStatus(403);
+        // With stock.count: a counter, blind, whatever the stray rows say
+        $this->grant(UserRole::WAITER, Permission::STOCK_COUNT);
+        $this->walkBlind('waiter with stock.count and stray rows', $waiter);
     }
 
     public function test_a_manager_whose_stock_adjust_was_taken_away_counts_blind(): void

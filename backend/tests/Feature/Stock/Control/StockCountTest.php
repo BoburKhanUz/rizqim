@@ -71,15 +71,24 @@ class StockCountTest extends TestCase
             $this->line($count, $this->meat)->counted_quantity, $this->line($count, $this->rice)->counted_quantity, $this->line($count, $this->oil)->counted_quantity,
         ]);
 
-        // Typed again: the line is replaced; a null quantity takes the line out; the others stay
+        // Typed again: the line is replaced; a null quantity takes the line out; the others stay. Only the opener
+        // and the owner type (security review B1): anybody else is refused, an approver too
         $cook = $this->makeStaff(UserRole::COOK, $this->branch);
-        $count = $this->counts()->setLines($count, [
+        $again = [
             ['ingredient_id' => $this->meat->id, 'quantity' => '9', 'unit' => 'kg'],
             ['ingredient_id' => $this->oil->id, 'quantity' => null, 'unit' => 'l'],
-        ], $cook);
+            // The figure the line holds: it stays the manager's
+            ['ingredient_id' => $this->rice->id, 'quantity' => '0', 'unit' => 'g'],
+        ];
+        foreach ([$cook, $this->makeStaff(UserRole::MANAGER)] as $stranger) {
+            $this->assertRefusal('not_own_draft', 403, fn () => $this->counts()->setLines($count, $again, $stranger));
+        }
+        $this->assertSame('8.500000', $this->line($count, $this->meat)->counted_quantity);
+        $count = $this->counts()->setLines($count, $again, $this->owner);
         $this->assertSame(2, $count->lines_count);
-        $this->assertSame(['9.000000', $cook->id], [$this->line($count, $this->meat)->counted_quantity, $this->line($count, $this->meat)->entered_by]);
+        $this->assertSame(['9.000000', $this->owner->id], [$this->line($count, $this->meat)->counted_quantity, $this->line($count, $this->meat)->entered_by]);
         $this->assertSame($this->manager->id, $this->line($count, $this->rice)->entered_by);
+        $this->assertSame([$this->manager->id, $this->owner->id], $count->refresh()->editors);
         $this->assertFalse(StockCountLine::where('count_id', $count->id)->where('ingredient_id', $this->oil->id)->exists());
         $frozen = $this->line($count, $this->meat);
         $this->assertSame([null, null, null, null, null, null], [$frozen->expected_quantity, $frozen->difference, $frozen->unit_cost, $frozen->counted_at, $frozen->previous_line_id, $frozen->movement_id]);
@@ -95,12 +104,12 @@ class StockCountTest extends TestCase
         $this->travelTo(Carbon::parse('2026-12-20 09:45:00'));
         $this->assertSame('2026-12-20 09:30:15', $this->counts()->submit($count, $cook)->counted_at->toDateTimeString());
         // A submitted count takes no more lines
-        $this->assertRefusal('count_changed', 409, fn () => $this->counts()->setLines($count, $this->countLines([[$this->meat, '1']]), $cook));
+        $this->assertRefusal('count_changed', 409, fn () => $this->counts()->setLines($count, $this->countLines([[$this->meat, '1']]), $this->manager));
 
         // Nothing was posted
         $this->assertSame(0, StockMovement::count());
         $this->assertSame([null, null], $this->held($this->meat));
-        $this->assertSame(['stock.count_opened', 'stock.count_submitted'], $this->auditActions('stock.count'));
+        $this->assertSame(['stock.count_opened', 'stock.count_lines_changed', 'stock.count_lines_changed', 'stock.count_submitted'], $this->auditActions('stock.count'));
     }
 
     public function test_a_branch_has_one_open_count_and_the_refusal_names_it(): void
@@ -174,7 +183,7 @@ class StockCountTest extends TestCase
 
         $this->assertSame(
             ['stock.count_opened', 'stock.count_submitted', 'stock.count_reopened', 'stock.count_submitted', 'stock.count_cancelled', 'stock.count_opened', 'stock.count_submitted', 'stock.count_opened'],
-            $this->auditActions('stock.count'),
+            array_values(array_diff($this->auditActions('stock.count'), ['stock.count_lines_changed'])),
         );
     }
 
@@ -355,16 +364,18 @@ class StockCountTest extends TestCase
         $refused = $this->assertRefusal('own_count', 403, fn () => $this->counts()->post($count, $this->manager));
         $this->assertStringContainsString('boshqa odam', $refused->getMessage());
         $this->assertSame([StockCountStatus::SUBMITTED, 0], [$count->refresh()->status, StockMovement::where('kind', 'adjust')->count()]);
-        // Typed by one person and sent in by another: the one who sent it in answers for it
+        // Somebody who had no hand in it approves
         $this->assertSame(false, $this->counts()->post($count, $other)['already']);
         $this->assertSame('9.000000', $this->held($this->meat)[0]);
 
-        // Sent back and sent in again by somebody else: the rule follows the new submitter
+        // Sent back and sent in again by somebody else: neither the one who opened and typed it nor the one who
+        // sent it in approves (security review B1); a third person does
         $count = $this->submitted([[$this->meat, '8']], $other);
         $this->assertRefusal('own_count', 403, fn () => $this->counts()->post($count, $other));
         $count = $this->counts()->submit($this->counts()->reopen($count, 'Qayta sanang', $this->owner), $this->manager);
         $this->assertRefusal('own_count', 403, fn () => $this->counts()->post($count, $this->manager));
-        $this->assertSame(false, $this->counts()->post($count, $other)['already']);
+        $this->assertRefusal('own_count', 403, fn () => $this->counts()->post($count, $other));
+        $this->assertSame(false, $this->counts()->post($count, $this->makeStaff(UserRole::MANAGER))['already']);
 
         // The owner counts and approves alone
         $count = $this->submitted([[$this->meat, '7.5']], $this->owner);

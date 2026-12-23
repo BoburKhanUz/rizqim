@@ -21,6 +21,11 @@ use Illuminate\Support\Facades\DB;
  * That is why it may go wherever the report goes (OwnerDailyReports::chats), the store's group included, and why
  * switching it on or off needs no costs permission. Keep it so: whoever adds a line here adds no figure in so'm.
  *
+ * NO HELD QUANTITY IN A GROUP (security review S1): the floor reads the store's group, and a count is blind — the
+ * counter must not be told what the books hold. With `$quantities` false (every chat that is not an owner's private
+ * one) a low ingredient is its name and its threshold only: no quantity, no "minusda", and the list by name, not by
+ * urgency. The owners' private chats get the quantities.
+ *
  * Sent only when the owner left it on (owner_report_settings.include_low_stock, on by default), after a report that
  * was sent, and only when there is something to say (null otherwise). Built by the worker of the `reports` queue,
  * like the report itself: nothing on the till's path calls this. The balances are those of the moment the report is
@@ -58,8 +63,9 @@ final class StockNote
      *
      * @param  list<Branch>  $branches  the store's branches
      * @param  string  $businessDate  YYYY-MM-DD: the day the report is about (its write-offs are counted)
+     * @param  bool  $quantities  false for a chat the floor may read (a group): names and thresholds only
      */
-    public function text(Store $store, array $branches, string $businessDate): ?string
+    public function text(Store $store, array $branches, string $businessDate, bool $quantities = true): ?string
     {
         $zone = StoreTimezone::of($store);
         $today = CarbonImmutable::now($zone)->toDateString() === $businessDate;
@@ -72,7 +78,7 @@ final class StockNote
             if ((int) $branch->store_id !== (int) $store->id) {
                 continue;
             }
-            $block = $this->block($store, $branch, $businessDate, $zone, $day);
+            $block = $this->block($store, $branch, $businessDate, $zone, $day, $quantities);
             if ($block === null) {
                 continue;
             }
@@ -95,7 +101,7 @@ final class StockNote
     }
 
     /** One branch's lines under its heading, or null when it has nothing to say. */
-    private function block(Store $store, Branch $branch, string $businessDate, string $zone, string $day): ?string
+    private function block(Store $store, Branch $branch, string $businessDate, string $zone, string $day, bool $quantities): ?string
     {
         $storeId = (int) $store->id;
         $branchId = (int) $branch->id;
@@ -109,11 +115,17 @@ final class StockNote
 
         $lines = ['📦 Ombor — ' . mb_substr((string) $branch->name, 0, 60)];
         if ($low !== []) {
-            $lines[] = 'Kam qoldi (hisobot vaqtidagi holat):';
+            if (!$quantities) {
+                // Not even the order tells how much is held
+                usort($low, fn (array $a, array $b) => strcmp(mb_strtolower($a['name']), mb_strtolower($b['name'])) ?: ($a['ingredient_id'] <=> $b['ingredient_id']));
+            }
+            $lines[] = $quantities ? 'Kam qoldi (hisobot vaqtidagi holat):' : 'Kam qoldi:';
             foreach (array_slice($low, 0, self::MAX_LINES) as $row) {
                 $unit = MenuUnit::tryFrom((string) $row['unit'])?->label() ?? '';
-                $lines[] = '• ' . mb_substr($row['name'], 0, 40) . ': ' . self::quantity($row['quantity'], $unit)
-                    . ' (chegara ' . self::quantity($row['min_quantity'], $unit) . ')' . ($row['negative'] ? ' — minusda' : '');
+                $threshold = ' (chegara ' . self::quantity($row['min_quantity'], $unit) . ')';
+                $lines[] = '• ' . mb_substr($row['name'], 0, 40) . ($quantities
+                    ? ': ' . self::quantity($row['quantity'], $unit) . $threshold . ($row['negative'] ? ' — minusda' : '')
+                    : $threshold);
             }
             if (count($low) > self::MAX_LINES) {
                 $lines[] = '… va yana ' . (count($low) - self::MAX_LINES) . ' ta';

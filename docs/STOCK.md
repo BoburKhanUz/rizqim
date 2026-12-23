@@ -231,10 +231,10 @@ ledger. Code: `Control/StockCounts`, `Control/CountView`.
 | Step | Endpoint (`/owner/stock/counts…`) | What it does |
 |---|---|---|
 | open | `POST /counts` (`Idempotency-Key`) | a draft. While the branch has a draft or a submitted count: 409 `count_open` |
-| type | `PUT /counts/{uuid}/lines` | upsert by ingredient (g / kg / ml / l / piece, converted to the base unit). `0` is a count; `null` removes the line. An ingredient without a line is **not counted and not touched**. At most 500 lines, 100 000 base units each |
+| type | `PUT /counts/{uuid}/lines` | upsert by ingredient (g / kg / ml / l / piece, converted to the base unit). `0` is a count; `null` removes the line. An ingredient without a line is **not counted and not touched**. At most 500 lines, 100 000 base units each. Only **the count's opener and the owner** type or remove lines: anybody else, an approver included, gets 403 `not_own_draft` |
 | submit | `POST …/submit` | needs a line; `counted_at` = the server's clock now (no backdating) |
 | send back | `POST …/reopen` (`reason`) | approver; back to draft, `counted_at` cleared, the reason is shown to the counter |
-| review | `GET …/review` | approver; counted, expected, difference, and the receipts and write-offs stamped after `counted_at` |
+| review | `GET …/review` | approver; counted, expected, difference and `entered_by` (who set the line's figure), and the receipts and write-offs stamped after `counted_at` |
 | approve | `POST …/post` | approver; posts the adjustments and freezes the count |
 | cancel | `POST …/cancel` (`reason`) | approver: any open count; a counter: their own draft (their own in another state: 403 `not_own_draft`) |
 
@@ -258,8 +258,14 @@ the lock not free in 3 s: 409 `stock_busy`.
   for a count they did not open names no `uuid` or status. The blindness is as good as the grants: with `stock.view` the same person reads the
   balances on the Qoldiq page.
 - **Two people.** A count takes effect only after the owner or a manager with `stock.adjust` approves it. A manager
-  cannot approve a count **they submitted** (403 `own_count`); the owner can.
-- Audit: `stock.count_opened`, `…_submitted`, `…_reopened`, `…_cancelled`, `…_posted` (number of lines and of
+  cannot approve a count **they had a hand in** (403 `own_count`): one they opened, sent in, or typed a line of — a
+  line replaced or removed since included (`stock_counts.editors` remembers everybody who changed a line). The owner
+  can. An approver who did not open the count **does not edit its lines**: they correct it by sending it back with a
+  reason (`reopen`), and the counter fixes it.
+- `stock.adjust` counts only on the owner's and a manager's role, on the counters' pages too: a stray override row on
+  a floor role opens no count page (such a caller is asked for `stock.count`).
+- Audit: `stock.count_opened`, `…_lines_changed` (every change of a line, by anybody: ingredient, old → new quantity;
+  nothing when nothing changed), `…_submitted`, `…_reopened`, `…_cancelled`, `…_posted` (number of lines and of
   differing ones, the three largest differences, and the so'm of shortage and surplus of the adjustments).
 
 ## 8. Variance report (farq hisoboti)
@@ -346,7 +352,9 @@ per branch of the report:
 - how many counts wait for approval;
 - how many write-offs (not voided) the business day had.
 
-It has **no so'm**, so it may go to the store's group. Nothing to say: no message. On by default; the owner switches it
+It has **no so'm**, so it may go to the store's group. In a **group chat** (any chat that is not an owner's private
+one) a low ingredient is its **name and threshold only**, listed by name: no held quantity, no "minusda" — the floor
+reads the group and a count is blind. The owners' private chats get the quantities. Nothing to say: no message. On by default; the owner switches it
 off with `include_low_stock` ("Ombor xabari") in the daily report settings. Before reading balances the job runs the
 sweeper when a branch has a threshold. A failure here never holds up the report.
 
@@ -396,9 +404,15 @@ ledger is never changed.
   until the next count.
 - Variance does not say why: a theft, a wrong recipe, a wrong qozon yield or a missing recipe all look like shortage.
 - A posted count cannot be undone; a wrong one is corrected by a new count.
-- A manager's `own_count` rule looks at who **submitted**, not at who typed the lines. A manager holds `stock.manage`
-  and `stock.adjust`, so can write off and void without a second person. The audit log and the nightly message are
-  the control.
+- An approver who did not open a count cannot change its figures: they **correct it by sending it back** with a
+  reason. Nobody but the owner approves a count they opened, sent in or typed into (§7). A manager still holds
+  `stock.manage` and `stock.adjust`, so can write off and void a write-off without a second person. The audit log
+  and the nightly message are the control.
+- The nightly stock message in a **group chat** carries names and thresholds only, never the held quantity.
+- A void with "Taom pishmagan: qoldiqqa qaytarish" (`restock: true`) is **not waste**: nothing is written off. That
+  mark is decided by whoever may void the line; nobody in the store room confirms it.
+- The database refuses a `stock_writeoffs.reason` outside the form's five, and a `stock_movements` row whose source
+  is `count` with a kind other than `adjust`, or `writeoff` with a kind other than `waste`.
 - Low stock is read when looked at and at report time; there is no push alert and no till warning. A store that sets
   thresholds but enters no stock-in gets the same list every night.
 - **Lag:** stock leaves at payment (plus up to five minutes), so an open tab is not deducted yet.

@@ -887,7 +887,9 @@ $owner = [
     'PUT api/v1/owner/stock/counts/{uuid}/lines' => [
         'params' => $uuid('stock_count'),
         'body' => fn (array $s) => ['lines' => [['ingredient_id' => $s['ingredient']->id, 'quantity' => '3', 'unit' => 'kg']]],
-        'ok' => $o(200, 200, 403),
+        // The world's count was opened by the owner: only the opener and the owner type its lines (A3 security
+        // review B1), so the manager is answered 403 not_own_draft
+        'ok' => $o(200, 403, 403),
     ],
     'POST api/v1/owner/stock/counts/{uuid}/submit' => ['params' => $uuid('stock_count'), 'ok' => $o(200, 200, 403)],
     'POST api/v1/owner/stock/counts/{uuid}/cancel' => ['params' => $uuid('stock_count'), 'body' => fn (array $s) => ['reason' => 'Xato ochilgan'], 'ok' => $o(200, 200, 403)],

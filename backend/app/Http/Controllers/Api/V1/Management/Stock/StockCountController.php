@@ -10,6 +10,7 @@ use App\Domain\Pos\Stock\StockView;
 use App\Enums\Permission;
 use App\Enums\RecipeUnit;
 use App\Enums\StockCountStatus;
+use App\Enums\UserRole;
 use App\Models\StockCount;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\HeaderParameter;
@@ -25,10 +26,13 @@ use Illuminate\Validation\Rule;
  * posted (or cancelled). Typing and submitting change nothing in the store room's books; only the approval (post)
  * does, as `adjust` movements. One open count per branch. The web panel and the Mini App login only.
  *
- * Who: opening, typing, submitting and cancelling one's own draft need stock.count or stock.adjust (the owner may
- * grant stock.count to any role). Sending back, cancelling somebody else's or a submitted count, the review, the
- * approval and the variance report are the APPROVER's: the owner or a manager holding stock.adjust (role and
- * permission both). A manager does not approve a count they submitted themselves (403 `own_count`); the owner does.
+ * Who: opening, typing, submitting and cancelling one's own draft need stock.count (the owner may grant it to any
+ * role), or the approver's stock.adjust. Sending back, cancelling somebody else's or a submitted count, the review,
+ * the approval and the variance report are the APPROVER's: the owner or a manager holding stock.adjust (role and
+ * permission both; stock.adjust on any other role counts for nothing, here and on the counters' pages). Lines are
+ * typed by the count's opener and by the owner only: an approver who did not open the count corrects it by sending
+ * it back with a reason (403 `not_own_draft`). A manager does not approve a count they had a hand in (opened, sent
+ * in, or typed a line of: 403 `own_count`); the owner does.
  *
  * The count is BLIND: somebody who only counts is given the header, the state and the typed quantities. No expected
  * quantity, no difference, no balance and no so'm is in any answer to them, an error or a retry included; the
@@ -89,7 +93,8 @@ class StockCountController extends StockController
      *
      * Opens a draft for the branch; `note` is optional. A branch has ONE open count: while it has a draft or a
      * submitted one the answer is 409 `count_open` with `data.uuid` (and `data.status`) of that count. For a caller
-     * who does not approve and did not open that count the 409 carries the reason only (no `uuid`, no `status`).
+     * who does not approve and did not open that count the 409 carries the reason only (no `uuid`, no `status`); so
+     * does a retry with the key of a count such a caller may not read.
      *
      * The key (`Idempotency-Key` header, or `idempotency_key` in the body) is a new UUID per count and the same one
      * on a retry: a retry answers the first count (200, `replayed` true) and writes nothing. Without one: 428. 409
@@ -116,7 +121,11 @@ class StockCountController extends StockController
             if ($e->reason !== 'count_open' || $this->approves($request, $branch) || $this->opened($e->context['uuid'] ?? null, $actor->id)) {
                 throw $e;
             }
-            throw PosActionException::conflict('count_open', "Bu filialda ochiq sanoq bor. Uni menejer ochib ko'ra oladi.");
+            throw self::openElsewhere();
+        }
+        // The key of a count the caller may not read (somebody else's, and they do not approve) answers no header
+        if ($result['replayed'] && !$this->approves($request, $branch) && (int) $result['count']->created_by !== (int) $actor->id) {
+            throw self::openElsewhere();
         }
 
         return $this->success(
@@ -152,6 +161,9 @@ class StockCountController extends StockController
      * Each line replaces the count's line of that ingredient; ingredients not named are left as they are, so the page
      * saves row by row. A draft only: 409 `count_changed` otherwise. 422: `lines`, `lines.N.ingredient_id`,
      * `lines.N.quantity`, `lines.N.unit`. Answers `count` and `lines` as GET /owner/stock/counts/{uuid}.
+     *
+     * Only whoever opened the count and the owner type its lines: 403 `not_own_draft` for an approver who did not
+     * open it (they send it back with a reason: POST .../reopen). Every change is written to the audit log.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{count: ' . StockShapes::COUNT . ', lines: list<' . StockShapes::COUNT_LINE . '>}}')]
     public function lines(Request $request, string $uuid): JsonResponse
@@ -221,7 +233,8 @@ class StockCountController extends StockController
      *
      * `reason` is required. An approver (the owner or a manager with stock.adjust) cancels any draft or submitted
      * count of the branch. Somebody who only counts cancels a DRAFT they opened themselves; their own count in
-     * another state is 403 `not_own_draft`, somebody else's is 404. A count already cancelled is answered as it is; 409 `count_changed` for a posted one.
+     * another state is 403 `not_own_draft`, somebody else's is 404. A count already cancelled is answered as it is
+     * (one's own too: a retry is safe); 409 `count_changed` for a posted one.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{count: ' . StockShapes::COUNT . '}}')]
     public function cancel(Request $request, string $uuid): JsonResponse
@@ -232,7 +245,8 @@ class StockCountController extends StockController
         $approves = $this->approves($request, $count);
         if (!$approves) {
             // Whoever reached the count (count() checked the permission and the branch) cancels a draft they opened
-            $own = (int) $count->created_by === (int) $user->id && $count->status === StockCountStatus::DRAFT;
+            // (or one already cancelled: the retry is answered the count as it is, nothing is written)
+            $own = (int) $count->created_by === (int) $user->id && in_array($count->status, [StockCountStatus::DRAFT, StockCountStatus::CANCELLED], true);
             if (!$own) {
                 throw new HttpResponseException($this->error("Faqat o'zingiz ochgan qoralama sanoqni bekor qila olasiz.", ['reason' => 'not_own_draft'], 403));
             }
@@ -247,7 +261,8 @@ class StockCountController extends StockController
      *
      * The approver's page of a submitted count: `lines[]` by name with `counted`, `expected` (what the books held at
      * `counted_at`: the balance now minus everything that happened after it; computed now, so it moves while late
-     * sales arrive) and `difference` (counted − expected: what the approval will post). `after_count`: the
+     * sales arrive), `difference` (counted − expected: what the approval will post) and `entered_by` ({id, name}:
+     * who set the line's figure). `after_count`: the
      * `receipts[]` and `writeoffs[]` of the branch entered with a time after the count (`uuid`, `occurred_at`,
      * `lines[]`): goods that were already on the shelf when it was counted are counted twice, so send the count back
      * or void them. Of a posted count: the frozen figures. Quantities only. The owner or a manager with stock.adjust.
@@ -264,7 +279,7 @@ class StockCountController extends StockController
      *
      * Posts an `adjust` movement for every line whose count differs from what the books held at `counted_at` and
      * freezes the count. The owner or a manager with stock.adjust; 403 `own_count`: a manager does not approve a
-     * count they submitted themselves (the owner does). Safe to repeat: a count already posted answers 200 with
+     * count they opened, sent in or typed a line of (the owner does). Safe to repeat: a count already posted answers 200 with
      * `already` true and writes nothing (an Idempotency-Key is accepted and not needed). 409 `count_changed`: the
      * count is not submitted (sent back or cancelled meanwhile); 409 `stock_busy`: the ledger is busy, try again.
      */
@@ -309,11 +324,24 @@ class StockCountController extends StockController
     }
 
     /**
-     * The permission the caller is on the count pages with (the route let them in with one of the two).
+     * The permission the caller is on the count pages with. The route let them in with one of the two, but
+     * stock.adjust counts only for an approver's role (the owner, a manager), as in approves(): a stray override
+     * row on a floor role opens no count page, so such a caller is asked for stock.count like anybody of the floor.
      */
     private function countPermission(Request $request): Permission
     {
-        return $this->permissions->has($this->actor($request), Permission::STOCK_COUNT) ? Permission::STOCK_COUNT : Permission::STOCK_ADJUST;
+        $user = $this->actor($request);
+        if ($this->permissions->has($user, Permission::STOCK_COUNT) || !in_array($user->role, [UserRole::OWNER, UserRole::MANAGER], true)) {
+            return Permission::STOCK_COUNT;
+        }
+
+        return Permission::STOCK_ADJUST;
+    }
+
+    /** 409 `count_open` that names nothing of the open count: for a caller who may not read it. */
+    private static function openElsewhere(): PosActionException
+    {
+        return PosActionException::conflict('count_open', "Bu filialda ochiq sanoq bor. Uni menejer ochib ko'ra oladi.");
     }
 
     /**

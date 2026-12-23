@@ -214,7 +214,10 @@ ko'radi. Filialda boshqa odam ochgan sanoq tugamagan bo'lsa, yangisini ocha olma
    **Qaytarish** (sababini yozing).
 3. **Tasdiqlash**. Qoldiq faqat shu paytda o'zgaradi. Buni ortga qaytarib bo'lmaydi; xato bo'lsa, qayta sanang.
 
-Menejer o'zi yuborgan sanoqni o'zi tasdiqlay olmaydi. Ega tasdiqlay oladi. Sanoq yuborilgandan keyin sotilgan yoki
+Menejer o'zi ochgan, yuborgan yoki qator kiritgan sanoqni o'zi tasdiqlay olmaydi. Ega tasdiqlay oladi. Sanoq
+qatorlarini faqat uni ochgan odam va ega o'zgartiradi: tasdiqlovchi menejer xato ko'rsa, raqamni o'zi tuzatmaydi,
+sanoqni sababi bilan **qaytaradi** va sanagan odam tuzatadi. Tekshirish sahifasida har qatorni kim kiritgani
+ko'rinadi. Sanoq yuborilgandan keyin sotilgan yoki
 kirim qilingan mahsulot hisobdan yo'qolmaydi: u sanalgan miqdorning ustiga qo'shiladi yoki ayriladi.
 
 ### Farq hisoboti: misol
@@ -259,7 +262,7 @@ Sahifadagi hisobot ikki qismdan iborat, ular bir-biriga qo'shilmaydi:
 
 - **Masalliq chiqiti** — hisobdan chiqarilganlar va **pishirilib bekor qilingan taomlar**: oshxonaga yuborilgan, keyin
   to'lovdan oldin o'chirilgan taom masalliqlari o'zi yoziladi. Kassada o'chirishda **Taom pishmagan: qoldiqqa qaytarish**
-  belgilansa, yozilmaydi. Bu hisob shu imkoniyat do'koningizda ishga tushgan kundan boshlanadi: eski o'chirishlar
+  belgilansa, yozilmaydi: bu chiqit emas, buni taomni o'chirish huquqi bor odamning o'zi hal qiladi. Bu hisob shu imkoniyat do'koningizda ishga tushgan kundan boshlanadi: eski o'chirishlar
   qo'shilmaydi. Bekor qilingan onlayn buyurtmalar ham kirmaydi.
 - **Tayyor taom chiqiti** — qozondan hisobdan chiqarilgan porsiyalar. Ombordan qayta ayrilmaydi: masalliqlar qozon
   ochilganda ketgan.
@@ -271,7 +274,9 @@ Har masalliqqa filial bo'yicha chegara qo'ying: **Qoldiq** sahifasida **Chegara*
 **Faqat kam qolganlar** filtri va "≈ 3 kunga yetadi" (oxirgi 7 kun sarfiga qarab) ham bor.
 
 **Kechki Telegram xabari.** Kunlik hisobotdan keyin alohida qisqa xabar keladi: kam qolgan masalliqlar, tasdiq kutayotgan
-sanoqlar va o'sha kungi hisobdan chiqarishlar soni. Unda **so'm yo'q**. Aytadigan gap bo'lmasa, kelmaydi. O'chirish:
+sanoqlar va o'sha kungi hisobdan chiqarishlar soni. Unda **so'm yo'q**. Hisobot do'kon **guruhiga** borsa, guruhda
+faqat masalliq nomi va chegarasi yoziladi, qancha qolgani yozilmaydi (sanayotgan xodim qoldiqni bilmasligi kerak);
+qoldiq miqdori faqat eganing shaxsiy chatiga boradi. Aytadigan gap bo'lmasa, kelmaydi. O'chirish:
 kunlik hisobot sozlamalaridagi **Ombor xabari (kam qolgan masalliqlar)**.
 
 Eslatma darhol kelmaydi (sotuv ombordan bir necha daqiqadan keyin ayriladi) va kassada ogohlantirish chiqmaydi: kassa

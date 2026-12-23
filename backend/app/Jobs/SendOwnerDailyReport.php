@@ -277,8 +277,9 @@ class SendOwnerDailyReport extends SendTelegramRequest
 
     /**
      * Wave A3 (design 3.7): the stock message of the day (OwnerDailyReports::stockNote) after the report, to the
-     * report's own chats — the owners in private or the store's group: it names no money (StockNote). On unless the
-     * owner switched it off; nothing is sent when no branch has anything to say.
+     * report's own chats — the owners in private or the store's group: it names no money (StockNote). The group is
+     * told names and thresholds only, never what is held (a count is blind). On unless the owner switched it off;
+     * nothing is sent when no branch has anything to say.
      *
      * An extra, like the profit message: it never decides the run's state. What went out is kept in the run
      * (`totals.delivered.stock`) and not sent again; a refusal is logged; an outage is tried again with the job while
@@ -298,13 +299,18 @@ class SendOwnerDailyReport extends SendTelegramRequest
         if ($chats === []) {
             return false;
         }
-        $text = $reports->stockNote($store, $setting, $this->businessDate, !$this->swept);
-        $this->swept = true;
-        if ($text === null) {
-            return false;
-        }
-
+        // Two texts: with what is held for an owner's private chat, names and thresholds only for a group
+        $texts = [];
         foreach ($chats as $chat) {
+            $private = $reports->stockNoteIsPrivate($store, $chat);
+            if (!array_key_exists((int) $private, $texts)) {
+                $texts[(int) $private] = $reports->stockNote($store, $setting, $this->businessDate, !$this->swept, $private);
+                $this->swept = true;
+            }
+            $text = $texts[(int) $private];
+            if ($text === null) {
+                continue;
+            }
             try {
                 $response = $telegram->call('sendMessage', ['chat_id' => $chat, 'text' => $text]);
                 $retryable = !$response->successful() && $telegram->isRetryable($response);

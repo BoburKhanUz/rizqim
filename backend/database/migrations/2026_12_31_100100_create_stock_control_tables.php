@@ -97,6 +97,9 @@ return new class extends Migration
                     $table->string('cancel_reason', 255)->nullable();
                     // Why the approver sent a submitted count back to its draft (cleared by the next submit)
                     $table->string('reopen_reason', 255)->nullable();
+                    // The ids of everybody who typed or removed a line, kept when their line is gone: none of them
+                    // approves the count (StockCounts::post)
+                    $table->jsonb('editors')->default('[]');
                     $table->smallInteger('lines_count')->default(0);
                     $table->timestamps();
 
@@ -164,6 +167,10 @@ return new class extends Migration
                     $table->unique(['store_id', 'idempotency_key']);
                     $table->index(['store_id', 'branch_id', 'written_at']);
                 });
+                if (DB::getDriverName() === 'pgsql') {
+                    // The reasons of the form (StockWasteReason::manual): a cooked void has no header row
+                    DB::statement("ALTER TABLE stock_writeoffs ADD CONSTRAINT stock_writeoffs_reason_check CHECK (reason IN ('spoiled', 'expired', 'dropped', 'staff_meal', 'other'))");
+                }
             });
         }
 

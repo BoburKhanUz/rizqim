@@ -246,7 +246,8 @@ class StockControlTenancyTest extends TestCase
             $this->assertRefused(['23514'], fn () => DB::table('stock_movements')->insert($movement(['source_type' => $source])), "source {$source}");
         }
         foreach (StockMovement::SOURCES as $i => $source) {
-            $this->assertTrue(DB::table('stock_movements')->insert($movement(['source_type' => $source, 'source_id' => 10 + $i])), $source);
+            // A write-off's rows are `waste` (the CHECK pairs the two new sources with their kinds)
+            $this->assertTrue(DB::table('stock_movements')->insert($movement(['source_type' => $source, 'source_id' => 10 + $i] + ($source === 'writeoff' ? ['kind' => 'waste', 'quantity' => '-1'] : []))), $source);
         }
         $this->assertSame(['order_item', 'menu_batch', 'receipt', 'count', 'writeoff'], StockMovement::SOURCES);
         $this->assertStringContainsString("'writeoff'", (string) DB::scalar("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'stock_movements'::regclass AND conname = 'stock_movements_source_type_check'"));
@@ -279,6 +280,66 @@ class StockControlTenancyTest extends TestCase
         $posted = $this->ledgerPost([StockPosting::sale($this->branch->id, $this->meat->id, '0.15', 777, $at), StockPosting::cookedVoid($this->branch->id, $this->meat->id, '0.15', 778, $at)]);
         $this->assertCount(2, $posted);
         $this->assertRefused(['23505'], fn () => $this->ledgerPost([StockPosting::cookedVoid($this->branch->id, $this->meat->id, '0.15', 778, $at)]), 'a cooked void posted twice');
+    }
+
+    /** What the database refuses whoever writes it: a reason nobody may choose, a source with the wrong kind. */
+    private function assertReasonsAndPairsAreChecked(string $who): void
+    {
+        $base = ['store_id' => $this->store->id, 'branch_id' => $this->branch->id];
+        $writeoff = fn (string $reason) => $base + ['uuid' => (string) Str::uuid(), 'idempotency_key' => (string) Str::uuid(), 'reason' => $reason, 'written_at' => now()];
+        $movement = fn (string $kind, string $source, int $id, string $quantity) => $base + [
+            'ingredient_id' => $this->meat->id, 'kind' => $kind, 'quantity' => $quantity, 'quantity_after' => '1',
+            'source_type' => $source, 'source_id' => $id, 'occurred_at' => now(), 'posted_at' => now(),
+        ];
+        $insert = fn (string $table, array $row) => fn () => DB::table($table)->insert($row);
+
+        // stock_writeoffs.reason: the reasons of the form and nothing else (a cooked void has no header)
+        foreach (['theft', 'Spoiled', '', 'voided_cooked', 'adjust'] as $reason) {
+            $this->assertRefused(['23514'], $insert('stock_writeoffs', $writeoff($reason)), "{$who}: reason '{$reason}'");
+        }
+        $this->assertRefused(['23514'], fn () => DB::table('stock_writeoffs')->where('id', $this->writeoff->id)->update(['reason' => 'gift']), "{$who}: a reason changed to an unknown one");
+        foreach (\App\Enums\StockWasteReason::manualValues() as $reason) {
+            $this->assertTrue($insert('stock_writeoffs', $writeoff($reason))(), "{$who}: {$reason}");
+        }
+
+        // stock_movements: a count's rows are `adjust`, a write-off's are `waste`
+        foreach ([['in', 'count', '5'], ['waste', 'count', '-5'], ['sale', 'count', '-5'], ['return', 'count', '5'], ['in', 'writeoff', '5'], ['adjust', 'writeoff', '5'], ['sale', 'writeoff', '-5'], ['return', 'writeoff', '5']] as $i => [$kind, $source, $quantity]) {
+            $this->assertRefused(['23514'], $insert('stock_movements', $movement($kind, $source, 5000 + $i, $quantity)), "{$who}: {$kind} from a {$source}");
+        }
+        $this->assertTrue($insert('stock_movements', $movement('adjust', 'count', 6001, '5'))(), $who);
+        $this->assertTrue($insert('stock_movements', $movement('adjust', 'count', 6002, '-5'))(), $who);
+        $this->assertTrue($insert('stock_movements', $movement('waste', 'writeoff', 6003, '-5'))(), $who);
+        // The reversal of a write-off is a `waste` row of the other sign
+        $this->assertTrue($insert('stock_movements', $movement('waste', 'writeoff', 6004, '5'))(), $who);
+        // The other sources keep their kinds
+        $this->assertTrue($insert('stock_movements', $movement('waste', 'order_item', 6005, '-5'))(), $who);
+        $this->assertTrue($insert('stock_movements', $movement('in', 'receipt', 6006, '5'))(), $who);
+        $this->assertTrue($insert('stock_movements', $movement('sale', 'order_item', 6007, '-5'))(), $who);
+    }
+
+    /** Security review N3. */
+    public function test_the_database_checks_a_write_offs_reason_and_the_kind_of_a_count_or_write_off_row(): void
+    {
+        $this->seedControl();
+        DB::beginTransaction();
+        try {
+            $this->assertReasonsAndPairsAreChecked('login role');
+        } finally {
+            DB::rollBack();
+        }
+
+        $role = TenantRlsPolicyTest::tenantRole();
+        if ($role === null) {
+            return;
+        }
+        DB::beginTransaction();
+        try {
+            DB::unprepared("SET LOCAL ROLE \"{$role}\"; SELECT set_config('app.store_id', '{$this->store->id}', true)");
+            $this->assertSame($role, DB::scalar('SELECT current_user'));
+            $this->assertReasonsAndPairsAreChecked('tenant role');
+        } finally {
+            DB::rollBack();
+        }
     }
 
     #[AsSchemaOwner]

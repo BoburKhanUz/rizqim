@@ -128,7 +128,8 @@ final class CountView
      * ledger held at the count's instant and the difference, computed now as the posting would; of a posted count,
      * the frozen figures. `after_count`: the receipts and write-offs of the branch entered with a time after the
      * count's instant: goods that were on the shelf when it was counted and typed later are counted twice, so the
-     * approver sends the count back or voids them.
+     * approver sends the count back or voids them. Each line names who set its figure (`entered_by`): the approver
+     * sees whose count they sign.
      *
      * 409 `count_changed` for a draft or a cancelled count.
      *
@@ -138,6 +139,7 @@ final class CountView
     {
         $figures = $this->counts->review($count);
         $ingredients = $this->ingredients((int) $count->store_id, array_column($figures, 'ingredient_id'));
+        $names = StockView::names((int) $count->store_id, collect(array_column($figures, 'entered_by')));
 
         $lines = [];
         foreach ($figures as $figure) {
@@ -149,6 +151,7 @@ final class CountView
                 'counted' => StockView::quantity($figure['counted']),
                 'expected' => StockView::quantity($figure['expected']),
                 'difference' => StockView::quantity($figure['difference']),
+                'entered_by' => $figure['entered_by'] === null ? null : ['id' => $figure['entered_by'], 'name' => $names[$figure['entered_by']] ?? null],
             ];
         }
 

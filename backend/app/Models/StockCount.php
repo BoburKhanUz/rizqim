@@ -31,6 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $cancelled_by
  * @property string|null $cancel_reason
  * @property string|null $reopen_reason why the approver sent it back to its draft; cleared by the next submit
+ * @property list<int> $editors ids of everybody who typed or removed a line (kept when the line is gone)
  * @property int $lines_count
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
@@ -56,6 +57,7 @@ class StockCount extends Model
             'posted_by' => 'integer',
             'cancelled_at' => 'datetime',
             'cancelled_by' => 'integer',
+            'editors' => 'array',
             'lines_count' => 'integer',
         ];
     }

@@ -590,15 +590,26 @@ final class OwnerDailyReports
     }
 
     /**
+     * Whether $chat is a person's private chat, where the stock message may name what is held: a user's id (positive)
+     * that is not the store's linked group. Anything else (a group's negative id, a channel's name) is read by the
+     * floor and gets names and thresholds only.
+     */
+    public function stockNoteIsPrivate(Store $store, string $chat): bool
+    {
+        return preg_match('/^[1-9][0-9]*$/', $chat) === 1 && $chat !== (string) $store->telegram_admin_chat_id;
+    }
+
+    /**
      * Wave A3 (design 3.7): the stock message of $businessDate (StockNote) for the branches the report is about, or
      * null — the owner switched it off (it is on by default), none of the branches has anything to say, or it could
      * not be built (logged: the report itself is never held up by it). It names no money, so it goes to the report's
-     * own chats (chats()), the store's group included.
+     * own chats (chats()), the store's group included. $quantities false: the text for a chat the floor may read (a
+     * group): names and thresholds, never what is held (StockNote; stockNoteIsPrivate tells the chats apart).
      *
      * $sweep: when a branch has a threshold, the lines sold since the sweeper's last run are deducted first (the
      * sweep the profit message runs; once per send is enough).
      */
-    public function stockNote(Store $store, OwnerReportSetting $setting, string $businessDate, bool $sweep = true): ?string
+    public function stockNote(Store $store, OwnerReportSetting $setting, string $businessDate, bool $sweep = true, bool $quantities = true): ?string
     {
         if (!$setting->include_low_stock) {
             return null;
@@ -611,7 +622,7 @@ final class OwnerDailyReports
                 app(DailyProfitNote::class)->sweep($store);
             }
 
-            return $this->reading(fn () => $note->text($store, $branches, $businessDate));
+            return $this->reading(fn () => $note->text($store, $branches, $businessDate, $quantities));
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Daily stock note could not be built', ['store_id' => (int) $store->id, 'date' => $businessDate, 'error' => mb_substr($e->getMessage(), 0, 300)]);
 

@@ -274,12 +274,16 @@ class StockControlPermissionsTest extends TestCase
             }
 
             // An override row that should never have been made (written past the service): the permission is theirs,
-            // the role gate still refuses every approver's call, and the count pages treat them as a counter
+            // the role gate still refuses every approver's call, and it opens no count page either (security review
+            // S2: stock.adjust counts for the owner and a manager only; the floor is asked for stock.count)
             $this->strayOverride($role, Permission::STOCK_ADJUST);
             $this->assertTrue(app(PermissionService::class)->has($bound, Permission::STOCK_ADJUST), $role->value);
             $before = [StockMovement::count(), StockCount::where('status', 'posted')->count(), $this->writeoff->refresh()->voided_at];
-            $this->assertMatrix($this->only(['count', 'view', 'manage']), $bound, "{$role->value} with a stray stock.adjust row");
-            $this->assertMatrix($this->only(['count', 'view', 'manage']), $storeWide, "store-wide {$role->value} with a stray stock.adjust row");
+            $this->assertMatrix($this->only(['view', 'manage']), $bound, "{$role->value} with a stray stock.adjust row", true);
+            $this->assertMatrix($this->only(['view', 'manage']), $storeWide, "store-wide {$role->value} with a stray stock.adjust row", true);
+            $this->grant($role, Permission::STOCK_COUNT);
+            $this->assertMatrix($this->only(['count', 'view', 'manage']), $bound, "{$role->value} with stock.count and a stray stock.adjust row");
+            $this->grant($role, Permission::STOCK_COUNT, false);
             $this->assertSame($before, [StockMovement::count(), StockCount::where('status', 'posted')->count(), $this->writeoff->refresh()->voided_at]);
 
             $this->grant($role, Permission::STOCK_MANAGE, false);
