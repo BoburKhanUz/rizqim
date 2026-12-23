@@ -3,6 +3,7 @@
 namespace Tests\Feature\Costing\Sweep;
 
 use App\Domain\Pos\Costing\Sweep\CostSweeper;
+use App\Domain\Realtime\RevisionHooks;
 use App\Enums\RecipeTarget;
 use App\Jobs\CostSoldLines;
 use App\Models\IngredientPrice;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use ReflectionProperty;
 use Tests\Feature\Stock\Sweep\StockSweepFixtures;
 use Tests\TestCase;
 
@@ -69,6 +71,16 @@ class SalePathUntouchedTest extends TestCase
     }
 
     /**
+     * RevisionHooks remembers parent rows for two seconds of wall clock, so a slow run would read one of them again:
+     * each measured run starts with a fresh instance whose memo cannot age.
+     */
+    private function pinRevisionMemo(): void
+    {
+        app()->forgetInstance(RevisionHooks::class);
+        (new ReflectionProperty(RevisionHooks::class, 'parentsAt'))->setValue(app(RevisionHooks::class), PHP_FLOAT_MAX);
+    }
+
+    /**
      * One sale of two burgers through the API: bill, cash payment (the receipt is issued and the order closes).
      * Returns the statements it ran and the sold line.
      *
@@ -80,6 +92,7 @@ class SalePathUntouchedTest extends TestCase
         $line = OrderItem::create(['order_id' => $order->id, 'product_variant_id' => $this->variant->id, 'product_name' => 'Cheeseburger', 'quantity' => 2, 'unit' => 'piece', 'unit_price' => '50000', 'total_price' => '100000']);
         $order->forceFill(['subtotal' => '100000', 'total_price' => '100000'])->save();
 
+        $this->pinRevisionMemo();
         $sql = [];
         DB::listen(function ($query) use (&$sql) {
             $sql[] = $query->sql;

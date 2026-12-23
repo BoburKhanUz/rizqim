@@ -24,12 +24,23 @@ export function WasteReport({ period }: { period: StockPeriodQuery }) {
   );
 }
 
-function Total({ label, amount }: { label: string; amount: string | null | undefined }) {
+// The server's figure holds the priced part only: something in it was written off while it had no price
+function Partial() {
+  const { t } = useI18n();
+  return (
+    <span className="ml-1 text-footnote font-normal text-fg-muted" title={t('sc_amountPartialHint')}>
+      {t('sc_amountPartial')}
+    </span>
+  );
+}
+
+function Total({ label, amount, partial }: { label: string; amount: string | null | undefined; partial?: boolean }) {
   const { language } = useI18n();
   if (amount == null) return null;
   return (
     <p className="text-body font-bold text-fg">
       {label}: {exactMoney(amount, language)}
+      {partial && <Partial />}
     </p>
   );
 }
@@ -60,13 +71,18 @@ function Ingredients({ report }: { report: StockWaste }) {
                 <Td numeric>
                   {formatStock(row.quantity, language)} {row.base_unit ? unitLabel(row.base_unit, language) : ''}
                 </Td>
-                {money && <Td numeric>{row.amount == null ? '—' : exactMoney(row.amount, language)}</Td>}
+                {money && (
+                  <Td numeric>
+                    {row.amount == null ? '—' : exactMoney(row.amount, language)}
+                    {row.amount != null && row.amount_partial && <Partial />}
+                  </Td>
+                )}
               </tr>
             ))}
           </tbody>
         </DataTable>
       )}
-      {money && <Total label={t('sc_total')} amount={report.ingredients_amount} />}
+      {money && <Total label={t('sc_total')} amount={report.ingredients_amount} partial={report.ingredients_amount_partial} />}
     </Card>
   );
 }

@@ -10,6 +10,7 @@ use App\Domain\Pos\Stock\Control\StockThresholds;
 use App\Domain\Pos\Stock\Control\StockWriteoffs;
 use App\Domain\Pos\Stock\StockLedger;
 use App\Domain\Pos\Stock\StockPosting;
+use App\Domain\Realtime\RevisionHooks;
 use App\Enums\RecipeTarget;
 use App\Jobs\CostSoldLines;
 use App\Models\Ingredient;
@@ -23,6 +24,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use ReflectionProperty;
 use Tests\Feature\PosSync\PosSyncFixtures;
 use Tests\TestCase;
 
@@ -61,6 +63,16 @@ class SalePathStockControlTest extends TestCase
     }
 
     /**
+     * RevisionHooks remembers parent rows for two seconds of wall clock, so a slow run would read one of them again:
+     * each measured run starts with a fresh instance whose memo cannot age.
+     */
+    private function pinRevisionMemo(): void
+    {
+        app()->forgetInstance(RevisionHooks::class);
+        (new ReflectionProperty(RevisionHooks::class, 'parentsAt'))->setValue(app(RevisionHooks::class), PHP_FLOAT_MAX);
+    }
+
+    /**
      * The journey. Returns the statements it ran.
      *
      * @return list<string>
@@ -68,6 +80,7 @@ class SalePathStockControlTest extends TestCase
     private function journey(): array
     {
         $n = ++$this->journeys;
+        $this->pinRevisionMemo();
         $sql = [];
         DB::listen(function ($query) use (&$sql) {
             // Eager loads write their integer keys into the statement: the ids differ from journey to journey

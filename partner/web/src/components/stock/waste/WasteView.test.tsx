@@ -147,6 +147,21 @@ describe('Chiqit', () => {
     expect(query.get('to')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
+  it('marks a sum that lacks unpriced quantities as partial, row and total', async () => {
+    const full = report(true);
+    mockFetch({
+      ...routes(),
+      'GET /api/v1/owner/stock/waste': () => ok({ ...full, ingredients: full.ingredients.map((row) => ({ ...row, amount_partial: true })), ingredients_amount_partial: true }),
+    });
+    renderPage(<WasteView />);
+    await screen.findByText('Pishgan taom bekor qilindi');
+    const notes = screen.getAllByText('qisman');
+    expect(notes).toHaveLength(2);
+    for (const note of notes) expect(note).toHaveAttribute('title', "Narxi yo'q qatorlar hisobga kirmagan");
+    expect(screen.getByRole('cell', { name: /28\s500 so'm\s*qisman/ })).toBeInTheDocument();
+    expect(screen.getByText(/Jami: 28\s500 so'm/)).toHaveTextContent('qisman');
+  });
+
   it('has no money when the server says so, whatever the permissions', async () => {
     mockFetch(routes(undefined, { seesMoney: false }));
     renderPage(<WasteView />);
