@@ -560,7 +560,7 @@ final class DayReport
      * $from..$to: a non-POS channel, delivered, placed within those days (from the branch's day start of $from to its
      * day start after $to), without a payment on any shift. The one definition of the online part: the day report,
      * the hourly sales (HourlySales) and the accounting export all use it. Indexes: orders (branch_id, created_at,
-     * id) and (store_id, created_at, id); payments (order_id).
+     * id) and (store_id, created_at, id); payments (store_id, order_id) of the payments on a shift (paidOnAShift()).
      *
      * @param  list<Branch>  $branches
      * @return array<int, \Closure(Builder): Builder>
@@ -583,7 +583,7 @@ final class DayReport
                 ->where('orders.created_at', '<', $end->format('Y-m-d H:i:s'))
                 ->whereNotIn('orders.channel', $pos)
                 ->where('orders.status', OrderStatus::DELIVERED->value)
-                ->whereNotExists(self::paidOnAShift());
+                ->whereNotExists(self::paidOnAShift((int) $store->id));
         };
 
         $scopes = [];
@@ -608,14 +608,22 @@ final class DayReport
     /**
      * EXISTS: the order has a payment (paid or refunded) on a shift, so its money is in a shift report.
      *
+     * The store is named on `payments` too. It changes no answer: a payment of an order carries that order's store
+     * (payments.store_id, kept equal to orders.store_id by the application and by the table's triggers), and every
+     * caller asks about the orders of $storeId. But without it PostgreSQL answered "no such payment" for a month of
+     * orders by reading the payments of EVERY store (a hash anti join over a sequential scan); with it the partial
+     * index payments_shift_store_order_index gives it this store's till payments alone.
+     *
      * @return \Closure(Builder): Builder
      */
-    private static function paidOnAShift(): \Closure
+    private static function paidOnAShift(int $storeId): \Closure
     {
         return fn (Builder $paid): Builder => $paid->selectRaw('1')->from('payments')
             ->whereColumn('payments.order_id', 'orders.id')
-            ->whereNotNull('payments.shift_id')
-            ->whereIn('payments.status', ['paid', 'refunded']);
+            ->where('payments.store_id', $storeId)
+            // Written into the statement, not bound: the planner must see that this is the partial index's own
+            // condition whatever the mode of the prepared statement
+            ->whereRaw("payments.shift_id is not null and payments.status in ('paid', 'refunded')");
     }
 
     /**
@@ -648,7 +656,7 @@ final class DayReport
                 ->orWhereNull('orders.channel')
                 ->orWhere('orders.status', '!=', OrderStatus::DELIVERED->value)
                 ->orWhereNotNull('orders.deleted_at')
-                ->orWhereExists(self::paidOnAShift()))
+                ->orWhereExists(self::paidOnAShift((int) $store->id)))
             ->selectRaw('count(*) as count, coalesce(sum(payments.amount), 0) as amount')
             ->first();
 
