@@ -63,7 +63,7 @@ class OrderItem extends Model
         'batch_quantity', 'kitchen_status', 'ready_at', 'round_no', 'fire_mode', 'station_id', 'sent_at', 'due_at',
         'added_by', 'voided_at', 'voided_by', 'void_reason', 'seat_no', 'note', 'client_line_id', 'price_source',
         'set_parts', 'course_no', 'weight_status', 'weight_basis', 'weighed_by', 'weighed_at', 'combo_parts',
-        'combo_parent_id', 'brand_id', 'brand', 'stock_taken', 'mxik_code', 'package_code', 'vat_rate',
+        'combo_parent_id', 'brand_id', 'brand', 'stock_taken', 'void_restock', 'mxik_code', 'package_code', 'vat_rate',
     ];
 
     /**
