@@ -33,6 +33,9 @@ use Throwable;
  * Wave A1: after the report, the profit message (sendProfit) when the owner switched it on — in private, to the owners
  * and to the managers who may see costs (OwnerDailyReports::profitRecipients), never to the store's group.
  *
+ * Wave A3: last, the stock message (sendStock) unless the owner switched it off — what is low, the counts waiting for
+ * approval, the day's write-offs; no money, so it goes to the report's own chats.
+ *
  * Nothing here can fail or slow a sale: a report's error ends in its run row and the log.
  */
 class SendOwnerDailyReport extends SendTelegramRequest
@@ -55,6 +58,9 @@ class SendOwnerDailyReport extends SendTelegramRequest
     public bool $failOnTimeout = true;
 
     /** Telegram's 400 answers that are about the chat, like a 403: the owner links the chat again */
+    /** The cost sweep before the profit and the stock message ran in this attempt: once per send is enough */
+    private bool $swept = false;
+
     private const CHAT_ERRORS = ['chat not found', 'group chat was upgraded', 'have no rights to send', 'peer_id_invalid'];
 
     /**
@@ -194,6 +200,10 @@ class SendOwnerDailyReport extends SendTelegramRequest
         if ($this->kind !== self::CORRECTION && $messages !== [] && $this->sendProfit($telegram, $reports, $store, $setting, $run, $refusedChats)) {
             return;
         }
+        // A3: the stock message, unless the owner switched it off — to the chats the report went to (no money in it)
+        if ($this->kind !== self::CORRECTION && $messages !== [] && $this->sendStock($telegram, $reports, $store, $setting, $run, $chats, $refusedChats)) {
+            return;
+        }
 
         $this->close($run, $setting, $composed['totals'], $delivered, $problem, $refused, $messages === []);
     }
@@ -228,7 +238,8 @@ class SendOwnerDailyReport extends SendTelegramRequest
             $chat = $recipient['chat'];
             $audience = $recipient['branch_id'] ?? 0;
             if (!array_key_exists($audience, $texts)) {
-                $texts[$audience] = $reports->profitNote($store, $setting, $this->businessDate, $recipient['branch_id'], $texts === []);
+                $texts[$audience] = $reports->profitNote($store, $setting, $this->businessDate, $recipient['branch_id'], !$this->swept);
+                $this->swept = true;
             }
             $text = $texts[$audience];
             if ($text === null) {
@@ -259,6 +270,66 @@ class SendOwnerDailyReport extends SendTelegramRequest
                 return true;
             }
             Log::warning('Daily profit note not delivered', ['store_id' => $this->storeId, 'error' => mb_substr($failure, 0, 300)]);
+        }
+
+        return false;
+    }
+
+    /**
+     * Wave A3 (design 3.7): the stock message of the day (OwnerDailyReports::stockNote) after the report, to the
+     * report's own chats — the owners in private or the store's group: it names no money (StockNote). On unless the
+     * owner switched it off; nothing is sent when no branch has anything to say.
+     *
+     * An extra, like the profit message: it never decides the run's state. What went out is kept in the run
+     * (`totals.delivered.stock`) and not sent again; a refusal is logged; an outage is tried again with the job while
+     * it can be (true: the job was released), else dropped.
+     *
+     * @param  list<string>  $chats  the report's chats
+     * @param  list<string>  $skip  the chats that refused the report just now
+     */
+    private function sendStock(TelegramBotApi $telegram, OwnerDailyReports $reports, Store $store, OwnerReportSetting $setting, ?OwnerReportRun $run, array $chats, array $skip): bool
+    {
+        if (!$setting->include_low_stock) {
+            return false;
+        }
+        $sent = array_values(array_filter((array) ($run?->totals['delivered']['stock'] ?? []), 'is_string'));
+        $key = fn (string $chat) => substr(hash('sha256', $chat . '|stock'), 0, 16);
+        $chats = array_values(array_filter($chats, fn (string $chat) => !in_array($chat, $skip, true) && !in_array($key($chat), $sent, true)));
+        if ($chats === []) {
+            return false;
+        }
+        $text = $reports->stockNote($store, $setting, $this->businessDate, !$this->swept);
+        $this->swept = true;
+        if ($text === null) {
+            return false;
+        }
+
+        foreach ($chats as $chat) {
+            try {
+                $response = $telegram->call('sendMessage', ['chat_id' => $chat, 'text' => $text]);
+                $retryable = !$response->successful() && $telegram->isRetryable($response);
+                $retryAfter = $retryable ? $telegram->retryAfter($response) : null;
+                $failure = $response->successful() ? null : $response->body();
+            } catch (ConnectionException $e) {
+                $failure = $telegram->redact($e->getMessage());
+                $retryable = true;
+                $retryAfter = null;
+            }
+            if ($failure === null) {
+                $sent[] = $key($chat);
+                if ($run !== null && $this->kind !== self::TEST) {
+                    $totals = $run->totals ?? [];
+                    $totals['delivered']['stock'] = $sent;
+                    $run->forceFill(['totals' => $totals])->save();
+                }
+                continue;
+            }
+            if ($retryable && $this->canRetry()) {
+                $this->release($retryAfter ?? $this->backoff()[$this->attempts() - 1] ?? 300);
+
+                return true;
+            }
+            Log::warning('Daily stock note not delivered', ['store_id' => $this->storeId, 'error' => mb_substr($failure, 0, 300)]);
         }
 
         return false;

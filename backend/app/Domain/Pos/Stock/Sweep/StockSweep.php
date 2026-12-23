@@ -41,9 +41,12 @@ use Illuminate\Support\Facades\Log;
  * ingredients back: the exact negation of its `sale` rows, once. A line that was sent stays deducted (it was cooked),
  * and so does a line without a fire_mode (an online order's: in the kitchen from the start); a refund moves nothing.
  *
- * The candidate reads of both run under the sweeper's statement_timeout (CostSweeper::reading), like the lines'.
+ * cookedVoids() (A3): a till line that reached the kitchen and was voided before it was paid is posted as `waste`
+ * (CookedVoids: which lines, the cursor, the nightly repair). Never before the store's ledger went live (liveSince()).
  *
- * Both are idempotent twice over: the state is read again under the lock before anything is written, and the
+ * The candidate reads of all run under the sweeper's statement_timeout (CostSweeper::reading), like the lines'.
+ *
+ * All are idempotent twice over: the state is read again under the lock before anything is written, and the
  * ledger's unique key refuses a second posting (the transaction then rolls back: nothing is counted twice). A
  * posting the database refuses is logged and left for the next run; it never stops the store's costing.
  */
@@ -248,6 +251,21 @@ final class StockSweep
         };
 
         return $this->each($storeId, $plan, $post, 'return');
+    }
+
+    /**
+     * A3 (design 3.4): the cooked voids of the store, as `waste` rows. $repairSince null: the five-minute run, forward
+     * from the store's cursor. A moment (the nightly catch-up, a repair with --from): every sent-and-voided line since
+     * then that has no ledger row. Returns the number of ledger rows written.
+     */
+    public function cookedVoids(int $storeId, ?CarbonImmutable $repairSince = null): int
+    {
+        $now = CarbonImmutable::now('UTC');
+        $live = $this->liveSince($storeId, $now);
+        // Resolved when the pass runs: a pass that cannot even be built fails as a pass (CostSweeper::stockPass)
+        $voids = app(CookedVoids::class);
+
+        return $repairSince !== null ? $voids->repair($storeId, $repairSince, $live, $now) : $voids->walk($storeId, $live, $now);
     }
 
     /**

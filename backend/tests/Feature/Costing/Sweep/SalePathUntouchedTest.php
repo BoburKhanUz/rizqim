@@ -26,6 +26,10 @@ use Tests\TestCase;
  *
  * A2 (ombor daftari, design 5): the same for the stock ledger. A sale in a store that keeps stock runs the very same
  * statements, names none of the stock tables and moves nothing; only the sweeper deducts.
+ *
+ * A3 (nazorat, design 1 goal 5, tests G): the same for stock control. The class scan refuses the A3 names; the journey
+ * with A3 rows present (order create, void, pay, close, refund, sync) is in
+ * Tests\Feature\Stock\Sweep\SalePathStockControlTest.
  */
 class SalePathUntouchedTest extends TestCase
 {
@@ -48,8 +52,15 @@ class SalePathUntouchedTest extends TestCase
     /** A2: nor the stock ledger (design 5: the sale path gains zero statements) */
     private const STOCK = '/Pos\\\\Stock|StockLedger|StockMovement|IngredientStock|StockReceipt|stock_movements|ingredient_stocks|stock_receipts|stock:rebuild/';
 
+    /**
+     * A3: nor stock control (design 1, goal 5): counts, write-offs, thresholds, the low-stock read, the nightly stock
+     * message and the cooked-void sweep with its cursor. (`Pos\\Stock` above already covers the namespace; the names
+     * are listed so that a model or a table reached another way is caught too.)
+     */
+    private const STOCK_CONTROL = '/Stock\\\\Control|Stock\\\\Sweep|StockCount|StockWriteoff|StockThreshold|StockSweepCursor|StockNote|LowStock|CookedVoids|stock_counts|stock_count_lines|stock_writeoffs|stock_thresholds|stock_sweep_cursors|include_low_stock/';
+
     /** A statement of a sale never names one of these tables */
-    private const OFF_THE_TILL = '/order_item_costs|"recipes"|recipe_lines|ingredient_prices|"ingredients"|stock_movements|ingredient_stocks|stock_receipts/';
+    private const OFF_THE_TILL = '/order_item_costs|"recipes"|recipe_lines|ingredient_prices|"ingredients"|stock_movements|ingredient_stocks|stock_receipts|stock_counts|stock_count_lines|stock_writeoffs|stock_thresholds|stock_sweep_cursors|owner_report_settings/';
 
     protected function setUp(): void
     {
@@ -145,14 +156,14 @@ class SalePathUntouchedTest extends TestCase
             foreach ($files as $file) {
                 $checked++;
                 $code = (string) file_get_contents($file->getPathname());
-                if (preg_match(self::COSTING, $code) === 1 || preg_match(self::STOCK, $code) === 1) {
+                if (preg_match(self::COSTING, $code) === 1 || preg_match(self::STOCK, $code) === 1 || preg_match(self::STOCK_CONTROL, $code) === 1) {
                     $offenders[] = substr($file->getPathname(), strlen($base) + 1);
                 }
             }
         }
 
         $this->assertGreaterThan(150, $checked);
-        $this->assertSame([], $offenders, 'Costing and the stock ledger must stay off the sale path (A1 design D5, A2 design 5): ' . implode(', ', $offenders));
+        $this->assertSame([], $offenders, 'Costing, the stock ledger and stock control must stay off the sale path (A1 design D5, A2 design 5, A3 design 1): ' . implode(', ', $offenders));
         // The named entry points of the design are in the scan
         foreach (['Domain/Pos/Orders/PosLineBuilder.php', 'Domain/Pos/Orders/PosOrderService.php', 'Actions/Order/CreateOrderAction.php', 'Domain/Pos/Sync/PosSyncApplier.php', 'Domain/Pos/Billing/PaymentService.php', 'Domain/Pos/Billing/OrderCloser.php'] as $entry) {
             $this->assertFileExists("{$base}/{$entry}");

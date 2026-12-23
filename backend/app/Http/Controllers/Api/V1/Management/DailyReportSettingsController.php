@@ -64,6 +64,12 @@ class DailyReportSettingsController extends ManagementController
      * branch: that branch's figures only) — never to the store's group, whatever `recipients` is. Absent or null:
      * kept as it is.
      * Switching it on needs `costs.view` or `costs.manage` (403 `costs_permission_required`).
+     *
+     * `include_low_stock` (A3, on by default): after the report, a stock message per branch of the report — the
+     * ingredients at or below their threshold ("kam qoldi", at most 15 a branch), the counts waiting for approval
+     * and the number of write-offs of the day. Quantities only, never a price or an amount, so it goes to the
+     * report's own chats (the store's group too) and needs no costs permission. Not sent when there is nothing to
+     * say. Absent or null: kept as it is.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . OwnerDailyReports::SETTINGS . '}')]
     #[ApiDocResponse(403, type: 'array{success: false, message: string, data: array{reason: string}}', description: "Foyda xabarini yoqish uchun `costs.view` yoki `costs.manage` kerak (`costs_permission_required`)")]
@@ -80,6 +86,7 @@ class DailyReportSettingsController extends ManagementController
             'branch_ids.*' => UzValidation::rowId(true),
             'per_branch' => 'nullable|boolean',
             'include_profit' => 'nullable|boolean',
+            'include_low_stock' => 'nullable|boolean',
         ], UzValidation::messages([
             'send_time.in' => 'Yuborish vaqti 20:00 dan 11:00 gacha, yarim soatlik qadam bilan tanlanadi.',
             'recipients.in' => "Qabul qiluvchi noto'g'ri (owners yoki store_chat).",
@@ -91,6 +98,7 @@ class DailyReportSettingsController extends ManagementController
             'branch_ids.*' => 'Filial',
             'per_branch' => "Filial bo'yicha alohida",
             'include_profit' => 'Foyda xabari',
+            'include_low_stock' => 'Ombor xabari',
         ]);
 
         $branchIds = isset($data['branch_ids']) ? array_values(array_unique(array_map('intval', $data['branch_ids']))) : null;
@@ -115,6 +123,8 @@ class DailyReportSettingsController extends ManagementController
             'branch_ids' => $branchIds,
             'per_branch' => (bool) ($data['per_branch'] ?? false),
             'include_profit' => $includeProfit,
+            // A3: the stock message names no money: whoever may change these settings may switch it
+            'include_low_stock' => isset($data['include_low_stock']) ? (bool) $data['include_low_stock'] : null,
         ], $request->user());
 
         return $this->success($reports->present($store, $setting), 'Kunlik hisobot sozlamalari saqlandi.');

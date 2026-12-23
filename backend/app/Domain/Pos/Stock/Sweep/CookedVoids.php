@@ -1,0 +1,329 @@
+<?php
+
+namespace App\Domain\Pos\Stock\Sweep;
+
+use App\Domain\Pos\Costing\CostBooks;
+use App\Domain\Pos\Costing\CostCalculator;
+use App\Domain\Pos\Costing\Sweep\CostSweeper;
+use App\Domain\Pos\Stock\Consumption;
+use App\Domain\Pos\Stock\StockLedger;
+use App\Domain\Pos\Stock\StockPosting;
+use App\Enums\CostStatus;
+use App\Enums\StockMovementKind;
+use App\Models\StockMovement;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * Wave A3 (nazorat, design D6 and 3.4): the fourth pass of the stock sweep. A till line that reached the kitchen and
+ * was voided before it was paid is cooked food nobody paid for: its ingredients leave the store room as `waste` rows
+ * (source `order_item`, seq 0; reason "Pishgan taom bekor qilindi" in the waste report). Called only through
+ * StockSweep::cookedVoids, from the `reports` queue or the console: nothing on the sale, void, payment, close,
+ * receipt or sync path calls this. On the order tables it only reads; it writes through StockLedger, under the
+ * store's ledger lock, and its own cursor row.
+ *
+ * Which lines: order_items of the store's orders with voided_at, sent_at and a fire_mode (a till line; an online
+ * order's line has none: a cancelled online order is not known to be cooked), not a combo's part (the combo line
+ * carries its parts), of an order with a branch, voided not before $live (the moment the store's ledger went live),
+ * and without a `sale` or a `waste` row in the ledger. A line that was paid and deducted and voided afterwards keeps
+ * its `sale` row (the A2 rule) and is not waste.
+ *
+ * RESTOCKED LINES (design 3.4, risk 7). A manager may void a sent line with `restock: true` ("it was not cooked
+ * yet"); PosLineBuilder::release() then clears order_items.stock_taken. That column is NOT a mark this pass can
+ * use: it is null from the start for every variant that is not under the variant stock counter (the usual case), and
+ * for a line the counter had nothing left for, so "cleared" cannot be told from "never set"; and a line of a qozon
+ * dish is released without the column changing at all. Every sent-and-voided line is therefore posted as waste. The
+ * rare line that was sent, voided with restock and truly not cooked is written off although it was not used; the
+ * next count corrects it. No column was added and nothing on the void path was changed for this.
+ *
+ * What is posted: Consumption of the line by the recipes in force when it was SENT (when it was cooked), by the same
+ * rules as a sale (LineStock: a qozon portion gives its modifiers only, a daily set its parts, a combo the sum of its
+ * SENT parts' kitchen lines; no recipe gives nothing), as StockPosting::cookedVoid: occurred_at = voided_at,
+ * unit_cost from the book of sent_at and the line's branch. No order_item_costs row: the profit report is untouched.
+ *
+ * walk() (every five minutes): a line without a recipe writes no row, so rows alone cannot say "done". The pass
+ * walks forward from the store's cursor (stock_sweep_cursors: the (voided_at, id) of the last line looked at) up to
+ * now - SETTLE_SECONDS (a void commits within its request), at most BATCH lines a run, and moves the cursor in the
+ * transaction of the postings. A store without a cursor starts at the later of $live and the sweeper's lookback.
+ *
+ * repair() (the nightly catch-up, or a repair with --from): reads the window again, by the ledger alone (no `waste`
+ * row), for what the cursor walked past: a void whose transaction committed late, a line the database refused. It
+ * never moves the cursor.
+ *
+ * Idempotent twice over, like the other passes: the ledger is read again under the lock, and its unique key
+ * (order_item, line, waste, ingredient, 0) refuses a second posting. A line the database refuses is logged and left
+ * to the nightly run; it never holds the cursor or the other lines.
+ */
+final class CookedVoids
+{
+    /** At most this many voided lines are looked at in one five-minute run; the next run goes on */
+    public const BATCH = 200;
+
+    /** A void is looked at only this long after its voided_at: its transaction has committed by then */
+    public const SETTLE_SECONDS = 120;
+
+    /** The nightly run reads at most this many batches of lines that have no waste row */
+    public const REPAIR_BATCHES = 50;
+
+    public function __construct(
+        private readonly CostBooks $books,
+        private readonly StockLedger $ledger,
+    ) {}
+
+    /**
+     * The five-minute run: the next lines after the store's cursor. Returns the number of ledger rows written.
+     */
+    public function walk(int $storeId, CarbonImmutable $live, ?CarbonImmutable $now = null): int
+    {
+        $now ??= CarbonImmutable::now('UTC');
+        $until = $now->utc()->subSeconds(self::SETTLE_SECONDS)->startOfSecond();
+        $cursor = DB::table('stock_sweep_cursors')->where('store_id', $storeId)->first(['void_cursor_at', 'void_cursor_id']);
+        if ($cursor !== null && $cursor->void_cursor_at !== null) {
+            $from = [CarbonImmutable::parse((string) $cursor->void_cursor_at, 'UTC'), (int) ($cursor->void_cursor_id ?? 0)];
+        } else {
+            // Never swept: no further back than the regular sweep looks (the nightly run reaches the rest)
+            $from = [$now->utc()->subHours(CostSweeper::LOOKBACK_HOURS)->startOfSecond(), 0];
+        }
+        // Nothing from before the ledger went live; the line voided in that very second is in
+        if ($from[0]->lessThan($live)) {
+            $from = [$live->utc()->startOfSecond(), 0];
+        }
+        if ($from[0]->greaterThan($until) || ($from[0]->equalTo($until) && $from[1] === PHP_INT_MAX)) {
+            return 0;
+        }
+
+        $lines = CostSweeper::reading(fn () => $this->candidates($storeId, $from[0], $from[1], $until)->get());
+        $last = $lines->last();
+        // A full batch: the next run goes on after its last line. Else everything up to $until was looked at
+        $next = $lines->count() >= self::BATCH && $last !== null
+            ? [CarbonImmutable::parse((string) $last->voided_at, 'UTC')->format('Y-m-d H:i:s'), (int) $last->id]
+            : [$until->format('Y-m-d H:i:s'), PHP_INT_MAX];
+
+        return $this->write($storeId, CostSweeper::reading(fn () => $this->plan($storeId, $lines)), $next);
+    }
+
+    /**
+     * The nightly run: every line voided since $since (and since $live) that has no ledger row. Returns the number
+     * of ledger rows written.
+     */
+    public function repair(int $storeId, CarbonImmutable $since, CarbonImmutable $live, ?CarbonImmutable $now = null): int
+    {
+        $now ??= CarbonImmutable::now('UTC');
+        $until = $now->utc()->subSeconds(self::SETTLE_SECONDS)->startOfSecond();
+        $from = [($since->lessThan($live) ? $live : $since)->utc()->startOfSecond(), 0];
+
+        $written = 0;
+        for ($batch = 0; $batch < self::REPAIR_BATCHES && !$from[0]->greaterThan($until); $batch++) {
+            $lines = CostSweeper::reading(fn () => $this->candidates($storeId, $from[0], $from[1], $until)->get());
+            if ($lines->isEmpty()) {
+                break;
+            }
+            $written += $this->write($storeId, CostSweeper::reading(fn () => $this->plan($storeId, $lines)), null);
+            if ($lines->count() < self::BATCH) {
+                break;
+            }
+            $last = $lines->last();
+            $from = [CarbonImmutable::parse((string) $last->voided_at, 'UTC'), (int) $last->id];
+        }
+
+        return $written;
+    }
+
+    /**
+     * The sent-and-voided till lines of the store after ($afterAt, $afterId) up to $until that the ledger does not
+     * know, in (voided_at, id) order (the partial index order_items_voided_at_partial_index), at most BATCH. The
+     * first position of a walk is ($floor, 0): the lines voided in that second are in.
+     */
+    private function candidates(int $storeId, CarbonImmutable $afterAt, int $afterId, CarbonImmutable $until): Builder
+    {
+        $at = $afterAt->format('Y-m-d H:i:s');
+
+        return DB::table('order_items as oi')
+            ->join('orders as o', 'o.id', '=', 'oi.order_id')
+            // The store is named: a line of another store's order is never posted with this store's recipes
+            ->where('o.store_id', $storeId)
+            // Stock is kept per branch
+            ->whereNotNull('o.branch_id')
+            ->whereNotNull('oi.voided_at')
+            ->whereNotNull('oi.sent_at')
+            ->whereNotNull('oi.fire_mode')
+            ->whereNull('oi.combo_parent_id')
+            ->whereNull('oi.deleted_at')
+            ->where(fn (Builder $after) => $after->where('oi.voided_at', '>', $at)
+                ->orWhere(fn (Builder $same) => $same->where('oi.voided_at', '=', $at)->where('oi.id', '>', $afterId)))
+            ->where('oi.voided_at', '<=', $until->format('Y-m-d H:i:s'))
+            // Sold and deducted (it keeps its sale row), or posted as waste already
+            ->whereNotExists(fn (Builder $rows) => $rows->selectRaw('1')->from('stock_movements as m')
+                ->where('m.source_type', StockMovement::SOURCE_ORDER_ITEM)->whereColumn('m.source_id', 'oi.id')
+                ->whereIn('m.kind', [StockMovementKind::SALE->value, StockMovementKind::WASTE->value]))
+            ->orderBy('oi.voided_at')->orderBy('oi.id')
+            ->limit(self::BATCH)
+            ->select(['oi.id', 'oi.product_variant_id', 'oi.quantity', 'oi.unit', 'oi.modifiers', 'oi.set_parts', 'oi.batch_id', 'oi.sent_at', 'oi.voided_at', 'o.branch_id']);
+    }
+
+    /**
+     * What each line takes from the store room, as its `waste` postings by order item id. A line that takes nothing
+     * (no recipe, a qozon portion without modifiers) has no entry.
+     *
+     * @param  Collection<int, \stdClass>  $lines
+     * @return array<int, list<StockPosting>>
+     */
+    private function plan(int $storeId, Collection $lines): array
+    {
+        if ($lines->isEmpty()) {
+            return [];
+        }
+        // The kitchen lines of the combos' parts that were sent (a part held back was not cooked)
+        $parts = DB::table('order_items as oi')
+            ->whereIn('oi.combo_parent_id', $lines->pluck('id')->all())
+            ->whereNull('oi.deleted_at')
+            ->whereNotNull('oi.sent_at')
+            ->orderBy('oi.id')
+            ->get(['oi.id', 'oi.product_variant_id', 'oi.quantity', 'oi.unit', 'oi.modifiers', 'oi.set_parts', 'oi.batch_id', 'oi.combo_parent_id'])
+            ->groupBy('combo_parent_id');
+
+        $sent = [];
+        foreach ($lines as $line) {
+            $sent[(int) $line->id] = CarbonImmutable::parse((string) $line->sent_at, 'UTC');
+        }
+        $history = $this->books->history($storeId, min($sent), max($sent));
+
+        $plan = [];
+        foreach ($lines as $line) {
+            $id = (int) $line->id;
+            $branchId = (int) $line->branch_id;
+            // The recipes and prices of the moment it was cooked, in the line's own branch
+            $book = $history->at($sent[$id], $branchId);
+            $calculator = new CostCalculator($book);
+            $consumption = new Consumption($book);
+            $taken = $parts->has($line->id)
+                ? array_map(fn (object $part) => self::taken($calculator, $consumption, $part), $parts->get($line->id)->all())
+                : [self::taken($calculator, $consumption, $line)];
+            $quantities = Consumption::quantities(...$taken);
+            ksort($quantities);
+
+            $voidedAt = CarbonImmutable::parse((string) $line->voided_at, 'UTC');
+            $postings = [];
+            foreach ($quantities as $ingredientId => $quantity) {
+                if (!LineStock::fits($quantity)) {
+                    Log::warning('A cooked void\'s consumption does not fit stock_movements: not written off', ['store_id' => $storeId, 'order_item_id' => $id, 'ingredient_id' => $ingredientId, 'quantity' => $quantity]);
+
+                    continue;
+                }
+                $postings[] = StockPosting::cookedVoid($branchId, (int) $ingredientId, $quantity, $id, $voidedAt, LineStock::unitCost($book, (int) $ingredientId));
+            }
+            if ($postings !== []) {
+                $plan[$id] = $postings;
+            }
+        }
+
+        return $plan;
+    }
+
+    /**
+     * What one line (or one part of a combo) takes, exact: by its set parts when those have a recipe (or the line
+     * has no variant), else by its variant and modifiers — the cost sweeper's own choice for a sold line.
+     *
+     * @return array<int, \Brick\Math\BigRational>
+     */
+    private static function taken(CostCalculator $calculator, Consumption $consumption, object $line): array
+    {
+        $setParts = LineStock::setParts($line->set_parts);
+        if ($setParts !== [] && ($line->product_variant_id === null || $calculator->soldParts($setParts, (string) $line->quantity)->status !== CostStatus::NO_RECIPE)) {
+            return LineStock::line($consumption, $line, true)[0];
+        }
+
+        return $line->product_variant_id === null ? [] : LineStock::line($consumption, $line, false)[0];
+    }
+
+    /**
+     * Posts the plan and moves the cursor in ONE transaction under the store's ledger lock. When the database
+     * refuses it: line by line, each in its own transaction (a line is all of its rows or none), then the cursor by
+     * itself; a refused line is logged and left to the nightly run. Returns the number of ledger rows written.
+     *
+     * @param  array<int, list<StockPosting>>  $plan  by order item id
+     * @param  array{0: string, 1: int}|null  $cursor  the position to move the store's cursor to (null: leave it)
+     */
+    private function write(int $storeId, array $plan, ?array $cursor): int
+    {
+        if ($plan === []) {
+            // Nothing to post: the cursor alone, without the ledger lock (it never moves back: advance())
+            if ($cursor !== null) {
+                DB::transaction(fn () => $this->advance($storeId, $cursor));
+            }
+
+            return 0;
+        }
+        try {
+            return (int) $this->ledger->locked($storeId, fn () => $this->store($storeId, $plan, $cursor));
+        } catch (QueryException $e) {
+            Log::warning('Stock sweep: the cooked void postings were refused together: posting one by one', ['store_id' => $storeId, 'error' => mb_substr($e->getMessage(), 0, 300)]);
+        }
+
+        $written = 0;
+        foreach ($plan as $id => $postings) {
+            try {
+                $written += (int) $this->ledger->locked($storeId, fn () => $this->store($storeId, [$id => $postings], null));
+            } catch (QueryException $e) {
+                Log::warning('Stock sweep: a cooked void posting was refused', ['store_id' => $storeId, 'source_id' => $id, 'error' => mb_substr($e->getMessage(), 0, 300)]);
+            }
+        }
+        if ($cursor !== null) {
+            DB::transaction(fn () => $this->advance($storeId, $cursor));
+        }
+
+        return $written;
+    }
+
+    /**
+     * Inside the store's ledger lock: the postings of the lines the ledger still does not know (another worker may
+     * have posted them meanwhile, or the line was sold and deducted), and the cursor.
+     *
+     * @param  array<int, list<StockPosting>>  $plan
+     * @param  array{0: string, 1: int}|null  $cursor
+     */
+    private function store(int $storeId, array $plan, ?array $cursor): int
+    {
+        $known = array_flip(DB::table('stock_movements')
+            ->where('store_id', $storeId)
+            ->where('source_type', StockMovement::SOURCE_ORDER_ITEM)
+            ->whereIn('source_id', array_keys($plan))
+            ->whereIn('kind', [StockMovementKind::SALE->value, StockMovementKind::WASTE->value])
+            ->distinct()->pluck('source_id')->map(fn ($id) => (int) $id)->all());
+        $postings = [];
+        foreach ($plan as $id => $rows) {
+            if (!isset($known[$id])) {
+                $postings = [...$postings, ...$rows];
+            }
+        }
+        $written = $postings === [] ? 0 : count($this->ledger->post($storeId, $postings));
+        if ($cursor !== null) {
+            $this->advance($storeId, $cursor);
+        }
+
+        return $written;
+    }
+
+    /**
+     * Moves the store's cursor forward to ($at, $id); a cursor that is already there or further is left alone.
+     *
+     * @param  array{0: string, 1: int}  $cursor
+     */
+    private function advance(int $storeId, array $cursor): void
+    {
+        $row = DB::table('stock_sweep_cursors')->where('store_id', $storeId)->first(['void_cursor_at', 'void_cursor_id']);
+        if ($row !== null && $row->void_cursor_at !== null
+            && [CarbonImmutable::parse((string) $row->void_cursor_at, 'UTC')->format('Y-m-d H:i:s'), (int) ($row->void_cursor_id ?? 0)] >= $cursor) {
+            return;
+        }
+        DB::table('stock_sweep_cursors')->upsert(
+            [['store_id' => $storeId, 'void_cursor_at' => $cursor[0], 'void_cursor_id' => $cursor[1], 'updated_at' => CarbonImmutable::now('UTC')->format('Y-m-d H:i:s')]],
+            ['store_id'],
+            ['void_cursor_at', 'void_cursor_id', 'updated_at'],
+        );
+    }
+}
