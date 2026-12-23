@@ -8,7 +8,12 @@ part 'totals8.g.dart';
 
 @JsonSerializable()
 class Totals8 {
-  const Totals8({required this.shortageAmount, required this.surplusAmount});
+  const Totals8({
+    required this.shortageAmount,
+    required this.surplusAmount,
+    required this.shortageAmountPartial,
+    required this.surplusAmountPartial,
+  });
 
   factory Totals8.fromJson(Map<String, Object?> json) =>
       _$Totals8FromJson(json);
@@ -17,6 +22,10 @@ class Totals8 {
   final String shortageAmount;
   @JsonKey(name: 'surplus_amount')
   final String surplusAmount;
+  @JsonKey(name: 'shortage_amount_partial')
+  final bool shortageAmountPartial;
+  @JsonKey(name: 'surplus_amount_partial')
+  final bool surplusAmountPartial;
 
   Map<String, Object?> toJson() => _$Totals8ToJson(this);
 }

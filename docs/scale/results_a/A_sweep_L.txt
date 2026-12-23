@@ -1,0 +1,30 @@
+# A_sweep_L  2026-12-23T12:09:10Z  mode=fpm-pgb RT=1 SERVER=fpm DB_POOLER=pgbouncer  load before: 1.18 1.46 1.63
+# cfg {"lunch":{"gap_s":[40,80],"think_s":[8,20]},"poll":{"till_s":60,"kds_s":15,"display_s":30,"web_s":60},"client":{"cond":true,"unconditional_s":110,"rules":"paced","till":"alt","refresh":"ws"},"sweep":{"at_s":[100,250]}}
+
+A_sweep_L wall=432.9s req=7103 rps=16.41 cpu php=31.1s pg=122.23s pgbouncer=15.27s nginx=2.03s redis=4.52s reverb=0.78s queue=4.5s scheduler=0.01s reports=2.27s pg_rt=0s pg_reports=1.52s xacts=153018 conn_max=7 lockwaits=0 stmts/req=30.2
+by_group: {"pos":1686,"poll":5417} pgss_by_role: {"postgres":{"calls":2,"ms":34},"rizqim":{"calls":214588,"ms":7286},"scale_rep":{"calls":3345,"ms":861}}
+redis: {"commands":162345,"cmd_per_s":375,"net_in":32520996,"net_out":8258016,"top":{"get":50580,"eval":38606,"exists":14269,"zrangebyscore":12814,"lpop":8994,"select":8510,"incrby":7103,"rpush":5174,"mget":4526,"incr":4215,"zrem":2587,"zadd":2587}}
+realtime: {"rules":"paced","till":"alt","event_names":{"order.created":1741,"order.items_changed":3482,"order.status_changed":3482,"order.bill_changed":5223,"fiscal.receipt_updated":1741},"setup":{"sockets":198,"subscribed":198,"auth_fail":0,"ws_errors":0,"ws_closed":0,"events":0,"heartbeats":0,"skipped_same":0,"event_reads":0,"heartbeat_reads":0,"poll_reads":0,"full_reads":0,"asked":0,"skipped_asked":0,"ignored":0,"dropped":0,"retries":0,"heartbeat_asks":0,"board_gap":0,"board_applied":0,"return_reads":0},"run":{"sockets":0,"subscribed":0,"auth_fail":0,"ws_errors":0,"ws_closed":198,"events":15669,"heartbeats":2772,"skipped_same":107,"event_reads":4232,"heartbeat_reads":106,"poll_reads":1079,"full_reads":270,"asked":5555,"skipped_asked":916,"ignored":13379,"dropped":4,"retries":0,"heartbeat_asks":644,"board_gap":0,"board_applied":0,"return_reads":0},"reads_by_kind":{"owner":{"list_poll":165,"order":1015},"kds":{"poll":254,"event":924,"hb_missed":27,"due_nothing":8,"due_dropped":2,"hb_doubt":112,"heartbeat":5},"floor":{"poll":265,"event":1279,"due_nothing":24,"hb_missed":36,"hb_doubt":313,"heartbeat":1,"due_dropped":2},"display":{"poll":330,"hb_missed":27,"heartbeat":26},"order":{"event":1014,"hb_missed":46,"heartbeat":74,"poll":65,"hb_doubt":83}},"screens":198}
+GET /pos/display/state               n=  356 rps=  0.82 p50=16.5 p95=57.2 p99=141.6 err%=0 304%=4.8 inm=257 full=99 p50_200=16.7 p50_304=14.2 kB=126 st={"200":339,"304":17}
+GET /pos/floor                       n= 1545 rps=  3.57 p50=24.3 p95=53.6 p99=136.3 err%=0 304%=2.5 inm=1261 full=284 p50_200=24.5 p50_304=13.9 kB=6635 st={"200":1507,"304":38}
+GET /pos/orders/:id                  n= 1153 rps=  2.66 p50=31.3 p95=99.8 p99=159.4 err%=0 304%=2.2 inm=874 full=279 p50_200=31.8 p50_304=13.6 kB=4574 st={"200":1128,"304":25}
+GET /staff/kitchen/tickets           n= 1183 rps=  2.73 p50=43.2 p95=99 p99=189.9 err%=0 304%=10.8 inm=1132 full=51 p50_200=45.1 p50_304=14.2 kB=16141 st={"200":1055,"304":128}
+GET /staff/orders/:id                n= 1015 rps=  2.34 p50=24.4 p95=59.5 p99=135.2 err%=0 304%=1.2 inm=738 full=277 p50_200=24.5 p50_304=13.7 kB=3068 st={"200":1003,"304":12}
+GET /staff/orders?scope=active       n=  165 rps=  0.38 p50=23.1 p95=43 p99=111.1 err%=0 304%=0 inm=132 full=33 p50_200=23.1 p50_304=null kB=638 st={"200":165}
+POST /pos/bills/:id/payments         n=  281 rps=  0.65 p50=142.8 p95=245.4 p99=315 err%=0 kB=1148 st={"200":281}
+POST /pos/orders                     n=  281 rps=  0.65 p50=87.4 p95=148.5 p99=185.5 err%=0 kB=945 st={"201":281}
+POST /pos/orders/:id/bills           n=  281 rps=  0.65 p50=53.3 p95=115.9 p99=181.1 err%=0 kB=556 st={"201":281}
+POST /pos/orders/:id/close           n=  281 rps=  0.65 p50=34.5 p95=80.4 p99=184.1 err%=0 kB=1155 st={"200":281}
+POST /pos/orders/:id/rounds          n=  281 rps=  0.65 p50=76.3 p95=150.1 p99=231 err%=0 kB=1202 st={"200":281}
+POST /pos/orders/:id/send            n=  281 rps=  0.65 p50=69.1 p95=134 p99=317 err%=0 kB=1231 st={"200":281}
+errors: {}
+retry_after: {}
+sync: {}
+db_fast: {"every_ms":200,"samples":2162,"lock_wait_samples":0,"advisory_wait_samples":0,"max_lock_wait_ms":0,"reports_busy_samples":18,"max_active":4}
+sweep: runs=2 sweep_seconds=5.1 written={"cost_rows":1605,"stock_movements":7185}
+  at 100s: 22 store(s) queued | command 364 ms, drained in 2654 ms, jobs=22 {"done":22} per store wall ms n=22 p50=93.4 p95=118.8 p99=146.2 max=146.2 sum=2116.7, stmts p50=58 sum=1276, sql ms sum=1069.8, ledger lock: 22 takes, wait sum=4.8 ms max=0.36 ms
+  at 250s: 22 store(s) queued | command 400 ms, drained in 2491 ms, jobs=22 {"done":22} per store wall ms n=22 p50=77 p95=89.9 p99=91.9 max=91.9 sum=1643.4, stmts p50=58 sum=1276, sql ms sum=928.2, ledger lock: 22 takes, wait sum=5.2 ms max=0.55 ms
+  per store (all runs): wall ms n=44 p50=85.2 p95=108.8 p99=146.2 max=146.2; slowest [{"store_id":29,"wall_ms":146.2,"stmts":58,"sql_ms":64.2,"lock_ms":0.26},{"store_id":191,"wall_ms":118.8,"stmts":58,"sql_ms":60.1,"lock_ms":0.36},{"store_id":53,"wall_ms":108.8,"stmts":58,"sql_ms":49.8,"lock_ms":0.22},{"store_id":260,"wall_ms":108.6,"stmts":58,"sql_ms":56,"lock_ms":0.24},{"store_id":214,"wall_ms":106.1,"stmts":58,"sql_ms":57.9,"lock_ms":0.24}]
+  till while a sweep ran : all n=18 p50=70.8 p95=151.4 p99=151.4 max=151.4 | order n=4 p50=70.8 p95=85.4 p99=85.4 max=85.4 | payment n=3 p50=120.9 p95=151.4 p99=151.4 max=151.4
+  till with no sweep     : all n=1668 p50=74.9 p95=173.6 p99=267.1 max=657.1 | order n=277 p50=88.3 p95=151.4 p99=185.5 max=380.7 | payment n=278 p50=143.2 p95=248.1 p99=315 max=336
+load after: 1.49 2.14 1.94

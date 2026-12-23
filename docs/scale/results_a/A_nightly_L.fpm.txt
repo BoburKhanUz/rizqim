@@ -1,0 +1,10 @@
+== php-fpm access: requests by pool and status
+== nginx access: status counts
+
+== per endpoint (php-fpm wall/CPU ms means; nginx wire bytes incl. gzip)
+| endpoint | pool | n | 200 | 304 | other | 304 % | wall ms 200 / 304 | PHP CPU ms 200 / 304 | bytes/resp 200 / 304 | kB total |
+|---|---|---|---|---|---|---|---|---|---|---|
+bytes: non-market 0.00 MB in 0 req = 0.0 kB per POS store per minute (33 stores, 55.4 s); market 0.00 MB in 0 req
+
+== nginx error log: limit hits by zone
+== php-fpm log warnings (this run)

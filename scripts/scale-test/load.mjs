@@ -7,10 +7,17 @@
 //   market  {customers, think_s:[a,b], order_pct, start_s, end_s, ramp_s}  Mini App browsing (+ spike window)
 //   sync    {tills, ops, at_s, spread_s}                         offline burst: each till uploads `ops` queued ops (<=50 per call)
 //   hub     {stores, batch_s, orders_per_min}                    hub-first: one POST /pos/sync per store every batch_s, no polling
+// Waves A1-A3 (costing and stock; need RT=1: the `reports` queue worker of server.sh, and a gen.sql with stock_mode):
+//   sweep   {at_s:[..] | every_s, first_s, catch_up, receipts_s}  `php artisan costing:sweep` (--catch-up) as the scheduler runs it, at
+//           those seconds of the run; waits for the queued jobs, splits the till's latency into "while a sweep ran" / "no sweep";
+//           receipts_s: every 'full' store's owner also posts a real stock-in every receipts_s (the other taker of the ledger lock);
+//           backlog_days: the cost rows of the last N days are removed first (kit database only), as if the worker had been down: the first sweep re-costs them
+//   owner   {stores, think_s:[a,b], days}                         one owner per swept store reads profit, balances, movements, variance, waste...
+//   nightly {profit, timeout_s}                                   sql/nightly.sql + `reports:dispatch-daily`; ends the run when every report is closed
 // Every POST carries a fresh Idempotency-Key. Stats: per-label latency percentiles, status counts, 10 s timeline of the
 // till (POS) endpoints, CPU seconds of php and postgres processes, pg_stat_database deltas, pg_stat_activity samples.
 import fs from 'fs';
-import { exec } from 'child_process';
+import { exec, spawn } from 'child_process';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, arr) => (v.startsWith('--') ? a.concat([[v.slice(2), arr[i + 1]]]) : a), []));
 const T = JSON.parse(fs.readFileSync(args.tokens));
@@ -94,7 +101,7 @@ function summarize(list, seconds) {
 async function cpuSnap() {
   // php = the web processes (php-fpm / artisan serve) as before; the M2 real-time processes (php too) are split out:
   // reverb (reverb:start), queue (queue:work: broadcasts), scheduler (schedule:work and its schedule:run children)
-  const out = { php: 0, postgres: 0, pgbouncer: 0, nginx: 0, redis: 0, reverb: 0, queue: 0, scheduler: 0 };
+  const out = { php: 0, postgres: 0, pgbouncer: 0, nginx: 0, redis: 0, reverb: 0, queue: 0, scheduler: 0, reports: 0 };
   for (const pid of fs.readdirSync('/proc').filter((p) => /^\d+$/.test(p))) {
     try {
       const st = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
@@ -103,7 +110,7 @@ async function cpuSnap() {
       const ticks = +f[11] + +f[12] + +f[13] + +f[14]; // utime stime cutime cstime
       if (comm.startsWith('php')) {
         const cmd = comm.startsWith('php-fpm') ? '' : fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8');
-        if (cmd.includes('reverb:start')) out.reverb += ticks; else if (cmd.includes('queue:work')) out.queue += ticks;
+        if (cmd.includes('reverb:start')) out.reverb += ticks; else if (cmd.includes('reports-worker.php')) out.reports += ticks; else if (cmd.includes('queue:work')) out.queue += ticks;
         else if (cmd.includes('schedule:')) out.scheduler += ticks; else out.php += ticks;
       } else if (comm.startsWith('postgres')) out.postgres += ticks; else if (comm === 'pgbouncer') out.pgbouncer += ticks; else if (comm === 'nginx') out.nginx += ticks; else if (comm.startsWith('redis-server')) out.redis += ticks;
     } catch {}
@@ -708,6 +715,118 @@ async function probe(c) {
   }
 }
 
+// ---------------------------------------------------------------- e) waves A1-A3: cost + stock sweep, owner screens, nightly reports
+const stockStores = posStores.filter((x) => x.stock_mode);
+const BACKEND = process.env.BACKEND || new URL('../../backend', import.meta.url).pathname;
+const SQL_DIR = new URL('./sql', import.meta.url).pathname;
+const JOBS_LOG = `${process.env.SCALE_WORK || new URL('.', import.meta.url).pathname.replace(/\/$/, '')}/logs/reports-jobs.jsonl`;
+// stdout + stderr of a command, whatever its exit code
+const run = (cmd) => new Promise((res) => exec(cmd, { maxBuffer: 1 << 24 }, (e, out, err) => res(`${out || ''}${err || ''}`.trim())));
+// The `reports` worker's own lines (php/rt/reports-worker.php): one per job, with wall ms, statements, SQL ms and the
+// wait for the store's stock ledger lock
+function jobsSince(epochMs, name) {
+  if (!fs.existsSync(JOBS_LOG)) return [];
+  return fs.readFileSync(JOBS_LOG, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } })
+    .filter((j) => j && j.start_ms >= epochMs && (!name || j.job === name));
+}
+const dist = (arr) => { const a = arr.slice().sort((x, y) => x - y); return a.length ? { n: a.length, sum: +a.reduce((p, q) => p + q, 0).toFixed(1), p50: +pct(a, 50).toFixed(1), p95: +pct(a, 95).toFixed(1), p99: +pct(a, 99).toFixed(1), max: +a[a.length - 1].toFixed(1) } : { n: 0 }; };
+const jobStats = (jobs) => ({ jobs: jobs.length, by_status: jobs.reduce((a, j) => ((a[j.status] = (a[j.status] || 0) + 1), a), {}), wall_ms: dist(jobs.map((j) => j.wall_ms)), stmts: dist(jobs.map((j) => j.stmts)),
+  sql_ms: dist(jobs.map((j) => j.sql_ms)), lock_wait_ms: dist(jobs.map((j) => j.lock_ms)), lock_calls: jobs.reduce((a, j) => a + j.lock_calls, 0), lock_wait_max_ms: jobs.reduce((a, j) => Math.max(a, j.lock_max_ms), 0),
+  telegram: jobs.reduce((a, j) => a + (j.telegram || 0), 0) });
+// pg_stat_activity every `everyMs` over ONE psql session (the 5 s sampler misses a lock wait of milliseconds):
+// backends waiting for a lock, for an advisory lock (the ledger lock), the longest such wait, busy backends of the reports worker
+function fastSampler(everyMs) {
+  const p = spawn('sudo', ['-n', '-u', 'postgres', 'psql', '-p', String(process.env.DB_PORT || 5432), '-X', '-At', '-d', DB], { stdio: ['pipe', 'pipe', 'ignore'] });
+  const rows = []; let buf = '';
+  p.stdout.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const f = buf.slice(0, i).split('|').map(Number); buf = buf.slice(i + 1); if (f.length === 5 && !f.some(Number.isNaN)) rows.push([now(), ...f]); } });
+  const q = `select count(*) filter (where wait_event_type='Lock'), count(*) filter (where wait_event_type='Lock' and wait_event='advisory'), coalesce(round(1000*max(extract(epoch from clock_timestamp()-state_change)) filter (where wait_event_type='Lock')),0), count(*) filter (where usename='scale_rep' and state<>'idle'), count(*) filter (where state='active') from pg_stat_activity where datname='${DB}' and pid<>pg_backend_pid();\n`;
+  const t = setInterval(() => { try { p.stdin.write(q); } catch {} }, everyMs);
+  return { rows, stop() { clearInterval(t); try { p.stdin.end('\\q\n'); } catch {} },
+    summary() { return { every_ms: everyMs, samples: rows.length, lock_wait_samples: rows.filter((r) => r[1] > 0).length, advisory_wait_samples: rows.filter((r) => r[2] > 0).length, max_lock_wait_ms: rows.reduce((a, r) => Math.max(a, r[3]), 0),
+      reports_busy_samples: rows.filter((r) => r[4] > 0).length, max_active: rows.reduce((a, r) => Math.max(a, r[5]), 0) }; } };
+}
+
+// e1) the scheduler's `costing:sweep` (routes/console.php: every five minutes; --catch-up at 04:17): the command queues one
+// App\Jobs\CostSoldLines per store that has a recipe on the `reports` queue, the kit's reports worker runs them
+const sweepRuns = [];
+async function sweepLoop(c) {
+  // a backlog: the swept stores' cost rows of the last days go (their ledger rows stay: a line that has movements is never deducted twice)
+  if (c.backlog_days) c.backlog_rows = +(await psql(`with d as (delete from order_item_costs c using scale_stores s where s.store_id = c.store_id and c.sold_at >= now() - interval '${+c.backlog_days} days' returning 1) select count(*) from d`));
+  const times = c.at_s || Array.from({ length: Math.ceil(DURATION / 1000 / (c.every_s || 300)) + 1 }, (_, i) => (c.first_s ?? (c.every_s || 300) / 2) + i * (c.every_s || 300)).filter((t) => t < DURATION / 1000 - 5);
+  for (const at of times) {
+    await sleep(Math.max(0, S0 + at * 1000 - now()));
+    if (!running()) break;
+    const t = now(), wallStart = Date.now();
+    const out = await run(`cd ${BACKEND} && php artisan costing:sweep${c.catch_up ? ' --catch-up' : ''}`);
+    const cmdMs = now() - t;
+    const queued = +(out.match(/(\d+) store\(s\) queued/)?.[1] ?? 0);
+    let jobs = [];
+    for (let i = 0; i < 4 * (c.wait_s || 280); i++) { jobs = jobsSince(wallStart, 'CostSoldLines'); if (jobs.length >= queued) break; await sleep(250); }
+    const end = jobs.length ? Math.max(...jobs.map((j) => j.start_ms + j.wall_ms)) - wallStart + t : now();
+    sweepRuns.push({ at_s: +((t - S0) / 1000).toFixed(1), from: t, to: end, wallStart, command: out.split('\n').pop(), command_ms: Math.round(cmdMs), queued, drained_ms: Math.round(end - t), jobs });
+  }
+}
+// the other taker of a store's ledger lock: the owner types a stock-in (a real POST, one priced line) while the sweep runs
+async function stockClerk(s, c) {
+  await sleep(rnd(0, c.receipts_s) * 1000);
+  while (running()) {
+    const kg = (1 + Math.floor(Math.random() * 20)) / 2;
+    await call('stock', 'POST /owner/stock/receipts', 'POST', '/owner/stock/receipts', s.owner, { branch_id: s.branch_id, confirm: true, note: 'scale', lines: [{ ingredient_id: pick(s.ingredients), quantity: String(kg), unit: 'kg', amount: String(Math.round(kg * 20000)) }] });
+    await sleep(rnd(0.7, 1.3) * c.receipts_s * 1000);
+  }
+}
+
+// e2) the owner in the web panel: Foyda hisoboti, Tannarx jadvali, Ombor (Qoldiq, Harakatlar, Kirim, Chiqit, Sanoq + farq)
+async function ownerScreens(s, c) {
+  const think = () => sleep(rnd(...(c.think_s || [6, 14])) * 1000);
+  const to = ymd(Date.now()), from = ymd(Date.now() - (c.days || 30) * 86400000), week = ymd(Date.now() - 7 * 86400000), b = `branch_id=${s.branch_id}`;
+  const pages = [
+    ['GET /owner/reports/profit?dish 30d', `/owner/reports/profit?from=${from}&to=${to}&group_by=dish`],
+    ['GET /owner/reports/profit?day 30d', `/owner/reports/profit?from=${from}&to=${to}&group_by=day`],
+    ['GET /owner/reports/profit?category 7d', `/owner/reports/profit?from=${week}&to=${to}&group_by=category`],
+    ['GET /owner/costing/menu', '/owner/costing/menu'],
+    ['GET /owner/stock/balances', `/owner/stock/balances?${b}`],
+    ['GET /owner/stock/balances?low=1', `/owner/stock/balances?${b}&low=1`],
+    ['GET /owner/stock/movements', `/owner/stock/movements?${b}`],
+    ['GET /owner/stock/movements?from 7d', `/owner/stock/movements?${b}&from=${week}&to=${to}&kind=sale`],
+    ['GET /owner/stock/waste 30d', `/owner/stock/waste?${b}&from=${from}&to=${to}`],
+    ['GET /owner/stock/no-recipe 30d', `/owner/stock/no-recipe?${b}&from=${from}&to=${to}`],
+    ...(s.stock_mode === 'full' ? [
+      ['GET /owner/stock/movements?ingredient', `/owner/stock/movements?${b}&ingredient_id=${s.ingredients?.[0]}`],
+      ['GET /owner/stock/receipts', `/owner/stock/receipts?${b}`], ['GET /owner/stock/writeoffs', `/owner/stock/writeoffs?${b}`],
+      ['GET /owner/stock/counts', `/owner/stock/counts?${b}`], ...(s.count_uuid ? [['GET /owner/stock/counts/:id/variance', `/owner/stock/counts/${s.count_uuid}/variance`]] : []),
+    ] : []),
+  ];
+  await sleep(rnd(0, (c.think_s || [6, 14])[1]) * 1000);
+  let k = Math.floor(Math.random() * pages.length);
+  while (running()) { const [label, path] = pages[k++ % pages.length]; await call('owner', label, 'GET', path, s.owner); await think(); }
+}
+
+// e3) the night's owner reports: sql/nightly.sql makes every generated store due, `reports:dispatch-daily` (the
+// scheduler's every-minute command) writes the run rows and queues App\Jobs\SendOwnerDailyReport on the `reports` queue
+// (5 a second), the kit's reports worker sends them into its Telegram sink (report, then profit and stock messages)
+let nightlyOut;
+async function nightly(c) {
+  const due = +(await run(`sudo -n -u postgres psql -p ${process.env.DB_PORT || 5432} -X -q -v ON_ERROR_STOP=1 -d ${DB} -v profit=${c.profit === false ? 0 : 1} < ${SQL_DIR}/nightly.sql`)).split('\n').pop();
+  const t = now(), wallStart = Date.now();
+  const out = await run(`cd ${BACKEND} && php artisan reports:dispatch-daily`);
+  const dispatchMs = now() - t;
+  const queued = +(out.match(/(\d+) daily report\(s\) queued/)?.[1] ?? 0);
+  let jobs = [], pending = queued;
+  for (let i = 0; i < (c.timeout_s || 900); i++) {
+    await sleep(1000);
+    jobs = jobsSince(wallStart, 'SendOwnerDailyReport');
+    pending = +(await psql(`select count(*) from owner_report_runs r join scale_stores s using (store_id) where r.status='pending'`));
+    if (pending === 0 && jobs.length >= queued) break;
+  }
+  const end = jobs.length ? Math.max(...jobs.map((j) => j.start_ms + j.wall_ms)) - wallStart + t : now();
+  const kindOf = Object.fromEntries(T.stores.map((s) => [s.store_id, s.stock_mode || (s.kind === 'market' ? 'market' : 'pos_no_recipe')]));
+  const by = {}; for (const j of jobs) (by[kindOf[j.store_id] || 'other'] ||= []).push(j);
+  nightlyOut = { due, command: out.split('\n').pop(), dispatch_ms: Math.round(dispatchMs), queued, pending_left: pending, total_s: +((end - t) / 1000).toFixed(1),
+    runs: Object.fromEntries((await psql(`select r.status, count(*) from owner_report_runs r join scale_stores s using (store_id) group by 1`)).split('\n').filter(Boolean).map((l) => l.split('|')).map(([k, v]) => [k, +v])),
+    all: jobStats(jobs), by_store_kind: Object.fromEntries(Object.entries(by).map(([k, v]) => [k, jobStats(v)])) };
+}
+
 // Redis (the kit's instance, env.sh SCALE_REDIS_PORT): commands processed, network bytes, per-command counts
 async function redisStats() {
   const out = await sh(`redis-cli -p ${process.env.SCALE_REDIS_PORT || 16379} info all`);
@@ -762,13 +881,15 @@ async function probe304(c) {
 
 // ---------------------------------------------------------------- main
 // Postgres CPU of the real-time processes' backends (role scale_rt, RT=1): by backend pid from pg_stat_activity
-async function rtPgTicks() {
-  const pids = (await psql(`select pid from pg_stat_activity where usename='scale_rt'`)).split('\n').filter(Boolean);
+async function rtPgTicks(role = 'scale_rt') {
+  // role '*': every backend of THIS database (the pooler's server connections live for the whole run), so the figure
+  // stays clean when another database of the same cluster is busy (cpu_s.postgres counts every postgres process of the box)
+  const pids = (await psql(`select pid from pg_stat_activity where ${role === '*' ? `datname='${DB}' and pid<>pg_backend_pid()` : `usename='${role}'`}`)).split('\n').filter(Boolean);
   const out = {};
   for (const pid of pids) try { const st = fs.readFileSync(`/proc/${pid}/stat`, 'utf8'); const f = st.slice(st.lastIndexOf(')') + 2).split(' '); out[pid] = +f[11] + +f[12]; } catch {}
   return out;
 }
-const rtPg0 = await rtPgTicks();
+const rtPg0 = await rtPgTicks(); const repPg0 = await rtPgTicks('scale_rep'); const dbPg0 = await rtPgTicks('*');
 const cpu0 = await cpuSnap(); const db0 = (await psql(dbStatSql)).split('|').map(Number);
 const lunchStores = take(cfg.lunch?.stores, posStores), pollStores = take(cfg.poll?.stores, posStores);
 const needShift = new Set([...(cfg.lunch ? lunchStores : []), ...(cfg.sync || cfg.hub ? posStores : []), ...(cfg.probe || cfg.probe304 ? [posStores.filter((x) => x.grp === 1).sort((a, b) => b.pos_per_day - a.pos_per_day)[0]] : [])]);
@@ -794,11 +915,22 @@ if (cfg.probe304) jobs.push(probe304(cfg.probe304).then(() => { S0 = -1e15; }));
 if (cfg.sync) take(cfg.sync.tills, posStores.flatMap((s) => s.tills.map((t) => [s, t]))).forEach(([s, t]) => jobs.push(syncBurst(s, t, cfg.sync)));
 if (cfg.hub) take(cfg.hub.stores, posStores).forEach((s) => jobs.push(hubStore(s, cfg.hub)));
 if (cfg.probe) jobs.push(probe(cfg.probe).then(() => { S0 = -1e15; }));
+// waves A1-A3
+const fast = cfg.sweep || cfg.owner || cfg.nightly ? fastSampler(cfg.sample_ms || 200) : null;
+if (cfg.sweep) jobs.push(sweepLoop(cfg.sweep));
+if (cfg.sweep?.receipts_s) stockStores.filter((x) => x.stock_mode === 'full' && x.ingredients?.length).forEach((x) => jobs.push(stockClerk(x, cfg.sweep)));
+if (cfg.owner) take(cfg.owner.stores, stockStores).forEach((x) => jobs.push(ownerScreens(x, cfg.owner)));
+if (cfg.nightly) jobs.push(nightly(cfg.nightly).then(() => { S0 = -1e15; }));
 await Promise.all(jobs);
+fast?.stop();
 const wall = (now() - shift0) / 1000;
 const redis1 = await redisStats();
 const rtPg1 = await rtPgTicks();
 const rtPgS = Object.entries(rtPg1).reduce((a, [pid, t]) => a + t - (rtPg0[pid] || 0), 0) / 100;
+const repPg1 = await rtPgTicks('scale_rep');
+const dbPg1 = await rtPgTicks('*');
+const dbPgS = Object.entries(dbPg1).reduce((a, [pid, t]) => a + t - (dbPg0[pid] || 0), 0) / 100;
+const repPgS = Object.entries(repPg1).reduce((a, [pid, t]) => a + t - (repPg0[pid] || 0), 0) / 100;
 for (const d of devs) try { d.ws?.close(); } catch {}
 const cpu1 = await cpuSnap(); const db1 = (await psql(dbStatSql)).split('|').map(Number);
 const hz = 100;
@@ -807,17 +939,35 @@ const res = {
   label: args.label || '', cfg, wall_s: +wall.toFixed(1), setup_s: +(setupMs / 1000).toFixed(1),
   requests: scen.length, rps: +(scen.length / wall).toFixed(2),
   endpoints: summarize(scen, wall),
-  by_group: Object.fromEntries(['pos', 'poll', 'report', 'mkt', 'sync', 'hub', 'rt'].map((g) => [g, scen.filter((x) => x[4] === g).length]).filter(([, n]) => n)),
+  by_group: Object.fromEntries(['pos', 'poll', 'report', 'mkt', 'sync', 'hub', 'rt', 'owner', 'stock'].map((g) => [g, scen.filter((x) => x[4] === g).length]).filter(([, n]) => n)),
   errors, retry_after: retryAfter, sync_outcomes: syncOutcome,
   sync_drain_ms: drain.length ? { n: drain.length, p50: pct(drain.sort((a, b) => a - b), 50), p95: pct(drain, 95), max: drain[drain.length - 1] } : undefined,
   cpu_s: Object.fromEntries(Object.keys(cpu1).map((k) => [k, +((cpu1[k] - cpu0[k]) / hz).toFixed(2)])),
-  postgres_rt_s: rtPgS,
+  postgres_rt_s: rtPgS, postgres_reports_s: repPgS, postgres_db_s: dbPgS,
   redis: { commands: redis1.cmds - redis0.cmds, cmd_per_s: +((redis1.cmds - redis0.cmds) / wall).toFixed(1), net_in: redis1.in - redis0.in, net_out: redis1.out - redis0.out, top: Object.fromEntries(Object.entries(redis1.by).map(([k, v]) => [k, v - (redis0.by[k] || 0)]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 12)) },
   realtime: cfg.client ? { rules: cfg.client.rules || 'm2', till: cfg.client.rules === 'paced' ? cfg.client.till || 'alt' : undefined, event_names: eventNames, setup: rtSetup, run: Object.fromEntries(Object.entries(rt).map(([k, v]) => [k, v - (rtSetup[k] || 0)])), reads_by_kind: cfg.client.rules === 'paced' ? readsByKind : undefined, screens: devs.length } : undefined,
   probe304: probe304Out,
   db: Object.fromEntries(['xacts', 'tup_ins', 'tup_upd', 'tup_del', 'tup_returned', 'tup_fetched', 'blks_hit', 'blks_read'].map((k, i) => [k, db1[i] - db0[i]])),
   activity: activity.length ? { samples: activity.length, max_conn: Math.max(...activity.map((a) => a[1])), max_active: Math.max(...activity.map((a) => a[2])), lock_wait_samples: activity.filter((a) => a[3] > 0).length, max_idle_in_tx: Math.max(...activity.map((a) => a[4])) } : undefined,
 };
+// waves A1-A3: the sweeps of the run, and the till's writes while a sweep was running against the rest of the run
+if (fast) res.db_fast = fast.summary();
+if (cfg.sweep) {
+  const inSweep = (x) => sweepRuns.some((r) => x[0] >= r.from && x[0] <= r.to);
+  const pos = scen.filter((x) => x[4] === 'pos');
+  const part = (list) => ({ secs: null, all: dist(list.map((x) => x[2])), endpoints: Object.fromEntries(['POST /pos/orders', 'POST /pos/orders/:id/rounds', 'POST /pos/orders/:id/send', 'POST /pos/orders/:id/bills', 'POST /pos/bills/:id/payments', 'POST /pos/orders/:id/close'].map((l) => [l, dist(list.filter((x) => x[1] === l).map((x) => x[2]))])) });
+  const all = sweepRuns.flatMap((r) => r.jobs);
+  const since = sweepRuns.length ? new Date(Math.min(...sweepRuns.map((r) => r.wallStart)) - 1000).toISOString().slice(0, 19).replace('T', ' ') : null;
+  res.sweep = {
+    backlog_rows: cfg.sweep.backlog_rows ?? null,
+    runs: sweepRuns.map(({ jobs: j, from, to, wallStart, ...r }) => ({ ...r, ...jobStats(j) })),
+    per_store: jobStats(all), sweep_seconds: +(sweepRuns.reduce((a, r) => a + r.to - r.from, 0) / 1000).toFixed(1),
+    slowest: all.slice().sort((a, b) => b.wall_ms - a.wall_ms).slice(0, 5).map(({ store_id, wall_ms, stmts, sql_ms, lock_ms }) => ({ store_id, wall_ms, stmts, sql_ms, lock_ms })),
+    written: since ? { cost_rows: +(await psql(`select count(*) from order_item_costs where computed_at >= '${since}'`)), stock_movements: +(await psql(`select count(*) from stock_movements where posted_at >= '${since}' and source_type='order_item'`)) } : null,
+    till_during_sweep: part(pos.filter(inSweep)), till_no_sweep: part(pos.filter((x) => !inSweep(x))),
+  };
+}
+if (cfg.nightly) res.nightly = nightlyOut;
 // spike phases (market window) for the POS endpoints
 if (cfg.market?.start_s !== undefined) {
   const a = shift0 + cfg.market.start_s * 1000, b = shift0 + (cfg.market.end_s || DURATION / 1000) * 1000;
@@ -841,11 +991,20 @@ if (args.pgss) {
   // RT=1: the queue worker / Reverb / heartbeat connect as their own role (server.sh: scale_rt, direct as in compose),
   // so the web requests' statements are split from the broadcast jobs'
   res.pgss_by_role = Object.fromEntries((await psql(`select r.rolname, sum(calls), round(sum(total_exec_time)::numeric) from pg_stat_statements s join pg_roles r on r.oid=s.userid where dbid=(select oid from pg_database where datname='${DB}') and query not like '%pg_stat%' group by 1`)).split('\n').filter(Boolean).map((l) => { const [r, c, t] = l.split('|'); return [r, { calls: +c, ms: +t }]; }));
-  const rtCalls = res.pgss_by_role.scale_rt?.calls || 0;
+  const rtCalls = (res.pgss_by_role.scale_rt?.calls || 0) + (res.pgss_by_role.scale_rep?.calls || 0);
   res.statements_per_request = +((res.pgss_calls_total - rtCalls) / Math.max(1, res.requests)).toFixed(1);
-  fs.appendFileSync(args.out.replace(/\.json$/, '.pgss.txt'), `\n== by role (scale_rt = queue worker, Reverb, heartbeat)\n${JSON.stringify(res.pgss_by_role)}\n\n== scale_rt (broadcast jobs) top statements\n${await psql(`select round(total_exec_time::numeric,1) total_ms, calls, round(mean_exec_time::numeric,3) mean_ms, left(regexp_replace(query, '\\s+', ' ', 'g'), 300) q from pg_stat_statements where userid=(select oid from pg_roles where rolname='scale_rt') and dbid=(select oid from pg_database where datname='${DB}') order by calls desc limit 12`)}\n`);
+  fs.appendFileSync(args.out.replace(/\.json$/, '.pgss.txt'), `\n== by role (scale_rt = queue worker, Reverb, heartbeat)\n${JSON.stringify(res.pgss_by_role)}\n\n== scale_rt (broadcast jobs) top statements\n${await psql(`select round(total_exec_time::numeric,1) total_ms, calls, round(mean_exec_time::numeric,3) mean_ms, left(regexp_replace(query, '\\s+', ' ', 'g'), 300) q from pg_stat_statements where userid=(select oid from pg_roles where rolname='scale_rt') and dbid=(select oid from pg_database where datname='${DB}') order by calls desc limit 12`)}\n\n== scale_rep (reports worker: cost + stock sweep, nightly owner reports) top statements by total time\n${await psql(`select round(total_exec_time::numeric,1) total_ms, calls, round(mean_exec_time::numeric,3) mean_ms, round(max_exec_time::numeric,1) max_ms, rows, shared_blks_hit+shared_blks_read blks, left(regexp_replace(query, '\\s+', ' ', 'g'), 500) q from pg_stat_statements where userid=(select oid from pg_roles where rolname='scale_rep') and dbid=(select oid from pg_database where datname='${DB}') order by total_exec_time desc limit 20`)}\n`);
 }
 fs.writeFileSync(args.out, JSON.stringify(res, null, 1));
 const brief = Object.entries(res.endpoints).map(([k, v]) => `${k.padEnd(36)} n=${String(v.n).padStart(5)} rps=${String(v.rps).padStart(6)} p50=${v.p50} p95=${v.p95} p99=${v.p99} err%=${v.err_pct}${v.sent_inm || v.status[304] ? ` 304%=${v.pct304} inm=${v.sent_inm} full=${v.sent_full} p50_200=${v.p50_200} p50_304=${v.p50_304}` : ''} kB=${Math.round(v.body_bytes / 1024)} st=${JSON.stringify(v.status)}`).join('\n');
-console.log(`${res.label} wall=${res.wall_s}s req=${res.requests} rps=${res.rps} cpu php=${res.cpu_s.php}s pg=${res.cpu_s.postgres}s pgbouncer=${res.cpu_s.pgbouncer}s nginx=${res.cpu_s.nginx}s redis=${res.cpu_s.redis}s reverb=${res.cpu_s.reverb}s queue=${res.cpu_s.queue}s scheduler=${res.cpu_s.scheduler}s pg_rt=${res.postgres_rt_s}s xacts=${res.db.xacts} conn_max=${res.activity?.max_conn} lockwaits=${res.activity?.lock_wait_samples} stmts/req=${res.statements_per_request}\nby_group: ${JSON.stringify(res.by_group)} pgss_by_role: ${JSON.stringify(res.pgss_by_role)}\nredis: ${JSON.stringify(res.redis)}\nrealtime: ${JSON.stringify(res.realtime)}\n${brief}\nerrors: ${JSON.stringify(errors).slice(0, 1500)}\nretry_after: ${JSON.stringify(retryAfter)}\nsync: ${JSON.stringify(syncOutcome)}${res.phases ? `\nphases: ${JSON.stringify(Object.fromEntries(Object.entries(res.phases).map(([k, v]) => [k, { secs: v.secs, rps: v.total_rps, till_n: v.till_n, till_p50: v.till_p50 && +v.till_p50.toFixed(1), till_p95: v.till_p95 && +v.till_p95.toFixed(1), till_p99: v.till_p99 && +v.till_p99.toFixed(1), mkt_status: v.mkt_status, mkt_ok_p50: v.mkt_ok_p50 && +v.mkt_ok_p50.toFixed(1), mkt_ok_p95: v.mkt_ok_p95 && +v.mkt_ok_p95.toFixed(1) }])))}` : ''}${probe304Out ? `\nprobe304:\n${Object.entries(probe304Out).map(([k, v]) => `${k.padEnd(34)} ${JSON.stringify(v)}`).join('\n')}` : ''}`);
+console.log(`${res.label} wall=${res.wall_s}s req=${res.requests} rps=${res.rps} cpu php=${res.cpu_s.php}s pg=${res.cpu_s.postgres}s pgbouncer=${res.cpu_s.pgbouncer}s nginx=${res.cpu_s.nginx}s redis=${res.cpu_s.redis}s reverb=${res.cpu_s.reverb}s queue=${res.cpu_s.queue}s scheduler=${res.cpu_s.scheduler}s reports=${res.cpu_s.reports}s pg_rt=${res.postgres_rt_s}s pg_reports=${res.postgres_reports_s}s pg_this_db=${res.postgres_db_s}s xacts=${res.db.xacts} conn_max=${res.activity?.max_conn} lockwaits=${res.activity?.lock_wait_samples} stmts/req=${res.statements_per_request}\nby_group: ${JSON.stringify(res.by_group)} pgss_by_role: ${JSON.stringify(res.pgss_by_role)}\nredis: ${JSON.stringify(res.redis)}\nrealtime: ${JSON.stringify(res.realtime)}\n${brief}\nerrors: ${JSON.stringify(errors).slice(0, 1500)}\nretry_after: ${JSON.stringify(retryAfter)}\nsync: ${JSON.stringify(syncOutcome)}${res.phases ? `\nphases: ${JSON.stringify(Object.fromEntries(Object.entries(res.phases).map(([k, v]) => [k, { secs: v.secs, rps: v.total_rps, till_n: v.till_n, till_p50: v.till_p50 && +v.till_p50.toFixed(1), till_p95: v.till_p95 && +v.till_p95.toFixed(1), till_p99: v.till_p99 && +v.till_p99.toFixed(1), mkt_status: v.mkt_status, mkt_ok_p50: v.mkt_ok_p50 && +v.mkt_ok_p50.toFixed(1), mkt_ok_p95: v.mkt_ok_p95 && +v.mkt_ok_p95.toFixed(1) }])))}` : ''}${probe304Out ? `\nprobe304:\n${Object.entries(probe304Out).map(([k, v]) => `${k.padEnd(34)} ${JSON.stringify(v)}`).join('\n')}` : ''}`);
+if (res.db_fast) console.log(`db_fast: ${JSON.stringify(res.db_fast)}`);
+if (res.sweep) {
+  const b3 = (d) => (d?.n ? `n=${d.n} p50=${d.p50} p95=${d.p95} p99=${d.p99} max=${d.max}` : 'n=0');
+  console.log(`sweep: backlog_rows=${res.sweep.backlog_rows} runs=${res.sweep.runs.length} sweep_seconds=${res.sweep.sweep_seconds} written=${JSON.stringify(res.sweep.written)}\n${res.sweep.runs.map((r) => `  at ${r.at_s}s: ${r.command} | command ${r.command_ms} ms, drained in ${r.drained_ms} ms, jobs=${r.jobs} ${JSON.stringify(r.by_status)} per store wall ms ${b3(r.wall_ms)} sum=${r.wall_ms.sum}, stmts p50=${r.stmts.p50} sum=${r.stmts.sum}, sql ms sum=${r.sql_ms.sum}, ledger lock: ${r.lock_calls} takes, wait sum=${r.lock_wait_ms.sum} ms max=${r.lock_wait_max_ms} ms`).join('\n')}
+  per store (all runs): wall ms ${b3(res.sweep.per_store.wall_ms)}; slowest ${JSON.stringify(res.sweep.slowest)}
+  till while a sweep ran : all ${b3(res.sweep.till_during_sweep.all)} | order ${b3(res.sweep.till_during_sweep.endpoints['POST /pos/orders'])} | payment ${b3(res.sweep.till_during_sweep.endpoints['POST /pos/bills/:id/payments'])}
+  till with no sweep     : all ${b3(res.sweep.till_no_sweep.all)} | order ${b3(res.sweep.till_no_sweep.endpoints['POST /pos/orders'])} | payment ${b3(res.sweep.till_no_sweep.endpoints['POST /pos/bills/:id/payments'])}`);
+}
+if (res.nightly) console.log(`nightly: ${JSON.stringify(res.nightly)}`);
 process.exit(0);

@@ -134,6 +134,103 @@ class StockControlSweepMoneyReviewTest extends TestCase
         $this->assertSame($rows, StockMovement::count());
     }
 
+    /** 10 kg of meat at 07:00, a sweep at 07:30 (the cooked-void pass is live), 2 burgers sent 11:50 and voided at $voidedAt. */
+    private function voidedJustBeforeTheCount(string $voidedAt = '2026-12-14 11:59:00'): OrderItem
+    {
+        $this->at('2026-12-14 07:00:00');
+        $this->stockIn($this->meat, '10', '900000');
+        $this->at('2026-12-14 07:30:00');
+        $this->sweep();
+
+        return $this->voided('2026-12-14 11:50:00', $voidedAt);
+    }
+
+    public function test_r4_approving_a_count_inside_the_settle_window_does_not_deduct_a_cooked_void_twice(): void
+    {
+        // Cooked and voided at 11:59: 300 g of meat are gone. The shelf holds 9.7 kg when it is counted at 12:00
+        $line = $this->voidedJustBeforeTheCount();
+        $this->at('2026-12-14 12:00:00');
+        $count = $this->counted('9.7');
+        // Approved 90 s after the void: the five-minute walk would not look at it yet
+        $this->at('2026-12-14 12:00:30');
+        $posted = $this->counts()->post($count, $this->owner);
+
+        $this->assertFalse($posted['already']);
+        // The approval posted the void first, at its own time: the count matches the books, nothing is adjusted
+        $this->assertSame([$this->meat->id => ['-0.300000', '90000.0000'], $this->bun->id => ['-2.000000', '2000.0000']], $this->moves($line, StockMovementKind::WASTE));
+        $this->assertSame('2026-12-14 11:59:00', StockMovement::where('kind', StockMovementKind::WASTE->value)->where('ingredient_id', $this->meat->id)->firstOrFail()->occurred_at->format('Y-m-d H:i:s'));
+        $this->assertSame(0, StockMovement::where('kind', StockMovementKind::ADJUST->value)->count());
+        $this->assertSame('9.700000', $this->onHand($this->meat));
+
+        // The settle window passes; the five-minute run and the nightly repair have nothing left to take
+        $this->at('2026-12-14 12:05:00');
+        $this->sweep();
+        $this->nightly();
+        $this->assertSame('9.700000', $this->onHand($this->meat));
+        $this->assertCount(2, $this->moves($line, StockMovementKind::WASTE));
+        $this->artisan('stock:rebuild', ['--check' => true, '--store' => $this->store->id])->assertSuccessful();
+    }
+
+    public function test_r4_the_review_inside_the_settle_window_shows_what_the_approval_will_do(): void
+    {
+        $this->voidedJustBeforeTheCount();
+        $this->at('2026-12-14 12:00:00');
+        $count = $this->counted('9.5');
+        $this->at('2026-12-14 12:00:30');
+
+        $review = $this->counts()->review($count->fresh());
+        // 10 - 0.3 cooked and voided = 9.7 expected: 200 g short, not half a kilo
+        $this->assertSame(['9.500000', '9.700000', '-0.200000'], [$review[0]['counted'], $review[0]['expected'], $review[0]['difference']]);
+
+        $this->counts()->post($count, $this->owner);
+        $this->assertSame(['-0.200000'], StockMovement::where('kind', StockMovementKind::ADJUST->value)->pluck('quantity')->map(fn ($q) => (string) $q)->all());
+        $this->at('2026-12-14 12:05:00');
+        $this->sweep();
+        $this->assertSame('9.500000', $this->onHand($this->meat));
+    }
+
+    public function test_r4_a_void_after_the_count_and_one_voided_with_restock_stay_out_of_the_counted_figure(): void
+    {
+        $this->voidedJustBeforeTheCount();
+        $this->at('2026-12-14 12:00:00');
+        $count = $this->counted('9.7');
+        // Not cooked (restock): nothing leaves. Cooked and voided 20 s after the count: it leaves on top of the count
+        $restocked = $this->voided('2026-12-14 11:55:00', '2026-12-14 11:59:30', ['void_restock' => true]);
+        $after = $this->voided('2026-12-14 11:55:00', '2026-12-14 12:00:20');
+        $this->at('2026-12-14 12:00:40');
+
+        $review = $this->counts()->review($count->fresh());
+        $this->assertSame(['9.700000', '0.000000'], [$review[0]['expected'], $review[0]['difference']]);
+        $this->counts()->post($count, $this->owner);
+
+        $this->assertSame([], $this->moves($restocked, StockMovementKind::WASTE));
+        $this->assertSame(0, StockMovement::where('kind', StockMovementKind::ADJUST->value)->count());
+        foreach (['2026-12-14 12:05:00', '2026-12-14 12:10:00'] as $moment) {
+            $this->at($moment);
+            $this->sweep();
+        }
+        $this->assertCount(2, $this->moves($after, StockMovementKind::WASTE));
+        // 9.7 counted, 0.3 thrown away after it
+        $this->assertSame('9.400000', $this->onHand($this->meat));
+        $this->artisan('stock:rebuild', ['--check' => true, '--store' => $this->store->id])->assertSuccessful();
+    }
+
+    public function test_r4_the_early_posting_leaves_the_walks_cursor_and_the_floor_alone(): void
+    {
+        $this->voidedJustBeforeTheCount();
+        $cursor = fn () => (array) DB::table('stock_sweep_cursors')->where('store_id', $this->store->id)->first(['void_cursor_at', 'void_cursor_id', 'created_at']);
+        // Voided before the pass went live for the store (07:30): never posted, by the count either
+        $old = $this->voided('2026-12-14 07:10:00', '2026-12-14 07:20:00');
+        $this->at('2026-12-14 12:00:00');
+        $count = $this->counted('9.7');
+        $this->at('2026-12-14 12:00:30');
+        $this->counts()->post($count, $this->owner);
+
+        $this->assertSame([], $this->moves($old, StockMovementKind::WASTE));
+        // The walk of the approval's own sweep stopped two minutes back; the early posting did not move it further
+        $this->assertSame(['void_cursor_at' => '2026-12-14 11:58:30', 'void_cursor_id' => PHP_INT_MAX, 'created_at' => '2026-12-14 07:30:00'], $cursor());
+    }
+
     public function test_s1_a_sweep_that_fails_is_logged_and_the_approval_goes_on(): void
     {
         $this->soldJustBeforeTheCount();

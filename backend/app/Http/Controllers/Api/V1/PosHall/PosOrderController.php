@@ -258,7 +258,8 @@ class PosOrderController extends PosHallController
      * bill was printed): `reason` is required and orders.void_item, or a manager's one-time `approval_token` (POST
      * /pos/approvals); the kitchen sees it struck through. `restock` (sent lines) returns the portion when it was not
      * cooked. 403 `approval_required` / `approval_invalid`; 422 `already_void`; 409 `paid_bill_affected` for a line on a
-     * bill being paid (refund that payment first, P3-35).
+     * bill being paid (refund that payment first, P3-35). A counter order that is `ready` and not paid yet takes a
+     * void by the same rules; a closed or cancelled order: 422 `order_closed`.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::ORDER . '}')]
     #[HeaderParameter('Idempotency-Key', description: 'Required: a new UUID per action, the same one when retrying it (428 without).', type: 'string')]

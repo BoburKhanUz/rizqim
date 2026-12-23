@@ -132,7 +132,7 @@ class StockControlApiTest extends TestCase
         $saved = $this->stock('POST', '/writeoffs', $body(['note' => 'Nam tortgan']), null, ['Idempotency-Key' => $key])->assertCreated()->assertJsonPath('data.replayed', false);
         $writeoff = $saved->json('data.writeoff');
         $this->assertSame(
-            ['uuid', 'branch_id', 'reason', 'reason_label', 'note', 'written_at', 'created_by_name', 'voided_at', 'voided_by_name', 'void_reason', 'lines', 'total_amount'],
+            ['uuid', 'branch_id', 'reason', 'reason_label', 'note', 'written_at', 'created_by_name', 'voided_at', 'voided_by_name', 'void_reason', 'lines', 'total_amount', 'total_amount_partial'],
             array_keys($writeoff),
         );
         $this->assertSame(['spoiled', 'Buzildi', 'Nam tortgan', $this->owner->name, null, '22500.00'], [$writeoff['reason'], $writeoff['reason_label'], $writeoff['note'], $writeoff['created_by_name'], $writeoff['voided_at'], $writeoff['total_amount']]);
@@ -247,7 +247,7 @@ class StockControlApiTest extends TestCase
         ], $report->json('data.ingredients'));
         $dish = fn (ProductVariant $variant, string $reason, string $label, string $quantity, string $unit, ?string $amount) => [
             'product_id' => $variant->product_id, 'product_variant_id' => $variant->id, 'product_name' => 'Cheeseburger', 'variant_name' => $variant->name,
-            'reason' => $reason, 'reason_label' => $label, 'quantity' => $quantity, 'unit' => $unit, 'amount' => $amount,
+            'reason' => $reason, 'reason_label' => $label, 'quantity' => $quantity, 'unit' => $unit, 'amount' => $amount, 'amount_partial' => false,
         ];
         $this->assertSame([
             $dish($plain, 'dropped', "To'kildi yoki tushib ketdi", '2.500', 'kg', null),
@@ -256,7 +256,9 @@ class StockControlApiTest extends TestCase
         ], $report->json('data.dishes'));
         // Three totals side by side: the store room's, the qozons' losses, and the leftovers on their own
         $this->assertSame(['124500.00', '40500.00', '54000.00'], [$report->json('data.ingredients_amount'), $report->json('data.dishes_amount'), $report->json('data.unsold_amount')]);
-        $this->assertSame(['branch_id', 'sees_money', 'from', 'to', 'ingredients', 'dishes', 'ingredients_amount', 'ingredients_amount_partial', 'dishes_amount', 'unsold_amount'], array_keys($report->json('data')));
+        $this->assertSame(['branch_id', 'sees_money', 'from', 'to', 'ingredients', 'dishes', 'ingredients_amount', 'ingredients_amount_partial', 'dishes_amount', 'dishes_amount_partial', 'unsold_amount', 'unsold_amount_partial'], array_keys($report->json('data')));
+        // The dish without a recipe is in no total: the losses say so, the leftovers are whole
+        $this->assertSame([true, false], [$report->json('data.dishes_amount_partial'), $report->json('data.unsold_amount_partial')]);
         // The oil was written off without a price: the store room's total lacks it and says so
         $this->assertTrue($report->json('data.ingredients_amount_partial'));
         // Reading it moved nothing: a qozon's write-off is not deducted again

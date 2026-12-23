@@ -31,7 +31,7 @@ use Illuminate\Validation\Rule;
  * the approval and the variance report are the APPROVER's: the owner or a manager holding stock.adjust (role and
  * permission both; stock.adjust on any other role counts for nothing, here and on the counters' pages). Lines are
  * typed by the count's opener and by the owner only: an approver who did not open the count corrects it by sending
- * it back with a reason (403 `not_own_draft`). A manager does not approve a count they had a hand in (opened, sent
+ * it back with a reason (403 `not_own_draft`), and does not send somebody else's draft in. A manager does not approve a count they had a hand in (opened, sent
  * in, or typed a line of: 403 `own_count`); the owner does.
  *
  * The count is BLIND: somebody who only counts is given the header, the state and the typed quantities. No expected
@@ -201,6 +201,9 @@ class StockCountController extends StockController
      * with what the books held at that instant, so what is sold or received afterwards stays applied. Nothing is
      * posted. Needs at least one line (422 `lines`). A count already submitted is answered as it is; 409
      * `count_changed` for a posted or cancelled one.
+     *
+     * Only whoever opened the count and the owner send it in: 403 `not_own_draft` for an approver who did not open
+     * it (somebody who only counts and did not open it: 404, as everywhere).
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{count: ' . StockShapes::COUNT . '}}')]
     public function submit(Request $request, string $uuid): JsonResponse
@@ -311,8 +314,9 @@ class StockCountController extends StockController
      * without any receipt in the period) and `late_postings` (movements of the period posted after the approval: an
      * offline till). Computed when read. With a cost permission (`sees_money`) also `variance_amount` per row
      * (variance × the unit cost frozen at the approval; null without a price) and `totals`: `shortage_amount` and
-     * `surplus_amount`, each on its own, both positive. The owner or a manager with stock.adjust. 409
-     * `count_changed` unless the count is posted.
+     * `surplus_amount`, each on its own, both positive, with `shortage_amount_partial` / `surplus_amount_partial`
+     * (true when that total lacks a row whose line had no price: show it as "≈ qisman"). The owner or a manager
+     * with stock.adjust. 409 `count_changed` unless the count is posted.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{count: ' . StockShapes::COUNT . ', sees_money: bool, rows: list<' . StockShapes::VARIANCE_ROW . '>, totals?: ' . StockShapes::VARIANCE_TOTALS . '}}')]
     public function variance(Request $request, string $uuid): JsonResponse

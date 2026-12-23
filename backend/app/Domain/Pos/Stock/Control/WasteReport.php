@@ -37,7 +37,7 @@ use Illuminate\Support\Facades\DB;
  *
  * THE rule of this class, as StockView's: a so'm figure (`amount`, `total_amount`, `ingredients_amount`,
  * `dishes_amount`, `unsold_amount`) is put into the answer only when `$money` is true (StockView::seesMoney); the
- * keys are ABSENT otherwise (`amount_partial` and `ingredients_amount_partial` with them). An ingredient row is worth |quantity| x the row's own unit cost (what the branch's
+ * keys are ABSENT otherwise (every `*_partial` mark with them). An ingredient row is worth |quantity| x the row's own unit cost (what the branch's
  * average, or the journal, said when it was written); a dish row is worth the portions x the dish's unit cost by
  * the recipe and prices in force when its qozon was started.
  *
@@ -45,6 +45,10 @@ use Illuminate\Support\Facades\DB;
  * lacks such rows is never shown as if it were whole: an ingredient row whose group mixes priced and unpriced rows
  * carries `amount_partial` true (its `amount` is the priced part), and `ingredients_amount_partial` is true when the
  * section's total lacks any row at all (a partial group, or a group without any price, whose `amount` is null).
+ * The same everywhere a sum is shown (wave R): a write-off's `total_amount` has `total_amount_partial` (some of its
+ * lines had no price), a dish row has `amount_partial` (some of its qozon write-offs could not be costed: no recipe,
+ * or an ingredient without a price), and the two totals of the dish section have `dishes_amount_partial` and
+ * `unsold_amount_partial` (some write-off of that kind is not in the total).
  */
 final class WasteReport
 {
@@ -95,14 +99,16 @@ final class WasteReport
     public function report(int $storeId, int $branchId, string $from, string $to, string $timezone, bool $money): array
     {
         [$ingredients, $ingredientsAmount, $ingredientsPartial] = $this->ingredients($storeId, $branchId, $from, $to, $timezone, $money);
-        [$dishes, $dishesAmount, $unsoldAmount] = $this->dishes($storeId, $branchId, $from, $to, $money);
+        [$dishes, $dishesAmount, $unsoldAmount, $dishesPartial, $unsoldPartial] = $this->dishes($storeId, $branchId, $from, $to, $money);
 
         $report = ['ingredients' => $ingredients, 'dishes' => $dishes];
         if ($money) {
             $report['ingredients_amount'] = $ingredientsAmount;
             $report['ingredients_amount_partial'] = $ingredientsPartial;
             $report['dishes_amount'] = $dishesAmount;
+            $report['dishes_amount_partial'] = $dishesPartial;
             $report['unsold_amount'] = $unsoldAmount;
+            $report['unsold_amount_partial'] = $unsoldPartial;
         }
 
         return $report;
@@ -146,6 +152,7 @@ final class WasteReport
                 'lines' => [],
             ];
             $total = null;
+            $unpriced = false;
             foreach ($lines->get($writeoff->id, collect()) as $movement) {
                 $ingredient = $ingredients->get($movement->ingredient_id);
                 $quantity = BigDecimal::of((string) $movement->quantity)->abs();
@@ -159,12 +166,15 @@ final class WasteReport
                     $amount = $movement->unit_cost === null ? null : $quantity->multipliedBy((string) $movement->unit_cost)->toScale(2, RoundingMode::HalfUp);
                     $line['amount'] = $amount === null ? null : (string) $amount;
                     $total = $amount === null ? $total : ($total ?? BigDecimal::zero())->plus($amount);
+                    $unpriced = $unpriced || $amount === null;
                 }
                 $row['lines'][] = $line;
             }
             if ($money) {
                 // What the priced lines were worth; null when no line had a price
                 $row['total_amount'] = $total === null ? null : StockView::money($total);
+                // The priced part only: some line was written off without a price
+                $row['total_amount_partial'] = $total !== null && $unpriced;
             }
             $out[] = $row;
         }
@@ -238,7 +248,8 @@ final class WasteReport
     /**
      * Section 2: the qozon write-offs by dish and reason, in the unit they were stored in.
      *
-     * @return array{0: list<array<string, mixed>>, 1: string, 2: string}
+     * @return array{0: list<array<string, mixed>>, 1: string, 2: string, 3: bool, 4: bool} the rows, the losses' total, the
+     *                                                                                    leftovers' total, and whether each total lacks a write-off that could not be costed
      */
     private function dishes(int $storeId, int $branchId, string $from, string $to, bool $money): array
     {
@@ -251,7 +262,7 @@ final class WasteReport
             ->orderBy('w.id')
             ->get(['w.product_id', 'w.product_variant_id', 'w.quantity', 'w.unit', 'w.reason', 'b.started_at', 'p.name as product_name', 'v.name as variant_name']);
         if ($writeoffs->isEmpty()) {
-            return [[], StockView::money('0'), StockView::money('0')];
+            return [[], StockView::money('0'), StockView::money('0'), false, false];
         }
 
         $history = null;
@@ -276,12 +287,15 @@ final class WasteReport
                 'quantity' => BigDecimal::zero(),
                 'unit' => $unit,
                 'amount' => null,
+                'uncosted' => false,
             ];
             $groups[$key]['quantity'] = $groups[$key]['quantity']->plus((string) $writeoff->quantity);
             if ($history instanceof CostHistory) {
                 $worth = $this->worth($history, CarbonImmutable::parse((string) $writeoff->started_at, 'UTC'), $branchId, (int) $writeoff->product_id, $variantId, (string) $writeoff->quantity);
                 if ($worth !== null) {
                     $groups[$key]['amount'] = ($groups[$key]['amount'] ?? BigDecimal::zero())->plus($worth);
+                } else {
+                    $groups[$key]['uncosted'] = true;
                 }
             }
         }
@@ -290,14 +304,23 @@ final class WasteReport
         $rows = [];
         $losses = BigDecimal::zero();
         $unsold = BigDecimal::zero();
+        $lossesPartial = false;
+        $unsoldPartial = false;
         foreach ($groups as $group) {
             $amount = $group['amount'];
-            unset($group['amount']);
+            $uncosted = $group['uncosted'];
+            unset($group['amount'], $group['uncosted']);
             $group['quantity'] = (string) $group['quantity']->toScale(3, RoundingMode::HalfUp);
             if ($money) {
                 $group['amount'] = $amount === null ? null : StockView::money($amount);
+                // The costed part only: some qozon write-off of the group has no recipe or an unpriced ingredient
+                $group['amount_partial'] = $amount !== null && $uncosted;
+                $leftover = $group['reason'] === WriteOffReason::UNSOLD->value;
                 if ($amount !== null) {
-                    $group['reason'] === WriteOffReason::UNSOLD->value ? $unsold = $unsold->plus($amount) : $losses = $losses->plus($amount);
+                    $leftover ? $unsold = $unsold->plus($amount) : $losses = $losses->plus($amount);
+                }
+                if ($uncosted) {
+                    $leftover ? $unsoldPartial = true : $lossesPartial = true;
                 }
             }
             $rows[] = $group;
@@ -305,7 +328,7 @@ final class WasteReport
         usort($rows, fn (array $a, array $b) => strcmp(mb_strtolower((string) $a['product_name'] . ' ' . (string) $a['variant_name']), mb_strtolower((string) $b['product_name'] . ' ' . (string) $b['variant_name']))
             ?: (($order[$a['reason']] ?? 99) <=> ($order[$b['reason']] ?? 99)) ?: strcmp($a['unit'], $b['unit']));
 
-        return [$rows, StockView::money($losses), StockView::money($unsold)];
+        return [$rows, StockView::money($losses), StockView::money($unsold), $lossesPartial, $unsoldPartial];
     }
 
     /**

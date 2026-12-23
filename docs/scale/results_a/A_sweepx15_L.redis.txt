@@ -1,0 +1,41 @@
+total_commands_processed:171004
+instantaneous_ops_per_sec:24
+total_net_input_bytes:34258548
+total_net_output_bytes:8745947
+total_net_repl_input_bytes:0
+total_net_repl_output_bytes:0
+instantaneous_input_kbps:7.84
+instantaneous_output_kbps:4.74
+instantaneous_input_repl_kbps:0.00
+instantaneous_output_repl_kbps:0.00
+keyspace_hits:56914
+keyspace_misses:28820
+used_memory_human:1.59M
+used_memory_peak_human:1.88M
+cmdstat_get:calls=51989,usec=139462,usec_per_call=2.68,rejected_calls=0,failed_calls=0
+cmdstat_eval:calls=40449,usec=775489,usec_per_call=19.17,rejected_calls=0,failed_calls=0
+cmdstat_exists:calls=15072,usec=21347,usec_per_call=1.42,rejected_calls=0,failed_calls=0
+cmdstat_zrangebyscore:calls=13344,usec=19862,usec_per_call=1.49,rejected_calls=0,failed_calls=0
+cmdstat_lpop:calls=9558,usec=24476,usec_per_call=2.56,rejected_calls=0,failed_calls=0
+cmdstat_select:calls=8896,usec=16688,usec_per_call=1.88,rejected_calls=0,failed_calls=0
+cmdstat_incrby:calls=7505,usec=15917,usec_per_call=2.12,rejected_calls=0,failed_calls=0
+cmdstat_rpush:calls=5772,usec=20405,usec_per_call=3.54,rejected_calls=0,failed_calls=0
+cmdstat_mget:calls=4603,usec=13924,usec_per_call=3.02,rejected_calls=0,failed_calls=0
+cmdstat_incr:calls=4125,usec=12038,usec_per_call=2.92,rejected_calls=0,failed_calls=0
+cmdstat_setex:calls=3023,usec=12770,usec_per_call=4.22,rejected_calls=0,failed_calls=0
+cmdstat_zrem:calls=2886,usec=18072,usec_per_call=6.26,rejected_calls=0,failed_calls=0
+cmdstat_zadd:calls=2886,usec=15338,usec_per_call=5.31,rejected_calls=0,failed_calls=0
+cmdstat_set:calls=497,usec=1674,usec_per_call=3.37,rejected_calls=0,failed_calls=0
+cmdstat_del:calls=396,usec=2778,usec_per_call=7.02,rejected_calls=0,failed_calls=0
+cmdstat_info:calls=4,usec=375,usec_per_call=93.75,rejected_calls=0,failed_calls=0
+cmdstat_config|resetstat:calls=1,usec=85,usec_per_call=85.00,rejected_calls=0,failed_calls=0
+# Commandstats
+0
+== reverb log (tail)
+
+   INFO  Starting server on 127.0.0.1:18580.  
+
+== queue log: jobs
+2491
+== reports worker log: jobs done / failed
+396

@@ -170,6 +170,34 @@ describe('CountView, posted', () => {
     renderPage(<CountView uuid="c1" />);
     expect(await screen.findByRole('columnheader', { name: "Farq so'm" })).toBeInTheDocument();
     expect(screen.getByTestId('shortage')).toHaveTextContent("so'm");
+    // Whole figures carry no note
+    expect(screen.queryByText('qisman')).not.toBeInTheDocument();
+  });
+
+  it('marks a total that lacks an unpriced line as partial, each total on its own', async () => {
+    const partial = (totals: object) => () =>
+      ok({ count: count({ status: 'posted' }), sees_money: true, rows: [variance({ variance_amount: null })], totals: { shortage_amount: '24000.00', surplus_amount: '0.00', ...totals } });
+    mockFetch({
+      ...baseRoutes(['stock.adjust']),
+      [DETAIL]: posted,
+      'GET /api/v1/owner/stock/counts/c1/variance': partial({ shortage_amount_partial: true, surplus_amount_partial: false }),
+    });
+    renderPage(<CountView uuid="c1" />);
+    expect(await screen.findByTestId('shortage')).toHaveTextContent(/24\s000 so'm\s*qisman/);
+    expect(within(screen.getByTestId('shortage')).getByText('qisman')).toHaveAttribute('title', "Narxi yo'q qatorlar hisobga kirmagan");
+    expect(screen.getByTestId('surplus')).not.toHaveTextContent('qisman');
+  });
+
+  it('marks a partial surplus too', async () => {
+    mockFetch({
+      ...baseRoutes(['stock.adjust']),
+      [DETAIL]: posted,
+      'GET /api/v1/owner/stock/counts/c1/variance': () =>
+        ok({ count: count({ status: 'posted' }), sees_money: true, rows: [variance({})], totals: { shortage_amount: '0.00', surplus_amount: '5000.00', shortage_amount_partial: false, surplus_amount_partial: true } }),
+    });
+    renderPage(<CountView uuid="c1" />);
+    expect(await screen.findByTestId('surplus')).toHaveTextContent('qisman');
+    expect(screen.getByTestId('shortage')).not.toHaveTextContent('qisman');
   });
 
   it('asks for no variance without stock.adjust', async () => {

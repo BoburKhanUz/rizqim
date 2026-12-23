@@ -1,0 +1,70 @@
+== database size, top 15 tables
+ db_size | orders 
+---------+--------
+ 2938 MB | 279274
+(1 row)
+
+          relname          | total  |  heap  |   idx   |  rows   
+---------------------------+--------+--------+---------+---------
+ stock_movements           | 810 MB | 260 MB | 550 MB  | 1928987
+ audit_logs_2026_12        | 412 MB | 220 MB | 191 MB  | 1027804
+ orders                    | 242 MB | 85 MB  | 158 MB  |  279274
+ order_items               | 215 MB | 147 MB | 68 MB   |  921429
+ fiscal_receipts_2026_12   | 203 MB | 166 MB | 37 MB   |  111159
+ order_status_histories    | 167 MB | 96 MB  | 70 MB   |  948275
+ audit_logs_2026_11        | 150 MB | 80 MB  | 70 MB   |  373676
+ notification_logs_2026_12 | 116 MB | 59 MB  | 57 MB   |  637987
+ payments                  | 93 MB  | 48 MB  | 45 MB   |  282331
+ order_item_costs          | 87 MB  | 63 MB  | 24 MB   |  438634
+ order_bill_items          | 87 MB  | 45 MB  | 41 MB   |  564090
+ fiscal_receipts_2026_11   | 74 MB  | 60 MB  | 14 MB   |   40279
+ order_bills               | 57 MB  | 39 MB  | 18 MB   |  151438
+ idempotency_keys          | 50 MB  | 45 MB  | 4944 kB |   29101
+ notification_logs_2026_11 | 43 MB  | 21 MB  | 21 MB   |  231992
+(15 rows)
+
+== top 15 indexes
+                    indexrelname                    |          relname          |   sz   | idx_scan 
+----------------------------------------------------+---------------------------+--------+----------
+ stock_movements_source_unique                      | stock_movements           | 168 MB |        0
+ stock_movements_history_index                      | stock_movements           | 160 MB |        0
+ stock_movements_occurred_index                     | stock_movements           | 141 MB |        0
+ audit_logs_2026_12_action_created_at_idx           | audit_logs_2026_12        | 55 MB  |        0
+ order_status_histories_order_id_status_index       | order_status_histories    | 50 MB  |        0
+ stock_movements_pkey                               | stock_movements           | 41 MB  |        0
+ audit_logs_2026_12_user_id_created_at_idx          | audit_logs_2026_12        | 41 MB  |        0
+ audit_logs_2026_12_store_id_created_at_idx         | audit_logs_2026_12        | 39 MB  |        0
+ audit_logs_2026_12_pkey                            | audit_logs_2026_12        | 31 MB  |        0
+ notification_logs_2026_12_user_id_id_idx           | notification_logs_2026_12 | 27 MB  |        0
+ audit_logs_2026_12_model_type_model_id_idx         | audit_logs_2026_12        | 25 MB  |        0
+ stock_movements_store_id_branch_id_posted_at_index | stock_movements           | 24 MB  |        0
+ audit_logs_2026_11_action_created_at_idx           | audit_logs_2026_11        | 20 MB  |        0
+ order_status_histories_pkey                        | order_status_histories    | 20 MB  |        0
+ order_items_pkey                                   | order_items               | 20 MB  |   564087
+(15 rows)
+
+== measured bytes per order by channel (pos = POS order of a POS/hybrid store; mkt = Mini App order)
+         table          | ch  | rows_per_order | bytes_per_order 
+------------------------+-----+----------------+-----------------
+ orders                 | mkt |           1.00 |             910
+ order_status_histories | mkt |           3.90 |             719
+ order_items            | mkt |           2.50 |             611
+ payments               | mkt |           1.00 |             346
+ audit_logs             | mkt |           3.00 |               0
+ notification_logs      | mkt |           6.65 |               0
+ order_items            | pos |           4.00 |             978
+ orders                 | pos |           1.00 |             910
+ order_bill_items       | pos |           3.80 |             612
+ order_status_histories | pos |           2.95 |             544
+ order_bills            | pos |           1.02 |             405
+ payments               | pos |           1.02 |             353
+ pos_sync_operations    | pos |           0.20 |             149
+ fiscal_receipts        | pos |           1.02 |               0
+ audit_logs             | pos |           6.80 |               0
+(15 rows)
+
+                note                 |  sz   |   n   | bytes_per_key 
+-------------------------------------+-------+-------+---------------
+ idempotency_keys (24 h window only) | 50 MB | 29101 |          1814
+(1 row)
+

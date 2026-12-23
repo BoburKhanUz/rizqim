@@ -4,7 +4,17 @@ import 'dart:io';
 /// P6-59: runs a console command of the stack's backend (`php artisan …`) with the stack's own environment, as its
 /// scheduler would (the daily jobs the stack does not run on its own: the banquet payment reminders).
 /// `scripts/pos-e2e.sh` sets `POS_E2E_BACKEND_DIR` and `POS_E2E_BACKEND_ENV_FILE` (one `KEY=value` per line).
-Future<String> artisan(List<String> arguments) async {
+Future<String> artisan(List<String> arguments) =>
+    _php(<String>['artisan', ...arguments, '--no-interaction']);
+
+/// Wave R: runs a PHP script of this package (`test/support/<name>`) from the stack's backend directory with the
+/// stack's environment (the nightly owner report with the Telegram Bot API faked: `nightly_report.php`).
+Future<String> phpScript(String name, List<String> arguments) => _php(<String>[
+  '${Directory.current.path}/test/support/$name',
+  ...arguments,
+]);
+
+Future<String> _php(List<String> arguments) async {
   String need(String name) {
     final String? value = Platform.environment[name];
     if (value == null || value.isEmpty) {
@@ -27,7 +37,7 @@ Future<String> artisan(List<String> arguments) async {
   };
   final ProcessResult result = await Process.run(
     'php',
-    <String>['artisan', ...arguments, '--no-interaction'],
+    arguments,
     workingDirectory: dir,
     environment: env,
     stdoutEncoding: utf8,
@@ -35,7 +45,7 @@ Future<String> artisan(List<String> arguments) async {
   );
   if (result.exitCode != 0) {
     throw StateError(
-      'php artisan ${arguments.join(' ')} failed (${result.exitCode}): ${result.stderr}${result.stdout}',
+      'php ${arguments.join(' ')} failed (${result.exitCode}): ${result.stderr}${result.stdout}',
     );
   }
   return result.stdout as String;

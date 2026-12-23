@@ -43,7 +43,8 @@ class StockWriteoffController extends StockController
      * `created_by_name`, `voided_at`, `voided_by_name`, `void_reason`, `lines[]` (`ingredient_id`, `name`,
      * `base_unit`, `quantity` written off, in the base unit, above zero). With a cost permission also per line
      * `amount` (quantity × what a unit was worth then: the branch's average, else the typed price; null without
-     * either) and `total_amount` (the priced lines; null when none is). `next_cursor` is also repeated at the top
+     * either), `total_amount` (the priced lines; null when none is) and `total_amount_partial` (true when some
+     * line had no price, so `total_amount` is the priced part only). `next_cursor` is also repeated at the top
      * level as `meta.next_cursor`.
      */
     #[QueryParameter('branch_id', description: 'The branch (a branch-bound caller: their own).', type: 'int', required: false)]

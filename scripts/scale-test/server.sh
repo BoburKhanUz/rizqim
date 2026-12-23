@@ -107,10 +107,26 @@ start_rt() {
   if [ "${RT_SCHEDULER:-heartbeat}" = full ]; then bg scheduler php artisan schedule:work
   else bg scheduler php "$SC/php/rt/heartbeat.php" schedule:heartbeat; fi
   for _ in $(seq 1 40); do (echo > "/dev/tcp/127.0.0.1/$REVERB_PORT") 2>/dev/null && break; sleep 0.25; done
-  echo "real-time on: reverb :$REVERB_PORT, queue worker, scheduler"
+  # Waves A1-A3: the `reports` queue worker (the compose service `queue-reports`: the cost and stock sweep
+  # App\Jobs\CostSoldLines, the nightly owner report), REPORTS_WORKERS of them (1, as compose). Its own role scale_rep and
+  # config cache (cache/config-rep.php), so its statements and backend CPU are told apart from the web's and the
+  # broadcast jobs'. It runs through php/rt/reports-worker.php: the real queue:work plus a Telegram sink and one JSON
+  # line per job in logs/reports-jobs.jsonl (wall, statements, SQL ms, wait for the store's stock ledger lock)
+  local reppw; reppw=$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')
+  $PSQL -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'scale_rep') THEN CREATE ROLE scale_rep LOGIN; END IF;
+              EXECUTE format('GRANT %I TO scale_rep', '$app_user');
+              EXECUTE 'ALTER ROLE scale_rep ' || CASE WHEN (SELECT rolbypassrls FROM pg_roles WHERE rolname = '$app_user') THEN 'BYPASSRLS' ELSE 'NOBYPASSRLS' END; END \$\$" \
+        -c "ALTER ROLE scale_rep PASSWORD '$reppw'" >/dev/null
+  export APP_CONFIG_CACHE=$SCALE_WORK/cache/config-rep.php SCALE_JOBS_LOG=$SCALE_WORK/logs/reports-jobs.jsonl
+  (cd "$BACKEND" && DB_POOLER=direct DB_HOST=127.0.0.1 DB_USERNAME=scale_rep DB_PASSWORD=$reppw php artisan config:cache -q)
+  : > "$SCALE_JOBS_LOG"
+  local w; for w in $(seq 1 "${REPORTS_WORKERS:-1}"); do
+    bg "queue-reports$w" php -d memory_limit=768M "$SC/php/rt/reports-worker.php" queue:work redis --queue=reports --memory=512 --timeout=150 --tries=1 --sleep=1
+  done
+  echo "real-time on: reverb :$REVERB_PORT, queue worker, scheduler, ${REPORTS_WORKERS:-1} reports worker(s)"
 }
 # the scheduler's schedule:run children go with it (killtree)
-stop_rt() { stop_pid "$PIDS/reverb.pid" "reverb:start"; stop_pid "$PIDS/queue.pid" "queue:work"; stop_pid "$PIDS/scheduler.pid" "schedule:"; }
+stop_rt() { stop_pid "$PIDS/reverb.pid" "reverb:start"; stop_pid "$PIDS/queue.pid" "queue:work"; stop_pid "$PIDS/scheduler.pid" "schedule:"; local f; for f in "$PIDS"/queue-reports*.pid; do [ -f "$f" ] && stop_pid "$f" "reports-worker.php"; done; return 0; }
 
 case "$1" in
 start)
@@ -130,7 +146,7 @@ start)
   if [ "$SERVER" = fpm ]; then echo "server (nginx + php-fpm) up on $APP_PORT"; else echo "server up on $APP_PORT with $W workers"; fi
   stop_rt; if [ "${RT:-0}" = 1 ]; then start_rt; fi;;
 drop-rt-role)
-  $PSQL -c "DROP ROLE IF EXISTS scale_rt" && echo "role scale_rt dropped";;
+  $PSQL -c "DROP ROLE IF EXISTS scale_rt" -c "DROP ROLE IF EXISTS scale_rep" && echo "roles scale_rt, scale_rep dropped";;
 stop)
   stop_rt; stop_fpm; stop_pid "$PIDS/server.pid" "artisan serve"
   # the kit's own Redis, by its own port (it is flushed at every start anyway)

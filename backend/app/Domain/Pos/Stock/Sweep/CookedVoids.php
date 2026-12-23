@@ -60,6 +60,8 @@ use Illuminate\Support\Facades\Log;
  * repair() (the nightly catch-up, or a repair with --from): reads the window again, by the ledger alone (no `waste`
  * row), for what the cursor walked past: a void whose transaction committed late, a line the database refused. It
  * never moves the cursor, never reaches back before the floor, and does nothing for a store no walk has visited.
+ * unsettled() (before a stock count is reviewed or approved) is the same reading from the cursor up to NOW, the
+ * settle window included, so that a count never adjusts for a void the ledger has not seen yet.
  * A line without a recipe never gets a row, so it is read again every night: a batch that has nothing to post does
  * not count against REPAIR_BATCHES (it costs one read), only against REPAIR_SCAN_BATCHES, so such lines cannot keep
  * the repair from the lines behind them.
@@ -144,8 +146,55 @@ final class CookedVoids
         if ($floor === null) {
             return 0;
         }
-        $from = [($since->lessThan($floor) ? $floor : $since)->utc()->startOfSecond(), 0];
 
+        return $this->catchUp($storeId, [($since->lessThan($floor) ? $floor : $since)->utc()->startOfSecond(), 0], $until);
+    }
+
+    /**
+     * Before a stock count is reviewed or approved (StockCounts::sweepFirst, wave R): the cooked voids the walk has
+     * not looked at yet, those of the last SETTLE_SECONDS included, up to $now. Returns the number of ledger rows
+     * written.
+     *
+     * Why: a count's `expected` is the balance minus what happened after counted_at. A void from before the count
+     * that the walk still leaves to settle is missing from the balance, so the approval would adjust the cooked food
+     * away, and the walk would then post the same plate as `waste` stamped BEFORE the count: deducted twice.
+     *
+     * Why posting early is safe: the settle window only protects the CURSOR (it must not walk past a void whose
+     * transaction has not committed). This pass never moves the cursor, so the walk and the nightly repair still
+     * look at everything they would have looked at; what is posted here they skip by the ledger (candidates(),
+     * store(), the unique key). A void this pass can read is committed, and voided_at and void_restock are written
+     * by ONE statement (PosOrderService::void, cancel), never changed afterwards: there is no later "restock"
+     * decision to wait for. Nothing from before the floor, and nothing for a store no walk has visited.
+     *
+     * Not covered: a void whose transaction is still open at this moment (milliseconds), and a line the cursor
+     * walked past (the nightly repair's): docs/STOCK.md section 15.
+     */
+    public function unsettled(int $storeId, ?CarbonImmutable $now = null): int
+    {
+        $now ??= CarbonImmutable::now('UTC');
+        $cursor = $this->cursor($storeId);
+        $floor = self::floor($cursor);
+        if ($cursor === null || $floor === null) {
+            return 0;
+        }
+        // From where the walk stands (a walk that has looked at nothing yet: from the floor)
+        $from = $cursor->void_cursor_at !== null
+            ? [CarbonImmutable::parse((string) $cursor->void_cursor_at, 'UTC'), (int) ($cursor->void_cursor_id ?? 0)]
+            : [$floor, 0];
+        if ($from[0]->lessThan($floor)) {
+            $from = [$floor, 0];
+        }
+
+        return $this->catchUp($storeId, $from, $now->utc()->startOfSecond());
+    }
+
+    /**
+     * Posts every candidate after $from up to $until, batch by batch, by the ledger alone; the cursor is not moved.
+     *
+     * @param  array{0: CarbonImmutable, 1: int}  $from  the (voided_at, id) to read after
+     */
+    private function catchUp(int $storeId, array $from, CarbonImmutable $until): int
+    {
         $written = 0;
         $posting = 0;
         for ($batch = 0; $batch < self::REPAIR_SCAN_BATCHES && $posting < self::REPAIR_BATCHES && !$from[0]->greaterThan($until); $batch++) {

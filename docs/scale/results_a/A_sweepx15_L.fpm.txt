@@ -1,0 +1,39 @@
+== php-fpm access: requests by pool and status
+   6253 critical 200
+    550 critical 201
+    235 critical 304
+    198 default 200
+    168 default 201
+     99 critical 409
+== nginx access: status counts
+   6451 200
+    718 201
+    235 304
+     99 409
+
+== per endpoint (php-fpm wall/CPU ms means; nginx wire bytes incl. gzip)
+| endpoint | pool | n | 200 | 304 | other | 304 % | wall ms 200 / 304 | PHP CPU ms 200 / 304 | bytes/resp 200 / 304 | kB total |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GET /pos/floor | critical | 1522 | 1480 | 42 | 0 | 2.8 | 25.1 / 13.4 | 17.0 / 12.9 | 4512 / 0 | 6521 |
+| GET /staff/kitchen/tickets | critical | 1157 | 1011 | 146 | 0 | 12.6 | 96.6 / 14.1 | 68.3 / 11.7 | 74729 / 0 | 73780 |
+| GET /pos/orders/:id | critical | 1119 | 1098 | 21 | 0 | 1.9 | 30.5 / 14.7 | 20.4 / 12.9 | 4203 / 0 | 4507 |
+| GET /staff/orders/:id | critical | 986 | 978 | 8 | 0 | 0.8 | 24.1 / 14.9 | 17.7 / 12.5 | 3166 / 0 | 3024 |
+| GET /pos/display/state | critical | 340 | 322 | 18 | 0 | 5.3 | 16.6 / 13.3 | 12.9 / 12.8 | 392 / 0 | 123 |
+| POST /pos/orders | critical | 275 | 0 | 0 | 275 | 0.0 | - / - | - / - | - / - | 936 |
+| POST /pos/orders/:id/rounds | critical | 275 | 275 | 0 | 0 | 0.0 | 74.4 / - | 40.8 / - | 4389 / - | 1179 |
+| POST /pos/orders/:id/send | critical | 275 | 275 | 0 | 0 | 0.0 | 65.2 / - | 38.2 / - | 4495 / - | 1207 |
+| POST /pos/orders/:id/bills | critical | 275 | 0 | 0 | 275 | 0.0 | - / - | - / - | - / - | 547 |
+| POST /pos/bills/:id/payments | critical | 275 | 275 | 0 | 0 | 0.0 | 139.5 / - | 66.7 / - | 4194 / - | 1126 |
+| POST /pos/orders/:id/close | critical | 275 | 275 | 0 | 0 | 0.0 | 34.4 / - | 21.1 / - | 4218 / - | 1133 |
+| POST /api/broadcasting/auth | default | 198 | 198 | 0 | 0 | 0.0 | 13.5 / - | 8.0 / - | 95 / - | 18 |
+| POST /owner/stock/receipts | default | 168 | 0 | 0 | 168 | 0.0 | - / - | - / - | - / - | 86 |
+| GET /staff/orders?scope=active | critical | 165 | 165 | 0 | 0 | 0.0 | 22.6 / - | 16.9 / - | 4127 / - | 665 |
+| POST /pos/shifts | critical | 99 | 0 | 0 | 99 | 0.0 | - / - | - / - | - / - | 16 |
+| GET /pos/shifts/current | critical | 99 | 99 | 0 | 0 | 0.0 | 45.0 / - | 23.9 / - | 16287 / - | 1575 |
+pool critical: 7137 req, 235 x 304 (3.3 %), PHP CPU from %C 214.4 s (30.0 ms/req; 304s 2.8 s)
+pool default: 366 req, 0 x 304 (0.0 %), PHP CPU from %C 4.9 s (13.4 ms/req; 304s 0.0 s)
+bytes: non-market 94.18 MB in 7503 req = 398.5 kB per POS store per minute (33 stores, 440 s); market 0.00 MB in 0 req
+
+== nginx error log: limit hits by zone
+== php-fpm log warnings (this run)
+      1 WARNING: [pool default] server reached max_children setting (4), consider raising it

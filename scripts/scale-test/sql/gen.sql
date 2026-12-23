@@ -299,9 +299,272 @@ FROM orders x JOIN o ON o.id = x.id CROSS JOIN scale_tpl t
 CROSS JOIN unnest(CASE WHEN o.ch = 'pos' THEN ARRAY['pos.orders.open','pos.orders.rounds','pos.orders.send','pos.bills.create','pos.bills.pay'] ELSE ARRAY['orders.store'] END) sc
 WHERE o.d = 1;
 
+-- ---------------------------------------------------------------- costing and stock (waves A1-A3)
+-- For two of the three POS stores of a group, the rows the app and the five-minute cost sweep would have written over
+-- the same `days` (docs/COSTING.md, docs/STOCK.md):
+--   rnk 21 (POS-only)  stock_mode 'full'    : ingredients, price journal, recipes, stock-in every 3 days (moving
+--                                             average, journal rows of source `receipt`), 4 write-offs, 2 posted counts
+--                                             + 1 waiting for approval, thresholds
+--   rnk 22 (hybrid)    stock_mode 'recipes' : ingredients, price journal, recipes only (costing without a warehouse:
+--                                             the sweep still deducts, the balances go below zero)
+--   rnk 23 (hybrid)    no recipe            : never swept, as before
+-- Every final line (on a paid POS bill, or of a delivered online order) gets its order_item_costs row and its `sale`
+-- movements, computed by the sweeper's rules: the recipe version and the price in force at the line's created_at
+-- (the later of the branch's average and the hand-typed journal price; a tie goes to the average), posted in the
+-- five-minute run after the payment. stock_movements ids are in posting order, quantity_after / avg_cost_after and
+-- ingredient_stocks are the ledger's own replay (`php artisan stock:rebuild --check` finds nothing to change), and a
+-- real `costing:sweep --from` over a store whose cost rows were removed writes the same rows (run.sh `check`).
+-- Loss percents are 0 / 20 / 37.5 / 50 and quantities whole grams, so every figure is an exact decimal as in PHP.
+-- Prices 4 000..49 000 so'm per kg or litre and 10..140 g a line: a portion costs about a third of its menu price.
+-- 1 variant in 8 has no recipe (`no_recipe` rows, coverage below 100 %), 1 recipe in 33 uses an ingredient that never
+-- had a price (`partial` rows), 1 recipe in 10 has a second version inside the window.
+-- Not generated: audit rows of the stock documents, qozon (menu_batches) postings, voided lines (returns, cooked voids).
+ALTER TABLE scale_stores ADD COLUMN IF NOT EXISTS stock_mode text;
+UPDATE scale_stores SET stock_mode = CASE rnk WHEN 21 THEN 'full' WHEN 22 THEN 'recipes' END WHERE grp BETWEEN :g1 AND :g2;
+CREATE TEMP TABLE t0 AS SELECT date_trunc('second', now()::timestamp) - interval '120 days' AS at;
+
+CREATE TEMP TABLE ing AS
+SELECT nextval('ingredients_id_seq') AS id, s.store_id, s.branch_id, s.stock_mode, s.owner_id, s.manager_id, n,
+       CASE WHEN n % 8 = 0 THEN 'l' WHEN n % 10 = 9 THEN 'piece' ELSE 'kg' END AS base_unit,
+       (CASE WHEN n % 10 = 9 THEN 500 + floor(random()*40)*100 ELSE (4 + floor(random()*46)) * 1000 END)::numeric AS p0
+FROM scale_stores s CROSS JOIN generate_series(1, 41) n
+WHERE s.grp BETWEEN :g1 AND :g2 AND s.stock_mode IS NOT NULL;
+ALTER TABLE ing ADD PRIMARY KEY (id); CREATE INDEX ON ing (store_id, n); ANALYZE ing;
+INSERT INTO ingredients (id, uuid, store_id, name, base_unit, kind, created_at, updated_at)
+SELECT id, gen_random_uuid(), store_id, 'Masalliq '||n, base_unit, 'raw', (SELECT at FROM t0), (SELECT at FROM t0) FROM ing;
+
+-- price journal: the first price 120 days ago; a third of the ingredients were repriced by hand inside the window
+-- (ingredient 41 never had a price); the receipts' rows are added below
+CREATE TEMP TABLE pj AS
+SELECT nextval('ingredient_prices_id_seq') AS id, i.store_id, i.id AS ingredient_id, i.p0 AS price, (SELECT at FROM t0) AS effective_from, 'manual'::text AS source, i.owner_id AS created_by
+FROM ing i WHERE i.n <= 40;
+INSERT INTO pj
+SELECT nextval('ingredient_prices_id_seq'), i.store_id, i.id, round(i.p0 * (0.9 + random()::numeric*0.4), -2),
+       (current_date - (1 + floor(random() * (:days - 1)))::int) + make_interval(hours => 4 + floor(random()*7)::int, mins => floor(random()*60)::int), 'manual', i.owner_id
+FROM ing i WHERE i.n <= 40 AND random() < 0.35;
+
+-- recipes: one per variant (7 of 8), version 2 for one in ten
+CREATE TEMP TABLE rc AS
+SELECT nextval('recipes_id_seq') AS id, s.store_id, s.owner_id, v.variant_id, 1 AS version_no, (SELECT at FROM t0) AS valid_from, NULL::timestamp AS valid_to, random() AS r
+FROM scale_stores s CROSS JOIN LATERAL unnest(s.variant_ids) v(variant_id)
+WHERE s.grp BETWEEN :g1 AND :g2 AND s.stock_mode IS NOT NULL AND v.variant_id % 8 <> 0;
+INSERT INTO rc
+SELECT nextval('recipes_id_seq'), store_id, owner_id, variant_id, 2,
+       (current_date - (2 + floor(random() * greatest(:days - 4, 1)))::int) + make_interval(hours => 3 + floor(random()*3)::int, mins => floor(random()*60)::int), NULL, 1
+FROM rc WHERE r < 0.10;
+UPDATE rc a SET valid_to = b.valid_from FROM rc b WHERE b.variant_id = a.variant_id AND b.version_no = 2 AND a.version_no = 1;
+ALTER TABLE rc ADD PRIMARY KEY (id); CREATE INDEX ON rc (variant_id, valid_from); ANALYZE rc;
+INSERT INTO recipes (id, uuid, store_id, product_variant_id, version_no, valid_from, valid_to, yield_quantity, yield_unit, source, created_by, created_at, updated_at)
+SELECT id, gen_random_uuid(), store_id, variant_id, version_no, valid_from, valid_to, 1, 'piece', 'manual', owner_id, valid_from, coalesce(valid_to, valid_from) FROM rc;
+-- 3..7 lines of distinct ingredients; gb = what one portion takes, gross, in the base unit
+CREATE TEMP TABLE rl AS
+SELECT rc.id AS recipe_id, rc.store_id, i.id AS ingredient_id, x.ord::int AS ord,
+       (CASE i.base_unit WHEN 'piece' THEN 1 + floor(random()*2) ELSE 10 + floor(random()*14)*10 END)::numeric(12,3) AS quantity,
+       CASE i.base_unit WHEN 'kg' THEN 'g' WHEN 'l' THEN 'ml' ELSE 'piece' END AS unit,
+       (CASE WHEN i.base_unit = 'kg' THEN (ARRAY[0,0,0,20,37.5,50])[1 + floor(random()*6)::int] ELSE 0 END)::numeric(5,2) AS loss
+FROM rc CROSS JOIN LATERAL (
+       SELECT q.n, row_number() OVER () AS ord FROM (SELECT n FROM generate_series(1, 40) n ORDER BY random() + rc.id * 0 LIMIT 3 + (rc.id % 5)::int) q
+       UNION ALL SELECT 41, 99 WHERE rc.id % 33 = 0) x
+JOIN ing i ON i.store_id = rc.store_id AND i.n = x.n;
+ALTER TABLE rl ADD COLUMN gb numeric;
+UPDATE rl SET gb = quantity * 100 / (100 - loss) * CASE unit WHEN 'piece' THEN 1 ELSE 0.001 END;
+CREATE INDEX ON rl (recipe_id); ANALYZE rl;
+INSERT INTO recipe_lines (store_id, recipe_id, ingredient_id, quantity, unit, loss_percent, sort_order)
+SELECT store_id, recipe_id, ingredient_id, quantity, unit, loss, ord FROM rl;
+
+-- the final lines of the swept stores, with the recipe version in force at their sale instant and the run that took
+-- them (the first five-minute run after the payment / the delivery, 35 minutes after the order)
+CREATE TEMP TABLE sl AS
+SELECT oi2.id AS item_id, oi2.order_id, o.store_id, o.branch_id, oi2.variant_id, oi2.qty::numeric AS qty, oi2.created_at AS sold_at,
+       CASE WHEN o.ch = 'pos' THEN o.bdate ELSE oi2.created_at::date END AS bdate,
+       date_bin('5 minutes', oi2.created_at + interval '35 minutes', timestamp '2000-01-01') + interval '5 minutes 3 seconds' AS posted_at,
+       rc.id AS recipe_id
+FROM oi2 JOIN o ON o.id = oi2.order_id JOIN scale_stores s ON s.store_id = o.store_id
+LEFT JOIN rc ON rc.variant_id = oi2.variant_id AND rc.valid_from <= oi2.created_at AND (rc.valid_to IS NULL OR rc.valid_to > oi2.created_at)
+WHERE s.stock_mode IS NOT NULL AND o.r1 >= 0.05;
+CREATE INDEX ON sl (recipe_id); ANALYZE sl;
+
+-- every ledger event of the window, without figures yet: ord_kind breaks ties inside one second
+CREATE TEMP TABLE mv (
+  id bigint, store_id bigint, branch_id bigint, ingredient_id bigint, kind text, quantity numeric(16,6), unit_cost numeric(14,4), amount numeric(14,2),
+  quantity_after numeric(18,6), avg_cost_after numeric(14,4), source_type text, source_id bigint, seq int, occurred_at timestamp, posted_at timestamp,
+  created_by bigint, gb numeric, line_qty numeric, src text);
+INSERT INTO mv (store_id, branch_id, ingredient_id, kind, quantity, source_type, source_id, seq, occurred_at, posted_at, gb, line_qty)
+SELECT sl.store_id, sl.branch_id, rl.ingredient_id, 'sale', -round(sl.qty * rl.gb, 6), 'order_item', sl.item_id, 0, sl.sold_at, sl.posted_at, rl.gb, sl.qty
+FROM sl JOIN rl ON rl.recipe_id = sl.recipe_id;
+-- average use per day and ingredient: sizes the receipts and the thresholds
+CREATE TEMP TABLE use_day AS SELECT ingredient_id, -sum(quantity) / :days AS u FROM mv GROUP BY 1;
+ALTER TABLE use_day ADD PRIMARY KEY (ingredient_id);
+
+-- stock-in ('full' stores): an opening receipt of everything the day before the window, then every third morning
+-- (07:30 Tashkent) half of the ingredients; every line is priced
+CREATE TEMP TABLE rcp AS
+SELECT nextval('stock_receipts_id_seq') AS id, s.store_id, s.branch_id, s.owner_id, k AS no,
+       (current_date - (:days + 1 - 3 * k)) + time '02:30' AS received_at
+FROM scale_stores s CROSS JOIN generate_series(0, :days / 3) k
+WHERE s.grp BETWEEN :g1 AND :g2 AND s.stock_mode = 'full';
+CREATE TEMP TABLE rcl AS
+SELECT r.id AS receipt_id, r.store_id, r.branch_id, r.owner_id, r.received_at, i.id AS ingredient_id, (row_number() OVER (PARTITION BY r.id ORDER BY i.id) - 1)::int AS seq,
+       greatest(round(coalesce(u.u, 0.2) * CASE WHEN r.no = 0 THEN 4 ELSE 6 END * (0.85 + random()::numeric*0.4), 1), 1.0)::numeric(16,6) AS quantity,
+       i.p0 * (0.95 + 0.004 * 3 * r.no) * (0.95 + random()::numeric*0.1) AS p
+FROM rcp r JOIN ing i ON i.store_id = r.store_id AND i.n <= 40 AND (r.no = 0 OR (i.n + r.no) % 2 = 0) LEFT JOIN use_day u ON u.ingredient_id = i.id;
+ALTER TABLE rcl ADD COLUMN amount numeric(14,2);
+UPDATE rcl SET amount = greatest(round(quantity * p, -2), 100);
+INSERT INTO stock_receipts (id, uuid, store_id, branch_id, total_amount, note, idempotency_key, received_at, created_by, created_at, updated_at)
+SELECT r.id, gen_random_uuid(), r.store_id, r.branch_id, (SELECT sum(amount) FROM rcl WHERE receipt_id = r.id), CASE WHEN r.no = 0 THEN 'Boshlang''ich qoldiq' ELSE 'Bozorlik' END,
+       gen_random_uuid(), r.received_at, r.owner_id, r.received_at, r.received_at FROM rcp r;
+INSERT INTO mv (store_id, branch_id, ingredient_id, kind, quantity, unit_cost, amount, source_type, source_id, seq, occurred_at, posted_at, created_by)
+SELECT store_id, branch_id, ingredient_id, 'in', quantity, round(amount / quantity, 4), amount, 'receipt', receipt_id, seq, received_at, received_at, owner_id FROM rcl;
+-- a priced line whose unit price differs from the journal's writes the journal (source `receipt`)
+INSERT INTO pj
+SELECT nextval('ingredient_prices_id_seq'), store_id, ingredient_id, round(amount / quantity, 4), received_at, 'receipt', owner_id FROM rcl;
+CREATE INDEX ON pj (ingredient_id, effective_from DESC, id DESC); ANALYZE pj;
+INSERT INTO ingredient_prices (id, store_id, ingredient_id, price, effective_from, source, created_by, created_at)
+SELECT id, store_id, ingredient_id, price, effective_from, source, created_by, effective_from FROM pj ORDER BY effective_from, id;
+
+-- write-offs ('full' stores): four evenings, two ingredients each
+CREATE TEMP TABLE wo AS
+SELECT nextval('stock_writeoffs_id_seq') AS id, s.store_id, s.branch_id, s.manager_id, k,
+       (current_date - greatest(:days - 5 - 7 * k, 1)) + time '16:10' AS written_at, (ARRAY['spoiled','expired','dropped','staff_meal'])[k + 1] AS reason
+FROM scale_stores s CROSS JOIN generate_series(0, 3) k
+WHERE s.grp BETWEEN :g1 AND :g2 AND s.stock_mode = 'full' AND :days - 5 - 7 * k >= 1;
+INSERT INTO stock_writeoffs (id, uuid, store_id, branch_id, reason, idempotency_key, written_at, created_by, created_at, updated_at)
+SELECT id, gen_random_uuid(), store_id, branch_id, reason, gen_random_uuid(), written_at, manager_id, written_at, written_at FROM wo;
+INSERT INTO mv (store_id, branch_id, ingredient_id, kind, quantity, source_type, source_id, seq, occurred_at, posted_at, created_by)
+SELECT w.store_id, w.branch_id, i.id, 'waste', -round((0.3 + random()*1.5)::numeric, 3), 'writeoff', w.id, j, w.written_at, w.written_at, w.manager_id
+FROM wo w CROSS JOIN generate_series(0, 1) j JOIN ing i ON i.store_id = w.store_id AND i.n = 3 + 5 * w.k + 2 * j;
+
+-- stock counts ('full' stores): two approved ones (01:00 Tashkent, approved half an hour later: nothing is sold or
+-- received in between) of ingredients 1..20, and one sent in last night that waits for approval
+CREATE TEMP TABLE cn AS
+SELECT nextval('stock_counts_id_seq') AS id, s.store_id, s.branch_id, s.owner_id, s.manager_id, k,
+       (current_date - (CASE k WHEN 1 THEN least(16, :days - 1) WHEN 2 THEN 2 ELSE 1 END)) + time '20:00' AS counted_at,
+       CASE WHEN k = 3 THEN 'submitted' ELSE 'posted' END AS status
+FROM scale_stores s CROSS JOIN generate_series(1, 3) k
+WHERE s.grp BETWEEN :g1 AND :g2 AND s.stock_mode = 'full' AND :days >= 4;
+CREATE TEMP TABLE cl AS
+SELECT nextval('stock_count_lines_id_seq') AS id, c.id AS count_id, c.k, c.store_id, c.branch_id, c.owner_id, c.manager_id, c.counted_at, c.status, i.id AS ingredient_id, random()::numeric AS r,
+       NULL::numeric AS expected, NULL::numeric AS counted, NULL::numeric AS diff
+FROM cn c JOIN ing i ON i.store_id = c.store_id AND i.n <= CASE WHEN c.k = 3 THEN 10 ELSE 20 END;
+-- expected = what the ledger holds at the count: everything posted before it, plus the first count's own adjustment
+CREATE INDEX ON mv (ingredient_id, posted_at);
+UPDATE cl SET expected = coalesce((SELECT sum(m.quantity) FROM mv m WHERE m.ingredient_id = cl.ingredient_id AND m.posted_at < cl.counted_at), 0);
+UPDATE cl SET counted = CASE WHEN expected > 0 THEN round(expected * (0.93 + r * 0.09), 3) ELSE round(r * 2, 3) END WHERE k = 1;
+UPDATE cl SET diff = counted - expected WHERE k = 1;
+UPDATE cl c2 SET expected = c2.expected + c1.diff FROM cl c1 WHERE c2.k = 2 AND c1.k = 1 AND c1.ingredient_id = c2.ingredient_id;
+UPDATE cl SET counted = CASE WHEN expected > 0 THEN round(expected * (0.93 + r * 0.09), 3) ELSE round(r * 2, 3) END WHERE k = 2;
+UPDATE cl SET diff = counted - expected WHERE k = 2;
+UPDATE cl c3 SET expected = c3.expected + c1.diff + c2.diff, counted = round(greatest(c3.expected + c1.diff + c2.diff, 0) * 0.98 + c3.r, 3)
+FROM cl c1, cl c2 WHERE c3.k = 3 AND c1.k = 1 AND c2.k = 2 AND c1.ingredient_id = c3.ingredient_id AND c2.ingredient_id = c3.ingredient_id;
+INSERT INTO mv (store_id, branch_id, ingredient_id, kind, quantity, source_type, source_id, seq, occurred_at, posted_at, created_by)
+SELECT store_id, branch_id, ingredient_id, 'adjust', diff, 'count', count_id, 0, counted_at, counted_at + interval '30 minutes', owner_id FROM cl WHERE k < 3 AND diff <> 0;
+
+-- ids in posting order, the running balance, then the moving average over the receipts (AverageCost::in)
+CREATE TEMP TABLE mvbase AS SELECT nextval('stock_movements_id_seq') AS base, (SELECT count(*) FROM mv) AS n;
+SELECT setval('stock_movements_id_seq', base + n) FROM mvbase;
+CREATE TEMP TABLE mvo AS
+SELECT (SELECT base FROM mvbase) + row_number() OVER (ORDER BY posted_at, CASE kind WHEN 'in' THEN 0 WHEN 'sale' THEN 1 WHEN 'waste' THEN 2 ELSE 3 END, source_id, ingredient_id) AS id,
+       store_id, branch_id, ingredient_id, kind, quantity, unit_cost, amount, source_type, source_id, seq, occurred_at, posted_at, created_by, gb, line_qty
+FROM mv;
+DROP TABLE mv;
+CREATE TEMP TABLE mvq AS SELECT m.*, sum(quantity) OVER (PARTITION BY ingredient_id ORDER BY id) AS quantity_after FROM mvo m;
+DROP TABLE mvo;
+CREATE TEMP TABLE rin AS
+SELECT ingredient_id, id, posted_at, quantity, amount, quantity_after - quantity AS qb, row_number() OVER (PARTITION BY ingredient_id ORDER BY id) AS k
+FROM mvq WHERE kind = 'in';
+CREATE INDEX ON rin (ingredient_id, k); ANALYZE rin;
+CREATE TEMP TABLE avgtl AS
+WITH RECURSIVE a AS (
+  SELECT ingredient_id, k, id, posted_at, round(amount / quantity, 4) AS avg FROM rin WHERE k = 1
+  UNION ALL
+  SELECT n.ingredient_id, n.k, n.id, n.posted_at,
+         CASE WHEN n.qb > 0 THEN round((n.qb * a.avg + n.amount) / (n.qb + n.quantity), 4) ELSE round(n.amount / n.quantity, 4) END
+  FROM a JOIN rin n ON n.ingredient_id = a.ingredient_id AND n.k = a.k + 1)
+SELECT * FROM a;
+CREATE INDEX ON avgtl (ingredient_id, posted_at DESC, id DESC); CREATE INDEX ON avgtl (id); ANALYZE avgtl;
+
+-- the price of an ingredient at any instant, as CostHistory::at gives it: the branch's last average unless a price
+-- was typed by hand after it; without an average the journal row in force, whatever wrote it
+CREATE TEMP TABLE tl AS
+SELECT e.ingredient_id, e.at,
+       CASE WHEN av.avg IS NOT NULL THEN CASE WHEN ty.at IS NULL OR av.posted_at >= ty.at THEN av.avg ELSE ty.price END ELSE jr.price END AS price,
+       CASE WHEN av.avg IS NOT NULL AND (ty.at IS NULL OR av.posted_at >= ty.at) THEN 'a' ELSE 'j' END AS src
+FROM (SELECT ingredient_id, posted_at AS at FROM avgtl UNION SELECT ingredient_id, effective_from FROM pj) e
+LEFT JOIN LATERAL (SELECT avg, posted_at FROM avgtl a WHERE a.ingredient_id = e.ingredient_id AND a.posted_at <= e.at ORDER BY a.posted_at DESC, a.id DESC LIMIT 1) av ON true
+LEFT JOIN LATERAL (SELECT price, effective_from AS at FROM pj p WHERE p.ingredient_id = e.ingredient_id AND p.source = 'manual' AND p.effective_from <= e.at ORDER BY p.effective_from DESC, p.id DESC LIMIT 1) ty ON true
+LEFT JOIN LATERAL (SELECT price FROM pj p WHERE p.ingredient_id = e.ingredient_id AND p.effective_from <= e.at ORDER BY p.effective_from DESC, p.id DESC LIMIT 1) jr ON true;
+CREATE INDEX ON tl (ingredient_id, at DESC); ANALYZE tl;
+
+-- the ledger rows: a sale is priced at its sale instant, a write-off and a count adjustment when they are posted
+CREATE TEMP TABLE mvf AS
+SELECT m.*, CASE WHEN m.kind = 'in' THEN m.unit_cost ELSE p.price END AS cost, p.src,
+       CASE WHEN m.kind = 'in' THEN (SELECT a.avg FROM avgtl a WHERE a.id = m.id) END AS avg_after
+FROM mvq m
+LEFT JOIN LATERAL (SELECT price, src FROM tl WHERE tl.ingredient_id = m.ingredient_id AND tl.at <= CASE WHEN m.kind = 'sale' THEN m.occurred_at ELSE m.posted_at END
+                   ORDER BY tl.at DESC LIMIT 1) p ON m.kind <> 'in';
+DROP TABLE mvq;
+INSERT INTO stock_movements (id, store_id, branch_id, ingredient_id, kind, quantity, unit_cost, amount, quantity_after, avg_cost_after, source_type, source_id, seq,
+                             occurred_at, posted_at, created_by)
+SELECT id, store_id, branch_id, ingredient_id, kind, quantity, round(cost, 4), amount, quantity_after, avg_after, source_type, source_id, seq, occurred_at, posted_at, created_by
+FROM mvf ORDER BY id;
+CREATE INDEX ON mvf (source_id) WHERE kind = 'sale';
+CREATE INDEX ON mvf (ingredient_id, id DESC); ANALYZE mvf;
+
+-- the counts one after another (a branch has one open count at a time): the header as a draft, its lines as an
+-- approval freezes them, then the count leaves `draft` (a posted count and its lines never change)
+DO $$
+BEGIN
+ FOR kk IN 1..3 LOOP
+  INSERT INTO stock_counts (id, uuid, store_id, branch_id, status, idempotency_key, created_by, editors, lines_count, created_at, updated_at)
+  SELECT id, gen_random_uuid(), store_id, branch_id, 'draft', gen_random_uuid(), manager_id, jsonb_build_array(manager_id), CASE WHEN k = 3 THEN 10 ELSE 20 END,
+         counted_at - interval '1 hour', counted_at - interval '1 hour' FROM cn WHERE k = kk;
+  INSERT INTO stock_count_lines (id, count_id, store_id, branch_id, ingredient_id, counted_quantity, entered_by, expected_quantity, difference, unit_cost, counted_at,
+                                 previous_line_id, movement_id, created_at, updated_at)
+  SELECT c.id, c.count_id, c.store_id, c.branch_id, c.ingredient_id, c.counted, c.manager_id,
+         CASE WHEN c.k < 3 THEN c.expected END, CASE WHEN c.k < 3 THEN c.diff END,
+         CASE WHEN c.k < 3 THEN (SELECT round(price, 4) FROM tl WHERE tl.ingredient_id = c.ingredient_id AND tl.at <= c.counted_at + interval '30 minutes' ORDER BY tl.at DESC LIMIT 1) END,
+         CASE WHEN c.k < 3 THEN c.counted_at END,
+         CASE WHEN c.k = 2 THEN (SELECT p.id FROM cl p WHERE p.k = 1 AND p.ingredient_id = c.ingredient_id) END,
+         CASE WHEN c.k < 3 THEN (SELECT m.id FROM mvf m WHERE m.kind = 'adjust' AND m.source_id = c.count_id AND m.ingredient_id = c.ingredient_id) END,
+         c.counted_at - interval '50 minutes', c.counted_at
+  FROM cl c WHERE c.k = kk ORDER BY c.id;
+  UPDATE stock_counts sc SET status = c.status, submitted_at = c.counted_at, submitted_by = c.manager_id, counted_at = c.counted_at,
+         posted_at = CASE WHEN c.k < 3 THEN c.counted_at + interval '30 minutes' END, posted_by = CASE WHEN c.k < 3 THEN c.owner_id END,
+         updated_at = CASE WHEN c.k < 3 THEN c.counted_at + interval '30 minutes' ELSE c.counted_at END
+  FROM cn c WHERE sc.id = c.id AND c.k = kk;
+ END LOOP;
+END $$;
+
+-- balances = the last row of each ingredient; thresholds of two days' use on 15 ingredients; the cooked-void cursor
+INSERT INTO ingredient_stocks (branch_id, ingredient_id, store_id, quantity, avg_cost, last_in_at, last_movement_id, updated_at)
+SELECT DISTINCT ON (m.ingredient_id) m.branch_id, m.ingredient_id, m.store_id, m.quantity_after,
+       (SELECT a.avg FROM avgtl a WHERE a.ingredient_id = m.ingredient_id ORDER BY a.id DESC LIMIT 1),
+       (SELECT max(a.posted_at) FROM avgtl a WHERE a.ingredient_id = m.ingredient_id), m.id, m.posted_at
+FROM mvf m ORDER BY m.ingredient_id, m.id DESC;
+INSERT INTO stock_thresholds (branch_id, ingredient_id, store_id, min_quantity, updated_by, created_at, updated_at)
+SELECT i.branch_id, i.id, i.store_id, greatest(round(coalesce(u.u, 0) * 2, 3), 0.5), i.owner_id, now(), now()
+FROM ing i LEFT JOIN use_day u ON u.ingredient_id = i.id WHERE i.stock_mode = 'full' AND i.n <= 15;
+INSERT INTO stock_sweep_cursors (store_id, void_cursor_at, void_cursor_id, updated_at, created_at)
+SELECT store_id, date_trunc('minute', now()::timestamp) - interval '10 minutes', 9223372036854775807, date_trunc('minute', now()::timestamp) - interval '10 minutes', current_date - (:days + 1)
+FROM scale_stores WHERE grp BETWEEN :g1 AND :g2 AND stock_mode IS NOT NULL;
+
+-- order_item_costs: one row per final line (CostCalculator::soldLine): exact sum, unit cost 4 dp, money 2 dp
+INSERT INTO order_item_costs (order_item_id, order_id, store_id, branch_id, product_variant_id, business_date, sold_at, quantity, unit_cost, modifiers_cost, cost_total,
+                              recipe_id, status, cost_source, computed_at)
+SELECT sl.item_id, sl.order_id, sl.store_id, sl.branch_id, sl.variant_id, sl.bdate, sl.sold_at, sl.qty,
+       CASE WHEN sl.recipe_id IS NOT NULL THEN round(c.unit, 4) END, 0, CASE WHEN sl.recipe_id IS NOT NULL THEN round(c.unit * sl.qty, 2) END, sl.recipe_id,
+       CASE WHEN sl.recipe_id IS NULL THEN 'no_recipe' WHEN c.missing > 0 THEN 'partial' ELSE 'costed' END,
+       CASE WHEN coalesce(c.n_avg, 0) = 0 THEN 'recipe_price' WHEN c.n_j = 0 THEN 'ledger_average' ELSE 'mixed' END, sl.posted_at
+FROM sl LEFT JOIN LATERAL (
+       SELECT coalesce(sum(m.gb * m.cost), 0) AS unit, count(*) FILTER (WHERE m.cost IS NULL) AS missing,
+              count(*) FILTER (WHERE m.cost IS NOT NULL AND m.src = 'a') AS n_avg, count(*) FILTER (WHERE m.cost IS NOT NULL AND m.src = 'j') AS n_j
+       FROM mvf m WHERE m.kind = 'sale' AND m.source_id = sl.item_id) c ON sl.recipe_id IS NOT NULL;
+DROP TABLE mvf;
+
 -- bookkeeping for the bytes/order measurement
 CREATE TABLE IF NOT EXISTS scale_orders_kind (order_id bigint PRIMARY KEY, kind text, ch text);
 INSERT INTO scale_orders_kind SELECT id, kind, ch FROM o;
 UPDATE devices d SET last_seen_at = now() FROM scale_stores s WHERE d.store_id = s.store_id AND s.grp BETWEEN :g1 AND :g2;
-SELECT :g1 AS g1, :g2 AS g2, (SELECT count(*) FROM o) AS orders, (SELECT count(*) FROM oi2) AS items, (SELECT count(*) FROM b) AS bills;
+SELECT :g1 AS g1, :g2 AS g2, (SELECT count(*) FROM o) AS orders, (SELECT count(*) FROM oi2) AS items, (SELECT count(*) FROM b) AS bills,
+       (SELECT count(*) FROM sl) AS cost_rows, (SELECT n FROM mvbase) AS stock_movements, (SELECT count(*) FROM rc) AS recipes;
 COMMIT;

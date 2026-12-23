@@ -1,0 +1,50 @@
+== php-fpm access: requests by pool and status
+   6445 critical 200
+    845 default 200
+    556 critical 201
+    206 critical 304
+     99 critical 409
+== nginx access: status counts
+   7290 200
+    556 201
+    206 304
+     99 409
+
+== per endpoint (php-fpm wall/CPU ms means; nginx wire bytes incl. gzip)
+| endpoint | pool | n | 200 | 304 | other | 304 % | wall ms 200 / 304 | PHP CPU ms 200 / 304 | bytes/resp 200 / 304 | kB total |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GET /pos/floor | critical | 1604 | 1568 | 36 | 0 | 2.2 | 25.6 / 13.8 | 17.0 / 10.0 | 4532 / 0 | 6940 |
+| GET /staff/kitchen/tickets | critical | 1162 | 1043 | 119 | 0 | 10.2 | 58.0 / 13.8 | 37.4 / 11.5 | 25353 / 0 | 25824 |
+| GET /pos/orders/:id | critical | 1154 | 1131 | 23 | 0 | 2.0 | 31.2 / 13.2 | 19.9 / 12.6 | 4142 / 0 | 4574 |
+| GET /staff/orders/:id | critical | 1002 | 988 | 14 | 0 | 1.4 | 24.9 / 13.7 | 17.4 / 11.4 | 3131 / 0 | 3021 |
+| GET /pos/display/state | critical | 353 | 339 | 14 | 0 | 4.0 | 16.9 / 14.7 | 13.0 / 9.3 | 392 / 0 | 130 |
+| POST /pos/orders | critical | 278 | 0 | 0 | 278 | 0.0 | - / - | - / - | - / - | 930 |
+| POST /pos/orders/:id/rounds | critical | 278 | 278 | 0 | 0 | 0.0 | 75.4 / - | 41.8 / - | 4374 / - | 1188 |
+| POST /pos/orders/:id/send | critical | 278 | 278 | 0 | 0 | 0.0 | 67.7 / - | 37.9 / - | 4480 / - | 1216 |
+| POST /pos/orders/:id/bills | critical | 278 | 0 | 0 | 278 | 0.0 | - / - | - / - | - / - | 552 |
+| POST /pos/bills/:id/payments | critical | 278 | 278 | 0 | 0 | 0.0 | 139.7 / - | 65.6 / - | 4184 / - | 1136 |
+| POST /pos/orders/:id/close | critical | 278 | 278 | 0 | 0 | 0.0 | 33.5 / - | 20.1 / - | 4208 / - | 1142 |
+| POST /api/broadcasting/auth | default | 198 | 198 | 0 | 0 | 0.0 | 13.9 / - | 8.2 / - | 95 / - | 18 |
+| GET /staff/orders?scope=active | critical | 165 | 165 | 0 | 0 | 0.0 | 22.5 / - | 16.9 / - | 4025 / - | 649 |
+| GET /owner/reports/profit?from&group_by&to | default | 158 | 158 | 0 | 0 | 0.0 | 293.8 / - | 120.8 / - | 20438 / - | 3154 |
+| POST /pos/shifts | critical | 99 | 0 | 0 | 99 | 0.0 | - / - | - / - | - / - | 16 |
+| GET /pos/shifts/current | critical | 99 | 99 | 0 | 0 | 0.0 | 35.6 / - | 18.9 / - | 9405 / - | 909 |
+| GET /owner/stock/movements?branch_id | default | 55 | 55 | 0 | 0 | 0.0 | 35.2 / - | 22.9 / - | 24943 / - | 1340 |
+| GET /owner/stock/balances?branch_id | default | 55 | 55 | 0 | 0 | 0.0 | 37.7 / - | 17.3 / - | 12188 / - | 655 |
+| GET /owner/stock/movements?branch_id&from&kind&to | default | 54 | 54 | 0 | 0 | 0.0 | 37.9 / - | 24.8 / - | 24947 / - | 1316 |
+| GET /owner/stock/balances?branch_id&low | default | 54 | 54 | 0 | 0 | 0.0 | 38.9 / - | 14.3 / - | 231 / - | 12 |
+| GET /owner/costing/menu | default | 54 | 54 | 0 | 0 | 0.0 | 47.9 / - | 36.3 / - | 38576 / - | 2034 |
+| GET /owner/stock/waste?branch_id&from&to | default | 53 | 53 | 0 | 0 | 0.0 | 69.5 / - | 14.9 / - | 883 / - | 46 |
+| GET /owner/stock/no-recipe?branch_id&from&to | default | 52 | 52 | 0 | 0 | 0.0 | 32.0 / - | 15.2 / - | 2222 / - | 113 |
+| GET /owner/stock/counts/:id/variance | default | 24 | 24 | 0 | 0 | 0.0 | 61.2 / - | 17.5 / - | 9363 / - | 219 |
+| GET /owner/stock/movements?branch_id&ingredient_id | default | 23 | 23 | 0 | 0 | 0.0 | 35.2 / - | 27.4 / - | 24690 / - | 555 |
+| GET /owner/stock/receipts?branch_id | default | 23 | 23 | 0 | 0 | 0.0 | 36.0 / - | 28.7 / - | 34569 / - | 776 |
+| GET /owner/stock/counts?branch_id | default | 21 | 21 | 0 | 0 | 0.0 | 20.6 / - | 15.7 / - | 1826 / - | 37 |
+| GET /owner/stock/writeoffs?branch_id | default | 21 | 21 | 0 | 0 | 0.0 | 23.3 / - | 17.6 / - | 2259 / - | 46 |
+pool critical: 7306 req, 206 x 304 (2.8 %), PHP CPU from %C 185.4 s (25.4 ms/req; 304s 2.3 s)
+pool default: 845 req, 0 x 304 (0.0 %), PHP CPU from %C 31.0 s (36.7 ms/req; 304s 0.0 s)
+bytes: non-market 57.18 MB in 8151 req = 248.5 kB per POS store per minute (33 stores, 428.4 s); market 0.00 MB in 0 req
+
+== nginx error log: limit hits by zone
+== php-fpm log warnings (this run)
+      1 WARNING: [pool default] server reached max_children setting (4), consider raising it

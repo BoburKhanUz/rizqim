@@ -6,7 +6,7 @@ import { unitLabel, useStockCountVariance, type StockVarianceRow } from '@rizqim
 import { useI18n } from '../../I18nProvider';
 import { exactMoney } from '../../costing/ingredients/shared';
 import { DataTable, Td, Th } from '../../reports/ui';
-import { formatStock, isBelowZero, LoadError } from '../balances/shared';
+import { formatStock, isBelowZero, LoadError, PartialNote } from '../balances/shared';
 
 // "Farq hisoboti" of a posted count. So'm columns follow the server's sees_money, never a permission check here.
 export function CountVariance({ uuid }: { uuid: string }) {
@@ -33,12 +33,14 @@ export function CountVariance({ uuid }: { uuid: string }) {
             <dt className="text-footnote text-fg-muted">{t('cnt_shortage')}</dt>
             <dd data-testid="shortage" className="font-bold text-danger-soft-fg">
               {exactMoney(totals.shortage_amount, language)}
+              {totals.shortage_amount_partial && <PartialNote />}
             </dd>
           </div>
           <div>
             <dt className="text-footnote text-fg-muted">{t('cnt_surplus')}</dt>
             <dd data-testid="surplus" className="font-bold text-success-soft-fg">
               {exactMoney(totals.surplus_amount, language)}
+              {totals.surplus_amount_partial && <PartialNote />}
             </dd>
           </div>
         </dl>

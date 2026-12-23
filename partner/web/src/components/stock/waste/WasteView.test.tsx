@@ -160,6 +160,64 @@ describe('Chiqit', () => {
     for (const note of notes) expect(note).toHaveAttribute('title', "Narxi yo'q qatorlar hisobga kirmagan");
     expect(screen.getByRole('cell', { name: /28\s500 so'm\s*qisman/ })).toBeInTheDocument();
     expect(screen.getByText(/Jami: 28\s500 so'm/)).toHaveTextContent('qisman');
+    // The qozon section and the write-offs are whole here
+    expect(screen.getByText(/Jami: 80\s000 so'm/)).not.toHaveTextContent('qisman');
+    expect(screen.getByText(/Sotilmay qolgani jami: 140\s000 so'm/)).not.toHaveTextContent('qisman');
+  });
+
+  it('marks a partial dish row and each total of the qozon section on its own', async () => {
+    const full = report(true);
+    mockFetch({
+      ...routes(),
+      'GET /api/v1/owner/stock/waste': () =>
+        ok({ ...full, dishes: full.dishes.map((row) => ({ ...row, amount_partial: row.reason === 'spoiled' })), dishes_amount_partial: true, unsold_amount_partial: false }),
+    });
+    renderPage(<WasteView />);
+    await screen.findByText('Pishgan taom bekor qilindi');
+    expect(screen.getAllByText('qisman')).toHaveLength(2);
+    expect(screen.getByRole('cell', { name: /80\s000 so'm\s*qisman/ })).toBeInTheDocument();
+    expect(screen.getByText(/Jami: 80\s000 so'm/)).toHaveTextContent('qisman');
+    // The leftovers are whole; a row without any figure has nothing to call partial
+    expect(screen.getByRole('cell', { name: /^140\s000 so'm$/ })).toBeInTheDocument();
+    expect(screen.getByText(/Sotilmay qolgani jami: 140\s000 so'm/)).not.toHaveTextContent('qisman');
+    expect(screen.getByText(/Jami: 28\s500 so'm/)).not.toHaveTextContent('qisman');
+  });
+
+  it('marks a partial total of the leftovers', async () => {
+    mockFetch({ ...routes(), 'GET /api/v1/owner/stock/waste': () => ok({ ...report(true), dishes_amount_partial: false, unsold_amount_partial: true }) });
+    renderPage(<WasteView />);
+    await screen.findByText('Pishgan taom bekor qilindi');
+    expect(screen.getAllByText('qisman')).toHaveLength(1);
+    expect(screen.getByText(/Sotilmay qolgani jami: 140\s000 so'm/)).toHaveTextContent('qisman');
+  });
+
+  it("marks a write-off whose total lacks an unpriced line, and not a whole one", async () => {
+    mockFetch({
+      ...routes(),
+      'GET /api/v1/owner/stock/writeoffs': () =>
+        ok({
+          sees_money: true,
+          writeoffs: [writeoff({ total_amount_partial: true }), writeoff({ uuid: 'w-2', total_amount: '50000.00', total_amount_partial: false }), writeoff({ uuid: 'w-3', total_amount: null, total_amount_partial: false })],
+          next_cursor: null,
+        }),
+    });
+    renderPage(<WasteView />);
+    expect(await screen.findByRole('cell', { name: /190\s000 so'm\s*qisman/ })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: /^50\s000 so'm$/ })).toBeInTheDocument();
+    expect(screen.getAllByText('qisman')).toHaveLength(1);
+    expect(screen.getByText('qisman')).toHaveAttribute('title', "Narxi yo'q qatorlar hisobga kirmagan");
+  });
+
+  it('shows no partial note without money, whatever the flags say', async () => {
+    mockFetch({
+      ...routes(undefined, { seesMoney: false }),
+      'GET /api/v1/owner/stock/writeoffs': () => ok({ sees_money: false, writeoffs: [writeoff({ total_amount_partial: true })], next_cursor: null }),
+      'GET /api/v1/owner/stock/waste': () => ok({ ...report(false), dishes_amount_partial: true, unsold_amount_partial: true, ingredients_amount_partial: true }),
+    });
+    renderPage(<WasteView />);
+    await screen.findByText('Pishgan taom bekor qilindi');
+    await screen.findByText('Vali');
+    expect(screen.queryByText('qisman')).not.toBeInTheDocument();
   });
 
   it('has no money when the server says so, whatever the permissions', async () => {

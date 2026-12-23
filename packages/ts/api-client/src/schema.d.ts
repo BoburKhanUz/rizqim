@@ -11124,6 +11124,9 @@ export interface paths {
          *     with what the books held at that instant, so what is sold or received afterwards stays applied. Nothing is
          *     posted. Needs at least one line (422 `lines`). A count already submitted is answered as it is; 409
          *     `count_changed` for a posted or cancelled one.
+         *
+         *     Only whoever opened the count and the owner send it in: 403 `not_own_draft` for an approver who did not open
+         *     it (somebody who only counts and did not open it: 404, as everywhere).
          */
         post: operations["stockCount.submit"];
         delete?: never;
@@ -11152,8 +11155,9 @@ export interface paths {
          *     without any receipt in the period) and `late_postings` (movements of the period posted after the approval: an
          *     offline till). Computed when read. With a cost permission (`sees_money`) also `variance_amount` per row
          *     (variance × the unit cost frozen at the approval; null without a price) and `totals`: `shortage_amount` and
-         *     `surplus_amount`, each on its own, both positive. The owner or a manager with stock.adjust. 409
-         *     `count_changed` unless the count is posted.
+         *     `surplus_amount`, each on its own, both positive, with `shortage_amount_partial` / `surplus_amount_partial`
+         *     (true when that total lacks a row whose line had no price: show it as "≈ qisman"). The owner or a manager
+         *     with stock.adjust. 409 `count_changed` unless the count is posted.
          */
         get: operations["stockCount.variance"];
         put?: never;
@@ -11395,7 +11399,9 @@ export interface paths {
          *     `unsold_amount` (the leftovers, on their own). An ingredient row also has `amount_partial`: true when some of
          *     what the row adds up was written off while the ingredient had no price, so `amount` is the priced part only;
          *     `ingredients_amount_partial` is true when `ingredients_amount` lacks any such quantity (show the figure as
-         *     approximate: "≈ qisman").
+         *     approximate: "≈ qisman"). The same for the qozon section: a dish row's `amount_partial` is true when some of
+         *     the write-offs it adds up could not be costed (no recipe, or an ingredient without a price), and
+         *     `dishes_amount_partial` / `unsold_amount_partial` are true when that total lacks any write-off.
          */
         get: operations["stockControl.waste"];
         put?: never;
@@ -11421,7 +11427,8 @@ export interface paths {
          *     `created_by_name`, `voided_at`, `voided_by_name`, `void_reason`, `lines[]` (`ingredient_id`, `name`,
          *     `base_unit`, `quantity` written off, in the base unit, above zero). With a cost permission also per line
          *     `amount` (quantity × what a unit was worth then: the branch's average, else the typed price; null without
-         *     either) and `total_amount` (the priced lines; null when none is). `next_cursor` is also repeated at the top
+         *     either), `total_amount` (the priced lines; null when none is) and `total_amount_partial` (true when some
+         *     line had no price, so `total_amount` is the priced part only). `next_cursor` is also repeated at the top
          *     level as `meta.next_cursor`.
          */
         get: operations["stockWriteoff.index"];
@@ -13841,7 +13848,8 @@ export interface paths {
          *     bill was printed): `reason` is required and orders.void_item, or a manager's one-time `approval_token` (POST
          *     /pos/approvals); the kitchen sees it struck through. `restock` (sent lines) returns the portion when it was not
          *     cooked. 403 `approval_required` / `approval_invalid`; 422 `already_void`; 409 `paid_bill_affected` for a line on a
-         *     bill being paid (refund that payment first, P3-35).
+         *     bill being paid (refund that payment first, P3-35). A counter order that is `ready` and not paid yet takes a
+         *     void by the same rules; a closed or cancelled order: 422 `order_closed`.
          */
         post: operations["posOrder.void"];
         delete?: never;
@@ -51707,6 +51715,8 @@ export interface operations {
                             totals?: {
                                 shortage_amount: string;
                                 surplus_amount: string;
+                                shortage_amount_partial: boolean;
+                                surplus_amount_partial: boolean;
                             };
                         };
                     };
@@ -52254,11 +52264,14 @@ export interface operations {
                                 quantity: string;
                                 unit: string;
                                 amount?: string | null;
+                                amount_partial?: boolean;
                             }[];
                             ingredients_amount?: string;
                             ingredients_amount_partial?: boolean;
                             dishes_amount?: string;
+                            dishes_amount_partial?: boolean;
                             unsold_amount?: string;
+                            unsold_amount_partial?: boolean;
                         };
                     };
                 };
@@ -52318,6 +52331,7 @@ export interface operations {
                                     amount?: string | null;
                                 }[];
                                 total_amount?: string | null;
+                                total_amount_partial?: boolean;
                             }[];
                             next_cursor: string | null;
                         };
@@ -52390,6 +52404,7 @@ export interface operations {
                                     amount?: string | null;
                                 }[];
                                 total_amount?: string | null;
+                                total_amount_partial?: boolean;
                             };
                         };
                     };
@@ -52424,6 +52439,7 @@ export interface operations {
                                     amount?: string | null;
                                 }[];
                                 total_amount?: string | null;
+                                total_amount_partial?: boolean;
                             };
                         };
                     };
@@ -52482,6 +52498,7 @@ export interface operations {
                                     amount?: string | null;
                                 }[];
                                 total_amount?: string | null;
+                                total_amount_partial?: boolean;
                             };
                         };
                     };

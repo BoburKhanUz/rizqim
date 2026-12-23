@@ -1,0 +1,41 @@
+total_commands_processed:168883
+instantaneous_ops_per_sec:20
+total_net_input_bytes:33672096
+total_net_output_bytes:8543386
+total_net_repl_input_bytes:0
+total_net_repl_output_bytes:0
+instantaneous_input_kbps:6.31
+instantaneous_output_kbps:4.77
+instantaneous_input_repl_kbps:0.00
+instantaneous_output_repl_kbps:0.00
+keyspace_hits:57198
+keyspace_misses:28258
+used_memory_human:1.62M
+used_memory_peak_human:1.84M
+cmdstat_get:calls=51969,usec=127202,usec_per_call=2.45,rejected_calls=0,failed_calls=0
+cmdstat_eval:calls=39916,usec=674096,usec_per_call=16.89,rejected_calls=0,failed_calls=0
+cmdstat_exists:calls=14981,usec=18259,usec_per_call=1.22,rejected_calls=0,failed_calls=0
+cmdstat_zrangebyscore:calls=13112,usec=15934,usec_per_call=1.22,rejected_calls=0,failed_calls=0
+cmdstat_lpop:calls=9285,usec=18217,usec_per_call=1.96,rejected_calls=0,failed_calls=0
+cmdstat_select:calls=8878,usec=14612,usec_per_call=1.65,rejected_calls=0,failed_calls=0
+cmdstat_incrby:calls=7460,usec=14321,usec_per_call=1.92,rejected_calls=0,failed_calls=0
+cmdstat_rpush:calls=5458,usec=18250,usec_per_call=3.34,rejected_calls=0,failed_calls=0
+cmdstat_mget:calls=4668,usec=13565,usec_per_call=2.91,rejected_calls=0,failed_calls=0
+cmdstat_incr:calls=4230,usec=11412,usec_per_call=2.70,rejected_calls=0,failed_calls=0
+cmdstat_setex:calls=3009,usec=11194,usec_per_call=3.72,rejected_calls=0,failed_calls=0
+cmdstat_zrem:calls=2729,usec=15193,usec_per_call=5.57,rejected_calls=0,failed_calls=0
+cmdstat_zadd:calls=2729,usec=12699,usec_per_call=4.65,rejected_calls=0,failed_calls=0
+cmdstat_set:calls=280,usec=900,usec_per_call=3.21,rejected_calls=0,failed_calls=0
+cmdstat_del:calls=176,usec=1230,usec_per_call=6.99,rejected_calls=0,failed_calls=0
+cmdstat_info:calls=4,usec=396,usec_per_call=99.00,rejected_calls=0,failed_calls=0
+cmdstat_config|resetstat:calls=1,usec=91,usec_per_call=91.00,rejected_calls=0,failed_calls=0
+# Commandstats
+0
+== reverb log (tail)
+
+   INFO  Starting server on 127.0.0.1:18580.  
+
+== queue log: jobs
+2554
+== reports worker log: jobs done / failed
+176

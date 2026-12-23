@@ -205,7 +205,7 @@ Omborda haqiqatan qancha borligini sanab, daftarni shunga moslash. Haftada bir m
 1. **Ombor** → **Sanoq** → **Yangi sanoq**. Filialda bir vaqtda bitta ochiq sanoq bo'ladi.
 2. **Hamma masalliqlarni qo'shish** yoki kerakligini qidiring. Har biriga miqdor va birlikni yozing; o'zi saqlanadi.
    Omborda yo'q bo'lsa **0** yozing. Miqdor yozilmagan masalliq sanalmagan hisoblanadi va o'zgarmaydi.
-3. **Yuborish** ni bosing.
+3. **Yuborish** ni bosing. Qoralamani faqat sanoqni ochgan odam yoki ega yuboradi: boshqa menejerda bu tugma chiqmaydi.
 
 Sanayotgan odamga daftardagi qoldiq ko'rsatilmaydi. Faqat sanash ruxsati bor xodim **faqat o'zi ochgan** sanoqlarni
 ko'radi. Filialda boshqa odam ochgan sanoq tugamagan bo'lsa, yangisini ocha olmaydi: menejerga ayting. (Unga **Ombor qoldig'ini ko'rish** ruxsati ham berilsa, qoldiqni **Qoldiq** sahifasidan ko'ra oladi.)
@@ -219,7 +219,8 @@ ko'radi. Filialda boshqa odam ochgan sanoq tugamagan bo'lsa, yangisini ocha olma
 
 Tekshirish sahifasi ochilganda va tasdiqlashda dastur **avval oxirgi sotuvlarni ombordan ayiradi** (odatda bu har 5
 daqiqada bo'ladi), keyin solishtiradi. Shuning uchun sanoqdan bir-ikki daqiqa oldin sotilgan taom ikki marta
-ayrilmaydi va sanoqni yuborgan zahoti tasdiqlash mumkin. Internetsiz ishlagan kassaning sotuvlari bundan mustasno:
+ayrilmaydi va sanoqni yuborgan zahoti tasdiqlash mumkin. Sanoqdan sal oldin **pishirilib bekor qilingan taom** ham
+shu paytda chiqitga yoziladi: u ham ikki marta ayrilmaydi, kutish shart emas. Internetsiz ishlagan kassaning sotuvlari bundan mustasno:
 avval kassa ulanib, sotuvlarini yuborsin.
 
 Menejer o'zi ochgan, yuborgan yoki qator kiritgan sanoqni o'zi tasdiqlay olmaydi. Ega tasdiqlay oladi. Sanoq
@@ -251,7 +252,8 @@ Guruch:
 me'yorini, qozon **Chiqishi** ni, yozilmagan kirim va chiqitni, retseptsiz taomlarni tekshiring.
 
 Birinchi sanoqda solishtiradigan narsa yo'q: faqat daftarda va sanaldi ko'rinadi. So'm summalarini faqat tannarx
-ruxsati borlar ko'radi.
+ruxsati borlar ko'radi. **Kamomad** yoki **Ortiqcha** jami yonida **qisman** yozuvi bo'lsa, narxi yo'q masalliqning farqi
+jamiga kirmagan.
 
 Sanoq tasdiqlangandan keyin undan **oldingi** kirim yoki chiqit bekor qilinsa, u o'sha davrning hisobotidan chiqadi:
 davrning farqi o'zgaradi va **kech kelgan yozuvlar** belgisi chiqadi. Qoldiq esa darrov o'zgaradi, uni keyingi sanoq
@@ -281,8 +283,9 @@ Sahifadagi hisobot ikki qismdan iborat, ular bir-biriga qo'shilmaydi:
 - **Tayyor taom chiqiti** — qozondan hisobdan chiqarilgan porsiyalar. Ombordan qayta ayrilmaydi: masalliqlar qozon
   ochilganda ketgan.
 
-Summa yonida **≈ qisman** yozuvi bo'lsa, chiqarilgan masalliqning bir qismi narxsiz yozilgan (o'sha paytda masalliqning
-narxi yo'q edi): summa to'liq emas, faqat narxi ma'lum qismi. Miqdor esa to'liq.
+Summa yonida **qisman** yozuvi bo'lsa, chiqarilgan masalliqning bir qismi narxsiz yozilgan (o'sha paytda masalliqning
+narxi yo'q edi): summa to'liq emas, faqat narxi ma'lum qismi. Miqdor esa to'liq. Bu yozuv hisobdan chiqarilganlar
+ro'yxatidagi summada va **Tayyor taom chiqiti** da ham chiqadi (retsepti yoki narxi yo'q qozon summaga kirmagan).
 
 To'lovdan keyin, lekin taom pishayotganda bekor qilingan buyurtma qatori ham (masalliqni qaytarish belgilanmagan
 bo'lsa) shu yerga **pishirilib bekor qilingan taom** bo'lib tushadi, bir marta.

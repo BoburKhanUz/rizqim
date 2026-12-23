@@ -237,7 +237,7 @@ ledger. Code: `Control/StockCounts`, `Control/CountView`.
 |---|---|---|
 | open | `POST /counts` (`Idempotency-Key`) | a draft. While the branch has a draft or a submitted count: 409 `count_open` |
 | type | `PUT /counts/{uuid}/lines` | upsert by ingredient (g / kg / ml / l / piece, converted to the base unit). `0` is a count; `null` removes the line. An ingredient without a line is **not counted and not touched**. At most 500 lines, 100 000 base units each. Only **the count's opener and the owner** type or remove lines: anybody else, an approver included, gets 403 `not_own_draft` |
-| submit | `POST …/submit` | needs a line; `counted_at` = the server's clock now (no backdating) |
+| submit | `POST …/submit` | needs a line; `counted_at` = the server's clock now (no backdating). Only **the count's opener and the owner** send a draft in: anybody else, an approver included, gets 403 `not_own_draft` (a counter who did not open it: 404). A count already submitted is answered as it is |
 | send back | `POST …/reopen` (`reason`) | approver; back to draft, `counted_at` cleared, the reason is shown to the counter |
 | review | `GET …/review` | approver; runs the store's sweep first (below), then counted, expected, difference and `entered_by` (who set the line's figure), and the receipts and write-offs stamped after `counted_at` |
 | approve | `POST …/post` | approver; runs the store's sweep first, then posts the adjustments and freezes the count |
@@ -260,6 +260,14 @@ transactions; not for a count that is posted already, nor for a caller the appro
 fails it is logged and the count goes on with the ledger as it is. An offline till that syncs after the approval is
 still outside this (§15).
 
+**Cooked voids too.** The sweep's cooked-void pass looks at a void only 2 minutes after it happened (§10). A count
+approved inside those 2 minutes would adjust the cooked food away, and the pass would then post the same plate as
+`waste` stamped before `counted_at`: deducted twice. So right after that sweep the review and the approval also post
+the cooked voids the pass has not reached yet, up to now (`CookedVoids::unsettled`, through
+`StockSweep::unsettledCookedVoids`): a void from before the count is in `expected`, one after it is part of `after`.
+The pass's cursor does not move; the five-minute run and the nightly repair skip what is already in the ledger. A
+failure is logged and the count goes on.
+
 A receipt or a write-off from before the count that is **voided** between submit and approval is not part of `after`
 (its reversal carries the time of the document, §6): the count sees the books without it.
 
@@ -276,13 +284,17 @@ the lock not free in 3 s: 409 `stock_busy`.
 - **Two people.** A count takes effect only after the owner or a manager with `stock.adjust` approves it. A manager
   cannot approve a count **they had a hand in** (403 `own_count`): one they opened, sent in, or typed a line of — a
   line replaced or removed since included (`stock_counts.editors` remembers everybody who changed a line). The owner
-  can. An approver who did not open the count **does not edit its lines**: they correct it by sending it back with a
-  reason (`reopen`), and the counter fixes it.
+  can. An approver who did not open the count **does not edit its lines and does not send its draft in** (they could
+  not approve it afterwards, and it would freeze the counter's work in progress): they correct a submitted count by
+  sending it back with a reason (`reopen`), and the counter fixes it.
 - `stock.adjust` counts only on the owner's and a manager's role, on the counters' pages too: a stray override row on
   a floor role opens no count page (such a caller is asked for `stock.count`).
 - Audit: `stock.count_opened`, `…_lines_changed` (every change of a line, by anybody: ingredient, old → new quantity;
-  nothing when nothing changed), `…_submitted`, `…_reopened`, `…_cancelled`, `…_posted` (number of lines and of
-  differing ones, the three largest differences, and the so'm of shortage and surplus of the adjustments).
+  nothing when nothing changed; a call that changes more than 200 lines writes several rows of at most 200 entries,
+  each with `part` and `parts`, `changed` being the call's whole number: nothing is dropped), `…_submitted`,
+  `…_reopened`, `…_cancelled`, `…_posted` (number of lines and of differing ones, the three largest differences, and
+  the so'm of shortage and surplus of the adjustments, with `shortage_amount_partial` / `surplus_amount_partial` when
+  a differing ingredient had no price).
 
 ## 8. Variance report (farq hisoboti)
 
@@ -315,7 +327,9 @@ variance_amount  = V × the line's frozen unit cost        2 decimals; null with
 - `theoretical` for a qozon is its **planned** consumption (output × recipe). Qozon write-offs are not in `waste`: their
   ingredients are already in `theoretical`.
 - Needs `stock.adjust` and the owner or manager role. `variance_amount` and `totals` (`shortage_amount`,
-  `surplus_amount`, both positive, never netted) only with a cost permission.
+  `surplus_amount`, both positive, never netted) only with a cost permission. A row's amount is one line's: whole or
+  null. A total that lacks a row (a variance other than zero whose line had no price) says so:
+  `totals.shortage_amount_partial`, `totals.surplus_amount_partial`; the screen shows "qisman" next to it.
 
 ## 9. Write-offs and the waste report (chiqit)
 
@@ -343,8 +357,17 @@ Two sections that are never added together:
 So'm figures only with a cost permission. A `waste` row written while its ingredient had no price is worth nothing in
 a sum, and a figure that lacks such rows says so: an `ingredients` row carries `amount_partial: true` when it adds up
 priced and unpriced rows (`amount` is the priced part; a row with no price at all has `amount: null`), and
-`ingredients_amount_partial: true` when the section's total lacks any quantity. The screens show such a figure as
-"≈ qisman".
+`ingredients_amount_partial: true` when the section's total lacks any quantity. The same mark stands next to every
+other sum, present only with the so'm keys:
+
+| Figure | Mark | True when |
+|---|---|---|
+| a write-off's `total_amount` (list, create, void) | `total_amount_partial` | some of its lines had no price (`total_amount` is the priced lines; null, and the mark false, when no line had one) |
+| a `dishes` row's `amount` | `amount_partial` | some of the qozon write-offs the row adds up could not be costed (no recipe, or an ingredient without a price) |
+| `dishes_amount` (losses) | `dishes_amount_partial` | any loss write-off is not in the total (a partial row, or a row with `amount: null`) |
+| `unsold_amount` (leftovers) | `unsold_amount_partial` | the same for the leftovers |
+
+The screens show such a figure with the note "qisman".
 
 ## 10. Cooked voids
 
@@ -369,6 +392,11 @@ consumption rules as a sale.
   run. The nightly catch-up (and `costing:sweep --from`) repairs what the cursor passed, never before the floor: at
   most 50 batches of 200 lines that have something to post. A batch of lines without a recipe (they never get a row,
   so they are read again every night) is passed without counting, up to 1 000 batches read in all.
+- **Why 2 minutes, and when not.** The wait protects the cursor only: it must not walk past a void whose transaction
+  has not committed. It is not a wait for a decision: `voided_at` and `void_restock` are written by one statement and
+  never change. So a pass that does not move the cursor may post a committed void at once, and the review and the
+  approval of a stock count do (§7), by the same rules (floor, restock mark, recipe of the send, `occurred_at =
+  voided_at`).
 - No `order_item_costs` row is written, so the profit report does not change.
 
 ## 11. Low stock and the nightly stock message
@@ -439,6 +467,10 @@ ledger is never changed.
   after a count that was started before it, are deducted again on top of the count: the balance stays too low by that
   until the next count. (A sale the till had already sent is not in this: the approval sweeps first, §7.) The same
   when the sweep before an approval fails, or stops at its batch limit on a large backlog.
+- A cooked void from before `counted_at` is in the count's figures even when it is seconds old (§7). Still outside:
+  a void whose request is in flight at the very moment of the approval, one the cursor walked past (left to the
+  nightly repair), and one made on a till that syncs after the approval; each is deducted on top of the count, like
+  the late sale above.
 - **One-second ties.** Every instant has one-second resolution and "after the count" is strictly later than
   `counted_at`. A sale, receipt or write-off stamped in the very second of the submit counts as **before** the count
   (part of `expected`, and of the period that ends with this count), although it may have happened just after the
@@ -447,13 +479,14 @@ ledger is never changed.
   sold or received.
 - A receipt or write-off voided after a count was approved changes that period's variance afterwards (flagged
   `late_postings`), and the waste report of the write-off's own day; reports already read or sent are not re-sent.
-- The waste report's so'm lacks what was written off while an ingredient had no price (`amount_partial`). A
-  write-off's own `total_amount` in the list, and a dish row of the qozon section, are still the priced part only,
-  without a mark.
+- A so'm figure lacks what was written down while an ingredient had no price. Every such sum is marked (`*_partial`,
+  §8 and §9: the waste report's rows and totals, a write-off's total, the variance totals); the missing part itself
+  is not estimated afterwards.
 - Variance does not say why: a theft, a wrong recipe, a wrong qozon yield or a missing recipe all look like shortage.
 - A posted count cannot be undone; a wrong one is corrected by a new count.
-- An approver who did not open a count cannot change its figures: they **correct it by sending it back** with a
-  reason. Nobody but the owner approves a count they opened, sent in or typed into (§7). A manager still holds
+- An approver who did not open a count cannot change its figures nor send its draft in: they **correct it by sending
+  it back** with a reason once it is submitted. A draft whose opener is away waits for the owner (who may type and
+  send it) or is cancelled by an approver. Nobody but the owner approves a count they opened, sent in or typed into (§7). A manager still holds
   `stock.manage` and `stock.adjust`, so can write off and void a write-off without a second person. The audit log
   and the nightly message are the control.
 - The nightly stock message in a **group chat** carries names and thresholds only, never the held quantity.

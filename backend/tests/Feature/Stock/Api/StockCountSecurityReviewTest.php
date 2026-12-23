@@ -90,21 +90,24 @@ class StockCountSecurityReviewTest extends TestCase
         $this->assertSame('49.000000', $this->held($this->rice)[0]);
     }
 
-    /** Repro 2: the manager opens and types the count, somebody else presses "send", the manager approves. */
+    /**
+     * Repro 2: the manager opens and types the count, somebody else presses "send", the manager approves. Since wave R
+     * another manager cannot send it in at all (403 `not_own_draft`); the owner can, and the opener still does not
+     * approve.
+     */
     public function test_a_manager_does_not_approve_a_count_they_opened_and_typed_when_somebody_else_sent_it_in(): void
     {
         $second = $this->makeStaff(UserRole::MANAGER);
         $uuid = (string) $this->openCount($this->manager)->assertCreated()->json('data.count.uuid');
         $this->typeLines($uuid, [[$this->rice, '30', 'kg']], $this->manager)->assertOk();
-        $this->stock('POST', "/counts/{$uuid}/submit", [], $second)->assertOk()->assertJsonPath('data.count.submitted_by.id', $second->id);
+        $this->stock('POST', "/counts/{$uuid}/submit", [], $second)->assertStatus(403)->assertJsonPath('data.reason', 'not_own_draft');
+        $this->stock('POST', "/counts/{$uuid}/submit", [], $this->owner)->assertOk()->assertJsonPath('data.count.submitted_by.id', $this->owner->id);
 
         $this->stock('POST', "/counts/{$uuid}/post", [], $this->manager)->assertStatus(403)->assertJsonPath('data.reason', 'own_count');
-        // Nor the one who sent it in
-        $this->stock('POST', "/counts/{$uuid}/post", [], $second)->assertStatus(403)->assertJsonPath('data.reason', 'own_count');
         $this->assertNothingPosted($uuid);
 
-        // A third person, or the owner, does
-        $this->stock('POST', "/counts/{$uuid}/post", [], $this->makeStaff(UserRole::MANAGER))->assertOk()->assertJsonPath('data.already', false);
+        // Somebody who had no hand in it, or the owner, does
+        $this->stock('POST', "/counts/{$uuid}/post", [], $second)->assertOk()->assertJsonPath('data.already', false);
         $this->assertSame('30.000000', $this->held($this->rice)[0]);
     }
 

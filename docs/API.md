@@ -6878,21 +6878,21 @@ A2 dagidek (faqat veb panel yoki Mini App tokeni, bitta filial, boshqa filial 40
 |---|---|---|
 | `GET /owner/stock/balances` | `stock.view` yoki `stock.manage` | A3: qatorlarda `min_quantity`, `low`, `days_left`; `low=1` filtri; `meta.low_count` |
 | `PUT /owner/stock/thresholds` | `stock.manage` | chegaralar (`items[]`; `min_quantity: null` — o'chirish) |
-| `GET /owner/stock/writeoffs` | `stock.view` yoki `stock.manage` | hisobdan chiqarishlar (`from`, `to`, `voided`, kursor) |
+| `GET /owner/stock/writeoffs` | `stock.view` yoki `stock.manage` | hisobdan chiqarishlar (`from`, `to`, `voided`, kursor); so'm ko'radiganlarga `total_amount` yonida `total_amount_partial` (ba'zi qator narxsiz yozilgan: summa to'liq emas). Yaratish va bekor qilish javobidagi `writeoff` da ham shu |
 | `POST /owner/stock/writeoffs` | `stock.manage` | hisobdan chiqarish (`reason`, `note`, `lines[]`, `confirm`) |
 | `POST /owner/stock/writeoffs/{uuid}/void` | `stock.adjust` + ega yoki menejer | bekor qilish (`reason`) |
-| `GET /owner/stock/waste` | `stock.view` yoki `stock.manage` | chiqit hisoboti: `ingredients[]` va `dishes[]`; so'm ko'radiganlarga `ingredients[].amount_partial` va `ingredients_amount_partial` (summa to'liq emas: bir qismi narxsiz yozilgan) |
+| `GET /owner/stock/waste` | `stock.view` yoki `stock.manage` | chiqit hisoboti: `ingredients[]` va `dishes[]`; so'm ko'radiganlarga `ingredients[].amount_partial` va `ingredients_amount_partial` (summa to'liq emas: bir qismi narxsiz yozilgan); qozon qismida ham: `dishes[].amount_partial`, `dishes_amount_partial`, `unsold_amount_partial` (retsepti yoki narxi yo'q qozon chiqiti summaga kirmagan) |
 | `GET /owner/stock/no-recipe` | `stock.view`, `stock.manage`, yoki ega/menejerda `costs.*` | retseptsiz sotilgan taomlar va qozonlar |
 | `GET /owner/stock/counts` | `stock.count` yoki `stock.adjust` | sanoqlar (`status`, kursor) |
 | `POST /owner/stock/counts` | shu | sanoq ochish (`note`) |
 | `GET /owner/stock/counts/{uuid}` | shu | sarlavha, yozilgan qatorlar, masalliqlar ro'yxati |
 | `PUT /owner/stock/counts/{uuid}/lines` | shu | qatorlarni yozish (`quantity: null` — o'chirish) |
-| `POST /owner/stock/counts/{uuid}/submit` | shu | tasdiqqa yuborish |
+| `POST /owner/stock/counts/{uuid}/submit` | shu | tasdiqqa yuborish. Qoralamani faqat **uni ochgan odam yoki ega** yuboradi: boshqa tasdiqlovchiga 403 `not_own_draft` (ochmagan sanovchiga 404). Yuborilgan sanoq o'zgarishsiz qaytadi |
 | `POST /owner/stock/counts/{uuid}/cancel` | shu (faqat sanovchi: o'z qoralamasi) | bekor qilish (`reason`) |
 | `POST /owner/stock/counts/{uuid}/reopen` | `stock.adjust` + ega yoki menejer | qaytarish (`reason`) |
 | `GET /owner/stock/counts/{uuid}/review` | shu | sanaldi, daftarda, farq, sanoqdan keyin kiritilganlar; avval oxirgi sotuvlar ombordan ayriladi |
 | `POST /owner/stock/counts/{uuid}/post` | shu | tasdiqlash; avval oxirgi sotuvlar ombordan ayriladi |
-| `GET /owner/stock/counts/{uuid}/variance` | shu | farq hisoboti (tasdiqlangan sanoq) |
+| `GET /owner/stock/counts/{uuid}/variance` | shu | farq hisoboti (tasdiqlangan sanoq); so'm ko'radiganlarga `totals` ichida `shortage_amount_partial`, `surplus_amount_partial` (narxi yo'q qatorning farqi jamiga kirmagan) |
 
 - Faqat `stock.count` bor chaqiruvchi **faqat o'zi ochgan** sanoqlarni ko'radi (boshqanikiga 404; boshqa odam ochgan
   sanoq uchun `count_open` javobida `uuid` va holat yo'q); javoblarda kutilgan qoldiq, farq,
@@ -6901,9 +6901,12 @@ A2 dagidek (faqat veb panel yoki Mini App tokeni, bitta filial, boshqa filial 40
   takrorda 200 `replayed: true`; 409 `idempotency_key_reused`). Tasdiqlash va bekor qilishni takrorlash xavfsiz
   (`already: true`).
 - Kodlar (`data.reason`): 409 `count_open` (`data.uuid`, faqat tasdiqlovchiga yoki sanoqni ochgan odamga), 409 `count_changed`, 403 `own_count` (menejer o'zi yuborgan
-  sanoqni tasdiqlay olmaydi), 403 `not_own_draft`, 422 `large_writeoff` (`data.lines[] {index, name}`; `confirm: true`),
+  sanoqni tasdiqlay olmaydi), 403 `not_own_draft` (qoralama qatorlarini yozish, **qoralamani yuborish** va o'ziniki bo'lmagan sanoqni bekor qilish: faqat ochgan odam yoki ega), 422 `large_writeoff` (`data.lines[] {index, name}`; `confirm: true`),
   409 `stock_busy`.
 - So'mdagi maydonlar (`amount`, `total_amount`, `ingredients_amount`, `dishes_amount`, `unsold_amount`, `revenue`,
-  `variance_amount`, `totals`) faqat tannarx ruxsati bor ega yoki menejerga keladi.
+  `variance_amount`, `totals`) faqat tannarx ruxsati bor ega yoki menejerga keladi; ularning yonidagi `*_partial`
+  belgilari ham (bool; `true` — summa faqat narxi ma'lum qismi, ekranda «qisman» deb ko'rsating).
+- Audit: bir chaqiruvda 200 tadan ko'p sanoq qatori o'zgarsa, `stock.count_lines_changed` bir nechta yozuvga bo'linadi
+  (har birida ko'pi bilan 200 ta qator, `part` / `parts`; `changed` — chaqiruvdagi jami son).
 - `GET /owner/stock/movements`: `kind` ga `adjust` va `waste`, `source_type` ga `count` va `writeoff` qo'shildi.
 - Kassa (Flutter) va Mini App o'zgarmaydi.

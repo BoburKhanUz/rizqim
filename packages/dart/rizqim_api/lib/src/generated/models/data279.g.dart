@@ -20,7 +20,9 @@ Data279 _$Data279FromJson(Map<String, dynamic> json) => Data279(
   ingredientsAmount: json['ingredients_amount'] as String?,
   ingredientsAmountPartial: json['ingredients_amount_partial'] as bool?,
   dishesAmount: json['dishes_amount'] as String?,
+  dishesAmountPartial: json['dishes_amount_partial'] as bool?,
   unsoldAmount: json['unsold_amount'] as String?,
+  unsoldAmountPartial: json['unsold_amount_partial'] as bool?,
 );
 
 Map<String, dynamic> _$Data279ToJson(Data279 instance) => <String, dynamic>{
@@ -33,5 +35,7 @@ Map<String, dynamic> _$Data279ToJson(Data279 instance) => <String, dynamic>{
   'ingredients_amount': instance.ingredientsAmount,
   'ingredients_amount_partial': instance.ingredientsAmountPartial,
   'dishes_amount': instance.dishesAmount,
+  'dishes_amount_partial': instance.dishesAmountPartial,
   'unsold_amount': instance.unsoldAmount,
+  'unsold_amount_partial': instance.unsoldAmountPartial,
 };

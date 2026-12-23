@@ -152,7 +152,7 @@ class StockVarianceApiTest extends TestCase
         ] + $blank, $rows['Piyoz']);
 
         // Shortages and surpluses side by side, never netted
-        $this->assertSame(['shortage_amount' => '37058.82', 'surplus_amount' => '80000.00'], $report->json('data.totals'));
+        $this->assertSame(['shortage_amount' => '37058.82', 'surplus_amount' => '80000.00', 'shortage_amount_partial' => false, 'surplus_amount_partial' => false], $report->json('data.totals'));
         // Nothing arrived late: the variance is the difference the approval posted, with the other sign
         foreach (['Guruch', "Go'sht"] as $name) {
             $this->assertSame(ltrim($rows[$name]['difference'], '-'), ltrim($rows[$name]['variance'], '-'), $name);
@@ -176,7 +176,7 @@ class StockVarianceApiTest extends TestCase
             [$rows['Guruch']['theoretical'], $rows['Guruch']['actual_usage'], $rows['Guruch']['variance'], $rows['Guruch']['variance_percent'], $rows['Guruch']['variance_amount'], $rows['Guruch']['late_postings'], $rows['Guruch']['difference'], $rows['Guruch']['expected']],
         );
         $this->assertSame(['-1.000000', 0], [$rows["Go'sht"]['variance'], $rows["Go'sht"]['late_postings']]);
-        $this->assertSame(['shortage_amount' => '26470.59', 'surplus_amount' => '80000.00'], $report->json('data.totals'));
+        $this->assertSame(['shortage_amount' => '26470.59', 'surplus_amount' => '80000.00', 'shortage_amount_partial' => false, 'surplus_amount_partial' => false], $report->json('data.totals'));
         // The balance took the late sale on top of the counted quantity: 47 - 1 - 3
         $this->assertSame('43.000000', $this->held($this->rice)[0]);
     }
@@ -190,7 +190,7 @@ class StockVarianceApiTest extends TestCase
             [$rows['Guruch']['first_count'], $rows['Guruch']['expected'], $rows['Guruch']['counted'], $rows['Guruch']['difference'], $rows['Guruch']['opening'], $rows['Guruch']['variance'], $rows['Guruch']['variance_amount']],
         );
         $this->assertSame([true, '0.000000', '10.000000', '10.000000'], [$rows["Go'sht"]['first_count'], $rows["Go'sht"]['expected'], $rows["Go'sht"]['counted'], $rows["Go'sht"]['difference']]);
-        $this->assertSame(['shortage_amount' => '0.00', 'surplus_amount' => '0.00'], $report->json('data.totals'));
+        $this->assertSame(['shortage_amount' => '0.00', 'surplus_amount' => '0.00', 'shortage_amount_partial' => false, 'surplus_amount_partial' => false], $report->json('data.totals'));
         // What count 2 posted later does not reach back into count 1
         $this->assertSame([0, 0], [$rows['Guruch']['late_postings'], $rows["Go'sht"]['late_postings']]);
     }
