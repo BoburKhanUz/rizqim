@@ -37,6 +37,10 @@ class CookedVoidSweepTest extends TestCase
         parent::setUp();
         // Go'sht 100 000 so'm/kg, bulochka 2 000 so'm/dona; a Cheeseburger takes 150 g + 1 bun. Clock: the 14th, 12:00
         $this->setUpCostedMenu();
+        // A3 went live for the store on the 14th at 07:30: the first walk made its cursor row (CookedVoidGoLiveTest)
+        $this->at('2026-12-14 07:30:00');
+        app(StockSweep::class)->cookedVoids((int) $this->store->id);
+        $this->at('2026-12-14 12:00:00');
     }
 
     /**
@@ -137,21 +141,43 @@ class CookedVoidSweepTest extends TestCase
     }
 
     /**
-     * Design 3.4, "restocked lines": order_items.stock_taken is NOT a mark of "not cooked" (it is null from the start
-     * for every variant that is not under stock control, so a cleared value cannot be told from one never set). Every
-     * sent-and-voided line is therefore waste, whether the manager ticked "restock" or not; a count corrects the rare
-     * wrong one. This test pins the documented limit.
+     * Design 3.4, "restocked lines" (supervisor's decision): the void writes order_items.void_restock beside
+     * voided_at. True — the manager voided the sent line with restock ("it was not cooked yet"): nothing was used, the
+     * line gives nothing. False — it was cooked: waste. Null — a line voided before the column existed: waste, the
+     * rule this pass had before. stock_taken says nothing either way (it is null for every variant that is not under
+     * the variant stock counter).
      */
-    public function test_a_sent_line_is_waste_whatever_its_stock_taken_says(): void
+    public function test_a_sent_line_voided_with_restock_gives_nothing_and_one_without_the_mark_is_waste(): void
     {
         $this->openingMeat();
-        $never = $this->voided('2026-12-14 08:10:00', '2026-12-14 09:00:00', ['stock_taken' => null]);
-        $held = $this->voided('2026-12-14 08:10:00', '2026-12-14 09:01:00', ['stock_taken' => '2.000']);
+        $restocked = $this->voided('2026-12-14 08:10:00', '2026-12-14 09:00:00', ['void_restock' => true, 'stock_taken' => null]);
+        $cooked = $this->voided('2026-12-14 08:10:00', '2026-12-14 09:01:00', ['void_restock' => false, 'stock_taken' => null]);
+        $unmarked = $this->voided('2026-12-14 08:10:00', '2026-12-14 09:02:00', ['void_restock' => null, 'stock_taken' => '2.000']);
 
         $this->sweep();
 
-        $this->assertSame('-0.300000', $this->waste($never)[$this->meat->id][0]);
-        $this->assertSame('-0.300000', $this->waste($held)[$this->meat->id][0]);
+        $this->assertSame([], $this->waste($restocked));
+        $this->assertSame('-0.300000', $this->waste($cooked)[$this->meat->id][0]);
+        $this->assertSame('-0.300000', $this->waste($unmarked)[$this->meat->id][0]);
+        // Two lines of 300 g left the store room, the restocked one did not
+        $this->assertSame('9.400000', $this->onHand($this->meat));
+
+        // The nightly run does not take the restocked line either
+        app(CostSweeper::class)->sweep((int) $this->store->id, CostSweeper::catchUpSince());
+        $this->assertSame([], $this->waste($restocked));
+        $this->assertSame(4, $this->wasteRows());
+    }
+
+    public function test_a_combo_voided_with_restock_gives_nothing_whatever_its_parts_say(): void
+    {
+        $order = $this->posOrder([]);
+        $combo = $this->makeVariant($this->makeProduct('Kombo'), '60000');
+        $comboLine = $this->voided('2026-12-14 08:20:00', '2026-12-14 09:05:00', ['product_variant_id' => $combo->id, 'void_restock' => true], $order);
+        $this->voided('2026-12-14 08:20:00', '2026-12-14 09:05:00', ['combo_parent_id' => $comboLine->id, 'void_restock' => true], $order);
+
+        $this->sweep();
+
+        $this->assertSame(0, $this->wasteRows());
     }
 
     public function test_a_qozon_portion_gives_its_modifiers_only_and_a_combo_what_its_sent_parts_take(): void
@@ -200,7 +226,8 @@ class CookedVoidSweepTest extends TestCase
     {
         $tea = $this->makeVariant($this->makeProduct('Choy'), '5000');
         $noRecipe = $this->voided('2026-12-14 09:00:00', '2026-12-14 09:30:00', ['product_variant_id' => $tea->id, 'product_name' => 'Choy']);
-        $this->assertNull($this->cursor());
+        // The go-live walk made the row and has not looked at a line yet
+        $this->assertSame([null, null], $this->cursor());
 
         $this->sweep();
 
@@ -419,18 +446,5 @@ class CookedVoidSweepTest extends TestCase
         $this->assertSame([], $this->waste($foreign));
         $this->assertNull(DB::table('stock_sweep_cursors')->where('store_id', $other->id)->first(), 'a store without a recipe is not swept');
         $this->assertSame([(int) $this->store->id], DB::table('stock_movements')->distinct()->pluck('store_id')->map(fn ($id) => (int) $id)->all());
-    }
-
-    public function test_the_floor_of_a_first_run_is_the_lookback_window(): void
-    {
-        // No ledger row and no cursor yet: the first walk reaches as far back as the regular sweep does (72 h)
-        $old = $this->voided('2026-12-10 08:10:00', '2026-12-10 09:00:00');
-        $recent = $this->voided('2026-12-13 08:10:00', '2026-12-13 09:00:00');
-
-        $this->sweep();
-
-        $this->assertSame([], $this->waste($old));
-        $this->assertCount(2, $this->waste($recent));
-        $this->assertTrue(CarbonImmutable::parse('2026-12-14 11:58:00', 'UTC')->equalTo((string) $this->cursor()[0]));
     }
 }

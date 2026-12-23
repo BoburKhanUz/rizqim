@@ -28,17 +28,21 @@ use Illuminate\Support\Facades\Log;
  *
  * Which lines: order_items of the store's orders with voided_at, sent_at and a fire_mode (a till line; an online
  * order's line has none: a cancelled online order is not known to be cooked), not a combo's part (the combo line
- * carries its parts), of an order with a branch, voided not before $live (the moment the store's ledger went live),
+ * carries its parts), of an order with a branch, not voided with restock (below), voided not before the floor (below),
  * and without a `sale` or a `waste` row in the ledger. A line that was paid and deducted and voided afterwards keeps
  * its `sale` row (the A2 rule) and is not waste.
  *
- * RESTOCKED LINES (design 3.4, risk 7). A manager may void a sent line with `restock: true` ("it was not cooked
- * yet"); PosLineBuilder::release() then clears order_items.stock_taken. That column is NOT a mark this pass can
- * use: it is null from the start for every variant that is not under the variant stock counter (the usual case), and
- * for a line the counter had nothing left for, so "cleared" cannot be told from "never set"; and a line of a qozon
- * dish is released without the column changing at all. Every sent-and-voided line is therefore posted as waste. The
- * rare line that was sent, voided with restock and truly not cooked is written off although it was not used; the
- * next count corrects it. No column was added and nothing on the void path was changed for this.
+ * RESTOCKED LINES (design 3.4, risk 7; supervisor's decision). A manager may void a sent line with `restock: true`
+ * ("it was not cooked yet"). The void writes that on the line, in the UPDATE that sets voided_at:
+ * order_items.void_restock (PosOrderService; the value of the audit row's `restocked`). True: nothing was cooked and
+ * an unpaid line was never deducted, so the line gives NOTHING here. False: it was cooked — waste. Null: a line
+ * voided before the column existed (no backfill) — waste, the rule this pass had before it. order_items.stock_taken
+ * is not used: it is null from the start for every variant outside the variant stock counter, so it cannot tell.
+ *
+ * THE FLOOR (supervisor's decision): no cooked void from before A3 went live for the store is ever posted, by the
+ * walk or by the nightly repair. Go-live is the store's first walk: it makes the store's stock_sweep_cursors row,
+ * and that row's created_at is the floor (a row from before the column: its updated_at), together with the moment
+ * the store's ledger went live ($live). A store whose ledger is weeks old gets none of its old voids written off.
  *
  * What is posted: Consumption of the line by the recipes in force when it was SENT (when it was cooked), by the same
  * rules as a sale (LineStock: a qozon portion gives its modifiers only, a daily set its parts, a combo the sum of its
@@ -48,11 +52,11 @@ use Illuminate\Support\Facades\Log;
  * walk() (every five minutes): a line without a recipe writes no row, so rows alone cannot say "done". The pass
  * walks forward from the store's cursor (stock_sweep_cursors: the (voided_at, id) of the last line looked at) up to
  * now - SETTLE_SECONDS (a void commits within its request), at most BATCH lines a run, and moves the cursor in the
- * transaction of the postings. A store without a cursor starts at the later of $live and the sweeper's lookback.
+ * transaction of the postings. The first walk only makes the row; the walk after it starts at the floor.
  *
  * repair() (the nightly catch-up, or a repair with --from): reads the window again, by the ledger alone (no `waste`
  * row), for what the cursor walked past: a void whose transaction committed late, a line the database refused. It
- * never moves the cursor.
+ * never moves the cursor, never reaches back before the floor, and does nothing for a store no walk has visited.
  *
  * Idempotent twice over, like the other passes: the ledger is read again under the lock, and its unique key
  * (order_item, line, waste, ingredient, 0) refuses a second posting. A line the database refuses is logged and left
@@ -81,16 +85,23 @@ final class CookedVoids
     {
         $now ??= CarbonImmutable::now('UTC');
         $until = $now->utc()->subSeconds(self::SETTLE_SECONDS)->startOfSecond();
-        $cursor = DB::table('stock_sweep_cursors')->where('store_id', $storeId)->first(['void_cursor_at', 'void_cursor_id']);
+        $cursor = $this->cursor($storeId);
+        if ($cursor === null) {
+            // The first walk: A3 goes live for the store now. Nothing voided before this moment is ever posted
+            $at = $now->utc()->startOfSecond()->format('Y-m-d H:i:s');
+            DB::transaction(fn () => DB::table('stock_sweep_cursors')->insertOrIgnore(['store_id' => $storeId, 'created_at' => $at, 'updated_at' => $at]));
+            $cursor = $this->cursor($storeId);
+        }
+        $floor = self::floor($cursor, $live);
         if ($cursor !== null && $cursor->void_cursor_at !== null) {
             $from = [CarbonImmutable::parse((string) $cursor->void_cursor_at, 'UTC'), (int) ($cursor->void_cursor_id ?? 0)];
         } else {
-            // Never swept: no further back than the regular sweep looks (the nightly run reaches the rest)
+            // No line looked at yet: no further back than the regular sweep looks
             $from = [$now->utc()->subHours(CostSweeper::LOOKBACK_HOURS)->startOfSecond(), 0];
         }
-        // Nothing from before the ledger went live; the line voided in that very second is in
-        if ($from[0]->lessThan($live)) {
-            $from = [$live->utc()->startOfSecond(), 0];
+        // Nothing from before the floor; the line voided in that very second is in
+        if ($floor === null || $from[0]->lessThan($floor)) {
+            $from = [$floor ?? $now->utc()->startOfSecond(), 0];
         }
         if ($from[0]->greaterThan($until) || ($from[0]->equalTo($until) && $from[1] === PHP_INT_MAX)) {
             return 0;
@@ -107,14 +118,19 @@ final class CookedVoids
     }
 
     /**
-     * The nightly run: every line voided since $since (and since $live) that has no ledger row. Returns the number
+     * The nightly run: every line voided since $since (and not before the floor) that has no ledger row. Returns the number
      * of ledger rows written.
      */
     public function repair(int $storeId, CarbonImmutable $since, CarbonImmutable $live, ?CarbonImmutable $now = null): int
     {
         $now ??= CarbonImmutable::now('UTC');
         $until = $now->utc()->subSeconds(self::SETTLE_SECONDS)->startOfSecond();
-        $from = [($since->lessThan($live) ? $live : $since)->utc()->startOfSecond(), 0];
+        // No walk has visited the store yet: A3 is not live for it, there is nothing to repair
+        $floor = self::floor($this->cursor($storeId), $live);
+        if ($floor === null) {
+            return 0;
+        }
+        $from = [($since->lessThan($floor) ? $floor : $since)->utc()->startOfSecond(), 0];
 
         $written = 0;
         for ($batch = 0; $batch < self::REPAIR_BATCHES && !$from[0]->greaterThan($until); $batch++) {
@@ -131,6 +147,27 @@ final class CookedVoids
         }
 
         return $written;
+    }
+
+    /** The store's cursor row; null: no walk has visited the store. */
+    private function cursor(int $storeId): ?object
+    {
+        return DB::table('stock_sweep_cursors')->where('store_id', $storeId)->first(['void_cursor_at', 'void_cursor_id', 'created_at', 'updated_at']);
+    }
+
+    /**
+     * The moment before which no cooked void is posted: the later of the ledger's go-live and the creation of the
+     * store's cursor row (a row from before that column: its last write). Null: no row, or a row that says neither.
+     */
+    private static function floor(?object $cursor, CarbonImmutable $live): ?CarbonImmutable
+    {
+        $created = $cursor === null ? null : ($cursor->created_at ?? $cursor->updated_at);
+        if ($created === null) {
+            return null;
+        }
+        $created = CarbonImmutable::parse((string) $created, 'UTC');
+
+        return ($created->greaterThan($live) ? $created : $live)->utc()->startOfSecond();
     }
 
     /**
@@ -153,6 +190,8 @@ final class CookedVoids
             ->whereNotNull('oi.fire_mode')
             ->whereNull('oi.combo_parent_id')
             ->whereNull('oi.deleted_at')
+            // Voided with restock: it was not cooked (null: voided before the mark existed, the old rule)
+            ->where(fn (Builder $cooked) => $cooked->whereNull('oi.void_restock')->orWhere('oi.void_restock', false))
             ->where(fn (Builder $after) => $after->where('oi.voided_at', '>', $at)
                 ->orWhere(fn (Builder $same) => $same->where('oi.voided_at', '=', $at)->where('oi.id', '>', $afterId)))
             ->where('oi.voided_at', '<=', $until->format('Y-m-d H:i:s'))
@@ -315,13 +354,14 @@ final class CookedVoids
      */
     private function advance(int $storeId, array $cursor): void
     {
-        $row = DB::table('stock_sweep_cursors')->where('store_id', $storeId)->first(['void_cursor_at', 'void_cursor_id']);
+        $row = $this->cursor($storeId);
         if ($row !== null && $row->void_cursor_at !== null
             && [CarbonImmutable::parse((string) $row->void_cursor_at, 'UTC')->format('Y-m-d H:i:s'), (int) ($row->void_cursor_id ?? 0)] >= $cursor) {
             return;
         }
         DB::table('stock_sweep_cursors')->upsert(
-            [['store_id' => $storeId, 'void_cursor_at' => $cursor[0], 'void_cursor_id' => $cursor[1], 'updated_at' => CarbonImmutable::now('UTC')->format('Y-m-d H:i:s')]],
+            // created_at is written by an insert alone (the row is the walk's: walk()), never by the update
+            [['store_id' => $storeId, 'void_cursor_at' => $cursor[0], 'void_cursor_id' => $cursor[1], 'created_at' => $now = CarbonImmutable::now('UTC')->format('Y-m-d H:i:s'), 'updated_at' => $now]],
             ['store_id'],
             ['void_cursor_at', 'void_cursor_id', 'updated_at'],
         );

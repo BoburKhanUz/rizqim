@@ -140,7 +140,10 @@ class SalePathStockControlTest extends TestCase
         $counts->setLines($count, [['ingredient_id' => $this->meat->id, 'quantity' => '9', 'unit' => 'kg']], $this->manager);
         $counts->post($counts->submit($count->refresh(), $this->manager)->refresh(), $this->owner);
 
-        // The sweep: the journeys' sold lines are deducted, and a line that was cooked and voided unpaid is waste
+        // The sweep: the journeys' sold lines are deducted, and a line that was cooked and voided unpaid is waste.
+        // The first walk only makes the store's cursor row (A3's go-live for it): here it was made an hour ago
+        app(CostSweeper::class)->sweep($storeId);
+        DB::table('stock_sweep_cursors')->where('store_id', $storeId)->update(['created_at' => now()->subHour(), 'updated_at' => now()->subHour()]);
         $open = Order::create([
             'store_id' => $storeId, 'branch_id' => $this->branch->id, 'user_id' => $this->cashier->id, 'status' => 'accepted', 'order_type' => 'dine_in', 'channel' => 'pos_takeaway',
             'payment_method' => 'cash', 'payment_owner' => 'STORE', 'commission_amount' => 0, 'version' => 1,

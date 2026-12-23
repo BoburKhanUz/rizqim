@@ -197,7 +197,7 @@ class ComboKitchen
                 $partDone = in_array($was->value, KitchenItemStatus::doneValues(), true);
 
                 if ($to === KitchenItemStatus::VOID && $was !== KitchenItemStatus::VOID) {
-                    $part->forceFill(['kitchen_status' => KitchenItemStatus::VOID->value, 'voided_at' => $parent->voided_at ?? now(), 'voided_by' => $parent->voided_by, 'void_reason' => $parent->void_reason]);
+                    $part->forceFill(['kitchen_status' => KitchenItemStatus::VOID->value, 'voided_at' => $parent->voided_at ?? now(), 'voided_by' => $parent->voided_by, 'void_reason' => $parent->void_reason, 'void_restock' => $parent->void_restock]);
                 } elseif ($was !== KitchenItemStatus::VOID && $statusChanged) {
                     match (true) {
                         $to === KitchenItemStatus::SERVED => $part->forceFill(['kitchen_status' => KitchenItemStatus::SERVED->value]),
