@@ -59,7 +59,7 @@ function RoleChecklists({ table }: { table: RolePermissionTable }) {
   const roleName = roleLabel(t, current);
   const sections = sectionsOf(
     table.permissions,
-    (permission) => isOfferedTo(current, permission.key) && (permission.grantable || permissionState(table, current, permission.key).allowed),
+    (permission) => isOfferedTo(current, permission) || permissionState(table, current, permission.key).allowed,
   );
   const rows = sections.flatMap((section) => section.rows);
   const states = rows.map((permission) => permissionState(table, current, permission.key));
@@ -107,6 +107,7 @@ function RoleChecklists({ table }: { table: RolePermissionTable }) {
                 <PermissionRow
                   key={permission.key}
                   permission={permission}
+                  offered={isOfferedTo(current, permission)}
                   state={permissionState(table, current, permission.key)}
                   busy={save.isPending}
                   onToggle={(name, wanted) => toggle(permission, name, wanted)}
@@ -132,11 +133,13 @@ function RoleChecklists({ table }: { table: RolePermissionTable }) {
 
 function PermissionRow({
   permission,
+  offered,
   state,
   busy,
   onToggle,
 }: {
   permission: ListedPermission;
+  offered: boolean;
   state: ReturnType<typeof permissionState>;
   busy: boolean;
   onToggle: (name: string, wanted: boolean) => void;
@@ -144,8 +147,8 @@ function PermissionRow({
   const { t } = useI18n();
   const words = permissionWords(t, permission.key, permission.label);
   const risky = isRisky(permission.key);
-  // A permission the owner keeps cannot be given: its switch only turns off
-  const locked = !permission.grantable && !state.allowed;
+  // A permission this role cannot be given: its switch only turns off
+  const locked = !offered && !state.allowed;
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
       <Switch checked={state.allowed} onChange={(wanted) => onToggle(words.label, wanted)} label={words.label} disabled={busy || locked} />

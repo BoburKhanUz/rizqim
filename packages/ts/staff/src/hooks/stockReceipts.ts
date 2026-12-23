@@ -40,7 +40,7 @@ export function useStockIngredients(branchId: number) {
 }
 
 // A stock-in or a void moves balances, history, the expenses' received sums and (by the price journal) the cost figures
-function useStockMutation<V>(run: (variables: V) => Promise<void>, onSuccess?: () => void) {
+function useStockMutation<V>(run: (variables: V) => Promise<unknown>, onSuccess?: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: run,

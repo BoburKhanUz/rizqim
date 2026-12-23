@@ -110,9 +110,7 @@ function ProfitFigures({ report, groupBy }: { report: ProfitReport; groupBy: Pro
   const { totals, rows } = report;
   // A2: the share of the cost priced from the stock's average purchase price; absent on an older server, and meaningless
   // for "today's prices", which always come from the price journal
-  // TODO(A2): switch to generated schema
-  const sources = (totals as { cost_sources?: { ledger_average?: { share?: string | null } } }).cost_sources;
-  const actualShare = report.basis === 'current' ? null : (sources?.ledger_average?.share ?? null);
+  const actualShare = report.basis === 'current' ? null : (totals.cost_sources?.ledger_average.share ?? null);
 
   if (rows.length === 0) return <EmptyState icon={ChartColumn} title={t('cr_noSales')} text={t('cr_noSalesText')} />;
 

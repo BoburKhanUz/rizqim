@@ -45,7 +45,7 @@ export function ReceiptList({ branchId, money, canManage, onVoided }: { branchId
                   <ul className={receipt.voided_at ? 'text-fg-muted line-through' : undefined}>
                     {receipt.lines.map((line, index) => (
                       <li key={`${line.ingredient_id}-${index}`}>
-                        {line.name}: {formatQuantityNumber(Number(line.quantity), language)} {line.base_unit ? t(`rcpt_u_${line.base_unit}`) : ''}
+                        {line.name ?? '—'}: {formatQuantityNumber(Number(line.quantity), language)} {line.base_unit ? t(`rcpt_u_${line.base_unit}`) : ''}
                         {money && line.amount != null ? ` · ${formatMoney(line.amount, language)}` : ''}
                       </li>
                     ))}

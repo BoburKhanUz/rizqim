@@ -1,64 +1,72 @@
+import type { Schema } from '@rizqim/api-client';
 import type { StaffApi } from './client';
-import { unwrap } from './errors';
+import { isStaffApiError, unwrap } from './errors';
+import { withIdempotency } from './idempotency';
 import { fetchStockBalances, type StockBaseUnit } from './stock';
+import type { JsonRequest, OkData } from './types';
 
 // A2 "Ombor" stock-in (/owner/stock/receipts, /owner/stock/purchases). A receipt is what was bought and what was paid for
 // each line; the server converts units, computes prices and keeps the ledger. Stock-in and void need stock.manage; the
 // so'm fields are sent only to someone who may see costs (they are absent for everyone else). Nothing is edited: a wrong
 // receipt is voided and typed again.
 
-// TODO(A2): switch to generated schema (every type and call below is hand-written)
-export type StockUnitKey = 'g' | 'kg' | 'ml' | 'l' | 'piece';
+// The shapes are the spec's; only its plain strings are narrowed to the values the server sends.
+type Narrow<T, N> = Omit<T, keyof N> & N;
 
-export interface StockReceiptLine {
+export type StockUnitKey = Schema<'RecipeUnit'>;
+
+type ShownReceipt = OkData<'stockReceipt.show'>;
+
+// quantity: in the base unit. amount and unit_cost: only with a cost permission
+export type StockReceiptLine = Narrow<ShownReceipt['lines'][number], { base_unit: StockBaseUnit | null }>;
+
+// cash_movement_uuid: the bozorlik expense it was entered from
+export type StockReceipt = Narrow<ShownReceipt, { lines: StockReceiptLine[] }>;
+
+export type StockReceiptsPage = Narrow<OkData<'stockReceipt.index'>, { receipts: StockReceipt[] }>;
+
+// replayed: the key was already used, this is the first receipt and nothing was written
+export type StockReceiptSaved = Narrow<OkData<'stockReceipt.store', 201>, { receipt: StockReceipt }>;
+// already: it had been voided before, nothing was written
+export type StockReceiptVoided = Narrow<OkData<'stockReceipt.void'>, { receipt: StockReceipt }>;
+
+// uuid: the shift's cash movement. received: something was already received for it. suggested_ingredient_id: the
+// ingredient last received under such an expense. amount, received_amount, remaining_amount (the expense less its live
+// receipts, may be below zero): only with a cost permission
+export type StockPurchase = Narrow<
+  OkData<'stockReceipt.purchases'>['purchases'][number],
+  { category: 'bazaar' | 'meat' | 'bread' | 'other' }
+>;
+
+type StoreBody = JsonRequest<'stockReceipt.store'>;
+
+export type StockReceiptInput = Narrow<
+  StoreBody,
+  {
+    branch_id: number;
+    // One per stock-in the person makes, the same on every retry of it; sent as the Idempotency-Key header
+    idempotency_key: string;
+    cash_movement_uuid?: string;
+    // Set after the person confirms a 422 `price_jump`
+    confirm?: boolean;
+    lines: Array<Narrow<StoreBody['lines'][number], { amount?: string }>>;
+  }
+>;
+
+// A line of a 422 `price_jump` (`data.lines`; the spec does not describe refusals). index: the line's place in what was
+// sent; the prices (per base unit) only with a cost permission
+export interface StockPriceJumpLine {
+  index: number;
   ingredient_id: number;
   name: string;
-  // In the base unit
-  quantity: string;
-  base_unit: StockBaseUnit | null;
-  amount?: string | null;
+  current_price?: string;
+  new_price?: string;
 }
 
-export interface StockReceipt {
-  uuid: string;
-  branch_id: number;
-  received_at: string;
-  created_by_name?: string | null;
-  note: string | null;
-  total_amount?: string | null;
-  // The bozorlik expense it was entered from
-  cash_movement_uuid?: string | null;
-  voided_at: string | null;
-  void_reason?: string | null;
-  lines: StockReceiptLine[];
-}
-
-export interface StockPurchase {
-  // The shift's cash movement
-  uuid: string;
-  category: 'bazaar' | 'meat' | 'bread' | 'other';
-  note: string | null;
-  created_at: string;
-  user_name: string | null;
-  // Something was already received for it
-  received: boolean;
-  // The category hint: the ingredient last received under such an expense
-  suggested_ingredient_id: number | null;
-  amount?: string;
-  // Sum of its live receipts, and the expense less that (may be below zero)
-  received_amount?: string;
-  remaining_amount?: string;
-}
-
-export interface StockReceiptInput {
-  branch_id: number;
-  // One per stock-in the person makes, the same on every retry of it
-  idempotency_key: string;
-  note?: string | null;
-  cash_movement_uuid?: string;
-  lines: Array<{ ingredient_id: number; quantity: string; unit: StockUnitKey; amount?: string }>;
-  // Set after the person confirms a 422 `price_jump`
-  confirm?: boolean;
+// The named lines of a `price_jump` refusal; null for any other error
+export function getPriceJumpLines(err: unknown): StockPriceJumpLine[] | null {
+  if (!isStaffApiError(err) || err.status !== 422 || err.reason !== 'price_jump') return null;
+  return (err.body as { data?: { lines?: StockPriceJumpLine[] } }).data?.lines ?? [];
 }
 
 // What the form's picker needs
@@ -68,41 +76,27 @@ export interface StockIngredient {
   base_unit: StockBaseUnit;
 }
 
-export interface StockReceiptsPage {
-  receipts: StockReceipt[];
-  next_cursor: string | null;
-}
-
-type Envelope<T> = { success: boolean; data: T; meta?: { next_cursor?: string | null } };
-type AnyCall = (path: string, init: object) => Promise<{ data?: unknown; error?: unknown; response: Response }>;
-
-// The paths are not in the generated spec yet
-async function call<T>(api: StaffApi, method: 'GET' | 'POST', path: string, init: object): Promise<Envelope<T>> {
-  const run = api.client[method] as unknown as AnyCall;
-  return unwrap(await run(path, init)) as Envelope<T>;
-}
-
 export async function fetchStockReceipts(api: StaffApi, branchId: number, cursor?: string | null): Promise<StockReceiptsPage> {
   const query = { branch_id: branchId, ...(cursor ? { cursor } : {}) };
-  const body = await call<{ receipts: StockReceipt[] }>(api, 'GET', '/v1/owner/stock/receipts', { params: { query } });
-  return { receipts: body.data.receipts, next_cursor: body.meta?.next_cursor ?? null };
+  return unwrap(await api.client.GET('/v1/owner/stock/receipts', { params: { query } })).data as StockReceiptsPage;
 }
 
-export async function createStockReceipt(api: StaffApi, input: StockReceiptInput): Promise<void> {
-  await call(api, 'POST', '/v1/owner/stock/receipts', { body: input });
+export async function createStockReceipt(api: StaffApi, input: StockReceiptInput): Promise<StockReceiptSaved> {
+  const { idempotency_key, ...body } = input;
+  return unwrap(await api.client.POST('/v1/owner/stock/receipts', { body, ...withIdempotency(idempotency_key) })).data as StockReceiptSaved;
 }
 
-export async function voidStockReceipt(api: StaffApi, uuid: string, reason: string): Promise<void> {
-  await call(api, 'POST', '/v1/owner/stock/receipts/{uuid}/void', { params: { path: { uuid } }, body: { reason } });
+export async function voidStockReceipt(api: StaffApi, uuid: string, reason: string): Promise<StockReceiptVoided> {
+  return unwrap(await api.client.POST('/v1/owner/stock/receipts/{uuid}/void', { params: { path: { uuid } }, body: { reason } })).data as StockReceiptVoided;
 }
 
 export async function fetchStockPurchases(api: StaffApi, query: { branch_id: number; from: string; to: string }): Promise<StockPurchase[]> {
-  return (await call<{ purchases: StockPurchase[] }>(api, 'GET', '/v1/owner/stock/purchases', { params: { query } })).data.purchases;
+  return unwrap(await api.client.GET('/v1/owner/stock/purchases', { params: { query } })).data.purchases as StockPurchase[];
 }
 
 // The picker of the form: the branch's balances list every active raw ingredient with a base unit, to any stock reader
 // (the costing list is closed to a person without a cost permission)
 export async function fetchStockIngredients(api: StaffApi, branchId: number): Promise<StockIngredient[]> {
-  const balances: Array<Awaited<ReturnType<typeof fetchStockBalances>>[number] & { archived?: boolean }> = await fetchStockBalances(api, branchId);
+  const balances = await fetchStockBalances(api, branchId);
   return balances.flatMap((row) => (row.base_unit && !row.archived ? [{ id: row.ingredient_id, name: row.name, base_unit: row.base_unit }] : []));
 }

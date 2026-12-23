@@ -4,10 +4,11 @@ import { useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button, Card, ConfirmDialog, Field, fieldClass, formatMoney, InlineError } from '@rizqim/ui';
 import {
-  isStaffApiError,
+  getPriceJumpLines,
   UNITS_OF_BASE,
   useCreateStockReceipt,
   useStockIngredients,
+  type StockPriceJumpLine,
   type StockPurchase,
   type StockReceiptInput,
   type StockUnitKey,
@@ -54,7 +55,8 @@ export function ReceiptForm({ branchId, branchName, expense, ingredientId, money
   const [lines, setLines] = useState<Line[]>(() => [emptyLine(0, ingredientId ?? expense?.suggested_ingredient_id ?? null)]);
   const [note, setNote] = useState('');
   const [adding, setAdding] = useState<number | null>(null);
-  const [jump, setJump] = useState<{ message: string; input: StockReceiptInput } | null>(null);
+  // lines: the server's, each with the number of the form line it speaks of
+  const [jump, setJump] = useState<{ message: string; input: StockReceiptInput; lines: Array<StockPriceJumpLine & { n: number }> } | null>(null);
   const ingredients = useStockIngredients(branchId);
   const save = useCreateStockReceipt(onSaved);
 
@@ -81,9 +83,11 @@ export function ReceiptForm({ branchId, branchName, expense, ingredientId, money
   const send = (input: StockReceiptInput) =>
     save.mutate(input, {
       onError: (error) => {
-        if (isStaffApiError(error) && error.status === 422 && (error.reason === 'price_jump' || error.errors?.price_jump)) {
-          setJump({ message: describeError(error, t).message, input });
-        }
+        const named = getPriceJumpLines(error);
+        if (named === null) return;
+        // `index` counts the lines that were sent; untouched ones were left out
+        const numbered = named.map((line) => ({ ...line, n: rows.findIndex((row) => row.line.id === filled[line.index]?.line.id) + 1 }));
+        setJump({ message: describeError(error, t).message, input, lines: numbered });
       },
     });
 
@@ -101,7 +105,7 @@ export function ReceiptForm({ branchId, branchName, expense, ingredientId, money
       })),
     });
 
-  const priceJump = isStaffApiError(save.error) && (save.error.reason === 'price_jump' || Boolean(save.error.errors?.price_jump));
+  const priceJump = getPriceJumpLines(save.error) !== null;
   const error = save.error && !priceJump ? describeError(save.error, t) : null;
   const general = error ? (Object.keys(error.fields).length === 0 ? error.message : unplacedMessages(error.fields, /^lines\.\d+\.|^note$/).join(' ') || null) : null;
   // The server names a line by its place in what was sent
@@ -216,6 +220,19 @@ export function ReceiptForm({ branchId, branchName, expense, ingredientId, money
         <ConfirmDialog
           title={t('rcpt_jumpTitle')}
           text={jump.message}
+          extra={
+            jump.lines.length > 0 && (
+              <ul className="flex flex-col gap-2 text-body text-fg">
+                {jump.lines.map((line) => (
+                  <li key={line.index}>
+                    <span className="font-bold">{t('rcpt_jumpLine', { n: line.n, name: line.name })}</span>
+                    {line.current_price != null && <span className="block text-footnote">{t('rcpt_jumpCurrent', { amount: formatMoney(line.current_price, language) })}</span>}
+                    {line.new_price != null && <span className="block text-footnote">{t('rcpt_jumpNew', { amount: formatMoney(line.new_price, language) })}</span>}
+                  </li>
+                ))}
+              </ul>
+            )
+          }
           confirmLabel={t('rcpt_jumpConfirm')}
           cancelLabel={t('rcpt_jumpBack')}
           closeLabel={t('rcpt_close')}

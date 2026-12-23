@@ -9,8 +9,11 @@ import { ReceiptsView } from './ReceiptsView';
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }), usePathname: () => '/stock/receipts' }));
 
 const sent: Array<Record<string, unknown>> = [];
+// The Idempotency-Key header of each stock-in
+const keys: Array<string | null> = [];
 afterEach(() => {
   sent.length = 0;
+  keys.length = 0;
   vi.unstubAllGlobals();
 });
 
@@ -30,6 +33,7 @@ const routes = (permissions: string[] = OWNER, post: (body: Record<string, unkno
   'POST /api/v1/owner/stock/receipts': async (request: Request) => {
     const body = (await request.json()) as Record<string, unknown>;
     sent.push(body);
+    keys.push(request.headers.get('Idempotency-Key'));
     return post(body);
   },
 });
@@ -69,13 +73,23 @@ describe('Kirim', () => {
     await user.click(screen.getByRole('button', { name: 'Saqlash' }));
     expect(await screen.findByText('Kirim saqlandi.')).toBeInTheDocument();
     expect(sent[0]).toMatchObject({ branch_id: 3, cash_movement_uuid: 'exp-1', lines: [{ ingredient_id: 1, quantity: '5.5', unit: 'kg', amount: '500000' }] });
-    expect(sent[0]?.idempotency_key).toMatch(/^[0-9a-f]{8}-/);
+    expect(keys[0]).toMatch(/^[0-9a-f]{8}-/);
+    expect(sent[0]).not.toHaveProperty('idempotency_key');
   });
 
   it('asks about a price jump and confirms it under the same key', async () => {
     mockFetch(
       routes(OWNER, (body) =>
-        body.confirm ? ok({}) : json({ success: false, message: "Go'sht narxi 3 baravardan ko'p o'zgardi.", data: { reason: 'price_jump' } }, 422),
+        body.confirm
+          ? ok({})
+          : json(
+              {
+                success: false,
+                message: "Go'sht narxi 3 baravardan ko'p o'zgardi.",
+                data: { reason: 'price_jump', lines: [{ index: 0, ingredient_id: 1, name: "Go'sht", current_price: '95000.0000', new_price: '900000.0000' }] },
+              },
+              422,
+            ),
       ),
     );
     renderPage(<ReceiptsView />);
@@ -86,11 +100,30 @@ describe('Kirim', () => {
     await user.click(screen.getByRole('button', { name: 'Saqlash' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent("3 baravardan ko'p");
+    expect(dialog).toHaveTextContent("1-qator: Go'sht");
+    expect(dialog).toHaveTextContent(/Hozirgi narx[^:]*: 95\s000/);
+    expect(dialog).toHaveTextContent(/Yangi narx[^:]*: 900\s000/);
     await user.click(within(dialog).getByRole('button', { name: "Ha, to'g'ri" }));
     expect(await screen.findByText('Kirim saqlandi.')).toBeInTheDocument();
     expect(sent).toHaveLength(2);
     expect(sent[1]?.confirm).toBe(true);
-    expect(sent[1]?.idempotency_key).toBe(sent[0]?.idempotency_key);
+    expect(keys[1]).toBe(keys[0]);
+  });
+
+  it('names the jumped line without prices to a person who is sent none', async () => {
+    mockFetch(
+      routes(['stock.manage'], () =>
+        json({ success: false, message: 'Narx keskin farq qilyapti.', data: { reason: 'price_jump', lines: [{ index: 0, ingredient_id: 1, name: "Go'sht" }] } }, 422),
+      ),
+    );
+    renderPage(<ReceiptsView />);
+    const user = userEvent.setup();
+    await user.selectOptions(await openForm(user), '1');
+    await user.type(screen.getByRole('textbox', { name: '1-qator: miqdor' }), '1');
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent("1-qator: Go'sht");
+    expect(dialog).not.toHaveTextContent(/Hozirgi narx|Yangi narx/);
   });
 
   it('retries under the same key and makes a new one for the next stock-in', async () => {
@@ -110,8 +143,8 @@ describe('Kirim', () => {
     await fill();
     await user.click(screen.getByRole('button', { name: 'Saqlash' }));
     await waitFor(() => expect(sent).toHaveLength(3));
-    expect(sent[1]?.idempotency_key).toBe(sent[0]?.idempotency_key);
-    expect(sent[2]?.idempotency_key).not.toBe(sent[0]?.idempotency_key);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
   });
 
   it('voids a receipt with a reason', async () => {
