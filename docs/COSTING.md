@@ -1,7 +1,7 @@
 # Costing (tannarx kartasi, wave A1)
 
-Recipes, ingredient prices and the profit of what was sold, **without a warehouse** (stock is wave A2,
-[INVENTORY_ANALYSIS.md](INVENTORY_ANALYSIS.md) §7). On every plan and in every format: no module, no plan gate.
+Recipes, ingredient prices and the profit of what was sold. It works **without a warehouse**; a store that enters
+stock-in also gets the stock ledger (wave A2, [STOCK.md](STOCK.md)) and costs at its real purchase prices. On every plan and in every format: no module, no plan gate.
 Nothing on the sale, payment, close, receipt or sync path calls costing. Paths are under `backend/` unless said
 otherwise. The owner's guide (Uzbek) is [guides/tannarx.md](guides/tannarx.md); the request and response shapes are
 in the OpenAPI spec (`/owner/costing/*`, `/owner/reports/profit`).
@@ -17,9 +17,11 @@ Money and quantities are decimal strings (brick/math), never floats. A browser n
 | `ingredient_prices` | price journal, **append-only**: `price` (so'm per base unit, 4 dp), `effective_from` (server time, no backdating), `source`, `note`, `created_by` |
 | `recipes` | **one row is one version**: target (exactly one of dish, variant, modifier, prepared ingredient), `version_no`, `valid_from`, `valid_to` (null = current), `yield_quantity`, `yield_unit`, `source` (`manual`, `copy`, `osh_calculator`) |
 | `recipe_lines` | `ingredient_id`, `quantity`, `unit` (`g`, `kg`, `ml`, `l`, `piece`), `loss_percent`, `store_id` |
-| `order_item_costs` | what one sold line cost: `order_item_id` (primary key), `sold_at`, `quantity`, `unit_cost`, `modifiers_cost`, `cost_total`, `recipe_id`, `status` (`costed` \| `partial` \| `no_recipe`), `cost_source` (`recipe_price`) |
+| `order_item_costs` | what one sold line cost: `order_item_id` (primary key), `sold_at`, `quantity`, `unit_cost`, `modifiers_cost`, `cost_total`, `recipe_id`, `status` (`costed` \| `partial` \| `no_recipe`), `cost_source` (`recipe_price` \| `ledger_average` \| `mixed`) |
 
 - The current price is the latest journal row; the price at instant t is the latest row with `effective_from <= t`.
+  A priced stock-in writes a row too (`source = receipt`). A sold line may be priced by the branch's stock average
+  instead (§3).
   A wrong price is corrected by a new row; lines already costed keep the old one. The same price again writes nothing.
 - Saving a recipe closes the current version and inserts the next one (`expected_version`, 409 on a mismatch). An
   identical save writes nothing. Removing closes without a successor. Versions are never edited.
@@ -68,8 +70,9 @@ nothing stored) use the same calculator at today's prices.
 ## 3. The sweeper (historical cost)
 
 A sold line's cost is written **once, after the sale**, by `Sweep\CostSweeper`, run by the job `CostSoldLines` on the
-`reports` queue. It only reads the order tables (under `statement_timeout`, no row locks) and inserts with
-`ON CONFLICT DO NOTHING`. Only stores that have a recipe are swept.
+`reports` queue. It only reads the order tables (under `statement_timeout`, no row locks). The rows are inserted
+under the store's stock ledger lock, after a check for existing ones, together with the line's stock movements
+([STOCK.md](STOCK.md) §4). Only stores that have a recipe are swept.
 
 **Which lines are final** (not deleted, not voided, not a combo's part line, no cost row yet):
 
@@ -87,6 +90,11 @@ own creation time.
 |---|---|
 | `costing:sweep`, every 5 minutes | paid bills: shifts with a business day within 72 h (plus one day of slack) or still open; online: orders placed within 168 h |
 | `costing:sweep --catch-up`, daily at 04:17 Asia/Tashkent | 35 days: after a queue outage, a bill paid late in an old shift, an order delivered more than a week after it was placed |
+
+**Price of an ingredient:** the later of the branch's moving average from the stock ledger (`posted_at <=` the sale
+instant) and the journal row (`effective_from <=` the instant); a tie goes to the average. A branch without stock-in
+has no average, so its figures are the journal's. `cost_source` records the result: `ledger_average` (every priced
+ingredient from an average), `recipe_price` (none), `mixed` ([STOCK.md](STOCK.md) §5).
 
 A row is never recomputed: a later recipe, price or refund does not change it, and a line sold before its dish had a
 recipe stays `no_recipe`. Figures that do not fit the columns are written as `partial` **without figures** and logged;
@@ -125,6 +133,9 @@ Nothing is costed backwards.
 **Discounts** are not spread over dishes: a row's profit is before discount. Totals give `discount` (all),
 `costed_discount` (the part on covered lines: the bill items' own discount; an online order's by the share of its
 covered lines) and `profit_after_discount = profit - costed_discount`.
+
+**`totals.cost_sources`** splits the recorded cost by `cost_source` (`ledger_average`, `mixed`, `recipe_price`: each
+with `cost` and `share` in percent). The formulas are unchanged.
 
 **`basis=current`** is an estimate (`estimate: true`): quantity sold x the variant's unit cost by today's recipe and
 prices. It is the only figure for sales made before the recipes. Limits: modifiers are not counted, and combos and
@@ -182,6 +193,8 @@ A separate message after the nightly owner report ([H_DESIGN.md](H_DESIGN.md)), 
   counts for it; of two prices in one second the later row wins.
 - **Offline lines added in a later sync** have no time of their own and are costed at that sync's time.
 - The workbook's "Sotuv" sheet, unlike the profit report, does not filter out lines voided after their bill was paid.
-- **Deferred to A2:** stock and movements; `ledger_average` costs in the same `order_item_costs` rows; real qozon
-  output instead of the planned yield; a database-level guarantee that a recipe's store is its target's store; one
-  source for the osh norms and recipes.
+- A newer journal row beats a branch's older average: a price typed by hand, or one written by another branch's
+  receipt, prices the branch's sales until its next stock-in.
+- **Done in A2** ([STOCK.md](STOCK.md), with its own limits): stock and movements, costs from the ledger average, and
+  the database-level guarantee that a recipe's store is its target's store.
+- **Still deferred:** real qozon output instead of the planned yield; one source for the osh norms and recipes.

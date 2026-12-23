@@ -6840,3 +6840,31 @@ to'lov qulfi yo'q. Pul, narx va miqdorlar — o'nlik satr; hisob faqat serverda.
 Sotilgan qatorlar tannarxini `costing:sweep` (har 5 daqiqada, `reports` navbati) yozadi; sotuv, to'lov va smena yo'lida
 hisob yo'q. Yozilgan qator keyingi retsept, narx yoki qaytarishdan o'zgarmaydi. Qo'lda tiklash:
 `php artisan costing:sweep --store=<id> --from=YYYY-MM-DD [--sync]`.
+
+## Ombor daftari (A2)
+
+Filial omboridagi masalliqlar: qoldiq, harakatlar va kirim. Texnik tavsif: [STOCK.md](STOCK.md); so'rov va javob
+shakllari OpenAPI spetsifikatsiyasida ("Owner: stock").
+
+| Endpoint | Ruxsat | Nima |
+|---|---|---|
+| `GET /owner/stock/balances` | `stock.view` yoki `stock.manage` | qoldiq (`only=negative\|moved`, `search`) |
+| `GET /owner/stock/movements` | shu | harakatlar (`ingredient_id`, `kind`, `from`, `to`, kursor) |
+| `GET /owner/stock/receipts`, `GET /owner/stock/receipts/{uuid}` | shu | kirimlar (`from`, `to`, `voided`, kursor) |
+| `POST /owner/stock/receipts` | `stock.manage` | kirim qilish |
+| `POST /owner/stock/receipts/{uuid}/void` | `stock.manage` | kirimni bekor qilish (`reason` majburiy) |
+| `GET /owner/stock/purchases` | `stock.manage` | smenalardagi bozorlik chiqimlari (standart: oxirgi 7 kun) |
+
+- Faqat veb panel yoki Mini App tokeni; kassaning PIN sessiyasi va terminal tokeni rad etiladi. Tarif va modul
+  cheklovi yo'q.
+- Har so'rov bitta filial uchun: `branch_id` (filialga biriktirilgan xodim bermasa ham bo'ladi). Boshqa filial — 403,
+  boshqa do'kon — 404.
+- So'mdagi maydonlar faqat ega yoki `costs.view` / `costs.manage` bor menejerga keladi; boshqalarda kalit umuman yo'q.
+  `data.sees_money` shuni bildiradi.
+- Miqdorlar asosiy birlikda (`kg`, `l`, `piece`), 6 xona kasrli matn; `from`/`to` — do'kon kunlari, ko'pi bilan 93 kun.
+- Kirim: `Idempotency-Key` sarlavhasi yoki `idempotency_key` maydoni majburiy (yo'q bo'lsa 428; takrorda 200
+  `replayed: true`). 422 `price_jump` — foydalanuvchi tasdiqlasa, o'sha tana va o'sha kalit `confirm: true` bilan qayta
+  yuboriladi. 409 `stock_busy` — birozdan keyin qayta urinish; 409 `idempotency_key_reused`.
+- Bekor qilishni takrorlash xavfsiz (`already: true`).
+- `GET /owner/reports/profit` javobida `totals.cost_sources` qo'shildi (`ledger_average`, `mixed`, `recipe_price`).
+
