@@ -7,19 +7,21 @@ part of 'dishes4.dart';
 // **************************************************************************
 
 Dishes4 _$Dishes4FromJson(Map<String, dynamic> json) => Dishes4(
-  productId: (json['product_id'] as num?)?.toInt(),
-  name: json['name'] as String,
-  unit: json['unit'] as String,
-  quantityPerPerson: json['quantity_per_person'] as String?,
+  productVariantId: (json['product_variant_id'] as num).toInt(),
+  productName: json['product_name'] as String,
+  variantName: json['variant_name'] as String?,
   quantity: json['quantity'] as String,
-  kg: json['kg'] as String?,
+  lines: (json['lines'] as num).toInt(),
+  lastSoldAt: json['last_sold_at'] as String?,
+  revenue: json['revenue'] as String?,
 );
 
 Map<String, dynamic> _$Dishes4ToJson(Dishes4 instance) => <String, dynamic>{
-  'product_id': instance.productId,
-  'name': instance.name,
-  'unit': instance.unit,
-  'quantity_per_person': instance.quantityPerPerson,
+  'product_variant_id': instance.productVariantId,
+  'product_name': instance.productName,
+  'variant_name': instance.variantName,
   'quantity': instance.quantity,
-  'kg': instance.kg,
+  'lines': instance.lines,
+  'last_sold_at': instance.lastSoldAt,
+  'revenue': instance.revenue,
 };

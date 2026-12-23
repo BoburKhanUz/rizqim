@@ -11,8 +11,8 @@ GetV1OwnerStockReceiptsResponse _$GetV1OwnerStockReceiptsResponseFromJson(
 ) => GetV1OwnerStockReceiptsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data263.fromJson(json['data'] as Map<String, dynamic>),
-  meta: Meta3.fromJson(json['meta'] as Map<String, dynamic>),
+  data: Data274.fromJson(json['data'] as Map<String, dynamic>),
+  meta: Meta5.fromJson(json['meta'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerStockReceiptsResponseToJson(

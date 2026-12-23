@@ -1,0 +1,27 @@
+// coverage:ignore-file
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, unused_import, invalid_annotation_target, unnecessary_import
+
+import 'package:json_annotation/json_annotation.dart';
+
+import 'data262.dart';
+
+part 'post_v1_owner_stock_counts_response.g.dart';
+
+@JsonSerializable()
+class PostV1OwnerStockCountsResponse {
+  const PostV1OwnerStockCountsResponse({
+    required this.success,
+    required this.message,
+    required this.data,
+  });
+
+  factory PostV1OwnerStockCountsResponse.fromJson(Map<String, Object?> json) =>
+      _$PostV1OwnerStockCountsResponseFromJson(json);
+
+  final bool success;
+  final String message;
+  final Data262 data;
+
+  Map<String, Object?> toJson() => _$PostV1OwnerStockCountsResponseToJson(this);
+}

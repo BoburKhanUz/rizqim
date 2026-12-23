@@ -7,13 +7,49 @@ part of 'data410.dart';
 // **************************************************************************
 
 Data410 _$Data410FromJson(Map<String, dynamic> json) => Data410(
-  voucher: Voucher2.fromJson(json['voucher'] as Map<String, dynamic>),
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries12.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  uuid: json['uuid'] as String,
+  status: json['status'] as String,
+  branchId: (json['branch_id'] as num).toInt(),
+  device: json['device'] == null
+      ? null
+      : Device13.fromJson(json['device'] as Map<String, dynamic>),
+  businessDate: json['business_date'] as String,
+  openedAt: json['opened_at'] as String,
+  openedBy: json['opened_by'] == null
+      ? null
+      : OpenedBy.fromJson(json['opened_by'] as Map<String, dynamic>),
+  openingCash: json['opening_cash'] as String,
+  closedAt: json['closed_at'] as String?,
+  closedBy: json['closed_by'] == null
+      ? null
+      : ClosedBy4.fromJson(json['closed_by'] as Map<String, dynamic>),
+  expectedCash: json['expected_cash'] as String?,
+  countedCash: json['counted_cash'] as String?,
+  countedBreakdown: (json['counted_breakdown'] as Map<String, dynamic>?)?.map(
+    (k, e) => MapEntry(k, (e as num).toInt()),
+  ),
+  difference: json['difference'] as String?,
+  zNumber: (json['z_number'] as num?)?.toInt(),
+  forceClosed: json['force_closed'] as bool,
+  closeNote: json['close_note'] as String?,
 );
 
 Map<String, dynamic> _$Data410ToJson(Data410 instance) => <String, dynamic>{
-  'voucher': instance.voucher,
-  'entries': instance.entries,
+  'uuid': instance.uuid,
+  'status': instance.status,
+  'branch_id': instance.branchId,
+  'device': instance.device,
+  'business_date': instance.businessDate,
+  'opened_at': instance.openedAt,
+  'opened_by': instance.openedBy,
+  'opening_cash': instance.openingCash,
+  'closed_at': instance.closedAt,
+  'closed_by': instance.closedBy,
+  'expected_cash': instance.expectedCash,
+  'counted_cash': instance.countedCash,
+  'counted_breakdown': instance.countedBreakdown,
+  'difference': instance.difference,
+  'z_number': instance.zNumber,
+  'force_closed': instance.forceClosed,
+  'close_note': instance.closeNote,
 };

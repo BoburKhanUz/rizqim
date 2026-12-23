@@ -1,0 +1,39 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'writeoff.dart';
+
+// **************************************************************************
+// JsonSerializableGenerator
+// **************************************************************************
+
+Writeoff _$WriteoffFromJson(Map<String, dynamic> json) => Writeoff(
+  uuid: json['uuid'] as String,
+  branchId: (json['branch_id'] as num).toInt(),
+  reason: json['reason'] as String,
+  reasonLabel: json['reason_label'] as String,
+  note: json['note'] as String?,
+  writtenAt: json['written_at'] as String,
+  createdByName: json['created_by_name'] as String?,
+  voidedAt: json['voided_at'] as String?,
+  voidedByName: json['voided_by_name'] as String?,
+  voidReason: json['void_reason'] as String?,
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines35.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  totalAmount: json['total_amount'] as String?,
+);
+
+Map<String, dynamic> _$WriteoffToJson(Writeoff instance) => <String, dynamic>{
+  'uuid': instance.uuid,
+  'branch_id': instance.branchId,
+  'reason': instance.reason,
+  'reason_label': instance.reasonLabel,
+  'note': instance.note,
+  'written_at': instance.writtenAt,
+  'created_by_name': instance.createdByName,
+  'voided_at': instance.voidedAt,
+  'voided_by_name': instance.voidedByName,
+  'void_reason': instance.voidReason,
+  'lines': instance.lines,
+  'total_amount': instance.totalAmount,
+};

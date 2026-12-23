@@ -4,19 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'channel4.dart';
-
 part 'data317.g.dart';
 
 @JsonSerializable()
 class Data317 {
-  const Data317({required this.channel, required this.queued});
+  const Data317({required this.requestId, required this.claimed});
 
   factory Data317.fromJson(Map<String, Object?> json) =>
       _$Data317FromJson(json);
 
-  final Channel4 channel;
-  final bool queued;
+  @JsonKey(name: 'request_id')
+  final String requestId;
+  final bool claimed;
 
   Map<String, Object?> toJson() => _$Data317ToJson(this);
 }

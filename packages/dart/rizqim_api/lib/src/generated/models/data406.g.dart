@@ -7,15 +7,17 @@ part of 'data406.dart';
 // **************************************************************************
 
 Data406 _$Data406FromJson(Map<String, dynamic> json) => Data406(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  serviceState: json['service_state'] as String?,
-  serviceStateAt: json['service_state_at'] as String?,
+  businessDate: json['business_date'] as String,
+  preparing: (json['preparing'] as List<dynamic>)
+      .map((e) => Preparing2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  ready: (json['ready'] as List<dynamic>)
+      .map((e) => Ready2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data406ToJson(Data406 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'service_state': instance.serviceState,
-  'service_state_at': instance.serviceStateAt,
+  'business_date': instance.businessDate,
+  'preparing': instance.preparing,
+  'ready': instance.ready,
 };

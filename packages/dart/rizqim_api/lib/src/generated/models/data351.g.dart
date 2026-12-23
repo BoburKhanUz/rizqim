@@ -7,21 +7,13 @@ part of 'data351.dart';
 // **************************************************************************
 
 Data351 _$Data351FromJson(Map<String, dynamic> json) => Data351(
-  branchId: (json['branch_id'] as num).toInt(),
-  generatedAt: json['generated_at'] as String,
-  overdueAfterHours: (json['overdue_after_hours'] as num).toInt(),
-  halls: (json['halls'] as List<dynamic>)
-      .map((e) => Halls12.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  untabledOrders: (json['untabled_orders'] as List<dynamic>)
-      .map((e) => UntabledOrders.fromJson(e as Map<String, dynamic>))
+  account: Account2.fromJson(json['account'] as Map<String, dynamic>),
+  entries: (json['entries'] as List<dynamic>)
+      .map((e) => Entries10.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data351ToJson(Data351 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'generated_at': instance.generatedAt,
-  'overdue_after_hours': instance.overdueAfterHours,
-  'halls': instance.halls,
-  'untabled_orders': instance.untabledOrders,
+  'account': instance.account,
+  'entries': instance.entries,
 };

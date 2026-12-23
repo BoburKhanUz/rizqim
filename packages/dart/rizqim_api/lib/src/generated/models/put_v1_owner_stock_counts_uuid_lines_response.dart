@@ -1,0 +1,29 @@
+// coverage:ignore-file
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, unused_import, invalid_annotation_target, unnecessary_import
+
+import 'package:json_annotation/json_annotation.dart';
+
+import 'data265.dart';
+
+part 'put_v1_owner_stock_counts_uuid_lines_response.g.dart';
+
+@JsonSerializable()
+class PutV1OwnerStockCountsUuidLinesResponse {
+  const PutV1OwnerStockCountsUuidLinesResponse({
+    required this.success,
+    required this.message,
+    required this.data,
+  });
+
+  factory PutV1OwnerStockCountsUuidLinesResponse.fromJson(
+    Map<String, Object?> json,
+  ) => _$PutV1OwnerStockCountsUuidLinesResponseFromJson(json);
+
+  final bool success;
+  final String message;
+  final Data265 data;
+
+  Map<String, Object?> toJson() =>
+      _$PutV1OwnerStockCountsUuidLinesResponseToJson(this);
+}

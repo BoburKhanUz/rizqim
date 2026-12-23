@@ -8,62 +8,48 @@ part of 'data424.dart';
 
 Data424 _$Data424FromJson(Map<String, dynamic> json) => Data424(
   uuid: json['uuid'] as String,
-  shortCode: json['short_code'] as String?,
-  status: json['status'] as String,
-  type: json['type'] as String,
-  channel: json['channel'] as String,
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  hallRef: json['hall_ref'] as String?,
-  tableRef: json['table_ref'] as String?,
-  tableLabel: json['table_label'] as String?,
-  guestsCount: (json['guests_count'] as num?)?.toInt(),
-  notes: json['notes'] as String?,
-  itemsTotal: (json['items_total'] as num).toInt(),
-  itemsReady: (json['items_ready'] as num).toInt(),
-  items: (json['items'] as List<dynamic>)
-      .map((e) => Items74.fromJson(e as Map<String, dynamic>))
+  method: json['method'] as String,
+  source: json['source'] as String?,
+  amount: json['amount'] as String,
+  originalAmount: json['original_amount'] as String,
+  mode: json['mode'] as String,
+  staff: json['staff'] == null
+      ? null
+      : Staff32.fromJson(json['staff'] as Map<String, dynamic>),
+  holders: (json['holders'] as List<dynamic>)
+      .map((e) => Holders12.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  businessDate: json['business_date'] as String,
+  orderUuid: json['order_uuid'] as String?,
+  billUuid: json['bill_uuid'] as String?,
+  paymentUuid: json['payment_uuid'] as String?,
+  shiftUuid: json['shift_uuid'] as String?,
+  recordedBy: json['recorded_by'] == null
+      ? null
+      : RecordedBy12.fromJson(json['recorded_by'] as Map<String, dynamic>),
+  closed: json['closed'] as bool,
+  corrections: (json['corrections'] as List<dynamic>)
+      .map((e) => Corrections19.fromJson(e as Map<String, dynamic>))
       .toList(),
   createdAt: json['created_at'] as String?,
-  acceptedAt: json['accepted_at'] as String?,
-  preparingAt: json['preparing_at'] as String?,
-  readyAt: json['ready_at'] as String?,
-  canceledAt: json['canceled_at'] as String?,
-  waitingSeconds: (json['waiting_seconds'] as num).toInt(),
-  queueNumber: (json['queue_number'] as num?)?.toInt(),
-  pickupStatus: json['pickup_status'] == null
-      ? null
-      : PickupStatus.fromJson(json['pickup_status'] as String),
-  assembly: json['assembly'] == null
-      ? null
-      : Assembly4.fromJson(json['assembly'] as Map<String, dynamic>),
-  pickup: json['pickup'] == null
-      ? null
-      : Pickup33.fromJson(json['pickup'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data424ToJson(Data424 instance) => <String, dynamic>{
   'uuid': instance.uuid,
-  'short_code': instance.shortCode,
-  'status': instance.status,
-  'type': instance.type,
-  'channel': instance.channel,
-  'branch_id': instance.branchId,
-  'hall_ref': instance.hallRef,
-  'table_ref': instance.tableRef,
-  'table_label': instance.tableLabel,
-  'guests_count': instance.guestsCount,
-  'notes': instance.notes,
-  'items_total': instance.itemsTotal,
-  'items_ready': instance.itemsReady,
-  'items': instance.items,
+  'method': instance.method,
+  'source': instance.source,
+  'amount': instance.amount,
+  'original_amount': instance.originalAmount,
+  'mode': instance.mode,
+  'staff': instance.staff,
+  'holders': instance.holders,
+  'business_date': instance.businessDate,
+  'order_uuid': instance.orderUuid,
+  'bill_uuid': instance.billUuid,
+  'payment_uuid': instance.paymentUuid,
+  'shift_uuid': instance.shiftUuid,
+  'recorded_by': instance.recordedBy,
+  'closed': instance.closed,
+  'corrections': instance.corrections,
   'created_at': instance.createdAt,
-  'accepted_at': instance.acceptedAt,
-  'preparing_at': instance.preparingAt,
-  'ready_at': instance.readyAt,
-  'canceled_at': instance.canceledAt,
-  'waiting_seconds': instance.waitingSeconds,
-  'queue_number': instance.queueNumber,
-  'pickup_status': instance.pickupStatus,
-  'assembly': instance.assembly,
-  'pickup': instance.pickup,
 };

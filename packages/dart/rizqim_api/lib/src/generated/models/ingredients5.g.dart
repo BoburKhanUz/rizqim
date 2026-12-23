@@ -7,18 +7,14 @@ part of 'ingredients5.dart';
 // **************************************************************************
 
 Ingredients5 _$Ingredients5FromJson(Map<String, dynamic> json) => Ingredients5(
-  key: json['key'] as String,
+  id: (json['id'] as num).toInt(),
   name: json['name'] as String,
-  unit: json['unit'] as String,
-  perKg: json['per_kg'] as String,
-  quantity: json['quantity'] as String,
+  baseUnit: json['base_unit'] as String,
 );
 
 Map<String, dynamic> _$Ingredients5ToJson(Ingredients5 instance) =>
     <String, dynamic>{
-      'key': instance.key,
+      'id': instance.id,
       'name': instance.name,
-      'unit': instance.unit,
-      'per_kg': instance.perKg,
-      'quantity': instance.quantity,
+      'base_unit': instance.baseUnit,
     };

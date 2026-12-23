@@ -16,6 +16,9 @@ Balances _$BalancesFromJson(Map<String, dynamic> json) => Balances(
   moved: json['moved'] as bool,
   lastInAt: json['last_in_at'] as String?,
   lastMovementAt: json['last_movement_at'] as String?,
+  minQuantity: json['min_quantity'] as String?,
+  low: json['low'] as bool,
+  daysLeft: json['days_left'] as String?,
   avgCost: json['avg_cost'] as String?,
   value: json['value'] as String?,
 );
@@ -30,6 +33,9 @@ Map<String, dynamic> _$BalancesToJson(Balances instance) => <String, dynamic>{
   'moved': instance.moved,
   'last_in_at': instance.lastInAt,
   'last_movement_at': instance.lastMovementAt,
+  'min_quantity': instance.minQuantity,
+  'low': instance.low,
+  'days_left': instance.daysLeft,
   'avg_cost': instance.avgCost,
   'value': instance.value,
 };

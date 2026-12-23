@@ -7,15 +7,17 @@ part of 'data271.dart';
 // **************************************************************************
 
 Data271 _$Data271FromJson(Map<String, dynamic> json) => Data271(
-  token: json['token'] as String,
-  permission: json['permission'] as String,
-  expiresAt: json['expires_at'] as String,
-  approvedBy: ApprovedBy.fromJson(json['approved_by'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num).toInt(),
+  seesMoney: json['sees_money'] as bool,
+  movements: (json['movements'] as List<dynamic>)
+      .map((e) => Movements.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  nextCursor: json['next_cursor'] as String?,
 );
 
 Map<String, dynamic> _$Data271ToJson(Data271 instance) => <String, dynamic>{
-  'token': instance.token,
-  'permission': instance.permission,
-  'expires_at': instance.expiresAt,
-  'approved_by': instance.approvedBy,
+  'branch_id': instance.branchId,
+  'sees_money': instance.seesMoney,
+  'movements': instance.movements,
+  'next_cursor': instance.nextCursor,
 };

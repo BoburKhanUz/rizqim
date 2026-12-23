@@ -12,9 +12,9 @@ class Lines26 {
     required this.ingredientId,
     required this.name,
     required this.baseUnit,
-    required this.quantity,
-    this.amount,
-    this.unitCost,
+    required this.counted,
+    required this.expected,
+    required this.difference,
   });
 
   factory Lines26.fromJson(Map<String, Object?> json) =>
@@ -25,10 +25,9 @@ class Lines26 {
   final String? name;
   @JsonKey(name: 'base_unit')
   final String? baseUnit;
-  final String quantity;
-  final String? amount;
-  @JsonKey(name: 'unit_cost')
-  final String? unitCost;
+  final String counted;
+  final String expected;
+  final String difference;
 
   Map<String, Object?> toJson() => _$Lines26ToJson(this);
 }

@@ -10,7 +10,7 @@ Schedule2 _$Schedule2FromJson(Map<String, dynamic> json) => Schedule2(
   event: Event8.fromJson(json['event'] as Map<String, dynamic>),
   summary: Summary16.fromJson(json['summary'] as Map<String, dynamic>),
   rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows17.fromJson(e as Map<String, dynamic>))
+      .map((e) => Rows18.fromJson(e as Map<String, dynamic>))
       .toList(),
   entries: (json['entries'] as List<dynamic>)
       .map((e) => Entries9.fromJson(e as Map<String, dynamic>))

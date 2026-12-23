@@ -7,31 +7,27 @@ part of 'data359.dart';
 // **************************************************************************
 
 Data359 _$Data359FromJson(Map<String, dynamic> json) => Data359(
-  orderUuid: json['order_uuid'] as String,
-  number: (json['number'] as num).toInt(),
-  businessDate: json['business_date'] as String?,
-  status: json['status'] == null
+  text: json['text'] as String?,
+  channels: Channels5.fromJson(json['channels'] as Map<String, dynamic>),
+  enabled: json['enabled'] as bool,
+  cooldownDays: (json['cooldown_days'] as num).toInt(),
+  canSend: json['can_send'] as bool,
+  reason: json['reason'] == null
       ? null
-      : PickupStatus.fromJson(json['status'] as String),
-  channel: json['channel'] as String,
-  orderStatus: json['order_status'] as String,
-  readyAt: json['ready_at'] as String?,
-  calledAt: json['called_at'] as String?,
-  callCount: (json['call_count'] as num).toInt(),
-  handedAt: json['handed_at'] as String?,
-  openedAt: json['opened_at'] as String?,
+      : DebtReminderRefusal.fromJson(json['reason'] as String),
+  reasonText: json['reason_text'] as String?,
+  lastRemindedAt: json['last_reminded_at'] as String?,
+  nextAllowedAt: json['next_allowed_at'] as String?,
 );
 
 Map<String, dynamic> _$Data359ToJson(Data359 instance) => <String, dynamic>{
-  'order_uuid': instance.orderUuid,
-  'number': instance.number,
-  'business_date': instance.businessDate,
-  'status': instance.status,
-  'channel': instance.channel,
-  'order_status': instance.orderStatus,
-  'ready_at': instance.readyAt,
-  'called_at': instance.calledAt,
-  'call_count': instance.callCount,
-  'handed_at': instance.handedAt,
-  'opened_at': instance.openedAt,
+  'text': instance.text,
+  'channels': instance.channels,
+  'enabled': instance.enabled,
+  'cooldown_days': instance.cooldownDays,
+  'can_send': instance.canSend,
+  'reason': instance.reason,
+  'reason_text': instance.reasonText,
+  'last_reminded_at': instance.lastRemindedAt,
+  'next_allowed_at': instance.nextAllowedAt,
 };

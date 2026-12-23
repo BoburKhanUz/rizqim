@@ -7,13 +7,13 @@ part of 'data334.dart';
 // **************************************************************************
 
 Data334 _$Data334FromJson(Map<String, dynamic> json) => Data334(
-  account: Account.fromJson(json['account'] as String),
-  member: Member.fromJson(json['member'] as Map<String, dynamic>),
-  usage: Usage.fromJson(json['usage'] as Map<String, dynamic>),
+  booking: Booking2.fromJson(json['booking'] as Map<String, dynamic>),
+  payment: Payment.fromJson(json['payment'] as Map<String, dynamic>),
+  fiscal: Fiscal29.fromJson(json['fiscal'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data334ToJson(Data334 instance) => <String, dynamic>{
-  'account': instance.account,
-  'member': instance.member,
-  'usage': instance.usage,
+  'booking': instance.booking,
+  'payment': instance.payment,
+  'fiscal': instance.fiscal,
 };

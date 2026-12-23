@@ -8,12 +8,12 @@ part 'meta2.g.dart';
 
 @JsonSerializable()
 class Meta2 {
-  const Meta2({required this.nextCursor});
+  const Meta2({required this.lowCount});
 
   factory Meta2.fromJson(Map<String, Object?> json) => _$Meta2FromJson(json);
 
-  @JsonKey(name: 'next_cursor')
-  final String? nextCursor;
+  @JsonKey(name: 'low_count')
+  final int lowCount;
 
   Map<String, Object?> toJson() => _$Meta2ToJson(this);
 }

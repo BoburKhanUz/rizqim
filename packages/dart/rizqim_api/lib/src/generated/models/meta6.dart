@@ -8,11 +8,12 @@ part 'meta6.g.dart';
 
 @JsonSerializable()
 class Meta6 {
-  const Meta6({required this.truncated});
+  const Meta6({required this.nextCursor});
 
   factory Meta6.fromJson(Map<String, Object?> json) => _$Meta6FromJson(json);
 
-  final bool truncated;
+  @JsonKey(name: 'next_cursor')
+  final String? nextCursor;
 
   Map<String, Object?> toJson() => _$Meta6ToJson(this);
 }

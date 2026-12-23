@@ -4,43 +4,29 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'rows9.dart';
+import 'writeoffs2.dart';
 
 part 'data280.g.dart';
 
 @JsonSerializable()
 class Data280 {
   const Data280({
-    required this.daysBefore,
-    required this.rulePercent,
-    required this.paid,
-    required this.computedRetained,
-    required this.retained,
-    required this.refund,
-    required this.overridden,
-    required this.cashRefund,
-    required this.transferRefund,
-    required this.rows,
+    required this.branchId,
+    required this.seesMoney,
+    required this.writeoffs,
+    required this.nextCursor,
   });
 
   factory Data280.fromJson(Map<String, Object?> json) =>
       _$Data280FromJson(json);
 
-  @JsonKey(name: 'days_before')
-  final int daysBefore;
-  @JsonKey(name: 'rule_percent')
-  final String rulePercent;
-  final String paid;
-  @JsonKey(name: 'computed_retained')
-  final String computedRetained;
-  final String retained;
-  final String refund;
-  final bool overridden;
-  @JsonKey(name: 'cash_refund')
-  final String cashRefund;
-  @JsonKey(name: 'transfer_refund')
-  final String transferRefund;
-  final List<Rows9> rows;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'sees_money')
+  final bool seesMoney;
+  final List<Writeoffs2> writeoffs;
+  @JsonKey(name: 'next_cursor')
+  final String? nextCursor;
 
   Map<String, Object?> toJson() => _$Data280ToJson(this);
 }

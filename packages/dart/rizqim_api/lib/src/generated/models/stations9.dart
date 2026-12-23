@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'dishes5.dart';
+import 'dishes7.dart';
 
 part 'stations9.g.dart';
 
@@ -22,7 +22,7 @@ class Stations9 {
   @JsonKey(name: 'station_id')
   final int? stationId;
   final String name;
-  final List<Dishes5> dishes;
+  final List<Dishes7> dishes;
 
   Map<String, Object?> toJson() => _$Stations9ToJson(this);
 }

@@ -10,16 +10,16 @@ Lines26 _$Lines26FromJson(Map<String, dynamic> json) => Lines26(
   ingredientId: (json['ingredient_id'] as num).toInt(),
   name: json['name'] as String?,
   baseUnit: json['base_unit'] as String?,
-  quantity: json['quantity'] as String,
-  amount: json['amount'] as String?,
-  unitCost: json['unit_cost'] as String?,
+  counted: json['counted'] as String,
+  expected: json['expected'] as String,
+  difference: json['difference'] as String,
 );
 
 Map<String, dynamic> _$Lines26ToJson(Lines26 instance) => <String, dynamic>{
   'ingredient_id': instance.ingredientId,
   'name': instance.name,
   'base_unit': instance.baseUnit,
-  'quantity': instance.quantity,
-  'amount': instance.amount,
-  'unit_cost': instance.unitCost,
+  'counted': instance.counted,
+  'expected': instance.expected,
+  'difference': instance.difference,
 };

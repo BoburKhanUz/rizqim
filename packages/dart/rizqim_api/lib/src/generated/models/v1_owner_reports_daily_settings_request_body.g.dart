@@ -17,6 +17,7 @@ _$V1OwnerReportsDailySettingsRequestBodyFromJson(Map<String, dynamic> json) =>
           .toList(),
       perBranch: json['per_branch'] as bool?,
       includeProfit: json['include_profit'] as bool?,
+      includeLowStock: json['include_low_stock'] as bool?,
     );
 
 Map<String, dynamic> _$V1OwnerReportsDailySettingsRequestBodyToJson(
@@ -28,4 +29,5 @@ Map<String, dynamic> _$V1OwnerReportsDailySettingsRequestBodyToJson(
   'branch_ids': instance.branchIds,
   'per_branch': instance.perBranch,
   'include_profit': instance.includeProfit,
+  'include_low_stock': instance.includeLowStock,
 };

@@ -17,6 +17,7 @@ class Data218 {
     required this.branchIds,
     required this.perBranch,
     required this.includeProfit,
+    required this.includeLowStock,
     required this.timezone,
     required this.nextDueAt,
     required this.sendTimes,
@@ -40,6 +41,8 @@ class Data218 {
   final bool perBranch;
   @JsonKey(name: 'include_profit')
   final bool includeProfit;
+  @JsonKey(name: 'include_low_stock')
+  final bool includeLowStock;
   final String timezone;
   @JsonKey(name: 'next_due_at')
   final String? nextDueAt;

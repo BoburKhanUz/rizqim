@@ -7,11 +7,11 @@ part of 'data301.dart';
 // **************************************************************************
 
 Data301 _$Data301FromJson(Map<String, dynamic> json) => Data301(
-  requestId: json['request_id'] as String,
-  claimed: json['claimed'] as bool,
+  event: Event2.fromJson(json['event'] as Map<String, dynamic>),
+  settlement: Settlement2.fromJson(json['settlement'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data301ToJson(Data301 instance) => <String, dynamic>{
-  'request_id': instance.requestId,
-  'claimed': instance.claimed,
+  'event': instance.event,
+  'settlement': instance.settlement,
 };

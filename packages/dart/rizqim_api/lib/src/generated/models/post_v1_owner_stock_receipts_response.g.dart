@@ -11,7 +11,7 @@ PostV1OwnerStockReceiptsResponse _$PostV1OwnerStockReceiptsResponseFromJson(
 ) => PostV1OwnerStockReceiptsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data264.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data275.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1OwnerStockReceiptsResponseToJson(

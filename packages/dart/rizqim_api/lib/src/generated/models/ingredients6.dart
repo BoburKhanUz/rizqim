@@ -9,22 +9,28 @@ part 'ingredients6.g.dart';
 @JsonSerializable()
 class Ingredients6 {
   const Ingredients6({
-    required this.key,
+    required this.reason,
+    required this.reasonLabel,
+    required this.ingredientId,
     required this.name,
-    required this.unit,
-    required this.perKg,
+    required this.baseUnit,
     required this.quantity,
+    this.amount,
   });
 
   factory Ingredients6.fromJson(Map<String, Object?> json) =>
       _$Ingredients6FromJson(json);
 
-  final String key;
-  final String name;
-  final String unit;
-  @JsonKey(name: 'per_kg')
-  final String perKg;
+  final String reason;
+  @JsonKey(name: 'reason_label')
+  final String reasonLabel;
+  @JsonKey(name: 'ingredient_id')
+  final int ingredientId;
+  final String? name;
+  @JsonKey(name: 'base_unit')
+  final String? baseUnit;
   final String quantity;
+  final String? amount;
 
   Map<String, Object?> toJson() => _$Ingredients6ToJson(this);
 }

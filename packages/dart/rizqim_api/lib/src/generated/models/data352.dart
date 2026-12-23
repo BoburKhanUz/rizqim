@@ -4,50 +4,84 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'lan_role.dart';
-import 'hub5.dart';
-import 'devices4.dart';
+import 'customer_account_kind.dart';
+import 'talon_mode.dart';
 
 part 'data352.g.dart';
 
 @JsonSerializable()
 class Data352 {
   const Data352({
-    required this.v,
+    required this.uuid,
+    required this.name,
+    required this.phone,
+    required this.groupName,
     required this.branchId,
-    required this.keyId,
-    required this.role,
-    required this.device,
-    required this.deviceKey,
-    required this.beaconKey,
-    required this.hub,
-    required this.hubSecret,
-    required this.devices,
-    required this.grant,
-    required this.clockWindowSeconds,
+    required this.creditLimit,
+    required this.balance,
+    required this.availableCredit,
+    required this.isBlocked,
+    required this.note,
+    required this.kind,
+    required this.kindLabel,
+    required this.companyName,
+    required this.inn,
+    required this.contactName,
+    required this.contactPhone,
+    required this.invoiceEmail,
+    required this.monthlyLimit,
+    required this.chargeApproval,
+    required this.talonMode,
+    required this.membersCount,
+    required this.lastRemindedAt,
+    required this.createdAt,
+    required this.updatedAt,
   });
 
   factory Data352.fromJson(Map<String, Object?> json) =>
       _$Data352FromJson(json);
 
-  final int v;
+  final String uuid;
+  final String name;
+  final String? phone;
+  @JsonKey(name: 'group_name')
+  final String? groupName;
   @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'key_id')
-  final int keyId;
-  final LanRole role;
-  final String device;
-  @JsonKey(name: 'device_key')
-  final String deviceKey;
-  @JsonKey(name: 'beacon_key')
-  final String beaconKey;
-  final Hub5 hub;
-  @JsonKey(name: 'hub_secret')
-  final String? hubSecret;
-  final List<Devices4>? devices;
-  final String? grant;
-  @JsonKey(name: 'clock_window_seconds')
-  final int clockWindowSeconds;
+  final int? branchId;
+  @JsonKey(name: 'credit_limit')
+  final String? creditLimit;
+  final String balance;
+  @JsonKey(name: 'available_credit')
+  final String? availableCredit;
+  @JsonKey(name: 'is_blocked')
+  final bool isBlocked;
+  final String? note;
+  final CustomerAccountKind kind;
+  @JsonKey(name: 'kind_label')
+  final String kindLabel;
+  @JsonKey(name: 'company_name')
+  final String? companyName;
+  final String? inn;
+  @JsonKey(name: 'contact_name')
+  final String? contactName;
+  @JsonKey(name: 'contact_phone')
+  final String? contactPhone;
+  @JsonKey(name: 'invoice_email')
+  final String? invoiceEmail;
+  @JsonKey(name: 'monthly_limit')
+  final String? monthlyLimit;
+  @JsonKey(name: 'charge_approval')
+  final bool chargeApproval;
+  @JsonKey(name: 'talon_mode')
+  final TalonMode talonMode;
+  @JsonKey(name: 'members_count')
+  final int membersCount;
+  @JsonKey(name: 'last_reminded_at')
+  final String? lastRemindedAt;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data352ToJson(this);
 }

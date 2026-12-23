@@ -7,13 +7,21 @@ part of 'data290.dart';
 // **************************************************************************
 
 Data290 _$Data290FromJson(Map<String, dynamic> json) => Data290(
-  schedule: Schedule2.fromJson(json['schedule'] as Map<String, dynamic>),
-  entry: Entry2.fromJson(json['entry'] as Map<String, dynamic>),
-  fiscal: Fiscal22.fromJson(json['fiscal'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num).toInt(),
+  from: json['from'] as String,
+  to: json['to'] as String,
+  timezone: json['timezone'] as String,
+  slots: Slots7.fromJson(json['slots'] as Map<String, dynamic>),
+  halls: (json['halls'] as List<dynamic>)
+      .map((e) => Halls5.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data290ToJson(Data290 instance) => <String, dynamic>{
-  'schedule': instance.schedule,
-  'entry': instance.entry,
-  'fiscal': instance.fiscal,
+  'branch_id': instance.branchId,
+  'from': instance.from,
+  'to': instance.to,
+  'timezone': instance.timezone,
+  'slots': instance.slots,
+  'halls': instance.halls,
 };

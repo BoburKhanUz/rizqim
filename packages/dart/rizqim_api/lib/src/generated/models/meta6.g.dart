@@ -7,8 +7,8 @@ part of 'meta6.dart';
 // **************************************************************************
 
 Meta6 _$Meta6FromJson(Map<String, dynamic> json) =>
-    Meta6(truncated: json['truncated'] as bool);
+    Meta6(nextCursor: json['next_cursor'] as String?);
 
 Map<String, dynamic> _$Meta6ToJson(Meta6 instance) => <String, dynamic>{
-  'truncated': instance.truncated,
+  'next_cursor': instance.nextCursor,
 };

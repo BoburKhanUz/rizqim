@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'rows11.dart';
+import 'rows12.dart';
 
 part 'advances.g.dart';
 
@@ -21,7 +21,7 @@ class Advances {
 
   final String total;
   final String applied;
-  final List<Rows11> rows;
+  final List<Rows12> rows;
 
   Map<String, Object?> toJson() => _$AdvancesToJson(this);
 }

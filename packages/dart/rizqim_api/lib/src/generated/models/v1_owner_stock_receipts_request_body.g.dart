@@ -10,7 +10,7 @@ V1OwnerStockReceiptsRequestBody _$V1OwnerStockReceiptsRequestBodyFromJson(
   Map<String, dynamic> json,
 ) => V1OwnerStockReceiptsRequestBody(
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines25.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines31.fromJson(e as Map<String, dynamic>))
       .toList(),
   branchId: (json['branch_id'] as num?)?.toInt(),
   idempotencyKey: json['idempotency_key'] as String?,

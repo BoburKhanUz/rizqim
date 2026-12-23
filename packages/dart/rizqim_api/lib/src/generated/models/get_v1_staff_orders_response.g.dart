@@ -12,9 +12,9 @@ GetV1StaffOrdersResponse _$GetV1StaffOrdersResponseFromJson(
   success: json['success'] as bool,
   message: json['message'] as String,
   data: (json['data'] as List<dynamic>)
-      .map((e) => Data420.fromJson(e as Map<String, dynamic>))
+      .map((e) => Data436.fromJson(e as Map<String, dynamic>))
       .toList(),
-  meta: Meta7.fromJson(json['meta'] as Map<String, dynamic>),
+  meta: Meta10.fromJson(json['meta'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1StaffOrdersResponseToJson(

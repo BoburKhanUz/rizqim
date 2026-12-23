@@ -9950,6 +9950,12 @@ export interface paths {
          *     branch: that branch's figures only) — never to the store's group, whatever `recipients` is. Absent or null:
          *     kept as it is.
          *     Switching it on needs `costs.view` or `costs.manage` (403 `costs_permission_required`).
+         *
+         *     `include_low_stock` (A3, on by default): after the report, a stock message per branch of the report — the
+         *     ingredients at or below their threshold ("kam qoldi", at most 15 a branch), the counts waiting for approval
+         *     and the number of write-offs of the day. Quantities only, never a price or an amount, so it goes to the
+         *     report's own chats (the store's group too) and needs no costs permission. Not sent when there is nothing to
+         *     say. Absent or null: kept as it is.
          */
         put: operations["dailyReportSettings.update"];
         post?: never;
@@ -10899,8 +10905,250 @@ export interface paths {
          *     cost permission also `avg_cost` (so'm per base unit, 4 decimals; null: not priced yet) and `value` (quantity x
          *     average, 2 decimals; a minus is worth 0; null without an average). `summary`: `count`, `negative`, and with a
          *     cost permission `value` (the sum) and `unpriced` (ingredients on the shelf without an average).
+         *
+         *     A3 ("kam qoldi"): each row also has `min_quantity` (the branch's threshold in the base unit, null: none set;
+         *     PUT /owner/stock/thresholds), `low` (a threshold is set and quantity <= it; no balance counts as 0) and
+         *     `days_left` (a hint: for how many days what is held lasts at the last 7 days' use, one decimal; null when
+         *     nothing is held or nothing was used). `low` 1: the low ones only. `meta.low_count`: how many of the listed
+         *     ingredients are low, whatever the `low` filter. Evaluated when read: stock leaves the ledger a few
+         *     minutes after the payment, so this is never real time.
          */
         get: operations["stock.balances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sanoqlar: the counts of a branch
+         * @description Newest first, cursor pages (`cursor` from `next_cursor`, `per_page` 1–200, default 50). `status`: draft |
+         *     submitted | posted | cancelled. Headers only: `uuid`, `branch_id`, `branch_name`, `status`, `status_label`,
+         *     `note`, `lines_count`, `created_at`, `created_by` ({id, name}), `submitted_at`, `submitted_by`, `counted_at`
+         *     (the instant the count refers to: the server's clock at the submit), `posted_at`, `posted_by`, `cancelled_at`,
+         *     `cancelled_by`, `cancel_reason`, `reopen_reason` (why the approver sent it back). For an approver also
+         *     `differing_lines` (of a posted count: the lines whose count differed from the books; null before).
+         *     `next_cursor` is also repeated at the top level as `meta.next_cursor`. Somebody who only counts (no
+         *     approver's stock.adjust) is listed the counts they opened themselves, nobody else's.
+         */
+        get: operations["stockCount.index"];
+        put?: never;
+        /**
+         * Yangi sanoq: open a count
+         * @description Opens a draft for the branch; `note` is optional. A branch has ONE open count: while it has a draft or a
+         *     submitted one the answer is 409 `count_open` with `data.uuid` (and `data.status`) of that count. For a caller
+         *     who does not approve and did not open that count the 409 carries the reason only (no `uuid`, no `status`).
+         *
+         *     The key (`Idempotency-Key` header, or `idempotency_key` in the body) is a new UUID per count and the same one
+         *     on a retry: a retry answers the first count (200, `replayed` true) and writes nothing. Without one: 428. 409
+         *     `idempotency_key_reused`: the key opened another branch's count.
+         */
+        post: operations["stockCount.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/counts/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One count
+         * @description `count` (the header of GET /owner/stock/counts), `lines[]` (what was typed, by name: `ingredient_id`, `name`,
+         *     `base_unit`, `quantity` in the base unit) and `ingredients[]` (the pick list: every active raw ingredient with
+         *     a base unit: `id`, `name`, `base_unit`). No balance and no expected quantity, for anybody: the entry page is
+         *     blind. Another store's count: 404; another branch's for a branch-bound caller: 403. For somebody who only
+         *     counts, a count somebody else opened is 404 as well, in any state (here and on lines, submit and cancel).
+         */
+        get: operations["stockCount.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/counts/{uuid}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bekor qilish: cancel a count
+         * @description `reason` is required. An approver (the owner or a manager with stock.adjust) cancels any draft or submitted
+         *     count of the branch. Somebody who only counts cancels a DRAFT they opened themselves; their own count in
+         *     another state is 403 `not_own_draft`, somebody else's is 404. A count already cancelled is answered as it is; 409 `count_changed` for a posted one.
+         */
+        post: operations["stockCount.cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/counts/{uuid}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Type lines into a draft
+         * @description `lines[]` (at most 500 a call): `ingredient_id` (a raw, active ingredient with a base unit), `quantity` (a
+         *     decimal string, 0 or above: a count of nothing is a count; null: take the line out) and `unit` (g | kg | ml |
+         *     l | piece, of the ingredient's family; converted to the base unit, at most 6 decimals and 100 000 base units).
+         *     Each line replaces the count's line of that ingredient; ingredients not named are left as they are, so the page
+         *     saves row by row. A draft only: 409 `count_changed` otherwise. 422: `lines`, `lines.N.ingredient_id`,
+         *     `lines.N.quantity`, `lines.N.unit`. Answers `count` and `lines` as GET /owner/stock/counts/{uuid}.
+         */
+        put: operations["stockCount.lines"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/counts/{uuid}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tasdiqlash: approve (post) a count
+         * @description Posts an `adjust` movement for every line whose count differs from what the books held at `counted_at` and
+         *     freezes the count. The owner or a manager with stock.adjust; 403 `own_count`: a manager does not approve a
+         *     count they submitted themselves (the owner does). Safe to repeat: a count already posted answers 200 with
+         *     `already` true and writes nothing (an Idempotency-Key is accepted and not needed). 409 `count_changed`: the
+         *     count is not submitted (sent back or cancelled meanwhile); 409 `stock_busy`: the ledger is busy, try again.
+         */
+        post: operations["stockCount.post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/counts/{uuid}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Qaytarish: send a submitted count back
+         * @description The approver sends the count back to its draft with a `reason` the counter is shown (`reopen_reason`); the
+         *     count's instant is forgotten and the next submit sets a new one. The owner or a manager with stock.adjust.
+         *     409 `count_changed` unless the count is submitted.
+         */
+        post: operations["stockCount.reopen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/counts/{uuid}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tekshirish: what approving would do
+         * @description The approver's page of a submitted count: `lines[]` by name with `counted`, `expected` (what the books held at
+         *     `counted_at`: the balance now minus everything that happened after it; computed now, so it moves while late
+         *     sales arrive) and `difference` (counted − expected: what the approval will post). `after_count`: the
+         *     `receipts[]` and `writeoffs[]` of the branch entered with a time after the count (`uuid`, `occurred_at`,
+         *     `lines[]`): goods that were already on the shelf when it was counted are counted twice, so send the count back
+         *     or void them. Of a posted count: the frozen figures. Quantities only. The owner or a manager with stock.adjust.
+         *     409 `count_changed` for a draft or a cancelled count.
+         */
+        get: operations["stockCount.review"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/counts/{uuid}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Yuborish: submit a count for approval
+         * @description The count's instant (`counted_at`) becomes the server's clock now: the approval compares the typed quantities
+         *     with what the books held at that instant, so what is sold or received afterwards stays applied. Nothing is
+         *     posted. Needs at least one line (422 `lines`). A count already submitted is answered as it is; 409
+         *     `count_changed` for a posted or cancelled one.
+         */
+        post: operations["stockCount.submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/counts/{uuid}/variance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Farq hisoboti: the variance of a posted count
+         * @description Per ingredient, between the previous posted count of that ingredient (C0) and this one (C1), over the
+         *     movements that happened in between: `opening` (the previous count), `receipts`, `theoretical` (what recipes
+         *     say was used: sales and qozons, less returns), `waste` (write-offs and cooked voids), `closing` (this count),
+         *     `actual_usage` = opening + receipts − closing, `variance` = actual_usage − theoretical − waste (above zero:
+         *     "kamomad", more left the shelf than is explained; below: "ortiqcha"), `variance_percent` (of theoretical, one
+         *     decimal; null unless theoretical is above zero). Also `expected`, `counted`, `difference` (the frozen figures
+         *     of the approval) and the flags `first_count` (no previous count: only those three figures, the rest null),
+         *     `negative_before` (the books were below zero: a stock-in was probably never entered), `no_receipts` (a surplus
+         *     without any receipt in the period) and `late_postings` (movements of the period posted after the approval: an
+         *     offline till). Computed when read. With a cost permission (`sees_money`) also `variance_amount` per row
+         *     (variance × the unit cost frozen at the approval; null without a price) and `totals`: `shortage_amount` and
+         *     `surplus_amount`, each on its own, both positive. The owner or a manager with stock.adjust. 409
+         *     `count_changed` unless the count is posted.
+         */
+        get: operations["stockCount.variance"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10923,11 +11171,42 @@ export interface paths {
          *     store's time zone by the posting time, at most 93 days apart. Each row: `id`, `ingredient_id`,
          *     `ingredient_name`, `base_unit`, `kind`, `kind_label`, `quantity` (signed: + in, − out), `quantity_after` (the
          *     balance after it), `occurred_at` (the sale, the qozon's start, the receipt), `posted_at`, `source_type`
-         *     (order_item | menu_batch | receipt), `source_id`, `source_uuid` (the order's, batch's or receipt's), `source_label`,
+         *     (order_item | menu_batch | receipt | count | writeoff), `source_id`, `source_uuid` (the order's, batch's,
+         *     receipt's, count's or write-off's), `source_label` ("Sanoq", "Chiqit: Buzildi", ...),
          *     `created_by_name`, `note`. With a cost permission also `unit_cost`, `amount`, `avg_cost_after`.
          *     `next_cursor` is also repeated at the top level as `meta.next_cursor`.
          */
         get: operations["stock.movements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/no-recipe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retseptsiz taomlar: dishes sold without a recipe
+         * @description `from` / `to`: business days, at most 93 apart (default: the last 30 days). Nothing was deducted for these
+         *     and they have no cost, so the stock and the profit figures miss them.
+         *
+         *     `dishes[]`: the sold lines the costing marked "no recipe", by dish, the most sold first:
+         *     `product_variant_id`, `product_name`, `variant_name`, `quantity` (3 decimals), `lines`, `last_sold_at`. With a
+         *     cost permission (`sees_money`) also `revenue` (what they were sold for, before discount). `batches[]`: the
+         *     qozons started in the period that took nothing from the store room and whose dish still has no recipe:
+         *     `product_id`, `product_variant_id`, `product_name`, `variant_name`, `batches`. `store_has_recipes` false:
+         *     nobody wrote a recipe yet, so nothing is listed (write the first recipe in Tannarx).
+         *
+         *     stock.view or stock.manage; or the owner or a manager holding costs.view or costs.manage.
+         */
+        get: operations["stockControl.noRecipe"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11048,6 +11327,138 @@ export interface paths {
          *     Idempotency-Key is accepted and not needed). 409 `stock_busy`: try again.
          */
         post: operations["stockReceipt.void"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/thresholds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Chegaralar: set the "kam qoldi" thresholds of a branch
+         * @description `items[]` (1–200): `ingredient_id`, `min_quantity` (a decimal string above zero; null: clear the threshold) and
+         *     `unit` (g | kg | ml | l | piece, of the ingredient's family; converted to the base unit; not needed to clear).
+         *     Only an active raw ingredient with a base unit takes a threshold. Ingredients not named are left as they are.
+         *     An ingredient is low when the branch holds its threshold or less (GET /owner/stock/balances: `low`); the
+         *     nightly Telegram report lists them. stock.manage. Audited (`stock.threshold_changed`, old → new).
+         *
+         *     Answers `changed[]`: only what changed, in the order sent (`ingredient_id`, `min_quantity` and `previous` in
+         *     the base unit, null: none). 422: `items`, `items.N.ingredient_id`, `items.N.min_quantity`, `items.N.unit`.
+         */
+        put: operations["stockControl.thresholds"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/waste": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chiqit hisoboti: the waste of a branch in a period
+         * @description `from` / `to`: days of the store's time zone, at most 93 apart (default: the last 30 days). Two sections that
+         *     are NEVER added together:
+         *
+         *     `ingredients[]` (what left the store room): by reason and ingredient: `reason` (spoiled | expired | dropped |
+         *     staff_meal | other: the manual write-offs that are not voided; voided_cooked: lines that reached the kitchen
+         *     and were voided before payment), `reason_label`, `ingredient_id`, `name`, `base_unit`, `quantity` (base unit,
+         *     above zero).
+         *
+         *     `dishes[]` (ready food taken off a qozon; its ingredients left the store room when the qozon was started, so
+         *     nothing is deducted again): by dish and reason: `product_id`, `product_variant_id`, `product_name`,
+         *     `variant_name`, `reason` (unsold | spoiled | staff_meal | dropped | expired | other), `reason_label`,
+         *     `quantity` (3 decimals) and `unit` (portion | kg | l).
+         *
+         *     With a cost permission (`sees_money`) also `amount` per row (ingredients: quantity × what a unit was worth
+         *     when written off; dishes: portions × the dish's cost by the recipe and prices in force when the qozon was
+         *     started; null where unknown), `ingredients_amount`, `dishes_amount` (the losses, without `unsold`) and
+         *     `unsold_amount` (the leftovers, on their own).
+         */
+        get: operations["stockControl.waste"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/writeoffs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hisobdan chiqarilganlar: the write-offs of a branch
+         * @description Newest first, cursor pages (`cursor` from `next_cursor`, `per_page` 1–200, default 50); `from` / `to`: days of
+         *     the store's time zone, at most 93 apart; `voided`: 1 only voided, 0 only live. Each: `uuid`, `branch_id`,
+         *     `reason` (spoiled | expired | dropped | staff_meal | other), `reason_label`, `note`, `written_at`,
+         *     `created_by_name`, `voided_at`, `voided_by_name`, `void_reason`, `lines[]` (`ingredient_id`, `name`,
+         *     `base_unit`, `quantity` written off, in the base unit, above zero). With a cost permission also per line
+         *     `amount` (quantity × what a unit was worth then: the branch's average, else the typed price; null without
+         *     either) and `total_amount` (the priced lines; null when none is). `next_cursor` is also repeated at the top
+         *     level as `meta.next_cursor`.
+         */
+        get: operations["stockWriteoff.index"];
+        put?: never;
+        /**
+         * Hisobdan chiqarish: write ingredients off
+         * @description `reason` (required): spoiled | expired | dropped | staff_meal | other; `note` (optional; required with
+         *     `other`). `lines[]` (1–50): `ingredient_id` (a raw, active ingredient with a base unit), `quantity` (a decimal
+         *     string above zero) and `unit` (g | kg | ml | l | piece, of the ingredient's family; converted to the base unit,
+         *     at most 6 decimals and 100 000 base units). No sum is typed: the server values each line at the branch's
+         *     average (else the typed price). The average itself does not change.
+         *
+         *     The key (`Idempotency-Key` header, or `idempotency_key` in the body) is a new UUID per write-off and the same
+         *     one on a retry: a retry answers the first write-off (200, `replayed` true) and writes nothing. Without: 428.
+         *
+         *     422 `large_writeoff`: the lines take more of an ingredient than the branch holds (while it holds any): the
+         *     unit was probably slipped. `data.lines[]`: `index` (the line's place in what was sent) and `name`; send the
+         *     same body again with `confirm` true. Other 422: field errors (`reason`, `note`, `lines`,
+         *     `lines.N.ingredient_id`, `lines.N.quantity`, `lines.N.unit`, `idempotency_key`). 409 `stock_busy`: the ledger
+         *     is busy, try again; 409 `idempotency_key_reused`.
+         *
+         *     Answers the write-off (as GET /owner/stock/writeoffs) with `replayed`.
+         */
+        post: operations["stockWriteoff.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/stock/writeoffs/{uuid}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Void a write-off
+         * @description `reason` is required. Posts the exact reversal of every line (the stock comes back; the average is not
+         *     touched) and marks the write-off voided. The owner or a manager with stock.adjust. Safe to repeat: a write-off
+         *     already voided answers 200 with `already` true and writes nothing (an Idempotency-Key is accepted and not
+         *     needed). 409 `stock_busy`: try again.
+         */
+        post: operations["stockWriteoff.void"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16414,7 +16825,7 @@ export interface components {
          * @description What a store staff member may do. Each role gets a default set (App\Services\Auth\RolePermissions) that an owner can adjust per store (role_permission_overrides); App\Services\Auth\PermissionService resolves the effective set, and the Gate answers `$user->can('orders.cancel', $order)` with it (branch scoping included).
          * @enum {string}
          */
-        Permission: "orders.view" | "orders.manage" | "orders.cancel" | "orders.discount" | "orders.void_item" | "orders.assign_courier" | "orders.refund" | "kitchen.manage" | "deliveries.manage" | "tables.manage" | "menu.view" | "menu.manage" | "stoplist.manage" | "batches.manage" | "staff.view" | "staff.manage" | "staff.pin" | "devices.view" | "devices.manage" | "reports.view" | "finance.view" | "finance.manage" | "settings.manage" | "zones.manage" | "audit.view" | "permissions.manage" | "pos.open_shift" | "pos.close_shift" | "pos.cash_in_out" | "pos.take_payment" | "pos.reprint_bill" | "branches.manage" | "bookings.manage" | "customer_accounts.manage" | "pos.refund" | "orders.transfer" | "hostess.manage" | "staff_pay.view" | "staff_pay.manage" | "tips.manage" | "vouchers.manage" | "banquets.manage" | "costs.view" | "costs.manage" | "stock.view" | "stock.manage";
+        Permission: "orders.view" | "orders.manage" | "orders.cancel" | "orders.discount" | "orders.void_item" | "orders.assign_courier" | "orders.refund" | "kitchen.manage" | "deliveries.manage" | "tables.manage" | "menu.view" | "menu.manage" | "stoplist.manage" | "batches.manage" | "staff.view" | "staff.manage" | "staff.pin" | "devices.view" | "devices.manage" | "reports.view" | "finance.view" | "finance.manage" | "settings.manage" | "zones.manage" | "audit.view" | "permissions.manage" | "pos.open_shift" | "pos.close_shift" | "pos.cash_in_out" | "pos.take_payment" | "pos.reprint_bill" | "branches.manage" | "bookings.manage" | "customer_accounts.manage" | "pos.refund" | "orders.transfer" | "hostess.manage" | "staff_pay.view" | "staff_pay.manage" | "tips.manage" | "vouchers.manage" | "banquets.manage" | "costs.view" | "costs.manage" | "stock.view" | "stock.manage" | "stock.count" | "stock.adjust";
         /**
          * PickupStatus
          * @description P6-13 (A2): where a counter order with a queue number is for the customer waiting for it (orders.pickup_status, PickupQueue): `preparing` (the kitchen has it, the number shows under "Tayyorlanmoqda"), `ready` (called: the number shows under "Tayyor" and is announced), `handed` (the customer took it). Null: the order is not in the pickup queue (a table order, a delivery, a POS counter order before its lines went to the kitchen, an online pickup order of a branch without `queue_calling`). A POS counter order is tracked in every format (its kitchen lines outlive a payment taken first); only where `queue_calling` is on is it shown on the board and announced.
@@ -16728,8 +17139,14 @@ export interface components {
          */
         StatementSummaryRow: "collected_by_platform" | "commission" | "commission_returned" | "refund_clawback" | "referral_legacy" | "subscriptions" | "subscription_voids" | "store_topups" | "payout_netting" | "payouts" | "adjustments";
         /**
+         * StockCountStatus
+         * @description A3 (nazorat): where a stock count (stock_counts.status) stands. - DRAFT: being typed; lines may change. Nothing is posted. - SUBMITTED: sent in for approval; `counted_at` is the instant the count refers to. Nothing is posted. - POSTED: approved; its `adjust` rows are in the ledger. Never changes again (a trigger refuses it). - CANCELLED: given up before posting. Never changes again.
+         * @enum {string}
+         */
+        StockCountStatus: "draft" | "submitted" | "posted" | "cancelled";
+        /**
          * StockMovementKind
-         * @description A2 (ombor daftari): what a row of the stock ledger (stock_movements.kind) is. - IN: stock-in ("kirim"); quantity > 0. Its reversal (a voided receipt) is an IN row with a negative quantity. - SALE: what a sold line took, by its recipe; quantity < 0. - BATCH_OPEN: what a qozon took when it was opened or topped up; quantity < 0. - RETURN: a posted line voided before it reached the kitchen: the exact negation of its SALE rows; quantity > 0. - ADJUST, WASTE: reserved for the stock count and the write-off (wave A3). The table accepts them, nothing in A2   writes them.  Only IN changes the moving average; the others move the quantity at the average in force.
+         * @description A2 (ombor daftari): what a row of the stock ledger (stock_movements.kind) is. - IN: stock-in ("kirim"); quantity > 0. Its reversal (a voided receipt) is an IN row with a negative quantity. - SALE: what a sold line took, by its recipe; quantity < 0. - BATCH_OPEN: what a qozon took when it was opened or topped up; quantity < 0. - RETURN: a posted line voided before it reached the kitchen: the exact negation of its SALE rows; quantity > 0. - ADJUST (wave A3): what a posted stock count corrected: counted minus expected; either sign. - WASTE (wave A3): raw ingredients written off (a manual write-off, or a line that was cooked and voided before   payment); quantity < 0. The reversal of a voided write-off is a WASTE row with a positive quantity.  Only IN changes the moving average; the others move the quantity at the average in force. One exception: an ADJUST that adds stock where the branch has no average yet adopts the price it carries (AverageCost::apply).
          * @enum {string}
          */
         StockMovementKind: "in" | "sale" | "batch_open" | "return" | "adjust" | "waste";
@@ -47141,6 +47558,7 @@ export interface operations {
                             branch_ids: number[] | null;
                             per_branch: boolean;
                             include_profit: boolean;
+                            include_low_stock: boolean;
                             timezone: string;
                             next_due_at: string | null;
                             send_times: string[];
@@ -47180,6 +47598,7 @@ export interface operations {
                     branch_ids?: number[] | null;
                     per_branch?: boolean | null;
                     include_profit?: boolean | null;
+                    include_low_stock?: boolean | null;
                 };
             };
         };
@@ -47199,6 +47618,7 @@ export interface operations {
                             branch_ids: number[] | null;
                             per_branch: boolean;
                             include_profit: boolean;
+                            include_low_stock: boolean;
                             timezone: string;
                             next_due_at: string | null;
                             send_times: string[];
@@ -50453,6 +50873,8 @@ export interface operations {
                 only?: string;
                 /** @description Part of the name. */
                 search?: string;
+                /** @description 1: only the ingredients at or below their threshold. */
+                low?: boolean;
             };
             header?: never;
             path?: never;
@@ -50481,6 +50903,9 @@ export interface operations {
                                 moved: boolean;
                                 last_in_at: string | null;
                                 last_movement_at: string | null;
+                                min_quantity: string | null;
+                                low: boolean;
+                                days_left: string | null;
                                 avg_cost?: string | null;
                                 value?: string | null;
                             }[];
@@ -50491,11 +50916,789 @@ export interface operations {
                                 unpriced?: number;
                             };
                         };
+                        meta: {
+                            low_count: number;
+                        };
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "stockCount.index": {
+        parameters: {
+            query?: {
+                /** @description The branch (a branch-bound caller: their own). */
+                branch_id?: number;
+                /** @description draft | submitted | posted | cancelled. */
+                status?: string;
+                /** @description next_cursor of the previous page. */
+                cursor?: string;
+                /** @description 1–200, default 50. */
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            branch_id: number;
+                            counts: {
+                                uuid: string;
+                                branch_id: number;
+                                branch_name: string | null;
+                                status: string;
+                                status_label: string;
+                                note: string | null;
+                                lines_count: number;
+                                created_at: string;
+                                created_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                submitted_at: string | null;
+                                submitted_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                counted_at: string | null;
+                                posted_at: string | null;
+                                posted_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                cancelled_at: string | null;
+                                cancelled_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                cancel_reason: string | null;
+                                reopen_reason: string | null;
+                                differing_lines?: number | null;
+                            }[];
+                            next_cursor: string | null;
+                        };
+                        meta: {
+                            next_cursor: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "stockCount.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A new UUID per count, the same one when retrying it (or `idempotency_key` in the body). 428 without either. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    branch_id?: number | null;
+                    /** Format: uuid */
+                    idempotency_key?: string | null;
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description A retry with a key already used: the first count, nothing written. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            replayed: boolean;
+                            count: {
+                                uuid: string;
+                                branch_id: number;
+                                branch_name: string | null;
+                                status: string;
+                                status_label: string;
+                                note: string | null;
+                                lines_count: number;
+                                created_at: string;
+                                created_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                submitted_at: string | null;
+                                submitted_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                counted_at: string | null;
+                                posted_at: string | null;
+                                posted_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                cancelled_at: string | null;
+                                cancelled_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                cancel_reason: string | null;
+                                reopen_reason: string | null;
+                                differing_lines?: number | null;
+                            };
+                        };
+                    };
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            replayed: boolean;
+                            count: {
+                                uuid: string;
+                                branch_id: number;
+                                branch_name: string | null;
+                                status: string;
+                                status_label: string;
+                                note: string | null;
+                                lines_count: number;
+                                created_at: string;
+                                created_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                submitted_at: string | null;
+                                submitted_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                counted_at: string | null;
+                                posted_at: string | null;
+                                posted_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                cancelled_at: string | null;
+                                cancelled_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                cancel_reason: string | null;
+                                reopen_reason: string | null;
+                                differing_lines?: number | null;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "stockCount.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            count: {
+                                uuid: string;
+                                branch_id: number;
+                                branch_name: string | null;
+                                status: string;
+                                status_label: string;
+                                note: string | null;
+                                lines_count: number;
+                                created_at: string;
+                                created_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                submitted_at: string | null;
+                                submitted_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                counted_at: string | null;
+                                posted_at: string | null;
+                                posted_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                cancelled_at: string | null;
+                                cancelled_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                cancel_reason: string | null;
+                                reopen_reason: string | null;
+                                differing_lines?: number | null;
+                            };
+                            lines: {
+                                ingredient_id: number;
+                                name: string | null;
+                                base_unit: string | null;
+                                quantity: string;
+                            }[];
+                            ingredients: {
+                                id: number;
+                                name: string;
+                                base_unit: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "stockCount.cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            count: {
+                                uuid: string;
+                                branch_id: number;
+                                branch_name: string | null;
+                                status: string;
+                                status_label: string;
+                                note: string | null;
+                                lines_count: number;
+                                created_at: string;
+                                created_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                submitted_at: string | null;
+                                submitted_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                counted_at: string | null;
+                                posted_at: string | null;
+                                posted_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                cancelled_at: string | null;
+                                cancelled_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                cancel_reason: string | null;
+                                reopen_reason: string | null;
+                                differing_lines?: number | null;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "stockCount.lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    lines: {
+                        ingredient_id: number;
+                        quantity?: string | null;
+                        unit?: components["schemas"]["RecipeUnit"] | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            count: {
+                                uuid: string;
+                                branch_id: number;
+                                branch_name: string | null;
+                                status: string;
+                                status_label: string;
+                                note: string | null;
+                                lines_count: number;
+                                created_at: string;
+                                created_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                submitted_at: string | null;
+                                submitted_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                counted_at: string | null;
+                                posted_at: string | null;
+                                posted_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                cancelled_at: string | null;
+                                cancelled_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                cancel_reason: string | null;
+                                reopen_reason: string | null;
+                                differing_lines?: number | null;
+                            };
+                            lines: {
+                                ingredient_id: number;
+                                name: string | null;
+                                base_unit: string | null;
+                                quantity: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "stockCount.post": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: the approval is safe to repeat without it. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            already: boolean;
+                            count: {
+                                uuid: string;
+                                branch_id: number;
+                                branch_name: string | null;
+                                status: string;
+                                status_label: string;
+                                note: string | null;
+                                lines_count: number;
+                                created_at: string;
+                                created_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                submitted_at: string | null;
+                                submitted_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                counted_at: string | null;
+                                posted_at: string | null;
+                                posted_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                cancelled_at: string | null;
+                                cancelled_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                cancel_reason: string | null;
+                                reopen_reason: string | null;
+                                differing_lines?: number | null;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "stockCount.reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            count: {
+                                uuid: string;
+                                branch_id: number;
+                                branch_name: string | null;
+                                status: string;
+                                status_label: string;
+                                note: string | null;
+                                lines_count: number;
+                                created_at: string;
+                                created_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                submitted_at: string | null;
+                                submitted_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                counted_at: string | null;
+                                posted_at: string | null;
+                                posted_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                cancelled_at: string | null;
+                                cancelled_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                cancel_reason: string | null;
+                                reopen_reason: string | null;
+                                differing_lines?: number | null;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "stockCount.review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            count: {
+                                uuid: string;
+                                branch_id: number;
+                                branch_name: string | null;
+                                status: string;
+                                status_label: string;
+                                note: string | null;
+                                lines_count: number;
+                                created_at: string;
+                                created_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                submitted_at: string | null;
+                                submitted_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                counted_at: string | null;
+                                posted_at: string | null;
+                                posted_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                cancelled_at: string | null;
+                                cancelled_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                cancel_reason: string | null;
+                                reopen_reason: string | null;
+                                differing_lines?: number | null;
+                            };
+                            lines: {
+                                ingredient_id: number;
+                                name: string | null;
+                                base_unit: string | null;
+                                counted: string;
+                                expected: string;
+                                difference: string;
+                            }[];
+                            after_count: {
+                                receipts: {
+                                    uuid: string;
+                                    occurred_at: string;
+                                    lines: {
+                                        ingredient_id: number;
+                                        name: string | null;
+                                        base_unit: string | null;
+                                        quantity: string;
+                                    }[];
+                                }[];
+                                writeoffs: {
+                                    uuid: string;
+                                    occurred_at: string;
+                                    lines: {
+                                        ingredient_id: number;
+                                        name: string | null;
+                                        base_unit: string | null;
+                                        quantity: string;
+                                    }[];
+                                }[];
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "stockCount.submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            count: {
+                                uuid: string;
+                                branch_id: number;
+                                branch_name: string | null;
+                                status: string;
+                                status_label: string;
+                                note: string | null;
+                                lines_count: number;
+                                created_at: string;
+                                created_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                submitted_at: string | null;
+                                submitted_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                counted_at: string | null;
+                                posted_at: string | null;
+                                posted_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                cancelled_at: string | null;
+                                cancelled_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                cancel_reason: string | null;
+                                reopen_reason: string | null;
+                                differing_lines?: number | null;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "stockCount.variance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            count: {
+                                uuid: string;
+                                branch_id: number;
+                                branch_name: string | null;
+                                status: string;
+                                status_label: string;
+                                note: string | null;
+                                lines_count: number;
+                                created_at: string;
+                                created_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                submitted_at: string | null;
+                                submitted_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                counted_at: string | null;
+                                posted_at: string | null;
+                                posted_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                cancelled_at: string | null;
+                                cancelled_by: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                cancel_reason: string | null;
+                                reopen_reason: string | null;
+                                differing_lines?: number | null;
+                            };
+                            sees_money: boolean;
+                            rows: {
+                                ingredient_id: number;
+                                name: string | null;
+                                base_unit: string | null;
+                                first_count: boolean;
+                                negative_before: boolean;
+                                no_receipts: boolean;
+                                late_postings: number;
+                                expected: string;
+                                counted: string;
+                                difference: string;
+                                opening: string | null;
+                                receipts: string | null;
+                                theoretical: string | null;
+                                waste: string | null;
+                                closing: string | null;
+                                actual_usage: string | null;
+                                variance: string | null;
+                                variance_percent: string | null;
+                                variance_amount?: string | null;
+                            }[];
+                            totals?: {
+                                shortage_amount: string;
+                                surplus_amount: string;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
         };
     };
     "stock.movements": {
@@ -50564,6 +51767,59 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "stockControl.noRecipe": {
+        parameters: {
+            query?: {
+                /** @description The branch (a branch-bound caller: their own). */
+                branch_id?: number;
+                /** @description First day (YYYY-MM-DD). */
+                from?: string;
+                /** @description Last day (YYYY-MM-DD), included. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            branch_id: number;
+                            sees_money: boolean;
+                            from: string;
+                            to: string;
+                            store_has_recipes: boolean;
+                            dishes: {
+                                product_variant_id: number;
+                                product_name: string;
+                                variant_name: string | null;
+                                quantity: string;
+                                lines: number;
+                                last_sold_at: string | null;
+                                revenue?: string;
+                            }[];
+                            batches: {
+                                product_id: number;
+                                product_variant_id: number | null;
+                                product_name: string;
+                                variant_name: string | null;
+                                batches: number;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
         };
     };
     "stockReceipt.purchases": {
@@ -50883,6 +52139,333 @@ export interface operations {
                                     unit_cost?: string | null;
                                 }[];
                                 total_amount?: string;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "stockControl.thresholds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    branch_id?: number | null;
+                    items: {
+                        ingredient_id: number;
+                        min_quantity?: string | null;
+                        unit?: components["schemas"]["RecipeUnit"] | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            branch_id: number;
+                            changed: {
+                                ingredient_id: number;
+                                min_quantity: string | null;
+                                previous: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "stockControl.waste": {
+        parameters: {
+            query?: {
+                /** @description The branch (a branch-bound caller: their own). */
+                branch_id?: number;
+                /** @description First day (YYYY-MM-DD). */
+                from?: string;
+                /** @description Last day (YYYY-MM-DD), included. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            branch_id: number;
+                            sees_money: boolean;
+                            from: string;
+                            to: string;
+                            ingredients: {
+                                reason: string;
+                                reason_label: string;
+                                ingredient_id: number;
+                                name: string | null;
+                                base_unit: string | null;
+                                quantity: string;
+                                amount?: string | null;
+                            }[];
+                            dishes: {
+                                product_id: number;
+                                product_variant_id: number | null;
+                                product_name: string | null;
+                                variant_name: string | null;
+                                reason: string;
+                                reason_label: string;
+                                quantity: string;
+                                unit: string;
+                                amount?: string | null;
+                            }[];
+                            ingredients_amount?: string;
+                            dishes_amount?: string;
+                            unsold_amount?: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "stockWriteoff.index": {
+        parameters: {
+            query?: {
+                /** @description The branch (a branch-bound caller: their own). */
+                branch_id?: number;
+                /** @description First day (YYYY-MM-DD). */
+                from?: string;
+                /** @description Last day (YYYY-MM-DD), included. */
+                to?: string;
+                /** @description 1: voided only; 0: live only. */
+                voided?: boolean;
+                /** @description next_cursor of the previous page. */
+                cursor?: string;
+                /** @description 1–200, default 50. */
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            branch_id: number;
+                            sees_money: boolean;
+                            writeoffs: {
+                                uuid: string;
+                                branch_id: number;
+                                reason: string;
+                                reason_label: string;
+                                note: string | null;
+                                written_at: string;
+                                created_by_name: string | null;
+                                voided_at: string | null;
+                                voided_by_name: string | null;
+                                void_reason: string | null;
+                                lines: {
+                                    ingredient_id: number;
+                                    name: string | null;
+                                    base_unit: string | null;
+                                    quantity: string;
+                                    amount?: string | null;
+                                }[];
+                                total_amount?: string | null;
+                            }[];
+                            next_cursor: string | null;
+                        };
+                        meta: {
+                            next_cursor: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "stockWriteoff.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A new UUID per write-off, the same one when retrying it (or `idempotency_key` in the body). 428 without either. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    branch_id?: number | null;
+                    /** Format: uuid */
+                    idempotency_key?: string | null;
+                    /** @enum {string} */
+                    reason: "spoiled" | "expired" | "dropped" | "staff_meal" | "other";
+                    note?: string | null;
+                    confirm?: boolean | null;
+                    lines: {
+                        ingredient_id: number;
+                        quantity: string;
+                        unit: components["schemas"]["RecipeUnit"];
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description A retry with a key already used: the first write-off, nothing written. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            replayed: boolean;
+                            writeoff: {
+                                uuid: string;
+                                branch_id: number;
+                                reason: string;
+                                reason_label: string;
+                                note: string | null;
+                                written_at: string;
+                                created_by_name: string | null;
+                                voided_at: string | null;
+                                voided_by_name: string | null;
+                                void_reason: string | null;
+                                lines: {
+                                    ingredient_id: number;
+                                    name: string | null;
+                                    base_unit: string | null;
+                                    quantity: string;
+                                    amount?: string | null;
+                                }[];
+                                total_amount?: string | null;
+                            };
+                        };
+                    };
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            replayed: boolean;
+                            writeoff: {
+                                uuid: string;
+                                branch_id: number;
+                                reason: string;
+                                reason_label: string;
+                                note: string | null;
+                                written_at: string;
+                                created_by_name: string | null;
+                                voided_at: string | null;
+                                voided_by_name: string | null;
+                                void_reason: string | null;
+                                lines: {
+                                    ingredient_id: number;
+                                    name: string | null;
+                                    base_unit: string | null;
+                                    quantity: string;
+                                    amount?: string | null;
+                                }[];
+                                total_amount?: string | null;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "stockWriteoff.void": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: the void is safe to repeat without it. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            already: boolean;
+                            writeoff: {
+                                uuid: string;
+                                branch_id: number;
+                                reason: string;
+                                reason_label: string;
+                                note: string | null;
+                                written_at: string;
+                                created_by_name: string | null;
+                                voided_at: string | null;
+                                voided_by_name: string | null;
+                                void_reason: string | null;
+                                lines: {
+                                    ingredient_id: number;
+                                    name: string | null;
+                                    base_unit: string | null;
+                                    quantity: string;
+                                    amount?: string | null;
+                                }[];
+                                total_amount?: string | null;
                             };
                         };
                     };

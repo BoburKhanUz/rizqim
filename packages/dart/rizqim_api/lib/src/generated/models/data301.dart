@@ -4,18 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'event2.dart';
+import 'settlement2.dart';
+
 part 'data301.g.dart';
 
 @JsonSerializable()
 class Data301 {
-  const Data301({required this.requestId, required this.claimed});
+  const Data301({required this.event, required this.settlement});
 
   factory Data301.fromJson(Map<String, Object?> json) =>
       _$Data301FromJson(json);
 
-  @JsonKey(name: 'request_id')
-  final String requestId;
-  final bool claimed;
+  final Event2 event;
+  final Settlement2 settlement;
 
   Map<String, Object?> toJson() => _$Data301ToJson(this);
 }
