@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Pencil } from 'lucide-react';
 import { Button, Dialog, fieldClass, IconButton } from '@rizqim/ui';
-import { unitLabel, UNITS_OF_BASE, useSetStockThresholds, type StockThresholdItem, type StockUnitKey, type ThresholdedBalance } from '@rizqim/staff';
+import { unitLabel, UNITS_OF_BASE, useSetStockThresholds, type StockThresholdItem, type StockUnitKey, type StockBalance } from '@rizqim/staff';
 import { useI18n } from '../../I18nProvider';
 import { decimalInput, ErrorText, trimDecimal } from '../../costing/ingredients/shared';
 import { describeError } from '../../menu/serverError';
@@ -17,8 +17,8 @@ interface Draft {
   unit: StockUnitKey;
 }
 
-const stored = (row: ThresholdedBalance): string => (row.min_quantity == null ? '' : trimDecimal(row.min_quantity));
-const startDraft = (row: ThresholdedBalance): Draft => ({ text: stored(row), unit: row.base_unit as StockUnitKey });
+const stored = (row: StockBalance): string => (row.min_quantity == null ? '' : trimDecimal(row.min_quantity));
+const startDraft = (row: StockBalance): Draft => ({ text: stored(row), unit: row.base_unit as StockUnitKey });
 
 // What to send for a draft: null is "clear", undefined is "not a number above zero"
 function parsed(text: string): string | null | undefined {
@@ -27,7 +27,7 @@ function parsed(text: string): string | null | undefined {
   return value === null || /^0*(\.0*)?$/.test(value) ? undefined : value;
 }
 
-function UnitSelect({ row, draft, label, onChange }: { row: ThresholdedBalance; draft: Draft; label: string; onChange: (unit: StockUnitKey) => void }) {
+function UnitSelect({ row, draft, label, onChange }: { row: StockBalance; draft: Draft; label: string; onChange: (unit: StockUnitKey) => void }) {
   const { t } = useI18n();
   return (
     <select aria-label={label} className={`${fieldClass} w-24`} value={draft.unit} onChange={(event) => onChange(event.target.value as StockUnitKey)}>
@@ -40,7 +40,7 @@ function UnitSelect({ row, draft, label, onChange }: { row: ThresholdedBalance; 
   );
 }
 
-export function ThresholdCell({ row, branchId, canManage }: { row: ThresholdedBalance; branchId: number; canManage: boolean }) {
+export function ThresholdCell({ row, branchId, canManage }: { row: StockBalance; branchId: number; canManage: boolean }) {
   const { t, language } = useI18n();
   const [draft, setDraft] = useState<Draft | null>(null);
   const save = useSetStockThresholds(branchId, () => setDraft(null));
@@ -106,7 +106,7 @@ export function ThresholdCell({ row, branchId, canManage }: { row: ThresholdedBa
 
 const firstError = (view: { message: string; fields: Record<string, string> }): string => Object.values(view.fields)[0] ?? view.message;
 
-export function ThresholdsDialog({ branchId, rows, onClose, onSaved }: { branchId: number; rows: ThresholdedBalance[]; onClose: () => void; onSaved: () => void }) {
+export function ThresholdsDialog({ branchId, rows, onClose, onSaved }: { branchId: number; rows: StockBalance[]; onClose: () => void; onSaved: () => void }) {
   const { t } = useI18n();
   // Only the rows the person touched
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});

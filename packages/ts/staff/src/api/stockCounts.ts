@@ -1,181 +1,109 @@
+import type { Schema } from '@rizqim/api-client';
 import type { StaffApi } from './client';
 import { isStaffApiError, unwrap } from './errors';
 import { withIdempotency } from './idempotency';
 import type { StockBaseUnit } from './stock';
 import type { StockUnitKey } from './stockReceipts';
+import type { JsonRequest, OkData } from './types';
 
 // A3 "Sanoq" (/owner/stock/counts): a count of the store room. draft -> submitted -> posted (or cancelled); only posting
 // changes the stock. Counting needs stock.count or stock.adjust; reviewing, posting and the variance need stock.adjust.
 // A count is blind: the draft answer carries the typed quantities and the pick list, never a balance. Quantities and
 // money are decimal strings computed by the server. So'm fields are sent only with `sees_money`.
 
-export type StockCountStatus = 'draft' | 'submitted' | 'posted' | 'cancelled';
+// The shapes are the spec's; only its plain strings are narrowed to the values the server sends.
+type Narrow<T, N> = Omit<T, keyof N> & N;
 
-// TODO(A3): replace with generated schema types
-export interface StockPerson {
-  id: number;
-  name: string;
-}
+export type StockCountStatus = Schema<'StockCountStatus'>;
 
-// TODO(A3): replace with generated schema types
-export interface StockCount {
-  uuid: string;
-  branch_id: number;
-  branch_name?: string | null;
-  status: StockCountStatus;
-  note: string | null;
-  lines_count: number;
-  // Lines with a difference; only for someone who may review
-  differing_lines?: number | null;
-  created_at: string;
-  created_by?: StockPerson | null;
-  submitted_at: string | null;
-  submitted_by?: StockPerson | null;
-  counted_at: string | null;
-  posted_at: string | null;
-  posted_by?: StockPerson | null;
-  cancelled_at?: string | null;
-  cancel_reason?: string | null;
-}
+type ShownCount = OkData<'stockCount.show'>;
 
-// TODO(A3): replace with generated schema types
-export interface StockCountIngredient {
-  id: number;
-  name: string;
-  base_unit: StockBaseUnit;
-}
+// differing_lines: lines with a difference, sent only to someone who may review. reopen_reason: why it was sent back
+export type StockCount = Narrow<ShownCount['count'], { status: StockCountStatus }>;
 
-// TODO(A3): replace with generated schema types. quantity: what was counted, in the ingredient's base unit
-export interface StockCountLine {
-  ingredient_id: number;
-  name?: string;
-  base_unit?: StockBaseUnit;
-  quantity: string;
-}
+export type StockPerson = NonNullable<StockCount['created_by']>;
 
-// TODO(A3): replace with generated schema types
-export interface StockCountsPage {
-  counts: StockCount[];
-  next_cursor: string | null;
-}
+export type StockCountIngredient = Narrow<ShownCount['ingredients'][number], { base_unit: StockBaseUnit }>;
 
-// TODO(A3): replace with generated schema types
-export interface StockCountDetail {
-  count: StockCount;
-  lines: StockCountLine[];
-  ingredients: StockCountIngredient[];
-}
+// quantity: what was counted, in the ingredient's base unit
+export type StockCountLine = Narrow<ShownCount['lines'][number], { base_unit: StockBaseUnit | null }>;
 
-// TODO(A3): replace with generated schema types
-export interface StockCountReviewLine {
-  ingredient_id: number;
-  name: string;
-  base_unit: StockBaseUnit | null;
-  counted: string;
-  expected: string;
-  difference: string;
-}
+export type StockCountsPage = Narrow<OkData<'stockCount.index'>, { counts: StockCount[] }>;
 
-// TODO(A3): replace with generated schema types. A receipt or a write-off entered with a time after `counted_at`
-export interface StockCountAfterEntry {
-  uuid: string;
-  occurred_at: string;
-  lines?: Array<{ ingredient_id: number; name: string; base_unit: StockBaseUnit | null; quantity: string }>;
-}
+export type StockCountDetail = Narrow<ShownCount, { count: StockCount; lines: StockCountLine[]; ingredients: StockCountIngredient[] }>;
 
-// TODO(A3): replace with generated schema types
-export interface StockCountReview {
-  count: StockCount;
-  lines: StockCountReviewLine[];
-  after_count: { receipts: StockCountAfterEntry[]; writeoffs: StockCountAfterEntry[] };
-}
+type ReviewData = OkData<'stockCount.review'>;
 
-// TODO(A3): replace with generated schema types. A first_count row has only expected, counted and difference.
-// variance > 0: more left the shelf than recipes and write-offs explain.
-export interface StockVarianceRow {
-  ingredient_id: number;
-  name: string;
-  base_unit: StockBaseUnit | null;
-  first_count: boolean;
-  negative_before: boolean;
-  no_receipts: boolean;
-  late_postings: number;
-  expected: string;
-  counted: string;
-  difference: string;
-  opening: string | null;
-  receipts: string | null;
-  theoretical: string | null;
-  waste: string | null;
-  closing: string | null;
-  actual_usage: string | null;
-  variance: string | null;
-  variance_percent: string | null;
-  variance_amount?: string | null;
-}
+// entered_by: who typed the line (optional until the spec has it)
+export type StockCountReviewLine = Narrow<ReviewData['lines'][number], { base_unit: StockBaseUnit | null; entered_by?: StockPerson | null }>;
 
-// TODO(A3): replace with generated schema types
-export interface StockCountVariance {
-  count: StockCount;
-  sees_money: boolean;
-  rows: StockVarianceRow[];
-  totals?: { shortage_amount: string; surplus_amount: string };
-}
+// A receipt or a write-off entered with a time after `counted_at`
+export type StockCountAfterEntry = Narrow<ReviewData['after_count']['receipts'][number], { lines: StockCountLine[] }>;
 
-// TODO(A3): replace with generated schema types
-export interface StockCountLineInput {
-  ingredient_id: number;
-  // null removes the line
-  quantity: string | null;
-  unit: StockUnitKey;
-}
+export type StockCountReview = Narrow<
+  ReviewData,
+  { count: StockCount; lines: StockCountReviewLine[]; after_count: { receipts: StockCountAfterEntry[]; writeoffs: StockCountAfterEntry[] } }
+>;
 
-export interface StockCountCreateInput {
-  branch_id: number;
-  note?: string | null;
-  // One per count the person starts, the same on every retry of it; sent as the Idempotency-Key header
-  idempotency_key: string;
-}
+type VarianceData = OkData<'stockCount.variance'>;
+
+// A first_count row has only expected, counted and difference. variance > 0: more left the shelf than recipes and
+// write-offs explain.
+export type StockVarianceRow = Narrow<VarianceData['rows'][number], { base_unit: StockBaseUnit | null }>;
+
+export type StockCountVariance = Narrow<VarianceData, { count: StockCount; rows: StockVarianceRow[] }>;
+
+// quantity null removes the line
+export type StockCountLineInput = Narrow<Required<JsonRequest<'stockCount.lines'>['lines'][number]>, { unit: StockUnitKey }>;
+
+export type StockCountCreateInput = Narrow<
+  JsonRequest<'stockCount.store'>,
+  {
+    branch_id: number;
+    // One per count the person starts, the same on every retry of it; sent as the Idempotency-Key header
+    idempotency_key: string;
+  }
+>;
+
+export type StockCountCreated = Narrow<OkData<'stockCount.store', 201>, { count: StockCount }>;
 
 export type StockCountAction = { action: 'submit' | 'post' } | { action: 'reopen' | 'cancel'; reason: string };
 
-// TODO(A3): replace with generated schema types (the paths are not in the spec yet, so the client is used untyped)
-type RawResult = { data?: { data: unknown }; error?: unknown; response: Response };
-type RawCall = (path: string, init?: object) => Promise<RawResult>;
-const raw = (api: StaffApi) => api.client as unknown as { GET: RawCall; POST: RawCall; PUT: RawCall };
-
-const COUNTS = '/v1/owner/stock/counts';
-const ONE = `${COUNTS}/{uuid}`;
 const at = (uuid: string) => ({ params: { path: { uuid } } });
 
 export async function fetchStockCounts(api: StaffApi, branchId: number, cursor?: string | null): Promise<StockCountsPage> {
   const query = { branch_id: branchId, ...(cursor ? { cursor } : {}) };
-  return unwrap(await raw(api).GET(COUNTS, { params: { query } }))!.data as StockCountsPage;
+  return unwrap(await api.client.GET('/v1/owner/stock/counts', { params: { query } })).data as StockCountsPage;
 }
 
-export async function createStockCount(api: StaffApi, { idempotency_key, ...body }: StockCountCreateInput): Promise<{ count: StockCount; replayed?: boolean }> {
-  return unwrap(await raw(api).POST(COUNTS, { body, ...withIdempotency(idempotency_key) }))!.data as { count: StockCount; replayed?: boolean };
+export async function createStockCount(api: StaffApi, { idempotency_key, ...body }: StockCountCreateInput): Promise<StockCountCreated> {
+  return unwrap(await api.client.POST('/v1/owner/stock/counts', { body, ...withIdempotency(idempotency_key) })).data as StockCountCreated;
 }
 
 export async function fetchStockCount(api: StaffApi, uuid: string): Promise<StockCountDetail> {
-  return unwrap(await raw(api).GET(ONE, at(uuid)))!.data as StockCountDetail;
+  return unwrap(await api.client.GET('/v1/owner/stock/counts/{uuid}', at(uuid))).data as StockCountDetail;
 }
 
 export async function saveStockCountLines(api: StaffApi, uuid: string, lines: StockCountLineInput[]): Promise<void> {
-  unwrap(await raw(api).PUT(`${ONE}/lines`, { ...at(uuid), body: { lines } }));
+  unwrap(await api.client.PUT('/v1/owner/stock/counts/{uuid}/lines', { ...at(uuid), body: { lines } }));
 }
 
 export async function runStockCountAction(api: StaffApi, uuid: string, input: StockCountAction): Promise<void> {
-  const { action, ...body } = input;
-  unwrap(await raw(api).POST(`${ONE}/${action}`, { ...at(uuid), ...('reason' in body ? { body } : {}) }));
+  if ('reason' in input) {
+    const path = input.action === 'reopen' ? '/v1/owner/stock/counts/{uuid}/reopen' : '/v1/owner/stock/counts/{uuid}/cancel';
+    unwrap(await api.client.POST(path, { ...at(uuid), body: { reason: input.reason } }));
+  } else {
+    const path = input.action === 'submit' ? '/v1/owner/stock/counts/{uuid}/submit' : '/v1/owner/stock/counts/{uuid}/post';
+    unwrap(await api.client.POST(path, at(uuid)));
+  }
 }
 
 export async function fetchStockCountReview(api: StaffApi, uuid: string): Promise<StockCountReview> {
-  return unwrap(await raw(api).GET(`${ONE}/review`, at(uuid)))!.data as StockCountReview;
+  return unwrap(await api.client.GET('/v1/owner/stock/counts/{uuid}/review', at(uuid))).data as StockCountReview;
 }
 
 export async function fetchStockCountVariance(api: StaffApi, uuid: string): Promise<StockCountVariance> {
-  return unwrap(await raw(api).GET(`${ONE}/variance`, at(uuid)))!.data as StockCountVariance;
+  return unwrap(await api.client.GET('/v1/owner/stock/counts/{uuid}/variance', at(uuid))).data as StockCountVariance;
 }
 
 // The uuid of the branch's open count, from a 409 `count_open`; null for any other error

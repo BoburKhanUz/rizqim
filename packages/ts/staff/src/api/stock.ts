@@ -15,7 +15,7 @@ export type StockBaseUnit = Schema<'MenuUnit'>;
 export type StockMovementKindKey = Schema<'StockMovementKind'>;
 export const STOCK_MOVEMENT_KINDS: readonly StockMovementKindKey[] = ['in', 'sale', 'batch_open', 'return', 'adjust', 'waste'];
 
-// count and writeoff: A3 (TODO(A3): replace with generated schema types)
+// count and writeoff: A3 (nazorat)
 export type StockSourceType = 'order_item' | 'menu_batch' | 'receipt' | 'count' | 'writeoff';
 
 type BalancesData = OkData<'stock.balances'>;
@@ -26,7 +26,8 @@ type MovementsData = OkData<'stock.movements'>;
 export type StockBalance = Narrow<BalancesData['balances'][number], { base_unit: StockBaseUnit | null }>;
 
 // sees_money false: this person is sent no so'm field
-export type StockBalances = Narrow<BalancesData, { balances: StockBalance[] }>;
+// low_count (the answer's meta): how many ingredients are at or below their threshold
+export type StockBalances = Narrow<BalancesData, { balances: StockBalance[] }> & { low_count: number };
 
 // quantity is signed. occurred_at: the sale, the batch's start, the receipt; posted_at: when it was written to the
 // ledger (the order of the list and what `from` / `to` filter by). source_label: the server's words for the source
@@ -49,7 +50,8 @@ export interface StockMovementsQuery {
 
 // The balances with what the server says about money (the balance page)
 export async function fetchStockBalancePage(api: StaffApi, branchId: number): Promise<StockBalances> {
-  return unwrap(await api.client.GET('/v1/owner/stock/balances', { params: { query: { branch_id: branchId } } })).data as StockBalances;
+  const answer = unwrap(await api.client.GET('/v1/owner/stock/balances', { params: { query: { branch_id: branchId } } }));
+  return { ...(answer.data as Omit<StockBalances, 'low_count'>), low_count: answer.meta.low_count };
 }
 
 // Only the rows (the pickers)

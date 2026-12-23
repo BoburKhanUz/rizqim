@@ -30,6 +30,9 @@ const uz = {
   cnt_countedBy: 'Sanadi: {{name}}',
   cnt_approvedBy: 'Tasdiqladi: {{name}}',
   cnt_cancelReason: 'Bekor qilish sababi: {{reason}}',
+  cnt_reopened: 'Qaytarildi: {{reason}}',
+  cnt_readOnly: "Qoralamani faqat sanoqni ochgan xodim yoki ega tahrirlaydi. Tuzatish kerak bo'lsa, sanoq yuborilgach uni sabab bilan qaytaring.",
+  cnt_colEnteredBy: 'Kim kiritdi',
 
   cnt_entryNote: 'Sanoqdan oldin kirimlarni kiriting. Oshxona yopiq paytda sanang.',
   cnt_progress: 'Sanaldi {{counted}} / {{total}}',
@@ -69,7 +72,7 @@ const uz = {
   cnt_reason: 'Sabab',
   cnt_dialogBack: 'Ortga',
   cnt_close: 'Yopish',
-  cnt_ownCount: "O'zingiz sanagan sanoqni boshqa odam tasdiqlashi kerak.",
+  cnt_ownCount: "Siz sanagan, yuborgan yoki tuzatgan sanoqni boshqa odam tasdiqlashi kerak.",
 
   cnt_varianceTitle: 'Farq hisoboti',
   cnt_varianceHint: "Farq retsept (me'yor) yoki hisobdagi xato ham bo'lishi mumkin. Musbat farq — kamomad, manfiy — ortiqcha.",
@@ -122,6 +125,9 @@ export const stockCounts = defineSection({
     cnt_countedBy: 'Считал: {{name}}',
     cnt_approvedBy: 'Подтвердил: {{name}}',
     cnt_cancelReason: 'Причина отмены: {{reason}}',
+    cnt_reopened: 'Возвращено: {{reason}}',
+    cnt_readOnly: 'Черновик редактирует только тот, кто открыл подсчёт, или владелец. Чтобы исправить, верните отправленный подсчёт с указанием причины.',
+    cnt_colEnteredBy: 'Кто внёс',
 
     cnt_entryNote: 'Перед пересчётом внесите приходы. Считайте, когда кухня закрыта.',
     cnt_progress: 'Посчитано {{counted}} / {{total}}',
@@ -161,7 +167,7 @@ export const stockCounts = defineSection({
     cnt_reason: 'Причина',
     cnt_dialogBack: 'Назад',
     cnt_close: 'Закрыть',
-    cnt_ownCount: 'Пересчёт, который вы считали сами, должен подтвердить другой человек.',
+    cnt_ownCount: 'Пересчёт, который вы считали, отправили или исправляли, должен подтвердить другой человек.',
 
     cnt_varianceTitle: 'Отчёт о расхождениях',
     cnt_varianceHint: 'Расхождение может быть и ошибкой в рецепте (норме) или в учёте. Плюс — недостача, минус — излишек.',
@@ -211,6 +217,9 @@ export const stockCounts = defineSection({
     cnt_countedBy: 'Counted by: {{name}}',
     cnt_approvedBy: 'Approved by: {{name}}',
     cnt_cancelReason: 'Reason for cancelling: {{reason}}',
+    cnt_reopened: 'Sent back: {{reason}}',
+    cnt_readOnly: 'Only the person who opened the count, or the owner, edits the draft. To correct it, send the count back with a reason once it is submitted.',
+    cnt_colEnteredBy: 'Entered by',
 
     cnt_entryNote: 'Enter stock-ins before counting. Count while the kitchen is closed.',
     cnt_progress: 'Counted {{counted}} / {{total}}',
@@ -250,7 +259,7 @@ export const stockCounts = defineSection({
     cnt_reason: 'Reason',
     cnt_dialogBack: 'Back',
     cnt_close: 'Close',
-    cnt_ownCount: 'A count you made yourself has to be approved by someone else.',
+    cnt_ownCount: 'A count you made, sent or corrected has to be approved by someone else.',
 
     cnt_varianceTitle: 'Variance report',
     cnt_varianceHint: 'A variance may also come from a wrong recipe or record. Positive means a shortage, negative a surplus.',

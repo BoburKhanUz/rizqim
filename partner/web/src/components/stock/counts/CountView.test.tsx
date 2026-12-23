@@ -70,12 +70,47 @@ describe('CountView, draft', () => {
   });
 });
 
+describe('CountView, who edits a draft', () => {
+  const theirs = () => ok(detail({ created_by: { id: 9, name: 'Bek' } }));
+
+  it('is read only for a manager who did not open it', async () => {
+    mockFetch({ ...baseRoutes(['stock.adjust'], 'manager'), [DETAIL]: theirs });
+    renderPage(<CountView uuid="c1" />);
+    expect(await screen.findByText('12,5')).toBeInTheDocument();
+    expect(screen.getByText(/Qoralamani faqat sanoqni ochgan xodim/)).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Guruch: miqdor' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Yuborish' })).not.toBeInTheDocument();
+  });
+
+  it('is editable for the owner who did not open it', async () => {
+    mockFetch({ ...baseRoutes(['stock.adjust'], 'owner'), [DETAIL]: theirs });
+    renderPage(<CountView uuid="c1" />);
+    expect(await screen.findByLabelText('Guruch: miqdor')).toHaveValue('12.5');
+  });
+
+  it('is editable for its opener and says why it came back', async () => {
+    mockFetch({ ...baseRoutes(['stock.count'], 'cashier'), [DETAIL]: () => ok(detail({ reopen_reason: 'Tuzni qayta sanang' })) });
+    renderPage(<CountView uuid="c1" />);
+    expect(await screen.findByLabelText('Guruch: miqdor')).toHaveValue('12.5');
+    expect(screen.getByText('Qaytarildi: Tuzni qayta sanang')).toBeInTheDocument();
+  });
+
+  it('gives no approver controls to a floor role that holds stock.adjust', async () => {
+    const { calls } = mockFetch({ ...baseRoutes(['stock.adjust'], 'cashier'), [DETAIL]: () => ok(detail({ status: 'submitted' })) });
+    renderPage(<CountView uuid="c1" />);
+    expect(await screen.findByText('12,5')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tasdiqlash' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Qaytarish' })).not.toBeInTheDocument();
+    expect(calls.filter((call) => call.url.includes('review'))).toHaveLength(0);
+  });
+});
+
 describe('CountView, submitted', () => {
   const submitted = () => ok(detail({ status: 'submitted', submitted_by: { id: 7, name: 'Aziz' }, counted_at: '2026-12-22T07:00:00Z' }));
   const review = () => ok({
     count: count({ status: 'submitted' }),
-    lines: [{ ingredient_id: 1, name: 'Guruch', base_unit: 'kg', counted: '12.5', expected: '15', difference: '-2.5' }],
-    after_count: { receipts: [{ uuid: 'r1', occurred_at: '2026-12-22T08:00:00Z' }], writeoffs: [] },
+    lines: [{ ingredient_id: 1, name: 'Guruch', base_unit: 'kg', counted: '12.5', expected: '15', difference: '-2.5', entered_by: { id: 9, name: 'Bek' } }],
+    after_count: { receipts: [{ uuid: 'r1', occurred_at: '2026-12-22T08:00:00Z', lines: [] }], writeoffs: [] },
   });
 
   it('hides the review without stock.adjust and says it is waiting', async () => {
@@ -98,10 +133,12 @@ describe('CountView, submitted', () => {
     const user = userEvent.setup();
     renderPage(<CountView uuid="c1" />);
     expect(await screen.findByText('-2,5')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Kim kiritdi' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Bek' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Sanoqdan keyin kiritilgan' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Tasdiqlash' }));
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Tasdiqlash' }));
-    expect(await screen.findByText("O'zingiz sanagan sanoqni boshqa odam tasdiqlashi kerak.")).toBeInTheDocument();
+    expect(await screen.findByText("Siz sanagan, yuborgan yoki tuzatgan sanoqni boshqa odam tasdiqlashi kerak.")).toBeInTheDocument();
   });
 });
 

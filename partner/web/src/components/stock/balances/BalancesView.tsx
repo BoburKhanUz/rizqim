@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Warehouse } from 'lucide-react';
 import { Button, Card, CardSkeletons, cx, EmptyState, Field, fieldClass, formatDate, Notice, PageHeader } from '@rizqim/ui';
-import { unitLabel, useStockBalances, type ThresholdedBalance } from '@rizqim/staff';
+import { unitLabel, useStockBalances, type StockBalance } from '@rizqim/staff';
 import { useI18n } from '../../I18nProvider';
 import { exactMoney } from '../../costing/ingredients/shared';
 import { DataTable, Pill, Td, Th } from '../../reports/ui';
@@ -35,12 +35,12 @@ function Balances({ branchId, money, canManage }: StockContext) {
   const [notice, setNotice] = useState<string | null>(null);
   const query = useStockBalances(branchId);
   const q = search.trim().toLowerCase();
-  const all: ThresholdedBalance[] = query.data?.balances ?? [];
-  const lowCount = all.filter((row) => row.low).length;
+  const all = query.data?.balances ?? [];
+  const lowCount = query.data?.low_count ?? 0;
   // The server leaves the so'm fields out for some people even with the permission
   const showMoney = money && query.data?.sees_money === true;
   const list = all.filter(
-    (row) => row.name.toLowerCase().includes(q) && (!onlyNegative || isBelowZero(row.quantity)) && (!onlyMoved || row.moved) && (!onlyLow || row.low === true),
+    (row) => row.name.toLowerCase().includes(q) && (!onlyNegative || isBelowZero(row.quantity)) && (!onlyMoved || row.moved) && (!onlyLow || row.low),
   );
 
   return (
@@ -120,7 +120,7 @@ function Balances({ branchId, money, canManage }: StockContext) {
   );
 }
 
-function BalanceRow({ row, branchId, money, canManage }: { row: ThresholdedBalance; branchId: number; money: boolean; canManage: boolean }) {
+function BalanceRow({ row, branchId, money, canManage }: { row: StockBalance; branchId: number; money: boolean; canManage: boolean }) {
   const { t, language } = useI18n();
   const router = useRouter();
   const negative = isBelowZero(row.quantity);

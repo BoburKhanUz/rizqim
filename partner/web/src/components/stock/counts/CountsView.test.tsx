@@ -62,6 +62,30 @@ describe('CountsView', () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith('/stock/counts/old'));
   });
 
+  it("shows the message and stays when somebody else's count is open", async () => {
+    const message = "Bu filialda ochiq sanoq bor. Uni menejer ochib ko'ra oladi.";
+    const { calls } = mockFetch({
+      ...baseRoutes(['stock.count'], 'cashier'),
+      // A blind caller's list holds only their own counts, so it is empty here
+      'GET /api/v1/owner/stock/counts': () => list([]),
+      'POST /api/v1/owner/stock/counts': () => json({ success: false, message, data: { reason: 'count_open' } }, 409),
+    });
+    const user = userEvent.setup();
+    renderPage(<CountsView />);
+    await user.click(await screen.findByRole('button', { name: 'Yangi sanoq' }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Yangi sanoq' })).toBeEnabled();
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+  });
+
+  it('gives no approver column to a floor role that holds stock.adjust', async () => {
+    mockFetch({ ...baseRoutes(['stock.adjust'], 'cashier'), 'GET /api/v1/owner/stock/counts': () => list([count()]) });
+    renderPage(<CountsView />);
+    await screen.findByRole('link', { name: 'Ochiq sanoqni davom ettirish' });
+    expect(screen.queryByRole('columnheader', { name: 'Farqli qatorlar' })).not.toBeInTheDocument();
+  });
+
   it('is closed without a count permission', async () => {
     mockFetch(baseRoutes(['stock.view']));
     renderPage(<CountsView />);

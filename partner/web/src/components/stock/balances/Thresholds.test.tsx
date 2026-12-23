@@ -22,10 +22,10 @@ const routes = (permissions: string[] = ['stock.view', 'stock.manage']) => {
           balance(1, "Go'sht", { min_quantity: null, low: false, days_left: '3.2' }),
           balance(2, 'Guruch', { quantity: '3.500000', min_quantity: '5.000000', low: true, days_left: null }),
         ],
-      }),
+      }, { low_count: 1 }),
     'PUT /api/v1/owner/stock/thresholds': async (request: Request) => {
       sent.push(await request.json());
-      return ok([]);
+      return ok({ branch_id: 1, changed: [] });
     },
   };
 };

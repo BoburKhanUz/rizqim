@@ -10,6 +10,9 @@ export function useMenuAccess() {
   return {
     isPending: query.isPending,
     can: (permission: string) => permissions.includes(permission),
+    role: query.data?.role ?? null,
+    // stock.adjust counts only for the owner and a manager (the server asks for both)
+    approves: permissions.includes('stock.adjust') && (query.data?.role === 'owner' || query.data?.role === 'manager'),
     // A branch-bound person (a manager) acts on their own branch only
     branchScoped: query.data?.branch_scoped ?? false,
     branchId: query.data?.branch_id ?? null,

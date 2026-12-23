@@ -84,7 +84,7 @@ export function WriteoffForm({ branchId, onClose, onSaved }: Props) {
         const named = getLargeWriteoffLines(error);
         if (named === null) return;
         const names = named.flatMap((line) => {
-          const name = line.name ?? filled[line.index]?.item?.name;
+          const name = line.name || filled[line.index]?.item?.name;
           return name ? [name] : [];
         });
         setLarge({ message: describeError(error, t).message, input, names });

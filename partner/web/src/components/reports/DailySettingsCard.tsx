@@ -55,9 +55,7 @@ function SettingsForm({ settings, resendDate, canProfit }: { settings: DailySett
   const [recipients, setRecipients] = useState<DailyRecipients>(settings.recipients === 'store_chat' ? 'store_chat' : 'owners');
   const [chosen, setChosen] = useState<number[]>(settings.branch_ids ?? []);
   const [profit, setProfit] = useState(settings.include_profit === true);
-  // TODO(A3): replace with generated schema types. Shown and sent only when the server has the setting
-  const serverLowStock = (settings as { include_low_stock?: boolean }).include_low_stock;
-  const [lowStock, setLowStock] = useState(serverLowStock !== false);
+  const [lowStock, setLowStock] = useState(settings.include_low_stock);
   const [date, setDate] = useState(resendDate);
   const [notice, setNotice] = useState<string | null>(null);
   const save = useSaveDailySettings();
@@ -74,7 +72,7 @@ function SettingsForm({ settings, resendDate, canProfit }: { settings: DailySett
     setNotice(null);
     save.mutate(
       // include_profit is sent only by somebody who may change it: absent, the server keeps it as it is
-      { enabled, send_time: time as DailySettingsInput['send_time'], recipients, branch_ids: chosen.length > 0 ? chosen : null, per_branch: settings.per_branch, ...(canProfit ? { include_profit: profit } : {}), ...(serverLowStock === undefined ? {} : { include_low_stock: lowStock }) } as DailySettingsInput,
+      { enabled, send_time: time as DailySettingsInput['send_time'], recipients, branch_ids: chosen.length > 0 ? chosen : null, per_branch: settings.per_branch, ...(canProfit ? { include_profit: profit } : {}), include_low_stock: lowStock } as DailySettingsInput,
       { onSuccess: () => setNotice(t('dr_set_saved')) },
     );
   };
@@ -158,17 +156,15 @@ function SettingsForm({ settings, resendDate, canProfit }: { settings: DailySett
         </div>
       )}
 
-      {serverLowStock !== undefined && (
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-body font-medium text-fg">{t('dr_set_lowStock')}</span>
-            <Switch checked={lowStock} onChange={setLowStock} label={t('dr_set_lowStock')} />
-          </div>
-          <p className={cx('text-footnote', field('include_low_stock') ? 'font-bold text-danger-soft-fg' : 'text-fg-muted')} role={field('include_low_stock') ? 'alert' : undefined}>
-            {field('include_low_stock') ?? t('dr_set_lowStockHint')}
-          </p>
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-body font-medium text-fg">{t('dr_set_lowStock')}</span>
+          <Switch checked={lowStock} onChange={setLowStock} label={t('dr_set_lowStock')} />
         </div>
-      )}
+        <p className={cx('text-footnote', field('include_low_stock') ? 'font-bold text-danger-soft-fg' : 'text-fg-muted')} role={field('include_low_stock') ? 'alert' : undefined}>
+          {field('include_low_stock') ?? t('dr_set_lowStockHint')}
+        </p>
+      </div>
 
       <div className="flex flex-col gap-0.5 text-footnote text-fg-muted">
         {settings.next_due_at && <p>{t('dr_set_next', { at: formatDateTime(settings.next_due_at, language) })}</p>}

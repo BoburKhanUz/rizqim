@@ -54,8 +54,7 @@ export function WriteoffList({ period, canVoid, onVoided }: { period: StockPerio
                   <ul className={writeoff.voided_at ? 'text-fg-muted line-through' : undefined}>
                     {writeoff.lines.map((line, index) => (
                       <li key={`${line.ingredient_id}-${index}`}>
-                        {/* The ledger keeps a write-off as a minus; here the reason already says it left */}
-                        {line.name ?? '—'}: {formatStock(line.quantity.replace(/^-/, ''), language)} {line.base_unit ? unitLabel(line.base_unit, language) : ''}
+                        {line.name ?? '—'}: {formatStock(line.quantity, language)} {line.base_unit ? unitLabel(line.base_unit, language) : ''}
                       </li>
                     ))}
                   </ul>

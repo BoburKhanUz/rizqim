@@ -58,7 +58,7 @@ function Ingredients({ report }: { report: StockWaste }) {
                 <Td>{t(`sc_reason_${row.reason}`)}</Td>
                 <Td>{row.name ?? '—'}</Td>
                 <Td numeric>
-                  {formatStock(row.quantity.replace(/^-/, ''), language)} {row.base_unit ? unitLabel(row.base_unit, language) : ''}
+                  {formatStock(row.quantity, language)} {row.base_unit ? unitLabel(row.base_unit, language) : ''}
                 </Td>
                 {money && <Td numeric>{row.amount == null ? '—' : exactMoney(row.amount, language)}</Td>}
               </tr>
@@ -108,7 +108,7 @@ function DishTable({ rows, money, caption }: { rows: StockWasteDishRow[]; money:
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={`${row.product_variant_id}-${row.reason}-${row.unit}`}>
+          <tr key={`${row.product_id}-${row.product_variant_id}-${row.reason}-${row.unit}`}>
             <Td>{[row.product_name, row.variant_name].filter(Boolean).join(' · ')}</Td>
             <Td>{t(`sc_reason_${row.reason}`)}</Td>
             <Td numeric>

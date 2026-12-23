@@ -11,8 +11,8 @@ export function signIn() {
 }
 
 export const count = (over: object = {}) => ({
-  uuid: 'c1', branch_id: 1, status: 'draft', note: null, lines_count: 1, created_at: '2026-12-22T06:00:00Z', created_by: { id: 7, name: 'Aziz' },
-  submitted_at: null, submitted_by: null, counted_at: null, posted_at: null, posted_by: null, ...over,
+  uuid: 'c1', branch_id: 1, status: 'draft', status_label: 'Qoralama', branch_name: 'Chilonzor', note: null, lines_count: 1, created_at: '2026-12-22T06:00:00Z', created_by: { id: 7, name: 'Aziz' },
+  submitted_at: null, submitted_by: null, counted_at: null, posted_at: null, posted_by: null, cancelled_at: null, cancelled_by: null, cancel_reason: null, reopen_reason: null, ...over,
 });
 
 export const detail = (over: object = {}, lines: object[] = [{ ingredient_id: 1, quantity: '12.500000' }]) => ({
@@ -24,7 +24,7 @@ export const detail = (over: object = {}, lines: object[] = [{ ingredient_id: 1,
   ],
 });
 
-export const baseRoutes = (permissions: string[]) => ({
-  'GET /api/v1/me/permissions': () => permissionsAnswer(permissions),
+export const baseRoutes = (permissions: string[], role = 'owner') => ({
+  'GET /api/v1/me/permissions': () => permissionsAnswer(permissions, { role }),
   'GET /api/v1/owner/branches': () => ok([{ id: 1, name: 'Chilonzor' }]),
 });

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { CardSkeletons, Button, ConfirmDialog, formatDateTime, PageHeader } from '@rizqim/ui';
 import { isOwnCountError, useStockCount, useStockCountAction, type StockCountDetail } from '@rizqim/staff';
+import { getSession } from '@/lib/session/client';
 import { useAccess } from '../../AuthProvider';
 import { useI18n } from '../../I18nProvider';
 import { ErrorText } from '../../costing/ingredients/shared';
@@ -21,12 +22,12 @@ export function CountView({ uuid }: { uuid: string }) {
   return (
     <>
       <PageHeader title={t('cnt_title')} />
-      <CountGate>{({ canAdjust }) => <Count uuid={uuid} canAdjust={canAdjust} />}</CountGate>
+      <CountGate>{({ canAdjust, isOwner }) => <Count uuid={uuid} canAdjust={canAdjust} isOwner={isOwner} />}</CountGate>
     </>
   );
 }
 
-function Count({ uuid, canAdjust }: { uuid: string; canAdjust: boolean }) {
+function Count({ uuid, canAdjust, isOwner }: { uuid: string; canAdjust: boolean; isOwner: boolean }) {
   const { t } = useI18n();
   const query = useStockCount(uuid);
   return (
@@ -39,7 +40,7 @@ function Count({ uuid, canAdjust }: { uuid: string; canAdjust: boolean }) {
       ) : !query.data ? (
         <LoadError error={query.error} retrying={query.isFetching} onRetry={() => void query.refetch()} />
       ) : (
-        <Loaded uuid={uuid} detail={query.data} canAdjust={canAdjust} />
+        <Loaded uuid={uuid} detail={query.data} canAdjust={canAdjust} isOwner={isOwner} />
       )}
     </div>
   );
@@ -47,9 +48,9 @@ function Count({ uuid, canAdjust }: { uuid: string; canAdjust: boolean }) {
 
 type Open = 'post' | 'reopen' | 'cancel' | null;
 
-function Loaded({ uuid, detail, canAdjust }: { uuid: string; detail: StockCountDetail; canAdjust: boolean }) {
+function Loaded({ uuid, detail, canAdjust, isOwner }: { uuid: string; detail: StockCountDetail; canAdjust: boolean; isOwner: boolean }) {
   const { t, language } = useI18n();
-  const userId = useAccess()?.userId ?? null;
+  const userId = useAccess()?.userId ?? getSession()?.user?.id ?? null;
   const [open, setOpen] = useState<Open>(null);
   const action = useStockCountAction(uuid, () => setOpen(null));
   const { count } = detail;
@@ -68,13 +69,27 @@ function Loaded({ uuid, detail, canAdjust }: { uuid: string; detail: StockCountD
         <StatusPill status={count.status} />
         {count.branch_name && <span>{count.branch_name}</span>}
         <span>{t('cnt_countedAt', { at: formatDateTime(count.counted_at ?? count.created_at, language) })}</span>
-        {counter && <span>{t('cnt_countedBy', { name: counter.name })}</span>}
-        {count.posted_by && <span>{t('cnt_approvedBy', { name: count.posted_by.name })}</span>}
+        {counter?.name && <span>{t('cnt_countedBy', { name: counter.name })}</span>}
+        {count.posted_by?.name && <span>{t('cnt_approvedBy', { name: count.posted_by.name })}</span>}
         {count.note && <span>{count.note}</span>}
         {count.cancel_reason && <span>{t('cnt_cancelReason', { reason: count.cancel_reason })}</span>}
       </div>
 
-      {count.status === 'draft' && <CountEntry uuid={uuid} detail={detail} />}
+      {count.status === 'draft' && count.reopen_reason && (
+        <p role="status" className="text-body font-bold text-warning-soft-fg">
+          {t('cnt_reopened', { reason: count.reopen_reason })}
+        </p>
+      )}
+      {/* Only whoever opened the draft, or the owner, types in it: an approver sends a submitted count back instead */}
+      {count.status === 'draft' &&
+        (own || isOwner ? (
+          <CountEntry uuid={uuid} detail={detail} />
+        ) : (
+          <>
+            <p className="text-footnote text-fg-muted">{t('cnt_readOnly')}</p>
+            <CountedLines detail={detail} />
+          </>
+        ))}
       {count.status === 'submitted' &&
         (canAdjust ? (
           <CountReview uuid={uuid} />

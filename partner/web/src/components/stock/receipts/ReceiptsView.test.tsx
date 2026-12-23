@@ -17,7 +17,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const ok = (data: unknown) => json({ success: true, data });
+const ok = (data: unknown, meta?: object) => json({ success: true, data, ...(meta ? { meta } : {}) });
 const me = (...permissions: string[]) => () => ok({ role: 'owner', permissions, branch_scoped: false, branch_id: null });
 const OWNER = ['stock.view', 'stock.manage', 'costs.view', 'costs.manage'];
 
@@ -28,7 +28,7 @@ const receipt = { uuid: 'r-1', branch_id: 3, received_at: '2026-12-22T06:00:00Z'
 const routes = (permissions: string[] = OWNER, post: (body: Record<string, unknown>) => Response = () => ok({}), seesMoney = permissions.includes('costs.view')) => ({
   'GET /api/v1/me/permissions': me(...permissions),
   'GET /api/v1/owner/branches': () => ok([{ id: 3, name: 'Chilonzor' }]),
-  'GET /api/v1/owner/stock/balances': () => ok({ balances: [{ ingredient_id: 1, name: "Go'sht", base_unit: 'kg', archived: false, quantity: '2.000000', last_in_at: null }] }),
+  'GET /api/v1/owner/stock/balances': () => ok({ balances: [{ ingredient_id: 1, name: "Go'sht", base_unit: 'kg', archived: false, quantity: '2.000000', last_in_at: null }] }, { low_count: 0 }),
   'GET /api/v1/owner/stock/receipts': () => ok({ sees_money: seesMoney, receipts: [receipt] }),
   'GET /api/v1/owner/stock/purchases': () => ok({ sees_money: seesMoney, purchases: [expense] }),
   'POST /api/v1/owner/stock/receipts': async (request: Request) => {

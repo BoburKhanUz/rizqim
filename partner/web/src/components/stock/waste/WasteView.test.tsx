@@ -12,8 +12,8 @@ signIn();
 const sent: Array<{ body: Record<string, unknown>; key: string | null }> = [];
 
 const writeoff = (over: object = {}) => ({
-  uuid: 'w-1', branch_id: 1, reason: 'spoiled', note: null, written_at: '2026-12-22T06:00:00Z', created_by_name: 'Vali', voided_at: null, void_reason: null,
-  total_amount: '190000.00', lines: [{ ingredient_id: 1, name: "Go'sht", base_unit: 'kg', quantity: '-2.000000' }], ...over,
+  uuid: 'w-1', branch_id: 1, reason: 'spoiled', reason_label: 'Buzildi', voided_by_name: null, note: null, written_at: '2026-12-22T06:00:00Z', created_by_name: 'Vali', voided_at: null, void_reason: null,
+  total_amount: '190000.00', lines: [{ ingredient_id: 1, name: "Go'sht", base_unit: 'kg', quantity: '2.000000' }], ...over,
 });
 
 // The money fields stay in the fixtures whatever sees_money says, so a test sees what the page hides
@@ -22,8 +22,9 @@ const report = (seesMoney: boolean) => ({
   ingredients: [{ reason: 'voided_cooked', ingredient_id: 1, name: "Go'sht", base_unit: 'kg', quantity: '0.300000', amount: '28500.00' }],
   ingredients_amount: '28500.00',
   dishes: [
-    { product_variant_id: 9, product_name: 'Osh', variant_name: 'Katta', reason: 'spoiled', quantity: '4', unit: 'portion', amount: '80000.00' },
-    { product_variant_id: 9, product_name: 'Osh', variant_name: 'Katta', reason: 'unsold', quantity: '7', unit: 'portion', amount: '140000.00' },
+    { product_id: 4, product_variant_id: 9, product_name: 'Osh', variant_name: 'Katta', reason: 'spoiled', quantity: '4', unit: 'portion', amount: '80000.00' },
+    { product_id: 4, product_variant_id: 9, product_name: 'Osh', variant_name: 'Katta', reason: 'unsold', quantity: '7', unit: 'portion', amount: '140000.00' },
+    { product_id: 5, product_variant_id: null, product_name: 'Ayron', variant_name: null, reason: 'dropped', quantity: '1.500', unit: 'l', amount: null },
   ],
   dishes_amount: '80000.00',
   unsold_amount: '140000.00',
@@ -89,7 +90,7 @@ describe('Chiqit', () => {
   it('asks before writing off more than the balance and confirms under the same key', async () => {
     mockFetch(
       routes(undefined, {
-        post: (body) => (body.confirm ? ok({ writeoff: writeoff() }) : refusal(422, "Miqdor qoldiqdan ko'p.", { reason: 'large_writeoff', lines: [{ index: 0 }] })),
+        post: (body) => (body.confirm ? ok({ writeoff: writeoff() }) : refusal(422, "Miqdor qoldiqdan ko'p.", { reason: 'large_writeoff', lines: [{ index: 0, name: "Go'sht" }] })),
       }),
     );
     const user = userEvent.setup();
@@ -139,6 +140,7 @@ describe('Chiqit', () => {
     expect(screen.getByText(/Jami: 28\s500 so'm/)).toBeInTheDocument();
     expect(screen.getByText(/Jami: 80\s000 so'm/)).toBeInTheDocument();
     expect(screen.getByText(/Sotilmay qolgani jami: 140\s000 so'm/)).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: '1,5 l' })).toBeInTheDocument();
     const query = new URL(calls.find((call) => call.url.includes('/waste'))!.url).searchParams;
     expect(query.get('branch_id')).toBe('1');
     expect(query.get('from')).toMatch(/^\d{4}-\d{2}-\d{2}$/);

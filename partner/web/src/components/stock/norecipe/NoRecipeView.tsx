@@ -28,12 +28,10 @@ export function NoRecipeView() {
   );
 }
 
-const recipeHref = (variantId: number) => `/costing/recipes/variant/${variantId}`;
-
-function DishName({ id, product, variant, link }: { id: number; product: string; variant: string | null; link: boolean }) {
+function DishName({ href, product, variant, link }: { href: string; product: string; variant: string | null; link: boolean }) {
   const name = [product, variant].filter(Boolean).join(' · ');
   return link ? (
-    <Link className="font-bold underline underline-offset-2" href={recipeHref(id)}>
+    <Link className="font-bold underline underline-offset-2" href={href}>
       {name}
     </Link>
   ) : (
@@ -99,7 +97,7 @@ function NoRecipe({ branchId, canCosting }: StockContext) {
                   {data.dishes.map((row) => (
                     <tr key={row.product_variant_id}>
                       <Td>
-                        <DishName id={row.product_variant_id} product={row.product_name} variant={row.variant_name} link={canCosting} />
+                        <DishName href={`/costing/recipes/variant/${row.product_variant_id}`} product={row.product_name} variant={row.variant_name} link={canCosting} />
                       </Td>
                       <Td numeric>{formatStock(row.quantity, language)}</Td>
                       <Td muted>{row.last_sold_at ? formatDate(row.last_sold_at, language) : '—'}</Td>
@@ -122,9 +120,9 @@ function NoRecipe({ branchId, canCosting }: StockContext) {
                 </thead>
                 <tbody>
                   {data.batches.map((row) => (
-                    <tr key={row.product_variant_id}>
+                    <tr key={`${row.product_id}-${row.product_variant_id}`}>
                       <Td>
-                        <DishName id={row.product_variant_id} product={row.product_name} variant={row.variant_name} link={canCosting} />
+                        <DishName href={row.product_variant_id === null ? `/costing/recipes/product/${row.product_id}` : `/costing/recipes/variant/${row.product_variant_id}`} product={row.product_name} variant={row.variant_name} link={canCosting} />
                       </Td>
                       <Td numeric>{row.batches}</Td>
                     </tr>

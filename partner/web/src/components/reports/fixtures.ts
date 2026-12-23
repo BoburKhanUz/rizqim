@@ -207,6 +207,7 @@ export const dailySettings = {
   recipients: 'owners',
   branch_ids: null,
   per_branch: false,
+  include_low_stock: true,
   timezone: 'Asia/Tashkent',
   next_due_at: '2026-10-21T23:30:00+05:00',
   send_times: ['22:00', '22:30', '23:00', '23:30', '00:00'],

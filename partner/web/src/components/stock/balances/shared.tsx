@@ -27,7 +27,7 @@ export interface StockContext {
   money: boolean;
   // stock.manage: thresholds and write-offs
   canManage: boolean;
-  // stock.adjust: voiding a write-off
+  // The owner or a manager with stock.adjust: voiding a write-off
   canAdjust: boolean;
   // costs.view or costs.manage: the recipe editor may be opened
   canCosting: boolean;
@@ -49,7 +49,7 @@ export function StockGate({ initialBranch, anyOf = STOCK_READERS, children }: { 
       rights={{
         money: access.can('costs.view') || access.can('costs.manage'),
         canManage: access.can('stock.manage'),
-        canAdjust: access.can('stock.adjust'),
+        canAdjust: access.approves,
         canCosting: access.can('costs.view') || access.can('costs.manage'),
       }}
     >

@@ -47,6 +47,7 @@ export function CountReview({ uuid }: { uuid: string }) {
   if (query.isPending) return <p className="text-body text-fg-muted">{t('loading')}</p>;
   if (query.isError) return <LoadError error={query.error} retrying={query.isFetching} onRetry={() => void query.refetch()} />;
   const { lines, after_count: after } = query.data;
+  const typed = lines.some((line) => line.entered_by?.name);
   const entries: Array<StockCountAfterEntry & { label: string }> = [
     ...after.receipts.map((entry) => ({ ...entry, label: t('cnt_afterReceipt') })),
     ...after.writeoffs.map((entry) => ({ ...entry, label: t('cnt_afterWriteoff') })),
@@ -62,6 +63,7 @@ export function CountReview({ uuid }: { uuid: string }) {
               <Th numeric>{t('cnt_colExpected')}</Th>
               <Th numeric>{t('cnt_colDifference')}</Th>
               <Th>{t('cnt_colUnit')}</Th>
+              {typed && <Th>{t('cnt_colEnteredBy')}</Th>}
             </tr>
           </thead>
           <tbody>
@@ -74,6 +76,7 @@ export function CountReview({ uuid }: { uuid: string }) {
                   {formatStock(line.difference, language, true)}
                 </Td>
                 <Td muted>{line.base_unit ? unitLabel(line.base_unit, language) : '—'}</Td>
+                {typed && <Td muted>{line.entered_by?.name ?? '—'}</Td>}
               </tr>
             ))}
           </tbody>
@@ -89,11 +92,9 @@ export function CountReview({ uuid }: { uuid: string }) {
                 <span className="font-bold">
                   {entry.label} · {formatDateTime(entry.occurred_at, language)}
                 </span>
-                {entry.lines && (
-                  <span className="block text-footnote">
-                    {entry.lines.map((line) => `${line.name}: ${formatStock(line.quantity, language)}${line.base_unit ? ` ${unitLabel(line.base_unit, language)}` : ''}`).join(', ')}
-                  </span>
-                )}
+                <span className="block text-footnote">
+                  {entry.lines.map((line) => `${line.name}: ${formatStock(line.quantity, language)}${line.base_unit ? ` ${unitLabel(line.base_unit, language)}` : ''}`).join(', ')}
+                </span>
               </li>
             ))}
           </ul>
