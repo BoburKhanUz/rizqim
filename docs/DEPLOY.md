@@ -94,7 +94,8 @@ PgBouncer `STARTUP_WAIT_SECONDS` (120) ichida javob bermasa, konteyner xato bila
 `SANCTUM_LAST_USED_AT_THROTTLE_MINUTES` (5; token `last_used_at` ko'pi bilan shuncha daqiqada bir yoziladi, `0` = har so'rovda),
 `ORDERS_KDS_CLOSED_COUNTER_MINUTES` (240; to'langan, raqami berilmagan chipta oshxona ekranida shuncha turadi),
 `ADMIN_BROADCAST_RATE_PER_SECOND` (5) va `ADMIN_BROADCAST_WAVE_SIZE` (20; ommaviy e'lon tezligi). Yangi migratsiyalar indekslarni
-`CONCURRENTLY` quradi (yozuvlar to'xtamaydi). Batafsil: [OPERATIONS.md](OPERATIONS.md), 13-bo'lim.
+`CONCURRENTLY` quradi (yozuvlar to'xtamaydi). Batafsil: [OPERATIONS.md](OPERATIONS.md), 13-bo'lim; har migratsiyaning qulfi va
+tinch soat kerakligi: 46-bo'lim.
 
 **PHP-FPM pullari (M1, ixtiyoriy, `backend/.env`).** `backend` konteynerida to'rtta php-fpm puli: `critical` (kassa, oshxona
 ekrani, terminal, to'lov webhook'lari, salomatlik tekshiruvi), `market` (Mini App mijozining o'qish so'rovlari: cheklangan),
@@ -308,6 +309,21 @@ Qadamlari batafsil (2FA, jamoa, rollar): [guides/boshqaruv-markazi.md](guides/bo
 > qo'yilishini **bir soatgacha** to'sadi (tannarx va ombor qoldig'i shu vaqt orqada qoladi; sotuv, to'lov va cheklar
 > to'xtamaydi). Batafsil: [OPERATIONS.md](OPERATIONS.md), 45.2.
 
+> **V to'lqini relizi (navbat chegaralari, «Harakatlar» indeksi).** (1) `/health` va Monitoring endi `reports` va `sweep`
+> navbatini **hajmi bilan emas, eng eski tayyor vazifaning kutish vaqti bilan** baholaydi (30 / 15 daqiqa): kechki
+> hisobotlar to'lqini (do'konga bittadan vazifa) endi yolg'on `degraded` bermaydi. **Bir marta:** `backend/.env` da eski
+> namunadan qolgan `HEALTH_REPORTS_BACKLOG_WARN=50` bo'lsa o'chiring yoki `0` qiling (u turgan bo'lsa eski son
+> chegarasi ishlayveradi). Yangi ixtiyoriy o'zgaruvchilar: `HEALTH_REPORTS_AGE_WARN_MINUTES` (30),
+> `HEALTH_SWEEP_AGE_WARN_MINUTES` (15), `HEALTH_REPORTS_BACKLOG_WARN` / `HEALTH_SWEEP_BACKLOG_WARN` (0 = son chegarasi
+> yo'q). Batafsil: [OPERATIONS.md](OPERATIONS.md), 45.5. (2) Yangi migratsiya
+> `2027_01_04_100100_add_branch_history_index_to_stock_movements`: `CONCURRENTLY`, yozuv to'xtamaydi, tinch soat kerak
+> emas (million daftar qatoriga ~0,5 s, taxmin); faqat zaxira oynasida (Toshkent 02:30–04:30) joylamang.
+
+**Migratsiyalarning qulflari.** Har migratsiya qanday qulf olishi, qancha turishi va tinch soat kerak-kerakmasligi:
+[OPERATIONS.md](OPERATIONS.md), 46-bo'lim (2026_12_19 dan keyingilari; undan oldingilari 13-, 20-, 24- va 29-bo'limlarda).
+A1–A3 (tannarx, ombor), S va V to'lqinlarining hech bir migratsiyasi tinch soat talab qilmaydi; A2 relizidan oldin
+44-bo'limdagi tekshiruv so'rovlarini ishga tushiring.
+
 **Yangilash:** `git pull && docker compose up -d --build` (deploy qadamlari: yuqoridagi jadval). Migratsiya oldidan zaxira oling (`backup` xizmati bilan: `docker compose exec backup sh /usr/local/bin/backup.sh`, yoki oddiy SQL dump):
 
 ```bash
@@ -377,6 +393,7 @@ Bu repodagi migratsiyalardan ehtiyot talab qiladiganlari (qolganlarining `down()
 - `add_promo_code_id_to_orders_table` indekslarni `CREATE INDEX CONCURRENTLY` bilan tranzaksiyasiz quradi: yarim yo'lda to'xtasa `INVALID` indeks qolishi mumkin (`\d orders`), uni `DROP INDEX CONCURRENTLY <nom>` bilan o'chirib qayta yurgizing. `add_non_negative_stock_check_...` ham tranzaksiyasiz (`NOT VALID`, so'ng `VALIDATE`), uni qayta yurgizish xavfsiz.
 - `partition_journals` (M3): `audit_logs`, `fiscal_receipts` va `notification_logs` oylik bo'linmalarga o'tadi. Har jadval bitta tranzaksiyada o'tkaziladi: shu jadvalga yozish taxminan har 140 000 qatorga 1 soniya to'xtaydi; 200 000 qatordan katta jadvalda migratsiya to'xtaydi va tinch vaqtda bajariladigan buyruqni aytadi (OPERATIONS.md, 20-bo'lim). `down()` ham shu qoida bilan ishlaydi va ajratilgan (arxivlanmagan) oylar bo'lsa rad etiladi. Arxivlangan va bazadan o'chirilgan oylar `down()` bilan qaytmaydi: `scripts/archive-restore.sh`.
 - `2026_12_09_100000_add_payme_key_digest_to_stores_table`, `2026_12_09_100100_scope_payment_transaction_ids_by_merchant_account`, `2026_12_09_100200_inline_payments_parent_store_lookup`, `2026_12_09_100300_add_payme_statement_index_to_payments` (Payme kaliti dayjesti, to'lovning merchant hisobi): **`down()` ni yangi kod ishlab turganda bajarmang** (yangi kod o'chiriladigan ustunlarga yozadi: to'lovlar va do'kon saqlash yiqiladi). Avval kodni qaytaring, keyin qaytaring; odatda esa qaytarish shart emas — ular eski kod bilan ishlaydi. Faqat kod qaytarilganda eski release do'kon JSON'ida `payme_key_digest` ni ko'rsatadi (kalitning HMAC'i, kalit emas) va kalit o'zgarsa dayjestni yangilamaydi: yangi kod qayta joylanganda backend entrypoint `php artisan payments:payme-digests` ni o'zi bajaradi (deploy'siz bo'lsa qo'lda). Qulflar, vaqt va buyruq: OPERATIONS.md, 29-bo'lim.
+- `2027_01_02_100200_add_waste_index_to_stock_movements`, `2027_01_02_100210_merge_stock_ledger_history_indexes`, `2027_01_03_100300_add_shift_store_order_index_to_payments`, `2027_01_04_100100_add_branch_history_index_to_stock_movements` (S va V to'lqinlari: indekslar): `up()` ham, `down()` ham `CONCURRENTLY` (yozuv to'xtamaydi) va eski kodga xalaqit bermaydi, shuning uchun kod qaytarilganda ularni qaytarish shart emas. Yarim yo'lda to'xtasa `INVALID` indeks qolishi mumkin: migratsiyani qayta yurgizish uni o'zi qayta quradi (tekshirish buyrug'i: OPERATIONS.md, 46-bo'lim). `merge_stock_ledger_history_indexes` ning `down()` i ikki eski indeksni qayta quradi (daftar hajmiga qarab soniyalar-daqiqalar).
 - Eng ishonchli yo'l — `pg_dump` zaxirasidan tiklash (yoki uzluksiz zaxira yoqilgan bo'lsa, vaqtga qaytarib tiklash: OPERATIONS.md, 18-bo'lim).
 
 **To'lov tizimlari (P4 wave 3 migratsiyasidan keyin).** `2026_11_06_300200_add_mode_to_payment_providers_table` hamma

@@ -10,17 +10,20 @@ use App\Services\Admin\Monitoring\QueueInspector;
 use App\Support\HealthReport;
 
 /**
- * Wave S: the oldest job that is ready to run in a background queue has waited `threshold` minutes (warning) or
+ * Wave S: a job of a background queue has been due and not started for `threshold` minutes (warning) or
  * `threshold_secondary` minutes (critical). One rule per queue, each with the thresholds of its own rhythm:
  *
  *  - `sweep_queue_age`: the cost and stock sweep (App\Jobs\CostSoldLines, every five minutes, worker `queue-sweep`);
  *  - `reports_queue_age`: the owners' nightly reports, the CSV exports and the rollups (worker `queue-reports`).
  *
- * The age is QueueInspector's (the oldest ready job; a job that is delayed or being run is not waiting). On Redis it
- * is counted from the moment the job was dispatched, so a nightly report that was spread behind the others
- * (reports.daily.rate_per_second) looks older by its delay: at most a few minutes, far below the thresholds.
+ * The age is QueueInspector's "overdue since", the same on the database and the Redis queue: counted from the moment
+ * a job may run (a nightly report spread behind the others by reports.daily.rate_per_second is not waiting until its
+ * turn comes, and neither is a job being run), and it also sees what only a worker would move on: on Redis a due job
+ * still in the delayed set (every nightly report starts there, so a dead `queue-reports` left the list empty: wave V
+ * review, S1) and, on both drivers, a job whose worker died and whose reservation ran out.
  * A queue whose size cannot be read is unknown (the alerts stay as they are); an empty one is fine.
- * QueueBacklogCheck leaves the age of these queues to this check (their size it still watches).
+ * QueueBacklogCheck leaves these queues to this check entirely (wave V: their size is no alarm, one job per store
+ * at once is their ordinary rhythm).
  */
 class QueueAgeCheck implements AlertCheck
 {

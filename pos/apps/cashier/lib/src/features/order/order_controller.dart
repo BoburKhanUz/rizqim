@@ -111,6 +111,9 @@ class OrderController extends ChangeNotifier {
 
   bool get isOpen => _order == null ? _uuid == null : _order!.isOpen;
 
+  /// The till works from its copies and its queue right now (no server).
+  bool get offline => data.offline?.active ?? false;
+
   /// Wave S: a `ready` order (a counter order whose number is on the customers' board, not paid) that has no live line
   /// left: nothing to bill, and the number would stay on the board. The order page offers to cancel it.
   bool get readyWithNothingLeft {
@@ -517,6 +520,12 @@ class OrderController extends ChangeNotifier {
     if (ok && item.wasSent) {
       final PosOrderItem? voided = _order?.item(item.id);
       if (voided != null) unawaited(tickets.printVoid(_order!, voided));
+    }
+    if (ok && offline && readyWithNothingLeft) {
+      // Wave V: online the order page offers the cancel now; offline nothing can cancel it (no queued operation)
+      _emit(
+        "Buyurtmada taom qolmadi, raqami «Tayyor» bo'lib turibdi: internet tiklangach bekor qiling.",
+      );
     }
     return ok;
   }

@@ -1,0 +1,575 @@
+# AFTER = ... AND id <= (SELECT max(id) FROM <ledger> WHERE store_id = ? AND branch_id = ?) ORDER BY id DESC LIMIT 51
+### [sim6] quiet branch 37, first page
+                                                                                       QUERY PLAN                                                                                       
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.91..16.71 rows=51 width=653) (actual time=0.076..0.087 rows=51 loops=1)
+   Buffers: shared hit=12
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=0.48..0.49 rows=1 width=8) (actual time=0.058..0.059 rows=1 loops=1)
+           Buffers: shared hit=7
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=0.42..0.48 rows=1 width=8) (actual time=0.057..0.057 rows=1 loops=1)
+                   Buffers: shared hit=7
+                   ->  Index Only Scan Backward using sim6_store_id_branch_id_id_idx1 on sim6 sim6_1  (cost=0.42..4273.18 rows=80567 width=8) (actual time=0.057..0.057 rows=1 loops=1)
+                         Index Cond: ((store_id = 37) AND (branch_id = 37) AND (id IS NOT NULL))
+                         Heap Fetches: 0
+                         Buffers: shared hit=7
+   ->  Index Scan Backward using sim6_pkey on sim6  (cost=0.42..8322.43 rows=26856 width=653) (actual time=0.076..0.082 rows=51 loops=1)
+         Index Cond: (id <= $1)
+         Filter: ((store_id = 37) AND (branch_id = 37))
+         Buffers: shared hit=12
+ Planning:
+   Buffers: shared hit=376
+ Planning Time: 0.708 ms
+ Execution Time: 0.130 ms
+(20 rows)
+
+### [sim6] quiet branch 37, deep page (cursor = its 10 000th row)
+                                                                                       QUERY PLAN                                                                                       
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.91..17.67 rows=51 width=653) (actual time=0.066..0.077 rows=51 loops=1)
+   Buffers: shared hit=14
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=0.48..0.49 rows=1 width=8) (actual time=0.012..0.012 rows=1 loops=1)
+           Buffers: shared hit=4
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=0.42..0.48 rows=1 width=8) (actual time=0.010..0.011 rows=1 loops=1)
+                   Buffers: shared hit=4
+                   ->  Index Only Scan Backward using sim6_store_id_branch_id_id_idx1 on sim6 sim6_1  (cost=0.42..4273.18 rows=80567 width=8) (actual time=0.010..0.010 rows=1 loops=1)
+                         Index Cond: ((store_id = 37) AND (branch_id = 37) AND (id IS NOT NULL))
+                         Heap Fetches: 0
+                         Buffers: shared hit=4
+   ->  Index Scan Backward using sim6_pkey on sim6  (cost=0.42..581.82 rows=1769 width=653) (actual time=0.066..0.072 rows=51 loops=1)
+         Index Cond: ((id < 10000) AND (id <= $1))
+         Filter: ((store_id = 37) AND (branch_id = 37))
+         Buffers: shared hit=14
+ Planning:
+   Buffers: shared hit=14
+ Planning Time: 0.250 ms
+ Execution Time: 0.098 ms
+(20 rows)
+
+### [sim6] quiet branch 37, kind=sale
+                                                                                       QUERY PLAN                                                                                       
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.91..17.56 rows=51 width=653) (actual time=0.019..0.030 rows=51 loops=1)
+   Buffers: shared hit=9
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=0.48..0.49 rows=1 width=8) (actual time=0.009..0.009 rows=1 loops=1)
+           Buffers: shared hit=4
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=0.42..0.48 rows=1 width=8) (actual time=0.008..0.008 rows=1 loops=1)
+                   Buffers: shared hit=4
+                   ->  Index Only Scan Backward using sim6_store_id_branch_id_id_idx1 on sim6 sim6_1  (cost=0.42..4273.18 rows=80567 width=8) (actual time=0.008..0.008 rows=1 loops=1)
+                         Index Cond: ((store_id = 37) AND (branch_id = 37) AND (id IS NOT NULL))
+                         Heap Fetches: 0
+                         Buffers: shared hit=4
+   ->  Index Scan Backward using sim6_pkey on sim6  (cost=0.42..8739.10 rows=26768 width=653) (actual time=0.019..0.026 rows=51 loops=1)
+         Index Cond: (id <= $1)
+         Filter: ((store_id = 37) AND (branch_id = 37) AND ((kind)::text = 'sale'::text))
+         Buffers: shared hit=9
+ Planning:
+   Buffers: shared hit=11
+ Planning Time: 0.195 ms
+ Execution Time: 0.046 ms
+(20 rows)
+
+### [sim6] quiet branch 37, kind=in
+                                                                                       QUERY PLAN                                                                                       
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.76..30.98 rows=51 width=653) (actual time=0.034..0.121 rows=51 loops=1)
+   Buffers: shared hit=57
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=0.48..0.49 rows=1 width=8) (actual time=0.016..0.016 rows=1 loops=1)
+           Buffers: shared hit=4
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=0.42..0.48 rows=1 width=8) (actual time=0.014..0.015 rows=1 loops=1)
+                   Buffers: shared hit=4
+                   ->  Index Only Scan Backward using sim6_store_id_branch_id_id_idx1 on sim6 sim6_1  (cost=0.42..4273.18 rows=80567 width=8) (actual time=0.014..0.014 rows=1 loops=1)
+                         Index Cond: ((store_id = 37) AND (branch_id = 37) AND (id IS NOT NULL))
+                         Heap Fetches: 0
+                         Buffers: shared hit=4
+   ->  Index Scan Backward using sim6_store_id_branch_id_id_idx on sim6  (cost=0.28..52.41 rows=88 width=653) (actual time=0.033..0.088 rows=51 loops=1)
+         Index Cond: ((store_id = 37) AND (branch_id = 37) AND (id <= $1))
+         Filter: ((kind)::text = 'in'::text)
+         Buffers: shared hit=57
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.224 ms
+ Execution Time: 0.146 ms
+(20 rows)
+
+### [sim6] quiet branch 37, one ingredient
+                                                                                       QUERY PLAN                                                                                       
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.91..657.27 rows=51 width=653) (actual time=0.021..0.252 rows=51 loops=1)
+   Buffers: shared hit=54
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=0.48..0.49 rows=1 width=8) (actual time=0.010..0.011 rows=1 loops=1)
+           Buffers: shared hit=4
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=0.42..0.48 rows=1 width=8) (actual time=0.009..0.009 rows=1 loops=1)
+                   Buffers: shared hit=4
+                   ->  Index Only Scan Backward using sim6_store_id_branch_id_id_idx1 on sim6 sim6_1  (cost=0.42..4273.18 rows=80567 width=8) (actual time=0.009..0.009 rows=1 loops=1)
+                         Index Cond: ((store_id = 37) AND (branch_id = 37) AND (id IS NOT NULL))
+                         Heap Fetches: 0
+                         Buffers: shared hit=4
+   ->  Index Scan Backward using sim6_pkey on sim6  (cost=0.42..8739.10 rows=679 width=653) (actual time=0.021..0.247 rows=51 loops=1)
+         Index Cond: (id <= $1)
+         Filter: ((store_id = 37) AND (branch_id = 37) AND (ingredient_id = 7))
+         Rows Removed by Filter: 2003
+         Buffers: shared hit=54
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.204 ms
+ Execution Time: 0.270 ms
+(21 rows)
+
+### [sim6] normal branch 62, first page
+                                                                                       QUERY PLAN                                                                                       
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.91..15.62 rows=51 width=653) (actual time=0.034..0.074 rows=51 loops=1)
+   Buffers: shared hit=14
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=0.48..0.49 rows=1 width=8) (actual time=0.017..0.017 rows=1 loops=1)
+           Buffers: shared hit=4
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=0.42..0.48 rows=1 width=8) (actual time=0.016..0.016 rows=1 loops=1)
+                   Buffers: shared hit=4
+                   ->  Index Only Scan Backward using sim6_store_id_branch_id_id_idx1 on sim6 sim6_1  (cost=0.42..4587.41 rows=86533 width=8) (actual time=0.015..0.015 rows=1 loops=1)
+                         Index Cond: ((store_id = 62) AND (branch_id = 62) AND (id IS NOT NULL))
+                         Heap Fetches: 0
+                         Buffers: shared hit=4
+   ->  Index Scan Backward using sim6_pkey on sim6  (cost=0.42..8322.43 rows=28844 width=653) (actual time=0.033..0.070 rows=51 loops=1)
+         Index Cond: (id <= $1)
+         Filter: ((store_id = 62) AND (branch_id = 62))
+         Rows Removed by Filter: 200
+         Buffers: shared hit=14
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.195 ms
+ Execution Time: 0.098 ms
+(21 rows)
+
+### [sim6] normal branch 62, deep page (cursor 250000)
+                                                                                       QUERY PLAN                                                                                       
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.91..16.36 rows=51 width=653) (actual time=0.067..0.101 rows=51 loops=1)
+   Buffers: shared hit=14
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=0.48..0.49 rows=1 width=8) (actual time=0.050..0.050 rows=1 loops=1)
+           Buffers: shared hit=4
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=0.42..0.48 rows=1 width=8) (actual time=0.048..0.049 rows=1 loops=1)
+                   Buffers: shared hit=4
+                   ->  Index Only Scan Backward using sim6_store_id_branch_id_id_idx1 on sim6 sim6_1  (cost=0.42..4587.41 rows=86533 width=8) (actual time=0.048..0.048 rows=1 loops=1)
+                         Index Cond: ((store_id = 62) AND (branch_id = 62) AND (id IS NOT NULL))
+                         Heap Fetches: 0
+                         Buffers: shared hit=4
+   ->  Index Scan Backward using sim6_pkey on sim6  (cost=0.42..8739.10 rows=28844 width=653) (actual time=0.066..0.096 rows=51 loops=1)
+         Index Cond: ((id < 250000) AND (id <= $1))
+         Filter: ((store_id = 62) AND (branch_id = 62))
+         Rows Removed by Filter: 202
+         Buffers: shared hit=14
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.171 ms
+ Execution Time: 0.118 ms
+(21 rows)
+
+### [sim6] normal branch 62, last 7 days
+                                                                                       QUERY PLAN                                                                                       
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.91..71.45 rows=51 width=653) (actual time=0.017..0.062 rows=51 loops=1)
+   Buffers: shared hit=14
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=0.48..0.49 rows=1 width=8) (actual time=0.011..0.011 rows=1 loops=1)
+           Buffers: shared hit=4
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=0.42..0.48 rows=1 width=8) (actual time=0.010..0.010 rows=1 loops=1)
+                   Buffers: shared hit=4
+                   ->  Index Only Scan Backward using sim6_store_id_branch_id_id_idx1 on sim6 sim6_1  (cost=0.42..4587.41 rows=86533 width=8) (actual time=0.010..0.010 rows=1 loops=1)
+                         Index Cond: ((store_id = 62) AND (branch_id = 62) AND (id IS NOT NULL))
+                         Heap Fetches: 0
+                         Buffers: shared hit=4
+   ->  Index Scan Backward using sim6_pkey on sim6  (cost=0.42..9572.43 rows=6920 width=653) (actual time=0.017..0.057 rows=51 loops=1)
+         Index Cond: (id <= $1)
+         Filter: ((store_id = 62) AND (branch_id = 62) AND (posted_at >= (now() - '7 days'::interval)))
+         Rows Removed by Filter: 200
+         Buffers: shared hit=14
+ Planning:
+   Buffers: shared hit=13
+ Planning Time: 0.200 ms
+ Execution Time: 0.076 ms
+(21 rows)
+
+### [sim6] normal branch 62, kind=in
+                                                                                       QUERY PLAN                                                                                       
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.76..32.73 rows=51 width=653) (actual time=0.019..0.019 rows=0 loops=1)
+   Buffers: shared hit=6
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=0.48..0.49 rows=1 width=8) (actual time=0.014..0.014 rows=1 loops=1)
+           Buffers: shared hit=4
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=0.42..0.48 rows=1 width=8) (actual time=0.013..0.013 rows=1 loops=1)
+                   Buffers: shared hit=4
+                   ->  Index Only Scan Backward using sim6_store_id_branch_id_id_idx1 on sim6 sim6_1  (cost=0.42..4587.41 rows=86533 width=8) (actual time=0.013..0.013 rows=1 loops=1)
+                         Index Cond: ((store_id = 62) AND (branch_id = 62) AND (id IS NOT NULL))
+                         Heap Fetches: 0
+                         Buffers: shared hit=4
+   ->  Index Scan Backward using sim6_store_id_branch_id_id_idx on sim6  (cost=0.28..59.20 rows=94 width=653) (actual time=0.018..0.018 rows=0 loops=1)
+         Index Cond: ((store_id = 62) AND (branch_id = 62) AND (id <= $1))
+         Filter: ((kind)::text = 'in'::text)
+         Buffers: shared hit=6
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.187 ms
+ Execution Time: 0.032 ms
+(20 rows)
+
+### [sim6] normal branch 62, one ingredient
+                                                                                       QUERY PLAN                                                                                       
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.91..612.26 rows=51 width=653) (actual time=0.049..1.711 rows=51 loops=1)
+   Buffers: shared hit=236
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=0.48..0.49 rows=1 width=8) (actual time=0.021..0.023 rows=1 loops=1)
+           Buffers: shared hit=4
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=0.42..0.48 rows=1 width=8) (actual time=0.020..0.022 rows=1 loops=1)
+                   Buffers: shared hit=4
+                   ->  Index Only Scan Backward using sim6_store_id_branch_id_id_idx1 on sim6 sim6_1  (cost=0.42..4587.41 rows=86533 width=8) (actual time=0.020..0.021 rows=1 loops=1)
+                         Index Cond: ((store_id = 62) AND (branch_id = 62) AND (id IS NOT NULL))
+                         Heap Fetches: 0
+                         Buffers: shared hit=4
+   ->  Index Scan Backward using sim6_pkey on sim6  (cost=0.42..8739.10 rows=729 width=653) (actual time=0.049..1.702 rows=51 loops=1)
+         Index Cond: (id <= $1)
+         Filter: ((store_id = 62) AND (branch_id = 62) AND (ingredient_id = 7))
+         Rows Removed by Filter: 10360
+         Buffers: shared hit=236
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.150 ms
+ Execution Time: 1.732 ms
+(21 rows)
+
+### [sim6] empty branch 999999
+                                                                           QUERY PLAN                                                                           
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=4.88..12.90 rows=1 width=653) (actual time=0.015..0.015 rows=0 loops=1)
+   Buffers: shared hit=3
+   InitPlan 1 (returns $1)
+     ->  Aggregate  (cost=4.45..4.46 rows=1 width=8) (actual time=0.009..0.009 rows=1 loops=1)
+           Buffers: shared hit=3
+           ->  Index Only Scan using sim6_store_id_branch_id_id_idx1 on sim6 sim6_1  (cost=0.42..4.44 rows=1 width=8) (actual time=0.007..0.007 rows=0 loops=1)
+                 Index Cond: ((store_id = 999999) AND (branch_id = 999999))
+                 Heap Fetches: 0
+                 Buffers: shared hit=3
+   ->  Index Scan Backward using sim6_store_id_branch_id_id_idx1 on sim6  (cost=0.42..8.44 rows=1 width=653) (actual time=0.014..0.014 rows=0 loops=1)
+         Index Cond: ((store_id = 999999) AND (branch_id = 999999) AND (id <= $1))
+         Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.176 ms
+ Execution Time: 0.035 ms
+(16 rows)
+
+### [sim300] quiet branch 5000, first page
+                                                                                          QUERY PLAN                                                                                          
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.91..65.54 rows=51 width=653) (actual time=0.072..0.082 rows=51 loops=1)
+   Buffers: shared hit=8
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=0.48..0.49 rows=1 width=8) (actual time=0.024..0.025 rows=1 loops=1)
+           Buffers: shared hit=4
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=0.42..0.48 rows=1 width=8) (actual time=0.023..0.023 rows=1 loops=1)
+                   Buffers: shared hit=4
+                   ->  Index Only Scan Backward using sim300_store_id_branch_id_id_idx1 on sim300 sim300_1  (cost=0.42..1123.67 rows=19700 width=8) (actual time=0.022..0.023 rows=1 loops=1)
+                         Index Cond: ((store_id = 5000) AND (branch_id = 5000) AND (id IS NOT NULL))
+                         Heap Fetches: 0
+                         Buffers: shared hit=4
+   ->  Index Scan Backward using sim300_pkey on sim300  (cost=0.42..8322.43 rows=6567 width=653) (actual time=0.071..0.077 rows=51 loops=1)
+         Index Cond: (id <= $1)
+         Filter: ((store_id = 5000) AND (branch_id = 5000))
+         Buffers: shared hit=8
+ Planning:
+   Buffers: shared hit=262
+ Planning Time: 0.421 ms
+ Execution Time: 0.101 ms
+(20 rows)
+
+### [sim300] quiet branch 5000, deep page (cursor = its 10 000th row)
+                                                                                          QUERY PLAN                                                                                          
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.91..69.67 rows=51 width=653) (actual time=0.023..0.032 rows=51 loops=1)
+   Buffers: shared hit=8
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=0.48..0.49 rows=1 width=8) (actual time=0.012..0.012 rows=1 loops=1)
+           Buffers: shared hit=4
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=0.42..0.48 rows=1 width=8) (actual time=0.010..0.011 rows=1 loops=1)
+                   Buffers: shared hit=4
+                   ->  Index Only Scan Backward using sim300_store_id_branch_id_id_idx1 on sim300 sim300_1  (cost=0.42..1123.67 rows=19700 width=8) (actual time=0.010..0.010 rows=1 loops=1)
+                         Index Cond: ((store_id = 5000) AND (branch_id = 5000) AND (id IS NOT NULL))
+                         Heap Fetches: 0
+                         Buffers: shared hit=4
+   ->  Index Scan Backward using sim300_pkey on sim300  (cost=0.42..526.20 rows=390 width=653) (actual time=0.022..0.028 rows=51 loops=1)
+         Index Cond: ((id < 10000) AND (id <= $1))
+         Filter: ((store_id = 5000) AND (branch_id = 5000))
+         Buffers: shared hit=8
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.168 ms
+ Execution Time: 0.048 ms
+(20 rows)
+
+### [sim300] quiet branch 5000, kind=sale
+                                                                                          QUERY PLAN                                                                                          
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.91..69.00 rows=51 width=653) (actual time=0.026..0.036 rows=51 loops=1)
+   Buffers: shared hit=8
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=0.48..0.49 rows=1 width=8) (actual time=0.014..0.014 rows=1 loops=1)
+           Buffers: shared hit=4
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=0.42..0.48 rows=1 width=8) (actual time=0.013..0.013 rows=1 loops=1)
+                   Buffers: shared hit=4
+                   ->  Index Only Scan Backward using sim300_store_id_branch_id_id_idx1 on sim300 sim300_1  (cost=0.42..1123.67 rows=19700 width=8) (actual time=0.012..0.012 rows=1 loops=1)
+                         Index Cond: ((store_id = 5000) AND (branch_id = 5000) AND (id IS NOT NULL))
+                         Heap Fetches: 0
+                         Buffers: shared hit=4
+   ->  Index Scan Backward using sim300_pkey on sim300  (cost=0.42..8739.10 rows=6546 width=653) (actual time=0.025..0.031 rows=51 loops=1)
+         Index Cond: (id <= $1)
+         Filter: ((store_id = 5000) AND (branch_id = 5000) AND ((kind)::text = 'sale'::text))
+         Buffers: shared hit=8
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.193 ms
+ Execution Time: 0.055 ms
+(20 rows)
+
+### [sim300] quiet branch 5000, kind=in
+                                                                                          QUERY PLAN                                                                                          
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.77..8.79 rows=21 width=653) (actual time=0.022..0.096 rows=51 loops=1)
+   Buffers: shared hit=59
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=0.48..0.49 rows=1 width=8) (actual time=0.012..0.012 rows=1 loops=1)
+           Buffers: shared hit=4
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=0.42..0.48 rows=1 width=8) (actual time=0.010..0.011 rows=1 loops=1)
+                   Buffers: shared hit=4
+                   ->  Index Only Scan Backward using sim300_store_id_branch_id_id_idx1 on sim300 sim300_1  (cost=0.42..1123.67 rows=19700 width=8) (actual time=0.010..0.010 rows=1 loops=1)
+                         Index Cond: ((store_id = 5000) AND (branch_id = 5000) AND (id IS NOT NULL))
+                         Heap Fetches: 0
+                         Buffers: shared hit=4
+   ->  Index Scan Backward using sim300_store_id_branch_id_id_idx on sim300  (cost=0.28..8.30 rows=21 width=653) (actual time=0.021..0.091 rows=51 loops=1)
+         Index Cond: ((store_id = 5000) AND (branch_id = 5000) AND (id <= $1))
+         Filter: ((kind)::text = 'in'::text)
+         Buffers: shared hit=59
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.177 ms
+ Execution Time: 0.115 ms
+(20 rows)
+
+### [sim300] quiet branch 5000, one ingredient
+                                                                                          QUERY PLAN                                                                                          
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=1616.99..1617.11 rows=51 width=653) (actual time=1.296..1.303 rows=51 loops=1)
+   Buffers: shared hit=441
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=0.48..0.49 rows=1 width=8) (actual time=0.014..0.015 rows=1 loops=1)
+           Buffers: shared hit=4
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=0.42..0.48 rows=1 width=8) (actual time=0.013..0.014 rows=1 loops=1)
+                   Buffers: shared hit=4
+                   ->  Index Only Scan Backward using sim300_store_id_branch_id_id_idx1 on sim300 sim300_1  (cost=0.42..1123.67 rows=19700 width=8) (actual time=0.013..0.013 rows=1 loops=1)
+                         Index Cond: ((store_id = 5000) AND (branch_id = 5000) AND (id IS NOT NULL))
+                         Heap Fetches: 0
+                         Buffers: shared hit=4
+   ->  Sort  (cost=1616.50..1616.93 rows=173 width=653) (actual time=1.295..1.298 rows=51 loops=1)
+         Sort Key: sim300.id DESC
+         Sort Method: top-N heapsort  Memory: 38kB
+         Buffers: shared hit=441
+         ->  Bitmap Heap Scan on sim300  (cost=994.01..1610.73 rows=173 width=653) (actual time=0.794..1.201 rows=488 loops=1)
+               Recheck Cond: ((ingredient_id = 7) AND (id <= $1) AND (store_id = 5000) AND (branch_id = 5000))
+               Heap Blocks: exact=328
+               Buffers: shared hit=438
+               ->  BitmapAnd  (cost=994.01..994.01 rows=173 width=0) (actual time=0.760..0.761 rows=0 loops=1)
+                     Buffers: shared hit=110
+                     ->  Bitmap Index Scan on sim300_ingredient_id_id_idx  (cost=0.00..116.25 rows=4383 width=0) (actual time=0.078..0.078 rows=488 loops=1)
+                           Index Cond: ((ingredient_id = 7) AND (id <= $1))
+                           Buffers: shared hit=8
+                     ->  Bitmap Index Scan on sim300_store_id_branch_id_posted_at_idx  (cost=0.00..877.42 rows=19700 width=0) (actual time=0.673..0.673 rows=20000 loops=1)
+                           Index Cond: ((store_id = 5000) AND (branch_id = 5000))
+                           Buffers: shared hit=102
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.192 ms
+ Execution Time: 1.332 ms
+(32 rows)
+
+### [sim300] normal branch 1100, first page
+                                                                                        QUERY PLAN                                                                                         
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.91..200.47 rows=51 width=653) (actual time=0.025..0.191 rows=51 loops=1)
+   Buffers: shared hit=58
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=0.48..0.49 rows=1 width=8) (actual time=0.015..0.015 rows=1 loops=1)
+           Buffers: shared hit=4
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=0.42..0.48 rows=1 width=8) (actual time=0.014..0.014 rows=1 loops=1)
+                   Buffers: shared hit=4
+                   ->  Index Only Scan Backward using sim300_store_id_branch_id_id_idx1 on sim300 sim300_1  (cost=0.42..92.33 rows=1596 width=8) (actual time=0.013..0.014 rows=1 loops=1)
+                         Index Cond: ((store_id = 1100) AND (branch_id = 1100) AND (id IS NOT NULL))
+                         Heap Fetches: 0
+                         Buffers: shared hit=4
+   ->  Index Scan Backward using sim300_store_id_branch_id_id_idx1 on sim300  (cost=0.42..2082.11 rows=532 width=653) (actual time=0.025..0.186 rows=51 loops=1)
+         Index Cond: ((store_id = 1100) AND (branch_id = 1100) AND (id <= $1))
+         Buffers: shared hit=58
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.178 ms
+ Execution Time: 0.207 ms
+(19 rows)
+
+### [sim300] normal branch 1100, deep page (cursor 250000)
+                                                                                        QUERY PLAN                                                                                         
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.91..200.60 rows=51 width=653) (actual time=0.026..0.104 rows=51 loops=1)
+   Buffers: shared hit=58
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=0.48..0.49 rows=1 width=8) (actual time=0.012..0.012 rows=1 loops=1)
+           Buffers: shared hit=4
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=0.42..0.48 rows=1 width=8) (actual time=0.011..0.011 rows=1 loops=1)
+                   Buffers: shared hit=4
+                   ->  Index Only Scan Backward using sim300_store_id_branch_id_id_idx1 on sim300 sim300_1  (cost=0.42..92.33 rows=1596 width=8) (actual time=0.011..0.011 rows=1 loops=1)
+                         Index Cond: ((store_id = 1100) AND (branch_id = 1100) AND (id IS NOT NULL))
+                         Heap Fetches: 0
+                         Buffers: shared hit=4
+   ->  Index Scan Backward using sim300_store_id_branch_id_id_idx1 on sim300  (cost=0.42..2083.44 rows=532 width=653) (actual time=0.025..0.099 rows=51 loops=1)
+         Index Cond: ((store_id = 1100) AND (branch_id = 1100) AND (id < 250000) AND (id <= $1))
+         Buffers: shared hit=58
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.150 ms
+ Execution Time: 0.122 ms
+(19 rows)
+
+### [sim300] normal branch 1100, last 7 days
+                                                                                        QUERY PLAN                                                                                         
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.91..825.48 rows=51 width=653) (actual time=0.046..0.099 rows=51 loops=1)
+   Buffers: shared hit=58
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=0.48..0.49 rows=1 width=8) (actual time=0.011..0.011 rows=1 loops=1)
+           Buffers: shared hit=4
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=0.42..0.48 rows=1 width=8) (actual time=0.010..0.010 rows=1 loops=1)
+                   Buffers: shared hit=4
+                   ->  Index Only Scan Backward using sim300_store_id_branch_id_id_idx1 on sim300 sim300_1  (cost=0.42..92.33 rows=1596 width=8) (actual time=0.010..0.010 rows=1 loops=1)
+                         Index Cond: ((store_id = 1100) AND (branch_id = 1100) AND (id IS NOT NULL))
+                         Heap Fetches: 0
+                         Buffers: shared hit=4
+   ->  Index Scan Backward using sim300_store_id_branch_id_id_idx1 on sim300  (cost=0.42..2086.10 rows=129 width=653) (actual time=0.045..0.094 rows=51 loops=1)
+         Index Cond: ((store_id = 1100) AND (branch_id = 1100) AND (id <= $1))
+         Filter: (posted_at >= (now() - '7 days'::interval))
+         Buffers: shared hit=58
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.165 ms
+ Execution Time: 0.115 ms
+(20 rows)
+
+### [sim300] normal branch 1100, kind=in
+                                                                                        QUERY PLAN                                                                                         
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.77..8.79 rows=2 width=653) (actual time=0.015..0.015 rows=0 loops=1)
+   Buffers: shared hit=6
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=0.48..0.49 rows=1 width=8) (actual time=0.010..0.010 rows=1 loops=1)
+           Buffers: shared hit=4
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=0.42..0.48 rows=1 width=8) (actual time=0.009..0.009 rows=1 loops=1)
+                   Buffers: shared hit=4
+                   ->  Index Only Scan Backward using sim300_store_id_branch_id_id_idx1 on sim300 sim300_1  (cost=0.42..92.33 rows=1596 width=8) (actual time=0.009..0.009 rows=1 loops=1)
+                         Index Cond: ((store_id = 1100) AND (branch_id = 1100) AND (id IS NOT NULL))
+                         Heap Fetches: 0
+                         Buffers: shared hit=4
+   ->  Index Scan Backward using sim300_store_id_branch_id_id_idx on sim300  (cost=0.28..8.30 rows=2 width=653) (actual time=0.015..0.015 rows=0 loops=1)
+         Index Cond: ((store_id = 1100) AND (branch_id = 1100) AND (id <= $1))
+         Filter: ((kind)::text = 'in'::text)
+         Buffers: shared hit=6
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.167 ms
+ Execution Time: 0.028 ms
+(20 rows)
+
+### [sim300] normal branch 1100, one ingredient
+                                                                                        QUERY PLAN                                                                                         
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=165.53..165.56 rows=14 width=653) (actual time=0.146..0.151 rows=39 loops=1)
+   Buffers: shared hit=46
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=0.48..0.49 rows=1 width=8) (actual time=0.007..0.008 rows=1 loops=1)
+           Buffers: shared hit=4
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=0.42..0.48 rows=1 width=8) (actual time=0.006..0.007 rows=1 loops=1)
+                   Buffers: shared hit=4
+                   ->  Index Only Scan Backward using sim300_store_id_branch_id_id_idx1 on sim300 sim300_1  (cost=0.42..92.33 rows=1596 width=8) (actual time=0.006..0.006 rows=1 loops=1)
+                         Index Cond: ((store_id = 1100) AND (branch_id = 1100) AND (id IS NOT NULL))
+                         Heap Fetches: 0
+                         Buffers: shared hit=4
+   ->  Sort  (cost=165.04..165.07 rows=14 width=653) (actual time=0.146..0.148 rows=39 loops=1)
+         Sort Key: sim300.id DESC
+         Sort Method: quicksort  Memory: 30kB
+         Buffers: shared hit=46
+         ->  Bitmap Heap Scan on sim300  (cost=4.95..164.77 rows=14 width=653) (actual time=0.027..0.138 rows=39 loops=1)
+               Recheck Cond: ((store_id = 1100) AND (branch_id = 1100) AND (ingredient_id = 7))
+               Filter: (id <= $1)
+               Heap Blocks: exact=39
+               Buffers: shared hit=46
+               ->  Bitmap Index Scan on sim300_store_id_branch_id_ingredient_id_occurred_at_idx  (cost=0.00..4.95 rows=42 width=0) (actual time=0.009..0.009 rows=39 loops=1)
+                     Index Cond: ((store_id = 1100) AND (branch_id = 1100) AND (ingredient_id = 7))
+                     Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.143 ms
+ Execution Time: 0.167 ms
+(28 rows)
+
+### [sim300] empty branch 999999
+                                                                                        QUERY PLAN                                                                                         
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.91..200.47 rows=51 width=653) (actual time=0.007..0.007 rows=0 loops=1)
+   Buffers: shared hit=3
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=0.48..0.49 rows=1 width=8) (actual time=0.005..0.005 rows=1 loops=1)
+           Buffers: shared hit=3
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=0.42..0.48 rows=1 width=8) (actual time=0.004..0.005 rows=0 loops=1)
+                   Buffers: shared hit=3
+                   ->  Index Only Scan Backward using sim300_store_id_branch_id_id_idx1 on sim300 sim300_1  (cost=0.42..92.33 rows=1596 width=8) (actual time=0.004..0.004 rows=0 loops=1)
+                         Index Cond: ((store_id = 999999) AND (branch_id = 999999) AND (id IS NOT NULL))
+                         Heap Fetches: 0
+                         Buffers: shared hit=3
+   ->  Index Scan Backward using sim300_store_id_branch_id_id_idx1 on sim300  (cost=0.42..2082.11 rows=532 width=653) (actual time=0.006..0.006 rows=0 loops=1)
+         Index Cond: ((store_id = 999999) AND (branch_id = 999999) AND (id <= $1))
+         Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.142 ms
+ Execution Time: 0.018 ms
+(19 rows)
+
+
+# pgbench, one client, the first page (simple protocol: planning included), latency average:
+#   sim300 normal branch 1100: 0.181 ms -> 0.353 ms   sim6 normal branch 62: 0.181 ms -> 0.316 ms
+#   sim6 quiet branch 37:     34.105 ms -> 0.294 ms   sim300 quiet branch 5000: 39.048 ms -> 0.312 ms
+# Limits: with (branch_id, id) and the bound written with store_id (or under the tenant policy) the bound itself walked the primary key (65.6 -> 70.8 ms, kind=in 0.3 -> 37.9 ms): hence store_id in the index.
+# With pg_class.relallvisible forced to 0 (a ledger never vacuumed) the planner takes the primary key for the bound again: 63.6 ms / 71.9 ms (no gain, no loss).

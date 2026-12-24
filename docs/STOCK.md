@@ -580,12 +580,14 @@ ledger is never changed.
   the stock rows behind without a refusal.
 - The ledger is not partitioned (§16 says when it must be, and how). Its queries and the sweep were measured on the
   load kit's M and L profiles ([scale/RESULTS_A.md](scale/RESULTS_A.md)), not on the M4 large data set.
-- "Harakatlar" of a whole branch **without any filter** has no index of its own: it walks the ledger's primary key
-  backwards and passes the other stores' rows until it has its page. That is a page of work while the store is
-  selling; for a store that has been quiet while a thousand others sold, it is every row they wrote since. The
-  one-ingredient, the one-kind (other than `sale`) and the dated pages are indexed (§16). An index
-  `(branch_id, id)` would close it (about 30 bytes a row); it was left out of wave S because the kit's six stores
-  cannot show the planner choosing it.
+- "Harakatlar" of a whole branch **without an ingredient** reads `stock_movements_branch_history_index`
+  `(store_id, branch_id, id)` since wave V (§16; [scale/RESULTS_A.md](scale/RESULTS_A.md) §10). A branch that holds
+  a large share of the whole ledger **and** has been quiet was still read backwards along the primary key (the
+  planner takes its rows for evenly spread), through everything the others wrote since. `StockView::movements`
+  therefore bounds every page by the branch's newest id (`id <= (SELECT max(id) ... WHERE store_id = ? AND
+  branch_id = ?)`, one entry of that index): the walk starts at the branch's own newest row. The bound takes no row
+  away. What is left: on a ledger whose visibility map is empty (never vacuumed) the planner reads the bound itself
+  from the primary key, and the page costs what it did before.
 - **Later:** B-stages ([INVENTORY_ANALYSIS.md](INVENTORY_ANALYSIS.md) §7).
 
 ## 16. Indexes, growth and when to partition (wave S)
@@ -597,10 +599,11 @@ for by every sale. `LedgerIndexesTest` holds the list: it is changed on purpose,
 
 | Index | Columns | Read by |
 |---|---|---|
-| `stock_movements_pkey` | `id` | "Harakatlar" of a branch without a filter (backwards, §15); `stock:rebuild` |
+| `stock_movements_pkey` | `id` | `stock:rebuild`; "Harakatlar" of a branch that holds a large share of the ledger (backwards, §15) |
 | `stock_movements_source_unique` | `source_type, source_id, kind, ingredient_id, seq` UNIQUE | idempotency of every posting; every "was this event posted" read: a line's `sale` / `return` / `waste` rows, a qozon's posted total, a receipt's, a write-off's and a count's rows, the sums a stock-in form shows its own typist |
 | `stock_movements_occurred_index` | `store_id, branch_id, ingredient_id, occurred_at` | posting a count ("moved after the count"), the variance report, low stock's "used in N days", `Ingredient::isReferenced` |
 | `stock_movements_ingredient_history_index` | `ingredient_id, id` | "Harakatlar" of one ingredient, newest first, a page at a time (also with a kind or dates); the foreign-key check when an ingredient is deleted |
+| `stock_movements_branch_history_index` | `store_id, branch_id, id` | wave V: "Harakatlar" of a branch without an ingredient (no filter, `sale`, dates), newest first, a page at a time: 51 entries of the branch instead of a walk through every store's rows; and the branch's newest id that bounds every page of `StockView::movements`, from the index alone (`docs/scale/RESULTS_A.md` §10) |
 | `stock_movements_store_id_branch_id_posted_at_index` | `store_id, branch_id, posted_at` | the ledger's go-live moment, "Harakatlar" by dates, `stock:rebuild` of one store |
 | `stock_movements_average_index` | `store_id, branch_id, ingredient_id, posted_at DESC, id DESC` WHERE `avg_cost_after IS NOT NULL` | the average in force at an instant (`CostBooks`), the average before a voided receipt |
 | `stock_movements_waste_index` | `store_id, branch_id, occurred_at` WHERE `kind = 'waste'` | both halves of the waste report (§9) |

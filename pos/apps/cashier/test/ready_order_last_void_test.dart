@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pos_data/pos_data.dart';
+import 'package:pos_data/testing.dart';
 
 import 'support/harness.dart';
+import 'support/counter.dart';
 import 'support/order_helpers.dart';
 
 /// Wave S: the last live line of a `ready`, unpaid order is voided. The order would stay `ready` with a total of 0
@@ -130,4 +133,49 @@ void main() {
     expect(items(h.state.orders[uuid]!).first['kitchen_status'], 'void');
     expect(find.text('Buyurtmani bekor qilasizmi?'), findsNothing);
   });
+
+  testWidgets(
+    'wave V, offline: the last (unsent) line of a ready order is voided through the queue; the cancel needs the '
+    'server, so it is not asked for and the cashier is told',
+    (WidgetTester tester) async {
+      final SyncStore store = await SyncStore.open(MemorySyncStorage());
+      final CashierHarness h = CashierHarness(offlineStore: store);
+      FakeSyncBackend(h.state);
+      final String uuid = h.state.seedOrder(
+        tableId: 1,
+        lines: const <(int, String)>[(4, '3')],
+        sent: false,
+      );
+      h.state.orders[uuid]!['status'] = 'ready';
+      await pumpHome(tester, h);
+      await openPlace(tester, '1-xona');
+      h.adapter.offline = true;
+
+      final int id = items(h.state.orders[uuid]!).single['id']! as int;
+      await tester.tap(find.byKey(ValueKey<String>('item-$id')));
+      await tester.pumpAndSettle();
+      await tester.tap(buttonLabeled("O'chirish"));
+      await tester.pumpAndSettle();
+      await tester.tap(buttonLabeled("O'chirish").last);
+      await tester.pumpAndSettle();
+
+      // Voided on the till, queued for the server
+      expect(
+        store.pending.map((SyncOperation o) => o.type),
+        contains(SyncOpType.orderVoid),
+      );
+      // The cancel is not a queued operation: no dialog that could only end in "internet kerak"
+      expect(find.text('Buyurtmani bekor qilasizmi?'), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        find.textContaining('internet tiklangach bekor qiling'),
+        findsOneWidget,
+      );
+
+      h.adapter.offline = false;
+      await drive(tester, h.data.offline!.syncNow());
+      expect(store.pendingCount, 0);
+      expect(items(h.state.orders[uuid]!).single['kitchen_status'], 'void');
+    },
+  );
 }

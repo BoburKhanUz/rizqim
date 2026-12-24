@@ -225,3 +225,81 @@ export DB_DATABASE=scale_a RT=1 LOAD_MAX=1.5 LOAD_WAIT_S=1200
 ./m2.sh A_catchup a-catchup; ./m2.sh A_backlog a-backlog; ./m2.sh A_nightly a-nightly
 ./server.sh stop; ./pgbouncer.sh stop; ./server.sh drop-rt-role; rm -rf cache
 ```
+
+## 10. «Harakatlar» sahifasi uchun indeks (V to'lqini, o'lchangan)
+
+Sana: 2026-12-24, M o'lcham (`scale_v2`: 507 840 daftar qatori, 6 ta ombor yuritadigan do'kon). Xom rejalar
+(`EXPLAIN (ANALYZE, BUFFERS)`, oldin va keyin): `results_v/harakatlar_before.txt`, `results_v/harakatlar_after.txt`.
+
+**So'rov** (`GET /owner/stock/movements`, `StockView::movements`): `WHERE store_id = ? AND branch_id = ?
+[AND id < kursor] ORDER BY id DESC LIMIT 51`. Sahifa har doim **bitta filialniki** («hamma filial» ko'rinishi yo'q).
+Filtrsiz holatda uning o'z indeksi yo'q edi: PostgreSQL birlamchi kalitni orqadan o'qib, **boshqa hamma do'konning**
+qatorlarini tashlab borardi.
+
+**Qaror: indeks qo'shildi** — `stock_movements_branch_history_index (store_id, branch_id, id)`
+(`2027_01_04_100100_add_branch_history_index_to_stock_movements`, `CONCURRENTLY`). Quyidagi jadval `(branch_id, id)`
+shaklida o'lchangan; yakuniy shaklga `store_id` chegara so'rovi uchun qo'shildi (pastda «Chegara»), filial sahifasining
+o'zi ikkala shaklda bir xil o'qiladi (300 filial, 1-sahifa: 56 bufer, 0,08–0,1 ms).
+
+| Holat | Oldin | Keyin |
+|---|---|---|
+| Daftar 300 filialga yoyilgan (har biri 0,33 %), 1-sahifa | 1,79 ms, 348 bufer, 15 092 qator tashlandi | 0,31 ms, 57 bufer, 0 tashlandi (**6×**) |
+| O'sha, chuqur sahifa (kursor o'rtada) | 3,72 ms, 357 bufer, 15 249 tashlandi | 0,22 ms, 54 bufer (**17×**) |
+| O'sha, `kind=sale` | 2,00 ms, 348 bufer | 0,05 ms, 54 bufer (**44×**) |
+| O'sha, oxirgi 7 kun | 0,82 ms, 401 bufer (bitmap + saralash) | 0,08 ms, 54 bufer (**10×**, saralash yo'q) |
+| Gavjum do'konning **jim ikkinchi filiali** (2 000 eski qator), 1-sahifa | 42,1 ms, 11 600 bufer, **507 840 qator tashlandi** (butun daftar) | 0,035 ms, 4 bufer (**1 200×**) |
+| O'sha, HTTP (60 so'rov) | p50 110 / p95 172 ms | p50 57 / p95 80 ms |
+| Sinov to'plamining o'zi: eng oxirgi do'kon (ulushi 20 %), 1-sahifa va chuqur sahifa | 0,07–0,08 ms, 6–7 bufer | o'zgarmadi (birlamchi kalit yetarli) |
+| Sinov to'plami: eng **birinchi** do'kon (ulushi 15,6 %, qatorlari eng eski), 1-sahifa | 32,5 ms, 7 557 bufer, 331 136 tashlandi | **o'zgarmadi**: 38,2 ms (pastga qarang) |
+| O'sha, 20 kun oldingi bitta kun | 60,2 ms, 10 118 bufer | 17,5 ms, 2 120 bufer (3,4×) |
+| Bir turdagi (`kind=in`) va bitta xomashyo sahifalari | 0,04 / 0,12 ms | o'zgarmadi (o'z indekslari) |
+
+- **Nega kerak.** Indekssiz sahifa narxi ombor yuritadigan do'konlar soniga to'g'ri proporsional (51 × filiallar soni
+  qator o'qiladi: 300 filialda 15 000, 1000 filialda ~51 000, taxmin), bir muddat harakati bo'lmagan filial esa
+  o'zidan keyin yozilgan **hamma** qatorni to'laydi (butun daftar: M da 42 ms, 100 mln qatorda sekundlar, taxmin).
+- **Narxi.** Har daftar qatoriga yana bitta indeks yozuvi: M da 15 MB (jadval 69 MB, qolgan indekslar 117 MB, +13 %).
+  50 000 qatorli ommaviy yozuv 8 indeks bilan 0,79–0,89 s, 7 indeks bilan 0,58–0,82 s (shovqinli; qatoriga ~0,003 ms).
+  Sotuv yo'li daftarga yozmaydi (sweep yozadi).
+- **Ortiqcha indeks yo'q.** `(store_id, branch_id, posted_at)` ni sweep va «kam qoldi» o'qiydi (birinchi yozuv vaqti),
+  `..._other_kinds_index` kam uchraydigan turlar sahifasi uchun qoladi (yangi indeks ularni topish uchun filialning hamma
+  sotuvini o'qir edi), birlamchi kalit — kalit. Hech biri o'chirilmadi.
+- **Narxi (yakuniy shakl).** `(store_id, branch_id, id)` yangi qurilganda 0,5 mln qatorga 19 MB (`(branch_id, id)` 15 MB edi).
+
+**Chegara: katta ulushli jim filial (V to'lqini, davomi).** Filialning ulushi katta (bir necha foizdan ko'p) **va**
+qatorlari eski bo'lsa (katta do'kon ombor yuritishni to'xtatgan; sinov to'plamining birinchi do'koni shunday),
+rejalashtiruvchi indeks bo'lsa ham birlamchi kalitni tanlaydi (qatorlar bir tekis yoyilgan deb hisoblaydi) va boshqalar
+keyin yozgan hamma qatordan o'tadi. Tuzatish: `StockView::movements` har sahifani filialning eng yangi `id` si bilan
+chegaralaydi — `AND id <= (SELECT max(id) FROM stock_movements WHERE store_id = ? AND branch_id = ?)`. Bu hech bir
+qatorni olib tashlamaydi (filialda undan yangi qator yo'q; bo'sh filialda `max` = NULL, natija avvalgidek bo'sh);
+birlamchi kalit bo'yicha yurish filialning o'z eng yangi qatoridan boshlanadi.
+
+O'lchov: 500 000 qatorli ikki sun'iy daftar (`stock_movements` ustun va indekslari bilan): `sim6` (jim filial eng eski
+80 000 qator = 16 %, qolgani 5 filial) va `sim300` (jim filial 20 000 eski qator = 4 %, qolgani 300 filial). Xom rejalar:
+`results_v/harakatlar_bound_before.txt`, `results_v/harakatlar_bound_after.txt`.
+
+| Holat | Chegarasiz | Chegara bilan |
+|---|---|---|
+| `sim6` jim filial (16 %), 1-sahifa | 63,5 ms, 9 186 bufer | 0,13 ms, 12 bufer |
+| O'sha, `kind=sale` | 36,3 ms, 9 186 bufer | 0,05 ms, 9 bufer |
+| O'sha, bitta xomashyo | 41,9 ms, 9 231 bufer | 0,27 ms, 54 bufer |
+| O'sha, `kind=in` / chuqur sahifa | 0,23 / 0,07 ms | 0,15 / 0,10 ms |
+| `sim300` jim filial (4 %), 1-sahifa | 62,9 ms, 10 497 bufer | 0,10 ms, 8 bufer |
+| O'sha, `kind=sale` | 49,3 ms | 0,06 ms |
+| `sim6` oddiy filial: 1-sahifa / chuqur / 7 kun | 0,05 / 0,07 / 0,06 ms, 10 bufer | 0,10 / 0,12 / 0,08 ms, 14 bufer |
+| `sim300` oddiy filial: 1-sahifa / chuqur / 7 kun | 0,08 / 0,05 / 0,04 ms, 54 bufer | 0,21 / 0,12 / 0,12 ms, 58 bufer |
+| Oddiy filial, `kind=in` / bitta xomashyo (`sim300`) | 0,01 / 0,09 ms | 0,03 / 0,17 ms |
+| Bo'sh filial | 0,02–0,03 ms | 0,02–0,04 ms |
+| `pgbench`, 1 mijoz, 1-sahifa (rejalash bilan): jim filial `sim6` / `sim300` | 34,1 / 39,0 ms | 0,29 / 0,31 ms |
+| `pgbench`: oddiy filial `sim6` / `sim300` | 0,18 / 0,18 ms | 0,32 / 0,35 ms |
+
+- **Oddiy holat narxi:** har so'rovga indeksdan bitta qo'shimcha o'qish (+4 bufer) va ichki so'rovni rejalash:
+  **+0,1–0,2 ms** (HTTP so'rovi ~60 ms). Yomonlashgan reja yo'q.
+- **Nega `store_id` indeksda.** Chegara so'rovi faqat indeksdan javob olishi kerak. `(branch_id, id)` bilan `store_id`
+  sharti (so'rovda yozilgan yoki RLS siyosati qo'shgan) qatorning o'zini o'qishni talab qilardi va rejalashtiruvchi
+  chegaraning o'zi uchun ham birlamchi kalitni tanlardi: 65,6 → 70,8 ms (foyda yo'q), `kind=in` esa 0,3 → 37,9 ms
+  (yomonlashdi). `(store_id, branch_id, id)` bilan bu yo'q.
+- **Qolgan chegara.** Ko'rinish xaritasi bo'sh daftarda (hech qachon `VACUUM` qilinmagan; `relallvisible = 0` qilib
+  sinaldi) rejalashtiruvchi chegarani yana birlamchi kalitdan o'qiydi: 63,6 / 71,9 ms — foyda ham, zarar ham yo'q.
+  Faqat qo'shiladigan jadvalda autovacuum (qo'shishlar bo'yicha) xaritani to'ldirib boradi.
+- Sinov: `StockReadApiTest` (so'rovda chegara borligi; har filtr, kursor va bo'sh filial uchun natija chegarasiz
+  so'rov bilan bir xil).

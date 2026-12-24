@@ -421,6 +421,9 @@ class _OrderPageState extends State<OrderPage> {
     // Wave S: the last line of a ready, unpaid counter order is gone. The order would stay `ready` with a total of 0:
     // its number on the customers' board, nothing to bill (409 nothing_to_bill). Offer the ordinary cancel: one
     // dialog (the cancel flow's reason dialog asks the question), not a question and then a second dialog
+    // Wave V: offline the void went to the queue, but the cancel is not a queued operation (it needs the server and a
+    // manager): the dialog could only end in "internet kerak". The controller has told the cashier instead
+    if (ctl.offline) return;
     await _cancelOrder(emptied: true);
   }
 
