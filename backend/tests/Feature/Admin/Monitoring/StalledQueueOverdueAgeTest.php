@@ -27,10 +27,11 @@ use Tests\TestCase;
  * longest a job has been due and not started, over the list, the delayed set (score = the moment it becomes due) and
  * the reserved set (score = the moment its reservation ran out: a worker that died in the middle of a job; N3).
  *
- * CI has no Redis (phpunit.xml: the tests need none), so the three keys are an in-memory double that answers the two
+ * This suite runs without Redis (phpunit.xml), so the three keys are an in-memory double that answers the two
  * commands QueueInspector sends as Redis does. What is in them is Laravel's own: the payload of
  * RedisQueue::createPayload and the score of RedisQueue::availableAt, written at the moment of the dispatch, the way
  * LuaScripts::later, ::migrateExpiredJobs and ::pop leave them.
+ * The same cases on a real Redis, through Laravel's own dispatch and pop: tests/Redis (the "Redis" testsuite).
  */
 class StalledQueueOverdueAgeTest extends TestCase
 {
