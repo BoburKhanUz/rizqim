@@ -170,6 +170,14 @@ Section 9 is a short note of what a "whole day" answer would change later; it ha
 7. "Outdated" is computed per device type, not per app (1.5).
 8. Audit mismatch that is still open: the spec lets a hand-confirmed static QR work offline, the code refuses any
    tender but cash and card (`pos_offline.dart:750-756`, `PosSyncApplier.php:1231-1233`). Out of M5; left as is.
+9. Wave V (fixed): a counter order whose number was already `ready` and that was not paid yet was treated as closed
+   by the queue. `PosSyncApplier::openOrder` knew only `accepted` and `preparing`, so the void of an unsent line
+   and, worse, `bill.create` were rejected `order_closed`, and the payment was kept only as `payment_unallocated`.
+   The till itself always allowed both. Now `order.void` takes the orders the online void takes
+   (`PosOrderService::isReadyUnpaidCounterOrder`; a ready dine-in order stays `order_closed`) and `bill.create` the
+   orders `BillService::lockOpenOrder` takes. Unchanged: a line the kitchen has is `line_sent` (so a sync void never
+   gives a cooked line back; it carries no `restock`), every other change of a ready order is `order_closed`, and in
+   enforce mode the void is still a concession (section 4). Tests: `PosSyncReadyOrderVoidTest`.
 
 ## 2. Proposal A: the 24-hour stop
 

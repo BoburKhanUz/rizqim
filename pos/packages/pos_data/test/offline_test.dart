@@ -796,4 +796,87 @@ void main() {
     expect(h.offline.store.pendingCount, 0);
     expect(h.adapter.to('POST', '/pos/sync'), hasLength(sends + 1));
   });
+
+  test('wave V: an unsent line of a ready, unpaid counter order is voided offline, the rest is billed and paid, and '
+      'the queue is applied; a cooked line still needs the server', () async {
+    // A takeaway whose number is already "Tayyor" (both lines cooked), with one more line never sent
+    final String uuid = h.state.seedOrder();
+    h.state.seedRound(uuid, <(int, String)>[(1, '1')], sent: false);
+    final Map<String, Object?> raw = h.state.orders[uuid]!;
+    for (final Object? i in raw['items']! as List<Object?>) {
+      final Map<String, Object?> item = i! as Map<String, Object?>;
+      if (item['kitchen_status'] == 'sent') item['kitchen_status'] = 'ready';
+    }
+    raw['status'] = 'ready';
+    await h.warmUp();
+    final PosOrder order = await h.pos.orders.get(uuid);
+    expect(order.status, 'ready');
+    expect(order.isOpen, isTrue);
+    final PosOrderItem unsent = order.items.singleWhere(
+      (PosOrderItem i) => !i.wasSent,
+    );
+    final PosOrderItem cooked = order.items.firstWhere(
+      (PosOrderItem i) => i.kitchenStatus == PosKitchenStatus.ready,
+    );
+    await h.goOffline();
+
+    // The cooked line: a manager's approval needs the server, so nothing is queued (and nothing is ever given back)
+    final int queued = h.offline.store.pendingCount;
+    await expectLater(
+      h.pos.orders.voidItem(
+        uuid,
+        cooked.id,
+        version: order.version,
+        reason: 'Xato kiritildi',
+        restock: true,
+      ),
+      throwsA(isA<PosOfflineUnavailable>()),
+    );
+    expect(h.offline.store.pendingCount, queued);
+
+    final PosOrder voided = await h.pos.orders.voidItem(
+      uuid,
+      unsent.id,
+      version: order.version,
+      reason: 'Mehmon voz kechdi',
+    );
+    expect(voided.item(unsent.id)!.isVoid, isTrue);
+    expect(voided.status, 'ready');
+    expect(voided.totalPrice, order.totalPrice - unsent.totalPrice);
+
+    final PosBill bill = (await h.pos.billing.createBills(
+      uuid,
+      version: voided.version,
+    )).bills.single;
+    expect(bill.total, voided.totalPrice);
+    final PosBillResult paid = await h.pos.billing.pay(
+      bill.uuid,
+      tenders: <PosTenderInput>[PosTenderInput.cash(bill.total)],
+      shiftUuid: h.state.shift!['uuid']! as String,
+    );
+    expect(paid.order.isClosed, isTrue);
+
+    h.adapter.offline = false;
+    expect((await h.offline.syncNow()).drained, isTrue);
+    expect(sync.received.map((Map<String, Object?> o) => o['type']), <String>[
+      SyncOpType.orderVoid,
+      SyncOpType.billCreate,
+      SyncOpType.billPay,
+      SyncOpType.orderClose,
+    ]);
+    // The void carries no `restock`: the server decides (an unsent line goes back, a cooked one never would)
+    expect(
+      (sync.received.first['payload']! as Map<String, Object?>).containsKey(
+        'restock',
+      ),
+      isFalse,
+    );
+    expect(
+      sync.results.values.every(
+        (Map<String, Object?> r) => r['status'] == 'applied',
+      ),
+      isTrue,
+    );
+    expect(h.state.orders[uuid]!['status'], 'delivered');
+  });
 }

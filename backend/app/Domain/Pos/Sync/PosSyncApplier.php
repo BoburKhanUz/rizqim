@@ -833,13 +833,18 @@ final class PosSyncApplier
 
     /**
      * order.void: {order, line, reason?} — a line not sent yet (offline nobody can approve a void after sending).
+     * Wave V: the order states are the online void's (PosOrderService::void): an open order, and a counter order whose
+     * number is `ready` and that is not paid yet (PosOrderService::isReadyUnpaidCounterOrder; a ready dine-in order,
+     * a banquet's opened again for its settlement, is not that). Paid, closed or cancelled: `order_closed`. No
+     * `restock` is ever passed: an unsent line goes back by default, and a line the kitchen has (so every cooked one)
+     * is refused before it (`line_sent`), never given back.
      *
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
     private function void(Device $device, User $staff, array $payload): array
     {
-        $order = $this->openOrder($device, $payload);
+        $order = $this->openOrder($device, $payload, readyCounter: true);
         $item = $this->item($order, $payload['line'] ?? null);
         if ($item->isVoid()) {
             return $this->finish($order, [], $payload);
@@ -1119,7 +1124,10 @@ final class PosSyncApplier
      */
     private function bill(Device $device, User $staff, array $payload): array
     {
-        $order = $this->openOrder($device, $payload);
+        // Wave V: billed like online (BillService::lockOpenOrder): a `ready` order not closed yet is billed too (a
+        // counter order paid at pickup, its number already "Tayyor" when the till lost the server). It was rejected
+        // `order_closed` and its payment kept only as `payment_unallocated`
+        $order = $this->openOrder($device, $payload, ready: true);
         $this->uuidOf($payload['bill'] ?? null, 'bill');
 
         $bills = $this->bills->create($staff, $order, 'single', 1, [], (int) $order->version, $device);
@@ -1622,13 +1630,19 @@ final class PosSyncApplier
 
     /**
      * The order, still open on the server (POS_SPEC 5.3: a closed or cancelled order rejects the operation).
+     * $readyCounter (the void of a line): a counter order that is `ready` and not paid yet is taken too, by the rule
+     * the online void has (PosOrderService::isReadyUnpaidCounterOrder); it is checked again under the order's row lock
+     * by PosOrderService::void. $ready (a bill): any `ready` order not closed yet, as BillService::lockOpenOrder takes.
      *
      * @param  array<string, mixed>  $payload
      */
-    private function openOrder(Device $device, array $payload): Order
+    private function openOrder(Device $device, array $payload, bool $readyCounter = false, bool $ready = false): Order
     {
         $order = $this->posOrder($device, $payload);
-        if (!in_array($order->status, PosOrderService::OPEN_STATUSES, true)) {
+        $open = in_array($order->status, PosOrderService::OPEN_STATUSES, true)
+            || ($readyCounter && $this->orders->isReadyUnpaidCounterOrder($order))
+            || ($ready && $order->status === OrderStatus::READY && $order->closed_at === null);
+        if (!$open) {
             throw new PosSyncException('order_closed', $order->status === OrderStatus::CANCELED
                 ? 'Buyurtma shu orada serverda bekor qilingan.'
                 : 'Buyurtma shu orada serverda yopilgan.', ['order_status' => $order->status->value]);

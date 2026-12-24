@@ -1288,9 +1288,10 @@ class PosOrderService implements PosOrderOpener
      * its open status until it is paid. The one dine-in order that is `ready` and not closed is a banquet event's,
      * opened again by BanquetSettlementService::reopenForSettlement for the settlement's bill: it is not this case
      * (its lines are on bills already paid; before wave S it was let in here and only refused later, by
-     * assertPaidBillsFit), so it stays closed to line changes: 422 `order_closed`.
+     * assertPaidBillsFit), so it stays closed to line changes: 422 `order_closed`. Public for the offline queue: a
+     * void that comes through POST /pos/sync takes the same orders (PosSyncApplier::void).
      */
-    protected function isReadyUnpaidCounterOrder(Order $order): bool
+    public function isReadyUnpaidCounterOrder(Order $order): bool
     {
         return $order->channel->isPos()
             && $order->order_type !== OrderType::DINE_IN
