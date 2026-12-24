@@ -172,6 +172,8 @@ class QueueAgeAlertsTest extends TestCase
         config(['queue.default' => 'redis']);
         $connection = \Mockery::mock();
         $connection->shouldReceive('lindex')->with("queues:{$queue}", 0)->andReturn($payload);
+        // Wave V review: the delayed and the reserved set are read too (StalledQueueOverdueAgeTest); empty here
+        $connection->shouldReceive('zrangebyscore')->andReturn([]);
         Redis::shouldReceive('connection')->andReturn($connection);
     }
 

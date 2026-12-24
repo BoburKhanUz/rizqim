@@ -7,7 +7,8 @@ use App\Services\Admin\Monitoring\AlertFinding;
 use App\Services\Admin\Monitoring\QueueInspector;
 
 /**
- * A queue holds more than `threshold` jobs, or its oldest ready job waited longer than `threshold_secondary` minutes.
+ * A queue holds more than `threshold` jobs, or a job of it has been due and not started for longer than
+ * `threshold_secondary` minutes (QueueInspector::oldestAgeSeconds).
  * One subject per queue. The sweep and reports queues are not judged here at all: they have rules of their own
  * (QueueAgeCheck, wave S), by the waiting time of their oldest job. Wave V: their size is not a sign of trouble
  * (the nightly owner reports are one job per store at once, the cost and stock sweep one per store every five

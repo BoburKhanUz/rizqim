@@ -152,6 +152,53 @@ class NightlyFanOutQueueAlarmTest extends TestCase
         $this->getJson('/health')->assertJsonPath('checks.queue.status', 'backlog');
     }
 
+    /**
+     * Wave V review, N2: `HEALTH_REPORTS_AGE_WARN_MINUTES=` (a line left empty in .env) became (int) '' = 0, which
+     * HealthReport reads as "no limit": the only check left for these queues was off, silently. There is no "off" for
+     * the age limit: an empty, zero, negative or non-numeric value is the default.
+     */
+    public function test_an_empty_or_non_positive_age_limit_in_the_environment_is_the_default(): void
+    {
+        $load = function (?string $reports, ?string $sweep): array {
+            $env = ['HEALTH_REPORTS_AGE_WARN_MINUTES' => $reports, 'HEALTH_SWEEP_AGE_WARN_MINUTES' => $sweep];
+            $before = [];
+            foreach ($env as $name => $value) {
+                $before[$name] = [$_ENV[$name] ?? null, $_SERVER[$name] ?? null];
+                unset($_ENV[$name], $_SERVER[$name]);
+                if ($value !== null) {
+                    $_ENV[$name] = $_SERVER[$name] = $value;
+                }
+            }
+            try {
+                $config = require config_path('health.php');
+
+                return [$config['reports_age_warn_minutes'], $config['sweep_age_warn_minutes']];
+            } finally {
+                foreach ($before as $name => [$envValue, $serverValue]) {
+                    unset($_ENV[$name], $_SERVER[$name]);
+                    if ($envValue !== null) {
+                        $_ENV[$name] = $envValue;
+                    }
+                    if ($serverValue !== null) {
+                        $_SERVER[$name] = $serverValue;
+                    }
+                }
+            }
+        };
+
+        $this->assertSame([30, 15], $load(null, null));
+        $this->assertSame([30, 15], $load('', ''));
+        $this->assertSame([30, 15], $load('0', '0'));
+        $this->assertSame([30, 15], $load('-5', 'abc'));
+        $this->assertSame([45, 20], $load('45', '20'));
+
+        // With the empty lines in .env a stalled queue is still caught
+        [$reports, $sweep] = $load('', '');
+        config(['health.reports_age_warn_minutes' => $reports, 'health.sweep_age_warn_minutes' => $sweep]);
+        $this->nightlyWave(10, 31 * 60);
+        $this->getJson('/health')->assertJsonPath('status', 'degraded')->assertJsonPath('checks.queue.status', 'backlog');
+    }
+
     public function test_a_size_limit_from_the_environment_still_applies(): void
     {
         $this->nightlyWave(60, 10);

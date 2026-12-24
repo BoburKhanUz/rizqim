@@ -2956,8 +2956,9 @@ va shu paytda kassa p50 66 → 122 ms, buyurtma p95 122 → 296 ms bo'ldi (qulf 
 | Sweep navbati kechikmoqda (15 daqiqa DIQQAT, 60 daqiqa KRITIK) | `docker compose ps queue-sweep`; ishlamayotgan bo'lsa `docker compose up -d queue-sweep` | Ishlayapti, lekin navbat bo'shamayapti: `docker compose logs --tail=200 queue-sweep` (`FAIL`, `timeout`), `php artisan queue:failed`; bitta do'kon uzoq ishlayotgan bo'lsa kuting (katta qayta hisob, har vazifa ≤ 240 s). Qo'lda: `docker compose exec -u www-data queue-sweep php artisan costing:sweep --store=<id> --sync` |
 | Hisobotlar navbati kechikmoqda (30 / 120 daqiqa) | `docker compose ps queue-reports`; `docker compose restart queue-reports` | Kechki to'lqin paytida (do'konlarning yuborish vaqti bir xil bo'lsa) 10–15 daqiqa kutish odatiy; 30 daqiqadan oshsa loglarni ko'ring. Yuborilmagan hisobotlar: 33-bo'lim |
 
-Redis navbatida vazifa yoshi u navbatga qo'yilgan paytdan hisoblanadi: kechki to'lqinda keyinga surilgan hisobot
-(soniyasiga 5 ta) bir necha daqiqa «eskiroq» ko'rinadi; chegaralar bundan ancha yuqori.
+Vazifa yoshi ikkala navbat turida (Redis va baza) bir xil: u **bajarilishi mumkin bo'lgan paytdan** sanaladi, navbatga
+qo'yilgan paytdan emas. Kechki to'lqinda keyinga surilgan hisobot (soniyasiga 5 ta) o'z navbati kelguncha «kutayotgan»
+hisoblanmaydi (batafsil 45.5).
 
 ### 45.5. `reports` va `sweep` navbatining hajmi ogohlantirish emas (V to'lqini)
 
@@ -2969,15 +2970,38 @@ Endi:
 
 | Qayerda | `default`, `broadcasts` va boshqa navbatlar | `reports` | `sweep` |
 |---|---|---|---|
-| `/health` → `checks.queue.status = backlog` (`degraded`, HTTP 200) | `default` > `HEALTH_QUEUE_BACKLOG_WARN` (500) ta vazifa | eng eski **tayyor** vazifa `HEALTH_REPORTS_AGE_WARN_MINUTES` (30) daqiqadan ko'p kutsa | `HEALTH_SWEEP_AGE_WARN_MINUTES` (15) daqiqadan ko'p kutsa |
+| `/health` → `checks.queue.status = backlog` (`degraded`, HTTP 200) | `default` > `HEALTH_QUEUE_BACKLOG_WARN` (500) ta vazifa | vaqti kelgan, lekin boshlanmagan vazifa `HEALTH_REPORTS_AGE_WARN_MINUTES` (30) daqiqadan ko'p kutsa | `HEALTH_SWEEP_AGE_WARN_MINUTES` (15) daqiqadan ko'p kutsa |
 | Monitoring qoidasi | «Navbat to'planishi» (`queue_backlog`): 500 ta yoki eng eskisi 10 daqiqa | faqat «Hisobotlar navbati kechikmoqda» (`reports_queue_age`): 30 / 120 daqiqa | faqat «Sweep navbati kechikmoqda» (`sweep_queue_age`): 15 / 60 daqiqa |
 
-- **Haqiqiy to'xtash baribir ushlanadi:** ishchi to'xtasa yoki osilib qolsa, navbat boshidagi vazifa qariydi — 15
-  (sweep) / 30 (hisobotlar) daqiqada `/health` `degraded` bo'ladi va Monitoring ogohlantiradi. «Tayyor» degani: keyinga
-  surilgan (o'z navbatini kutayotgan) yoki hozir bajarilayotgan vazifa kutayotgan hisoblanmaydi.
+- **Haqiqiy to'xtash baribir ushlanadi:** ishchi to'xtasa yoki osilib qolsa, vaqti kelgan vazifa boshlanmay turadi —
+  15 (sweep) / 30 (hisobotlar) daqiqada `/health` `degraded` bo'ladi va Monitoring ogohlantiradi. Yosh — **«vaqti
+  kelganidan beri qancha kutyapti»** (`QueueInspector::oldestAgeSeconds`), navbatning uch joyidan eng kattasi:
+
+  | Vazifa qayerda | Redis kaliti (bazada: `jobs` qatori) | Qachondan sanaladi |
+  |---|---|---|
+  | ro'yxatda, ishchini kutmoqda | `queues:<navbat>` boshi (`reserved_at` bo'sh, `available_at` o'tgan) | bajarilishi mumkin bo'lgan paytdan: `createdAt` + `delay` (`available_at`) |
+  | keyinga surilgan, **vaqti kelgan**, lekin ishchi uni hali ro'yxatga o'tkazmagan | `queues:<navbat>:delayed`, bahosi (score) ≤ hozir (bazada bunday holat yo'q: yuqoridagi qatorning o'zi) | o'sha bahodan (vaqti kelgan paytdan) |
+  | ishchi olgan, lekin tugatmagan (ishchi o'lgan), band qilish muddati o'tgan | `queues:<navbat>:reserved`, bahosi ≤ hozir (`reserved_at` + `retry_after` o'tgan) | band qilish muddati tugagan paytdan (olingan payt + `retry_after`: 180 s, `sweep` uchun 300 s) |
+
+  Ikkinchi qator muhim: kechki hisobotlar **har doim** `->delay(...)` bilan qo'yiladi (birinchi beshtasi `delay(0)`),
+  Redis'da esa bunday vazifa avval `:delayed` to'plamiga tushadi va uni ro'yxatga **faqat ishchi** o'tkazadi.
+  `queue-reports` o'lik bo'lsa ro'yxat bo'sh qoladi; yosh faqat ro'yxat boshidan o'qilganda (V to'lqinining birinchi
+  ko'rinishi) bunday to'xtash ko'rinmas edi (`/health` `ok`, ogohlantirish yo'q). Endi u `:delayed` dan o'qiladi.
+  Vaqti hali kelmagan (o'z navbatini kutayotgan) yoki hozir bajarilayotgan vazifa kutayotgan hisoblanmaydi.
+  Qo'lda tekshirish (Redis; birinchi son — eng eski vaqti kelgan vazifaning bahosi, `date +%s` bilan solishtiring):
+
+  ```bash
+  docker compose exec redis sh -c 'redis-cli llen queues:reports; redis-cli zcard queues:reports:delayed; redis-cli zrangebyscore queues:reports:delayed -inf $(date +%s) withscores limit 0 1 | tail -1; redis-cli zcard queues:reports:reserved'
+  ```
+- **Cheklov (qayta urinish):** `release()` bilan qayta navbatga qo'yilgan vazifa ro'yxatga qaytganda birinchi
+  `createdAt` + `delay` idan sanaladi (Laravel payload'ni o'zgartirmaydi), ya'ni o'sha lahzada haqiqiy kutganidan
+  «eskiroq» ko'rinadi; ishlayotgan ishchi ro'yxatni soniyalarda bo'shatadi, shuning uchun bu ogohlantirishga yetmaydi.
+- **Yosh chegarasini o'chirib bo'lmaydi:** `HEALTH_REPORTS_AGE_WARN_MINUTES` / `HEALTH_SWEEP_AGE_WARN_MINUTES` bo'sh
+  (`...=`), 0, manfiy yoki son bo'lmasa standart qiymat (30 / 15) ishlaydi — bo'sh qator tekshiruvni jimgina
+  o'chirib qo'ymaydi (bu ikki navbat uchun boshqa tekshiruv yo'q).
 - **Raqamlar ko'rinib turadi:** `/health` (ichki tarmoqdan yoki `X-Health-Token` bilan) `reports_backlog`,
-  `sweep_backlog` va yangi `reports_oldest_age_seconds`, `sweep_oldest_age_seconds` ni beradi (navbat bo'sh yoki boshida
-  tayyor vazifa yo'q bo'lsa `null`); Boshqaruv markazi → Monitoring → Holat ham har navbatning sonini va yoshini ko'rsatadi.
+  `sweep_backlog` va yangi `reports_oldest_age_seconds`, `sweep_oldest_age_seconds` ni beradi (navbat bo'sh yoki vaqti
+  kelgan vazifa yo'q bo'lsa `null`); Boshqaruv markazi → Monitoring → Holat ham har navbatning sonini va yoshini ko'rsatadi.
 - **Ixtiyoriy son chegarasi (env saqlangan):** `HEALTH_REPORTS_BACKLOG_WARN` va `HEALTH_SWEEP_BACKLOG_WARN`
   (`backend/.env`; standart **0 = chegara yo'q**). Qo'ysangiz faol do'konlar sonidan ancha baland qo'ying (masalan
   do'konlar soni × 3), aks holda kechki to'lqin uni har kecha bosadi.
@@ -2985,12 +3009,18 @@ Endi:
   uni **o'chiring yoki 0 qiling** (so'ng `docker compose up -d --force-recreate backend`): u turgan bo'lsa `/health`
   50 dan ortiq do'konda har kecha `degraded` beraveradi. `HEALTH_SWEEP_BACKLOG_WARN` avval 2000 edi (standart), endi 0.
 - **Hisob (taxmin, 45.3 dagi o'lchovdan):** bitta `queue-reports` ishchisi bilan 1000 do'konning kechki to'lqini ~11–13
-  daqiqa, 2000 do'konniki ~22–26 daqiqa; vazifa yoshi navbatga qo'yilgan paytdan sanaladi, shuning uchun to'lqin
-  oxiridagi vazifa shuncha «yoshda» ko'rinadi. 2000 dan ortiq do'kon **bitta** yuborish vaqtida bo'lsa 30 daqiqalik
-  chegaraga yaqinlashadi: `queue-reports` ga protsessor qo'shing (45.3) yoki Monitoring → Qoidalar va
-  `HEALTH_REPORTS_AGE_WARN_MINUTES` da chegarani oshiring.
+  daqiqa, 2000 do'konniki ~22–26 daqiqa. Vazifa yoshi uning **vaqti kelgan paytdan** sanaladi (N-o'rindagi hisobotning
+  vaqti yuborish vaqtidan N ÷ 5 soniya keyin keladi), shuning uchun to'lqin oxiridagi vazifa to'lqin davomiyligidan
+  o'sha surilishcha kam «yoshda» ko'rinadi: 1000 do'konda ~8–10 daqiqa, 2000 do'konda ~15–19 daqiqa (taxmin). 3000 dan
+  ortiq do'kon **bitta** yuborish vaqtida bo'lsa 30 daqiqalik chegaraga yaqinlashadi: `queue-reports` ga protsessor
+  qo'shing (45.3) yoki Monitoring → Qoidalar va `HEALTH_REPORTS_AGE_WARN_MINUTES` da chegarani oshiring.
 - Sinov: `backend/tests/Feature/Admin/Monitoring/NightlyFanOutQueueAlarmTest.php` (1000 va 2000 do'konlik to'lqin
-  yolg'on ogohlantirish bermaydi; to'xtab qolgan navbat yoshi bilan ushlanadi).
+  yolg'on ogohlantirish bermaydi; to'xtab qolgan navbat yoshi bilan ushlanadi; bo'sh env qiymati standartga qaytadi) va
+  `StalledQueueOverdueAgeTest.php` (Redis: ishchisiz `:delayed` da qolgan hisobotlar, `:reserved` da qolgan vazifa,
+  ro'yxatdagi vazifaning `createdAt` + `delay` dan sanalishi; baza: `reserved_at` + `retry_after`). CI da Redis yo'q,
+  shuning uchun sinov Laravel'ning o'z payload'i va bahosini xotiradagi qo'shaloqqa yozadi; haqiqiy Redis'da
+  (vaqtinchalik `redis-server`) qo'lda tekshirilgan: 40 daqiqa oldin qo'yilgan 20 ta hisobot, ishchi yo'q →
+  ro'yxat 0, `:delayed` 20, yosh 2400 s, `/health` `backlog`.
 
 ## 46. Migratsiyalar: qulf va tinch soat ro'yxati (2026_12_19 dan keyingilari)
 
@@ -2998,9 +3028,16 @@ Bu ro'yxat 13-bo'lim (M1 indekslari, sharhlar migratsiyasi), 20-bo'lim (jurnalla
 kalitlar) va 29-bo'limdagi (Payme) yozuvlarning davomi: **2026_12_19 dan keyin qo'shilgan har migratsiya**, u oladigan
 qulf va tinch soat kerak-kerakmasligi. Umumiy qoidalar (hammasiga tegishli):
 
-- Hammasi `$withinTransaction = false`: har qadam o'z qisqa tranzaksiyasida, qulfni ko'pi bilan
+- Bittasidan boshqa hammasi `$withinTransaction = false` (istisno: `2026_12_21_100120_create_client_error_reports_table`
+  — Laravel'ning odatiy bitta tranzaksiyasida ishlaydi; u faqat yangi jadval yaratadi va mavjud jadvalga tegmaydi).
+- **Qulfni qisqa kutish qoidasi faqat `locked()` qadamlari bor migratsiyalarga tegishli** (mavjud jadvalga `ALTER`,
+  tashqi kalit, yangi jadval yaratish): har qadam o'z qisqa tranzaksiyasida, qulfni ko'pi bilan
   `min(500 ms, deadlock_timeout / 2)` kutadi; ololmasa chekinadi va 0,5 s dan keyin qayta urinadi (jami 60 s), so'ng
   migratsiya xato bilan to'xtaydi (kassa emas). Qayta ishga tushirish xavfsiz: bajarilgan qadam o'tkazib yuboriladi.
+  `locked()` **yo'q** migratsiyalar: `CONCURRENTLY` indeks quradiganlar (`2026_12_19_100020`, `2026_12_20_100010`,
+  `2026_12_22_100000`, `2026_12_31_100120`, `2027_01_02_100200`, `2027_01_02_100210`, `2027_01_03_100300`,
+  `2027_01_04_100100`) — ularda `lock_timeout` ham, 60 s qayta urinish ham yo'q, keyingi band bo'yicha kutadi — va
+  yuqoridagi `2026_12_21_100120`.
 - `CONCURRENTLY` indeks: `SHARE UPDATE EXCLUSIVE` — o'qish ham, yozish ham to'xtamaydi; boshlangan paytda ochiq
   tranzaksiyalar tugashini kutadi. Yarim qolgan (`INVALID`) indeksni migratsiyani qayta ishga tushirish qayta quradi.
 - **Bittasidan boshqa hech biri tinch soat talab qilmaydi** (istisno: `2026_12_25_100000_restrict_foreign_keys_into_tenant_tables`,
@@ -3019,7 +3056,8 @@ qulf va tinch soat kerak-kerakmasligi. Umumiy qoidalar (hammasiga tegishli):
 | `2026_12_19_100020_add_store_ratings_indexes` | sharhlar indekslari | o'rta | `CONCURRENTLY` | yo'q |
 | `2026_12_20_100000_create_owner_report_tables` | `owner_report_settings`, `owner_report_runs` | yangi | tashqi kalitlar uchun `stores`, `users` da bir lahzalik qulf | yo'q |
 | `2026_12_20_100010_add_status_updated_at_index_to_owner_report_runs` | `(status, updated_at)` indeksi | kichik | `CONCURRENTLY` | yo'q |
-| `2026_12_21_100110_create_client_error_groups_table`, `2026_12_21_100120_create_client_error_reports_table` | ilova xatolari jadvallari (34-bo'lim) | yangi | mavjud jadvalga qulf yo'q; indeks `CONCURRENTLY` | yo'q |
+| `2026_12_21_100110_create_client_error_groups_table` | ilova xatolari guruhlari (34-bo'lim) | yangi | tashqi kalit (`resolved_by`) uchun `users` da bir lahzalik qulf (`locked()`: ≤ 0,5 s kutadi); indekslar **oddiy** (`CONCURRENTLY` emas): jadval yangi va bo'sh, jadval bilan bir tranzaksiyada quriladi | yo'q |
+| `2026_12_21_100120_create_client_error_reports_table` | ilova xatolari namunalari, oy bo'yicha bo'lingan (34-bo'lim) | yangi, tashqi kalitsiz | mavjud jadvalga qulf yo'q. `$withinTransaction = false` **emas** (bitta odatiy tranzaksiya), `locked()` yo'q; uchta indeks **oddiy** `CREATE INDEX` (bo'lingan ota jadvalda `CONCURRENTLY` mumkin emas; jadval bo'sh) | yo'q |
 | `2026_12_21_100200_add_fiscal_snapshot_to_order_items_table` | `order_items` ga fiskal surat ustunlari (nullable) | **katta** | faqat metama'lumot (jadval qayta yozilmaydi): `ACCESS EXCLUSIVE` bir lahza, ≤ 0,5 s kutadi | yo'q |
 | `2026_12_22_100000_add_store_period_indexes_to_store_ledgers` | `store_transactions`, `store_wallet_transactions` da `(store_id, created_at, id)` | o'rta | `CONCURRENTLY` | yo'q |
 | `2026_12_23_100000_create_campaigns_table` … `2026_12_23_100200_create_landing_daily_visits_table` (5 ta) | kampaniya, atributsiya, mavjudlik jurnali, sayt ko'rishlari | yangi | tashqi kaliti borlarida ota jadvalda bir lahzalik qulf; `create_store_availability_events_table` boshlang'ich holatni bo'laklab yozadi va har bo'lak davomida o'z `stores` qatorlarini `FOR KEY SHARE` da ushlaydi (36-bo'lim): sotuv va to'lovni to'xtatmaydi | yo'q |

@@ -147,10 +147,11 @@ class HealthReport
     }
 
     /**
-     * `default` is judged by its size. `reports` and `sweep` are judged by how long their oldest ready job has waited
-     * (wave V): their ordinary rhythm is one job per store at once (the nightly owner reports; the cost and stock
-     * sweep every five minutes), so at 500+ stores their size says nothing, while a worker that stopped shows as a
-     * job that waits. A size limit for them applies only when the environment sets one (0 = none).
+     * `default` is judged by its size. `reports` and `sweep` are judged by how long their most overdue job has been
+     * due and not started (wave V; QueueInspector::oldestAgeSeconds): their ordinary rhythm is one job per store at
+     * once (the nightly owner reports; the cost and stock sweep every five minutes), so at 500+ stores their size says
+     * nothing, while a worker that stopped shows as a job that stays due, also when Redis still holds it in the
+     * delayed or the reserved set. A size limit for them applies only when the environment sets one (0 = none).
      *
      * @return array<string, mixed>
      */
@@ -184,7 +185,7 @@ class HealthReport
         ];
     }
 
-    /** Seconds the oldest ready job of a queue has waited; null for an empty or unreadable queue. */
+    /** Seconds the most overdue job of a queue has been due; null when nothing is due or the queue is unreadable. */
     private function oldestAge(string $queue, ?int $size): ?int
     {
         if ($size === null || $size === 0) {
