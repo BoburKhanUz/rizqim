@@ -3,6 +3,7 @@
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="vendor/autoload.php"
          colors="true"
+         defaultTestSuite="Unit,Feature"
 >
     <testsuites>
         <testsuite name="Unit">
@@ -10,6 +11,12 @@
         </testsuite>
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
+        </testsuite>
+        <!-- The queue and the cache on a real Redis (tests/Redis/RedisTestCase.php). Not in defaultTestSuite, so a
+             plain "php artisan test" needs no Redis; it is run by naming the suite (artisan test, option
+             testsuite=Redis; CI: its own step in backend-tests). A missing Redis fails the suite, it never skips. -->
+        <testsuite name="Redis">
+            <directory>tests/Redis</directory>
         </testsuite>
     </testsuites>
     <source>

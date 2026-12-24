@@ -164,13 +164,19 @@ Navbat ishchisi bajaradigan joblar: `SendTelegramRequest` (har bir Telegram Bot 
 createdb testing                    # bir marta; DB_USERNAME shu bazada jadval yarata olishi kerak
 composer test                       # config:clear + php artisan test
 php artisan test --filter=OrderLifecycle
+REDIS_PORT=6379 php artisan test --testsuite=Redis   # alohida to'plam: haqiqiy Redis kerak (pastga qarang)
 ```
 
 - PHPUnit 11. `phpunit.xml` o'rnatadi: `APP_ENV=testing`, `DB_DATABASE=testing`, `DB_URL=` (bo'sh), `CACHE_STORE=array`, `QUEUE_CONNECTION=sync`, `SESSION_DRIVER=array`, `MAIL_MAILER=array`, `BCRYPT_ROUNDS=4` — Redis kerak emas. Shell'da oldindan eksport qilingan o'zgaruvchi `phpunit.xml` dan ustun keladi.
 - Qolgan ulanish sozlamalari (`DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`) `.env` dan olinadi, shuning uchun `.env` PostgreSQL'ga ishora qilishi (`DB_CONNECTION=pgsql`) va `APP_KEY` bo'lishi kerak. Baza nomi `phpunit.xml` dagi `testing` bo'lgani uchun ishlab chiqish bazangizga tegilmaydi.
 - Testlar `RefreshDatabase` bilan har safar migratsiyalarni qayta yuritadi. `config:cache` qilingan bo'lsa avval `php artisan config:clear` (`composer test` buni o'zi qiladi).
 - `tests/Unit/NoEnvOutsideConfigTest` `app/`, `routes/`, `database/` da `env()` chaqirilmasligini tekshiradi (`config:cache` dan keyin `env()` `null` qaytaradi): yangi o'zgaruvchi uchun `config/` ga kalit qo'shing.
-- CI (`.github/workflows/ci.yml`): PostgreSQL 17 servisi (docker-compose.yml bilan bir xil major versiya), `.env.example` dan `.env` (`sed` bilan `APP_ENV=testing` va `DB_*`), `key:generate`, `php artisan test`.
+- **Redis to'plami** (`tests/Redis/`, `phpunit.xml` da `Redis` testsuite): navbat va kesh haqiqiy Redis'da, production'dagidek (navbat yoshi `QueueInspector`, `/health`, `reports_queue_age` / `sweep_queue_age` ogohlantirishlari, `sweep` ulanishi, `CostSoldLines` ning yagonalik bloki). Hamma narsa Laravel'ning o'z API'si orqali (`Bus::dispatch`, `->delay()`, `pop`, `queue:work`), qo'lda yasalgan payload yo'q.
+  - Oddiy `php artisan test` uni **ishga tushirmaydi** (`phpunit.xml`: `defaultTestSuite="Unit,Feature"`), ya'ni Redis'siz ham hech narsa yiqilmaydi va o'tkazib yuborilmaydi. Faqat nomi bilan: `REDIS_PORT=6379 php artisan test --testsuite=Redis`.
+  - Redis yo'q bo'lsa to'plam **yiqiladi** (aniq xabar bilan), hech qachon `skipped` bo'lmaydi. Lokal vaqtinchalik Redis: `redis-server --port 6392 --save "" --daemonize yes`, so'ng `REDIS_PORT=6392 php artisan test --testsuite=Redis`, oxirida `redis-cli -p 6392 shutdown nosave`.
+  - Manzil ilovaniki: `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` (`.env` yoki shell). To'plam o'zining ikkita bazasini ishlatadi va **har testdan oldin va keyin `FLUSHDB` qiladi**: `REDIS_TEST_DB` (standart 14, navbat va bloklar) va `REDIS_TEST_CACHE_DB` (standart 15, kesh). Ular `REDIS_DB` / `REDIS_CACHE_DB` bilan bir xil bo'lsa to'plam ishlashdan bosh tortadi, shuning uchun lokal navbat va keshingiz o'chmaydi.
+  - PostgreSQL boshqa testlardagidek (`testing` bazasi, `RefreshDatabase`).
+- CI (`.github/workflows/ci.yml`, `backend-tests`): PostgreSQL 17 servisi (docker-compose.yml bilan bir xil major versiya) va `redis:7` servisi, `.env.example` dan `.env` (`sed` bilan `APP_ENV=testing` va `DB_*`), `key:generate`, `php artisan test`, so'ng alohida qadam `php artisan test --testsuite=Redis --fail-on-skipped`. Qolgan backend joblari (`tests-app-role` va b.) Redis to'plamini yuritmaydi.
 
 ## Statik tahlil (PHPStan / Larastan)
 

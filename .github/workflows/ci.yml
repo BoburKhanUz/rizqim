@@ -209,6 +209,16 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # Only for the "Redis" testsuite (the step "Run the Redis testsuite"); same major version as docker-compose.yml
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -230,7 +240,9 @@ jobs:
           key: composer-${{ runner.os }}-php8.3-${{ hashFiles('backend/composer.lock') }}
           restore-keys: composer-${{ runner.os }}-php8.3-
 
-      # phpunit.xml switches cache/queue/session to array/sync, so the tests need no Redis
+      # phpunit.xml switches cache/queue/session to array/sync, so the default run ("Run tests": the Unit and Feature
+      # suites) needs no Redis. The "Redis" suite (backend/tests/Redis) is left out of that run (phpunit.xml,
+      # defaultTestSuite) and has a step of its own against the redis service: the queue and the cache as in production
       - name: Prepare .env
         run: |
           cp .env.example .env
@@ -252,6 +264,17 @@ jobs:
 
       - name: Run tests
         run: php artisan test
+
+      # The queue monitoring, the sweep connection and the unique-job lock on a real Redis, through Laravel's own
+      # dispatch, delay and pop (tests/Redis/RedisTestCase.php). The suite flushes the two Redis databases named here,
+      # which are its own. An unreachable Redis fails it (it never skips), and so does a skipped test
+      - name: Run the Redis testsuite
+        env:
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: 6379
+          REDIS_TEST_DB: 14
+          REDIS_TEST_CACHE_DB: 15
+        run: php artisan test --testsuite=Redis --fail-on-skipped
 
       # P1-11: packages/api-spec/openapi.json must be what the code generates (model schemas come from the migrated
       # database, hence the migrate)
