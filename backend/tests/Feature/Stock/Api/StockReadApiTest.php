@@ -203,6 +203,95 @@ class StockReadApiTest extends TestCase
         $this->stock('GET', "/receipts?branch_id={$this->branch->id}&per_page=0")->assertStatus(422);
     }
 
+    /**
+     * Wave V: the page is bounded by the branch's newest ledger id, read from stock_movements_branch_history_index
+     * (store_id, branch_id, id). Without the bound, a branch that holds a large share of the ledger and has been quiet
+     * sent PostgreSQL backwards along the primary key through everything the other stores wrote since
+     * (docs/scale/RESULTS_A.md section 10). The bound changes no result.
+     */
+    public function test_movements_are_bounded_by_the_newest_row_of_the_branch(): void
+    {
+        $statements = [];
+        \Illuminate\Support\Facades\DB::listen(function ($query) use (&$statements) {
+            if (str_contains($query->sql, 'from "stock_movements"') && str_contains($query->sql, 'order by "id" desc')) {
+                $statements[] = [$query->sql, $query->bindings];
+            }
+        });
+
+        $this->stock('GET', "/movements?branch_id={$this->branch->id}")->assertOk();
+
+        $this->assertCount(1, $statements);
+        [$sql, $bindings] = $statements[0];
+        $this->assertStringContainsString(
+            '"id" <= (select max(id) from "stock_movements" where "store_id" = ? and "branch_id" = ?)',
+            $sql,
+        );
+        $this->assertSame([$this->store->id, $this->branch->id, $this->store->id, $this->branch->id], array_slice($bindings, 0, 4));
+    }
+
+    public function test_the_bound_changes_no_page_of_any_filter(): void
+    {
+        // Two branches and another store write in turns, so no branch's rows are neighbours in the ledger
+        $other = $this->makeStore('Begona');
+        $foreign = $this->ingredient('Begona un', 'kg', null, 'raw', $other);
+        $foreignBranch = $this->makeBranch($other, 'Begona filial');
+        $ledger = app(StockLedger::class);
+        foreach (range(1, 6) as $i) {
+            $this->received($this->receive([[$this->rice, (string) $i, 'kg', (string) ($i * 15000)], [$this->meat, '1', 'kg', '95000']]));
+            $this->received($this->receive([[$this->rice, '1', 'kg']], null, [], null, $this->otherBranch));
+            $ledger->locked($other->id, fn () => $ledger->post($other->id, [
+                StockPosting::sale($foreignBranch->id, $foreign->id, '0.5', 900000 + $i, now(), '1000'),
+            ]));
+            $this->ledgerPost([StockPosting::sale($this->branch->id, $this->meat->id, '0.2', 800000 + $i, now()->subMinutes($i), '95000')]);
+        }
+        // The newest rows of the ledger are not this branch's
+        $this->received($this->receive([[$this->oil, '2', 'l']], null, [], null, $this->otherBranch));
+
+        $today = now()->timezone('Asia/Tashkent')->toDateString();
+        $yesterday = now()->timezone('Asia/Tashkent')->subDay()->toDateString();
+        $filters = [
+            '' => [],
+            'kind=sale' => ['kind' => 'sale'],
+            'kind=in' => ['kind' => 'in'],
+            'kind=waste' => ['kind' => 'waste'],
+            "ingredient_id={$this->meat->id}" => ['ingredient_id' => $this->meat->id],
+            "ingredient_id={$this->rice->id}&kind=in" => ['ingredient_id' => $this->rice->id, 'kind' => 'in'],
+            "from={$today}&to={$today}" => [],
+            "from={$yesterday}&to={$yesterday}" => null,
+        ];
+        $compared = 0;
+        foreach ([$this->branch, $this->otherBranch] as $branch) {
+            foreach ($filters as $query => $where) {
+                // What the ledger holds for the filter, asked plainly (no bound, no page)
+                $expected = $where === null ? [] : \Illuminate\Support\Facades\DB::table('stock_movements')
+                    ->where('store_id', $this->store->id)->where('branch_id', $branch->id)->where($where)
+                    ->orderByDesc('id')->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+                $seen = [];
+                $cursor = null;
+                $pages = 0;
+                do {
+                    $response = $this->stock('GET', "/movements?branch_id={$branch->id}&per_page=4" . ($query === '' ? '' : "&{$query}") . ($cursor === null ? '' : "&cursor={$cursor}"))->assertOk();
+                    $page = array_column($response->json('data.movements'), 'id');
+                    $this->assertLessThanOrEqual(4, count($page));
+                    $seen = [...$seen, ...$page];
+                    $cursor = $response->json('data.next_cursor');
+                    $pages++;
+                } while ($cursor !== null && $pages < 20);
+
+                $this->assertSame($expected, $seen, "branch {$branch->id}, filter '{$query}'");
+                $compared += $expected === [] ? 0 : 1;
+            }
+        }
+        $this->assertGreaterThanOrEqual(10, $compared);
+
+        // A branch that has no ledger row at all: an empty page, not an error
+        $empty = $this->makeBranch($this->store, 'Yangi filial');
+        $this->stock('GET', "/movements?branch_id={$empty->id}")->assertOk()
+            ->assertJsonPath('data.movements', [])->assertJsonPath('data.next_cursor', null);
+        $this->stock('GET', "/movements?branch_id={$empty->id}&cursor=5&kind=sale")->assertOk()->assertJsonPath('data.movements', []);
+    }
+
     public function test_the_receipts_of_a_branch(): void
     {
         $expense = $this->expense('meat', '1000000');

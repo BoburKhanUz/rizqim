@@ -20,7 +20,8 @@ use App\Support\HealthReport;
  * is counted from the moment the job was dispatched, so a nightly report that was spread behind the others
  * (reports.daily.rate_per_second) looks older by its delay: at most a few minutes, far below the thresholds.
  * A queue whose size cannot be read is unknown (the alerts stay as they are); an empty one is fine.
- * QueueBacklogCheck leaves the age of these queues to this check (their size it still watches).
+ * QueueBacklogCheck leaves these queues to this check entirely (wave V: their size is no alarm, one job per store
+ * at once is their ordinary rhythm).
  */
 class QueueAgeCheck implements AlertCheck
 {

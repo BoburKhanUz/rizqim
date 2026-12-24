@@ -117,7 +117,7 @@ enum AlertKind: string
     {
         return match ($this) {
             self::FAILED_JOBS_SPIKE => 'Oxirgi daqiqalarda yiqilgan fon vazifalari soni chegaradan oshdi.',
-            self::QUEUE_BACKLOG => 'Navbatda vazifalar to\'planib qoldi yoki eng eskisi juda uzoq kutmoqda (sweep va hisobotlar navbatining kutish vaqti alohida qoidalarda).',
+            self::QUEUE_BACKLOG => 'Navbatda vazifalar to\'planib qoldi yoki eng eskisi juda uzoq kutmoqda (sweep va hisobotlar navbati bu qoidaga kirmaydi: ular alohida qoidalarda, kutish vaqti bo\'yicha).',
             self::POS_DEVICE_OFFLINE => 'Ovqatxona ish vaqtida kassa yoki oshxona ekrani aloqada emas.',
             self::FISCAL_FAILURES => 'Fiskal chek soliq tizimida ro\'yxatdan o\'tmadi (yiqilgan cheklar).',
             self::SETTLEMENT_FAILURES => 'Yetkazilgan buyurtma puli hisobga yozilmadi.',

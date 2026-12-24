@@ -197,10 +197,13 @@ class AdminMonitoringEvaluatorTest extends TestCase
         $this->assertSame('resolved', $alerts['default']->refresh()->state);
         $this->assertSame('open', $alerts['broadcasts']->refresh()->state);
 
-        // Their size is still watched here
+        // Wave V: nor is their size judged here (one job per store at once is their ordinary rhythm:
+        // NightlyFanOutQueueAlarmTest); a queue without an age rule of its own keeps its size rule
         DB::table('jobs')->insert(array_map(fn () => $job('sweep', time()), range(1, 6)));
+        DB::table('jobs')->insert(array_map(fn () => $job('reports', time()), range(1, 6)));
+        $this->assertSame(0, $this->run_()['opened']);
+        DB::table('jobs')->insert(array_map(fn () => $job('default', time()), range(1, 6)));
         $this->assertSame(1, $this->run_()['opened']);
-        $this->assertStringContainsString('"sweep" navbatida 7 ta vazifa', $this->alerts()->firstWhere('subject_key', 'sweep')->title);
     }
 
     public function test_pos_device_offline_counts_only_the_stores_business_hours(): void

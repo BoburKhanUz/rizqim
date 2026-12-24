@@ -1,0 +1,257 @@
+# Wave V, kit M (scale_v2, 507 840 ledger rows + a quiet second branch of 2 000 rows): BEFORE stock_movements_branch_history_index
+Timing is off.
+### Q1 first page, store 84 (104k rows, the last store generated)
+                                                                           QUERY PLAN                                                                            
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..13.31 rows=51 width=644) (actual time=0.022..0.036 rows=51 loops=1)
+   Buffers: shared hit=6
+   ->  Index Scan Backward using stock_movements_pkey on stock_movements  (cost=0.42..26030.09 rows=103022 width=644) (actual time=0.021..0.031 rows=51 loops=1)
+         Filter: ((store_id = 84) AND (branch_id = 84))
+         Rows Removed by Filter: 22
+         Buffers: shared hit=6
+ Planning:
+   Buffers: shared hit=322
+ Planning Time: 0.655 ms
+ Execution Time: 0.067 ms
+(10 rows)
+
+### Q2 first page, store 37 (79k rows, the FIRST store generated: its ids are the oldest)
+                                                                            QUERY PLAN                                                                            
+------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..17.27 rows=51 width=644) (actual time=32.494..32.509 rows=51 loops=1)
+   Buffers: shared hit=7557
+   ->  Index Scan Backward using stock_movements_pkey on stock_movements  (cost=0.42..26030.09 rows=78804 width=644) (actual time=32.493..32.504 rows=51 loops=1)
+         Filter: ((store_id = 37) AND (branch_id = 37))
+         Rows Removed by Filter: 331136
+         Buffers: shared hit=7557
+ Planning Time: 0.094 ms
+ Execution Time: 32.526 ms
+(8 rows)
+
+### Q3 deep page, store 84 (cursor in the middle of its rows)
+                                                                           QUERY PLAN                                                                           
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..14.40 rows=51 width=644) (actual time=0.042..0.051 rows=51 loops=1)
+   Buffers: shared hit=7
+   ->  Index Scan Backward using stock_movements_pkey on stock_movements  (cost=0.42..18965.71 rows=69207 width=644) (actual time=0.042..0.047 rows=51 loops=1)
+         Index Cond: (id < 340000)
+         Filter: ((store_id = 84) AND (branch_id = 84))
+         Buffers: shared hit=7
+ Planning:
+   Buffers: shared hit=8
+ Planning Time: 0.152 ms
+ Execution Time: 0.066 ms
+(10 rows)
+
+### Q4 deep page, store 37 (cursor near its oldest rows)
+                                                                          QUERY PLAN                                                                          
+--------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..68.24 rows=51 width=644) (actual time=0.013..0.023 rows=51 loops=1)
+   Buffers: shared hit=5
+   ->  Index Scan Backward using stock_movements_pkey on stock_movements  (cost=0.42..1419.25 rows=1067 width=644) (actual time=0.013..0.019 rows=51 loops=1)
+         Index Cond: (id < 5000)
+         Filter: ((store_id = 37) AND (branch_id = 37))
+         Buffers: shared hit=5
+ Planning Time: 0.077 ms
+ Execution Time: 0.032 ms
+(8 rows)
+
+### Q5 7 days (posted_at), store 37, first page
+                                                                            QUERY PLAN                                                                            
+------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..85.35 rows=51 width=644) (actual time=38.053..38.076 rows=51 loops=1)
+   Buffers: shared hit=7557
+   ->  Index Scan Backward using stock_movements_pkey on stock_movements  (cost=0.42..29853.89 rows=17927 width=644) (actual time=38.051..38.071 rows=51 loops=1)
+         Filter: ((store_id = 37) AND (branch_id = 37) AND (posted_at >= (now() - '7 days'::interval)))
+         Rows Removed by Filter: 331136
+         Buffers: shared hit=7557
+ Planning:
+   Buffers: shared hit=7
+ Planning Time: 0.125 ms
+ Execution Time: 38.094 ms
+(10 rows)
+
+### Q6 one day 20 days ago, store 37
+                                                                           QUERY PLAN                                                                            
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..690.48 rows=51 width=644) (actual time=60.151..60.180 rows=51 loops=1)
+   Buffers: shared hit=10118
+   ->  Index Scan Backward using stock_movements_pkey on stock_movements  (cost=0.42..33677.69 rows=2489 width=644) (actual time=60.149..60.173 rows=51 loops=1)
+         Filter: ((store_id = 37) AND (branch_id = 37) AND (posted_at >= (now() - '20 days'::interval)) AND (posted_at < (now() - '19 days'::interval)))
+         Rows Removed by Filter: 443098
+         Buffers: shared hit=10118
+ Planning:
+   Buffers: shared hit=3
+ Planning Time: 0.150 ms
+ Execution Time: 60.201 ms
+(10 rows)
+
+### Q7 first page of a QUIET second branch (2 000 old rows) of the busiest store 84
+                                                                           QUERY PLAN                                                                            
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..570.66 rows=51 width=644) (actual time=42.053..42.064 rows=51 loops=1)
+   Buffers: shared hit=11600
+   ->  Index Scan Backward using stock_movements_pkey on stock_movements  (cost=0.42..26030.09 rows=2328 width=644) (actual time=42.051..42.058 rows=51 loops=1)
+         Filter: ((store_id = 84) AND (branch_id = 900084))
+         Rows Removed by Filter: 507840
+         Buffers: shared hit=11600
+ Planning Time: 0.222 ms
+ Execution Time: 42.092 ms
+(8 rows)
+
+### Q8 the same store, its busy branch, first page (one branch of a two-branch store)
+                                                                           QUERY PLAN                                                                            
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..13.31 rows=51 width=644) (actual time=0.009..0.022 rows=51 loops=1)
+   Buffers: shared hit=6
+   ->  Index Scan Backward using stock_movements_pkey on stock_movements  (cost=0.42..26030.09 rows=103022 width=644) (actual time=0.009..0.017 rows=51 loops=1)
+         Filter: ((store_id = 84) AND (branch_id = 84))
+         Rows Removed by Filter: 22
+         Buffers: shared hit=6
+ Planning Time: 0.122 ms
+ Execution Time: 0.035 ms
+(8 rows)
+
+### Q9 kind filter (served by other_kinds_index today): store 37, kind=in
+                                                                              QUERY PLAN                                                                               
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.28..30.91 rows=51 width=644) (actual time=0.008..0.023 rows=51 loops=1)
+   Buffers: shared hit=7
+   ->  Index Scan Backward using stock_movements_other_kinds_index on stock_movements  (cost=0.28..53.74 rows=89 width=644) (actual time=0.008..0.019 rows=51 loops=1)
+         Index Cond: ((store_id = 37) AND (branch_id = 37))
+         Filter: ((kind)::text = 'in'::text)
+         Rows Removed by Filter: 22
+         Buffers: shared hit=7
+ Planning:
+   Buffers: shared hit=8
+ Planning Time: 0.122 ms
+ Execution Time: 0.035 ms
+(11 rows)
+
+### Q10 kind=sale, store 37
+                                                                            QUERY PLAN                                                                            
+------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..18.12 rows=51 width=644) (actual time=26.884..26.899 rows=51 loops=1)
+   Buffers: shared hit=7557
+   ->  Index Scan Backward using stock_movements_pkey on stock_movements  (cost=0.42..27304.69 rows=78686 width=644) (actual time=26.883..26.894 rows=51 loops=1)
+         Filter: ((store_id = 37) AND (branch_id = 37) AND ((kind)::text = 'sale'::text))
+         Rows Removed by Filter: 331136
+         Buffers: shared hit=7557
+ Planning Time: 0.095 ms
+ Execution Time: 26.915 ms
+(8 rows)
+
+### Q11 one ingredient, store 37
+                                                                                                QUERY PLAN                                                                                                
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=1.46..167.29 rows=51 width=644) (actual time=0.025..0.090 rows=51 loops=1)
+   Buffers: shared hit=37
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=1.03..1.04 rows=1 width=8) (actual time=0.013..0.014 rows=1 loops=1)
+           Buffers: shared hit=4
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=0.42..1.03 rows=1 width=8) (actual time=0.011..0.012 rows=1 loops=1)
+                   Buffers: shared hit=4
+                   ->  Index Scan using stock_movements_ingredient_history_index on stock_movements stock_movements_1  (cost=0.42..47603.18 rows=78804 width=8) (actual time=0.011..0.011 rows=1 loops=1)
+                         Index Cond: (ingredient_id IS NOT NULL)
+                         Filter: (store_id = 37)
+                         Buffers: shared hit=4
+   ->  Index Scan Backward using stock_movements_ingredient_history_index on stock_movements  (cost=0.42..5593.09 rows=1720 width=644) (actual time=0.024..0.085 rows=51 loops=1)
+         Index Cond: (ingredient_id = $1)
+         Filter: ((store_id = 37) AND (branch_id = 37))
+         Buffers: shared hit=37
+ Planning:
+   Buffers: shared hit=3
+ Planning Time: 0.220 ms
+ Execution Time: 0.122 ms
+(20 rows)
+
+
+# The same ledger spread over 300 branches (sm_sim: a copy of stock_movements with its indexes; branch = 1000 + id % 300, the 20 000 oldest rows = one quiet branch 5000): BEFORE
+### S1 typical branch (1 of 300, 0.33 % of the ledger, interleaved), first page
+                                                                 QUERY PLAN                                                                  
+---------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..769.25 rows=51 width=645) (actual time=0.036..1.752 rows=51 loops=1)
+   Buffers: shared hit=348
+   ->  Index Scan Backward using sm_sim_pkey on sm_sim  (cost=0.42..24497.22 rows=1625 width=645) (actual time=0.036..1.746 rows=51 loops=1)
+         Filter: ((store_id = 1100) AND (branch_id = 1100))
+         Rows Removed by Filter: 15092
+         Buffers: shared hit=348
+ Planning:
+   Buffers: shared hit=323 read=2
+ Planning Time: 0.676 ms
+ Execution Time: 1.786 ms
+(10 rows)
+
+### S2 typical branch, deep page (cursor in the middle)
+                                                                 QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..808.95 rows=51 width=645) (actual time=0.130..3.695 rows=51 loops=1)
+   Buffers: shared hit=93 read=264 written=89
+   ->  Index Scan Backward using sm_sim_pkey on sm_sim  (cost=0.42..12588.06 rows=794 width=645) (actual time=0.129..3.685 rows=51 loops=1)
+         Index Cond: (id < 250000)
+         Filter: ((store_id = 1100) AND (branch_id = 1100))
+         Rows Removed by Filter: 15249
+         Buffers: shared hit=93 read=264 written=89
+ Planning:
+   Buffers: shared hit=8
+ Planning Time: 0.157 ms
+ Execution Time: 3.717 ms
+(11 rows)
+
+### S3 quiet branch (its 20 000 rows are the oldest of the ledger), first page
+                                                                   QUERY PLAN                                                                   
+------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..65.39 rows=51 width=645) (actual time=54.357..54.367 rows=51 loops=1)
+   Buffers: shared hit=9269 read=1870 written=1537
+   ->  Index Scan Backward using sm_sim_pkey on sm_sim  (cost=0.42..24497.22 rows=19230 width=645) (actual time=54.356..54.362 rows=51 loops=1)
+         Filter: ((store_id = 5000) AND (branch_id = 5000))
+         Rows Removed by Filter: 487842
+         Buffers: shared hit=9269 read=1870 written=1537
+ Planning Time: 0.117 ms
+ Execution Time: 54.385 ms
+(8 rows)
+
+### S4 typical branch, 7 days by posted_at
+                                                                           QUERY PLAN                                                                            
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=1283.84..1283.97 rows=51 width=645) (actual time=0.732..0.783 rows=51 loops=1)
+   Buffers: shared hit=401
+   ->  Sort  (cost=1283.84..1284.78 rows=375 width=645) (actual time=0.731..0.777 rows=51 loops=1)
+         Sort Key: id DESC
+         Sort Method: top-N heapsort  Memory: 38kB
+         Buffers: shared hit=401
+         ->  Bitmap Heap Scan on sm_sim  (cost=17.21..1271.33 rows=375 width=645) (actual time=0.131..0.602 rows=390 loops=1)
+               Recheck Cond: ((store_id = 1100) AND (branch_id = 1100) AND (posted_at >= (now() - '7 days'::interval)))
+               Heap Blocks: exact=390
+               Buffers: shared hit=398
+               ->  Bitmap Index Scan on sm_sim_store_id_branch_id_posted_at_idx  (cost=0.00..17.12 rows=375 width=0) (actual time=0.079..0.080 rows=390 loops=1)
+                     Index Cond: ((store_id = 1100) AND (branch_id = 1100) AND (posted_at >= (now() - '7 days'::interval)))
+                     Buffers: shared hit=8
+ Planning:
+   Buffers: shared hit=7
+ Planning Time: 0.251 ms
+ Execution Time: 0.821 ms
+(17 rows)
+
+### S5 typical branch, kind=sale
+                                                                 QUERY PLAN                                                                  
+---------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..810.09 rows=51 width=645) (actual time=0.029..1.980 rows=51 loops=1)
+   Buffers: shared hit=348
+   ->  Index Scan Backward using sm_sim_pkey on sm_sim  (cost=0.42..25766.82 rows=1623 width=645) (actual time=0.028..1.971 rows=51 loops=1)
+         Filter: ((store_id = 1100) AND (branch_id = 1100) AND ((kind)::text = 'sale'::text))
+         Rows Removed by Filter: 15092
+         Buffers: shared hit=348
+ Planning:
+   Buffers: shared hit=8
+ Planning Time: 0.236 ms
+ Execution Time: 1.999 ms
+(10 rows)
+
+
+# HTTP GET /owner/stock/movements (php artisan serve, 2 workers, 60 requests each)
+store 37: first page p50 94.9 p95 115.6 max 482.1 ms (n=60); next pages p50 61.3 p95 70.6 max 74.4 ms (n=60)
+store 60: first page p50 63.7 p95 67.5 max 72.2 ms (n=60); next pages p50 59.2 p95 64.2 max 65.2 ms (n=60)
+store 83: first page p50 59.8 p95 73.5 max 75.4 ms (n=60); next pages p50 58.5 p95 66.5 max 72.8 ms (n=60)
+quiet branch 900084 of store 84: first page p50 109.6 p95 171.7 max 172.9 ms (n=60)

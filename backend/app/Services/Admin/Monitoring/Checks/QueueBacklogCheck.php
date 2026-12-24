@@ -8,8 +8,10 @@ use App\Services\Admin\Monitoring\QueueInspector;
 
 /**
  * A queue holds more than `threshold` jobs, or its oldest ready job waited longer than `threshold_secondary` minutes.
- * One subject per queue. Wave S: the waiting time of the sweep and reports queues has rules of its own
- * (QueueAgeCheck, with each queue's own thresholds), so here only their size is watched.
+ * One subject per queue. The sweep and reports queues are not judged here at all: they have rules of their own
+ * (QueueAgeCheck, wave S), by the waiting time of their oldest job. Wave V: their size is not a sign of trouble
+ * (the nightly owner reports are one job per store at once, the cost and stock sweep one per store every five
+ * minutes: at 500+ stores that alone is above any fixed limit), while a worker that stopped shows as a job that waits.
  */
 class QueueBacklogCheck implements AlertCheck
 {
@@ -29,9 +31,12 @@ class QueueBacklogCheck implements AlertCheck
                 continue;
             }
             $readable = true;
+            if (in_array($queue['name'], $ownAgeRule, true)) {
+                continue;
+            }
 
             $tooMany = $queue['size'] > $rule->threshold;
-            $tooOld = $maxAgeSeconds !== null && !in_array($queue['name'], $ownAgeRule, true) && $queue['oldest_age_seconds'] !== null && $queue['oldest_age_seconds'] > $maxAgeSeconds;
+            $tooOld = $maxAgeSeconds !== null && $queue['oldest_age_seconds'] !== null && $queue['oldest_age_seconds'] > $maxAgeSeconds;
             if (!$tooMany && !$tooOld) {
                 continue;
             }

@@ -22,6 +22,7 @@ class LedgerIndexesTest extends TestCase
         $ledger = $indexes('stock_movements');
         $this->assertSame([
             'stock_movements_average_index',
+            'stock_movements_branch_history_index',
             'stock_movements_ingredient_history_index',
             'stock_movements_occurred_index',
             'stock_movements_other_kinds_index',
@@ -31,6 +32,9 @@ class LedgerIndexesTest extends TestCase
             'stock_movements_waste_index',
         ], array_keys($ledger));
         $this->assertStringContainsString('(ingredient_id, id)', $ledger['stock_movements_ingredient_history_index']);
+        // Wave V: "Harakatlar" of a branch without an ingredient, newest first, and the newest id of a branch that
+        // bounds the page, from the index alone (docs/scale/RESULTS_A.md section 10)
+        $this->assertStringEndsWith('USING btree (store_id, branch_id, id)', $ledger['stock_movements_branch_history_index']);
         $this->assertStringContainsString("(store_id, branch_id, occurred_at) WHERE ((kind)::text = 'waste'::text)", $ledger['stock_movements_waste_index']);
         $this->assertStringContainsString("(store_id, branch_id, id) WHERE ((kind)::text <> 'sale'::text)", $ledger['stock_movements_other_kinds_index']);
 

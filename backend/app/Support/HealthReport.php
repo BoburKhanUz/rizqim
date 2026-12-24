@@ -146,23 +146,59 @@ class HealthReport
             || config('session.driver') === 'redis';
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * `default` is judged by its size. `reports` and `sweep` are judged by how long their oldest ready job has waited
+     * (wave V): their ordinary rhythm is one job per store at once (the nightly owner reports; the cost and stock
+     * sweep every five minutes), so at 500+ stores their size says nothing, while a worker that stopped shows as a
+     * job that waits. A size limit for them applies only when the environment sets one (0 = none).
+     *
+     * @return array<string, mixed>
+     */
     private function queue(): array
     {
         $default = $this->backlog('default');
-        $reports = $this->backlog((string) config('orders.reports.queue', 'reports'));
+        $reportsQueue = (string) config('orders.reports.queue', 'reports');
+        $reports = $this->backlog($reportsQueue);
         // Wave S: the cost and stock sweep has its own queue (and worker)
-        $sweep = $this->backlog(\App\Jobs\CostSoldLines::queueName());
+        $sweepQueue = \App\Jobs\CostSoldLines::queueName();
+        $sweep = $this->backlog($sweepQueue);
+        $reportsAge = $this->oldestAge($reportsQueue, $reports);
+        $sweepAge = $this->oldestAge($sweepQueue, $sweep);
 
         $status = 'ok';
         if ($default === null || $reports === null || $sweep === null) {
             $status = 'unknown';
-        } elseif ($default > (int) config('health.queue_backlog_warn') || $reports > (int) config('health.reports_backlog_warn')
-            || $sweep > (int) config('health.sweep_backlog_warn', 2000)) {
+        } elseif ($default > (int) config('health.queue_backlog_warn')
+            || self::over($reports, $reportsAge, (int) config('health.reports_backlog_warn', 0), (int) config('health.reports_age_warn_minutes', 30))
+            || self::over($sweep, $sweepAge, (int) config('health.sweep_backlog_warn', 0), (int) config('health.sweep_age_warn_minutes', 15))) {
             $status = 'backlog';
         }
 
-        return ['status' => $status, 'default_backlog' => $default, 'reports_backlog' => $reports, 'sweep_backlog' => $sweep];
+        return [
+            'status' => $status,
+            'default_backlog' => $default,
+            'reports_backlog' => $reports,
+            'reports_oldest_age_seconds' => $reportsAge,
+            'sweep_backlog' => $sweep,
+            'sweep_oldest_age_seconds' => $sweepAge,
+        ];
+    }
+
+    /** Seconds the oldest ready job of a queue has waited; null for an empty or unreadable queue. */
+    private function oldestAge(string $queue, ?int $size): ?int
+    {
+        if ($size === null || $size === 0) {
+            return null;
+        }
+
+        // Resolved here, not injected: QueueInspector itself is built on this class
+        return app(\App\Services\Admin\Monitoring\QueueInspector::class)->oldestAgeSeconds($queue);
+    }
+
+    private static function over(int $size, ?int $ageSeconds, int $sizeLimit, int $ageLimitMinutes): bool
+    {
+        return ($sizeLimit > 0 && $size > $sizeLimit)
+            || ($ageLimitMinutes > 0 && $ageSeconds !== null && $ageSeconds > $ageLimitMinutes * 60);
     }
 
     /** Jobs waiting in a queue, null if the size could not be read (also P4-15: Monitoring → Holat). */

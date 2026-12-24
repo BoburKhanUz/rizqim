@@ -174,6 +174,12 @@ final class StockView
         $query = StockMovement::query()
             ->where('store_id', $storeId)
             ->where('branch_id', $branchId)
+            // Wave V: nothing of the branch is newer than its newest row, so this takes no row away. It is there for
+            // the planner: a branch that holds a large share of the ledger but has been quiet is read backwards along
+            // the primary key (PostgreSQL takes its rows for evenly spread), through everything the other stores
+            // wrote since. The bound, one entry of stock_movements_branch_history_index (store_id, branch_id, id),
+            // starts that walk at the branch's own newest row. An empty branch: max is NULL, no row, as before.
+            ->where('id', '<=', fn ($newest) => $newest->from('stock_movements')->selectRaw('max(id)')->where('store_id', $storeId)->where('branch_id', $branchId))
             ->when(($filter['ingredient_id'] ?? null) !== null, fn ($query) => $query->where('ingredient_id', (int) $filter['ingredient_id']))
             ->when(($filter['kind'] ?? null) !== null, fn ($query) => $query->where('kind', (string) $filter['kind']))
             ->when(($filter['cursor'] ?? null) !== null, fn ($query) => $query->where('id', '<', (int) $filter['cursor']));
