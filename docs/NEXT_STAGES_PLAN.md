@@ -35,16 +35,15 @@ tushirish: [LAUNCH_PLAN.md](LAUNCH_PLAN.md).
 
 ### 3.1. Kuryer ilovasi, do'konning o'z kuryerlari (7A)
 
-To'liq loyiha alohida hujjatda bo'ladi (`PHASE7_PLAN.md`, tayyorlanyapti va mustaqil tekshiriladi). Quyidagi bo'linish
-dastlabki, o'sha hujjatda aniqlashadi.
+To'liq loyiha: [PHASE7_PLAN.md](PHASE7_PLAN.md) (ikki marta mustaqil tekshirilgan, 26.12.2026).
 
 | To'lqin | Tarkibi |
 |---|---|
-| K1 | Server: kuryer smenasi, qabul qilish va rad etish, muddat o'tsa qayta biriktirish, topshirishni tasdiqlash, yetkazib bo'lmagan holatlar |
-| K2 | Server: naqd pul (kuryer qo'lidagi summa, kassaga topshirish, farq) va daromad; joylashuvni qabul qilish, kassalarni yukdan himoya qilish |
-| K3 | Ilova: kirish, ruxsatlar, smena, buyurtmalar, baland signal, navigatorga o'tish, internetsiz navbat |
-| K4 | Ilova: fon joylashuvi, tasdiqlash, naqd pul, daromad va tarix; mijozga kuryerni xaritada ko'rsatish |
-| K5 | Haqiqiy telefonlarda sinov, to'liq e2e, qo'llanma, tarqatish |
+| K0 | Poydevor: buyurtma holatlariga kuryer ulanishi, ilova karkasi, joylashuvni haqiqiy telefonlarda sinash |
+| K1 | Smena va buyurtma: qabul va rad etish, signal, navigator, internetsiz navbat, topshirish, yetkazib bo'lmagan holat |
+| K2 | Naqd pul (kuryer qo'lidagi summa, kassada yoki kassasiz qabul, kamomad) va daromad |
+| K3 | Joylashuv: fon xizmati, kassalarni yukdan himoya qilish, mijozga kuryerni xaritada ko'rsatish |
+| K4 | To'liq e2e, telefon ro'yxati, reliz, qo'llanma, pilot |
 
 - **Tugadi deymiz, agar:** ilova yopiq turganda ham yangi buyurtma signali keladi; internet uzilganda birorta amal va
   birorta so'm yo'qolmaydi; naqd pul smena hisobiga mos; pilot do'kon kuryerlari 2 hafta ishlatadi.
@@ -88,7 +87,7 @@ do'konda ham yangi buyurtma **baland signal** bilan keladi va o'tkazib yuborilma
 - Yetkazish haqi: asosiy narx + km + gavjum vaqt ustamasi (qaror bor); komissiya 10%.
 - Kuryer hisobi va to'lovlari, qo'lidagi naqd pul chegarasi.
 - **Eng qiyin joyi:** bitta kuryer ko'p do'konga xizmat qiladi, do'konlar ma'lumoti esa bir-biridan ajratilgan qolishi
-  shart. Loyihasi `PHASE7_PLAN.md` da.
+  shart. Loyihasi [PHASE7_PLAN.md](PHASE7_PLAN.md), 9-bo'lim.
 - **Egasidan:** kuryerlar bilan huquqiy munosabat (yurist), narxlar, birinchi shahar, dispetcher, Apple hisobi.
 
 ### 3.6. Mijoz mobil ilovasi (9)
