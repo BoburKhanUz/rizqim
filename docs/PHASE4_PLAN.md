@@ -157,7 +157,7 @@ jurnalga yoziladi.
 
 - Qo'shimcha kassa 59 000, qo'shimcha oshxona ekrani 29 000 so'm/oy; ofitsiant telefonlari cheklanmagan va bepul.
 - Sinov 14 kun. Tarifda yo'q funksiya kassada va hamkor panelida "Asosiy tarifda bor" deb ko'rsatiladi.
-- Komissiya kanal bo'yicha: RIZQIM kuryeri 15%, ovqatxona o'zi yetkazsa 10%, olib ketish 5%, zal (POS) 0%.
+- Komissiya kanal bo'yicha: RIZQIM kuryeri 10%, ovqatxona o'zi yetkazsa 10%, olib ketish 10%, zal (POS) 0%.
 - O'tgan oyda 1 mln so'mdan ko'p komissiya to'lagan ovqatxonaga keyingi oy POS asosiy narxi 50% arzon.
 - Obuna to'lovi: hisob-faktura ovqatxona qarziga qo'shiladi (hozirgidek) va RIZQIM yig'gan puldan avtomatik
   ushlab qolinadi (4.5, netting). Onlayn buyurtmasi yo'q, faqat POS ishlatadigan ovqatxona Click/Payme orqali
@@ -368,7 +368,7 @@ Ish tartibi 1-to'lqindagidek: avval backend kelishuvi (endpointlar, ruxsatlar), 
 - **Funksiya cheklovlari** (tarif → funksiyalar ro'yxati): backend har so'rovda tekshiradi, kassa, ofitsiant, KDS va
   hamkor paneli "Asosiy tarifda bor" deb ko'rsatadi. Kassa to'lov olish va chek chiqarish hech qachon yopilmaydi.
 - Qurilmalar soni hisob-fakturaga kiradi (tarifdagi terminallardan ortig'i qo'shimcha narx bilan).
-- Kanal komissiyasi: RIZQIM kuryeri 15%, o'z yetkazishi 10%, olib ketish 5%, zal 0% — buyurtma yaratilganda
+- Kanal komissiyasi: RIZQIM kuryeri 10%, o'z yetkazishi 10%, olib ketish 10%, zal 0% — buyurtma yaratilganda
   `commission_amount` shu qoidadan; ovqatxonaga alohida stavka berish mumkin (jurnal bilan).
 - Chegirma qoidasi: o'tgan oyda 1 mln so'mdan ko'p komissiya → keyingi oy POS asosiy narxi 50% arzon (hisob-fakturada
   alohida qator).
@@ -444,7 +444,7 @@ Ish tartibi 1-to'lqindagidek: avval backend kelishuvi (endpointlar, ruxsatlar), 
 - **5-bosqich: integratsiyalar** — boshqa POS'lar va agregatorlar bilan: [PHASE5_PLAN.md](PHASE5_PLAN.md).
 - **6-bosqich: POS barcha formatlar uchun** (kafe, restoran, fast food, somsaxona, banket va boshqalar):
   [PHASE6_PLAN.md](PHASE6_PLAN.md).
-- RIZQIM kuryerlari tarmog'i va dispetcherlik (15% stavka shundan keyin to'liq ishlaydi): [ROADMAP.md](ROADMAP.md).
+- RIZQIM kuryerlari tarmog'i va dispetcherlik (RIZQIM kuryeri stavkasi shundan keyin to'liq ishlaydi): [ROADMAP.md](ROADMAP.md).
 - Ombor va taom tannarxi.
 - Didox orqali elektron hisob-faktura (egasi kerak desa, 2-to'lqinga qo'shiladi).
 - Rus va ingliz tarjimasi.
