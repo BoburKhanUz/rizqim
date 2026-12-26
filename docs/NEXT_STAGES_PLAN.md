@@ -1,7 +1,7 @@
 # Qolgan bosqichlar rejasi (ustuvorlik bo'yicha)
 
-Sana: 26.12.2026. Holat: **taklif**, tartibni egasi tasdiqlaydi. Tasdiqlangan qismlar: kuryer ilovasi Flutter'da
-(26.12.2026), integratsiyalar ochiq bo'ladi (26.12.2026). Umumiy bosqichlar: [ROADMAP.md](ROADMAP.md). Pilot va ishga
+Sana: 26.12.2026. Holat: **tartib tasdiqlangan** (egasi, 26.12.2026). Kuryer ilovasi Flutter'da, integratsiyalar ochiq
+bo'ladi (egasi qarorlari, 26.12.2026). Har bosqichning o'z savollari o'sha bosqich boshida hal qilinadi. Umumiy bosqichlar: [ROADMAP.md](ROADMAP.md). Pilot va ishga
 tushirish: [LAUNCH_PLAN.md](LAUNCH_PLAN.md).
 
 ## 1. Tartib nimaga asoslangan
