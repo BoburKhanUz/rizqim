@@ -40,13 +40,13 @@ rizqim/
 ├── backend/               Laravel 12 API (veb-panelsiz; P4-33)                            ishlayapti
 ├── customer/
 │   ├── miniapp/           React: Telegram Mini App (mijoz va xodim ekranlari)            ishlayapti
-│   └── mobile/            Flutter: mijoz ilovasi                                          6-bosqich
+│   └── mobile/            Flutter: mijoz ilovasi                                          9-bosqich
 ├── partner/
 │   ├── web/               Next.js: hamkor veb-paneli (ega, menejer)                        skelet ishlayapti
-│   └── mobile/            Flutter: ega va menejer ilovasi                                 5-bosqich
+│   └── mobile/            Flutter: ega va menejer ilovasi                                 8-bosqich
 ├── platform/
 │   └── admin/             Next.js: RIZQIM boshqaruv markazi (jamoa, 2FA)                  ishlayapti
-├── courier/               Flutter: kuryer ilovasi                                         4-bosqich
+├── courier/               Flutter: kuryer ilovasi                                         7-bosqich
 ├── pos/
 │   ├── apps/kds/          Flutter: oshxona ekrani                                         skelet (ulash ekrani)
 │   ├── apps/cashier/      Flutter: kassa                                                  3-bosqich
@@ -60,7 +60,7 @@ rizqim/
 │   ├── dart/rizqim_api/   OpenAPI'dan Dart klient (Retrofit)
 │   ├── dart/rizqim_core/  Money, holatlar, sana/til formatlari
 │   └── dart/rizqim_ui/    Flutter komponentlari
-├── services/              Python servislari (analitika, prognoz)                         7-bosqich
+├── services/              Python servislari (analitika, prognoz)                         10-bosqich
 ├── infra/                 backup image, staging yordamchilari
 ├── scripts/               zaxira va tiklash skriptlari
 └── docs/

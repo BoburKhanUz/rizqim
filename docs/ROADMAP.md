@@ -81,6 +81,8 @@ takrorlanmaydi, faqat uskuna bilan ishlaydigan qism (`pos_hardware`) farqlanadi.
 
 **Ishchi versiyaga chiqish ketma-ketligi** (masshtab, ishonchlilik, pilot): [LAUNCH_PLAN.md](LAUNCH_PLAN.md).
 
+**Qolgan bosqichlarning ustuvorligi va rejasi:** [NEXT_STAGES_PLAN.md](NEXT_STAGES_PLAN.md).
+
 Tartib o'zgarishi mumkin: 5, 6 va 7-bosqichlarning qismlari bir-biriga xalaqit bermaydi va bozor talabiga qarab
 parallel boshlanishi mumkin (masalan, integratsiya muzokaralari hozirdan).
 
