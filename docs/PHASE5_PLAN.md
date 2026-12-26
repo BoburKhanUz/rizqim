@@ -3,6 +3,10 @@
 Holat: **loyiha** (28.10.2026), egasi tasdig'ini kutmoqda. Kod 4-bosqichning 2-to'lqini (billing v2, ulash jarayoni)
 merge qilingandan keyin boshlanadi; muzokaralar (13-bo'lim) hozirdan parallel boradi.
 
+**Egasi qarori (26.12.2026): integratsiyalar ochiq bo'ladi.** RIZQIM Partner API (4.7) ochiq hujjat bilan chiqadi, har
+qanday vendor o'zi ulana oladi. Do'kon ma'lumoti faqat egasi ruxsati bilan, shaxsiy ma'lumot ommaga ochilmaydi. Rejaning
+qolgan qarorlari (13-bo'lim) hali tasdiqlanmagan.
+
 Asos: [POS va agregator integratsiyalari](research/reports/POS%20va%20agregator%20integratsiyalari.md) (asosiy manba),
 [Alipos va agregator POS modeli](research/reports/Alipos%20va%20agregator%20POS%20modeli.md),
 [POS bozori narxlar va fiskal terminallar](research/reports/POS%20bozori%20narxlar%20va%20fiskal%20terminallar.md),
