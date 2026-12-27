@@ -169,6 +169,7 @@ class PosReleaseRouteInventoryTest extends TestCase
             'app/Domain/CustomerApp/Http/AppConfigController.php',       // Phase 9: the customer app's GET /app/config reads the header for `release.state` only
             'app/Domain/Courier/Http/CourierShapes.php',                 // Phase 7: the shape of `release` in GET /courier/me (AppReleaseState)
             'app/Domain/Courier/Http/Controllers/CourierController.php', // Phase 7: `release` and 426 of the courier's own app, on me and shift/start (no sale passes there)
+            'app/Domain/Partner/App/AppVersionPolicy.php',               // Phase 8: tells the partner app its builds in GET /staff/app/bootstrap; refuses nothing
         ];
         $root = base_path();
         $offenders = [];

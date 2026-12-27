@@ -56,6 +56,8 @@ use Illuminate\Support\Str;
  *   users.name: the store's shift, cash and pay records name the row, and "who was at the till" must stay readable;
  *   the courier app's shifts and deliveries count like the till's (docs/PHASE7_PLAN.md section 6). What of a former
  *   courier no record needs goes with the account: their Telegram cards, the points they stood at, their own words;
+ *   and of a former manager their alarm settings and what their phones were rung with (partner app). Having answered an
+ *   alarm keeps no name, as having accepted an order never did: neither is a money or a duty record;
  * - users.referred_by stays on the erased row (an id): a refund of its order still takes the referrer's bonus back;
  * - locks: the account's row and its referred friends' rows in id order, in one statement, as the referral grant
  *   takes a customer and its referrer (LedgerService::lockCustomerAndReferrer): the two cannot deadlock.
@@ -402,6 +404,11 @@ final class AccountEraser
         DB::table('sign_in_notices')->where('user_id', $userId)->delete();
         DB::table('phone_proof_handovers')->where('user_id', $userId)->orWhere('taken_by_user_id', $userId)->delete();
         DB::table('notification_preferences')->where('user_id', $userId)->delete();
+        // Phase 8, the partner app (somebody who worked at a store): how they wanted to hear its orders, and what was rung
+        // on their phones and whether it was heard. Before the devices, which these rows name. That an alert was answered,
+        // and by which row, stays with the order (order_alerts)
+        DB::table('order_alert_subscriptions')->where('user_id', $userId)->delete();
+        DB::table('order_alert_deliveries')->where('user_id', $userId)->delete();
         DB::table('area_demand_requests')->where('user_id', $userId)->delete();
         DB::table('notification_logs')->where('user_id', $userId)->delete();
         DB::table('store_broadcast_recipients')->where('user_id', $userId)->delete();
@@ -430,6 +437,8 @@ final class AccountEraser
                 DB::table('devices')->where('id', $deviceId)->update([
                     'user_id' => null, 'name' => 'erased', 'push_token' => null, 'platform' => null, 'app_version' => null,
                     'uuid' => (string) Str::uuid(), 'revoked_at' => now(), 'updated_at' => now(),
+                    // Phase 8: which number opened its last session (a keyed hash), whether its alarm was heard
+                    'sms_proof' => null, 'sms_proof_at' => null, 'alert_ready_at' => null, 'alert_blocked_at' => null,
                 ]);
             }
         }
@@ -495,7 +504,7 @@ final class AccountEraser
             'password' => Hash::make(Str::random(40)),
             'remember_token' => null,
             'telegram_id' => null, 'telegram_username' => null, 'telegram_photo_url' => null, 'telegram_invite_token' => null,
-            'phone' => null, 'phone_verified_at' => null, 'phone_verified_via' => null,
+            'phone' => null, 'phone_verified_at' => null, 'phone_verified_via' => null, 'phone_sms_proof' => null,
             'address' => null,
             // referred_by stays (review, minor 4): an id; LedgerService::clawBackReferralReward needs it when one of
             // this row's orders is refunded later

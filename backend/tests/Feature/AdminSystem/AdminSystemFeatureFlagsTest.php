@@ -81,6 +81,23 @@ class AdminSystemFeatureFlagsTest extends TestCase
         $this->adminJson('PUT', $uri, $this->superToken(), ['reason' => 'Sinov'])->assertStatus(422)->assertJsonValidationErrors('active');
     }
 
+    public function test_the_alarm_on_the_shared_queue_is_warned_of(): void
+    {
+        $uri = '/system/feature-flags/' . Features::PARTNER_APP . "/stores/{$this->pilot->id}";
+        $set = fn (bool $active) => $this->adminJson('PUT', $uri, $this->superToken(), ['active' => $active, 'reason' => 'Pilot ovqatxona'])->assertOk()->json('data');
+
+        config(['partner.alerts.queue' => 'default']);
+        $answer = $set(true);
+        $this->assertTrue($answer['flags'][Features::PARTNER_APP]['active']);
+        $this->assertStringContainsString('PARTNER_ALERTS_QUEUE=alerts', $answer['warning'] ?? '');
+        $rows = $this->adminJson('GET', '/system/feature-flags/stores', $this->superToken())->assertOk()->json('data.data');
+        $this->assertSame([false, true], array_map(fn (array $row) => array_key_exists('warning', $row), $rows), 'the other store has no alarm');
+        $this->assertArrayNotHasKey('warning', $set(false));
+
+        config(['partner.alerts.queue' => 'alerts']);
+        $this->assertArrayNotHasKey('warning', $set(true));
+    }
+
     public function test_a_store_goes_back_to_the_defaults(): void
     {
         Feature::for($this->pilot)->activate(self::FLAG);

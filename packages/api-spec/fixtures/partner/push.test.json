@@ -1,0 +1,16 @@
+{
+  "name": "push.test",
+  "android": {
+    "priority": "HIGH",
+    "ttl_s": 30
+  },
+  "data": {
+    "type": "order_alert",
+    "event": "test",
+    "seq": "1800000015031",
+    "title": "Signalni sinash",
+    "body": "Signal eshitilsa, ilovani ochib «Eshitdim» ni bosing.",
+    "sent_at": "2027-01-15T08:00:15.031Z"
+  },
+  "note": "`seq`: the epoch time in milliseconds. No `alert_id`, no `stop` follows, no receipt comes back."
+}

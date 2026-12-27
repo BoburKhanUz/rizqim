@@ -1,0 +1,21 @@
+{
+  "name": "away.set.minutes",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/me/order-alert-away",
+    "query": null,
+    "headers": {},
+    "body": {
+      "minutes": 120
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "away_until": "2027-01-15T10:00:00.000Z"
+    }
+  },
+  "note": "So many minutes from now, by the server's clock: right on a phone whose clock is wrong. Either `minutes` or `until`, never both."
+}

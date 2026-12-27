@@ -1,5 +1,6 @@
 package uz.rizqim.partner.alert
 
+import android.app.KeyguardManager
 import android.content.Context
 import android.media.AudioManager
 import android.os.SystemClock
@@ -25,6 +26,18 @@ object AlertRuntime {
 
     @Volatile
     private var flutterSeen = false
+
+    /** The open app's Dart side (an activity with an engine sets it); `null` in a process a push started. */
+    interface Listener {
+        /** A new ring, a stop or a test was handled. */
+        fun alert(message: AlertMessage)
+
+        /** What the in-app ring sounds like now ([InAppRing]). */
+        fun ringing(state: String)
+    }
+
+    @Volatile
+    var listener: Listener? = null
 
     /** Not backed up, not transferred to a new phone (and the app has backups off altogether). */
     private fun dir(context: Context): File = File(context.applicationContext.noBackupFilesDir, "alert")
@@ -62,11 +75,31 @@ object AlertRuntime {
 
                     override fun inCall() = RingService.inCall(app.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
 
+                    override fun volume() = AlertNotifier.pathVolume(app, AlertModes.PATH_ALARM)
+
+                    override fun locked() = (app.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
+
                     override fun flutterLoaded() = AlertRuntime.flutterLoaded()
                 },
+                sound = AppRinger(
+                    app,
+                    later = { work -> later(app, work) },
+                    told = { state -> listener?.ringing(state) },
+                ),
                 // For the journal's lines; AlertHandler uses it for nothing else
                 now = { stamp(app) },
             ).also { handler = it }
+        }
+    }
+
+    /** Work of the handler off the caller's thread, in the order it was asked for. */
+    fun later(context: Context, work: AlertHandler.() -> Unit) {
+        io.execute {
+            try {
+                handler(context).work()
+            } catch (_: RuntimeException) {
+                // a system service that failed: the next push or the next change of the screen puts it right
+            }
         }
     }
 

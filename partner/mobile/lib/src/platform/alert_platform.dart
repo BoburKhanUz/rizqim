@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:partner_data/partner_data.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
@@ -73,6 +75,7 @@ class AlertStatus {
     this.release = '',
     this.batteryUnrestricted = false,
     this.powerSave = false,
+    this.inCall = false,
     this.fieldTest = false,
   });
 
@@ -108,6 +111,7 @@ class AlertStatus {
       release: text('release'),
       batteryUnrestricted: map['batteryUnrestricted'] == true,
       powerSave: map['powerSave'] == true,
+      inCall: map['inCall'] == true,
       fieldTest: map['fieldTest'] == true,
     );
   }
@@ -123,11 +127,17 @@ class AlertStatus {
     bool? v2,
     bool? dndCheck,
     bool? fieldTest,
+    bool? dnd,
+    int? alarmVolume,
+    String? manufacturer,
+    bool? batteryUnrestricted,
+    bool? powerSave,
+    bool? inCall,
   }) => AlertStatus(
     known: known,
     notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
     interruptionFilter: interruptionFilter,
-    dnd: dnd,
+    dnd: dnd ?? this.dnd,
     alarm: alarm ?? this.alarm,
     plain: plain ?? this.plain,
     service: service ?? this.service,
@@ -136,16 +146,17 @@ class AlertStatus {
     v2Mode: v2Mode ?? this.v2Mode,
     v2: v2 ?? this.v2,
     dndCheck: dndCheck ?? this.dndCheck,
-    alarmVolume: alarmVolume,
+    alarmVolume: alarmVolume ?? this.alarmVolume,
     alarmVolumeMax: alarmVolumeMax,
     notificationVolume: notificationVolume,
     ringerMode: ringerMode,
-    manufacturer: manufacturer,
+    manufacturer: manufacturer ?? this.manufacturer,
     model: model,
     sdk: sdk,
     release: release,
-    batteryUnrestricted: batteryUnrestricted,
-    powerSave: powerSave,
+    batteryUnrestricted: batteryUnrestricted ?? this.batteryUnrestricted,
+    powerSave: powerSave ?? this.powerSave,
+    inCall: inCall ?? this.inCall,
     fieldTest: fieldTest ?? this.fieldTest,
   );
 
@@ -185,6 +196,9 @@ class AlertStatus {
   final bool batteryUnrestricted;
   final bool powerSave;
 
+  /// A phone call rings or is on: the alarm makes no sound until it ends.
+  final bool inCall;
+
   /// The build is labelled `field-test`: the Kotlin side reads the three switches ([path], [v2Mode], [dndCheck]).
   /// In every other build they are the product's values whatever was stored.
   final bool fieldTest;
@@ -214,6 +228,7 @@ class OpenedAlert {
     required this.alertId,
     this.event = '',
     this.orderUuid = '',
+    this.storeId = '',
   });
 
   static OpenedAlert? of(Object? map) {
@@ -222,12 +237,106 @@ class OpenedAlert {
       alertId: map['alertId'] as String,
       event: map['event'] is String ? map['event'] as String : '',
       orderUuid: map['orderUuid'] is String ? map['orderUuid'] as String : '',
+      storeId: map['storeId'] is String ? map['storeId'] as String : '',
     );
   }
 
   final String alertId;
   final String event;
   final String orderUuid;
+
+  /// The store the order is of: a linked account's alarm may be another store's than the one signed in to (plan
+  /// 5.3). Empty for a `stop` and a test.
+  final String storeId;
+}
+
+/// What the open app's ring (`InAppRing.kt`) sounds like now.
+enum RingState {
+  off,
+  playing,
+
+  /// Do Not Disturb is on: silent, and it starts when that ends.
+  dnd,
+
+  /// The same during a phone call.
+  call,
+
+  /// It plays at volume zero.
+  volume,
+
+  /// The player failed: the notifications ring.
+  failed;
+
+  static RingState of(Object? name) {
+    for (final RingState s in values) {
+      if (s.name == name) return s;
+    }
+    return off;
+  }
+}
+
+/// An open alert for the app's own ring. [title] and [body] are what the phone shows when the app leaves the screen
+/// and the ring goes on as a notification: no sum, no customer.
+class RingingAlert {
+  const RingingAlert({
+    required this.alertId,
+    this.orderUuid = '',
+    this.storeId = '',
+    this.title = '',
+    this.body = '',
+  });
+
+  final String alertId;
+  final String orderUuid;
+  final String storeId;
+  final String title;
+  final String body;
+
+  Map<String, String> toMap() => <String, String>{
+    'alertId': alertId,
+    'orderUuid': orderUuid,
+    'storeId': storeId,
+    'title': title,
+    'body': body,
+  };
+
+  @override
+  String toString() => 'RingingAlert($alertId)';
+}
+
+/// What the phone tells the open app by itself.
+sealed class AlertEvent {
+  const AlertEvent();
+}
+
+/// A ring push was handled, or a ringing notification was taken over when the app came to the screen.
+class AlertRang extends AlertEvent {
+  const AlertRang(this.alert);
+
+  final RingingAlert alert;
+}
+
+/// A `stop` push: the alert is over.
+class AlertStopped extends AlertEvent {
+  const AlertStopped(this.alertId);
+
+  final String alertId;
+}
+
+/// The test alarm came.
+class AlertTested extends AlertEvent {
+  const AlertTested();
+}
+
+class RingStateChanged extends AlertEvent {
+  const RingStateChanged(this.state);
+
+  final RingState state;
+}
+
+/// A notification was tapped with the app running: [AlertPlatform.takeOpened] has it.
+class AlertOpened extends AlertEvent {
+  const AlertOpened();
 }
 
 /// The Dart side's door to the Kotlin alert module (`android/.../alert/AlertChannel.kt`). The module rings without
@@ -251,10 +360,29 @@ abstract class AlertPlatform {
   /// Sign-in and sign-out: the phone forgets every alert it saw or stopped.
   Future<void> forget();
 
-  /// Tells Kotlin that the open app rings by itself, so a notification must stay quiet while the app is on screen.
-  /// Wave H0 never sets it: there is no in-app ring yet, and a quiet notification with nothing ringing would be a
-  /// missed order.
+  /// Tells Kotlin that the alarm window is over the app: while the app is on screen the phone's alert code sounds by
+  /// itself ([ring]) and the notifications stay quiet. Taken back, or with the app off the screen, what sounded goes on
+  /// as notifications.
   Future<void> setInAppRinger(bool value);
+
+  /// The server's list for the open app: [ring] sounds, one sound for all of it; [quiet] is open and must not be heard
+  /// here. Replaces the list before it. Heard only with the app on the screen; the phone forgets it when the app
+  /// leaves, so it is said again on the way back.
+  Future<RingState> ring({
+    required List<RingingAlert> ring,
+    List<String> quiet = const <String>[],
+  });
+
+  /// The alert is over: its sound and its notification end. [known]: the server said how (answered, cancelled, run
+  /// out), so repeats still on their way stay silent too; otherwise it is only not in the list any more.
+  Future<void> closed(String alertId, {required bool known});
+
+  /// `false` from the moment somebody signs out, kept through a restart: a push that still comes (the server could not
+  /// be told) rings and shows nothing. `true` with the next sign-in the server accepted.
+  Future<void> signedIn(bool value);
+
+  /// What the phone tells the open app. Nothing is replayed.
+  Stream<AlertEvent> get events;
 
   /// The receipt journal, as written (`partner_data`'s `ReceiptJournal.parse` reads it).
   Future<String> receipts();
@@ -276,6 +404,11 @@ abstract class AlertPlatform {
   Future<bool> openNotificationSettings([String? channel]);
   Future<bool> openBatterySettings();
 
+  /// The system's page about this app: autostart, battery and notifications are on it or one step from it.
+  Future<bool> openAppSettings();
+  Future<bool> openSoundSettings();
+  Future<bool> openDndSettings();
+
   /// Asks for the notification permission (Android 13+); the answer is whether notifications are allowed.
   Future<bool> requestNotifications();
 
@@ -289,6 +422,51 @@ class MethodChannelAlertPlatform implements AlertPlatform {
   static const MethodChannel _channel = MethodChannel(
     'uz.rizqim.partner/alert',
   );
+
+  static final StreamController<AlertEvent> _events =
+      StreamController<AlertEvent>.broadcast(
+        onListen: () => _channel.setMethodCallHandler(_told),
+        onCancel: () => _channel.setMethodCallHandler(null),
+      );
+
+  static Future<Object?> _told(MethodCall call) async {
+    final AlertEvent? event = eventOf(call.method, call.arguments);
+    if (event != null) _events.add(event);
+    return null;
+  }
+
+  /// `null`: not something this build knows.
+  static AlertEvent? eventOf(String method, Object? value) {
+    switch (method) {
+      case 'ringing':
+        return RingStateChanged(RingState.of(value));
+      case 'opened':
+        return const AlertOpened();
+      case 'alert':
+        if (value is! Map || value['alertId'] is! String) return null;
+        String text(String key) =>
+            value[key] is String ? value[key] as String : '';
+        return switch (value['event']) {
+          'ring' => AlertRang(
+            RingingAlert(
+              alertId: text('alertId'),
+              orderUuid: text('orderUuid'),
+              storeId: text('storeId'),
+              title: text('title'),
+              body: text('body'),
+            ),
+          ),
+          'stop' => AlertStopped(text('alertId')),
+          'test' => const AlertTested(),
+          _ => null,
+        };
+      default:
+        return null;
+    }
+  }
+
+  @override
+  Stream<AlertEvent> get events => _events.stream;
 
   Future<T?> _call<T>(String method, [Object? arguments]) async {
     try {
@@ -326,6 +504,26 @@ class MethodChannelAlertPlatform implements AlertPlatform {
   @override
   Future<void> setInAppRinger(bool value) =>
       _call<void>('setInAppRinger', value);
+
+  @override
+  Future<RingState> ring({
+    required List<RingingAlert> ring,
+    List<String> quiet = const <String>[],
+  }) async => RingState.of(
+    await _call<String>('ring', <String, Object?>{
+      'ring': <Object?>[for (final RingingAlert a in ring) a.toMap()],
+      'quiet': quiet,
+    }),
+  );
+
+  @override
+  Future<void> closed(String alertId, {required bool known}) => _call<void>(
+    'closed',
+    <String, Object?>{'alertId': alertId, 'known': known},
+  );
+
+  @override
+  Future<void> signedIn(bool value) => _call<void>('signedIn', value);
 
   @override
   Future<String> receipts() async => await _call<String>('receipts') ?? '';
@@ -368,6 +566,18 @@ class MethodChannelAlertPlatform implements AlertPlatform {
   @override
   Future<bool> openBatterySettings() async =>
       await _call<bool>('openBatterySettings') ?? false;
+
+  @override
+  Future<bool> openAppSettings() async =>
+      await _call<bool>('openAppSettings') ?? false;
+
+  @override
+  Future<bool> openSoundSettings() async =>
+      await _call<bool>('openSoundSettings') ?? false;
+
+  @override
+  Future<bool> openDndSettings() async =>
+      await _call<bool>('openDndSettings') ?? false;
 
   @override
   Future<bool> requestNotifications() async {

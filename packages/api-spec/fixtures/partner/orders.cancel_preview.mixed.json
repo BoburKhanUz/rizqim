@@ -1,0 +1,58 @@
+{
+  "name": "orders.cancel_preview.mixed",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/staff/orders/5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0006/cancel-preview",
+    "query": {
+      "status": "canceled"
+    },
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "status": "accepted",
+      "allowed": true,
+      "reasons": [
+        {
+          "value": "customer_request",
+          "label": "Mijoz so'rovi"
+        },
+        {
+          "value": "out_of_stock",
+          "label": "Mahsulot qolmagan"
+        },
+        {
+          "value": "store_closed",
+          "label": "Do'kon yopiq"
+        },
+        {
+          "value": "courier_unavailable",
+          "label": "Kuryer yo'q"
+        },
+        {
+          "value": "other",
+          "label": "Boshqa sabab"
+        }
+      ],
+      "paid_amount": "85000.00",
+      "refund": "manual",
+      "refunds": [
+        {
+          "kind": "provider_auto",
+          "amount": "50000.00"
+        },
+        {
+          "kind": "manual",
+          "amount": "35000.00"
+        }
+      ],
+      "text": "50 000 so'm uchun Paylov'ga qaytarish so'rovi yuboriladi. Paylov rad etsa, pulni qo'lda qaytarish kerak bo'ladi. 35 000 so'm mijozga qo'lda qaytarilishi kerak.",
+      "hold_required": true
+    }
+  },
+  "note": "Two payments go back two ways: `refunds` lists each, `refund` is the one that asks most of the store (store_own, manual, provider_auto, balance, none)."
+}

@@ -167,7 +167,8 @@ class AdminOrderSlaTest extends TestCase
         $this->orderWithHistory(40, ['accepted' => 39, 'preparing' => 38, 'ready' => 12], ['order_type' => 'pickup']);
 
         $sources = collect(app()->tagged(AttentionSource::TAG))->filter(fn ($source) => str_starts_with($source::class, 'App\\Services\\Admin\\Orders'));
-        $this->assertCount(3, $sources);
+        // Unaccepted, late, no courier; Phase 8 H0: paid and unseen (empty until H0-S1)
+        $this->assertCount(4, $sources);
 
         $result = app(UnacceptedOrdersSource::class)->collect(5);
         $this->assertSame(1, $result['count']);

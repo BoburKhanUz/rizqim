@@ -25,6 +25,8 @@ class QueueInspector
     {
         return array_values(array_unique(array_filter([
             'default',
+            // Phase 8: the alarm of a new order; `default` until the server's worker reads `alerts` too
+            (string) config('partner.alerts.queue', 'default'),
             \App\Events\Broadcast\OrderBroadcast::QUEUE,
             (string) config('orders.reports.queue', 'reports'),
             \App\Jobs\CostSoldLines::queueName(),

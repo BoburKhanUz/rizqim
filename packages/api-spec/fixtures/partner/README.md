@@ -1,0 +1,77 @@
+# Hamkor ilovasi: shartnoma fiksturalari (Phase 8, H0 va H1)
+
+`docs/PHASE8_PLAN.md` 6.2 va 6.3 ning H0 va H1 to'lqinlari uchun **muzlatilgan shartnoma**: yangi buyurtma signali, ilova boshlanishi, bekor qilish. Har javob,
+har rad sababi, har hodisa va har push uchun bitta JSON fayl. Backend (H0-S1), hamkor ilovasi (Dart va Kotlin), panel
+va kassa shu fayllarga qarshi quriladi. Shartnomani faqat S0 qatori o'zgartiradi (H2-S0 o'z fayllarini
+qo'shadi). Telefon aslida nima yuborishi va nimani kutishi: `partner/mobile/ALERT_NOTES.md`, "Server contract"; reja
+bilan farq qilgan joyda o'sha fayl ustun.
+
+## Fayl nomi
+
+`<soha>.<amal>[.<holat>][.<status>.<sabab>].json`
+
+- `alerts.*`: `/api/v1/staff/alerts*`. `pos_alerts.*`: `/api/v1/pos/order-alerts/*`. `subscriptions.*`, `away.*`:
+  `/api/v1/me/order-alert-*`.
+- `app.*`: `/api/v1/staff/app/bootstrap`. `orders.cancel_preview.*`: `/api/v1/staff/orders/{uuid}/cancel-preview`.
+  `orders.status.409.stale`: mavjud `POST /api/v1/staff/orders/{uuid}/status` ning ixtiyoriy `expect_status` maydoni;
+  `orders.status.409.stale_refund`: ixtiyoriy `refund` va `paid_amount` maydonlari.
+- `error.*`: har yo'lga tegishli umumiy radlar (401, bayroq o'chiq, PIN sessiyasi, ruxsat yo'q, 422, 429).
+- `event.*`: Reverb hodisalari. `push.*`: FCM `data`.
+- Statussiz nom = 200.
+
+## Fayl ichi
+
+API: `{name, request: {method, path, query, headers, body}, status, response, note}`; `response` butun konvert. Hodisa:
+`{name, channels[], event, data, note}`. Push: `{name, android: {priority, ttl_s}, data, note}` (`data` qiymatlari satr).
+
+**Radlar uchun yagona manba shu fayllar**: `openapi.json` da rad tanalari umumiy `ErrorResponse` ga yig'iladi.
+
+## Qoidalar
+
+1. **Yo'q maydon yo'q**: bo'lmasligi mumkin bo'lgan maydon doim bor va `null`. Kalit to'plami o'zgarmaydi.
+2. **Vaqt** ISO 8601, UTC, millisekund bilan: `"2027-01-15T08:00:15.250Z"`. So'rovda har qanday mintaqa bo'ladi, lekin
+   mintaqasiz vaqt 422. Push'dagi `sent_at` faqat o'lchov uchun: telefon uni o'z soati bilan solishtirmaydi.
+3. `alert_id` butun son, hech qachon qayta ishlatilmaydi; push'da u satr. Buyurtma va qurilma UUID.
+4. `ring` ning `seq` i signal umri davomida qat'iy o'sadi (1 dan) va hamma telefonda bir xil. `test` ning `seq` i epoch
+   millisekund; unda `alert_id` yo'q, undan keyin `stop` kelmaydi, qabul jurnali ham yuborilmaydi.
+5. Rad javobida `data` doim obyekt: sababsiz radda (`error.403.forbidden`, `error.429.*`) bo'sh obyekt `{}`.
+6. `Idempotency-Key` ilova yo'llarida yo'q: har so'rovni takrorlash zararsiz. Faqat `/pos/order-alerts/*` uni qabul qiladi
+   (ixtiyoriy, hamma `/pos` o'zgarishlaridek).
+7. Mijozning ismi, raqami, manzili hech bir javobda, hodisada, pushda yo'q. Push matnida buyurtma kodi, do'kon yoki
+   filial nomi va javob bergan **xodimning** ismi bo'ladi. **Summa hech qaysi push matnida yo'q** (Google orqali o'tadi va
+   qulf ekranida ko'rinadi). `reasons` dagi `customer_request` sabab kodi, shaxsiy ma'lumot emas.
+8. `device_mismatch`: `device_uuid` chaqiruvchining hamkor ilovasi o'rnatilgan faol telefoni emas (`alerts.mute.403.*`
+   fayli `mute`, `test/confirm`, `receipts` uchun bir xil).
+9. **Filialning eshituvchisi**: bloklanmagan, shu filialda `orders.manage` bor, rejimi `ring` yoki `escalation`, "ishda
+   emasman" emas va push tokeni bor kamida bitta faol hamkor telefoni bor **ega yoki menejer**. `away` ham, `PUT subscriptions` ham
+   chaqiruvchini filialning oxirgi eshituvchisi bo'lishdan chiqarsa, 409 `last_listener` (hech narsa o'zgarmaydi).
+   O'zgarishdan oldin ham hech kim eshitmayotgan filial saqlashga to'sqinlik qilmaydi.
+10. **Ochiq ilova** `phone_ring_at` da chaladi, `server_time` bo'yicha (o'z soati bo'yicha emas), va faqat `ring` `true`
+   bo'lsa. `ring`: shu odamning ochiq ilovasi shu signalda ovoz chiqarsinmi, pushlar bilan bitta qoida (obuna, "ishda
+   emasman", eskalatsiya qadami, shu telefonda o'chirilgani). `false` signalni yashirmaydi: karta ko'rinib turadi, faqat
+   ovozsiz. Maydon yo'q bo'lsa `true`. Shu signal uchun `ring` pushi kelsa ilova chaladi va ro'yxatni qayta o'qiydi.
+   `alert.opened` bir necha marta keladi: signal ochilganda, telefonlar navbati kelganda (`tier` 0 dan 1 ga) va
+   2-pog'onada.
+11. **Bekor qilish**: ilova pulni o'zi hisoblamaydi, `text` ni ko'rsatadi. `refund` = do'kondan eng ko'p ish talab
+   qiladigan yo'l (`none`, `balance`, `provider_auto`, `manual`, `store_own`), `refunds` = hamma yo'l summasi bilan;
+   notanish qiymat `manual` deb olinadi. `hold_required`: tugma bosib turiladi. Javobdagi `status` keyingi so'rovda
+   `expect_status` bo'lib ketadi, `refund` va `paid_amount` o'z nomi bilan, o'zgartirilmasdan. `allowed: false`: `text`
+   sababini aytadi, tugma ko'rsatilmaydi.
+12. **`expect_status`** mos kelmasa 409 `stale`, hech narsa o'zgarmaydi. Buyurtma so'ralgan holatda bo'lsa, `expect_status`
+   nima bo'lishidan qat'i nazar 200 (takror zararsiz): kim qabul qilgani javobdagi `accepted_by` da. Bekor qilishda pul
+   `refund` / `paid_amount` dagidek bo'lmasa ham 409 `stale`: `data.preview` (faqat shu holda bor) yangi oldindan
+   ko'rish, uni ko'rsatib qayta tasdiqlatiladi. `POST /orders/{uuid}/assign-courier` ham `expect_status` ni oladi (rad
+   shakli bir xil, muvaffaqiyatli javobi avvalgi `Order`).
+13. `app.min_build` dan eski ilova faqat o'z ekranlarini yopadi: server hech bir yo'lda versiya uchun rad etmaydi.
+14. **Tugmalar**: `GET /staff/orders/{uuid}` (va `.../status` javobi) dagi `next_statuses`: shu odam hozir qo'ya oladigan
+   holatlar. `courier_assigned` `assign-courier` bilan, qolgani `.../status` bilan qo'yiladi. Bo'sh ro'yxat: tugma yo'q.
+   Notanish qiymat ko'rsatilmaydi.
+15. **Rol**: hamkor ilovasidan kirgan kassir va ofitsiant `GET /staff/alerts` da ham `app.bootstrap.403.role_not_supported`
+   dagi javobni oladi (panel va Mini App'da ro'yxatni avvalgidek o'qiydi). `PUT /me/order-alert-subscriptions` da `ring`
+   yoki `escalation` so'ragan kassir va ofitsiantga ham shu javob, qayerdan kirgan bo'lsa ham.
+
+## Shaklni solishtirish (testlar)
+
+`fixtures/courier/README.md` dagi qoida. PHP: `Tests\Support\PartnerContract::assertMatches('alerts.list',
+$response->json())`. Fayllarning o'zi: `tests/Feature/Partner/ContractFixturesTest`; `openapi.json` bilan:
+`ContractSpecTest`; hodisa va push: `ContractEventsTest`.

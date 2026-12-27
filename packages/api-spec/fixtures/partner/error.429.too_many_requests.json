@@ -1,0 +1,17 @@
+{
+  "name": "error.429.too_many_requests",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/staff/alerts/test",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 429,
+  "response": {
+    "success": false,
+    "message": "Juda ko'p urinish. Iltimos, 60 daqiqadan so'ng qayta urinib ko'ring.",
+    "data": {}
+  },
+  "note": "Six test alarms an hour per person (on every route: throttle:api). Retry-After header; `data` is an empty object."
+}

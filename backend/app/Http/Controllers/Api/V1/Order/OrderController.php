@@ -749,9 +749,13 @@ class OrderController extends Controller
      *
      * 403/422 when the order's status does not allow it or the courier is not the store's. P2-30: by permission
      * (orders.assign_courier with orders.manage on this order: OrderPolicy::assignCourier), not by role. `user` and
-     * `courier` in the answer are {id, name, phone} (wave X round 2).
+     * `courier` in the answer are {id, name, phone} (wave X round 2). Phase 8: `expect_status` (optional): the status
+     * the person saw, as on POST /staff/orders/{uuid}/status. The order has another one by now: 409 with `data.reason`
+     * `stale` and the `status` it has, nothing changed. The courier it already has asked for again is the unchanged
+     * 200. Left out: nothing is compared.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: Order}')]
+    #[ApiDocResponse(409, 'stale: the order no longer has `expect_status`; in a store with the courier app also the refusals of a delivery', type: \App\Domain\Partner\Http\PartnerShapes::ERROR)]
     public function assignCourier(Request $request, string $uuid): JsonResponse
     {
         $user = $request->user();
@@ -765,6 +769,9 @@ class OrderController extends Controller
 
         $request->validate([
             'courier_id' => 'required|integer',
+            'expect_status' => ['nullable', 'string', Rule::in(array_column(OrderStatus::cases(), 'value'))],
+        ], [
+            'expect_status.*' => "Kutilgan holat noto'g'ri.",
         ]);
 
         $order = $this->orders->findVisible($user, $uuid);
@@ -777,6 +784,7 @@ class OrderController extends Controller
                 'courier_id' => $request->input('courier_id'),
                 'notes' => "Courier assigned by {$user->name}",
                 'staff_request' => true,
+                'expect' => OrderStatus::tryFrom((string) $request->input('expect_status')),
             ]);
         } catch (OrderTransitionException $e) {
             return $this->refused($e);

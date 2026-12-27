@@ -38,10 +38,7 @@ class PosAppOutdatedNotice
         $sent = 0;
         $byStore = [];
 
-        foreach ($this->minimums() as $minimum) {
-            if ($minimum->minimum_from !== null && $minimum->minimum_from->gt($now)) {
-                continue;
-            }
+        foreach ($this->minimums($now) as $minimum) {
             $this->due($minimum, $now, function (Device $device) use (&$byStore, $minimum) {
                 $byStore[(int) $device->store_id][] = ['device' => $device, 'minimum' => $minimum];
             });
@@ -61,15 +58,17 @@ class PosAppOutdatedNotice
     }
 
     /**
-     * The minimum of every terminal app and platform that has one.
+     * The minimum in force of every terminal app and platform that has one; one announced for later waits for its day.
      *
      * @return list<PosAppRelease>
      */
-    private function minimums(): array
+    private function minimums(Carbon $now): array
     {
         $minimums = [];
-        // Phase 7 (K1): a courier's phone is their own, not the store's till; the courier app has an update gate of its own
-        foreach (PosAppRelease::query()->active()->where('is_minimum', true)->where('app', '!=', \App\Enums\DeviceApp::COURIER->value)->get() as $release) {
+        // Phase 7 (K1), Phase 8: a courier's, an owner's or a manager's phone is their own, not the store's till; those
+        // apps ask for their update themselves (GET /courier/me, GET /staff/app/bootstrap)
+        foreach (PosAppRelease::query()->active()->where('is_minimum', true)->whereNotIn('app', [\App\Enums\DeviceApp::COURIER->value, \App\Enums\DeviceApp::PARTNER->value])
+            ->where(fn ($query) => $query->whereNull('minimum_from')->orWhere('minimum_from', '<=', $now))->get() as $release) {
             $key = $release->app . '/' . $release->platform;
             if (!isset($minimums[$key]) || AppVersion::compare(['version' => $release->version, 'build' => $release->build], ['version' => $minimums[$key]->version, 'build' => $minimums[$key]->build]) > 0) {
                 $minimums[$key] = $release;

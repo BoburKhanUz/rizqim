@@ -93,8 +93,13 @@ class HttpPartnerServer implements PartnerServer {
   );
 
   @override
-  Future<void> requestTest() =>
-      _send(() => _dio.post<Object?>('/v1/staff/alerts/test'));
+  Future<int?> requestTest() async {
+    final Object? data = await _send(
+      () => _dio.post<Object?>('/v1/staff/alerts/test'),
+    );
+    final Object? devices = data is Map ? data['devices'] : null;
+    return devices is num ? devices.toInt() : null;
+  }
 
   @override
   Future<void> confirmTest() => _send(
@@ -176,6 +181,22 @@ class HttpPartnerServer implements PartnerServer {
       data: <String, Object?>{'until': until?.toUtc().toIso8601String()},
     ),
   );
+
+  @override
+  Future<DateTime?> setAwayFor(Duration length) async {
+    final Object? data = await _send(
+      () => _dio.put<Object?>(
+        '/v1/me/order-alert-away',
+        data: <String, Object?>{'minutes': wholeMinutes(length)},
+      ),
+    );
+    final Object? until = data is Map ? data['away_until'] : null;
+    return until is String ? DateTime.tryParse(until) : null;
+  }
+
+  /// [length] in minutes, rounded up: "away" never ends before the person said.
+  static int wholeMinutes(Duration length) =>
+      (length.inMilliseconds / Duration.millisecondsPerMinute).ceil();
 
   Future<PartnerSignIn> _signedIn(PhoneSignIn result) async {
     await _client.auth.signInUser(result.session);

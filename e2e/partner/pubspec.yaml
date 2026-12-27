@@ -1,0 +1,17 @@
+name: e2e_partner
+description: The partner app's data layer against the real Laravel API, queue worker and Reverb - the alarm of a new order from the checkout to the answer (scripts/partner-e2e.sh). Firebase and the SMS gateway are bin/outside.dart.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dev_dependencies:
+  dio: ^5.9.0
+  flutter_lints: ^6.0.0
+  partner_data:
+    path: ../../partner/mobile/packages/partner_data
+  rizqim_api:
+    path: ../../packages/dart/rizqim_api
+  test: ^1.25.0

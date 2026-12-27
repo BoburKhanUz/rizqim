@@ -127,7 +127,7 @@ o'zgarishi faqat php-fpm qayta ishga tushganda ko'rinadi (`docker compose up -d`
 
 ## 3. Ishga tushirish
 
-Xizmatlar: `postgres` (17, M3 dan pgBackRest bilan: `infra/postgres`), `redis` (7, AOF, parol ixtiyoriy), `backend` (nginx + php-fpm, deploy qadamlarini shu bajaradi), `queue` (`--queue=default,broadcasts`: Telegram xabarlari va h.k., so'ng Reverb eventlari), `queue-reports` (`--queue=reports`: og'ir CSV hisobotlar, `SendOrderReport`, egalarning kechki hisoboti), `queue-sweep` (S to'lqini, `--queue=sweep`: tannarx va ombor hisobi, `CostSoldLines`; [OPERATIONS.md](OPERATIONS.md) 45-bo'lim), `scheduler`, `reverb` (WebSocket, 9-bo'lim), `frontend` (nginx), `partner-web` (hamkor veb-panel, Next.js, 4-bo'lim), `platform-admin` (RIZQIM boshqaruv markazi, Next.js, 4-bo'lim, «RIZQIM boshqaruv markazi»). `queue`, `queue-reports`, `queue-sweep`, `scheduler`, `reverb`, `frontend`, `partner-web` va `platform-admin` `backend` healthcheck'i (`/up`) o'tgunicha kutadi.
+Xizmatlar: `postgres` (17, M3 dan pgBackRest bilan: `infra/postgres`), `redis` (7, AOF, parol ixtiyoriy), `backend` (nginx + php-fpm, deploy qadamlarini shu bajaradi), `queue` (`--queue=alerts,default,broadcasts`: yangi buyurtma signali (`backend/.env` da `PARTNER_ALERTS_QUEUE=alerts` bo'lsa; qiymat faqat ishchi yangi buyruq bilan ishga tushgandan keyin qo'yiladi, standart `default`), Telegram xabarlari va h.k., so'ng Reverb eventlari), `queue-reports` (`--queue=reports`: og'ir CSV hisobotlar, `SendOrderReport`, egalarning kechki hisoboti), `queue-sweep` (S to'lqini, `--queue=sweep`: tannarx va ombor hisobi, `CostSoldLines`; [OPERATIONS.md](OPERATIONS.md) 45-bo'lim), `scheduler`, `reverb` (WebSocket, 9-bo'lim), `frontend` (nginx), `partner-web` (hamkor veb-panel, Next.js, 4-bo'lim), `platform-admin` (RIZQIM boshqaruv markazi, Next.js, 4-bo'lim, «RIZQIM boshqaruv markazi»). `queue`, `queue-reports`, `queue-sweep`, `scheduler`, `reverb`, `frontend`, `partner-web` va `platform-admin` `backend` healthcheck'i (`/up`) o'tgunicha kutadi.
 
 ```bash
 git clone <repo-url> rizqim && cd rizqim
@@ -319,6 +319,15 @@ Qadamlari batafsil (2FA, jamoa, rollar): [guides/boshqaruv-markazi.md](guides/bo
 > `2027_01_04_100100_add_branch_history_index_to_stock_movements`: `CONCURRENTLY`, yozuv to'xtamaydi, tinch soat kerak
 > emas (million daftar qatoriga ~0,5 s, taxmin); faqat zaxira oynasida (Toshkent 02:30–04:30) joylamang.
 
+> **8-bosqich relizi (hamkor ilovasi, yangi buyurtma signali).** Joylashning o'zi hech narsani yoqmaydi: `partner_app`
+> bayrog'i hamma do'konda o'chiq. Lekin `queue` xizmatining buyrug'i o'zgardi (`--queue=alerts,default,broadcasts`), shuning
+> uchun serverda `docker-compose.yml` ham yangilansin va `docker compose up -d queue` bajarilsin. Yangi o'zgaruvchilar
+> (`backend/.env`, ixtiyoriy): `HEALTH_ALERTS_AGE_WARN_MINUTES` (2: birorta do'konda ilova yoqilgan bo'lsa, signal navbatida
+> shundan ko'p kutgan ish `/health` ni `degraded` qiladi; bo'sh yoki 0 = 2) va `PARTNER_ALERTS_QUEUE` (`default`; `alerts`
+> ga faqat ishchi yangi buyruq bilan ishga tushgandan **keyin** o'tkaziladi). Monitoring'da ikki yangi qoida o'zi paydo
+> bo'ladi: «Buyurtma signallariga javob berilmayapti» va «Signal navbati kechikmoqda». Do'konda yoqish tartibi:
+> [PARTNER_APP.md](PARTNER_APP.md).
+
 **Migratsiyalarning qulflari.** Har migratsiya qanday qulf olishi, qancha turishi va tinch soat kerak-kerakmasligi:
 [OPERATIONS.md](OPERATIONS.md), 46-bo'lim (2026_12_19 dan keyingilari; undan oldingilari 13-, 20-, 24- va 29-bo'limlarda).
 A1–A3 (tannarx, ombor), S va V to'lqinlarining hech bir migratsiyasi tinch soat talab qilmaydi; A2 relizidan oldin
@@ -418,6 +427,7 @@ Bu repodagi migratsiyalardan ehtiyot talab qiladiganlari (qolganlarining `down()
 - `2027_01_02_100200_add_waste_index_to_stock_movements`, `2027_01_02_100210_merge_stock_ledger_history_indexes`, `2027_01_03_100300_add_shift_store_order_index_to_payments`, `2027_01_04_100100_add_branch_history_index_to_stock_movements` (S va V to'lqinlari: indekslar), `2027_01_11_100100_add_current_index_to_order_assignments` (kuryer to'lqini K1): `up()` ham, `down()` ham `CONCURRENTLY` (yozuv to'xtamaydi) va eski kodga xalaqit bermaydi, shuning uchun kod qaytarilganda ularni qaytarish shart emas. Yarim yo'lda to'xtasa `INVALID` indeks qolishi mumkin: migratsiyani qayta yurgizish uni o'zi qayta quradi (tekshirish buyrug'i: OPERATIONS.md, 46-bo'lim). `merge_stock_ledger_history_indexes` ning `down()` i ikki eski indeksni qayta quradi (daftar hajmiga qarab soniyalar-daqiqalar).
 - `2027_01_10_100100_create_courier_wave_k1_tables` (kuryer ilovasi, K1): `down()` 8 ta jadvalni yetkazishlar tarixi, smenalar va xodim hal qilmagan muammolar bilan **o'chiradi**. Kod qaytarilganda yurgizmang: jadvallar eski kodga xalaqit bermaydi. Avval bayroqni o'chiring va buyurtmalarni tekislang (OPERATIONS.md, 49.4).
 - `2027_01_10_100200_add_resource_id_to_idempotency_keys_table`, `2027_01_10_100300_add_vouched_to_device_account_links_table` (mijoz ilovasi serveri): `down()` **bo'sh**, ustunlar qoladi. Ishlab turgan kod birinchisini kalitli har buyurtmada, ikkinchisini ilovadagi har kirishda yozadi: ustun yangi kod ostidan olinsa ikkalasi ham yiqilardi. Eski kodga xalaqit bermaydi, qayta `migrate` ustunni topib hech narsa qilmaydi.
+- `2027_01_11_100100_create_order_alert_tables` (hamkor ilovasi, 8-bosqich): `down()` signallar tarixi va xodimlarning signal sozlamalari bilan 3 ta jadvalni **o'chiradi**. Kod qaytarilganda yurgizmang: jadvallar eski kodga xalaqit bermaydi, `partner_app` bayrog'ini o'chirish kifoya. `2027_01_11_100200_add_order_alert_columns_to_devices_table`, `2027_01_11_100300_add_sms_proof_to_devices_table`, `2027_01_11_100400_add_phone_sms_proof_to_users_table`: ustunlar ham eski kodga xalaqit bermaydi; `down()` ni yangi kod ishlab turganda bajarmang (xodimning SMS bilan kirishi ularga yozadi va yiqiladi).
 - Eng ishonchli yo'l — `pg_dump` zaxirasidan tiklash (yoki uzluksiz zaxira yoqilgan bo'lsa, vaqtga qaytarib tiklash: OPERATIONS.md, 18-bo'lim).
 
 **To'lov tizimlari (P4 wave 3 migratsiyasidan keyin).** `2026_11_06_300200_add_mode_to_payment_providers_table` hamma

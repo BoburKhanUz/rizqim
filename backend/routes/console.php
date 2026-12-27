@@ -333,3 +333,9 @@ Artisan::command('courier:prune', function () {
 })->purpose('Remove the courier app\'s old journals and coordinates (daily)');
 Schedule::command('courier:prune')->dailyAt('03:47')->timezone('Asia/Tashkent')->withoutOverlapping(60);
 // --- end Phase 7, K1-S2 ---
+
+// --- Phase 8, wave H0 (docs/PHASE8_PLAN.md 4.4): the alarm of a new order ---
+// Every minute: alerts whose next ring is overdue (the queue lost their job) ring on. Nightly: old rows go
+Schedule::command('alerts:sweep')->everyMinute()->withoutOverlapping(5);
+Schedule::command('alerts:prune')->dailyAt('03:27')->timezone('Asia/Tashkent')->withoutOverlapping(30);
+// --- end Phase 8 H0 ---

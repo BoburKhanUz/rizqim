@@ -2,8 +2,8 @@ import 'package:partner_data/partner_data.dart';
 import 'package:rizqim_api/rizqim_api.dart';
 import 'package:test/test.dart';
 
-Future<FakePartnerServer> signedIn({DateTime Function()? clock}) async {
-  final FakePartnerServer server = FakePartnerServer(clock: clock);
+Future<DemoPartnerServer> signedIn({DateTime Function()? clock}) async {
+  final DemoPartnerServer server = DemoPartnerServer(clock: clock);
   await server.sendCode('+998 90 000 00 00');
   await server.verifyCode(
     phone: '+998900000000',
@@ -21,7 +21,7 @@ Matcher refused(int? status, [String? reason]) => throwsA(
 
 void main() {
   test('sign-in needs the code that was sent to that phone', () async {
-    final FakePartnerServer server = FakePartnerServer();
+    final DemoPartnerServer server = DemoPartnerServer();
     expect(server.isFake, isTrue);
     expect(server.deviceUuid, isNull);
     Future<PartnerSignIn> verify(String phone, String code) =>
@@ -48,7 +48,7 @@ void main() {
       '+998 (90) 000-00-00',
       server.code,
     );
-    expect(result.deviceUuid, FakePartnerServer.fakeDeviceUuid);
+    expect(result.deviceUuid, DemoPartnerServer.fakeDeviceUuid);
     expect(server.deviceUuid, result.deviceUuid);
     expect(server.pushToken, 'token-1');
     // a code works once
@@ -62,7 +62,7 @@ void main() {
   });
 
   test('"Ko\'rdim" is refused for an alert that needs a decision', () async {
-    final FakePartnerServer server = await signedIn();
+    final DemoPartnerServer server = await signedIn();
     final OpenAlert accept = server.open();
     final OpenAlert seen = server.open(kind: 'seen', shortCode: 'B7');
     server.open(branchId: 2);
@@ -82,7 +82,7 @@ void main() {
   test(
     'receipts: at most 50 a call, a repeated batch changes nothing',
     () async {
-      final FakePartnerServer server = await signedIn();
+      final DemoPartnerServer server = await signedIn();
       ReceiptItem item(int seq) => ReceiptItem(
         alertId: 1,
         seq: seq,
@@ -115,7 +115,7 @@ void main() {
 
   test('away: seven days at most, never the last listener', () async {
     DateTime now = DateTime.utc(2027, 1, 1, 12);
-    final FakePartnerServer server = await signedIn(clock: () => now);
+    final DemoPartnerServer server = await signedIn(clock: () => now);
     await expectLater(
       server.setAway(now.add(const Duration(days: 7, minutes: 1))),
       refused(422),
@@ -129,26 +129,40 @@ void main() {
       server.setAway(now.add(const Duration(hours: 1))),
       refused(409, PartnerReason.lastListener),
     );
+    await expectLater(
+      server.setAwayFor(const Duration(hours: 1)),
+      refused(409, PartnerReason.lastListener),
+    );
     // coming back is always allowed
     await server.setAway(null);
+    server.lastListener = false;
+    expect(
+      await server.setAwayFor(const Duration(hours: 1)),
+      now.add(const Duration(hours: 1)),
+    );
+    await expectLater(
+      server.setAwayFor(const Duration(days: 7, minutes: 1)),
+      refused(422),
+    );
     now = now.add(const Duration(days: 1));
   });
 
   test('the test alert: six an hour', () async {
     DateTime now = DateTime.utc(2027, 1, 1, 12);
-    final FakePartnerServer server = await signedIn(clock: () => now);
+    final DemoPartnerServer server = await signedIn(clock: () => now);
     for (int i = 0; i < 6; i++) {
-      await server.requestTest();
+      expect(await server.requestTest(), 0, reason: 'no push token yet');
     }
     await expectLater(server.requestTest(), refused(429));
     now = now.add(const Duration(hours: 1));
-    await server.requestTest();
+    await server.registerPushToken('t');
+    expect(await server.requestTest(), 1);
     await server.confirmTest();
     expect(server.testConfirmedAt, now);
   });
 
   test('subscriptions are stored as sent', () async {
-    final FakePartnerServer server = await signedIn();
+    final DemoPartnerServer server = await signedIn();
     expect(await server.subscriptions(), isEmpty);
     const List<AlertSubscription> mine = <AlertSubscription>[
       AlertSubscription(mode: 'ring'),
@@ -158,8 +172,29 @@ void main() {
     expect(await server.subscriptions(), mine);
   });
 
+  test('the last listener cannot switch the alarm off, and nothing '
+      'changes', () async {
+    final DemoPartnerServer server = await signedIn();
+    const List<AlertSubscription> on = <AlertSubscription>[
+      AlertSubscription(mode: 'ring'),
+    ];
+    await server.saveSubscriptions(on);
+    server.lastListener = true;
+    await expectLater(
+      server.saveSubscriptions(const <AlertSubscription>[
+        AlertSubscription(branchId: 1, mode: 'off'),
+      ]),
+      refused(409, PartnerReason.lastListener),
+    );
+    expect(await server.subscriptions(), on);
+    const List<AlertSubscription> later = <AlertSubscription>[
+      AlertSubscription(mode: 'escalation'),
+    ];
+    expect(await server.saveSubscriptions(later), later);
+  });
+
   test('a failure set for the next call happens once', () async {
-    final FakePartnerServer server = await signedIn();
+    final DemoPartnerServer server = await signedIn();
     server.failNext = const ApiException(message: 'x');
     await expectLater(server.subscriptions(), refused(null));
     expect(await server.subscriptions(), isEmpty);
@@ -168,7 +203,7 @@ void main() {
   test(
     'the push payloads are the frozen shapes of 6.3 and carry no customer',
     () async {
-      final FakePartnerServer server = await signedIn(
+      final DemoPartnerServer server = await signedIn(
         clock: () => DateTime.utc(2027, 1, 1, 12),
       );
       final OpenAlert alert = server.open();

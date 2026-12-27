@@ -149,6 +149,12 @@ class FpmPoolRoutingTest extends TestCase
             // Phase 7 (K1): the courier app and the staff's dispatch routes share the panel's pool, never a till's
             'courier app: sync' => ['POST', '/api/v1/courier/sync', '', '', $customer, 'fpm_default'],
             'courier app: polled list' => ['GET', '/api/v1/courier/deliveries', '', '', $customer, 'fpm_default'],
+            // Phase 8 (H0): the alarm of a new order is with the staff board and the tills on purpose (PHASE8_PLAN.md
+            // 6.2); a person's own settings are not
+            'partner app: receipts' => ['POST', '/api/v1/staff/alerts/receipts', '', '', $customer, 'fpm_critical'],
+            'partner app: open alerts' => ['GET', '/api/v1/staff/alerts', '', '', $customer, 'fpm_critical'],
+            'partner app: start' => ['GET', '/api/v1/staff/app/bootstrap', '', '', $customer, 'fpm_critical'],
+            'partner app: own alarm settings' => ['PUT', '/api/v1/me/order-alert-away', '', '', $customer, 'fpm_default'],
             'dispatch: live couriers' => ['GET', '/api/v1/dispatch/couriers/live', '', '', $customer, 'fpm_default'],
             // Wave P step 2: its own small pool and location (a body cap of 32 KB, limits): never a worker of the
             // default pool, where checkout runs, nor a market or critical one

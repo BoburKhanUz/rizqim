@@ -2,12 +2,14 @@
 
 namespace App\Services\Order;
 
+use App\Domain\Partner\Orders\NextStatuses;
 use App\Domain\Pos\Kitchen\KitchenAssembly;
 use App\Domain\Pos\Kitchen\KitchenTargets;
 use App\Domain\Pos\Orders\PickupQueue;
 use App\Domain\Pos\Orders\PickupStatus;
 use App\Enums\OrderStatus;
 use App\Enums\Permission;
+use App\Features\Features;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
@@ -125,9 +127,28 @@ class StaffOrderPresenter
             // Review finding 5: that refund is done (the provider's cancel arrived, or a platform member recorded the store's
             // refund): the panel then says "refunded", never "refund it" again; null when there is no such refund
             $data['refund_returned'] = \App\Services\Payment\StoreOwnRefund::returnedOf($order, $payments);
+            // Phase 8 (H1): "Ali qabul qildi" for the second person who pressed; no answer of a store without the app changes
+            if (Features::enabledFor(Features::PARTNER_APP, (int) $order->store_id)) {
+                $data['accepted_by'] = $this->acceptedBy($order);
+                // The buttons of the app: what this viewer may do with the order now
+                $data['next_statuses'] = app(NextStatuses::class)->of($order, $viewer);
+            }
         }
 
         return $data;
+    }
+
+    /**
+     * The member of the store's staff who accepted the order; null: nobody yet, the system (paid online), RIZQIM.
+     *
+     * @return array{id: int, name: string}|null
+     */
+    private function acceptedBy(Order $order): ?array
+    {
+        $id = $order->statusHistories->sortBy('id')->first(fn (OrderStatusHistory $history) => $history->status === OrderStatus::ACCEPTED)?->user_id;
+        $person = $id !== null ? User::query()->where('store_id', $order->store_id)->find($id, ['id', 'name']) : null;
+
+        return $person !== null ? ['id' => (int) $person->id, 'name' => (string) $person->name] : null;
     }
 
     /**

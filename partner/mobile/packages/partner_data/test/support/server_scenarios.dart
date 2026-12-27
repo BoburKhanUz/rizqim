@@ -1,0 +1,919 @@
+import 'package:partner_data/partner_data.dart';
+import 'package:partner_data/src/models/json.dart' show Json, jsonOf;
+import 'package:rizqim_api/rizqim_api.dart' show RealtimeConfig;
+import 'package:test/test.dart';
+
+import 'server_check.dart';
+
+Matcher refusal(PartnerRefusal reason, [int? status]) => throwsA(
+  isA<PartnerException>()
+      .having((PartnerException e) => e.reason, 'reason', reason)
+      .having(
+        (PartnerException e) => e.statusCode,
+        'status',
+        status ?? isNotNull,
+      ),
+);
+
+Matcher failure(ApiFailure f, [int? status]) => throwsA(
+  isA<PartnerException>()
+      .having((PartnerException e) => e.failure, 'failure', f)
+      .having(
+        (PartnerException e) => e.statusCode,
+        'status',
+        status ?? anything,
+      ),
+);
+
+/// The days of a store, each with a store of its own. What is expected here is the contract (docs/PHASE8_PLAN.md 5 and
+/// 6): it holds on the fake server (`test/server_scenarios_test.dart`) and on Laravel (`test_server/`), and there the
+/// answers of the two are compared as well.
+final Map<String, Future<void> Function(CheckRun)>
+serverScenarios = <String, Future<void> Function(CheckRun)>{
+  'sign-in: a code, a second one too soon, a wrong one, the right one':
+      (CheckRun run) async {
+        final CheckStore store = await run.server.store();
+        final CheckPerson ali = await run.server.person(
+          store,
+          'Ali',
+          branch: store.branch,
+        );
+        final CheckPhone phone = await run.phone();
+        final SessionRepository session = phone.data.session;
+        await session.sendCode(ali.phone);
+        await expectLater(
+          session.sendCode(ali.phone),
+          throwsA(
+            isA<PartnerException>()
+                .having(
+                  (PartnerException e) => e.failure,
+                  'failure',
+                  ApiFailure.rateLimited,
+                )
+                .having(
+                  (PartnerException e) => e.retryAfter?.inSeconds,
+                  'retryAfter',
+                  inInclusiveRange(1, 60),
+                ),
+          ),
+        );
+        final String code = await run.server.smsCode(ali.phone);
+        await expectLater(
+          session.verify(
+            phone: ali.phone,
+            code: code == '000000' ? '000001' : '000000',
+          ),
+          failure(ApiFailure.refused, 422),
+        );
+        expect(session.stage, SessionStage.signedOut);
+        await session.verify(phone: ali.phone, code: code);
+        await phone.data.refresh();
+        expect(session.stage, SessionStage.ready);
+        final Bootstrap b = session.bootstrap!;
+        expect(b.userId, ali.id);
+        expect(b.storeId, store.id);
+        expect(b.branchId, store.branch);
+        expect(b.role, PartnerRole.manager);
+        expect(b.alertReady, isFalse);
+        expect(b.silentBranches, hasLength(1));
+        for (final PartnerPermission p in <PartnerPermission>[
+          PartnerPermission.ordersView,
+          PartnerPermission.ordersManage,
+          PartnerPermission.ordersCancel,
+          PartnerPermission.ordersAssignCourier,
+        ]) {
+          expect(b.can(p), isTrue, reason: p.code);
+        }
+        expect(phone.data.orders.active, isEmpty);
+        expect(phone.data.alarms.open, isEmpty);
+        expect(phone.data.alarms.allowed, isTrue);
+      },
+
+  'the access token runs out: refreshed, also after a restart':
+      (CheckRun run) async {
+        final CheckStore store = await run.server.store();
+        final CheckPerson ali = await run.server.person(
+          store,
+          'Ali',
+          branch: store.branch,
+        );
+        final CheckPhone phone = await run.phone();
+        // A phone clock hours ahead must not matter
+        phone.ahead = const Duration(hours: 7);
+        await phone.signIn(ali);
+        for (int i = 0; i < 3; i++) {
+          final String before = phone.token;
+          await run.server.expireAccess(ali);
+          await phone.data.refresh();
+          expect(phone.data.session.stage, SessionStage.ready);
+          expect(phone.data.session.problem, isNull);
+          expect(phone.token, isNot(before));
+        }
+        await run.server.expireAccess(ali);
+        await phone.restart();
+        expect(phone.data.session.stage, SessionStage.ready);
+        expect(phone.data.session.bootstrap!.userId, ali.id);
+      },
+
+  'the answer of a refresh is lost: the session goes on': (CheckRun run) async {
+    final CheckStore store = await run.server.store();
+    final CheckPerson ali = await run.server.person(
+      store,
+      'Ali',
+      branch: store.branch,
+    );
+    final CheckPhone phone = await run.phone();
+    await phone.signIn(ali);
+    await run.server.expireAccess(ali);
+    phone.line.loses = '/auth/refresh';
+    await phone.data.refresh();
+    expect(phone.data.session.stage, SessionStage.ready);
+    expect(phone.data.session.problem!.failure, ApiFailure.network);
+    await phone.data.refresh();
+    expect(phone.data.session.stage, SessionStage.ready);
+    expect(phone.data.session.problem, isNull);
+  },
+
+  'lost, and found only when the server takes it for a copy: signed out, '
+      'nothing stays': (CheckRun run) async {
+    final CheckStore store = await run.server.store();
+    final CheckPerson ali = await run.server.person(
+      store,
+      'Ali',
+      branch: store.branch,
+    );
+    await run.server.order(store);
+    final CheckPhone phone = await run.phone();
+    await phone.signIn(ali);
+    expect(phone.data.orders.active, hasLength(1));
+    await run.server.expireAccess(ali);
+    phone.line
+      ..loses = '/auth/refresh'
+      ..thenCut = true;
+    await phone.data.refresh();
+    expect(phone.data.session.stage, SessionStage.ready);
+    await run.server.passRefreshRepeat(ali);
+    phone.line.cut = false;
+    await phone.data.refresh();
+    await _until(() => phone.data.session.stage == SessionStage.signedOut);
+    expect(phone.data.session.ended, SessionEnd.expired);
+    expect(phone.data.orders.active, isEmpty);
+    expect(phone.data.alarms.open, isEmpty);
+    await phone.signIn(ali);
+    expect(phone.data.orders.active, hasLength(1));
+  },
+
+  'the number of the phone: kept by the account, new for another one':
+      (CheckRun run) async {
+        final CheckStore store = await run.server.store();
+        final CheckPerson ali = await run.server.person(
+          store,
+          'Ali',
+          branch: store.branch,
+        );
+        final CheckPerson nodira = await run.server.person(
+          store,
+          'Nodira',
+          branch: store.branch,
+        );
+        final CheckPhone phone = await run.phone();
+        await phone.signIn(ali);
+        final String first = phone.data.client.auth.user!.deviceUuid;
+        await phone.data.session.signOut();
+        await phone.signIn(ali);
+        expect(phone.data.client.auth.user!.deviceUuid, first);
+        await phone.data.session.signOut();
+        await phone.signIn(nodira);
+        final String second = phone.data.client.auth.user!.deviceUuid;
+        expect(second, isNot(first));
+        expect((await phone.data.devices.list()).single.uuid, second);
+        // Only the code tells who signs in: the phone offers the number it had last, which is not Ali's
+        await phone.data.session.signOut();
+        await phone.signIn(ali);
+        expect(phone.data.client.auth.user!.deviceUuid, isNot(second));
+      },
+
+  'sign-out: the server ends the session, the phone forgets the person':
+      (CheckRun run) async {
+        final CheckStore store = await run.server.store();
+        await run.server.order(store);
+        final CheckPhone phone = await run.manager(
+          store,
+          pushToken: 'server-check-push-token',
+        );
+        expect((await phone.data.devices.list()).single.hasPushToken, isTrue);
+        final String old = phone.token;
+        await phone.data.session.signOut();
+        expect(phone.data.session.stage, SessionStage.signedOut);
+        expect(phone.data.session.ended, SessionEnd.signOut);
+        expect(phone.data.orders.active, isEmpty);
+        expect(phone.data.alarms.open, isEmpty);
+        expect(
+          (await phone.raw('GET', 'staff/alerts', token: old)).status,
+          401,
+        );
+        await phone.restart();
+        expect(phone.data.session.stage, SessionStage.signedOut);
+      },
+
+  'a phone is signed out from another one': (CheckRun run) async {
+    final CheckStore store = await run.server.store();
+    final CheckPerson ali = await run.server.person(
+      store,
+      'Ali',
+      branch: store.branch,
+    );
+    await run.server.order(store);
+    final CheckPhone old = await run.phone(name: 'Old phone');
+    await old.signIn(ali);
+    final CheckPhone fresh = await run.phone(name: 'New phone');
+    await fresh.signIn(ali);
+    final List<PartnerPhone> phones = await fresh.data.devices.list();
+    expect(phones, hasLength(2));
+    await fresh.data.devices.remove(
+      phones.singleWhere((PartnerPhone p) => !p.isThis).uuid,
+    );
+    await old.data.refresh();
+    await _until(() => old.data.session.stage == SessionStage.signedOut);
+    expect(old.data.orders.active, isEmpty);
+    await fresh.data.refresh();
+    expect(fresh.data.session.stage, SessionStage.ready);
+    expect(await fresh.data.devices.list(), hasLength(1));
+    await expectLater(
+      fresh.data.devices.remove('0198c0de-0000-4000-8000-000000000000'),
+      failure(ApiFailure.refused, 404),
+    );
+  },
+
+  'one person, two stores, one phone': (CheckRun run) async {
+    final CheckStore burger = await run.server.store();
+    final CheckStore osh = await run.server.store();
+    final CheckPerson here = await run.server.person(
+      burger,
+      'Ali',
+      branch: burger.branch,
+    );
+    final CheckPerson there = await run.server.person(
+      osh,
+      'Ali',
+      branch: osh.branch,
+      phone: here.phone,
+    );
+    final String a = await run.server.order(burger);
+    final String b = await run.server.order(osh);
+    final CheckPhone phone = await run.phone();
+    final PartnerData data = phone.data;
+
+    await phone.askCode(here);
+    late AccountSelectionRequiredException choice;
+    try {
+      await data.session.verify(
+        phone: here.phone,
+        code: await run.server.smsCode(here.phone),
+      );
+      fail('two accounts and no choice');
+    } on AccountSelectionRequiredException catch (e) {
+      choice = e;
+    }
+    expect(
+      choice.accounts.map((PhoneAccount x) => x.userId),
+      unorderedEquals(<int>[here.id, there.id]),
+    );
+    await data.session.chooseAccount(
+      choice,
+      userId: there.id,
+      pushToken: 'one-phone-one-token',
+    );
+    await data.refresh();
+    expect(data.session.bootstrap!.storeId, osh.id);
+    expect(data.orders.active.single.uuid, b);
+    expect(data.alarms.open.single.orderUuid, b);
+    // The choice is good once
+    await expectLater(
+      data.session.chooseAccount(choice, userId: here.id),
+      refusal(PartnerRefusal.selectionInvalid, 422),
+    );
+
+    await data.session.signOut();
+    await phone.signIn(here, pushToken: 'one-phone-one-token');
+    expect(data.session.bootstrap!.storeId, burger.id);
+    expect(data.orders.active.single.uuid, a);
+    expect(data.alarms.open.single.orderUuid, a);
+    expect(data.orders.find(b), isNull);
+    // The other store's order is not this account's, whatever a push says
+    await expectLater(data.orders.order(b), failure(ApiFailure.refused, 404));
+    expect(data.session.storeOf(burger.id), isA<OwnStore>());
+    // The number's code opens both accounts: the phone rings for the other one too, though it is signed out there
+    expect(data.session.bootstrap!.linkedStores.single.id, osh.id);
+    expect(data.session.storeOf(osh.id), isA<LinkedStore>());
+
+    // It rings there, but nobody can accept on it: such a phone makes no branch ready
+    await data.alertSettings.confirmHeard();
+    await data.refresh();
+    expect(data.session.bootstrap!.silentBranches, isEmpty);
+    final CheckPhone nodira = await run.manager(osh, name: 'Nodira');
+    expect(nodira.data.session.bootstrap!.silentBranches, hasLength(1));
+  },
+
+  'an account the app is not for, and a store without the app':
+      (CheckRun run) async {
+        final CheckStore store = await run.server.store();
+        await run.server.order(store);
+        final CheckPerson cashier = await run.server.person(
+          store,
+          'Sardor',
+          role: 'cashier',
+          branch: store.branch,
+        );
+        final CheckPhone till = await run.phone();
+        await till.signIn(cashier);
+        expect(till.data.session.stage, SessionStage.refused);
+        expect(
+          till.data.session.refusal!.reason,
+          PartnerRefusal.roleNotSupported,
+        );
+        // Nor does the server give its alarms to a sign-in in this app
+        final ({int status, Json body}) alerts = await till.raw(
+          'GET',
+          'staff/alerts',
+        );
+        expect(alerts.status, 403);
+        expect(
+          (alerts.body['data']! as Map<String, Object?>)['reason'],
+          'role_not_supported',
+        );
+        expect(till.data.alarms.open, isEmpty);
+        await till.data.refresh();
+        expect(till.data.alarms.open, isEmpty);
+        expect(till.data.orders.active, isEmpty);
+
+        final CheckPhone phone = await run.manager(store);
+        expect(phone.data.alarms.open, hasLength(1));
+        await run.server.appOn(store, on: false);
+        await phone.data.refresh();
+        expect(phone.data.session.stage, SessionStage.refused);
+        expect(
+          phone.data.session.refusal!.reason,
+          PartnerRefusal.partnerAppOff,
+        );
+        expect(phone.data.alarms.open, isEmpty);
+        await run.server.appOn(store, on: true);
+        await phone.data.refresh();
+        expect(phone.data.session.stage, SessionStage.ready);
+        expect(phone.data.alarms.open, hasLength(1));
+      },
+
+  'an alarm from the order to the answer': (CheckRun run) async {
+    final CheckStore store = await run.server.store();
+    final CheckPhone ali = await run.manager(store);
+    final CheckPhone nodira = await run.manager(store, name: 'Nodira');
+    final String order = await run.server.order(store);
+    for (final CheckPhone p in <CheckPhone>[ali, nodira]) {
+      await p.data.refresh();
+      final OpenAlert a = p.data.alarms.sounding.single;
+      expect(a.orderUuid, order);
+      expect(a.storeId, store.id);
+      expect(a.branchId, store.branch);
+      expect(a.kindOf, AlertKind.accept);
+      expect(a.paid, isFalse);
+      expect(
+        a.ringUntil!.difference(a.startedAt!),
+        const Duration(minutes: 10),
+      );
+      final PartnerOrder o = p.data.orders.newOrders.single;
+      expect(o.uuid, order);
+      expect(o.shortCode, a.shortCode);
+      expect(o.status, OrderStatus.newOrder);
+      expect(o.lines, isNotEmpty);
+      expect(o.customer!.phone, isNotNull);
+    }
+    // It is answered with the order, not with "Ko'rdim"
+    await expectLater(
+      ali.data.alarms.seen(ali.data.alarms.open.single),
+      refusal(PartnerRefusal.decisionRequired, 422),
+    );
+    await ali.data.alarms.mute(ali.data.alarms.open.single);
+    await ali.data.refresh();
+    expect(ali.data.alarms.open, hasLength(1));
+    expect(ali.data.alarms.sounding, isEmpty);
+    expect(nodira.data.alarms.sounding, hasLength(1));
+
+    final OpenAlert before = nodira.data.alarms.open.single;
+    final AcceptResult r = await nodira.data.orders.accept(order).result;
+    expect(r.outcome, AcceptOutcome.done);
+    expect(r.by!.name, 'Nodira');
+    expect(nodira.data.alarms.open, isEmpty);
+    await ali.data.refresh();
+    expect(ali.data.alarms.open, isEmpty);
+    expect(ali.data.orders.find(order)!.status, OrderStatus.accepted);
+    // Pressed late: who was first
+    final AlertAck late = await ali.data.alarms.seen(before);
+    expect(late.state, AlertState.acked);
+    expect(late.by!.name, 'Nodira');
+    expect(late.version, greaterThan(before.version));
+  },
+
+  'an order paid online only has to be seen, by whoever is first':
+      (CheckRun run) async {
+        final CheckStore store = await run.server.store();
+        final CheckPhone ali = await run.manager(store);
+        final CheckPhone nodira = await run.manager(store, name: 'Nodira');
+        final String order = await run.server.order(
+          store,
+          money: CheckMoney.online,
+        );
+        await ali.data.refresh();
+        await nodira.data.refresh();
+        final OpenAlert a = ali.data.alarms.sounding.single;
+        final OpenAlert n = nodira.data.alarms.sounding.single;
+        expect(a.kindOf, AlertKind.seen);
+        expect(a.paid, isTrue);
+        expect(ali.data.orders.newOrders, isEmpty);
+        expect(ali.data.orders.find(order)!.status, OrderStatus.accepted);
+        expect((await ali.data.alarms.seen(a)).by!.name, 'Ali');
+        expect((await nodira.data.alarms.seen(n)).by!.name, 'Ali');
+        await nodira.data.refresh();
+        expect(nodira.data.alarms.open, isEmpty);
+      },
+
+  'nobody answered for ten minutes: the alarm ends, the order waits':
+      (CheckRun run) async {
+        final CheckStore store = await run.server.store();
+        final CheckPhone phone = await run.manager(store);
+        final String order = await run.server.order(store);
+        await phone.data.refresh();
+        final OpenAlert a = phone.data.alarms.open.single;
+        await run.server.pass(order, const Duration(minutes: 10, seconds: 1));
+        await phone.data.refresh();
+        expect(phone.data.alarms.open, isEmpty);
+        expect(phone.data.orders.newOrders.single.uuid, order);
+        final AcceptResult r = await phone.data.orders.accept(order).result;
+        expect(r.outcome, AcceptOutcome.done);
+        // Written all the same
+        final AlertAck late = await phone.data.alarms.seen(a);
+        expect(late.state, AlertState.expired);
+        expect(late.by!.name, 'Ali');
+      },
+
+  'cancelled by the customer: the alarm stops, "Qabul" says so':
+      (CheckRun run) async {
+        final CheckStore store = await run.server.store();
+        final CheckPhone phone = await run.manager(store);
+        final String order = await run.server.order(store);
+        await phone.data.refresh();
+        final OpenAlert a = phone.data.alarms.open.single;
+        await run.server.cancelled(order);
+        final AcceptResult r = await phone.data.orders.accept(order).result;
+        expect(r.outcome, AcceptOutcome.cancelled);
+        expect(r.status, 'canceled');
+        await phone.data.refresh();
+        expect(phone.data.alarms.open, isEmpty);
+        expect(phone.data.orders.active, isEmpty);
+        final AlertAck late = await phone.data.alarms.seen(a);
+        expect(late.state, AlertState.voided);
+        expect(late.by, isNull);
+      },
+
+  'two managers accept at once: one does, the other hears who':
+      (CheckRun run) async {
+        final CheckStore store = await run.server.store();
+        final CheckPhone ali = await run.manager(store);
+        final CheckPhone nodira = await run.manager(store, name: 'Nodira');
+        for (int round = 0; round < 3; round++) {
+          final String order = await run.server.order(store);
+          await ali.data.refresh();
+          await nodira.data.refresh();
+          final List<AcceptResult> both = await Future.wait(
+            <Future<AcceptResult>>[
+              ali.data.orders.accept(order).result,
+              nodira.data.orders.accept(order).result,
+            ],
+          );
+          expect(
+            both.map((AcceptResult r) => r.outcome),
+            unorderedEquals(<AcceptOutcome>[
+              AcceptOutcome.done,
+              AcceptOutcome.byOther,
+            ]),
+          );
+          expect(both[0].by!.id, both[1].by!.id);
+          expect((await run.server.books(order)).accepted, 1);
+        }
+        await ali.data.refresh();
+        expect(ali.data.alarms.open, isEmpty);
+      },
+
+  'the answer to "Qabul" is lost: the repeat finds it done':
+      (CheckRun run) async {
+        final CheckStore store = await run.server.store();
+        final CheckPhone phone = await run.manager(store);
+        final String order = await run.server.order(store);
+        await phone.data.refresh();
+        phone.line.loses = '/status';
+        final AcceptRun accept = phone.data.orders.accept(order);
+        final AcceptResult r = await accept.result;
+        expect(r.outcome, AcceptOutcome.done);
+        expect(accept.attempts, 2);
+        expect((await run.server.books(order)).accepted, 1);
+      },
+
+  'accepted and cooked by somebody else meanwhile': (CheckRun run) async {
+    final CheckStore store = await run.server.store();
+    final CheckPhone ali = await run.manager(store);
+    final CheckPhone nodira = await run.manager(store, name: 'Nodira');
+    final String order = await run.server.order(store);
+    await ali.data.refresh();
+    await nodira.data.orders.accept(order).result;
+    await nodira.data.orders.setStatus(order, OrderStatus.preparing);
+    final AcceptResult r = await ali.data.orders.accept(order).result;
+    expect(r.outcome, AcceptOutcome.byOther);
+    expect(r.by!.name, 'Nodira');
+    expect(r.status, 'preparing');
+  },
+
+  'an order to the customer, step by step, with a courier':
+      (CheckRun run) async {
+        final CheckStore store = await run.server.store();
+        final CheckPerson botir = await run.server.person(
+          store,
+          'Botir',
+          role: 'courier',
+          branch: store.branch,
+        );
+        final CheckPhone ali = await run.manager(store);
+        final CheckPhone nodira = await run.manager(store, name: 'Nodira');
+        final String order = await run.server.order(store);
+        await ali.data.refresh();
+        final OrdersRepository orders = ali.data.orders;
+        await orders.accept(order).result;
+        await nodira.data.refresh();
+        PartnerOrder o = await orders.setStatus(order, OrderStatus.preparing);
+        expect(o.status, OrderStatus.preparing);
+        expect(o.offered, <OrderStatus>[
+          OrderStatus.ready,
+          OrderStatus.courierAssigned,
+          OrderStatus.canceled,
+        ]);
+        // The other phone still shows "accepted"
+        await expectLater(
+          nodira.data.orders.setStatus(order, OrderStatus.preparing),
+          completes,
+          reason: 'the same step twice is no mistake',
+        );
+        o = await orders.setStatus(order, OrderStatus.ready);
+        await expectLater(
+          nodira.data.orders.setStatus(order, OrderStatus.ready),
+          completes,
+        );
+        await expectLater(
+          orders.setStatus(order, OrderStatus.onTheWay),
+          refusal(PartnerRefusal.courierRequired, 422),
+        );
+        final List<CourierOption> couriers = await orders.couriers(
+          branchId: store.branch,
+        );
+        expect(couriers.map((CourierOption c) => c.id), contains(botir.id));
+        await expectLater(
+          orders.assignCourier(order, courierId: 999999999),
+          failure(ApiFailure.refused, 422),
+        );
+        // The other phone is a step behind: refused, nothing is assigned
+        expect(
+          (await ali.raw(
+            'POST',
+            'orders/$order/assign-courier',
+            data: <String, Object?>{
+              'courier_id': botir.id,
+              'expect_status': 'preparing',
+            },
+          )).status,
+          409,
+        );
+        o = await orders.assignCourier(order, courierId: botir.id);
+        expect(o.status, OrderStatus.courierAssigned);
+        expect(o.offered, <OrderStatus>[
+          OrderStatus.onTheWay,
+          OrderStatus.canceled,
+        ]);
+        expect(o.courier!.id, botir.id);
+        await expectLater(
+          nodira.data.orders.setStatus(order, OrderStatus.delivered),
+          throwsA(
+            isA<PartnerException>()
+                .having(
+                  (PartnerException e) => e.reason,
+                  'reason',
+                  PartnerRefusal.stale,
+                )
+                .having(
+                  (PartnerException e) => e.currentStatus,
+                  'now',
+                  'courier_assigned',
+                ),
+          ),
+        );
+        o = await orders.setStatus(order, OrderStatus.onTheWay);
+        o = await orders.setStatus(order, OrderStatus.delivered);
+        expect(o.isFinished, isTrue);
+        expect(o.closedAt, isNotNull);
+        expect(o.detail!.acceptedBy!.name, 'Ali');
+        // Refused, Nodira's phone read the order again by itself, before or after the next step: its last word is this one
+        expect((await nodira.data.orders.order(order)).isFinished, isTrue);
+        expect(orders.active, isEmpty);
+        final OrderPage today = await orders.history(
+          day: run.server.now().add(const Duration(hours: 5)),
+        );
+        expect(today.orders.single.uuid, order);
+        final String code = o.shortCode;
+        for (final String typed in <String>[
+          'ord',
+          code,
+          '#${code.toLowerCase()}',
+          code.replaceFirst('-', ''),
+          code.replaceFirst('ORD-', ''),
+        ]) {
+          final OrderPage found = await orders.search(typed);
+          expect(found.orders.single.uuid, order, reason: typed);
+        }
+        await expectLater(
+          orders.search('ORD-1-2'),
+          failure(ApiFailure.refused, 422),
+        );
+      },
+
+  for (final CheckMoney money in CheckMoney.values)
+    for (final bool accepted in <bool>[
+      if (money != CheckMoney.online) false,
+      true,
+    ])
+      'the cancel preview is what the cancelling does: ${money.name}, '
+          '${accepted ? 'accepted' : 'new'}': (CheckRun run) async {
+        final CheckStore store = await run.server.store();
+        final CheckPhone phone = await run.manager(store);
+        final String order = await run.server.order(store, money: money);
+        await phone.data.refresh();
+        final OrdersRepository orders = phone.data.orders;
+        if (accepted && money != CheckMoney.online) {
+          await orders.accept(order).result;
+        }
+        final CancelPreview p = await orders.cancelPreview(order);
+        expect(p.allowed, isTrue);
+        expect(p.rejecting, !accepted);
+        expect(p.refund, switch (money) {
+          CheckMoney.cash => RefundRoute.none,
+          CheckMoney.keshbek => RefundRoute.balance,
+          CheckMoney.online => RefundRoute.storeOwn,
+        });
+        expect(p.holdRequired, money != CheckMoney.cash);
+        expect(p.reasons, isNotEmpty);
+        final PartnerOrder o = await orders.cancel(
+          p,
+          reason: p.reasons.first.value,
+          note: 'Server check',
+          held: true,
+        );
+        expect(
+          o.status,
+          accepted ? OrderStatus.canceled : OrderStatus.rejected,
+        );
+        expect(o.cancelReason, p.reasons.first.value);
+        final ({int accepted, String payment, bool returned}) books = await run
+            .server
+            .books(order);
+        expect(books.returned, money == CheckMoney.keshbek);
+        expect(
+          o.detail!.refundBy,
+          money == CheckMoney.online ? 'store_own_account' : isNull,
+        );
+        // Asked again: there is nothing left to cancel
+        final CancelPreview again = await orders.cancelPreview(order);
+        expect(again.allowed, isFalse);
+        await phone.data.refresh();
+        expect(phone.data.alarms.open, isEmpty);
+        expect(orders.active, isEmpty);
+      },
+
+  'other money than the preview showed: 409 with the new preview, nothing is cancelled':
+      (CheckRun run) async {
+        final CheckStore store = await run.server.store();
+        final CheckPhone phone = await run.manager(store);
+        final String order = await run.server.order(
+          store,
+          money: CheckMoney.keshbek,
+        );
+        await phone.data.refresh();
+        final OrdersRepository orders = phone.data.orders;
+        final CancelPreview p = await orders.cancelPreview(order);
+        // As a phone that asked before the payment would send it
+        final ({int status, Json body}) r = await phone.raw(
+          'POST',
+          'staff/orders/$order/status',
+          data: <String, Object?>{
+            'status': 'rejected',
+            'expect_status': 'new',
+            'reason': 'other',
+            'refund': 'none',
+            'paid_amount': '0.00',
+          },
+        );
+        expect(r.status, 409);
+        final Json data = jsonOf(r.body['data'])!;
+        expect(data['reason'], 'stale');
+        final CancelPreview now = p.renewedBy(data)!;
+        expect(now.refund, RefundRoute.balance);
+        expect(now.paidAmount, p.paidAmount);
+        expect(now.text, p.text);
+        expect((await orders.order(order)).status, OrderStatus.newOrder);
+        final PartnerOrder o = await orders.cancel(
+          now,
+          reason: 'other',
+          held: true,
+        );
+        expect(o.status, OrderStatus.rejected);
+      },
+
+  'the order moved after the preview: 409, nothing is cancelled':
+      (CheckRun run) async {
+        final CheckStore store = await run.server.store();
+        final CheckPhone ali = await run.manager(store);
+        final CheckPhone nodira = await run.manager(store, name: 'Nodira');
+        final String order = await run.server.order(store, type: 'pickup');
+        await ali.data.refresh();
+        await ali.data.orders.accept(order).result;
+        final CancelPreview p = await ali.data.orders.cancelPreview(order);
+        expect(
+          p.reasons.map((CancelReasonOption r) => r.value),
+          contains('no_show'),
+        );
+        await nodira.data.refresh();
+        await nodira.data.orders.setStatus(order, OrderStatus.preparing);
+        await expectLater(
+          ali.data.orders.cancel(p, reason: 'other', held: true),
+          refusal(PartnerRefusal.stale, 409),
+        );
+        expect(
+          (await ali.data.orders.order(order)).status,
+          OrderStatus.preparing,
+        );
+      },
+
+  'what the server refuses': (CheckRun run) async {
+    final CheckStore store = await run.server.store(branches: 2);
+    final CheckPhone phone = await run.manager(store);
+    final CheckPhone other = await run.manager(store, name: 'Nodira');
+    final String order = await run.server.order(store);
+    final String elsewhere = await run.server.order(
+      store,
+      branch: store.branches[1],
+    );
+    await phone.data.refresh();
+    // The other branch is not theirs
+    expect(phone.data.orders.active.single.uuid, order);
+    expect(phone.data.alarms.open.single.orderUuid, order);
+    await expectLater(
+      phone.data.orders.order(elsewhere),
+      failure(ApiFailure.refused, 404),
+    );
+    Future<int> post(String path, Json body) async =>
+        (await phone.raw('POST', path, data: body)).status;
+    // Without a reason, backwards, an unknown status
+    expect(
+      await post('staff/orders/$order/status', const <String, Object?>{
+        'status': 'rejected',
+        'expect_status': 'new',
+      }),
+      422,
+    );
+    expect(
+      await post('staff/orders/$order/status', const <String, Object?>{
+        'status': 'delivered',
+      }),
+      422,
+    );
+    expect(
+      await post('staff/orders/$order/status', const <String, Object?>{
+        'status': 'teleported',
+      }),
+      422,
+    );
+    // Somebody else's phone
+    final int alarm = phone.data.alarms.open.single.id;
+    final ({int status, Json body}) mute = await phone.raw(
+      'POST',
+      'staff/alerts/$alarm/mute',
+      data: <String, Object?>{
+        'device_uuid': other.data.client.auth.user!.deviceUuid,
+      },
+    );
+    expect(mute.status, 403);
+    expect(jsonOf(mute.body['data'])!['reason'], 'device_mismatch');
+    expect(
+      await post('staff/alerts/999999999/ack', const <String, Object?>{}),
+      404,
+    );
+    expect(
+      (await phone.raw(
+        'GET',
+        'staff/alerts?branch_id=${store.branches[1]}',
+      )).status,
+      404,
+    );
+  },
+
+  'nothing new is a 304; a change is not': (CheckRun run) async {
+    final CheckStore store = await run.server.store();
+    final CheckPhone phone = await run.manager(store);
+    final String order = await run.server.order(store);
+    await phone.data.refresh();
+    final int before = phone.line.answers.length;
+    // `refresh` of a person asks for everything; a push reads with the ETags
+    Future<void> read() => phone.data.onPush(const <Object?, Object?>{
+      'type': 'order_alert',
+      'event': 'ring',
+    });
+    await read();
+    await read();
+    final List<int> statuses = <int>[
+      for (final ({String route, int status}) a in phone.line.answers.skip(
+        before,
+      ))
+        if (a.route == 'GET /v1/staff/alerts') a.status,
+    ];
+    expect(statuses, <int>[304, 304]);
+    expect(phone.data.alarms.open, hasLength(1));
+    await run.server.cancelled(order);
+    await read();
+    expect(phone.data.alarms.open, isEmpty);
+    expect(phone.data.orders.active, isEmpty);
+  },
+
+  'the own alarm: the test, "eshitdim", not at work': (CheckRun run) async {
+    final CheckStore store = await run.server.store();
+    final CheckPhone phone = await run.manager(store);
+    final AlertSettingsRepository own = phone.data.alertSettings;
+    final AlertPreferences none = await own.load();
+    expect(none.subscriptions, isEmpty);
+    expect(none.awayUntil, isNull);
+    expect((await own.test()).devices, 0);
+    await phone.data.devices.registerPushToken('server-check-push-token');
+    expect((await own.test()).devices, 1);
+    expect(await own.confirmHeard(), isNotNull);
+    await phone.data.refresh();
+    expect(phone.data.session.bootstrap!.alertReady, isTrue);
+    expect(phone.data.session.bootstrap!.silentBranches, isEmpty);
+    // Nobody else would hear the branch
+    await expectLater(
+      own.awayFor(const Duration(hours: 1)),
+      refusal(PartnerRefusal.lastListener, 409),
+    );
+    await expectLater(
+      own.save(const <AlertSubscription>[
+        AlertSubscription(branchId: null, mode: 'off'),
+      ]),
+      refusal(PartnerRefusal.lastListener, 409),
+    );
+    await run.manager(
+      store,
+      name: 'Nodira',
+      pushToken: 'server-check-push-token-2',
+    );
+    final DateTime until = (await own.awayFor(const Duration(hours: 1)))!;
+    expect(
+      until.difference(phone.data.clock.now()).inSeconds,
+      inInclusiveRange(3570, 3600),
+    );
+    await phone.data.refresh();
+    expect(phone.data.session.bootstrap!.awayUntil, until);
+    await own.back();
+    final AlertPreferences p = await own.save(<AlertSubscription>[
+      AlertSubscription(branchId: store.branch, mode: 'escalation'),
+    ]);
+    expect(p.subscriptions.single.branchId, store.branch);
+    expect(p.awayUntil, isNull);
+    // The channel was switched off in the settings of the phone
+    await own.sendReceipts(channelEnabled: false);
+    await phone.data.refresh();
+    expect(phone.data.session.bootstrap!.alertReady, isFalse);
+  },
+
+  'the server tells how to connect and how often to read':
+      (CheckRun run) async {
+        final CheckPhone phone = await run.manager(await run.server.store());
+        final RealtimeConfig config = RealtimeConfig.fromJson(
+          jsonOf((await phone.raw('GET', 'realtime')).body['data'])!,
+        );
+        final ({Duration live, Duration poll}) every = partnerIntervals(
+          config,
+        )!;
+        expect(every.live, greaterThanOrEqualTo(every.poll));
+        expect(every.poll, lessThanOrEqualTo(const Duration(seconds: 30)));
+      },
+};
+
+/// The session ends a moment after the read that found it out.
+Future<void> _until(bool Function() done) async {
+  for (int i = 0; i < 500 && !done(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+  expect(done(), isTrue);
+}

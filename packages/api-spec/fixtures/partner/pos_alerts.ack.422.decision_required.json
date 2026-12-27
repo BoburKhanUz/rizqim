@@ -1,0 +1,19 @@
+{
+  "name": "pos_alerts.ack.422.decision_required",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/pos/order-alerts/5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001/ack",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 422,
+  "response": {
+    "success": false,
+    "message": "Buyurtma qaror kutmoqda: uni qabul qiling yoki rad eting.",
+    "data": {
+      "reason": "decision_required"
+    }
+  },
+  "note": "kind `accept`: POST /pos/orders/{uuid}/accept answers it."
+}

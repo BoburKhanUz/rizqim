@@ -1,0 +1,17 @@
+{
+  "name": "error.403.forbidden",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/staff/alerts",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 403,
+  "response": {
+    "success": false,
+    "message": "Ruxsat etilmagan",
+    "data": {}
+  },
+  "note": "No orders.manage (the list and \"seen\"; on the /pos route: neither orders.manage nor kitchen.manage). `data` is an empty object, without a reason."
+}

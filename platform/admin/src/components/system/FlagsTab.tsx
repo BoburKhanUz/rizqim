@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Flag, Search } from 'lucide-react';
+import { Flag, Search, TriangleAlert } from 'lucide-react';
 import { Button, Card, cx, Field, fieldClass, InlineError, Notice, Pill, Switch, CardSkeletons } from '@rizqim/ui';
 import { resetFlags, setFlag, useFlagAction, useFlags, useFlagStores, type FeatureFlag, type FlagStoreRow } from '@/lib/api/system';
 import { errorText, fieldError } from '@/lib/errors';
@@ -111,6 +111,12 @@ export function FlagsTab() {
                       );
                     })}
                   </ul>
+                  {row.warning && (
+                    <p role="status" className="flex items-start gap-2 rounded-control bg-warning-soft px-3 py-2.5 text-footnote text-warning-soft-fg">
+                      <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{row.warning}</span>
+                    </p>
+                  )}
                 </Card>
               </li>
             ))}

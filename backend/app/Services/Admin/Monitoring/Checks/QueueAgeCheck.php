@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin\Monitoring\Checks;
 
+use App\Events\Broadcast\OrderBroadcast;
 use App\Jobs\CostSoldLines;
 use App\Models\AlertRule;
 use App\Services\Admin\Monitoring\AlertFinding;
@@ -14,7 +15,9 @@ use App\Support\HealthReport;
  * `threshold_secondary` minutes (critical). One rule per queue, each with the thresholds of its own rhythm:
  *
  *  - `sweep_queue_age`: the cost and stock sweep (App\Jobs\CostSoldLines, every five minutes, worker `queue-sweep`);
- *  - `reports_queue_age`: the owners' nightly reports, the CSV exports and the rollups (worker `queue-reports`).
+ *  - `reports_queue_age`: the owners' nightly reports, the CSV exports and the rollups (worker `queue-reports`);
+ *  - `alerts_queue_age` (Phase 8): the alarm of a new order (PARTNER_ALERTS_QUEUE), once a store has it. Where the alarm
+ *    still shares `default` the rule looks at that queue, and QueueBacklogCheck goes on judging it by its own limits.
  *
  * The age is QueueInspector's "overdue since", the same on the database and the Redis queue: counted from the moment
  * a job may run (a nightly report spread behind the others by reports.daily.rate_per_second is not waiting until its
@@ -40,20 +43,25 @@ class QueueAgeCheck implements AlertCheck
         return match ($kind) {
             AlertKind::SWEEP_QUEUE_AGE->value => CostSoldLines::queueName(),
             AlertKind::REPORTS_QUEUE_AGE->value => (string) config('orders.reports.queue', 'reports'),
+            AlertKind::ALERTS_QUEUE_AGE->value => (string) config('partner.alerts.queue', 'default'),
             default => null,
         };
     }
 
     /**
-     * The queues whose waiting time has a rule of its own.
+     * The queues whose waiting time has a rule of its own, and which no other rule judges.
      *
      * @return list<string>
      */
     public static function queues(): array
     {
+        $alerts = self::queueOf(AlertKind::ALERTS_QUEUE_AGE->value);
+
         return array_values(array_unique(array_filter([
             self::queueOf(AlertKind::SWEEP_QUEUE_AGE->value),
             self::queueOf(AlertKind::REPORTS_QUEUE_AGE->value),
+            // Its own queue only: everybody's `default` keeps its limits of size and age
+            in_array($alerts, ['default', OrderBroadcast::QUEUE], true) ? null : $alerts,
         ])));
     }
 
@@ -62,6 +70,9 @@ class QueueAgeCheck implements AlertCheck
         $queue = self::queueOf((string) $rule->kind);
         if ($queue === null || $queue === '') {
             return null;
+        }
+        if ($rule->kind === AlertKind::ALERTS_QUEUE_AGE->value && !$this->health->someStoreHasTheAlarm()) {
+            return [];
         }
         $size = $this->health->backlog($queue);
         if ($size === null) {
@@ -74,9 +85,11 @@ class QueueAgeCheck implements AlertCheck
 
         $critical = $rule->threshold_secondary !== null && $age > $rule->threshold_secondary * 60;
         $minutes = intdiv($age, 60);
-        $title = $rule->kind === AlertKind::SWEEP_QUEUE_AGE->value
-            ? "Sweep navbatidagi eng eski vazifa {$minutes} daqiqadan beri kutmoqda: tannarx va ombor hisobi orqada qolmoqda"
-            : "Hisobotlar navbatidagi eng eski vazifa {$minutes} daqiqadan beri kutmoqda: kechki hisobotlar kechikmoqda";
+        $title = match ($rule->kind) {
+            AlertKind::SWEEP_QUEUE_AGE->value => "Sweep navbatidagi eng eski vazifa {$minutes} daqiqadan beri kutmoqda: tannarx va ombor hisobi orqada qolmoqda",
+            AlertKind::ALERTS_QUEUE_AGE->value => "Signal navbati ({$queue}) dagi eng eski vazifa {$minutes} daqiqadan beri kutmoqda: yangi buyurtma signali telefonlarga bormayapti",
+            default => "Hisobotlar navbatidagi eng eski vazifa {$minutes} daqiqadan beri kutmoqda: kechki hisobotlar kechikmoqda",
+        };
 
         return [new AlertFinding($queue, $title, [
             'queue' => $queue,

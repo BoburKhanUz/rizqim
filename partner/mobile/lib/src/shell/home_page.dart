@@ -4,9 +4,9 @@ import '../features/field_test/routes.dart';
 import '../l10n/l10n.dart';
 import '../services.dart';
 
-/// The home page of wave H0-A: the app's name and build, the language, and the way to the field test
-/// (docs/PHASE8_PLAN.md 4.8). Wave H1-A2 replaces it with the sign-in gate and the shell; the field test then
-/// moves under Settings.
+/// The home page of a build that knows no server: the app's name and build, the language, and the way to the field
+/// test (docs/PHASE8_PLAN.md 4.8). With a server the app opens on `ShellGate`, and the field test is under Settings and
+/// on the sign-in page.
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 

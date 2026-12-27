@@ -1,17 +1,35 @@
 /// The partner app's data layer (docs/PHASE8_PLAN.md section 7). No Flutter here: `dart test` runs it.
 ///
-/// Wave H0-A is the frame: the alert shapes of sections 6.2 and 6.3, the receipt journal the Kotlin alert module
-/// writes (and the field test's numbers computed from it), and the server behind ONE interface, [PartnerServer].
-/// The server of H0 (rows H0-S0, H0-S1) did not exist when this was written: [FakePartnerServer] answers from the
-/// plan's shapes, [HttpPartnerServer] makes the real calls. Orders, the store and the action queue come with H1-A1.
-/// The public surface is exported from this file only.
+/// [PartnerData] is the way in; the README shows every part with an example. The frame of H0 is still here for the
+/// field test: [PartnerServer] with [HttpPartnerServer] and [DemoPartnerServer], the receipt journal and its numbers.
+/// The public surface is exported from this file only; `testing.dart` has the fake server.
 library;
+
+// What the screens meet of the shared packages
+export 'package:rizqim_api/rizqim_api.dart'
+    show AccountSelectionRequiredException, InvalidPhoneException, PhoneAccount;
+export 'package:rizqim_core/rizqim_core.dart' show OrderStatus, OrderType;
 
 export 'src/alerts/alert_models.dart';
 export 'src/alerts/field_test_stats.dart';
 export 'src/alerts/receipt_journal.dart';
 export 'src/alerts/time_fix.dart';
-export 'src/server/fake_partner_server.dart';
+export 'src/api/partner_exception.dart';
+export 'src/clock/server_clock.dart';
+export 'src/live/partner_live.dart';
+export 'src/models/bootstrap.dart';
+export 'src/models/enums.dart';
+export 'src/models/order.dart';
+export 'src/models/phone.dart';
+export 'src/partner_data.dart';
+export 'src/refresh/partner_refresher.dart' show RefreshPlan;
+export 'src/repository/accept_run.dart';
+export 'src/repository/alarm_store.dart' show AlarmClosed;
+export 'src/repository/alarms_repository.dart';
+export 'src/repository/orders_repository.dart';
+export 'src/repository/session_repository.dart';
+export 'src/repository/settings_repositories.dart';
+export 'src/server/demo_partner_server.dart';
 export 'src/server/http_partner_server.dart';
 export 'src/server/partner_server.dart';
 

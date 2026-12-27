@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\Cache;
  *
  * "Latest" = the highest non-withdrawn version of an app on a platform; "minimum" = the highest non-withdrawn row
  * with `is_minimum`. A terminal below the minimum is `update_available` until the row's `minimum_from` (14 days after
- * the declaration unless staff chose another day, owner answer 8) and `update_required` after it. NOTHING here stops
+ * the declaration unless staff chose another day, owner answer 8) and `update_required` after it. Announcing the next
+ * minimum takes nothing from the one that applies already: a terminal below that one stays `update_required`. NOTHING here stops
  * a sale: this class is read by GET /terminal (a notice), POST /devices/pair (pairing is setup) and the owner notice
  * (PosAppOutdatedNotice), never by a money, shift or sync route (tests/Feature/PosReleases/PosReleaseRouteInventoryTest).
  * An empty registry (for the app and platform) tells the terminal nothing: no `app_release`.
@@ -61,15 +62,19 @@ class PosAppReleases
     }
 
     /**
-     * @return array{latest: PosAppRelease|null, minimum: PosAppRelease|null}
+     * `minimum`: the highest declared, maybe for a later day; `in_force`: the highest that applies already.
+     *
+     * @return array{latest: PosAppRelease|null, minimum: PosAppRelease|null, in_force: PosAppRelease|null}
      */
-    public function rows(DeviceApp|string $app, string $platform): array
+    public function rows(DeviceApp|string $app, string $platform, ?Carbon $now = null): array
     {
+        $now ??= now();
         $app = $app instanceof DeviceApp ? $app->value : $app;
         $releases = PosAppRelease::query()->active()->where('app', $app)->where('platform', $platform)->get();
 
         $latest = null;
         $minimum = null;
+        $inForce = null;
         foreach ($releases as $release) {
             if ($latest === null || $this->cmp($release, $latest) > 0) {
                 $latest = $release;
@@ -77,9 +82,30 @@ class PosAppReleases
             if ($release->is_minimum && ($minimum === null || $this->cmp($release, $minimum) > 0)) {
                 $minimum = $release;
             }
+            if ($release->is_minimum && self::applies($release, $now) && ($inForce === null || $this->cmp($release, $inForce) > 0)) {
+                $inForce = $release;
+            }
         }
 
-        return ['latest' => $latest, 'minimum' => $minimum];
+        return ['latest' => $latest, 'minimum' => $minimum, 'in_force' => $inForce];
+    }
+
+    private static function applies(PosAppRelease $minimum, Carbon $now): bool
+    {
+        return $minimum->minimum_from === null || $minimum->minimum_from->lte($now);
+    }
+
+    /**
+     * The minimum a terminal on $current is told of: the one in force while it is below it, else the highest declared.
+     *
+     * @param  array{version: string, build: int}|null  $current
+     * @param  array{minimum: PosAppRelease|null, in_force: PosAppRelease|null}  $rows
+     */
+    private function minimumFor(?array $current, array $rows): ?PosAppRelease
+    {
+        $inForce = $rows['in_force'];
+
+        return $inForce !== null && $current !== null && AppVersion::compare($current, $this->parts($inForce)) < 0 ? $inForce : $rows['minimum'];
     }
 
     /**
@@ -100,18 +126,21 @@ class PosAppReleases
             return null;
         }
 
-        ['latest' => $latest, 'minimum' => $minimum] = $this->rows($app, $platform);
+        $now ??= now();
+        $rows = $this->rows($app, $platform, $now);
+        $latest = $rows['latest'];
         if ($latest === null) {
             return null;
         }
 
         $current = AppVersion::parse($reported) ?? AppVersion::parse($device->app_version);
+        $minimum = $this->minimumFor($current, $rows);
 
         return [
             'current' => $current === null ? null : $current['version'] . '+' . $current['build'],
             'latest' => $latest->label(),
             'minimum' => $minimum?->label(),
-            'state' => $this->state($current, $latest, $minimum, $now ?? now())->value,
+            'state' => $this->state($current, $latest, $minimum, $now)->value,
             'url' => (string) $latest->file_url,
             'notes' => $latest->notes,
             'minimum_from' => $minimum?->minimum_from?->toIso8601String(),
@@ -127,7 +156,7 @@ class PosAppReleases
             return AppReleaseState::OK;
         }
         if ($minimum !== null && AppVersion::compare($current, $this->parts($minimum)) < 0) {
-            return $minimum->minimum_from === null || $minimum->minimum_from->lte($now)
+            return self::applies($minimum, $now)
                 ? AppReleaseState::UPDATE_REQUIRED
                 : AppReleaseState::UPDATE_AVAILABLE;
         }
@@ -155,8 +184,11 @@ class PosAppReleases
             return null;
         }
 
-        ['latest' => $latest, 'minimum' => $minimum] = $this->rows($app, $platform);
-        if ($minimum === null || $this->state($current, $latest ?? $minimum, $minimum, $now ?? now()) !== AppReleaseState::UPDATE_REQUIRED) {
+        $now ??= now();
+        $rows = $this->rows($app, $platform, $now);
+        $latest = $rows['latest'];
+        $minimum = $this->minimumFor($current, $rows);
+        if ($minimum === null || $this->state($current, $latest ?? $minimum, $minimum, $now) !== AppReleaseState::UPDATE_REQUIRED) {
             return null;
         }
 

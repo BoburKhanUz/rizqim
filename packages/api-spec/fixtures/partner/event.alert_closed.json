@@ -1,0 +1,15 @@
+{
+  "name": "event.alert_closed",
+  "channels": [
+    "private-store.7",
+    "private-branch.12"
+  ],
+  "event": "alert.closed",
+  "data": {
+    "alert_id": 5012,
+    "order_uuid": "5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001",
+    "state": "acked",
+    "version": 2
+  },
+  "note": "`state`: acked, void or expired."
+}

@@ -174,10 +174,15 @@ class NotificationRouter
             return false;
         }
 
+        $types = $message->type->deviceTypes();
+        if ($message->deviceTypes !== null) {
+            $types = array_filter($types, fn ($type) => in_array($type, $message->deviceTypes, true));
+        }
+
         $deviceIds = Device::where('user_id', $recipient->id)
             ->active()
             ->whereNotNull('push_token')
-            ->whereIn('type', array_map(fn ($type) => $type->value, $message->type->deviceTypes()))
+            ->whereIn('type', array_map(fn ($type) => $type->value, $types))
             ->pluck('id');
 
         foreach ($deviceIds as $deviceId) {

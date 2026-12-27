@@ -59,13 +59,13 @@ const AlertStatus healthyPhone = AlertStatus(
 /// The app's services with fakes: no platform channel, no network, no Firebase.
 class Harness {
   Harness({
-    FakePartnerServer? server,
+    DemoPartnerServer? server,
     FakeAlertPlatform? alerts,
     PushService push = const DisabledPush(),
     AppLanguage language = AppLanguage.uz,
     DateTime Function()? clock,
     bool fieldTest = true,
-  }) : server = server ?? FakePartnerServer(clock: clock),
+  }) : server = server ?? DemoPartnerServer(clock: clock),
        alerts =
            alerts ??
            FakeAlertPlatform(
@@ -83,7 +83,7 @@ class Harness {
     );
   }
 
-  final FakePartnerServer server;
+  final DemoPartnerServer server;
   final FakeAlertPlatform alerts;
   late final PartnerServices services;
 }

@@ -142,6 +142,18 @@ class OnlinegroupHardeningTest extends TestCase
         Http::assertNothingSent();
     }
 
+    /** The e2e stack's gateway is a fake on this machine (scripts/partner-e2e.sh); production never sends in clear text. */
+    public function test_plain_http_is_for_a_gateway_on_this_machine_outside_production_only(): void
+    {
+        foreach (['local' => true, 'testing' => true, 'e2e' => true, 'staging' => false, 'production' => false] as $environment => $allowed) {
+            $this->app['env'] = $environment;
+            $this->assertSame($allowed, OnlinegroupSmsService::safeBaseUrl('http://127.0.0.1:9'), $environment);
+            $this->assertFalse(OnlinegroupSmsService::safeBaseUrl('http://sms.onlinegroup.uz'), $environment);
+            $this->assertTrue(OnlinegroupSmsService::safeBaseUrl('https://sms.onlinegroup.uz'), $environment);
+        }
+        $this->app['env'] = 'testing';
+    }
+
     // L5: the Sentry scrubber misses the Uzbek "kodi: 123456" (the OTP text) -- log breadcrumbs carry it
     public function test_l5_sentry_scrubber_masks_the_otp_text(): void
     {

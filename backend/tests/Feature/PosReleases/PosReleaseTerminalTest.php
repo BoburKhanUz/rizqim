@@ -189,6 +189,33 @@ class PosReleaseTerminalTest extends TestCase
         $this->assertSame('ok', $this->terminal($till)->json('data.app_release.state'));
     }
 
+    /** H1 review 4: announcing the next minimum takes nothing from the one that applies already. */
+    public function test_a_minimum_announced_for_later_leaves_the_one_in_force_as_it_is(): void
+    {
+        $applies = $this->release('1.2.0', ['is_minimum' => true, 'minimum_from' => now()->subDays(30)]);
+        $latest = $this->release('1.4.0', ['build' => 7]);
+        $till = $this->till(['app_version' => '1.1.0+3']);
+        $told = fn () => array_values(collect($this->terminal($till)->assertOk()->json('data.app_release'))->only(['state', 'minimum', 'minimum_from'])->sortKeysDesc()->all());
+        $red = ['update_required', $applies->minimum_from->toIso8601String(), '1.2.0+1'];
+        $pair = fn (string $version) => $this->postJson('/api/v1/devices/pair', ['code' => $this->code(), 'platform' => 'android', 'app' => 'cashier', 'app_version' => $version]);
+        $this->assertSame($red, $told());
+
+        $next = $this->release('1.4.1', ['is_minimum' => true, 'minimum_from' => now()->addDays(14)]);
+        $this->assertSame($red, $told(), 'still below what applies');
+        $this->assertSame(['app_outdated', '1.2.0+1', $next->file_url], array_values($pair('1.1.0+3')->assertStatus(426)->collect('data')->only(['reason', 'minimum', 'url'])->all()));
+
+        // A till at the minimum that applies hears of the next one, quietly, and pairs
+        $till['device']->forceFill(['app_version' => '1.2.0+1'])->save();
+        $this->assertSame(['update_available', $next->minimum_from->toIso8601String(), '1.4.1+1'], $told());
+        $pair('1.2.0+1')->assertCreated();
+
+        // Its day has come
+        Carbon::setTestNow(now()->addDays(15));
+        $this->assertSame(['update_required', $next->minimum_from->toIso8601String(), '1.4.1+1'], $told());
+        $pair('1.2.0+1')->assertStatus(426);
+        $this->assertNotSame($latest->file_url, $next->file_url);
+    }
+
     public function test_withdrawn_releases_are_not_latest_or_minimum(): void
     {
         $this->release('1.0.0');

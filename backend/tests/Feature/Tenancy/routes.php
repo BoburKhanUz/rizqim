@@ -1104,6 +1104,36 @@ $dispatch = [
 ];
 $dispatch = array_map(fn (array $entry) => $entry + ['ok' => $o(200, 200, 403)], $dispatch);
 
+/*
+ * Phase 8, H0 and H1 (docs/PHASE8_PLAN.md 6.2): the partner's mobile app: the alarm of a new order, and the app's own
+ * order routes. Both stores of the world have `partner_app` (TenancyWorld), one alert of a paid order and one ring of it
+ * on the owner's phone.
+ */
+$alert = fn (array $s) => ['id' => \Illuminate\Support\Facades\DB::table('order_alerts')->where('store_id', $s['store']->id)->value('id')];
+$phone = fn (array $s) => ['device_uuid' => $s['partner_phone']->uuid];
+$partnerApp = [
+    'GET api/v1/staff/alerts' => ['body' => $branch, 'filter' => true, 'ok' => $o(200, 200, 403)],
+    'POST api/v1/staff/alerts/{id}/ack' => ['params' => $alert, 'ok' => $o(200, 200, 403)],
+    // The phone is the owner's: 403 device_mismatch for the manager
+    'POST api/v1/staff/alerts/{id}/mute' => ['params' => $alert, 'body' => $phone, 'ok' => $o(200, 403, 403)],
+    'POST api/v1/staff/alerts/test' => ['ok' => $o(200, 200, 403)],
+    'POST api/v1/staff/alerts/test/confirm' => ['body' => $phone, 'ok' => $o(200, 403, 403)],
+    'POST api/v1/staff/alerts/receipts' => [
+        'body' => fn (array $s) => $phone($s) + ['channel_enabled' => true, 'items' => [[
+            'alert_id' => $alert($s)['id'], 'seq' => 1, 'received_at' => '2026-06-10T10:00:00.000Z', 'clock' => 'phone', 'shown' => true, 'priority' => 'high', 'dnd' => false,
+        ]]],
+        // An item of an alert this phone was never rung with is skipped, the answer is 200 all the same
+        'soft' => ['items'], 'ok' => $o(200, 403, 403),
+    ],
+    'POST api/v1/pos/order-alerts/{order_uuid}/ack' => ['params' => fn (array $s) => ['order_uuid' => $s['delivery_order']->uuid], 'ok' => $o(200)],
+    'GET api/v1/me/order-alert-subscriptions' => ['ok' => $o(200, 200, 403)],
+    'PUT api/v1/me/order-alert-subscriptions' => ['body' => fn (array $s) => ['subscriptions' => [['branch_id' => $s['branch']->id, 'mode' => 'ring']]], 'ok' => $o(200, 200, 403)],
+    'PUT api/v1/me/order-alert-away' => ['body' => fn (array $s) => ['until' => null], 'ok' => $o(200, 200, 403)],
+    // H1-S0
+    'GET api/v1/staff/app/bootstrap' => ['ok' => $o(200, 200, 403)],
+    'GET api/v1/staff/orders/{uuid}/cancel-preview' => ['params' => fn (array $s) => ['uuid' => $s['delivery_order']->uuid], 'body' => fn (array $s) => ['status' => 'canceled'], 'ok' => $o(200, 200, 403)],
+];
+
 return [
     'not_tenant' => $notTenant,
     'known' => [],
@@ -1125,5 +1155,5 @@ return [
         'POST api/v1/owner/stock/counts/{uuid}/post' => 'needs a submitted count; the world\'s count is a draft (409 count_changed). StockControlPermissionsTest::test_another_store_reaches_nothing_of_this_one proves the 404 for a count of another store in the state the route needs',
         'GET api/v1/owner/stock/counts/{uuid}/variance' => 'needs a posted count; the world\'s count is a draft (409 count_changed). StockControlPermissionsTest::test_another_store_reaches_nothing_of_this_one proves the 404 for a count of another store in the state the route needs',
     ],
-    'routes' => $pos + $owner + $rest + $courier + $dispatch,
+    'routes' => $pos + $owner + $rest + $courier + $dispatch + $partnerApp,
 ];

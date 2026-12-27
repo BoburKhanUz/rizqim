@@ -1,0 +1,65 @@
+{
+  "name": "app.bootstrap.not_ready",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/staff/app/bootstrap",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "user": {
+        "id": 30,
+        "name": "Vali",
+        "role": "owner",
+        "branch_id": null
+      },
+      "store": {
+        "id": 7,
+        "name": "Lifecycle Burger",
+        "timezone": "Asia/Tashkent"
+      },
+      "branches": [
+        {
+          "id": 12,
+          "name": "Chilonzor",
+          "status": "active",
+          "alert_ready": false
+        },
+        {
+          "id": 13,
+          "name": "Yunusobod",
+          "status": "temporarily_closed",
+          "alert_ready": false
+        }
+      ],
+      "linked_stores": [],
+      "permissions": [
+        "orders.view",
+        "orders.manage",
+        "orders.cancel",
+        "orders.assign_courier",
+        "stoplist.manage",
+        "reports.view"
+      ],
+      "features": {
+        "courier_app": true
+      },
+      "alert": {
+        "ready": false,
+        "away_until": "2027-01-15T18:00:00.000Z"
+      },
+      "app": {
+        "min_build": null,
+        "latest_build": null,
+        "update_url": null
+      },
+      "server_time": "2027-01-15T08:00:00.250Z"
+    }
+  },
+  "note": "An owner (`branch_id` null: every branch) who is away, before the first test alarm; no release is registered yet. The same keys as always."
+}

@@ -11,8 +11,8 @@ import 'partner_server.dart';
 ///
 /// It sends nothing: no push leaves it. [testPayload], [ringPayload] and [stopPayload] give the `data` of 6.3 for
 /// the app to hand to the phone's own alert code, journalled as `local` and never counted as a delivery.
-class FakePartnerServer implements PartnerServer {
-  FakePartnerServer({DateTime Function()? clock, this.code = '11111'})
+class DemoPartnerServer implements PartnerServer {
+  DemoPartnerServer({DateTime Function()? clock, this.code = '11111'})
     : _clock = clock ?? DateTime.now;
 
   final DateTime Function() _clock;
@@ -114,7 +114,9 @@ class FakePartnerServer implements PartnerServer {
     _enter('openAlerts', signedIn: true);
     return <OpenAlert>[
       for (final OpenAlert alert in alerts.values)
-        if (alert.branchId == branchId && alert.state == 'ringing') alert,
+        if ((alert.branchId ?? branchId) == branchId &&
+            alert.state == 'ringing')
+          alert,
     ];
   }
 
@@ -141,7 +143,7 @@ class FakePartnerServer implements PartnerServer {
   }
 
   @override
-  Future<void> requestTest() async {
+  Future<int?> requestTest() async {
     _enter('requestTest', signedIn: true);
     final DateTime now = _clock();
     _tests.removeWhere(
@@ -155,6 +157,7 @@ class FakePartnerServer implements PartnerServer {
       );
     }
     _tests.add(now);
+    return pushToken == null ? 0 : 1;
   }
 
   @override
@@ -200,6 +203,10 @@ class FakePartnerServer implements PartnerServer {
     List<AlertSubscription> subscriptions,
   ) async {
     _enter('saveSubscriptions', signedIn: true);
+    if (lastListener &&
+        subscriptions.any((AlertSubscription s) => s.mode == 'off')) {
+      throw _lastListener;
+    }
     _subscriptions = List<AlertSubscription>.unmodifiable(subscriptions);
     return _subscriptions;
   }
@@ -217,21 +224,21 @@ class FakePartnerServer implements PartnerServer {
           },
         );
       }
-      if (lastListener) {
-        throw const ApiException(
-          message: "Sizdan boshqa signal oluvchi yo'q.",
-          statusCode: 409,
-          reason: PartnerReason.lastListener,
-        );
-      }
+      if (lastListener) throw _lastListener;
     }
     awayUntil = until;
+  }
+
+  @override
+  Future<DateTime?> setAwayFor(Duration length) async {
+    await setAway(_clock().add(length));
+    return awayUntil;
   }
 
   /// Opens an alert as a new paid order would (tests, the demo).
   OpenAlert open({
     String kind = 'accept',
-    int branchId = 1,
+    int? branchId = 1,
     String shortCode = 'A12',
   }) {
     final int id = _nextId++;
@@ -264,7 +271,7 @@ class FakePartnerServer implements PartnerServer {
       'order_uuid': alert.orderUuid,
       'short_code': alert.shortCode,
       'store_id': '${alert.storeId}',
-      'branch_id': '${alert.branchId}',
+      'branch_id': '${alert.branchId ?? ''}',
       'kind': alert.kind,
       'title': 'Yangi buyurtma #${alert.shortCode}',
       'body': 'Sinov filiali · yetkazish',
@@ -332,6 +339,12 @@ class FakePartnerServer implements PartnerServer {
     version: a.version + 1,
     startedAt: a.startedAt,
     ringUntil: a.ringUntil,
+  );
+
+  static const ApiException _lastListener = ApiException(
+    message: "Sizdan boshqa signal oluvchi yo'q.",
+    statusCode: 409,
+    reason: PartnerReason.lastListener,
   );
 
   /// The made-up install: all zeros, so it can never be taken for a real device.

@@ -1,0 +1,64 @@
+{
+  "name": "app.bootstrap",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/staff/app/bootstrap",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "user": {
+        "id": 31,
+        "name": "Ali",
+        "role": "manager",
+        "branch_id": 12
+      },
+      "store": {
+        "id": 7,
+        "name": "Lifecycle Burger",
+        "timezone": "Asia/Tashkent"
+      },
+      "branches": [
+        {
+          "id": 12,
+          "name": "Chilonzor",
+          "status": "active",
+          "alert_ready": true
+        }
+      ],
+      "linked_stores": [
+        {
+          "id": 9,
+          "name": "Osh Markazi"
+        }
+      ],
+      "permissions": [
+        "orders.view",
+        "orders.manage",
+        "orders.cancel",
+        "orders.assign_courier",
+        "stoplist.manage",
+        "reports.view"
+      ],
+      "features": {
+        "courier_app": false
+      },
+      "alert": {
+        "ready": true,
+        "away_until": null
+      },
+      "app": {
+        "min_build": 12,
+        "latest_build": 15,
+        "update_url": "https://rizqim.uz/app/partner-1.2.0.apk"
+      },
+      "server_time": "2027-01-15T08:00:00.250Z"
+    }
+  },
+  "note": "The first request after signing in and after every return to the foreground. `branches`: those the caller works in; `alert_ready` false: a new order there rings on no phone where the test alarm was heard (warn). `linked_stores`: the other stores of the same person (same verified sign-in phone) whose alarms ring on this phone too; an order of theirs cannot be opened from this account. `alert.ready`: THIS phone (the one the token belongs to). `app`: an app below `min_build` closes every screen but the alarm and the orders (the server refuses nothing); null: no such rule, or no release known."
+}

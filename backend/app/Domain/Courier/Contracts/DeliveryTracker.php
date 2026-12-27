@@ -34,7 +34,8 @@ interface DeliveryTracker
      * `$move->previousCourierId`). The tracker may refuse the move by throwing an
      * App\Services\Order\OrderTransitionException (e.g. 409 `not_ready`, `cash_limit`): nothing was written, the
      * caller gets that answer (the exception's `data` goes to the client with its reason). It should write nothing
-     * itself. On a cancellation it may call `$move->withholdRestock()`: the food is gone, nothing goes back to stock.
+     * itself: OrderStatusService::deliveryRefuses asks it, outside a transaction and without the lock, what a client
+     * should not offer. On a cancellation it may call `$move->withholdRestock()`: the food is gone, nothing goes back to stock.
      *
      * @throws \App\Services\Order\OrderTransitionException
      */

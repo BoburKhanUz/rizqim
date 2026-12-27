@@ -76,6 +76,9 @@ final class TenantRls
         // order moves (tenant requests, their own store) and by the offer-expiry and prune jobs (the login role)
         'courier_settings', 'courier_shifts', 'deliveries', 'delivery_events', 'delivery_declines', 'courier_ops',
         'courier_sync_issues', 'telegram_order_messages',
+        // Phase 8, wave H0 (migration 2027_01_11_100100_create_order_alert_tables): the alarm of a new order, its rings,
+        // reminders and SMS with the phones' receipts, and who gets it
+        'order_alerts', 'order_alert_deliveries', 'order_alert_subscriptions',
     ];
 
     /** The policy's expression, as the migration writes it (setupProblems() compares what the catalog holds with it) */
@@ -330,7 +333,8 @@ final class TenantRls
      * The uses (TenantRlsInventoryTest lists them: a new one is a decision, not a habit): the referral's "does the
      * customer's bonus stand at any store, and how many has the referrer this month" (LedgerService::grantReferralReward) an audit line for no store
      * (AuditLog::performInsert) and a row of the availability journal (AvailabilityJournal::record: it must never fail the save it records), and "is this short code taken by an order of
-     * any store" (Order::shortCodeTaken: the unique index spans every store). Every use carries a comment saying which rows it needs and why that is safe. Keep the
+     * any store" (Order::shortCodeTaken: the unique index spans every store), and whether a person's own other accounts
+     * hear their stores' alarm (LinkedPhones::hearing). Every use carries a comment saying which rows it needs and why that is safe. Keep the
      * callback to the statements that need it and load their results inside it (a lazy cursor read later runs as the tenant role
      * again). Outside a tenant transaction, and with TENANT_RLS off, it only calls $callback (in reads mode a select
      * inside it is then not wrapped: it runs as the login role, as before). A transaction opened

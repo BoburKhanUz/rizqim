@@ -78,9 +78,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToPriorityList(\Illuminate\Auth\Middleware\Authorize::class, \App\Http\Middleware\EnsureFeature::class);
         $middleware->appendToPriorityList(\App\Http\Middleware\EnsureFeature::class, \App\Http\Middleware\EnsureUserHasRole::class);
         $middleware->appendToPriorityList(\App\Http\Middleware\EnsureUserHasRole::class, \App\Http\Middleware\RequireIdempotencyKey::class);
-        // Phase 7 (K1-S0): the courier routes' envelope is outside everything it answers for, the rate limit included
-        // (the list would else pull auth and throttle in front of it); no other route lists it
+        // Phase 7 (K1-S0), Phase 8 (H0-S0): the envelope of the courier routes and of the partner app's routes is outside
+        // everything it answers for, the rate limit included (the list would else pull auth and throttle in front of it);
+        // no other route lists them
         $middleware->prependToPriorityList(\Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests::class, \App\Domain\Courier\Http\Middleware\CourierEnvelope::class);
+        $middleware->prependToPriorityList(\Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests::class, \App\Domain\Partner\Http\Middleware\PartnerEnvelope::class);
 
         // The API is reached through the Mini App nginx (Docker network) or a local proxy: trust only
         // private-network hops, and only X-Forwarded-For/Proto, so per-IP rate limits see the real client.

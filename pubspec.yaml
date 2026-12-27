@@ -28,6 +28,8 @@ workspace:
   - pos/packages/pos_lan
   # P3-33: the POS stack end-to-end test (real Laravel + Reverb through pos_data; scripts/pos-e2e.sh)
   - e2e/pos
+  # Phase 8, H1-I: the partner app's data layer against the real stack (scripts/partner-e2e.sh)
+  - e2e/partner
   # Phase 7A, wave K0-A: the courier app (Android) and its data layer. Every package of stage 7A is declared in
   # courier/pubspec.yaml once; pubspec.lock is frozen after it (docs/PHASE7_PLAN.md section 4)
   - courier

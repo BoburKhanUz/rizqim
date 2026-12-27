@@ -11,6 +11,7 @@ import android.media.AudioAttributes
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import uz.rizqim.partner.MainActivity
 import uz.rizqim.partner.R
 
@@ -88,6 +89,7 @@ class AlertNotifier(context: Context) : AlertEffects {
         // "the audio will be repeated until the notification is cancelled or the notification window is opened"
         notification.flags = notification.flags or Notification.FLAG_INSISTENT
         manager.notify(tag, NOTIFICATION_ID, notification)
+        PhoneWatch.ringing(app)
         // Read after the post, from the system: what the user made of the channel, and the volume of its path
         return Posted(shown = visible(channel), audible = audible(channel, path))
     }
@@ -120,7 +122,7 @@ class AlertNotifier(context: Context) : AlertEffects {
 
     override fun startRingService(tag: String, message: AlertMessage, path: String): Boolean {
         ensureChannels()
-        return RingService.start(app, tag, message, path)
+        return RingService.start(app, tag, message, path).also { if (it) PhoneWatch.ringing(app) }
     }
 
     override fun stopRingService(tag: String) = RingService.stop(app, tag, byPerson = false)
@@ -129,7 +131,7 @@ class AlertNotifier(context: Context) : AlertEffects {
 
     /**
      * The notification of [tag] as it is on screen, posted again on the silent channel: the same words, the same
-     * tap, no sound and no timeout of a ring. Nothing on screen: nothing to do.
+     * tap, no sound. It goes by itself when no alert can be open any more. Nothing on screen: nothing to do.
      */
     override fun quieten(tag: String) {
         ensureChannels()
@@ -149,6 +151,7 @@ class AlertNotifier(context: Context) : AlertEffects {
             .setShowWhen(true)
             .setWhen(current.notification.`when`)
             .setContentIntent(current.notification.contentIntent)
+            .setTimeoutAfter(AlertLimits.QUIET_NOTICE_MS)
         manager.notify(tag, NOTIFICATION_ID, builder.build())
     }
 
@@ -217,6 +220,30 @@ class AlertNotifier(context: Context) : AlertEffects {
         )
     }
 
+    override fun loud(): List<AlertMessage> = manager.activeNotifications.mapNotNull { active ->
+        val tag = active.tag ?: return@mapNotNull null
+        if (active.id != NOTIFICATION_ID || active.notification.channelId == CHANNEL_INFO) return@mapNotNull null
+        val extras = active.notification.extras
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+        val body = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+        if (tag == AlertPayload.TEST_ID) {
+            AlertMessage.Test(0, title.orEmpty(), body.orEmpty(), "")
+        } else {
+            AlertPayload.listed(tag, extras.getString(EXTRA_ORDER_UUID), extras.getString(EXTRA_STORE_ID), title, body)
+        }
+    }
+
+    override fun cancelAll() {
+        for (active in manager.activeNotifications) {
+            val tag = active.tag
+            if (active.id == NOTIFICATION_ID && tag != null) manager.cancel(tag, NOTIFICATION_ID)
+        }
+    }
+
+    override fun told(message: AlertMessage) {
+        AlertRuntime.listener?.alert(message)
+    }
+
     fun notificationsEnabled(): Boolean = manager.areNotificationsEnabled()
 
     fun interruptionFilter(): Int = manager.currentInterruptionFilter
@@ -245,10 +272,19 @@ class AlertNotifier(context: Context) : AlertEffects {
             .setAutoCancel(true)
             .setShowWhen(true)
             .setContentIntent(open(tag, message))
+            .addExtras(ids(message))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         }
         return builder
+    }
+
+    /** The alert's ids travel with its notification: [loud] reads them back, also in a later process. */
+    private fun ids(message: AlertMessage) = Bundle().apply {
+        if (message is AlertMessage.Ring) {
+            putString(EXTRA_ORDER_UUID, message.orderUuid)
+            putString(EXTRA_STORE_ID, message.storeId)
+        }
     }
 
     /** A tap opens the app with the alert's ids; no action button (no request is ever sent from the background). */
@@ -260,7 +296,9 @@ class AlertNotifier(context: Context) : AlertEffects {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             .putExtra(EXTRA_ALERT_ID, tag)
             .putExtra(EXTRA_EVENT, eventOf(message))
-        if (message is AlertMessage.Ring) intent.putExtra(EXTRA_ORDER_UUID, message.orderUuid)
+        if (message is AlertMessage.Ring) {
+            intent.putExtra(EXTRA_ORDER_UUID, message.orderUuid).putExtra(EXTRA_STORE_ID, message.storeId)
+        }
         return PendingIntent.getActivity(app, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
@@ -281,6 +319,7 @@ class AlertNotifier(context: Context) : AlertEffects {
 
         const val EXTRA_ALERT_ID = "alert_id"
         const val EXTRA_ORDER_UUID = "order_uuid"
+        const val EXTRA_STORE_ID = "store_id"
         const val EXTRA_EVENT = "event"
 
         private const val COLOR = 0xFFE8590C.toInt()

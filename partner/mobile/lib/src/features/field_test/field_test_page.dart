@@ -172,7 +172,7 @@ class _FieldTestPageState extends State<FieldTestPage>
           ),
         ),
       ] else ...<Widget>[
-        if (server is FakePartnerServer)
+        if (server is DemoPartnerServer)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(

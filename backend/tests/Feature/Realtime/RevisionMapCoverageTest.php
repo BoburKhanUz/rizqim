@@ -142,6 +142,9 @@ class RevisionMapCoverageTest extends TestCase
             // message ids. None is in a polled or live body: the courier's answers move with `deliveries` and
             // `courier_shifts` (USER), the staff's dispatch pages read live
             'delivery_events', 'delivery_declines', 'courier_ops', 'courier_sync_issues', 'telegram_order_messages',
+            // Phase 8, H0: the sends of an alarm with their receipts (measuring only). What GET /staff/alerts shows is
+            // `order_alerts` and `order_alert_subscriptions` (BRANCH); a mute touches the branch itself (AlertPhones::mute)
+            'order_alert_deliveries',
         ];
         foreach (RevisionMap::TABLES as $table => $rules) {
             if ($rules[0][0] !== RevisionMap::NONE) {

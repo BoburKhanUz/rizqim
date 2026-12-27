@@ -307,6 +307,9 @@ Route::prefix('v1')->group(function () {
     require __DIR__ . '/api_courier.php';
     require __DIR__ . '/api_dispatch.php';
 
+    // Phase 8 (H0-S0): the partner's mobile app: the alarm of a new order (docs/PHASE8_PLAN.md 6.2)
+    require __DIR__ . '/api_partner.php';
+
     // P4-11: the Boshqaruv markazi's admin API (/admin/*: own admin token with 2FA, team permissions, audit;
     // docs/API.md "Admin API")
     require __DIR__ . '/api_admin.php';

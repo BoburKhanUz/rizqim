@@ -13,7 +13,8 @@ import { NoteDialog } from './NoteDialog';
 import { elapsed, monitoringError, severityText, severityTone, span } from './words';
 
 const SEVERITY_ICON: Record<Severity, LucideIcon> = { critical: CircleAlert, warning: TriangleAlert, info: Info };
-const KINDS = [
+// Every case of the server's AlertKind, in its order (alertKinds.test.ts reads the enum)
+export const ALERT_KINDS = [
   'failed_jobs_spike', 'queue_backlog', 'pos_device_offline', 'fiscal_failures', 'settlement_failures', 'backup_stale', 'scheduler_stale',
   // M3: the server
   'db_connections', 'db_long_transaction', 'db_lock_waits', 'wal_archive', 'pitr_backup_stale', 'restore_drill_stale', 'disk_usage',
@@ -32,6 +33,9 @@ const KINDS = [
   // Wave S: the age of the oldest job in the cost/stock sweep's queue and in the reports queue
   'sweep_queue_age',
   'reports_queue_age',
+  // Phase 8 (H0): the alarm of a new order in the partner app: nobody answered, and its queue's oldest job
+  'alerts_expired_spike',
+  'alerts_queue_age',
 ] as const;
 
 // Ogohlantirishlar: open ones first (critical before the rest), each with who took it; "Faol" is open + acknowledged together,
@@ -77,7 +81,7 @@ export function AlertsTab({ focusAlert }: { focusAlert: number | null }) {
           {(control) => (
             <select {...control} value={filters.kind} onChange={(event) => setFilters((previous) => ({ ...previous, kind: event.target.value }))} className={fieldClass}>
               <option value="">{t('monitoring_alerts_kindAll')}</option>
-              {KINDS.map((kind) => (
+              {ALERT_KINDS.map((kind) => (
                 <option key={kind} value={kind}>
                   {t(`monitoring_kind_${kind}`)}
                 </option>

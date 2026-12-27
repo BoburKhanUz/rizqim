@@ -1,0 +1,2 @@
+# Every scenario has a store of its own: the files run side by side (most of their time is waiting for the worker)
+concurrency: 4

@@ -26,7 +26,7 @@ data class Receipt(
      * fallback service was started: a `v2_playing` note follows once its player really plays); `silent_dnd`,
      * `silent_front`, `silent_call` (shown without sound, on purpose); `duplicate`, `stopped` (a ring that was
      * dropped); `muted` (a ring of an alert muted on this phone: its quiet notification stays); `replaced` (a stop:
-     * the alarm became the quiet notice); `bad`, `unknown`, `error`.
+     * the alarm became the quiet notice); `signed_out` (nobody is signed in here any more: nothing shown); `bad`, `unknown`, `error`.
      */
     val outcome: String,
     /** A notification was posted and the system shows it (notifications and the channel are on). */
@@ -58,7 +58,7 @@ data class Receipt(
  * One receipt a line, `;` separated, ending with `;.` so that a cut line is recognised:
  * `R;receivedAt;sinceBoot;boot;event;alertId;seq;outcome;shown;audible;priority;originalPriority;dnd;front;path;v2;flutter;sentAt;source;.`
  * and `N;t;sinceBoot;boot;note;alertId;seq;.` for something that happened after the receipt was written
- * (`v2_playing`, `v2_silenced`, `v2_refused`, `v2_failed`, `v2_timeout`, `v2_volume0`, `v2_in_call`) or that belongs
+ * (`v2_playing`, `v2_silenced`, `v2_refused`, `v2_failed`, `v2_timeout`, `v2_volume0`, `v2_in_call`; `test_locked`, `test_unlocked`: the screen when a test came) or that belongs
  * to no push (`seen_unwritable`).
  *
  * A line is a piece between line ends that closes with `;.` ([countLines]); the Dart side counts the same way
@@ -68,6 +68,13 @@ data class Receipt(
  * method swallows I/O errors: a full disk must never stop an alert.
  */
 class ReceiptLog(private val file: File, private val maxBytes: Long = 256L * 1024) {
+    /**
+     * Lines that the halving took since the last [removeFirst]: the count the app brings was made before it, or the
+     * lines behind them, never sent, would go in their place. Too high (the app read the journal after the halving), a
+     * few lines are sent twice, which the server takes as one.
+     */
+    private var halved = 0
+
     @Synchronized
     fun add(r: Receipt): Boolean = append(
         listOf(
@@ -96,11 +103,13 @@ class ReceiptLog(private val file: File, private val maxBytes: Long = 256L * 102
     @Synchronized
     fun removeFirst(count: Int) {
         if (count <= 0) return
-        rewrite(whole(read()).drop(count))
+        rewrite(whole(read()).drop((count - halved).coerceAtLeast(0)))
+        halved = 0
     }
 
     @Synchronized
     fun clear() {
+        halved = 0
         try {
             file.delete()
             File(file.path + ".tmp").delete()
@@ -113,7 +122,9 @@ class ReceiptLog(private val file: File, private val maxBytes: Long = 256L * 102
         file.parentFile?.mkdirs()
         if (file.length() >= maxBytes) {
             val lines = whole(file.readText(Charsets.UTF_8))
-            rewrite(lines.drop(lines.size / 2 + 1))
+            val gone = lines.size / 2 + 1
+            rewrite(lines.drop(gone))
+            halved += gone
         }
         // A line cut by a killed process must stay alone, so that it is recognised as cut
         val prefix = if (endsWithNewline()) "" else "\n"

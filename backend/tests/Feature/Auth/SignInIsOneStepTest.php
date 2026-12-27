@@ -5,6 +5,8 @@ namespace Tests\Feature\Auth;
 use App\Models\Device;
 use App\Models\RefreshToken;
 use App\Models\User;
+use App\Services\Auth\DeviceService;
+use App\Services\Auth\SmsSessionProof;
 use App\Services\Auth\StaffPhoneLoginService;
 use App\Services\Auth\TokenService;
 use App\Services\Sms\SmsServiceInterface;
@@ -107,5 +109,38 @@ class SignInIsOneStepTest extends TestCase
         $this->signIn($user, $type)->assertOk()->assertJsonPath('data.device.type', $type)->assertJsonPath('data.user.id', $user->id);
         Http::assertNothingSent();
         $this->assertSame(1, Device::where('push_token', self::PUSH)->count());
+    }
+
+    /** Phase 8: what proves the number (SmsSessionProof) belongs to the session: one that cannot be written undoes it. */
+    public function test_a_session_whose_proof_cannot_be_written_leaves_nothing_behind(): void
+    {
+        config(['auth.tokens.max_devices_per_user' => 1]);
+        app(StaffPhoneLoginService::class)->vouch($this->manager, self::PHONE);
+        $this->postJson('/api/v1/auth/phone/send-code', ['phone' => self::PHONE])->assertOk();
+        $old = Device::create(['user_id' => $this->manager->id, 'type' => 'partner_mobile', 'name' => 'Eski', 'push_token' => self::PUSH, 'last_seen_at' => now()->subDay()]);
+        app(TokenService::class)->issuePair($this->manager, $old);
+
+        $this->partialMock(SmsSessionProof::class)->shouldReceive('record')->andReturnUsing(fn () => throw new \RuntimeException('no proof'));
+        $this->signIn($this->manager, 'partner_mobile')->assertStatus(500);
+
+        $this->assertSame([$old->id], Device::pluck('id')->all());
+        $this->assertSame([null, self::PUSH], [$old->fresh()->revoked_at, $old->fresh()->push_token]);
+        $this->assertSame([1, 1], [RefreshToken::whereNull('revoked_at')->count(), PersonalAccessToken::count()]);
+    }
+
+    /** A sign-in that was a deadlock's victim is tried again with the same account in memory: its proof is written then. */
+    public function test_the_second_try_of_a_sign_in_writes_the_proof_too(): void
+    {
+        app(StaffPhoneLoginService::class)->vouch($this->manager, self::PHONE);
+        $proof = app(SmsSessionProof::class);
+        $signIn = fn (bool $fails) => app(DeviceService::class)->signIn($this->manager, ['type' => 'partner_mobile'], function (Device $device) use ($proof, $fails) {
+            $proof->record($this->manager, $device, self::PHONE);
+            throw_if($fails, \RuntimeException::class, 'rolled back');
+        });
+        // The transaction of the test is around it, so the tries are made here and not by DB::transaction
+        rescue(fn () => $signIn(true), report: false);
+        $this->assertFalse($proof->holderKnows($this->manager->fresh()));
+        $signIn(false);
+        $this->assertTrue($proof->holderKnows($this->manager->fresh()));
     }
 }

@@ -105,7 +105,7 @@ class AlertHandlerTest {
         // clock is the handler's `now`, and its only use is the journal's first field.
         val main = java.io.File("src/main/kotlin/uz/rizqim/partner/alert")
         val clockWords = Regex("currentTimeMillis|nanoTime|elapsedRealtime|uptimeMillis|java\\.time|Date\\(|Calendar|Instant|Clock")
-        for (name in listOf("AlertPayload.kt", "SeenStore.kt", "ReceiptLog.kt", "AlertHandler.kt")) {
+        for (name in listOf("AlertPayload.kt", "SeenStore.kt", "ReceiptLog.kt", "AlertHandler.kt", "InAppRing.kt")) {
             val source = java.io.File(main, name).readText()
             assertNull("$name reads a clock", clockWords.find(source)?.value)
         }
@@ -115,7 +115,7 @@ class AlertHandlerTest {
         // and what it gives goes into a journal line: three fields of a receipt or of a note, nothing else
         assertEquals(3, Regex("stamp\\.(wall|sinceBoot|boot)").findAll(handler).count())
         assertEquals(1, Regex("log\\.note\\(stamp,").findAll(handler).count())
-        assertEquals(5, Regex("\\bstamp\\b").findAll(handler).count())
+        assertEquals(8, Regex("\\bstamp\\b").findAll(handler).count())
         // `sent_at` goes to the journal and nowhere else: nothing compares it, parses it or branches on it
         for (name in listOf("AlertHandler.kt", "AlertPayload.kt")) {
             val source = java.io.File(main, name).readText()
@@ -700,6 +700,13 @@ class AlertHandlerTest {
         p.inCall = false
         assertEquals("v2_pending", p.push(ring("42", 2)))
         assertEquals(setOf("41", "42"), p.effects.wanted)
+        // V1 the same: the channel that vibrates and has no sound
+        p.v2 = false
+        p.inCall = true
+        assertEquals("silent_call", p.push(ring("43", 1)))
+        assertEquals("carried", p.effects.shown["43"]?.kind)
+        p.inCall = false
+        assertEquals("rang", p.push(ring("43", 2)))
     }
 
     @Test
@@ -713,37 +720,48 @@ class AlertHandlerTest {
     }
 
     @Test
+    fun aRingKeepsItsStoreForALinkedAccount() {
+        fun storeOf(data: Map<String, String?>) =
+            ((AlertPayload.parse(data) as ParsedAlert.Ok).message as AlertMessage.Ring).storeId
+        assertEquals("7", storeOf(ring("41", 1)))
+        // unreadable or missing: the phone rings all the same
+        assertEquals("", storeOf(ring("41", 1, "store_id" to "Osh Markazi")))
+        assertEquals("", storeOf(ring("41", 1) - "store_id"))
+    }
+
+    @Test
     fun theOpenIntentIsReadWithThePayloadsPatterns() {
         val uuid = "0b9c2f6e-1d2a-4c3b-9e8f-a1b2c3d4e5f6"
         val open = AlertPayload.ACTION_OPEN
         assertEquals(
-            mapOf("alertId" to "41", "event" to "ring", "orderUuid" to uuid),
-            AlertPayload.opened(open, "41", "ring", uuid, replayed = false),
+            mapOf("alertId" to "41", "event" to "ring", "orderUuid" to uuid, "storeId" to "7"),
+            AlertPayload.opened(open, "41", "ring", uuid, "7", replayed = false),
         )
         assertEquals(
-            mapOf("alertId" to "41", "event" to "stop", "orderUuid" to ""),
-            AlertPayload.opened(open, "41", "stop", null, replayed = false),
+            mapOf("alertId" to "41", "event" to "stop", "orderUuid" to "", "storeId" to ""),
+            AlertPayload.opened(open, "41", "stop", null, null, replayed = false),
         )
         assertEquals(
-            mapOf("alertId" to "test", "event" to "test", "orderUuid" to ""),
-            AlertPayload.opened(open, "test", "test", "", replayed = false),
+            mapOf("alertId" to "test", "event" to "test", "orderUuid" to "", "storeId" to ""),
+            AlertPayload.opened(open, "test", "test", "", "", replayed = false),
         )
         // the same intent again (the task was brought back from the recents, the activity was recreated)
-        assertNull(AlertPayload.opened(open, "41", "ring", uuid, replayed = true))
+        assertNull(AlertPayload.opened(open, "41", "ring", uuid, "7", replayed = true))
         // another app cannot start the activity with this action (it is not exported for it), and still nothing
         // that is not of the payload's shape gets through
-        assertNull(AlertPayload.opened("android.intent.action.MAIN", "41", "ring", uuid, replayed = false))
-        assertNull(AlertPayload.opened(null, "41", "ring", uuid, replayed = false))
-        assertNull(AlertPayload.opened(open, null, "ring", uuid, replayed = false))
-        assertNull(AlertPayload.opened(open, "41;x", "ring", uuid, replayed = false))
-        assertNull(AlertPayload.opened(open, "../../etc", "ring", uuid, replayed = false))
-        assertNull(AlertPayload.opened(open, "x".repeat(41), "ring", uuid, replayed = false))
-        assertNull(AlertPayload.opened(open, "41", "open", uuid, replayed = false))
-        assertNull(AlertPayload.opened(open, "41", null, uuid, replayed = false))
-        assertNull(AlertPayload.opened(open, "41", "ring", "<script>", replayed = false))
-        assertNull(AlertPayload.opened(open, "41", "ring", "https://evil.example/x", replayed = false))
-        assertNull(AlertPayload.opened(open, "test", "ring", uuid, replayed = false))
-        assertNull(AlertPayload.opened(open, "41", "test", "", replayed = false))
+        assertNull(AlertPayload.opened("android.intent.action.MAIN", "41", "ring", uuid, "7", replayed = false))
+        assertNull(AlertPayload.opened(null, "41", "ring", uuid, "7", replayed = false))
+        assertNull(AlertPayload.opened(open, null, "ring", uuid, "7", replayed = false))
+        assertNull(AlertPayload.opened(open, "41;x", "ring", uuid, "7", replayed = false))
+        assertNull(AlertPayload.opened(open, "../../etc", "ring", uuid, "7", replayed = false))
+        assertNull(AlertPayload.opened(open, "x".repeat(41), "ring", uuid, "7", replayed = false))
+        assertNull(AlertPayload.opened(open, "41", "open", uuid, "7", replayed = false))
+        assertNull(AlertPayload.opened(open, "41", null, uuid, "7", replayed = false))
+        assertNull(AlertPayload.opened(open, "41", "ring", "<script>", "7", replayed = false))
+        assertNull(AlertPayload.opened(open, "41", "ring", "https://evil.example/x", "7", replayed = false))
+        assertNull(AlertPayload.opened(open, "test", "ring", uuid, "7", replayed = false))
+        assertNull(AlertPayload.opened(open, "41", "ring", uuid, "7;x", replayed = false))
+        assertNull(AlertPayload.opened(open, "41", "test", "", "7", replayed = false))
     }
 
     @Test
@@ -793,5 +811,102 @@ class AlertHandlerTest {
         assertEquals(listOf("silent_dnd", "1", "1"), p.receipts()[0].f("outcome", "dnd", "front"))
         p.dnd = false
         assertEquals("silent_front", p.push(ring("41", 2)))
+    }
+
+    /** The compulsory test on the locked screen: the Dart side lives on there and may ask for its end; it rings on. */
+    @Test
+    fun theTestOnTheLockedPhoneIsNotEndedByTheAppInTheBackground() {
+        val phone = phone()
+        phone.open()
+        phone.leave()
+        assertEquals("rang", phone.push(test(1)))
+        phone.handler.mute("test")
+        assertEquals(setOf("test"), phone.effects.ringing())
+        phone.open()
+        assertEquals(0, phone.sounds())
+        // ... and so with the fallback service
+        phone.leave()
+        phone.v2 = true
+        phone.push(test(2))
+        phone.handler.mute("test")
+        assertTrue(phone.effects.serviceRunning)
+        phone.open()
+        assertEquals(0, phone.sounds())
+        // On the screen it is ended by hand
+        phone.push(test(3))
+        assertEquals(1, phone.sounds())
+        phone.handler.mute("test")
+        assertEquals(0, phone.sounds())
+        assertNull(phone.effects.shown["test"])
+    }
+
+    @Test
+    fun doNotDisturbThatBeginsDuringARingEndsItAndTheNoticeStays() {
+        for (v2 in listOf(false, true)) {
+            val phone = phone()
+            phone.v2 = v2
+            phone.push(ring("41", 1))
+            phone.push(ring("42", 1))
+            assertEquals(1, phone.sounds())
+            phone.dnd = true
+            phone.handler.phoneChanged()
+            assertEquals(0, phone.sounds())
+            assertEquals(setOf("41", "42"), phone.effects.shown.keys)
+            assertEquals(setOf("quiet"), phone.effects.shown.values.map { it.kind }.toSet())
+            // Nothing is forgotten: it is over, and the server repeats
+            phone.dnd = false
+            phone.handler.phoneChanged()
+            assertEquals(0, phone.sounds())
+            phone.push(ring("41", 2))
+            assertEquals(1, phone.sounds())
+        }
+    }
+
+    @Test
+    fun aCallThatBeginsDuringARingEndsIt() {
+        for (v2 in listOf(false, true)) {
+            val phone = phone()
+            phone.v2 = v2
+            phone.push(ring("41", 1))
+            phone.inCall = true
+            phone.handler.phoneChanged()
+            assertEquals(0, phone.sounds())
+            assertEquals("Yangi buyurtma #A12", phone.effects.shown.getValue("41").title)
+            phone.inCall = false
+            phone.push(ring("41", 2))
+            assertEquals(1, phone.sounds())
+        }
+    }
+
+    @Test
+    fun aChangeOfThePhoneThatSilencesNothingLeavesTheRing() {
+        val phone = phone()
+        phone.push(ring("41", 1))
+        phone.handler.phoneChanged()
+        assertEquals(1, phone.sounds())
+        // The field test that leaves Do Not Disturb to the system
+        phone.dnd = true
+        phone.dndCheck = false
+        phone.handler.phoneChanged()
+        assertEquals(1, phone.sounds())
+        // A state that cannot be read never silences
+        phone.dndCheck = true
+        phone.broken.addAll(listOf("dnd", "inCall"))
+        phone.handler.phoneChanged()
+        assertEquals(1, phone.sounds())
+    }
+
+    @Test
+    fun theOpenAppGoesQuietAtOnceWithoutWaitingForItsSecond() {
+        val phone = phone()
+        phone.open()
+        phone.push(ring("41", 1))
+        assertTrue(phone.sound.playing)
+        phone.dnd = true
+        phone.handler.phoneChanged()
+        assertFalse(phone.sound.playing)
+        phone.dnd = false
+        phone.handler.phoneChanged()
+        assertTrue(phone.sound.playing)
     }
 }

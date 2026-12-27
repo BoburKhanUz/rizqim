@@ -2,14 +2,21 @@
 
 namespace App\Listeners;
 
+use App\Domain\Partner\Alerts\AlertAudience;
+use App\Domain\Partner\Models\OrderAlert;
+use App\Enums\DeviceType;
 use App\Enums\NotificationType;
 use App\Enums\UserRole;
 use App\Events\OrderCreated;
+use App\Features\Features;
+use App\Models\Order;
 use App\Models\User;
 use App\Services\Notifications\NotificationMessage;
 use App\Services\Notifications\NotificationRouter;
 use App\Services\Push\OrderPushMessages;
 use App\Services\Push\PushSender;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -45,12 +52,43 @@ class SendStaffNewOrderPush
             }
 
             $content = $this->messages->forNewOrder($order);
+            $alarmed = $staff->isNotEmpty() ? $this->peopleWithTheAlarm($order) : [];
 
             foreach ($staff as $person) {
-                $this->router->send($person, new NotificationMessage(NotificationType::STAFF_NEW_ORDER, push: $content));
+                $this->router->send($person, new NotificationMessage(
+                    NotificationType::STAFF_NEW_ORDER,
+                    push: $content,
+                    deviceTypes: in_array((int) $person->id, $alarmed, true) ? [DeviceType::WEB] : null,
+                ));
             }
         } catch (Throwable $e) {
             report($e);
+        }
+    }
+
+    /**
+     * Phase 8 (docs/PHASE8_PLAN.md 3): whom the alarm rings on their phone for this very order, from its first step:
+     * this push then goes to their browser only, so that one phone never tells of one order twice. Everybody else keeps
+     * it as it was: on escalation, off or away, with a phone where the alarm was never heard, without the right to act
+     * on orders; and everyone when no alert is open for the order (none is due yet, or opening it failed). Without the
+     * flag nobody: every push goes where it went.
+     *
+     * @return list<int> user ids
+     */
+    private function peopleWithTheAlarm(Order $order): array
+    {
+        if (!Features::enabledFor(Features::PARTNER_APP, (int) $order->store_id)) {
+            return [];
+        }
+        try {
+            // In a transaction of its own: a read that fails must not spoil one the caller may still have open
+            return DB::transaction(fn () => OrderAlert::query()->where('order_id', $order->id)->ringing()->exists()
+                ? app(AlertAudience::class)->ringing((int) $order->store_id, $order->branch_id !== null ? (int) $order->branch_id : null)
+                : []);
+        } catch (Throwable $e) {
+            Log::error('Order alert: who hears it could not be read, the push goes to everyone', ['order_id' => $order->id, 'exception' => $e::class]);
+
+            return [];
         }
     }
 }

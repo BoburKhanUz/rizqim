@@ -1,0 +1,23 @@
+{
+  "name": "alerts.receipts.empty",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/staff/alerts/receipts",
+    "query": null,
+    "headers": {},
+    "body": {
+      "device_uuid": "0198c0de-3333-7000-8000-000000000001",
+      "channel_enabled": false,
+      "items": []
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "server_time": "2027-01-15T08:02:00.250Z"
+    }
+  },
+  "note": "No receipts: only that the alarm cannot ring on this phone (it is not ready any more), and the server's time."
+}

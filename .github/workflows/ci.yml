@@ -54,6 +54,8 @@ jobs:
       # real backend (customer-app-server)
       customer_app_web: ${{ steps.filter.outputs.customer_app_web }}
       customer_app_server: ${{ steps.filter.outputs.customer_app_server }}
+      # PHASE8 H1-I: the partner app's alarm end to end (partner-stack-e2e job)
+      partnerstack: ${{ steps.filter.outputs.partnerstack }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -125,6 +127,8 @@ jobs:
             platformadmin:
               - 'platform/admin/**'
               - 'packages/ts/**'
+              # alertKinds.test.ts reads the server's list of alert kinds
+              - 'backend/app/Services/Admin/Monitoring/AlertKind.php'
               - '.github/workflows/ci.yml'
             # P2-13: the shared staff package (packages/ts/staff) and what it is built on (staff-package job)
             staffpkg:
@@ -259,6 +263,8 @@ jobs:
               - 'backend/app/Domain/Courier/**'
               - 'backend/app/Domain/CustomerApp/**'
               - 'backend/app/Domain/Delivery/**'
+              # what a cancel gives back and the alarm of a new order: both are on the way of an order's status
+              - 'backend/app/Domain/Partner/**'
               - 'backend/app/Domain/Pos/Releases/**'
               - 'backend/app/Domain/Realtime/**'
               - 'backend/app/Enums/**'
@@ -278,6 +284,7 @@ jobs:
               - 'backend/app/Services/Idempotency/**'
               - 'backend/app/Services/Notifications/**'
               - 'backend/app/Services/Order/**'
+              - 'backend/app/Services/Payment/RefundPlan.php'
               - 'backend/app/Services/Push/**'
               - 'backend/app/Services/Sms/**'
               - 'backend/app/Services/Telegram/**'
@@ -306,6 +313,19 @@ jobs:
               - 'packages/dart/rizqim_api/**'
               - 'e2e/pos/**'
               - 'scripts/pos-e2e.sh'
+              - 'pubspec*'
+              - '.github/workflows/ci.yml'
+            # PHASE8 H1-I: the alarm of a new order against the real backend (partner-stack-e2e job): the backend, the
+            # partner app's data layer and the packages it is built on, the contract, the tests and their scripts
+            partnerstack:
+              - 'backend/**'
+              - 'partner/mobile/packages/partner_data/**'
+              - 'partner/mobile/tool/server-check.sh'
+              - 'packages/dart/rizqim_api/**'
+              - 'packages/dart/rizqim_core/**'
+              - 'packages/api-spec/fixtures/partner/**'
+              - 'e2e/partner/**'
+              - 'scripts/partner-e2e.sh'
               - 'pubspec*'
               - '.github/workflows/ci.yml'
             # M3: the PITR images, the compose services they run in, the backup/restore scripts and the migrations the
@@ -527,10 +547,10 @@ jobs:
           echo "$got"
           [ "$got" = "rizqim_app|f|0|rizqim_owner" ] || { echo "::error::migrations must run as rizqim_owner and the app must connect as rizqim_app (not a superuser)"; exit 1; }
           # M4 stage 3: the app bypasses row-level security and may take the tenant role, which is bound by the
-          # policies (no login, no BYPASSRLS, not a member of the owner); the migrations put the policy on 45 tables
+          # policies (no login, no BYPASSRLS, not a member of the owner); the migrations put the policy on 48 tables
           got=$(psql -X -h 127.0.0.1 -U rizqim_app -d testing -Atc "select (select rolbypassrls from pg_roles where rolname = current_user), pg_has_role(current_user, 'rizqim_tenant', 'SET'), (select rolcanlogin or rolbypassrls or rolsuper from pg_roles where rolname = 'rizqim_tenant'), pg_has_role('rizqim_tenant', 'rizqim_owner', 'MEMBER'), (select count(*) from pg_class c join pg_policy p on p.polrelid = c.oid and p.polname = 'tenant' where c.relrowsecurity and not c.relforcerowsecurity)")
           echo "$got"
-          [ "$got" = "t|t|f|f|45" ] || { echo "::error::rizqim_app must have BYPASSRLS and SET ROLE to rizqim_tenant (NOLOGIN, NOBYPASSRLS, not a member of the owner), and 45 tables must carry the policy"; exit 1; }
+          [ "$got" = "t|t|f|f|48" ] || { echo "::error::rizqim_app must have BYPASSRLS and SET ROLE to rizqim_tenant (NOLOGIN, NOBYPASSRLS, not a member of the owner), and 48 tables must carry the policy"; exit 1; }
 
       # M4 stage 3: the whole suite with row-level security ON: every transaction of a tenant request runs as
       # rizqim_tenant, so a legitimate write that PostgreSQL would refuse fails a test here. The normal `backend-tests` job (one
@@ -1585,6 +1605,96 @@ jobs:
           path: /tmp/courier-server-check.*/*.log
           retention-days: 7
 
+  # --- PHASE8 H1-I: the partner app against the real backend -------------------------------------------------------
+  # scripts/partner-e2e.sh: Laravel, Reverb and two queue workers started as in production, a fake FCM and SMS gateway,
+  # and the app's own data layer (partner_data) in e2e/partner: from the checkout to the answer. Then
+  # partner/mobile/tool/server-check.sh: every scenario of the app's fake server must go the same way on Laravel.
+  # No secrets: every key is made per run. Nobody outside the runner is called; one attempt fails the run.
+  partner-stack-e2e:
+    name: Partner stack e2e (Laravel, Reverb, worker, partner_data)
+    needs: changes
+    if: needs.changes.outputs.partnerstack == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        # Same major version as docker-compose.yml
+        image: postgres:17
+        env:
+          POSTGRES_DB: rizqim_partner_e2e
+          POSTGRES_USER: rizqim
+          POSTGRES_PASSWORD: rizqim
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rizqim -d rizqim_partner_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Exact version, the same as in the flutter job
+      FLUTTER_VERSION: 3.47.5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_pgsql, pgsql, redis, intl, gd, bcmath, zip, pcntl
+          coverage: none
+
+      - name: Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-php8.3-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-php8.3-
+
+      # No backend/.env: the scripts pass the whole configuration as environment variables
+      - name: Install backend dependencies
+        working-directory: backend
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Format and analyze the test
+        run: |
+          dart format --output=none --set-exit-if-changed e2e/partner
+          flutter analyze e2e/partner
+
+      # TMPDIR: both scripts keep their logs there when something fails
+      - name: Start the stack and run the tests
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: scripts/partner-e2e.sh
+
+      - name: The app's fake server and the real one answer alike
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: partner/mobile/tool/server-check.sh
+
+      - name: Upload the servers' logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: partner-stack-e2e-logs
+          path: |
+            ${{ runner.temp }}/partner-e2e.*/*.log
+            ${{ runner.temp }}/partner-server-check.*/*.log
+          retention-days: 7
+
   # --- M3 PITR drill (runs when the pitr paths changed, see the `pitr` filter) -------------------------------------
   # The production postgres and backup services (docker-compose.yml, images built from infra/postgres and infra/backup)
   # with MinIO over TLS as the S3 repository (infra/ci/docker-compose.pitr.yml): the daemon's stanza-create, check and
@@ -2142,6 +2252,11 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
+
+      - name: Format and analyze
+        run: |
+          dart format --output=none --set-exit-if-changed partner/mobile
+          flutter analyze partner/mobile
 
       - name: Ring sound is the script's output
         run: python3 partner/mobile/tool/make_ring.py --check

@@ -16,6 +16,7 @@ import java.nio.file.StandardOpenOption
  *   which the server numbers by its own time, is dropped only when its `seq` equals the last one (`exact`);
  * * after [stop] no `ring` of that alert rings again, whatever its `seq`; after [mute] neither, and the handler
  *   keeps the alert's quiet notification on screen;
+ * * signed out ([signedOut]) nothing rings at all;
  * * the memory belongs to one server and one sign-in: an alert id means nothing on another server, so [enter] with
  *   another server's name and [clear] (sign-in, sign-out) start empty.
  *
@@ -35,6 +36,7 @@ class SeenStore(private val file: File, private val capacity: Int = 100) {
     /** Oldest first; an alert moves to the end whenever it changes. */
     private val entries = LinkedHashMap<String, Entry>()
     private var scope = ""
+    private var signedOut = false
     private var loaded = false
     private var writeFailed = false
 
@@ -97,6 +99,7 @@ class SeenStore(private val file: File, private val capacity: Int = 100) {
         val name = server.filter { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "._:-" }.take(100)
         if (name == scope) return false
         scope = name
+        signedOut = false
         entries.clear()
         save()
         return true
@@ -108,6 +111,24 @@ class SeenStore(private val file: File, private val capacity: Int = 100) {
         load()
         entries.clear()
         save()
+    }
+
+    /**
+     * The person signed out here ([value]), or somebody is signed in again. Kept over [clear]; a phone where nobody
+     * ever said either rings.
+     */
+    @Synchronized
+    fun signedOut(value: Boolean) {
+        load()
+        if (signedOut == value) return
+        signedOut = value
+        save()
+    }
+
+    @Synchronized
+    fun isSignedOut(): Boolean {
+        load()
+        return signedOut
     }
 
     /** `true` once after a write that failed since the last call. */
@@ -145,6 +166,11 @@ class SeenStore(private val file: File, private val capacity: Int = 100) {
                     scope = parts[1]
                     continue
                 }
+                // X;out;.
+                if (parts.size == 3 && parts[0] == "X" && parts[1] == "out" && parts[2] == ".") {
+                    signedOut = true
+                    continue
+                }
                 // A;<alert id>;<last seq>;<0 open | 1 stopped | 2 muted>;.
                 if (parts.size != 5 || parts[0] != "A" || parts[4] != ".") continue
                 val seq = parts[2].toLongOrNull() ?: continue
@@ -168,6 +194,7 @@ class SeenStore(private val file: File, private val capacity: Int = 100) {
             FileOutputStream(tmp).use { out ->
                 val text = StringBuilder()
                 if (scope.isNotEmpty()) text.append("S;").append(scope).append(";.\n")
+                if (signedOut) text.append("X;out;.\n")
                 for ((id, entry) in entries) {
                     text.append("A;").append(id).append(';').append(entry.lastSeq).append(';')
                         .append(entry.state).append(";.\n")

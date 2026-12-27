@@ -68,10 +68,18 @@ class DeviceService
      * Tried again on a deadlock: a sign-out of the same install takes the refresh tokens first and the device after.
      *
      * @param  array{type: string, uuid?: ?string, name?: ?string, platform?: ?string, app_version?: ?string, push_token?: ?string}  $data
+     * @param  (\Closure(Device): mixed)|null  $with  what else has to be written with the session (Phase 8: SmsSessionProof)
      */
-    public function signIn(User $user, array $data): IssuedTokens
+    public function signIn(User $user, array $data, ?\Closure $with = null): IssuedTokens
     {
-        return DB::transaction(fn () => $this->tokens->issuePair($user, $this->register($user, $data)), 3);
+        return DB::transaction(function () use ($user, $data, $with) {
+            $issued = $this->tokens->issuePair($user, $this->register($user, $data));
+            if ($with !== null) {
+                $with($issued->device);
+            }
+
+            return $issued;
+        }, 3);
     }
 
     /**

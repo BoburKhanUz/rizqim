@@ -1,17 +1,20 @@
 import 'package:flutter/widgets.dart';
 import 'package:partner_data/partner_data.dart';
+import 'package:url_launcher/url_launcher.dart' as url;
 
 import 'l10n/l10n.dart';
 import 'platform/alert_platform.dart';
 import 'platform/push.dart';
 import 'platform/token_sync.dart';
+import 'shell/tabs.dart';
 
 /// The app's outside dependencies (DI): tests give fakes. Screens take them from `PartnerScope.of(context)`.
 ///
-/// Wave H0-A holds what the frame and the field test need. The data layer of H1-A1 (orders, the store, the action
-/// queue, the live channel) is added to `partner_data` and wired here by H1-A2.
+/// [data] is what every screen behind the sign-in works with; [server] is the field test's (H0), over the same
+/// client, so there is one sign-in on the phone.
 class PartnerServices {
   PartnerServices({
+    this._data,
     required this.server,
     required this.alerts,
     required this.push,
@@ -20,10 +23,29 @@ class PartnerServices {
     this.buildName = '',
     this.fieldTest = false,
     this.serverName = 'fake',
+    this.openLink = _open,
   }) : language = language ?? LanguageController(),
        tokens = TokenSync(server: server, push: push);
 
-  /// The server, real or made up on the phone ([PartnerServer.isFake]).
+  final PartnerData? _data;
+
+  /// This build knows a server (`RIZQIM_API_URL`). Without one there is no sign-in: only the home page with the field
+  /// test, on the server made up on the phone.
+  bool get hasData => _data != null;
+
+  /// The data layer: the session, the orders, the alarms. Every screen of the shell has it.
+  PartnerData get data => _data!;
+
+  /// The shell's section on screen, by its route (`shellTabs`; `openTab`).
+  final ValueNotifier<String> tab = ValueNotifier<String>(homeTab);
+
+  /// Somebody signed in by hand and the checks of the alarm were not offered yet (`SessionLink`, `AlarmController`).
+  bool checksDue = false;
+
+  /// The section every session starts on.
+  static String get homeTab => shellTabs.first.route;
+
+  /// The field test's server, real or made up on the phone ([PartnerServer.isFake]).
   final PartnerServer server;
 
   /// The Kotlin alert module (channels, the receipt journal, the phone's state).
@@ -46,6 +68,12 @@ class PartnerServices {
 
   /// The server's name for the phone's memory of alerts (`AppConfig.serverName`): `fake` with no server.
   final String serverName;
+
+  /// Hands an address to the phone (the browser, the dialer); `false`: nothing opened it.
+  final Future<bool> Function(Uri link) openLink;
+
+  static Future<bool> _open(Uri link) =>
+      url.launchUrl(link, mode: url.LaunchMode.externalApplication);
 }
 
 /// Hands [PartnerServices] down the tree.

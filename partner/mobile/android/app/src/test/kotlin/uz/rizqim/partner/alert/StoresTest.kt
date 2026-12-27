@@ -281,4 +281,26 @@ class StoresTest {
         assertTrue(broken.takeWriteFailure())
         assertFalse(broken.takeWriteFailure())
     }
+
+    /** The app read the journal and is sending it; a push in between makes the file halve itself. */
+    @Test
+    fun linesThatWereNeverReadSurviveAHalvingBetweenReadAndDrop() {
+        val file = File(tmp.newFolder(), "receipts.txt")
+        val log = ReceiptLog(file, maxBytes = 2_000)
+        var n = 0L
+        while (file.length() < 2_000) log.add(receipt(++n))
+        val read = ReceiptLog.countLines(log.read())
+        // This one halves the file: a part of what was read is gone already
+        log.add(receipt(++n))
+        val left = ReceiptLog.countLines(log.read())
+        assertTrue(left < read)
+        log.add(receipt(++n))
+        log.removeFirst(read)
+        val kept = ReceiptLog.whole(log.read()).map { it.split(';')[6].toLong() }
+        assertEquals(listOf(n - 1, n), kept)
+        // The next round counts from zero again
+        log.add(receipt(++n))
+        log.removeFirst(2)
+        assertEquals(1, ReceiptLog.countLines(log.read()))
+    }
 }

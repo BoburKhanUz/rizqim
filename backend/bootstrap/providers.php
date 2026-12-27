@@ -56,6 +56,8 @@ return [
     App\Domain\Pos\Brands\PosBrandsServiceProvider::class,
     // Phase 7 (K1): the courier app: `courier.access`, the `courier` rate limit, the bindings of its contracts
     App\Domain\Courier\CourierServiceProvider::class,
+    // Phase 8 (H0): the partner's mobile app: `partner.envelope`, the rate limit of the test alarm
+    App\Domain\Partner\PartnerServiceProvider::class,
     // P4-15: Monitoring: open-alerts attention source, alert evaluator schedule
     App\Providers\AdminMonitoringServiceProvider::class,
     // M3: the journal tables' monthly partitions: ensure / archive schedules (App\Support\Partitions)

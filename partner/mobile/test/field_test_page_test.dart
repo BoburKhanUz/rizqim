@@ -130,7 +130,7 @@ void main() {
       await tapKey(tester, 'field-verify');
       expect(find.byKey(const Key('field-error')), findsNothing);
       expect(
-        find.textContaining(FakePartnerServer.fakeDeviceUuid),
+        find.textContaining(DemoPartnerServer.fakeDeviceUuid),
         findsOneWidget,
       );
       expect(find.textContaining('serverga yuborilgan'), findsOneWidget);

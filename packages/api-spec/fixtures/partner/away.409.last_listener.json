@@ -1,0 +1,27 @@
+{
+  "name": "away.409.last_listener",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/me/order-alert-away",
+    "query": null,
+    "headers": {},
+    "body": {
+      "until": "2027-01-15T18:00:00.000Z"
+    }
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "Bu filialda signalni eshitadigan boshqa xodim yo'q. Avval filialni yoping yoki boshqa xodimga topshiring.",
+    "data": {
+      "reason": "last_listener",
+      "branches": [
+        {
+          "id": 12,
+          "name": "Chilonzor"
+        }
+      ]
+    }
+  },
+  "note": "Listens: `ring` or `escalation`, not away, and at least one phone of the partner app with a push token. In these branches nobody else would be left. Nothing changes."
+}

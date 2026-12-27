@@ -1,0 +1,58 @@
+{
+  "name": "orders.cancel_preview.manual",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/staff/orders/5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0003/cancel-preview",
+    "query": {
+      "status": "canceled"
+    },
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "status": "ready",
+      "allowed": true,
+      "reasons": [
+        {
+          "value": "customer_request",
+          "label": "Mijoz so'rovi"
+        },
+        {
+          "value": "no_show",
+          "label": "Mijoz kelmadi"
+        },
+        {
+          "value": "out_of_stock",
+          "label": "Mahsulot qolmagan"
+        },
+        {
+          "value": "store_closed",
+          "label": "Do'kon yopiq"
+        },
+        {
+          "value": "courier_unavailable",
+          "label": "Kuryer yo'q"
+        },
+        {
+          "value": "other",
+          "label": "Boshqa sabab"
+        }
+      ],
+      "paid_amount": "85000.00",
+      "refund": "manual",
+      "refunds": [
+        {
+          "kind": "manual",
+          "amount": "85000.00"
+        }
+      ],
+      "text": "85 000 so'm mijozga qo'lda qaytarilishi kerak.",
+      "hold_required": true
+    }
+  },
+  "note": "Paid into RIZQIM's account with a provider that gives nothing back by itself. `no_show` is offered: an accepted pickup order."
+}

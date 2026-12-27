@@ -1,0 +1,54 @@
+{
+  "name": "orders.cancel_preview",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/staff/orders/5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001/cancel-preview",
+    "query": {
+      "status": "canceled"
+    },
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "status": "accepted",
+      "allowed": true,
+      "reasons": [
+        {
+          "value": "customer_request",
+          "label": "Mijoz so'rovi"
+        },
+        {
+          "value": "out_of_stock",
+          "label": "Mahsulot qolmagan"
+        },
+        {
+          "value": "store_closed",
+          "label": "Do'kon yopiq"
+        },
+        {
+          "value": "courier_unavailable",
+          "label": "Kuryer yo'q"
+        },
+        {
+          "value": "other",
+          "label": "Boshqa sabab"
+        }
+      ],
+      "paid_amount": "85000.00",
+      "refund": "provider_auto",
+      "refunds": [
+        {
+          "kind": "provider_auto",
+          "amount": "85000.00"
+        }
+      ],
+      "text": "85 000 so'm uchun Paylov'ga qaytarish so'rovi yuboriladi. Paylov rad etsa, pulni qo'lda qaytarish kerak bo'ladi.",
+      "hold_required": true
+    }
+  },
+  "note": "What cancelling would do with the money; nothing is written. Show `text` as it is, offer `reasons`, and when `hold_required` make the person hold the button for two seconds. Send `status` back as `expect_status` with POST /staff/orders/{uuid}/status: 409 `stale` means the order moved on, ask for a new preview. Send `refund` and `paid_amount` back too: the money moved, 409 `stale` with the new preview (`orders.status.409.stale_refund`)."
+}

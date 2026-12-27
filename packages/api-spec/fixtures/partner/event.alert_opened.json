@@ -1,0 +1,15 @@
+{
+  "name": "event.alert_opened",
+  "channels": [
+    "private-store.7",
+    "private-branch.12"
+  ],
+  "event": "alert.opened",
+  "data": {
+    "alert_id": 5012,
+    "order_uuid": "5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001",
+    "state": "ringing",
+    "version": 1
+  },
+  "note": "Ids and state only: read GET /staff/alerts again. Sent when the alert opens and once more when the phones start (`tier` 0 to 1): an app that missed the first still rings. An alert without a branch: the store channel alone."
+}

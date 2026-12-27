@@ -56,6 +56,8 @@ final class RevisionMap
         'devices' => ['last_seen_at', 'sync_reported_at', 'sync_clock_skew_seconds', 'app_outdated_notified_release_id', 'updated_at'],
         'users' => ['platform_last_login_at', 'remember_token', 'two_factor_last_timestep', 'updated_at'],
         'stores' => ['payme_key_digest'],
+        // Phase 8: written at every ring (30 s) of an open alert; no body shows them (GET /staff/alerts: PartnerShapes::ALERT)
+        'order_alerts' => ['next_ring_at', 'rings_sent', 'updated_at'],
     ];
 
     /**
@@ -236,6 +238,11 @@ final class RevisionMap
         'courier_ops' => [[self::NONE, 'op_id registry of POST /courier/sync: read by the sync handler only']],
         'courier_sync_issues' => [[self::NONE, 'sync issues: the staff dispatch page only, read live']],
         'telegram_order_messages' => [[self::NONE, 'ids of Telegram messages to edit later: no screen reads it']],
+        // Phase 8, wave H0 (the partner's mobile app): GET /staff/alerts is a conditional GET on the branch
+        'order_alerts' => [[self::BRANCH]],
+        'order_alert_deliveries' => [[self::NONE, 'the rings, reminders and SMS of an alert with their receipts: measuring only, no polled or live body holds them']],
+        // `ring` of that list follows what the person and their colleagues chose (a row without a branch: every branch)
+        'order_alert_subscriptions' => [[self::BRANCH]],
         'channel_prices' => [[self::STORE]],
         'brands' => [[self::STORE]],
         'branch_brands' => [[self::STORE]],

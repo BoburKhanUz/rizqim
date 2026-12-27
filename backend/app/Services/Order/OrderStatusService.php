@@ -5,6 +5,7 @@ namespace App\Services\Order;
 use App\Enums\CancelReason;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\RefundRoute;
 use App\Enums\UserRole;
 use App\Events\Broadcast\OrderAssignedBroadcast;
 use App\Events\Broadcast\OrderStatusChangedBroadcast;
@@ -15,9 +16,9 @@ use App\Models\OrderAssignment;
 use App\Models\OrderStatusHistory;
 use App\Models\ProductVariant;
 use App\Models\User;
-use App\Services\Admin\Orders\RefundRequestService;
 use App\Services\Finance\LedgerService;
 use App\Services\Finance\SettlementRecoveryService;
+use App\Services\Payment\RefundPlan;
 use App\Support\Money;
 use App\Support\Quantity;
 use Illuminate\Database\Eloquent\Builder;
@@ -36,6 +37,12 @@ class OrderStatusService
      * The single place an order's status changes, under a row lock on the order. Options:
      *  - courier_id: courier to (re)assign when the order goes to a courier (validated like assign-courier);
      *  - from: statuses the caller's action was offered in (e.g. a Telegram button); the order must still be in one;
+     *  - expect: Phase 8 (H1): the OrderStatus the person saw when they decided (`expect_status` of the staff status
+     *    route). The order has another one: 409 `stale` with the status it has, before anything else is looked at. A
+     *    request for the status the order already has stays the no-op below, whatever was expected;
+     *  - expect_money: Phase 8 (H1 review M2), with a cancellation: what the person was told goes back (`refund` and
+     *    `paid_amount` of the cancel preview): array{refund?: RefundRoute|null, amount?: Money|null}. Another way back
+     *    or another sum by now: 409 `stale` with the new preview, nothing changed; what is left out is not compared;
      *  - notes: status history note;
      *  - refunded_by_provider: a refund the payment provider already made (nothing is flagged for a manual refund);
      *  - two_person_check: owner decision 4 — what two-person check a refund of a DELIVERED order paid online into
@@ -118,6 +125,11 @@ class OrderStatusService
                 return new OrderTransitionResult($order, $from, false);
             }
 
+            // Phase 8 (H1): decided on a screen that is out of date
+            if (isset($options['expect']) && $options['expect'] !== $from) {
+                throw OrderTransitionException::movedOn($from);
+            }
+
             // Review U-B1: read under the lock, after the no-op (a repeated request for the status a closed order has)
             if (!empty($options['staff_request']) && $order->channel->isPos()
                 && !in_array($to, [OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::READY], true)) {
@@ -160,6 +172,14 @@ class OrderStatusService
             }
 
             $cancellation = $to->isCancellation() ? $this->cancellation($order, $from, $actor, $options) : [];
+
+            // Phase 8 (H1 review M2): the person agreed to other money than is on the order now. The payment callbacks
+            // take the order's lock too, so nothing lands between this and the refund below. After every refusal of the
+            // move itself: who may not cancel hears nothing of the money
+            $shown = array_filter($options['expect_money'] ?? [], fn ($value) => $value !== null);
+            if ($cancellation && $shown !== [] && !$this->moneyIs($order, $shown)) {
+                throw OrderTransitionException::moneyMoved($from, app(\App\Domain\Partner\Orders\CancelPreview::class)->of($order, $to));
+            }
 
             // P2-33: the kitchen correcting itself is not news: a line recalled from a ready order (ready -> preparing),
             // and the order becoming ready again after that (it has been ready before: only a recall leaves `ready`
@@ -317,6 +337,20 @@ class OrderStatusService
     }
 
     /**
+     * Whether a cancellation would give back what the person was shown: the part they named, compared with the decision
+     * this very cancellation carries out (RefundPlan).
+     *
+     * @param  array{refund?: RefundRoute, amount?: Money}  $expected
+     */
+    private function moneyIs(Order $order, array $expected): bool
+    {
+        $plan = RefundPlan::locked($order);
+
+        return (!isset($expected['refund']) || $expected['refund'] === $plan->heaviest())
+            && (!isset($expected['amount']) || $expected['amount']->equals($plan->total()));
+    }
+
+    /**
      * Phase 7 (K0; docs/PHASE7_PLAN.md 5.2, move 4): takes the waiting courier off the order. It goes back to the
      * status it had before `courier_assigned` (from its history; `ready` when the history does not say; corrected by
      * the kitchen lines: releaseTarget), without a courier and without a current assignment. Quiet (result->quiet): the customer is not told, callers send no staff
@@ -422,6 +456,27 @@ class OrderStatusService
     protected function deliveryTracker(Order $order): ?\App\Domain\Courier\Contracts\DeliveryTracker
     {
         return $this->courierAppOn($order) ? app(\App\Domain\Courier\Contracts\DeliveryTracker::class) : null;
+    }
+
+    /**
+     * Phase 8: whether the delivery's rules (DeliveryTracker::guard) would refuse this person's request for $to now, a
+     * courier the request names left aside. Asks, writes nothing and locks nothing: for what a client offers
+     * (NextStatuses), never in place of the guard of the move itself. False in a store without the courier app.
+     */
+    public function deliveryRefuses(Order $order, OrderStatus $to, User $actor): bool
+    {
+        $deliveries = $this->deliveryTracker($order);
+        if ($deliveries === null) {
+            return false;
+        }
+        $courierId = $order->courier_id !== null ? (int) $order->courier_id : null;
+        try {
+            $deliveries->guard(new \App\Domain\Courier\Contracts\DeliveryMove($order, $order->status, $to, $actor, $courierId, null, false, ['staff_request' => true]));
+        } catch (OrderTransitionException) {
+            return true;
+        }
+
+        return false;
     }
 
     /**
@@ -808,39 +863,39 @@ class OrderStatusService
      * payment row (no request can have refunded any of it) gives back its total, with the record its debit never had
      * (refundUnrecordedKeshbek). Review L4: only without any row, whatever its status: an order whose keshbek row
      * exists but is no longer paid (given back already, refunded or cancelled) gets nothing back again.
+     * What goes back which way is RefundPlan's decision (here, in refundThroughProvider and flagManualRefund).
      */
     protected function refundKeshbek(Order $order): void
     {
-        if ($order->payment_method !== 'keshbek' || $order->payment_status !== PaymentStatus::PAID) {
+        if (!RefundPlan::returnsToBalance($order)) {
             return;
         }
 
-        $rows = $order->payments()
-            ->where('provider', 'keshbek')
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get();
-        $payments = $rows->filter(fn (\App\Models\Payment $payment) => $payment->status === PaymentStatus::PAID)->values();
+        $plan = RefundPlan::locked($order);
+        if ($plan->unrecorded !== null) {
+            $this->refundUnrecordedKeshbek($order, $plan->unrecorded);
+        }
+        foreach ($plan->balance as ['payment' => $payment, 'left' => $left, 'returned' => $before]) {
+            $this->creditBalance($order, $left);
 
-        if ($rows->isEmpty()) {
-            $this->refundUnrecordedKeshbek($order);
-        } elseif ($payments->isNotEmpty()) {
-            $returned = RefundRequestService::balanceOf($payments, RefundRequestService::approvedRequests([(int) $order->id])->get())['allocated'];
-            foreach ($payments as $payment) {
-                $before = Money::min(Money::of($payment->amount), $returned[(int) $payment->id] ?? Money::zero());
-                $left = Money::of($payment->amount)->minus($before);
-                $this->creditBalance($order, $left);
+            $payment->update([
+                'status' => PaymentStatus::REFUNDED,
+                'cancelled_at' => now(),
+                'payload' => array_merge($payment->payload ?? [], array_filter([
+                    'refunded_to_balance' => $left->toFloat(),
+                    'refunded_to_balance_by_requests' => $before->isPositive() ? $before->toFloat() : null,
+                    'refunded_at' => now()->toIso8601String(),
+                ], fn ($value) => $value !== null)),
+            ]);
+        }
 
-                $payment->update([
-                    'status' => PaymentStatus::REFUNDED,
-                    'cancelled_at' => now(),
-                    'payload' => array_merge($payment->payload ?? [], array_filter([
-                        'refunded_to_balance' => $left->toFloat(),
-                        'refunded_to_balance_by_requests' => $before->isPositive() ? $before->toFloat() : null,
-                        'refunded_at' => now()->toIso8601String(),
-                    ], fn ($value) => $value !== null)),
-                ]);
-            }
+        if ($plan->stranded?->isNotEmpty()) {
+            // Cannot happen today (RefundPlan); should it, a person has to look: a refund request gives this money back
+            Log::critical("Keshbek order {$order->uuid} has other paid money: only the keshbek went back, refund the rest by a refund request", [
+                'order_id' => $order->id,
+                'payment_ids' => $plan->stranded->map(fn (\App\Models\Payment $payment) => (int) $payment->id)->all(),
+                'amount' => Money::sum(...$plan->stranded->pluck('amount')->all())->toString(),
+            ]);
         }
 
         $order->update(['payment_status' => PaymentStatus::REFUNDED->value]);
@@ -856,9 +911,8 @@ class OrderStatusService
      * KeshbekHistory shows both. The payment is written refunded, never paid: nothing else can take it for money still
      * on the order. Callers hold the order's lock (refund: the order is then refunded, so this runs once).
      */
-    private function refundUnrecordedKeshbek(Order $order): void
+    private function refundUnrecordedKeshbek(Order $order, Money $total): void
     {
-        $total = Money::of($order->total_price);
         if (!$total->isPositive()) {
             return;
         }
@@ -897,24 +951,9 @@ class OrderStatusService
      */
     protected function flagManualRefund(Order $order, OrderStatus $to): ?string
     {
-        if ($order->payment_status !== PaymentStatus::PAID) {
-            return null;
-        }
+        $plan = RefundPlan::locked($order);
 
-        $payments = $order->payments()->where('status', PaymentStatus::PAID->value)->lockForUpdate()->get();
-        // Wave P: Paylov payments are refunded through Paylov (refundThroughProvider), never flagged here
-        $paylov = $payments->filter(fn ($payment) => self::refundsThroughPaylov($payment));
-        $payments = $payments->reject(fn ($payment) => self::refundsThroughPaylov($payment))->values();
-        if ($payments->isEmpty() && $paylov->isNotEmpty()) {
-            return null;
-        }
-
-        return $this->flagPaymentsForManualRefund($order, $to, $payments);
-    }
-
-    protected static function refundsThroughPaylov(\App\Models\Payment $payment): bool
-    {
-        return $payment->provider === 'paylov' && $payment->provider_transaction_id !== null;
+        return $plan->manual !== null ? $this->flagPaymentsForManualRefund($order, $to, $plan) : null;
     }
 
     /**
@@ -923,16 +962,12 @@ class OrderStatusService
      */
     protected function refundThroughProvider(Order $order, OrderStatus $to): ?string
     {
-        if ($order->payment_status !== PaymentStatus::PAID) {
+        $plan = RefundPlan::locked($order);
+        if ($plan->provider->isEmpty()) {
             return null;
         }
 
-        $payments = $order->payments()->where('status', PaymentStatus::PAID->value)->where('provider', 'paylov')->whereNotNull('provider_transaction_id')->lockForUpdate()->get();
-        if ($payments->isEmpty()) {
-            return null;
-        }
-
-        foreach ($payments as $payment) {
+        foreach ($plan->provider as $payment) {
             $payload = $payment->payload ?? [];
             $refund = $payload['paylov']['refund'] ?? null;
             if (!is_array($refund) || !in_array($refund['status'] ?? null, [\App\Services\Payment\Paylov\PaylovPayments::REFUND_REQUESTED, \App\Services\Payment\Paylov\PaylovPayments::REFUND_RETRYING], true)) {
@@ -946,17 +981,12 @@ class OrderStatusService
             \App\Jobs\RefundPaylovPayment::dispatch((int) $payment->id);
         }
 
-        $amount = Money::sum(...$payments->pluck('amount')->all());
-
-        return "To'lov Paylov orqali mijozga avtomatik qaytarilmoqda: " . number_format($amount->toFloat(), 0, '.', ' ') . ' UZS.';
+        return "To'lov Paylov orqali mijozga avtomatik qaytarilmoqda: " . number_format($plan->providerAmount()->toFloat(), 0, '.', ' ') . ' UZS.';
     }
 
-    /**
-     * @param  \Illuminate\Support\Collection<int, \App\Models\Payment>  $payments  paid payments, locked
-     */
-    protected function flagPaymentsForManualRefund(Order $order, OrderStatus $to, \Illuminate\Support\Collection $payments): string
+    protected function flagPaymentsForManualRefund(Order $order, OrderStatus $to, RefundPlan $plan): string
     {
-        foreach ($payments as $payment) {
+        foreach ($plan->manual ?? [] as $payment) {
             $payment->update(['payload' => array_merge($payment->payload ?? [], [
                 'manual_refund_required' => true,
                 'manual_refund_reason' => "order_{$to->value}",
@@ -964,10 +994,8 @@ class OrderStatusService
             ])]);
         }
 
-        $paid = Money::sum(...$payments->pluck('amount')->all());
-        $amount = $paid->isZero() ? Money::of($order->total_price) : $paid;
-        // Owner decision 4: money in the store's own account goes back from there, never from RIZQIM
-        $stores = $payments->contains(fn (\App\Models\Payment $payment) => \App\Services\Payment\StoreOwnRefund::isStores($order, $payment));
+        $amount = $plan->manualAmount;
+        $stores = $plan->byStore;
 
         Log::warning("Manual refund required for {$to->value} order {$order->uuid}", [
             'order_id' => $order->id,

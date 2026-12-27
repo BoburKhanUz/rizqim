@@ -19,6 +19,8 @@ sealed class AlertMessage {
         val seq: Long,
         val kind: String,
         val orderUuid: String,
+        /** The order's store: a linked account rings for another store than the one signed in to (plan 5.3). */
+        val storeId: String,
         override val title: String,
         override val body: String,
         val sentAt: String,
@@ -63,6 +65,7 @@ object AlertPayload {
 
     private val ID = Regex("^[A-Za-z0-9_-]{1,40}$")
     private val SEQ = Regex("^[0-9]{1,15}$")
+    private val NUMBER = Regex("^[0-9]{1,18}$")
     private val UUID = Regex("^[0-9A-Fa-f-]{8,40}$")
     private val WORD = Regex("^[a-z_]{1,32}$")
     private val TIME = Regex("^[0-9TZ:.+-]{1,40}$")
@@ -90,6 +93,7 @@ object AlertPayload {
                             seq = seq,
                             kind = match(data["kind"], WORD) ?: "",
                             orderUuid = match(data["order_uuid"], UUID) ?: "",
+                            storeId = match(data["store_id"], NUMBER) ?: "",
                             title = title,
                             body = body,
                             sentAt = match(data["sent_at"], TIME) ?: "",
@@ -118,6 +122,22 @@ object AlertPayload {
         }
     }
 
+    /** An open alert of the server's list, as the Dart side hands it over; `null`: not one. */
+    fun listed(alertId: String?, orderUuid: String?, storeId: String?, title: String?, body: String?): AlertMessage.Ring? {
+        val id = match(alertId, ID) ?: return null
+        if (id == TEST_ID) return null
+        return AlertMessage.Ring(
+            alertId = id,
+            seq = 0,
+            kind = "",
+            orderUuid = match(orderUuid, UUID) ?: "",
+            storeId = match(storeId, NUMBER) ?: "",
+            title = text(title, MAX_TITLE),
+            body = text(body, MAX_BODY),
+            sentAt = "",
+        )
+    }
+
     /** The action of the intent a tapped alert notification opens the app with. */
     const val ACTION_OPEN = "uz.rizqim.partner.alert.OPEN"
 
@@ -133,6 +153,7 @@ object AlertPayload {
         alertId: String?,
         event: String?,
         orderUuid: String?,
+        storeId: String?,
         replayed: Boolean,
     ): Map<String, String>? {
         if (action != ACTION_OPEN || replayed) return null
@@ -140,7 +161,8 @@ object AlertPayload {
         val id = match(alertId, ID) ?: return null
         if ((id == TEST_ID) != (event == "test")) return null
         val order = if (orderUuid.isNullOrEmpty()) "" else match(orderUuid, UUID) ?: return null
-        return mapOf("alertId" to id, "event" to event, "orderUuid" to order)
+        val store = if (storeId.isNullOrEmpty()) "" else match(storeId, NUMBER) ?: return null
+        return mapOf("alertId" to id, "event" to event, "orderUuid" to order, "storeId" to store)
     }
 
     private fun match(value: String?, pattern: Regex): String? =

@@ -1,0 +1,51 @@
+{
+  "name": "alerts.receipts",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/staff/alerts/receipts",
+    "query": null,
+    "headers": {},
+    "body": {
+      "device_uuid": "0198c0de-3333-7000-8000-000000000001",
+      "channel_enabled": true,
+      "items": [
+        {
+          "alert_id": 5012,
+          "seq": 3,
+          "received_at": "2027-01-15T08:01:00.412Z",
+          "clock": "corrected",
+          "shown": true,
+          "priority": "high",
+          "dnd": false
+        },
+        {
+          "alert_id": 5012,
+          "seq": 4,
+          "received_at": "2027-01-15T13:01:31.090+05:00",
+          "clock": "phone",
+          "shown": true,
+          "priority": "normal",
+          "dnd": true
+        },
+        {
+          "alert_id": 999999,
+          "seq": 1,
+          "received_at": "2027-01-15T08:01:00.412Z",
+          "clock": "corrected",
+          "shown": false,
+          "priority": "unknown",
+          "dnd": false
+        }
+      ]
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "server_time": "2027-01-15T08:02:00.250Z"
+    }
+  },
+  "note": "The last item is of an alert the server does not know: skipped, the batch does not fail. The same batch again: the same answer, nothing changes."
+}

@@ -197,6 +197,47 @@ class StalledQueueOverdueAgeTest extends TestCase
         $this->assertSame(['sweep_queue_age', 'warning'], [Alert::query()->sole()->kind, Alert::query()->sole()->severity]);
     }
 
+    /** Phase 8: while the order alarm shares `default` nothing changes; with a queue of its own it is watched by the minute. */
+    public function test_the_order_alarms_own_queue_is_watched_by_the_minute(): void
+    {
+        config(['partner.alerts.queue' => 'default']);
+        $this->assertNotContains('alerts', $this->inspector()->names());
+        $this->assertArrayNotHasKey('alerts_backlog', $this->getJson('/health')->assertJsonPath('status', 'ok')->json('checks.queue'));
+
+        config(['partner.alerts.queue' => 'alerts']);
+        $this->assertContains('alerts', $this->inspector()->names());
+        $job = new \App\Domain\Partner\Alerts\Jobs\RingOrderAlert(1);
+        $this->delayed($job, 'alerts', 60, 30); // due for 30 seconds
+        $this->getJson('/health')->assertJsonPath('status', 'ok')->assertJsonPath('checks.queue.alerts_backlog', 1);
+        $this->delayed($job, 'alerts', 180, 0); // nobody reads the queue: no phone rings
+        $this->getJson('/health')->assertJsonPath('status', 'degraded')->assertJsonPath('checks.queue.status', 'backlog')
+            ->assertJsonPath('checks.queue.alerts_oldest_age_seconds', fn (int $age) => abs($age - 180) <= 3);
+    }
+
+    /** The alarm shares a queue: two minutes behind is as silent there, once a store has the alarm. */
+    public function test_on_a_shared_queue_the_alarm_is_watched_by_the_minute_once_a_store_has_it(): void
+    {
+        $store = \App\Models\Store::create(['name' => 'Signalli', 'slug' => 'signalli', 'commission_rate' => 10, 'status' => 'active']);
+        $flag = \App\Features\Features::PARTNER_APP;
+        foreach (['default', 'reports'] as $queue) {
+            $this->redis->lists = $this->redis->zsets = [];
+            config(['partner.alerts.queue' => $queue]);
+            $this->ready(new \App\Domain\Partner\Alerts\Jobs\RingOrderAlert(1), $queue, 180);
+
+            \Laravel\Pennant\Feature::for($store)->deactivate($flag);
+            $this->assertArrayNotHasKey('alerts_oldest_age_seconds', $this->getJson('/health')->assertJsonPath('status', 'ok')->json('checks.queue'), $queue);
+
+            \Laravel\Pennant\Feature::for($store)->activate($flag);
+            $checks = $this->getJson('/health')->assertJsonPath('status', 'degraded')->assertJsonPath('checks.queue.status', 'backlog')
+                ->assertJsonPath('checks.queue.alerts_oldest_age_seconds', fn (int $age) => abs($age - 180) <= 3)->json('checks.queue');
+            $this->assertArrayNotHasKey('alerts_backlog', $checks, 'the number of jobs is the shared queue\'s, already there');
+
+            $this->redis->lists = [];
+            $this->ready(new \App\Domain\Partner\Alerts\Jobs\RingOrderAlert(1), $queue, 60);
+            $this->getJson('/health')->assertJsonPath('status', 'ok');
+        }
+    }
+
     public function test_the_age_is_the_longest_of_the_three_places(): void
     {
         $this->ready($this->report(1), 'reports', 2 * 60);

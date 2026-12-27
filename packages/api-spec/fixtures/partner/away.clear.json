@@ -1,0 +1,21 @@
+{
+  "name": "away.clear",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/me/order-alert-away",
+    "query": null,
+    "headers": {},
+    "body": {
+      "until": null
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "away_until": null
+    }
+  },
+  "note": "Back at work."
+}

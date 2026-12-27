@@ -1,0 +1,21 @@
+{
+  "name": "alerts.mute.403.device_mismatch",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/staff/alerts/5012/mute",
+    "query": null,
+    "headers": {},
+    "body": {
+      "device_uuid": "0198c0de-3333-7000-8000-000000000001"
+    }
+  },
+  "status": 403,
+  "response": {
+    "success": false,
+    "message": "Bu telefon sizning hisobingizga ulanmagan. Ilovaga qayta kiring.",
+    "data": {
+      "reason": "device_mismatch"
+    }
+  },
+  "note": "`device_uuid` is not an active phone of the caller's with the partner app (unknown, revoked, another person's, another kind of device). The same for test/confirm and receipts; nothing is applied."
+}

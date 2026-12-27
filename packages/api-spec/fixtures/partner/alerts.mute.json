@@ -1,0 +1,19 @@
+{
+  "name": "alerts.mute",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/staff/alerts/5012/mute",
+    "query": null,
+    "headers": {},
+    "body": {
+      "device_uuid": "0198c0de-3333-7000-8000-000000000001"
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {}
+  },
+  "note": "No more rings of this alert on this phone; the others ring on. `data` is an empty object."
+}

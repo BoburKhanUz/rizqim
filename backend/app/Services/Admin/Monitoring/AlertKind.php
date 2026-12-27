@@ -3,6 +3,7 @@
 namespace App\Services\Admin\Monitoring;
 
 use App\Services\Admin\Monitoring\Checks\AlertCheck;
+use App\Services\Admin\Monitoring\Checks\AlertsExpiredCheck;
 use App\Services\Admin\Monitoring\Checks\BackupStaleCheck;
 use App\Services\Admin\Monitoring\Checks\ClientErrorsCheck;
 use App\Services\Admin\Monitoring\Checks\FailedJobsSpikeCheck;
@@ -78,6 +79,9 @@ enum AlertKind: string
     // (each has a worker of its own: `queue-sweep`, `queue-reports`). Warning, then critical
     case SWEEP_QUEUE_AGE = 'sweep_queue_age';
     case REPORTS_QUEUE_AGE = 'reports_queue_age';
+    // Phase 8, H1-I: the alarm of a new order (the partner app): nobody answered, and its own queue is behind
+    case ALERTS_EXPIRED_SPIKE = 'alerts_expired_spike';
+    case ALERTS_QUEUE_AGE = 'alerts_queue_age';
 
     public function label(): string
     {
@@ -110,6 +114,8 @@ enum AlertKind: string
             self::OFD_MARKETPLACE => 'OFD marketpleys: sertifikat va tayyorgarlik',
             self::SWEEP_QUEUE_AGE => 'Sweep navbati kechikmoqda (tannarx va ombor)',
             self::REPORTS_QUEUE_AGE => 'Hisobotlar navbati kechikmoqda',
+            self::ALERTS_EXPIRED_SPIKE => 'Buyurtma signallariga javob berilmayapti',
+            self::ALERTS_QUEUE_AGE => 'Signal navbati kechikmoqda (yangi buyurtma)',
         };
     }
 
@@ -144,6 +150,8 @@ enum AlertKind: string
             self::OFD_MARKETPLACE => 'RIZQIM marketpleys cheklarini OFDga yuboradigan VFM sertifikati muddati tugayapti yoki tugagan, faol sertifikat yoki uning kaliti yo\'q, OFD imzoni rad etdi, ovqatxona komitentlar ro\'yxatidan chiqib qolgan yoki kunlik hisobot ketmadi. Buyurtma va to\'lovlarga ta\'sir qilmaydi.',
             self::SWEEP_QUEUE_AGE => 'Sotilgan taomlarning tannarxi va ombor qoldig\'ini hisoblaydigan fon vazifalari (har 5 daqiqada) navbatda uzoq kutmoqda: foyda hisoboti va ombor qoldiqlari orqada qolmoqda. Sotuv, to\'lov va cheklarga ta\'sir qilmaydi.',
             self::REPORTS_QUEUE_AGE => 'Hisobotlar navbatidagi vazifalar (egalarning kechki Telegram hisobotlari, CSV eksport, statistika yig\'malari) uzoq kutmoqda. Sotuv, to\'lov va cheklarga ta\'sir qilmaydi.',
+            self::ALERTS_EXPIRED_SPIKE => 'Yangi buyurtma signali 10 daqiqa chalindi (telefonlar, Telegram, SMS), lekin hech kim javob bermadi, va bunday signallar ko\'paydi. Bir ovqatxonada bo\'lsa u yerda signal eshitilmayapti; bir nechtasida birdan bo\'lsa signalning o\'zi yetib bormayapti.',
+            self::ALERTS_QUEUE_AGE => 'Yangi buyurtma signalini telefonlarga yuboradigan vazifalar navbatda kutib qoldi. Signal 30 soniya yashaydi: navbat ikki daqiqa orqada bo\'lsa telefonlar jim. Birorta ovqatxonada hamkor ilovasi yoqilmagan bo\'lsa tekshirilmaydi.',
         };
     }
 
@@ -181,6 +189,8 @@ enum AlertKind: string
             self::OFD_MARKETPLACE => 'Sertifikat: php artisan ofd:csr bilan yangi so\'rov yarating, OFDdan sertifikat oling, ofd:cert:install va ofd:cert:activate bajaring; kalit fayli OFD_MARKETPLACE_KEY_DIR papkasida turganini tekshiring. Komitent: ovqatxona my.soliq.uz da RIZQIMni komissioner qilib qayta ro\'yxatdan o\'tkazsin. Hisobot: php artisan ofd:daily-report --date=<sana> --force (docs/OPERATIONS.md, 43-bo\'lim).',
             self::SWEEP_QUEUE_AGE => 'queue-sweep xizmati ishlayotganini tekshiring (docker compose ps queue-sweep; docker compose logs --tail=100 queue-sweep) va kerak bo\'lsa qayta ishga tushiring: docker compose up -d queue-sweep. Navbat bo\'shagach hisob o\'zi yetib oladi.',
             self::REPORTS_QUEUE_AGE => 'queue-reports xizmati ishlayotganini tekshiring (docker compose ps queue-reports; docker compose logs --tail=100 queue-reports) va kerak bo\'lsa qayta ishga tushiring: docker compose restart queue-reports.',
+            self::ALERTS_EXPIRED_SPIKE => 'Tafsilotdagi ovqatxonaga qo\'ng\'iroq qiling, buyurtmalarni ko\'rsin. Bir nechta ovqatxona bo\'lsa: queue xizmati va Firebase sozlamasini tekshiring (docker compose ps queue; docs/PARTNER_APP.md, «Signal eshitilmadi»).',
+            self::ALERTS_QUEUE_AGE => 'queue xizmati ishlayotganini va buyrug\'ida --queue=alerts,default,broadcasts borligini tekshiring (docker compose ps queue; docker compose logs --tail=100 queue), kerak bo\'lsa: docker compose up -d queue. Tuzalguncha pilot ovqatxonalarni telefon orqali ogohlantiring.',
         };
     }
 
@@ -198,7 +208,7 @@ enum AlertKind: string
             // Their findings say warning or critical (restore_drill_stale: overdue warns, a failed drill is critical)
             self::DB_CONNECTIONS, self::WAL_ARCHIVE, self::PITR_BACKUP_STALE, self::RESTORE_DRILL_STALE, self::DISK_USAGE,
             self::REDIS_MEMORY, self::QUEUE_WORKER_STALE, self::PARTITIONS, self::TLS_EXPIRY, self::OFD_MARKETPLACE,
-            self::SWEEP_QUEUE_AGE, self::REPORTS_QUEUE_AGE => 'critical',
+            self::SWEEP_QUEUE_AGE, self::REPORTS_QUEUE_AGE, self::ALERTS_EXPIRED_SPIKE, self::ALERTS_QUEUE_AGE => 'critical',
         };
     }
 
@@ -239,6 +249,10 @@ enum AlertKind: string
             // The nightly reports of 1000 recipe stores take 8-10 minutes on one worker (docs/scale/RESULTS_A.md 5):
             // a job may wait that long on a healthy queue, so the warning is at three times that
             self::REPORTS_QUEUE_AGE => ['threshold' => 30, 'threshold_secondary' => 120, 'window_minutes' => null],
+            // One store asleep warns; three stores in an hour is the alarm itself
+            self::ALERTS_EXPIRED_SPIKE => ['threshold' => 3, 'threshold_secondary' => 3, 'window_minutes' => 60],
+            // As /health (HEALTH_ALERTS_AGE_WARN_MINUTES); at five the SMS of the third step are late too
+            self::ALERTS_QUEUE_AGE => ['threshold' => 2, 'threshold_secondary' => 5, 'window_minutes' => null],
         };
     }
 
@@ -381,10 +395,15 @@ enum AlertKind: string
                 'threshold_secondary' => ['label' => 'Kritik: sertifikat muddati tugashiga qolgan', 'unit' => 'kun', 'min' => 1, 'max' => 60],
                 'window' => null,
             ],
-            self::SWEEP_QUEUE_AGE, self::REPORTS_QUEUE_AGE => [
+            self::SWEEP_QUEUE_AGE, self::REPORTS_QUEUE_AGE, self::ALERTS_QUEUE_AGE => [
                 'threshold' => ['label' => 'Diqqat: eng eski vazifa kutish vaqti', 'unit' => 'daqiqa', 'min' => 1, 'max' => 1440],
                 'threshold_secondary' => ['label' => 'Kritik: eng eski vazifa kutish vaqti', 'unit' => 'daqiqa', 'min' => 1, 'max' => 10080],
                 'window' => null,
+            ],
+            self::ALERTS_EXPIRED_SPIKE => [
+                'threshold' => ['label' => 'Diqqat: javobsiz qolgan signallar soni', 'unit' => 'ta', 'min' => 1, 'max' => 10000],
+                'threshold_secondary' => ['label' => 'Kritik: nechta ovqatxonada', 'unit' => 'ta', 'min' => 1, 'max' => 1000],
+                'window' => ['label' => 'Oxirgi qancha vaqt ichida', 'unit' => 'daqiqa', 'min' => 5, 'max' => 1440],
             ],
         };
     }
@@ -421,7 +440,8 @@ enum AlertKind: string
             self::CLIENT_ERRORS => ClientErrorsCheck::class,
             self::STATEMENT_UNBALANCED => StatementUnbalancedCheck::class,
             self::OFD_MARKETPLACE => OfdCertificateCheck::class,
-            self::SWEEP_QUEUE_AGE, self::REPORTS_QUEUE_AGE => QueueAgeCheck::class,
+            self::SWEEP_QUEUE_AGE, self::REPORTS_QUEUE_AGE, self::ALERTS_QUEUE_AGE => QueueAgeCheck::class,
+            self::ALERTS_EXPIRED_SPIKE => AlertsExpiredCheck::class,
         };
     }
 

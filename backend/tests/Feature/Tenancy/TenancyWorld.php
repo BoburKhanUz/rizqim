@@ -577,6 +577,12 @@ trait TenancyWorld
         $w['failed_delivery'] = \App\Domain\Courier\Models\Delivery::query()->where('order_id', $w['failed_order']->id)->firstOrFail();
         $w['failed_delivery']->update(['state' => 'failed', 'failed_at' => now(), 'fail_reason' => 'absent']);
 
+        // Phase 8: both stores have the partner app too, from here on (the orders above came before it: no alarm of their
+        // own, so the one alert of the world is seedOverrides'); the owner's phone with the app
+        \Laravel\Pennant\Feature::for($w['store'])->activate(\App\Features\Features::PARTNER_APP);
+        $w['partner_phone'] = \App\Models\Device::create(['user_id' => $w['owner']->id, 'store_id' => $w['store']->id, 'branch_id' => null, 'type' => DeviceType::PARTNER_MOBILE->value,
+            'name' => $p . 'Hamkor telefoni', 'platform' => 'android', 'app_version' => '1.0.0+1', 'last_seen_at' => now()])->refresh();
+
         // A closed staff-pay statement (reopen, pay a line); the store's wallet has money for a payout
         $this->own($o, 'POST', '/owner/staff-pay/rules', ['branch_id' => $w['branch']->id, 'user_id' => $w['hostess']->id, 'effective_from' => '2026-05-01', 'components' => [['type' => 'shift_rate', 'amount' => $this->n('80000')]]]);
         $this->own($o, 'POST', '/owner/staff-pay/work-sessions', ['branch_id' => $w['branch']->id, 'user_id' => $w['hostess']->id, 'clock_in_at' => '2026-05-20T09:00:00+05:00', 'clock_out_at' => '2026-05-20T18:00:00+05:00', 'reason' => $p . 'Unutdi']);
@@ -635,6 +641,18 @@ trait TenancyWorld
             'delivery_events' => fn (array $w, string $p) => ['type' => 'offered'],
             'courier_sync_issues' => fn (array $w, string $p) => ['reason' => 'too_old'],
             'telegram_order_messages' => fn (array $w, string $p) => ['kind' => 'courier_card', 'chat_id' => (int) $w['owner']->id, 'message_id' => (int) $w['owner']->id],
+            // Phase 8, H0 (the order alarm): a paid order's alert nobody has seen; one ring of it on the owner's phone; one person's own settings
+            // (the CHECKs of 2027_01_11_100100: an answer, a receipt and a recipient are whole or absent)
+            'order_alerts' => fn (array $w, string $p) => [
+                'order_id' => $w['delivery_order']->id, 'branch_id' => $w['branch']->id, 'kind' => 'seen', 'state' => 'ringing', 'started_at' => now(),
+                'phone_ring_at' => now(), 'ring_until' => now()->addMinutes(10), 'next_ring_at' => now()->addSeconds(30),
+                'acked_at' => null, 'acked_by' => null, 'ack_via' => null, 'ack_reason' => null, 'closed_at' => null,
+            ],
+            'order_alert_deliveries' => fn (array $w, string $p) => [
+                'user_id' => $w['owner']->id, 'device_id' => $w['partner_phone']->id, 'channel' => 'push', 'tier' => 1, 'seq' => 1, 'extra_phone_no' => null, 'sent_at' => now(),
+                'received_at' => null, 'received_clock' => null, 'shown' => null, 'priority_delivered' => null, 'dnd' => null, 'muted_at' => null,
+            ],
+            'order_alert_subscriptions' => fn (array $w, string $p) => ['user_id' => $w['owner']->id, 'branch_id' => null, 'mode' => 'ring', 'away_until' => null],
         ];
     }
 

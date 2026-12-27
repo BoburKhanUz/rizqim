@@ -30,6 +30,9 @@ final class Features
      */
     public const COURIER_APP = 'courier_app';
 
+    /** Phase 8 (docs/PHASE8_PLAN.md 3): the partner's mobile app: the alarm of a new order (/staff/alerts*). */
+    public const PARTNER_APP = 'partner_app';
+
     /**
      * name => label (Uzbek, shown in the panel), description and the value for stores without an override.
      * `client: false` keeps a flag out of GET /features (forStore): the server alone reads it.
@@ -48,6 +51,13 @@ final class Features
             'default' => false,
             // K0 changes no answer of a store without the app (plan D6), GET /features included: its clients learn
             // it from the courier routes themselves (403 `courier_app_off`); the till from its bootstrap (K2)
+            'client' => false,
+        ],
+        self::PARTNER_APP => [
+            'label' => 'Hamkor ilovasi',
+            'description' => "Ega va menejer telefonidagi ilova: yangi buyurtma signali (takroriy qo'ng'iroq, Telegram va SMS eslatma). O'chiq bo'lsa ilovaning yo'llari yopiq, buyurtma xabarlari avvalgidek keladi.",
+            'default' => false,
+            // As courier_app: no answer of a store without the app changes, GET /features included
             'client' => false,
         ],
     ];

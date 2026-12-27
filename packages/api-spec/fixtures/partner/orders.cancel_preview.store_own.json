@@ -1,0 +1,54 @@
+{
+  "name": "orders.cancel_preview.store_own",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/staff/orders/5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0004/cancel-preview",
+    "query": {
+      "status": "canceled"
+    },
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "status": "preparing",
+      "allowed": true,
+      "reasons": [
+        {
+          "value": "customer_request",
+          "label": "Mijoz so'rovi"
+        },
+        {
+          "value": "out_of_stock",
+          "label": "Mahsulot qolmagan"
+        },
+        {
+          "value": "store_closed",
+          "label": "Do'kon yopiq"
+        },
+        {
+          "value": "courier_unavailable",
+          "label": "Kuryer yo'q"
+        },
+        {
+          "value": "other",
+          "label": "Boshqa sabab"
+        }
+      ],
+      "paid_amount": "85000.00",
+      "refund": "store_own",
+      "refunds": [
+        {
+          "kind": "store_own",
+          "amount": "85000.00"
+        }
+      ],
+      "text": "85 000 so'm mijozga qaytarilishi kerak: pulni ovqatxona o'z hisobidan qaytaradi.",
+      "hold_required": true
+    }
+  },
+  "note": "Paid into the store's own provider account: the store gives it back in its own cabinet."
+}
