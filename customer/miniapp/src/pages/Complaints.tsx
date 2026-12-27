@@ -2,6 +2,7 @@ import { useId, useMemo, useState, type FormEvent } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
 import { CheckCircle2, CircleCheck, Clock, Eye, MessageSquare, MessageSquareWarning, Send, ShieldAlert, TriangleAlert, Lock, type LucideIcon } from 'lucide-react';
+import { isAxiosError } from 'axios';
 import api from '../services/api';
 import { hapticFeedback } from '../lib/telegram';
 import { selectionChanged } from '../lib/twa';
@@ -26,6 +27,19 @@ const STATUS_LOOK: Record<string, { tone: StatusTone | 'brand'; icon: LucideIcon
   closed: { tone: 'neutral', icon: Lock },
 };
 
+// The statuses the store may still answer in (ComplaintController::reply): the first answer, or a corrected one
+const ANSWERABLE: readonly string[] = ['pending', 'owner_replied'];
+
+// Round X2 (audit S4): POST /complaints/{id}/reply answers 409 `complaint_not_open` with the complaint's status once the
+// customer took it to RIZQIM or support closed it. The status when the failure is that refusal, else null
+function notOpenStatus(error: unknown): string | null {
+  if (!isAxiosError(error) || error.response?.status !== 409) return null;
+  const data = (error.response.data as { data?: unknown } | undefined)?.data;
+  if (typeof data !== 'object' || data === null || (data as { reason?: unknown }).reason !== 'complaint_not_open') return null;
+  const status = (data as { status?: unknown }).status;
+  return typeof status === 'string' && status !== '' ? status : 'closed';
+}
+
 const BADGE: Record<StatusTone | 'brand', string> = { ...TONE_BADGE, brand: 'bg-brand-soft text-brand-soft-fg' };
 
 const FIELD =
@@ -40,11 +54,16 @@ function getOrderIdFromState(state: unknown): string | undefined {
   return undefined;
 }
 
-function ComplaintStatusBadge({ status }: { status: string }) {
+// How a status reads: its label, or the raw value for one this app does not know yet
+function useStatusLabel() {
   const { t } = useLanguageStore();
+  return (status: string) => (status in STATUS_LOOK ? t(`complaintStatus_${status}` as TranslationKey) : status);
+}
+
+function ComplaintStatusBadge({ status }: { status: string }) {
+  const statusLabel = useStatusLabel();
   const look = STATUS_LOOK[status] ?? { tone: 'neutral' as const, icon: Clock };
-  const key = `complaintStatus_${status}` as TranslationKey;
-  const label = status in STATUS_LOOK ? t(key) : status;
+  const label = statusLabel(status);
   const Icon = look.icon;
   return (
     <span className={cx('inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-caption font-bold', BADGE[look.tone])}>
@@ -79,6 +98,7 @@ export default function Complaints() {
   const { language, t } = useLanguageStore();
   const { user } = useAuthStore();
   const queryClient = useQueryClient();
+  const statusLabel = useStatusLabel();
   const orderFieldId = useId();
   const descriptionId = useId();
 
@@ -143,8 +163,18 @@ export default function Complaints() {
       void queryClient.invalidateQueries({ queryKey: ['complaints'] });
       void showAlert(t('complaintReplySaved'));
     },
-    onError: (err) => {
+    onError: (err, variables) => {
       hapticFeedback('rigid');
+      const status = notOpenStatus(err);
+      if (status !== null) {
+        // The complaint moved on under the form: show it as the server has it now (at once from the refusal, then the
+        // list as it is) and say which status that is
+        queryClient.setQueryData<Complaint[]>(['complaints'], (current) =>
+          current?.map((entry) => (entry.id === variables.id ? { ...entry, status: status as Complaint['status'] } : entry)));
+        void queryClient.invalidateQueries({ queryKey: ['complaints'] });
+        void showAlert(t('complaintNotOpen', { status: statusLabel(status) }));
+        return;
+      }
       void showAlert(getApiErrorMessage(err) || t('genericError'));
     },
   });
@@ -307,6 +337,10 @@ export default function Complaints() {
                       </span>
                       <p className="select-text break-words text-footnote">{complaint.reply}</p>
                     </div>
+                  ) : isBusinessUser && !ANSWERABLE.includes(complaint.status) ? (
+                    <p role="status" data-testid={`complaint-not-open-${complaint.id}`} className="border-t border-line pt-3 text-footnote text-fg-muted">
+                      {t('complaintNotOpen', { status: statusLabel(complaint.status) })}
+                    </p>
                   ) : isBusinessUser ? (
                     <div className="flex flex-col gap-2 border-t border-line pt-3">
                       <textarea

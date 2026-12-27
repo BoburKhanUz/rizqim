@@ -31,6 +31,49 @@ export async function fetchShifts(api: StaffApi, query: ShiftsQuery = {}): Promi
 export type ShiftReport = OkData<'posShift.xReport'>['report'];
 export type TenderRow = ShiftReport['by_tender'][number];
 
+// Wave X round 2: the report's optional lines (docs/API.md "Smena, kassa, X va Z"; an older Z report has none of them):
+// - `discounts.complimentary`: bills a 100% discount took whole (settled with no payment);
+// - `refunds.late`: refunds of an earlier shift's payments, given on this shift (part of its `refunds`);
+// - `refunds.pending_qr`: QR refunds asked on this shift the provider has not answered yet (not refunds yet);
+// - `late_payments`: money the till took offline that reached the server after its shift had closed. It is shown on the
+//   next shift as its own line and is NOT part of `sales`, `by_tender` or `cash.expected`.
+export interface ShiftCountAmount {
+  count: number;
+  amount: string;
+}
+
+export interface ShiftLatePayments extends ShiftCountAmount {
+  // The cash part of it (counted at the earlier close, or inside this shift's opening cash)
+  cash: string;
+}
+
+export interface ShiftExtras {
+  complimentary: ShiftCountAmount | null;
+  lateRefunds: ShiftCountAmount | null;
+  pendingQrRefunds: ShiftCountAmount | null;
+  latePayments: ShiftLatePayments | null;
+}
+
+// A {count, amount} line with something in it; null for a missing, empty or malformed one
+function countAmount(raw: unknown): ShiftCountAmount | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { count, amount } = raw as { count?: unknown; amount?: unknown };
+  return typeof count === 'number' && count > 0 && typeof amount === 'string' ? { count, amount } : null;
+}
+
+/** The optional lines of an X or Z report that have something in them (null: absent or zero, so not shown). */
+export function readShiftExtras(report: ShiftReport): ShiftExtras {
+  const loose = report as unknown as { discounts?: { complimentary?: unknown }; refunds?: { late?: unknown; pending_qr?: unknown }; late_payments?: unknown };
+  const late = countAmount(loose.late_payments);
+  const cash = (loose.late_payments as { cash?: unknown } | null | undefined)?.cash;
+  return {
+    complimentary: countAmount(loose.discounts?.complimentary),
+    lateRefunds: countAmount(loose.refunds?.late),
+    pendingQrRefunds: countAmount(loose.refunds?.pending_qr),
+    latePayments: late ? { ...late, cash: typeof cash === 'string' ? cash : '0.00' } : null,
+  };
+}
+
 // GET /pos/shifts/{uuid}: the shift, and once it is closed its Z report (`summary`, frozen at closing; null while open)
 export type ShiftDetail = OkData<'posShift.show'>;
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockFetch, ok, testApi } from '../test/helpers';
-import { fetchBranchShiftSummary, fetchCurrentShifts, fetchShift, fetchShifts, fetchXReport } from './shifts';
+import { fetchBranchShiftSummary, fetchCurrentShifts, fetchShift, fetchShifts, fetchXReport, readShiftExtras, type ShiftReport } from './shifts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -89,5 +89,32 @@ describe('shifts', () => {
     mockFetch({ 'GET /api/v1/pos/shifts': () => json({ success: false, message: 'Ruxsat etilmagan' }, 403) });
     const error = (await fetchShifts(testApi()).catch((e: unknown) => e)) as { status: number };
     expect(error.status).toBe(403);
+  });
+});
+
+describe('readShiftExtras', () => {
+  const base = { discounts: { count: 2, amount: '50000.00' }, refunds: { count: 1, amount: '20000.00', by_method: [] } } as unknown as ShiftReport;
+
+  it('reads nothing from an older report without the optional keys', () => {
+    expect(readShiftExtras(base)).toEqual({ complimentary: null, lateRefunds: null, pendingQrRefunds: null, latePayments: null });
+  });
+
+  it('reads the lines that have something in them, and leaves the empty ones out', () => {
+    const report = {
+      discounts: { count: 2, amount: '50000.00', complimentary: { count: 1, amount: '30000.00' } },
+      refunds: { count: 1, amount: '20000.00', by_method: [], late: { count: 1, amount: '20000.00' }, pending_qr: { count: 0, amount: '0.00' } },
+      late_payments: { count: 2, amount: '90000.00', cash: '40000.00' },
+    } as unknown as ShiftReport;
+    expect(readShiftExtras(report)).toEqual({
+      complimentary: { count: 1, amount: '30000.00' },
+      lateRefunds: { count: 1, amount: '20000.00' },
+      pendingQrRefunds: null,
+      latePayments: { count: 2, amount: '90000.00', cash: '40000.00' },
+    });
+  });
+
+  it('drops a malformed line instead of showing a broken figure', () => {
+    const report = { discounts: { count: 0, amount: '0.00', complimentary: 'x' }, refunds: { count: 0, amount: '0.00', by_method: [], late: { count: '3' } }, late_payments: { count: 1, amount: '5000.00' } } as unknown as ShiftReport;
+    expect(readShiftExtras(report)).toEqual({ complimentary: null, lateRefunds: null, pendingQrRefunds: null, latePayments: { count: 1, amount: '5000.00', cash: '0.00' } });
   });
 });
