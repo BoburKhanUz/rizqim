@@ -53,9 +53,9 @@ const L10nTable settingsL10n = <String, L10nText>{
     en: 'You will need an SMS code to sign in again.',
   ),
   'settings.signOut.onShift': L10nText(
-    uz: "Smenangiz ochiq. Chiqsangiz ham u ochiq qoladi, lekin buyurtmalar sizga ko'rinmaydi. Avval smenani tugatganingiz ma'qul.",
-    ru: 'Смена открыта. После выхода она останется открытой, но заказы вы не увидите. Лучше сначала завершить смену.',
-    en: 'Your shift is open. It stays open after you sign out, but you will not see orders. It is better to end the shift first.',
+    uz: "Smenangiz ochiq. Chiqsangiz, yangi buyurtma kelmaydi va smena tugaydi. Qabul qilgan buyurtmangiz bo'lsa, u sizda qoladi, lekin do'kon uni boshqa kuryerga berishi mumkin.",
+    ru: 'Смена открыта. После выхода новых заказов не будет, и смена закончится. Если вы уже приняли заказ, он останется за вами, но заведение может передать его другому курьеру.',
+    en: 'Your shift is open. After you sign out no new orders will come and the shift ends. An order you have accepted stays yours, but the store may give it to another courier.',
   ),
   'settings.signOut.waiting': L10nText(
     uz: 'Yuborilmagan amallar bor',

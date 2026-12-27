@@ -189,7 +189,8 @@ class CourierDeliveryTracker implements DeliveryTracker
             'offer_expires_at' => $offer ? now()->addSeconds($settings->offer_timeout_s) : null,
             // Chosen by hand it starts over; the dispatcher's own offers are counted (config courier.offers.max_per_order)
             'offers_count' => ($byHand ? 0 : (int) $delivery->offers_count) + ($offer ? 1 : 0),
-            'code_attempts' => 0,
+            // New tries at the customer's code come from the staff only: an order that goes round by itself brings none
+            'code_attempts' => $byHand ? 0 : (int) $delivery->code_attempts,
             'assigned_by' => $byHand ? $move->actor->id : null,
             'assigned_at' => now(),
             'accepted_at' => $offer ? null : now(),
@@ -202,6 +203,7 @@ class CourierDeliveryTracker implements DeliveryTracker
                 ? ['from' => $former, 'to' => (int) $courier->id, 'on_the_way' => false] : [], $former);
             event(new DeliveryReleased($delivery, $former));
             $this->tell(fn (CourierNotifier $notifier, User $from) => $notifier->released($delivery, $from), $former);
+            app(CourierShifts::class)->settleLater($former, (int) $order->store_id);
         }
         // An offer is not certain yet, and an order that leaves in the same move is told as "on its way"
         if (!$offer && $move->to === OrderStatus::COURIER_ASSIGNED) {
@@ -246,6 +248,7 @@ class CourierDeliveryTracker implements DeliveryTracker
         if ($former !== null) {
             event(new DeliveryReleased($delivery, $former));
             $this->tell(fn (CourierNotifier $notifier, User $from) => $notifier->released($delivery, $from), $former);
+            app(CourierShifts::class)->settleLater($former, (int) $delivery->store_id);
         }
     }
 

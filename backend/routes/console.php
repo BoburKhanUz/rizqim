@@ -314,7 +314,7 @@ Artisan::command('courier:cards-sweep', function () {
     return 0;
 })->purpose('Rewrite the Telegram courier cards of finished orders that could not be edited at once (hourly)');
 Schedule::command('courier:cards-sweep')->hourlyAt(23)->withoutOverlapping(30);
-// A shift left open for 16 hours, or waiting for food that is no longer out
+// A shift left open for 16 hours, or waiting for food that is no longer out, or on a phone with no session left
 Artisan::command('courier:shifts-sweep', function () {
     $this->info(app(\App\Domain\Courier\Staff\ShiftSweep::class)->run() . ' shift(s) ended');
 

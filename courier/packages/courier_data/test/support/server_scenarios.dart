@@ -626,6 +626,78 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
         expect(phone.store.othersWaiting, 0);
         expect(phone.store.delivery(d)!.state, DeliveryState.pickedUp);
       },
+  'a session that is over ends the shift, and an unanswered offer goes back':
+      (CheckRun run) async {
+        final CheckCourier sardor = await run.courierWith();
+        final CheckPhone phone = await run.onShift(sardor);
+        await run.offered(phone, sardor);
+        final String? first = phone.store.shift?.uuid;
+        await phone.signOut();
+        await phone.signIn(sardor);
+        expect(phone.store.onShift, isFalse);
+        expect(phone.store.deliveries, isEmpty);
+
+        // The same when the courier did not ask for it: a copy of the token was used
+        await phone.store.startShift(notificationsEnabled: true);
+        expect(phone.store.shift!.uuid, isNot(first));
+        await run.offered(phone, sardor);
+        await run.tokenCopied(phone, sardor);
+        expect(phone.store.session, CourierSession.expired);
+        await phone.signIn(sardor);
+        expect(phone.store.onShift, isFalse);
+        expect(phone.store.deliveries, isEmpty);
+      },
+  'a session that is over leaves the accepted order, the shift waits with it':
+      (CheckRun run) async {
+        final CheckCourier sardor = await run.courierWith();
+        final CheckPhone phone = await run.onShift(sardor);
+        final String first = await run.offered(phone, sardor);
+        await phone.store.accept(first);
+        await run.offered(phone, sardor);
+        final String? shift = phone.store.shift?.uuid;
+        await phone.signOut();
+        await phone.signIn(sardor);
+        expect(phone.store.shift!.uuid, shift);
+        expect(phone.store.shift!.thisDevice, isTrue);
+        expect(phone.store.shift!.needsReassign, isTrue);
+        expect(phone.store.deliveries.single.uuid, first);
+        expect(phone.store.delivery(first)!.state, DeliveryState.accepted);
+
+        // On shift again: new offers come, and the shift goes on after the last order
+        await phone.store.startShift(notificationsEnabled: true);
+        expect(phone.store.shift!.uuid, shift);
+        expect(phone.store.shift!.needsReassign, isFalse);
+        final String second = await run.offered(phone, sardor);
+        await run.applied(phone, phone.store.pickedUp(first));
+        await run.applied(phone, phone.store.arrived(first));
+        await run.applied(
+          phone,
+          phone.store.delivered(first, cashCollected: true),
+        );
+        await phone.refresh();
+        expect(phone.store.onShift, isTrue);
+
+        // A copy of the token was used; the courier goes on without starting the shift: it ends with the last order
+        await phone.store.accept(second);
+        await run.tokenCopied(phone, sardor);
+        expect(phone.store.session, CourierSession.expired);
+        await phone.signIn(sardor);
+        expect(phone.store.shift!.needsReassign, isTrue);
+        final String third = await run.server.give(sardor);
+        await phone.refresh();
+        expect(phone.store.delivery(third)!.state, DeliveryState.accepted);
+        await run.server.cancel(third);
+        await run.applied(phone, phone.store.pickedUp(second));
+        await run.applied(phone, phone.store.arrived(second));
+        await phone.refresh();
+        expect(phone.store.shift!.needsReassign, isTrue);
+        await run.applied(
+          phone,
+          phone.store.delivered(second, cashCollected: true),
+        );
+        await phone.refresh();
+        expect(phone.store.onShift, isFalse);
+      },
   'the store switches the app off and on': (CheckRun run) async {
     final CheckCourier sardor = await run.courierWith();
     final CheckPhone phone = await run.onShift(sardor);
@@ -961,6 +1033,15 @@ class CheckRun {
     await applied(phone, phone.store.pickedUp(d));
     await applied(phone, phone.store.arrived(d));
     return d;
+  }
+
+  /// The refresh token the phone holds was spent long ago: its session is over.
+  Future<void> tokenCopied(CheckPhone phone, CheckCourier courier) async {
+    await server.expireAccess(courier);
+    phone.line.loses = '/auth/refresh';
+    await phone.refresh();
+    await server.passSinceRefresh(courier, const Duration(days: 4));
+    await phone.refresh();
   }
 
   Future<void> applied(CheckPhone phone, Future<QueuedAction> action) async {

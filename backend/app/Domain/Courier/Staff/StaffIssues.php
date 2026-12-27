@@ -95,7 +95,7 @@ class StaffIssues
                 'reason' => $issue->reason->value,
                 'decision' => $decision->value,
                 'courier_id' => $issue->courier_id,
-                'note' => $note,
+                // Not the note: it may name the customer, and nothing can be taken out of this journal. It is on the issue
             ], fn ($value) => $value !== null), ['actor' => $staff]);
 
             return $issue->load(self::RELATIONS);

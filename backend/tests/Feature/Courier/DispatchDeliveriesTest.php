@@ -439,8 +439,10 @@ class DispatchDeliveriesTest extends TestCase
         $this->assertSame([false, null, null], [$delivery->return_pending, $delivery->cash_held_by, $delivery->cash_held_amount]);
         $this->assertNotNull($delivery->returned_at);
         $this->assertSame(["return_confirmed:dispatch:{$this->manager->id}"], $this->journal($delivery, $lines));
-        $this->assertSame(['result' => 'received'], DeliveryEvent::query()->where('delivery_id', $delivery->id)->orderByDesc('id')->first()->payload);
-        $this->assertSame('Sovuq', $this->audited('delivery.returned')->payload_json['note']);
+        // The staff's words are in the delivery's journal, where an account erasure reaches them, and not in the security journal
+        $this->assertEquals(['result' => 'received', 'note' => 'Sovuq'], DeliveryEvent::query()->where('delivery_id', $delivery->id)->orderByDesc('id')->first()->payload);
+        $audit = $this->audited('delivery.returned')->payload_json;
+        $this->assertSame(['received', false], [$audit['result'], array_key_exists('note', $audit)]);
 
         $answer = $this->move('returned', $delivery, ['result' => 'received'])->assertStatus(409);
         $this->assertSame(CourierContract::response('dispatch.returned.409.invalid_state'), $answer->json());

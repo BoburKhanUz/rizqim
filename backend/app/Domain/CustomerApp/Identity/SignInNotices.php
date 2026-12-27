@@ -146,7 +146,7 @@ class SignInNotices
             }
 
             if ($answer === SignInNotice::NOT_ME && ($user = User::find($notice->user_id))) {
-                $this->tokens->revokeAppSessions($user);
+                $this->tokens->revokeAppSessions($user, ownDoing: true);
                 $this->known->forgetAll($user);
             }
 

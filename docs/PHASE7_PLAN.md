@@ -146,8 +146,8 @@ bir marta) egasiga taklif qilinadi (14-bo'lim). Sinov K1 va K2 ni to'xtatmaydi; 
 | `open` → `ended(forced)` | `orders.assign_courier` | — | — | 200 |
 | `open` → `ended(stale)` | `CloseStaleCourierShifts` (5 daqiqada bir) | **faqat GPS yoqiq do'konda**: 30 daqiqa signal yo'q va "yo'lda" yetkazish yo'q | — | — |
 | `open` → `ended(max)` | o'sha ish | 16 soat va "yo'lda" yetkazish yo'q (GPS o'chiq bo'lsa yagona avtomatik yopilish) | — | — |
-| `open` → `ended(signed_out)` | tizim | blok, qurilma bekor qilindi, bayroq o'chdi; "yo'lda" yetkazish **yo'q** | — | — |
-| `open` → `open`, `needs_reassign` | tizim | blok yoki bekor qilish, "yo'lda" yetkazish **bor**: yangi taklif yo'q, `ingest` o'ladi, dispetcherga xabar; yetkazishlar hal bo'lgach `signed_out` | — | — |
+| `open` → `ended(signed_out)` | tizim | blok, qurilma bekor qilindi, bayroq o'chdi yoki smena telefonidagi oxirgi jonli sessiya tugadi (kuryerning o'z chiqishi, refresh oilasi bekor bo'ldi, muddat o'tdi; so'rovsiz tugaganini o'sha 5 daqiqalik ish topadi); "yo'lda" yetkazish **yo'q**, xodimning ishisiz tugagan sessiyada qabul qilingani ham yo'q (xodimning ishida qabul qilinganlari qaytadi). Token yangilash, yo'qolgan javobni takrorlash va smenani ko'chirish tugatmaydi | — | — |
+| `open` → `open`, `needs_reassign` | tizim | o'sha sabablar, "yo'lda" yetkazish **bor**, yoki sessiya xodimning ishisiz tugadi va qabul qilingani **bor** (ovqat qo'lida, `picked_up` hali yuborilmagan bo'lishi mumkin: kuryerdan olinmaydi, taklif esa darhol o'tadi): yangi taklif yo'q, `ingest` o'ladi, dispetcherga xabar; yetkazishlar hal bo'lgach `signed_out` | — | — |
 
 **Bitta mexanizm** (server va ilova tekshiruvlari birlashtirildi):
 - **Ruxsat kaliti** `courier:shift:{shiftId}` = `{courier_id, device_id, store_id}`, **umumiy Redis'da** (doimiy,
@@ -432,10 +432,10 @@ tasniflanmaguncha yiqiladi (shunday mo'ljallangan):
 | `telegram_order_messages` (`chat_id` = kuryerning Telegram id'si) | qatorlar `user_id` bo'yicha **o'chiriladi** |
 | `deliveries.arrived_lat/lng`, `done_lat/lng` (30 kungacha mijoz eshigi), `fail_note` | mijoz o'chirilganda uning buyurtmalarida `NULL`; kuryer o'chirilganda uning yetkazishlarida `NULL` |
 | `delivery_declines.note` | kuryer o'chirilganda `NULL` |
-| `delivery_events.payload`, `courier_sync_issues.payload` (erkin matn: izoh) | mijoz buyurtmalarida va kuryer qatorlarida matn kalitlari (`note`) olib tashlanadi |
+| `delivery_events.payload`, `courier_sync_issues.payload` (erkin matn: izoh) | mijoz buyurtmalarida va kuryer qatorlarida matn kalitlari (`note`: xodimning qaror va qaytgan ovqat haqidagi izohi) olib tashlanadi. `audit_logs` ga bu izohlar yozilmaydi (jurnaldan hech narsa o'chmaydi); kodsiz topshirish sababi (`delivery.override_confirmed`) faqat o'sha jurnalda va qoladi |
 | `courier_ops` | shaxsiy matn yo'q (`result_data`: son va summa), 30 kunda o'chadi |
 | `courier_shifts.device_id`, `courier_ops.device_id` | `NO ACTION`: qurilma qatori uzib, bo'shatiladi (o'chiruvchining mavjud zaxira yo'li) |
-| `idempotency_keys` | bu to'lqin javoblarida mijoz ma'lumoti yo'q (quyida), qo'shimcha ish kerak emas |
+| `idempotency_keys` | bu to'lqin javoblarida mijoz ma'lumoti yo'q (quyida); xodim qarori javobidagi izoh 24 soatda o'chadi, qo'shimcha ish kerak emas |
 
 `hasStaffHistory` endi `courier_shifts.courier_id` ni ham so'raydi (topshirgan buyurtmasi yo'q, lekin smenasi bor kuryer
 do'kon yozuvlarida nomini yo'qotmasin); K2 da nol bo'lmagan balans o'chirishni to'sadi.
@@ -769,8 +769,9 @@ standart holatda faqat ko'rsatadi, `--apply` yozadi; bayroq yoqiq bo'lsa rad eta
     15 daqiqadan 24 soatgacha bo'lgan biriktirishlar, `courier.late_chunk` tadan (`order_assignments_current_index`).
     Bayroq o'chiq: eski matn va eski oluvchilar (filial menejerlari). Yoqiq: `orders.assign_courier` egalari, hech kim
     bo'lmasa do'kon egasi; javob kutayotgan taklif o'tkazib yuboriladi.
-  - Chiqish, blok, qurilmani bekor qilish, hamma joydan chiqish, xodimni olib tashlash: bayroq o'chiq do'konda smena
-    jimgina tugaydi, buyurtmalar kuryerda qoladi (bugungidek); yoqiq bo'lsa olinmaganlari qaytariladi.
+  - Chiqish, blok, qurilmani bekor qilish, hamma joydan chiqish, xodimni olib tashlash, refresh oilasining tugashi: bayroq o'chiq do'konda smena
+    jimgina tugaydi, buyurtmalar kuryerda qoladi (bugungidek); yoqiq bo'lsa xodimning ishida olinmaganlari, xodimsiz
+    tugaganida faqat takliflar qaytariladi (5.1).
   - Mijozga (bayroq yoqiq): kuryer nomi u qabul qilganda yoki taklifsiz biriktirilganda aytiladi ("Kuryer biriktirildi"),
     yangisi bir marta ("Kuryeringiz almashdi"); taklif haqida hech narsa. Kim oxirgi aytilgani `delivery_events` dan
     (`App\Domain\Courier\Notify\CustomerCourier`). Bayroq o'chiq: bugungi xabarlar.
@@ -780,6 +781,9 @@ standart holatda faqat ko'rsatadi, `--apply` yozadi; bayroq yoqiq bo'lsa rad eta
   - Bayroqni o'chirishdagi hisob (`live_deliveries`): tugamagan yetkazishlar va bekor qilingan, lekin ovqati hali
     kuryerda bo'lganlari. O'chirilganda yo'lda ovqati bor smena faqat belgilanadi (`needs_reassign`); bayroq o'chiqda u
     o'zi tugamaydi: kuryer chiqsa yoki `courier:reconcile --apply` tugatadi.
+  - Bloklangan kuryerni boshqa do'kon taklifi tugamagan yetkazishi bilan olib keta olmaydi (`Delivery::unfinishedWith`, xodimni
+    o'chirishdagi 409 `courier_has_deliveries` bilan bitta qoida); do'kon butunlay yopilgan bo'lsa to'smaydi.
+  - Kod urinishlarini faqat xodimning biriktirishi yangilaydi; tizim o'zi keyingi kuryerga o'tkazganda hisob davom etadi.
   - `/dispatch/issues` dagi `decisions` hal qilish qabul qiladiganlarning o'zi (bekor qilingan buyurtmada `mark_delivered` yo'q).
   - `/complete` dagi `code` ruxsatdan keyin va faqat bayroq yoqiq do'konda tekshiriladi, aks holda e'tiborsiz.
     `delivery_code` `on_the_way` va eski `delivery` holatida ko'rinadi.

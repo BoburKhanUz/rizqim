@@ -14,7 +14,6 @@ use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Models\Order;
 use App\Models\OrderAssignment;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Risk X15 (docs/PHASE7_PLAN.md section 10): the delivery catches up with an order that moved while the store had the
@@ -164,8 +163,7 @@ class DeliveryAdoption
         if ($former !== $delivery->courier_id) {
             event(new DeliveryReleased($delivery, $former));
         }
-        $storeId = (int) $delivery->store_id;
-        DB::afterCommit(fn () => rescue(fn () => DB::transaction(fn () => app(CourierShifts::class)->settle($former, $storeId))));
+        app(CourierShifts::class)->settleLater($former, (int) $delivery->store_id);
     }
 
     /**

@@ -174,11 +174,7 @@ class RealCheckServer implements CheckServer {
       appVersion: phone.appVersion,
     );
     final int before = _asked[courier.phone] ?? 0;
-    if (before > 0) {
-      await staff('pass_code_minute', <String, Object?>{
-        'phone': courier.phone,
-      });
-    }
+    await staff('pass_code_minute', <String, Object?>{'phone': courier.phone});
     await c.auth.remote.sendPhoneCode(courier.phone);
     _asked[courier.phone] = before + 1;
     final PhoneSignIn signedIn = await c.auth.remote.verifyPhoneCode(

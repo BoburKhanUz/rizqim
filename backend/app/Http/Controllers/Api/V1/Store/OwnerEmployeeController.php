@@ -2,9 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Store;
 
-use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Models\Delivery;
-use App\Features\Features;
 use App\Http\Controllers\Controller;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
@@ -189,7 +187,7 @@ class OwnerEmployeeController extends Controller
                 return false;
             }
             // Phase 7 (K1): somebody else takes their deliveries over first
-            if ($this->hasDeliveries($employee)) {
+            if (Delivery::unfinishedWith($employee)) {
                 return null;
             }
 
@@ -214,17 +212,6 @@ class OwnerEmployeeController extends Controller
         }
 
         return $this->success(null, 'Xodim tizimdan o\'chirildi.');
-    }
-
-    /** A store with the courier app: a delivery in their name is not over, or food waits with them for its next courier. */
-    private function hasDeliveries(User $employee): bool
-    {
-        return Features::enabledInRequest(Features::COURIER_APP, (int) $employee->store_id)
-            && Delivery::query()->where('store_id', $employee->store_id)
-                ->where(fn ($query) => $query
-                    ->where(fn ($own) => $own->where('courier_id', $employee->id)->whereIn('state', array_map(fn (DeliveryState $state) => $state->value, DeliveryState::active())))
-                    ->orWhere(fn ($held) => $held->where('cash_held_by', $employee->id)->where('handover_pending', true)))
-                ->exists();
     }
 
     /**

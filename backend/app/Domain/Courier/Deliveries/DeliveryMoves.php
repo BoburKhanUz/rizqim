@@ -197,9 +197,9 @@ class DeliveryMoves
 
     /**
      * Move 12 and 5.4 (K1-S2): the staff have the food of a failed or cancelled delivery. Only this lets go of the courier
-     * who held it (`cash_held_*`), whether or not the courier said they brought it back.
+     * who held it (`cash_held_*`), whether or not the courier said they brought it back. $note: the staff's words.
      */
-    public function confirmReturn(Delivery $delivery, User $staff): void
+    public function confirmReturn(Delivery $delivery, User $staff, ?string $note = null): void
     {
         $holder = $delivery->cash_held_by ?? $delivery->courier_id;
         $this->writer->save($delivery, [
@@ -209,7 +209,8 @@ class DeliveryMoves
             'cash_held_by' => null,
             'cash_held_amount' => null,
         ]);
-        $this->writer->journal($delivery, DeliveryEventType::RETURN_CONFIRMED, DeliveryEventSource::DISPATCH, (int) $staff->id, null, ['result' => ReturnResult::RECEIVED->value], $holder);
+        $this->writer->journal($delivery, DeliveryEventType::RETURN_CONFIRMED, DeliveryEventSource::DISPATCH, (int) $staff->id, null,
+            ['result' => ReturnResult::RECEIVED->value] + (filled($note) ? ['note' => $note] : []), $holder);
         event(new DeliveryUpdated($delivery));
         if ($holder !== null && $holder !== $delivery->courier_id) {
             event(new DeliveryReleased($delivery, $holder));

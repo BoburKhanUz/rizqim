@@ -94,10 +94,13 @@ class StaffNotices
         if ($shift === null || !$shift->needs_reassign) {
             return;
         }
-        $codes = Delivery::query()->with('order:id,short_code')->where('store_id', $shift->store_id)->where('courier_id', $shift->courier_id)->onTheWay()
-            ->orderBy('id')->get()->map(fn (Delivery $delivery) => $this->code($delivery))->implode(', ');
+        $waiting = Delivery::query()->with('order:id,short_code')->where('store_id', $shift->store_id)->where('courier_id', $shift->courier_id)->taken()
+            ->orderBy('id')->get();
+        $codes = $waiting->map(fn (Delivery $delivery) => $this->code($delivery))->implode(', ');
         $name = $shift->courier->name ?? 'Kuryer';
-        $text = "{$name} tizimdan chiqdi, yo'ldagi buyurtmalari bor: {$codes}. Ularni boshqa kuryerga bering.";
+        $text = $waiting->every(fn (Delivery $delivery) => $delivery->isOnTheWay())
+            ? "{$name} tizimdan chiqdi, yo'ldagi buyurtmalari bor: {$codes}. Ularni boshqa kuryerga bering."
+            : "{$name} tizimdan chiqdi, tugallanmagan buyurtmalari bor: {$codes}. Kuryer bilan bog'laning yoki ularni boshqa kuryerga bering.";
         $this->send((int) $shift->store_id, $shift, 'Kuryer chiqib ketdi', $text, '⚠️', new PushContent('Kuryer chiqib ketdi', $text,
             ['type' => 'dispatch', 'event' => 'needs_reassign'], "dispatch-shift-{$shift->uuid}"));
     }

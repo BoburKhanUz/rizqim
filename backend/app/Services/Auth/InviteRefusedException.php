@@ -16,7 +16,8 @@ use Illuminate\Http\JsonResponse;
  *   (the account becomes a customer account or goes), then the invite works. No confirm step replaces this: a confirm
  *   a phished owner taps is the same lockout. Only a LIVE seat refuses (InviteSeats: the store is switched on and
  *   the person is not blocked there, or the seat is an owner's); a seat in a deleted or switched-off store, or one
- *   the person is blocked on, is released when the invite is applied (InviteSeats::release).
+ *   the person is blocked on (and has no unfinished delivery on), is released when the invite is applied
+ *   (InviteSeats::release).
  * - `invite_owner_account`: the Telegram id is the owner of the inviting store itself. An invite never changes an
  *   owner's role (ownership moves with POST /owner/employees/transfer).
  *

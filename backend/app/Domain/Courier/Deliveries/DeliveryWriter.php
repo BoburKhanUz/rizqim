@@ -47,6 +47,8 @@ class DeliveryWriter
 
     /**
      * A line of the journal. $payload never holds a code, a coordinate, a phone, an address or the courier's free text.
+     * The staff's words about a return go under the key `note` and no other: an account erasure takes that key out
+     * (AccountEraser::stripDeliveries).
      *
      * @param  array<string, mixed>  $payload
      * @param  int|null  $courierId  whose line it is when it is not the delivery's courier of now
