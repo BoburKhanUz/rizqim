@@ -10,8 +10,14 @@ V1OrdersUuidAssignCourierRequestBody
 _$V1OrdersUuidAssignCourierRequestBodyFromJson(Map<String, dynamic> json) =>
     V1OrdersUuidAssignCourierRequestBody(
       courierId: (json['courier_id'] as num).toInt(),
+      expectStatus: json['expect_status'] == null
+          ? null
+          : ExpectStatus.fromJson(json['expect_status'] as String?),
     );
 
 Map<String, dynamic> _$V1OrdersUuidAssignCourierRequestBodyToJson(
   V1OrdersUuidAssignCourierRequestBody instance,
-) => <String, dynamic>{'courier_id': instance.courierId};
+) => <String, dynamic>{
+  'courier_id': instance.courierId,
+  'expect_status': instance.expectStatus,
+};

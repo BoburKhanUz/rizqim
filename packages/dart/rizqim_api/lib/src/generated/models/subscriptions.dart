@@ -1,0 +1,23 @@
+// coverage:ignore-file
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, unused_import, invalid_annotation_target, unnecessary_import
+
+import 'package:json_annotation/json_annotation.dart';
+
+import 'order_alert_mode.dart';
+
+part 'subscriptions.g.dart';
+
+@JsonSerializable()
+class Subscriptions {
+  const Subscriptions({required this.branchId, required this.mode});
+
+  factory Subscriptions.fromJson(Map<String, Object?> json) =>
+      _$SubscriptionsFromJson(json);
+
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  final OrderAlertMode? mode;
+
+  Map<String, Object?> toJson() => _$SubscriptionsToJson(this);
+}

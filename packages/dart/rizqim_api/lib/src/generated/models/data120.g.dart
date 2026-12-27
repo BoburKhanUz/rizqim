@@ -15,12 +15,12 @@ Data120 _$Data120FromJson(Map<String, dynamic> json) => Data120(
   yieldInBatchUnits: json['yield_in_batch_units'] as bool,
   recipe: json['recipe'] == null
       ? null
-      : Recipe3.fromJson(json['recipe'] as Map<String, dynamic>),
+      : Recipe.fromJson(json['recipe'] as Map<String, dynamic>),
   inherited: json['inherited'] == null
       ? null
-      : Inherited3.fromJson(json['inherited'] as Map<String, dynamic>),
+      : Inherited.fromJson(json['inherited'] as Map<String, dynamic>),
   versions: (json['versions'] as List<dynamic>)
-      .map((e) => Versions3.fromJson(e as Map<String, dynamic>))
+      .map((e) => Versions.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

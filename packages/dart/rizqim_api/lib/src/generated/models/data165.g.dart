@@ -6,9 +6,24 @@ part of 'data165.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data165 _$Data165FromJson(Map<String, dynamic> json) =>
-    Data165(id: (json['id'] as num).toInt());
+Data165 _$Data165FromJson(Map<String, dynamic> json) => Data165(
+  uuid: json['uuid'] as String,
+  name: json['name'] as String?,
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  hasApiKey: json['has_api_key'] as bool,
+  apiKeyLast4: json['api_key_last4'] as String?,
+  apiKeySetAt: json['api_key_set_at'] as String?,
+  ready: json['ready'] as bool,
+  message: json['message'] as String?,
+);
 
 Map<String, dynamic> _$Data165ToJson(Data165 instance) => <String, dynamic>{
-  'id': instance.id,
+  'uuid': instance.uuid,
+  'name': instance.name,
+  'branch_id': instance.branchId,
+  'has_api_key': instance.hasApiKey,
+  'api_key_last4': instance.apiKeyLast4,
+  'api_key_set_at': instance.apiKeySetAt,
+  'ready': instance.ready,
+  'message': instance.message,
 };

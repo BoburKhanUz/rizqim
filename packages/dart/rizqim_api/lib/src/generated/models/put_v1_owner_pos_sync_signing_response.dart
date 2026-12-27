@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data229.dart';
+import 'data232.dart';
 
 part 'put_v1_owner_pos_sync_signing_response.g.dart';
 
@@ -22,7 +22,7 @@ class PutV1OwnerPosSyncSigningResponse {
 
   final bool success;
   final String message;
-  final Data229 data;
+  final Data232 data;
 
   Map<String, Object?> toJson() =>
       _$PutV1OwnerPosSyncSigningResponseToJson(this);

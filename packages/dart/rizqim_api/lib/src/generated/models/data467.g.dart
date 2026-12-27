@@ -7,17 +7,19 @@ part of 'data467.dart';
 // **************************************************************************
 
 Data467 _$Data467FromJson(Map<String, dynamic> json) => Data467(
-  branchId: (json['branch_id'] as num).toInt(),
-  date: json['date'] as String,
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries13.fromJson(e as Map<String, dynamic>))
+  shiftUuid: json['shift_uuid'] as String?,
+  businessDate: json['business_date'] as String,
+  ownOnly: json['own_only'] as bool,
+  summary: Summary19.fromJson(json['summary'] as Map<String, dynamic>),
+  tips: (json['tips'] as List<dynamic>)
+      .map((e) => Tips16.fromJson(e as Map<String, dynamic>))
       .toList(),
-  summary: Summary20.fromJson(json['summary'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data467ToJson(Data467 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'date': instance.date,
-  'entries': instance.entries,
+  'shift_uuid': instance.shiftUuid,
+  'business_date': instance.businessDate,
+  'own_only': instance.ownOnly,
   'summary': instance.summary,
+  'tips': instance.tips,
 };

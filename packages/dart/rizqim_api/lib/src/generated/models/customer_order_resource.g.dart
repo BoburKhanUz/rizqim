@@ -45,7 +45,7 @@ CustomerOrderResource _$CustomerOrderResourceFromJson(
   createdAt: json['created_at'] as String?,
   updatedAt: json['updated_at'] as String?,
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items82.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items83.fromJson(e as Map<String, dynamic>))
       .toList(),
   seller: json['seller'] == null
       ? null

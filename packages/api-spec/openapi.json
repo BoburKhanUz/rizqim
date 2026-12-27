@@ -381,6 +381,10 @@
             "description": "Kuryerlarni boshqarish: jonli ro'yxat, yetkazishlar, muammolar, sozlamalar (Phase 7)."
         },
         {
+            "name": "Partner app",
+            "description": "Hamkor ilovasi: yangi buyurtma signali (Phase 8)."
+        },
+        {
             "name": "Admin",
             "description": "Boshqaruv markazi (RIZQIM jamoasi): kirish, 2FA, jamoa, rollar, jurnal, qidiruv. Alohida `admin` token."
         },
@@ -22142,6 +22146,8 @@
                                 "ofd_marketplace",
                                 "sweep_queue_age",
                                 "reports_queue_age",
+                                "alerts_expired_spike",
+                                "alerts_queue_age",
                                 null
                             ]
                         }
@@ -22936,6 +22942,7 @@
                                 "pos_kds",
                                 "pos_display",
                                 "courier",
+                                "partner_mobile",
                                 null
                             ]
                         }
@@ -25079,7 +25086,7 @@
         "/v1/admin/monitoring/rules": {
             "get": {
                 "operationId": "admin.monitoring.rules",
-                "description": "One rule per kind (failed_jobs_spike, queue_backlog, pos_device_offline, fiscal_failures, settlement_failures,\nbackup_stale, scheduler_stale; M3: db_connections, db_long_transaction, db_lock_waits, wal_archive,\npitr_backup_stale, restore_drill_stale, disk_usage, redis_memory, queue_worker_stale, realtime_down, table_bloat,\npartitions, tls_expiry; M5: pos_sync_signature; review 17: sms_failures; Wave H: owner_reports; Wave P: client_errors;\nwave S: sweep_queue_age, reports_queue_age). `action`: what to do when it fires, one sentence. `severity` is the kind's highest (some\nkinds' alerts start as a warning and become critical). `fields` says what each threshold means (label, unit, allowed range) and is null\nfor a threshold the kind does not use; `defaults` are the built-in values. `telegram_configured`: whether an ops\n(or superadmin) chat is set, i.e. whether `telegram: true` reaches anyone.",
+                "description": "One rule per kind (failed_jobs_spike, queue_backlog, pos_device_offline, fiscal_failures, settlement_failures,\nbackup_stale, scheduler_stale; M3: db_connections, db_long_transaction, db_lock_waits, wal_archive,\npitr_backup_stale, restore_drill_stale, disk_usage, redis_memory, queue_worker_stale, realtime_down, table_bloat,\npartitions, tls_expiry; M5: pos_sync_signature; review 17: sms_failures; Wave H: owner_reports; Wave P: client_errors;\nwave S: sweep_queue_age, reports_queue_age; Phase 8: alerts_expired_spike, alerts_queue_age). `action`: what to do when it fires, one sentence. `severity` is the kind's highest (some\nkinds' alerts start as a warning and become critical). `fields` says what each threshold means (label, unit, allowed range) and is null\nfor a threshold the kind does not use; `defaults` are the built-in values. `telegram_configured`: whether an ops\n(or superadmin) chat is set, i.e. whether `telegram: true` reaches anyone.",
                 "summary": "Alert rules",
                 "tags": [
                     "Admin"
@@ -42604,6 +42611,9 @@
                                                                     "live_deliveries",
                                                                     "open_shifts"
                                                                 ]
+                                                            },
+                                                            "warning": {
+                                                                "type": "string"
                                                             }
                                                         },
                                                         "required": [
@@ -42760,6 +42770,9 @@
                                                         "live_deliveries",
                                                         "open_shifts"
                                                     ]
+                                                },
+                                                "warning": {
+                                                    "type": "string"
                                                 }
                                             },
                                             "required": [
@@ -42926,6 +42939,9 @@
                                                         "live_deliveries",
                                                         "open_shifts"
                                                     ]
+                                                },
+                                                "warning": {
+                                                    "type": "string"
                                                 }
                                             },
                                             "required": [
@@ -58698,6 +58714,293 @@
                 }
             }
         },
+        "/v1/me/order-alert-away": {
+            "put": {
+                "operationId": "myOrderAlert.away",
+                "description": "`minutes` from now by the server's clock, or `until` a moment; exactly one of the two, at most seven days.\n`until` null: back at work. 409 `last_listener`: in the branches of `branches` nobody else would be left who hears\nthe alarm (close the branch or hand it over first); nothing changes.",
+                "summary": "Ishda emasman: no alarms on the caller's phones until a moment",
+                "tags": [
+                    "Partner app"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OrderAlertAwayRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "away_until": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "away_until"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "last_listener",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/me/order-alert-subscriptions": {
+            "get": {
+                "operationId": "myOrderAlert.subscriptions",
+                "description": "Only what the caller changed; a branch that is not here follows the row with `branch_id` null, and that one, when\nit is not here or its `mode` is null, the default of the role: a manager `ring`; an owner `escalation` when a\nmanager of the branch has the partner app, else `ring`; anybody else none, whatever an old row says. `away_until`: null, or \"not at work\" until then.",
+                "summary": "Obuna: whose alarms the caller gets",
+                "tags": [
+                    "Partner app"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "subscriptions": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "branch_id": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "mode": {
+                                                                "anyOf": [
+                                                                    {
+                                                                        "$ref": "#/components/schemas/OrderAlertMode"
+                                                                    },
+                                                                    {
+                                                                        "type": "null"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "branch_id",
+                                                            "mode"
+                                                        ]
+                                                    }
+                                                },
+                                                "away_until": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "subscriptions",
+                                                "away_until"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "put": {
+                "operationId": "myOrderAlert.updateSubscriptions",
+                "description": "The whole list: a branch left out, or with `mode` null, goes back to the default. `away_until` is not touched. 422\n`validation`: a branch twice, or one that is not a branch of the caller's. 409 `last_listener`: with this list the\ncaller would stop being the last person who hears the alarms of `branches` (on `ring` or `escalation`, not away,\nwith a phone that has a push token); nothing changes. Not refused where nobody hears them already. 403\n`role_not_supported`: `ring` or `escalation` for anybody but the owner and a manager; the app is theirs, and nobody\nelse could answer the alarm there.",
+                "summary": "Obunani saqlash: replace the caller's list",
+                "tags": [
+                    "Partner app"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OrderAlertSubscriptionsRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "subscriptions": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "branch_id": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "mode": {
+                                                                "anyOf": [
+                                                                    {
+                                                                        "$ref": "#/components/schemas/OrderAlertMode"
+                                                                    },
+                                                                    {
+                                                                        "type": "null"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "branch_id",
+                                                            "mode"
+                                                        ]
+                                                    }
+                                                },
+                                                "away_until": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "subscriptions",
+                                                "away_until"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "last_listener",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, role_not_supported",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/v1/me/permissions": {
             "get": {
                 "operationId": "permission.show",
@@ -60161,7 +60464,7 @@
         "/v1/orders/{uuid}/assign-courier": {
             "post": {
                 "operationId": "order.assignCourier",
-                "description": "403/422 when the order's status does not allow it or the courier is not the store's. P2-30: by permission\n(orders.assign_courier with orders.manage on this order: OrderPolicy::assignCourier), not by role. `user` and\n`courier` in the answer are {id, name, phone} (wave X round 2).",
+                "description": "403/422 when the order's status does not allow it or the courier is not the store's. P2-30: by permission\n(orders.assign_courier with orders.manage on this order: OrderPolicy::assignCourier), not by role. `user` and\n`courier` in the answer are {id, name, phone} (wave X round 2). Phase 8: `expect_status` (optional): the status\nthe person saw, as on POST /staff/orders/{uuid}/status. The order has another one by now: 409 with `data.reason`\n`stale` and the `status` it has, nothing changed. The courier it already has asked for again is the unchanged\n200. Left out: nothing is compared.",
                 "summary": "Assign a courier to an order (orders.assign_courier)",
                 "tags": [
                     "Orders"
@@ -60185,6 +60488,26 @@
                                 "properties": {
                                     "courier_id": {
                                         "type": "integer"
+                                    },
+                                    "expect_status": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "enum": [
+                                            "new",
+                                            "accepted",
+                                            "preparing",
+                                            "ready",
+                                            "courier_assigned",
+                                            "on_the_way",
+                                            "delivery",
+                                            "delivered",
+                                            "canceled",
+                                            "rejected",
+                                            "refunded",
+                                            null
+                                        ]
                                     }
                                 },
                                 "required": [
@@ -60246,6 +60569,16 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "409": {
+                        "description": "stale: the order no longer has `expect_status`; in a store with the courier app also the refusals of a delivery",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -155894,6 +156227,163 @@
                 "security": []
             }
         },
+        "/v1/pos/order-alerts/{order_uuid}/ack": {
+            "post": {
+                "operationId": "posOrderAlert.ack",
+                "description": "No body; an Idempotency-Key is accepted, not needed. The same as POST /staff/alerts/{id}/ack, by the order: a terminal knows the order, not the alert.\n`ack_via` is `pos`. 404 `not_found`: no such order in the caller's store and branch, or it has no alert (a POS\norder, or one from before the store had the partner app). 422 `decision_required`: accept or reject the order.",
+                "summary": "Ko'rdim (kassa, oshxona ekrani): answer the alert of a paid order from a terminal",
+                "tags": [
+                    "Partner app"
+                ],
+                "parameters": [
+                    {
+                        "name": "order_uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "order_uuid": {
+                                                    "type": "string"
+                                                },
+                                                "state": {
+                                                    "$ref": "#/components/schemas/OrderAlertState"
+                                                },
+                                                "acked_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "acked_by": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name"
+                                                    ]
+                                                },
+                                                "ack_via": {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/OrderAlertAckVia"
+                                                        },
+                                                        {
+                                                            "type": "null"
+                                                        }
+                                                    ]
+                                                },
+                                                "ack_reason": {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/OrderAlertAckReason"
+                                                        },
+                                                        {
+                                                            "type": "null"
+                                                        }
+                                                    ]
+                                                },
+                                                "version": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "order_uuid",
+                                                "state",
+                                                "acked_at",
+                                                "acked_by",
+                                                "ack_via",
+                                                "ack_reason",
+                                                "version"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "decision_required",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "partner_app_off, or neither orders.manage nor kitchen.manage",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/v1/pos/orders": {
             "get": {
                 "operationId": "posOrder.index",
@@ -203960,6 +204450,854 @@
                 }
             }
         },
+        "/v1/staff/alerts": {
+            "get": {
+                "operationId": "orderAlert.index",
+                "description": "`ring`: whether the caller's open app sounds for the alarm, by the rule of the pushes: their choice for the branch\n(`off`, `escalation` before the second step) and \"not at work\" are false, so is a phone that muted this alert;\nnobody else's phone may sound: true all the same. False never hides an alarm: it stays on the list, without a\nsound. True counts from `phone_ring_at` on. A mode, a colleague's phone or a step of the escalation changes it, with\na new ETag; `alert.opened` comes again when the second step begins.\n\nState `ringing` only, the oldest first; the caller's branches, or `branch_id` alone (404 `not_found`: not a branch\nof the caller's). `kind` accept: the order waits for a decision (POST /staff/orders/{uuid}/status); seen: paid\nonline, somebody must see it (POST /staff/alerts/{id}/ack). Conditional: send the last ETag in If-None-Match. 403\n`role_not_supported`: asked from the partner app by a cashier or a waiter, whose app it is not (GET\n/staff/app/bootstrap refuses them too); from the web panel and the Mini App they read it by orders.manage.",
+                "summary": "Ochiq signallar: the alerts that ring now",
+                "tags": [
+                    "Partner app"
+                ],
+                "parameters": [
+                    {
+                        "name": "branch_id",
+                        "in": "query",
+                        "description": "One branch of the caller's; left out: all of them.",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "If-None-Match",
+                        "in": "header",
+                        "description": "Optional: the ETag of the last 200 answer. While nothing it depends on has changed the answer is 304 with no body: keep the last body and the time it was received.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "alerts": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "order_uuid": {
+                                                                "type": "string"
+                                                            },
+                                                            "short_code": {
+                                                                "type": "string"
+                                                            },
+                                                            "store_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "branch_id": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "kind": {
+                                                                "$ref": "#/components/schemas/OrderAlertKind"
+                                                            },
+                                                            "state": {
+                                                                "$ref": "#/components/schemas/OrderAlertState"
+                                                            },
+                                                            "started_at": {
+                                                                "type": "string"
+                                                            },
+                                                            "phone_ring_at": {
+                                                                "type": "string"
+                                                            },
+                                                            "ring_until": {
+                                                                "type": "string"
+                                                            },
+                                                            "tier": {
+                                                                "type": "integer"
+                                                            },
+                                                            "ring": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "type": {
+                                                                "$ref": "#/components/schemas/OrderType"
+                                                            },
+                                                            "paid": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "version": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "order_uuid",
+                                                            "short_code",
+                                                            "store_id",
+                                                            "branch_id",
+                                                            "kind",
+                                                            "state",
+                                                            "started_at",
+                                                            "phone_ring_at",
+                                                            "ring_until",
+                                                            "tier",
+                                                            "ring",
+                                                            "type",
+                                                            "paid",
+                                                            "version"
+                                                        ]
+                                                    }
+                                                },
+                                                "server_time": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "alerts",
+                                                "server_time"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, role_not_supported, or no orders.manage",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "304": {
+                        "description": "Not Modified: nothing the body depends on changed since the ETag sent in If-None-Match.",
+                        "headers": {
+                            "ETag": {
+                                "description": "The same ETag: the last body is still current.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/staff/alerts/receipts": {
+            "post": {
+                "operationId": "orderAlert.receipts",
+                "description": "For measuring, and `channel_enabled`: false marks the phone as not ready, true takes that mark away. At most 50\nitems, none is allowed. An item of an alert the server does not know, or of a ring this phone was never sent, is\nskipped; the same item again changes nothing (the first report of a ring stays). `server_time`: from it the phone\nworks out how far its own clock is off. 403 `device_mismatch`: not an active phone of the caller's with the\npartner app.",
+                "summary": "Qabul jurnali: which rings this phone got",
+                "tags": [
+                    "Partner app"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AlertReceiptsRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "server_time": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "server_time"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, device_mismatch",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/staff/alerts/test": {
+            "post": {
+                "operationId": "orderAlert.test",
+                "description": "No body. Sent 15 seconds later, so that the person can lock the phone. `devices`: how many phones it goes to; 0:\nnone has a push token. Six an hour per person (429, Retry-After).",
+                "summary": "Signalni sinash: a test alarm on the caller's own phones",
+                "tags": [
+                    "Partner app"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "send_at": {
+                                                    "type": "string"
+                                                },
+                                                "devices": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "send_at",
+                                                "devices"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "More than six tests in an hour",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/staff/alerts/test/confirm": {
+            "post": {
+                "operationId": "orderAlert.confirmTest",
+                "description": "The phone counts as ready from now on. 403 `device_mismatch`: not an active phone of the caller's with the\npartner app.",
+                "summary": "Eshitdim: the test alarm was heard on this phone",
+                "tags": [
+                    "Partner app"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AlertDeviceRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "alert_ready_at": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "alert_ready_at"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, device_mismatch",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/staff/alerts/{id}/ack": {
+            "post": {
+                "operationId": "orderAlert.ack",
+                "description": "No body. Every phone goes quiet. Already answered: 200 with who did it first, nothing changes. `expired`: the\nlate answer is written, the state stays. `void`: 200, nothing is written (the `ack_*` fields are null). 422\n`decision_required`: kind `accept` that nobody decided yet; only accepting or rejecting the order answers it.",
+                "summary": "Ko'rdim: answer an alert of kind `seen`",
+                "tags": [
+                    "Partner app"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "order_uuid": {
+                                                    "type": "string"
+                                                },
+                                                "state": {
+                                                    "$ref": "#/components/schemas/OrderAlertState"
+                                                },
+                                                "acked_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "acked_by": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name"
+                                                    ]
+                                                },
+                                                "ack_via": {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/OrderAlertAckVia"
+                                                        },
+                                                        {
+                                                            "type": "null"
+                                                        }
+                                                    ]
+                                                },
+                                                "ack_reason": {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/OrderAlertAckReason"
+                                                        },
+                                                        {
+                                                            "type": "null"
+                                                        }
+                                                    ]
+                                                },
+                                                "version": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "order_uuid",
+                                                "state",
+                                                "acked_at",
+                                                "acked_by",
+                                                "ack_via",
+                                                "ack_reason",
+                                                "version"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "decision_required",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, or no orders.manage",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/staff/alerts/{id}/mute": {
+            "post": {
+                "operationId": "orderAlert.mute",
+                "description": "The other phones ring on and the escalation goes on. Works before the phone's first ring too, and on an alert\nthat is closed (nothing changes). `data` is an empty object. 403 `device_mismatch`: not an active phone of the\ncaller's with the partner app.",
+                "summary": "Ovozni o'chirish: no more rings of this alert on this phone",
+                "tags": [
+                    "Partner app"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AlertDeviceRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object"
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, device_mismatch",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/staff/app/bootstrap": {
+            "get": {
+                "operationId": "partnerApp.bootstrap",
+                "description": "The first request after signing in and after each return to the app. `branches`: those the caller works in, each\nwith `alert_ready` (false: a new order rings on no phone of the store's own accounts where the test alarm was\nheard, so it escalates at once; a phone linked from another store does not count). `linked_stores`: other stores of\nthe same person whose alarms ring on this phone too. `alert.ready`: the phone this sign-in is on. `app`: below\n`min_build` (the highest minimum in force) the app closes its other screens; the server refuses no version, on no\nroute. 403 `role_not_supported`: not the owner or a manager.",
+                "summary": "Ilova boshlanishi: who is signed in, where, and whether an alarm would be heard",
+                "tags": [
+                    "Partner app"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "user": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        },
+                                                        "role": {
+                                                            "$ref": "#/components/schemas/UserRole"
+                                                        },
+                                                        "branch_id": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name",
+                                                        "role",
+                                                        "branch_id"
+                                                    ]
+                                                },
+                                                "store": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        },
+                                                        "timezone": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name",
+                                                        "timezone"
+                                                    ]
+                                                },
+                                                "branches": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "status": {
+                                                                "$ref": "#/components/schemas/BranchStatus"
+                                                            },
+                                                            "alert_ready": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "name",
+                                                            "status",
+                                                            "alert_ready"
+                                                        ]
+                                                    }
+                                                },
+                                                "linked_stores": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "name"
+                                                        ]
+                                                    }
+                                                },
+                                                "permissions": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "features": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "courier_app": {
+                                                            "type": "boolean"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "courier_app"
+                                                    ]
+                                                },
+                                                "alert": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "ready": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "away_until": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "ready",
+                                                        "away_until"
+                                                    ]
+                                                },
+                                                "app": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "min_build": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "latest_build": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "update_url": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "min_build",
+                                                        "latest_build",
+                                                        "update_url"
+                                                    ]
+                                                },
+                                                "server_time": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "user",
+                                                "store",
+                                                "branches",
+                                                "linked_stores",
+                                                "permissions",
+                                                "features",
+                                                "alert",
+                                                "app",
+                                                "server_time"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, role_not_supported",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/v1/staff/kitchen/tickets": {
             "get": {
                 "operationId": "staffOrder.tickets",
@@ -204482,7 +205820,7 @@
         "/v1/staff/orders": {
             "get": {
                 "operationId": "staffOrder.index",
-                "description": "The orders of the caller's branches, newest first, keyset-paginated: send `meta.next_cursor` back as `cursor`\n(with the same filters) until it is null. Filters: `branch_id` (one branch; another branch the caller does not\nwork in is 403, another store's 404), `scope` (`active`: still in progress, `history`: delivered, cancelled,\nrejected, refunded), `status` (comma-separated), `type`, `channel`, `date` or `from`/`to` (days in the store's\ntime zone, at most 93 days), `q` (the start of the order number). Needs orders.view (owner, manager, cashier,\nwaiter, cook). Contact details and the address only for orders.manage. P2-30: `waiting_seconds` as on the kitchen\ntickets (from acceptance, or creation, to now or to when it became ready).",
+                "description": "The orders of the caller's branches, newest first, keyset-paginated: send `meta.next_cursor` back as `cursor`\n(with the same filters) until it is null. Filters: `branch_id` (one branch; another branch the caller does not\nwork in is 403, another store's 404), `scope` (`active`: still in progress, `history`: delivered, cancelled,\nrejected, refunded), `status` (comma-separated), `type`, `channel`, `date` or `from`/`to` (days in the store's\ntime zone, at most 93 days), `q` (the start of the order number, with or without `ORD-`; the order with exactly\nthis number opens the first page, whatever its age). Needs orders.view (owner, manager, cashier, waiter, cook).\nContact details and the address only for orders.manage. P2-30: `waiting_seconds` as on the kitchen tickets (from\nacceptance, or creation, to now or to when it became ready).",
                 "summary": "Branch orders for staff (board)",
                 "tags": [
                     "Staff orders"
@@ -204564,7 +205902,7 @@
                     {
                         "name": "q",
                         "in": "query",
-                        "description": "Start of the order number (short code), 1-20 letters or digits.",
+                        "description": "Start of the order number (short code) as people read it, in any case, 1-20 characters: `ORD-AB12CD`, `ordab12`, `ab12` and `#ORD-AB12CD` all find ORD-AB12CD.",
                         "schema": {
                             "type": "string"
                         }
@@ -205110,7 +206448,7 @@
         "/v1/staff/orders/{uuid}": {
             "get": {
                 "operationId": "staffOrder.show",
-                "description": "Items with modifiers, weights and kitchen state, notes, every timestamp and the status history. 404 for an order\nof another store or of a branch the caller does not work in. Owner decision 4: `refund_by` is `store_own_account`\nonce a refund of money paid into the store's own provider account was recorded (the store gives it back from its\nown cabinet: RIZQIM holds none of it), else null; `refund_returned` whether that refund is done (the provider's\ncancel arrived, or a RIZQIM team member recorded the store's refund: show \"refunded\", never \"refund it\" again),\nnull when there is no such refund.",
+                "description": "Items with modifiers, weights and kitchen state, notes, every timestamp and the status history. 404 for an order\nof another store or of a branch the caller does not work in. Owner decision 4: `refund_by` is `store_own_account`\nonce a refund of money paid into the store's own provider account was recorded (the store gives it back from its\nown cabinet: RIZQIM holds none of it), else null; `refund_returned` whether that refund is done (the provider's\ncancel arrived, or a RIZQIM team member recorded the store's refund: show \"refunded\", never \"refund it\" again),\nnull when there is no such refund. Phase 8: `accepted_by`: the member of the store's staff who accepted the order\n(null: nobody yet, or not one of them), and `next_statuses`: what this person may set now (draw a button\nfor each; empty: none) with POST /staff/orders/{uuid}/status, `courier_assigned` with POST\n/orders/{uuid}/assign-courier; both only in a store with the partner app.",
                 "summary": "One order for staff (detail)",
                 "tags": [
                     "Staff orders"
@@ -205592,6 +206930,30 @@
                                                         "boolean",
                                                         "null"
                                                     ]
+                                                },
+                                                "accepted_by": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name"
+                                                    ]
+                                                },
+                                                "next_statuses": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    }
                                                 }
                                             },
                                             "required": [
@@ -206143,6 +207505,159 @@
                                 }
                             }
                         }
+                    }
+                }
+            }
+        },
+        "/v1/staff/orders/{uuid}/cancel-preview": {
+            "get": {
+                "operationId": "partnerOrder.cancelPreview",
+                "description": "Writes nothing. Show `text`; offer `reasons`; with `hold_required` make the person hold the button. `refund`: the\nway back that asks most of the store, `refunds`: every one with its amount. Send `status` back as `expect_status`\nand `refund` and `paid_amount` as they are with POST /staff/orders/{uuid}/status: 409 `stale` when the order or its\nmoney moved since. `allowed` false: `text` says why, there is nothing to press. 404\n`not_found`: also another store's order, or another branch's for a branch-bound caller.",
+                "summary": "Bekor qilishdan oldin: what cancelling the order would do with its money",
+                "tags": [
+                    "Partner app"
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "required": true,
+                        "description": "The status that would be asked for: `rejected` for a new order the store does not take, else `canceled`.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "canceled",
+                                "rejected"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "status": {
+                                                    "$ref": "#/components/schemas/OrderStatus"
+                                                },
+                                                "allowed": {
+                                                    "type": "boolean"
+                                                },
+                                                "reasons": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "value": {
+                                                                "$ref": "#/components/schemas/CancelReason"
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "value",
+                                                            "label"
+                                                        ]
+                                                    }
+                                                },
+                                                "paid_amount": {
+                                                    "type": "string"
+                                                },
+                                                "refund": {
+                                                    "$ref": "#/components/schemas/RefundRoute"
+                                                },
+                                                "refunds": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "kind": {
+                                                                "$ref": "#/components/schemas/RefundRoute"
+                                                            },
+                                                            "amount": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "kind",
+                                                            "amount"
+                                                        ]
+                                                    }
+                                                },
+                                                "text": {
+                                                    "type": "string"
+                                                },
+                                                "hold_required": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "status",
+                                                "allowed",
+                                                "reasons",
+                                                "paid_amount",
+                                                "refund",
+                                                "refunds",
+                                                "text",
+                                                "hold_required"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, or no orders.cancel",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
@@ -207118,7 +208633,7 @@
         "/v1/staff/orders/{uuid}/status": {
             "post": {
                 "operationId": "staffOrder.updateStatus",
-                "description": "By permission (docs/AUTH.md §6): orders.manage (owner, manager, cashier, waiter) accepts, starts, marks ready and\nhands over (pickup, hall: delivered); a cook (kitchen.manage) only starts cooking (accepted → preparing) and marks\nready (preparing → ready); cancelling or rejecting needs orders.cancel and a `reason`. The order's state machine\ndecides what can follow what (422 otherwise). Couriers are assigned with POST /orders/{uuid}/assign-courier.\nMarking an order ready marks all its lines ready in the kitchen. The same status again answers 200 unchanged.\nP2-30: `on_the_way` (the assigned courier picked the order up: courier_assigned → on_the_way) with\norders.assign_courier; an order without an assigned courier is a 422 (assign one first).\nA POS order (pos_hall, pos_takeaway) is only moved through the kitchen here (accepted, preparing, ready): it ends\nat the till (POST /pos/orders/{uuid}/close or /cancel), so `delivered`, `canceled`, `rejected` and `on_the_way`\nare a 422 with `data.reason` `pos_order`.",
+                "description": "By permission (docs/AUTH.md §6): orders.manage (owner, manager, cashier, waiter) accepts, starts, marks ready and\nhands over (pickup, hall: delivered); a cook (kitchen.manage) only starts cooking (accepted → preparing) and marks\nready (preparing → ready); cancelling or rejecting needs orders.cancel and a `reason`. The order's state machine\ndecides what can follow what (422 otherwise). Couriers are assigned with POST /orders/{uuid}/assign-courier.\nMarking an order ready marks all its lines ready in the kitchen. The same status again answers 200 unchanged.\nP2-30: `on_the_way` (the assigned courier picked the order up: courier_assigned → on_the_way) with\norders.assign_courier; an order without an assigned courier is a 422 (assign one first).\nA POS order (pos_hall, pos_takeaway) is only moved through the kitchen here (accepted, preparing, ready): it ends\nat the till (POST /pos/orders/{uuid}/close or /cancel), so `delivered`, `canceled`, `rejected` and `on_the_way`\nare a 422 with `data.reason` `pos_order`.\nPhase 8: `expect_status` (optional): the status the person saw when they decided. The order has another one by\nnow: 409 with `data.reason` `stale` and the `status` it has, nothing changed. The status it already has asked for\nagain is still the unchanged 200. Left out: nothing is compared.\n`refund` and `paid_amount` (optional, only read when cancelling or rejecting): the two fields of the cancel preview\nthe person was shown. Other money by now (a payment landed): 409 `stale` with the new preview in `data.preview`,\nnothing changed: show it and let the person decide again. Left out: not compared.",
                 "summary": "Change an order's status (staff)",
                 "tags": [
                     "Staff orders"
@@ -207173,6 +208688,47 @@
                                             "null"
                                         ],
                                         "maxLength": 500
+                                    },
+                                    "expect_status": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "enum": [
+                                            "new",
+                                            "accepted",
+                                            "preparing",
+                                            "ready",
+                                            "courier_assigned",
+                                            "on_the_way",
+                                            "delivery",
+                                            "delivered",
+                                            "canceled",
+                                            "rejected",
+                                            "refunded",
+                                            null
+                                        ]
+                                    },
+                                    "refund": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "enum": [
+                                            "none",
+                                            "balance",
+                                            "provider_auto",
+                                            "manual",
+                                            "store_own",
+                                            null
+                                        ]
+                                    },
+                                    "paid_amount": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "pattern": "^\\d{1,12}(\\.\\d{1,2})?$"
                                     }
                                 },
                                 "required": [
@@ -207641,6 +209197,30 @@
                                                         "boolean",
                                                         "null"
                                                     ]
+                                                },
+                                                "accepted_by": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name"
+                                                    ]
+                                                },
+                                                "next_statuses": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    }
                                                 }
                                             },
                                             "required": [
@@ -207710,6 +209290,16 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "409": {
+                        "description": "stale: the order no longer has `expect_status`, or its money is not `refund` / `paid_amount` any more (`data.preview`: the new cancel preview); in a store with the courier app also the refusals of a delivery",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -209188,6 +210778,92 @@
                     "admin.export"
                 ],
                 "title": "AdminPermission"
+            },
+            "AlertDeviceRequest": {
+                "type": "object",
+                "description": "The body of POST /staff/alerts/{id}/mute and POST /staff/alerts/test/confirm: the phone it is about.",
+                "properties": {
+                    "device_uuid": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The caller's own phone (the device the app was given when the person signed in)."
+                    }
+                },
+                "required": [
+                    "device_uuid"
+                ],
+                "title": "AlertDeviceRequest"
+            },
+            "AlertReceiptsRequest": {
+                "type": "object",
+                "description": "POST /staff/alerts/receipts (docs/PHASE8_PLAN.md 4.7): what a phone got since it last reported. No Idempotency-Key:\na receipt is of one ring of one phone, and the same one again changes nothing.",
+                "properties": {
+                    "device_uuid": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The caller's own phone."
+                    },
+                    "channel_enabled": {
+                        "type": "boolean",
+                        "description": "false: the alarm cannot ring (notifications or the alarm's channel off, lowered or without a sound)."
+                    },
+                    "items": {
+                        "type": "array",
+                        "description": "At most 50; empty: only `channel_enabled` is reported and the server's time asked for.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "alert_id": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                },
+                                "seq": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 999999999999999
+                                },
+                                "received_at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "description": "ISO 8601 with a zone.",
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:?\\d{2})$"
+                                },
+                                "clock": {
+                                    "description": "corrected: the server's time, worked out by the phone; phone: its own wall clock, never used for a delay.\n\n| |\n|---|\n| `corrected` <br/> The server's time, worked out by the phone from an answer's `server_time`: good for the delay of a ring |\n| `phone` <br/> The phone's own wall clock: kept, never used for a delay |",
+                                    "$ref": "#/components/schemas/OrderAlertClock"
+                                },
+                                "shown": {
+                                    "type": "boolean",
+                                    "description": "The notification was posted."
+                                },
+                                "priority": {
+                                    "description": "The priority the push had when it arrived.",
+                                    "$ref": "#/components/schemas/OrderAlertPriority"
+                                },
+                                "dnd": {
+                                    "type": "boolean",
+                                    "description": "\"Do not disturb\" was on: shown without a sound."
+                                }
+                            },
+                            "required": [
+                                "alert_id",
+                                "seq",
+                                "received_at",
+                                "clock",
+                                "shown",
+                                "priority",
+                                "dnd"
+                            ]
+                        },
+                        "maxItems": 50
+                    }
+                },
+                "required": [
+                    "device_uuid",
+                    "channel_enabled",
+                    "items"
+                ],
+                "title": "AlertReceiptsRequest"
             },
             "AnalyticsPlatform": {
                 "type": "integer",
@@ -212159,13 +213835,14 @@
             },
             "DeviceApp": {
                 "type": "string",
-                "description": "P6 stage B: which POS app a terminal runs, as the app says when it pairs (POST /devices/pair `app`). A waiter's phone and a cashier till are both `pos` terminals; the branch's default LAN hub is a cashier till, never a waiter's phone (App\\Domain\\Pos\\Lan\\BranchLan). Devices paired before this was recorded have none (null). P6 review (S4): the apps also say it on every request (HEADER); GET /pos/bootstrap and GET /pos/lan record it on a terminal that has none, and a terminal saying it runs another app than the cashier's never gets the hub's role.\n| |\n|---|\n| `cashier` <br/>  |\n| `waiter` <br/>  |\n| `kds` <br/>  |\n| `customer_display` <br/>  |\n| `courier` <br/> Phase 7 (docs/PHASE7_PLAN.md 6): the courier app. A person's own install (DeviceType::COURIER, registered after the courier signed in), never a paired terminal: a pairing code keeps no app for it (deviceType()). |",
+                "description": "P6 stage B: which POS app a terminal runs, as the app says when it pairs (POST /devices/pair `app`). A waiter's phone and a cashier till are both `pos` terminals; the branch's default LAN hub is a cashier till, never a waiter's phone (App\\Domain\\Pos\\Lan\\BranchLan). Devices paired before this was recorded have none (null). P6 review (S4): the apps also say it on every request (HEADER); GET /pos/bootstrap and GET /pos/lan record it on a terminal that has none, and a terminal saying it runs another app than the cashier's never gets the hub's role.\n| |\n|---|\n| `cashier` <br/>  |\n| `waiter` <br/>  |\n| `kds` <br/>  |\n| `customer_display` <br/>  |\n| `courier` <br/> Phase 7 (docs/PHASE7_PLAN.md 6): the courier app. A person's own install (DeviceType::COURIER, registered after the courier signed in), never a paired terminal: a pairing code keeps no app for it (deviceType()). |\n| `partner` <br/> Phase 8 (docs/PHASE8_PLAN.md 6.1): the partner's mobile app. A person's own install (DeviceType::PARTNER_MOBILE), never a paired terminal, as COURIER. |",
                 "enum": [
                     "cashier",
                     "waiter",
                     "kds",
                     "customer_display",
-                    "courier"
+                    "courier",
+                    "partner"
                 ],
                 "title": "DeviceApp"
             },
@@ -214435,6 +216112,145 @@
                     "address"
                 ],
                 "title": "Order"
+            },
+            "OrderAlertAckReason": {
+                "type": "string",
+                "description": "Phase 8 (4.3): order_alerts.ack_reason, what the answer was.\n| |\n|---|\n| `accepted` <br/> kind `accept` only |\n| `rejected` <br/>  |\n| `seen` <br/> kind `seen` only: \"Ko'rdim\", or a person moved the order on |",
+                "enum": [
+                    "accepted",
+                    "rejected",
+                    "seen"
+                ],
+                "title": "OrderAlertAckReason"
+            },
+            "OrderAlertAckVia": {
+                "type": "string",
+                "description": "Phase 8 (4.3): order_alerts.ack_via, where the answer came from, read from the request itself (guard, device type, route name) by the listener that closes the alert.\n| |\n|---|\n| `partner_app` <br/>  |\n| `pos` <br/> A till, a waiter's phone or a kitchen display |\n| `web` <br/>  |\n| `miniapp` <br/>  |\n| `telegram` <br/>  |\n| `system` <br/>  |\n| `unknown` <br/> The request could not be told: written rather than guessed |",
+                "enum": [
+                    "partner_app",
+                    "pos",
+                    "web",
+                    "miniapp",
+                    "telegram",
+                    "system",
+                    "unknown"
+                ],
+                "title": "OrderAlertAckVia"
+            },
+            "OrderAlertAwayRequest": {
+                "type": "object",
+                "description": "PUT /me/order-alert-away: \"not at work\" for so many minutes (the server's clock counts) or until a moment, or back at\nwork. One of the two fields, never both.",
+                "properties": {
+                    "minutes": {
+                        "type": "integer",
+                        "description": "From now, by the server's clock: right on a phone whose clock is wrong. At most 7 days. Not together with `until`.",
+                        "minimum": 1,
+                        "maximum": 10080
+                    },
+                    "until": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "ISO 8601 with a zone, in the future, at most 7 days ahead; null: back at work. One of `until` and `minutes` is required.",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:?\\d{2})$"
+                    }
+                },
+                "title": "OrderAlertAwayRequest"
+            },
+            "OrderAlertClock": {
+                "type": "string",
+                "description": "Phase 8 (partner/mobile/ALERT_NOTES.md): whose clock `received_at` of a receipt is.\n| |\n|---|\n| `corrected` <br/> The server's time, worked out by the phone from an answer's `server_time`: good for the delay of a ring |\n| `phone` <br/> The phone's own wall clock: kept, never used for a delay |",
+                "enum": [
+                    "corrected",
+                    "phone"
+                ],
+                "title": "OrderAlertClock"
+            },
+            "OrderAlertKind": {
+                "type": "string",
+                "description": "Phase 8 (docs/PHASE8_PLAN.md 4.3): order_alerts.kind, what the alert asks for.\n| |\n|---|\n| `accept` <br/> The order waits for \"accept\" or \"reject\" (cash, keshbek): only that decision answers it, never POST .../ack |\n| `seen` <br/> Paid online and accepted by the system: somebody must see it (\"Ko'rdim\") |",
+                "enum": [
+                    "accept",
+                    "seen"
+                ],
+                "title": "OrderAlertKind"
+            },
+            "OrderAlertMode": {
+                "type": "string",
+                "description": "Phase 8 (4.4, 5.3): order_alert_subscriptions.mode. No mode (null): the default of the role: a manager `ring`; an owner `escalation` when a manager of the same scope has the partner app, else `ring`.\n| |\n|---|\n| `ring` <br/> From the first ring |\n| `escalation` <br/> From the second step (90 s without an answer) |\n| `off` <br/>  |",
+                "enum": [
+                    "ring",
+                    "escalation",
+                    "off"
+                ],
+                "title": "OrderAlertMode"
+            },
+            "OrderAlertPriority": {
+                "type": "string",
+                "description": "Phase 8 (4.5): the priority a push had when the phone got it. FCM may lower HIGH to normal: such a ring comes late.\n",
+                "enum": [
+                    "high",
+                    "normal",
+                    "unknown"
+                ],
+                "title": "OrderAlertPriority"
+            },
+            "OrderAlertState": {
+                "type": "string",
+                "description": "Phase 8 (4.3): order_alerts.state. `ringing` goes to one of the other three once and never comes back.\n| |\n|---|\n| `ringing` <br/>  |\n| `acked` <br/> A person answered |\n| `void` <br/> Nothing to answer any more: the customer cancelled, the payment ran out, the centre stepped in |\n| `expired` <br/> Nobody answered in time. A late answer is still written (acked_at), the state stays |",
+                "enum": [
+                    "ringing",
+                    "acked",
+                    "void",
+                    "expired"
+                ],
+                "title": "OrderAlertState"
+            },
+            "OrderAlertSubscriptionsRequest": {
+                "type": "object",
+                "description": "PUT /me/order-alert-subscriptions: the whole list; what it leaves out goes back to the default of the role.",
+                "properties": {
+                    "subscriptions": {
+                        "type": "array",
+                        "description": "Each branch at most once; may be empty.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "branch_id": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ],
+                                    "description": "null: every branch without a row of its own.",
+                                    "minimum": 1
+                                },
+                                "mode": {
+                                    "anyOf": [
+                                        {
+                                            "description": "null: the default of the role.\n\n| |\n|---|\n| `ring` <br/> From the first ring |\n| `escalation` <br/> From the second step (90 s without an answer) |\n| `off` <br/>  |",
+                                            "$ref": "#/components/schemas/OrderAlertMode"
+                                        },
+                                        {
+                                            "type": "null"
+                                        }
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "branch_id",
+                                "mode"
+                            ]
+                        },
+                        "maxItems": 500,
+                        "uniqueItems": true
+                    }
+                },
+                "required": [
+                    "subscriptions"
+                ],
+                "title": "OrderAlertSubscriptionsRequest"
             },
             "OrderBill": {
                 "type": "object",
@@ -216884,6 +218700,18 @@
                     "grace_used_at"
                 ],
                 "title": "RefreshToken"
+            },
+            "RefundRoute": {
+                "type": "string",
+                "description": "How the money of a cancelled order goes back to the customer (App\\Services\\Payment\\RefundPlan), the one that asks least of the store first.\n| |\n|---|\n| `none` <br/> Nothing was paid, or nothing of it is left. |\n| `balance` <br/> Keshbek: back on the customer's balance at once. |\n| `provider_auto` <br/> The provider gives it back by itself (Paylov's payment/cancel). |\n| `manual` <br/> Somebody has to give it back by hand. |\n| `store_own` <br/> By hand too, and from the store's own provider account: RIZQIM holds none of it (StoreOwnRefund). |",
+                "enum": [
+                    "none",
+                    "balance",
+                    "provider_auto",
+                    "manual",
+                    "store_own"
+                ],
+                "title": "RefundRoute"
             },
             "Region": {
                 "type": "object",

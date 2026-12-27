@@ -4,51 +4,30 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'lines32.dart';
+import 'purchases.dart';
 
 part 'data314.g.dart';
 
 @JsonSerializable()
 class Data314 {
   const Data314({
-    required this.uuid,
     required this.branchId,
-    required this.receivedAt,
-    required this.note,
-    required this.createdByName,
-    required this.cashMovementUuid,
-    required this.cashMovementCategory,
-    required this.voidedAt,
-    required this.voidedByName,
-    required this.voidReason,
-    required this.lines,
-    this.totalAmount,
+    required this.seesMoney,
+    required this.from,
+    required this.to,
+    required this.purchases,
   });
 
   factory Data314.fromJson(Map<String, Object?> json) =>
       _$Data314FromJson(json);
 
-  final String uuid;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  @JsonKey(name: 'received_at')
-  final String receivedAt;
-  final String? note;
-  @JsonKey(name: 'created_by_name')
-  final String? createdByName;
-  @JsonKey(name: 'cash_movement_uuid')
-  final String? cashMovementUuid;
-  @JsonKey(name: 'cash_movement_category')
-  final String? cashMovementCategory;
-  @JsonKey(name: 'voided_at')
-  final String? voidedAt;
-  @JsonKey(name: 'voided_by_name')
-  final String? voidedByName;
-  @JsonKey(name: 'void_reason')
-  final String? voidReason;
-  final List<Lines32> lines;
-  @JsonKey(name: 'total_amount')
-  final String? totalAmount;
+  @JsonKey(name: 'sees_money')
+  final bool seesMoney;
+  final String from;
+  final String to;
+  final List<Purchases> purchases;
 
   Map<String, Object?> toJson() => _$Data314ToJson(this);
 }

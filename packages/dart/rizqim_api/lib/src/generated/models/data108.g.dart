@@ -7,15 +7,25 @@ part of 'data108.dart';
 // **************************************************************************
 
 Data108 _$Data108FromJson(Map<String, dynamic> json) => Data108(
-  changed: (json['changed'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
+  name: json['name'] as String,
+  quantity: (json['quantity'] as num).toInt(),
+  basePrice: json['base_price'] as String,
+  delta: json['delta'] as String,
+  price: json['price'] as String,
+  parts: (json['parts'] as List<dynamic>)
+      .map((e) => Parts.fromJson(e as Map<String, dynamic>))
       .toList(),
-  unchanged: (json['unchanged'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
-      .toList(),
+  fiscalMode: ComboFiscalMode.fromJson(json['fiscal_mode'] as String),
+  fiscal: Fiscal.fromJson(json['fiscal'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data108ToJson(Data108 instance) => <String, dynamic>{
-  'changed': instance.changed,
-  'unchanged': instance.unchanged,
+  'name': instance.name,
+  'quantity': instance.quantity,
+  'base_price': instance.basePrice,
+  'delta': instance.delta,
+  'price': instance.price,
+  'parts': instance.parts,
+  'fiscal_mode': instance.fiscalMode,
+  'fiscal': instance.fiscal,
 };

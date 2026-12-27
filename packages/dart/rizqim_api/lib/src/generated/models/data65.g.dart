@@ -7,35 +7,29 @@ part of 'data65.dart';
 // **************************************************************************
 
 Data65 _$Data65FromJson(Map<String, dynamic> json) => Data65(
-  id: (json['id'] as num).toInt(),
-  action: json['action'] as String,
-  actor: json['actor'] == null
-      ? null
-      : Actor.fromJson(json['actor'] as Map<String, dynamic>),
-  device: json['device'] == null
-      ? null
-      : Device11.fromJson(json['device'] as Map<String, dynamic>),
-  subjectType: json['subject_type'] as String?,
-  subjectId: (json['subject_id'] as num?)?.toInt(),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  before: json['before'] as Map<String, dynamic>?,
-  after: json['after'] as Map<String, dynamic>?,
-  meta: json['meta'] as Map<String, dynamic>?,
-  ip: json['ip'] as String?,
-  createdAt: json['created_at'] as String,
+  subtotal: json['subtotal'] as String,
+  discount: json['discount'] as String,
+  deliveryPrice: json['delivery_price'] as String,
+  packagingAmount: json['packaging_amount'] as String,
+  packagingLines: (json['packaging_lines'] as List<dynamic>)
+      .map((e) => PackagingLines.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  total: json['total'] as String,
+  branchId: (json['branch_id'] as num).toInt(),
+  minOrderAmount: json['min_order_amount'] as String,
+  meetsMinOrder: json['meets_min_order'] as bool,
+  keshbekHeldUntil: json['keshbek_held_until'] as String?,
 );
 
 Map<String, dynamic> _$Data65ToJson(Data65 instance) => <String, dynamic>{
-  'id': instance.id,
-  'action': instance.action,
-  'actor': instance.actor,
-  'device': instance.device,
-  'subject_type': instance.subjectType,
-  'subject_id': instance.subjectId,
+  'subtotal': instance.subtotal,
+  'discount': instance.discount,
+  'delivery_price': instance.deliveryPrice,
+  'packaging_amount': instance.packagingAmount,
+  'packaging_lines': instance.packagingLines,
+  'total': instance.total,
   'branch_id': instance.branchId,
-  'before': instance.before,
-  'after': instance.after,
-  'meta': instance.meta,
-  'ip': instance.ip,
-  'created_at': instance.createdAt,
+  'min_order_amount': instance.minOrderAmount,
+  'meets_min_order': instance.meetsMinOrder,
+  'keshbek_held_until': instance.keshbekHeldUntil,
 };

@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data126.dart';
+import 'data129.dart';
 
 part 'put_v1_owner_daily_menu_rotation_response.g.dart';
 
@@ -22,7 +22,7 @@ class PutV1OwnerDailyMenuRotationResponse {
 
   final bool success;
   final String message;
-  final Data126 data;
+  final Data129 data;
 
   Map<String, Object?> toJson() =>
       _$PutV1OwnerDailyMenuRotationResponseToJson(this);

@@ -7,13 +7,25 @@ part of 'data460.dart';
 // **************************************************************************
 
 Data460 _$Data460FromJson(Map<String, dynamic> json) => Data460(
-  payment: Payment11.fromJson(json['payment'] as Map<String, dynamic>),
-  refund: Refund.fromJson(json['refund'] as Map<String, dynamic>),
-  order: Order16.fromJson(json['order'] as Map<String, dynamic>),
+  serverTime: json['server_time'] as String,
+  clockSkewSeconds: (json['clock_skew_seconds'] as num?)?.toInt(),
+  clockWarning: json['clock_warning'] as bool,
+  stoppedAt: (json['stopped_at'] as num?)?.toInt(),
+  results: (json['results'] as List<dynamic>)
+      .map((e) => Results3.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  unreadable: (json['unreadable'] as List<dynamic>)
+      .map((e) => Unreadable.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  device: Device23.fromJson(json['device'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data460ToJson(Data460 instance) => <String, dynamic>{
-  'payment': instance.payment,
-  'refund': instance.refund,
-  'order': instance.order,
+  'server_time': instance.serverTime,
+  'clock_skew_seconds': instance.clockSkewSeconds,
+  'clock_warning': instance.clockWarning,
+  'stopped_at': instance.stoppedAt,
+  'results': instance.results,
+  'unreadable': instance.unreadable,
+  'device': instance.device,
 };

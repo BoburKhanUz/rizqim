@@ -4,16 +4,24 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'role3.dart';
+
 part 'data202.g.dart';
 
 @JsonSerializable()
 class Data202 {
-  const Data202({required this.deleted});
+  const Data202({
+    required this.role,
+    required this.permission,
+    required this.allowed,
+  });
 
   factory Data202.fromJson(Map<String, Object?> json) =>
       _$Data202FromJson(json);
 
-  final bool deleted;
+  final Role3 role;
+  final String permission;
+  final bool allowed;
 
   Map<String, Object?> toJson() => _$Data202ToJson(this);
 }

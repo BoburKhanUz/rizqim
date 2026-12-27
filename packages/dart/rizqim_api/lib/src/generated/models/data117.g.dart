@@ -7,31 +7,23 @@ part of 'data117.dart';
 // **************************************************************************
 
 Data117 _$Data117FromJson(Map<String, dynamic> json) => Data117(
-  saved: json['saved'] as bool,
-  target: json['target'] as String,
-  targetId: (json['target_id'] as num).toInt(),
-  name: json['name'] as String,
-  yieldUnit: json['yield_unit'] as String,
-  yieldInBatchUnits: json['yield_in_batch_units'] as bool,
-  recipe: json['recipe'] == null
-      ? null
-      : Recipe.fromJson(json['recipe'] as Map<String, dynamic>),
-  inherited: json['inherited'] == null
-      ? null
-      : Inherited.fromJson(json['inherited'] as Map<String, dynamic>),
-  versions: (json['versions'] as List<dynamic>)
-      .map((e) => Versions.fromJson(e as Map<String, dynamic>))
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows.fromJson(e as Map<String, dynamic>))
       .toList(),
+  modifiers: (json['modifiers'] as List<dynamic>)
+      .map((e) => Modifiers4.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  summary: Summary2.fromJson(json['summary'] as Map<String, dynamic>),
+  missingIngredients: (json['missing_ingredients'] as List<dynamic>)
+      .map((e) => MissingIngredients.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  generatedAt: json['generated_at'] as String,
 );
 
 Map<String, dynamic> _$Data117ToJson(Data117 instance) => <String, dynamic>{
-  'saved': instance.saved,
-  'target': instance.target,
-  'target_id': instance.targetId,
-  'name': instance.name,
-  'yield_unit': instance.yieldUnit,
-  'yield_in_batch_units': instance.yieldInBatchUnits,
-  'recipe': instance.recipe,
-  'inherited': instance.inherited,
-  'versions': instance.versions,
+  'rows': instance.rows,
+  'modifiers': instance.modifiers,
+  'summary': instance.summary,
+  'missing_ingredients': instance.missingIngredients,
+  'generated_at': instance.generatedAt,
 };

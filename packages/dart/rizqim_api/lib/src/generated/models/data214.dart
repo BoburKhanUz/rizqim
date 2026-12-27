@@ -4,55 +4,42 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'by_status.dart';
-import 'overdue.dart';
-import 'rows3.dart';
+import 'items12.dart';
 
 part 'data214.g.dart';
 
 @JsonSerializable()
 class Data214 {
   const Data214({
-    required this.from,
-    required this.to,
-    required this.branchId,
-    required this.events,
-    required this.cancelled,
-    required this.byStatus,
-    required this.guests,
-    required this.total,
-    required this.received,
-    required this.paid,
-    required this.outstanding,
-    required this.overdue,
-    required this.retained,
-    required this.refunded,
-    required this.transferPending,
-    required this.rows,
+    required this.id,
+    required this.uuid,
+    required this.name,
+    required this.perPersonPrice,
+    required this.minimumGuests,
+    required this.included,
+    required this.description,
+    required this.isActive,
+    required this.sortOrder,
+    required this.items,
   });
 
   factory Data214.fromJson(Map<String, Object?> json) =>
       _$Data214FromJson(json);
 
-  final String from;
-  final String to;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final int events;
-  final int cancelled;
-  @JsonKey(name: 'by_status')
-  final List<ByStatus> byStatus;
-  final int guests;
-  final String total;
-  final String received;
-  final String paid;
-  final String outstanding;
-  final Overdue overdue;
-  final String retained;
-  final String refunded;
-  @JsonKey(name: 'transfer_pending')
-  final String transferPending;
-  final List<Rows3> rows;
+  final int id;
+  final String uuid;
+  final String name;
+  @JsonKey(name: 'per_person_price')
+  final String perPersonPrice;
+  @JsonKey(name: 'minimum_guests')
+  final int minimumGuests;
+  final List<String> included;
+  final String? description;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  @JsonKey(name: 'sort_order')
+  final int sortOrder;
+  final List<Items12> items;
 
   Map<String, Object?> toJson() => _$Data214ToJson(this);
 }

@@ -6,16 +6,6 @@ import 'package:json_annotation/json_annotation.dart';
 
 @JsonEnum()
 enum Status6 {
-  @JsonValue('accepted')
-  accepted('accepted'),
-  @JsonValue('preparing')
-  preparing('preparing'),
-  @JsonValue('ready')
-  ready('ready'),
-  @JsonValue('on_the_way')
-  onTheWay('on_the_way'),
-  @JsonValue('delivered')
-  delivered('delivered'),
   @JsonValue('canceled')
   canceled('canceled'),
   @JsonValue('rejected')

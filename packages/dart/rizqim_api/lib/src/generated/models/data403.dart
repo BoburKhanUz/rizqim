@@ -4,38 +4,42 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch20.dart';
-import 'store6.dart';
-import 'device14.dart';
-import 'modules2.dart';
-import 'cart.dart';
+import 'account6.dart';
+import 'entries11.dart';
 
 part 'data403.g.dart';
 
 @JsonSerializable()
 class Data403 {
   const Data403({
-    required this.branch,
-    required this.store,
-    required this.device,
-    required this.tillUuid,
-    required this.modules,
-    required this.serverTime,
-    required this.cart,
+    required this.account,
+    required this.from,
+    required this.to,
+    required this.openingBalance,
+    required this.closingBalance,
+    required this.chargesTotal,
+    required this.repaymentsTotal,
+    required this.adjustmentsTotal,
+    required this.entries,
   });
 
   factory Data403.fromJson(Map<String, Object?> json) =>
       _$Data403FromJson(json);
 
-  final Branch20 branch;
-  final Store6? store;
-  final Device14 device;
-  @JsonKey(name: 'till_uuid')
-  final String? tillUuid;
-  final Modules2 modules;
-  @JsonKey(name: 'server_time')
-  final String serverTime;
-  final Cart? cart;
+  final Account6 account;
+  final String from;
+  final String to;
+  @JsonKey(name: 'opening_balance')
+  final String openingBalance;
+  @JsonKey(name: 'closing_balance')
+  final String closingBalance;
+  @JsonKey(name: 'charges_total')
+  final String chargesTotal;
+  @JsonKey(name: 'repayments_total')
+  final String repaymentsTotal;
+  @JsonKey(name: 'adjustments_total')
+  final String adjustmentsTotal;
+  final List<Entries11> entries;
 
   Map<String, Object?> toJson() => _$Data403ToJson(this);
 }

@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data152.dart';
+import 'data155.dart';
 
 part 'get_v1_owner_fiscal_ofd_marketplace_response.g.dart';
 
@@ -22,7 +22,7 @@ class GetV1OwnerFiscalOfdMarketplaceResponse {
 
   final bool success;
   final String message;
-  final Data152 data;
+  final Data155 data;
 
   Map<String, Object?> toJson() =>
       _$GetV1OwnerFiscalOfdMarketplaceResponseToJson(this);

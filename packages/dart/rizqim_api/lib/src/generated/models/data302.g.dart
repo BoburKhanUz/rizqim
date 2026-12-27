@@ -6,9 +6,16 @@ part of 'data302.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data302 _$Data302FromJson(Map<String, dynamic> json) =>
-    Data302(count: Count3.fromJson(json['count'] as Map<String, dynamic>));
+Data302 _$Data302FromJson(Map<String, dynamic> json) => Data302(
+  branchId: (json['branch_id'] as num).toInt(),
+  counts: (json['counts'] as List<dynamic>)
+      .map((e) => Counts6.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  nextCursor: json['next_cursor'] as String?,
+);
 
 Map<String, dynamic> _$Data302ToJson(Data302 instance) => <String, dynamic>{
-  'count': instance.count,
+  'branch_id': instance.branchId,
+  'counts': instance.counts,
+  'next_cursor': instance.nextCursor,
 };

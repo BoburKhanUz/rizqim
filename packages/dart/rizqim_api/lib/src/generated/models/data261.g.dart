@@ -7,21 +7,13 @@ part of 'data261.dart';
 // **************************************************************************
 
 Data261 _$Data261FromJson(Map<String, dynamic> json) => Data261(
-  period: Period8.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  hours: (json['hours'] as List<dynamic>)
-      .map((e) => Hours.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  peak: json['peak'] == null
-      ? null
-      : Peak.fromJson(json['peak'] as Map<String, dynamic>),
-  totals: Totals6.fromJson(json['totals'] as Map<String, dynamic>),
+  queued: json['queued'] as bool,
+  businessDate: json['business_date'] as String,
+  chats: (json['chats'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data261ToJson(Data261 instance) => <String, dynamic>{
-  'period': instance.period,
-  'branch_id': instance.branchId,
-  'hours': instance.hours,
-  'peak': instance.peak,
-  'totals': instance.totals,
+  'queued': instance.queued,
+  'business_date': instance.businessDate,
+  'chats': instance.chats,
 };

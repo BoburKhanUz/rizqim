@@ -4,32 +4,39 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user.dart';
-import 'store.dart';
-import 'deletion6.dart';
+import 'order_status.dart';
+import 'reasons.dart';
+import 'refund_route.dart';
+import 'refunds12.dart';
 
 part 'data489.g.dart';
 
 @JsonSerializable()
 class Data489 {
   const Data489({
-    required this.user,
-    required this.store,
-    required this.smsVerificationRequired,
-    this.deletion,
-    this.accountDeletion,
+    required this.status,
+    required this.allowed,
+    required this.reasons,
+    required this.paidAmount,
+    required this.refund,
+    required this.refunds,
+    required this.text,
+    required this.holdRequired,
   });
 
   factory Data489.fromJson(Map<String, Object?> json) =>
       _$Data489FromJson(json);
 
-  final User user;
-  final Store? store;
-  @JsonKey(name: 'sms_verification_required')
-  final bool smsVerificationRequired;
-  final Deletion6? deletion;
-  @JsonKey(name: 'account_deletion')
-  final bool? accountDeletion;
+  final OrderStatus status;
+  final bool allowed;
+  final List<Reasons> reasons;
+  @JsonKey(name: 'paid_amount')
+  final String paidAmount;
+  final RefundRoute refund;
+  final List<Refunds12> refunds;
+  final String text;
+  @JsonKey(name: 'hold_required')
+  final bool holdRequired;
 
   Map<String, Object?> toJson() => _$Data489ToJson(this);
 }

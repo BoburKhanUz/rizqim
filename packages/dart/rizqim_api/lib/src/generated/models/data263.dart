@@ -4,8 +4,9 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period9.dart';
-import 'products9.dart';
+import 'period7.dart';
+import 'steps.dart';
+import 'weeks.dart';
 
 part 'data263.g.dart';
 
@@ -17,13 +18,14 @@ class Data263 {
     required this.dataSince,
     required this.minGroup,
     required this.suppressedWeeks,
-    required this.products,
+    required this.steps,
+    required this.weeks,
   });
 
   factory Data263.fromJson(Map<String, Object?> json) =>
       _$Data263FromJson(json);
 
-  final Period9 period;
+  final Period7 period;
   final bool collecting;
   @JsonKey(name: 'data_since')
   final String? dataSince;
@@ -31,7 +33,8 @@ class Data263 {
   final int minGroup;
   @JsonKey(name: 'suppressed_weeks')
   final int suppressedWeeks;
-  final List<Products9> products;
+  final List<Steps> steps;
+  final List<Weeks> weeks;
 
   Map<String, Object?> toJson() => _$Data263ToJson(this);
 }

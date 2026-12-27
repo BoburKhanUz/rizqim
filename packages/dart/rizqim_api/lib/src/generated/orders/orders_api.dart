@@ -148,7 +148,10 @@ abstract class OrdersApi {
   ///
   /// 403/422 when the order's status does not allow it or the courier is not the store's. P2-30: by permission.
   /// (orders.assign_courier with orders.manage on this order: OrderPolicy::assignCourier), not by role. `user` and.
-  /// `courier` in the answer are {id, name, phone} (wave X round 2).
+  /// `courier` in the answer are {id, name, phone} (wave X round 2). Phase 8: `expect_status` (optional): the status.
+  /// the person saw, as on POST /staff/orders/{uuid}/status. The order has another one by now: 409 with `data.reason`.
+  /// `stale` and the `status` it has, nothing changed. The courier it already has asked for again is the unchanged.
+  /// 200. Left out: nothing is compared.
   @POST('/v1/orders/{uuid}/assign-courier')
   Future<PostV1OrdersUuidAssignCourierResponse> orderAssignCourier({
     @Path('uuid') required String uuid,

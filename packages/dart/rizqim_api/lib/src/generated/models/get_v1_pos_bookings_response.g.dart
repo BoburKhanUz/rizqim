@@ -11,7 +11,7 @@ GetV1PosBookingsResponse _$GetV1PosBookingsResponseFromJson(
 ) => GetV1PosBookingsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data362.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data365.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1PosBookingsResponseToJson(

@@ -7,21 +7,27 @@ part of 'data489.dart';
 // **************************************************************************
 
 Data489 _$Data489FromJson(Map<String, dynamic> json) => Data489(
-  user: User.fromJson(json['user'] as Map<String, dynamic>),
-  store: json['store'] == null
-      ? null
-      : Store.fromJson(json['store'] as Map<String, dynamic>),
-  smsVerificationRequired: json['sms_verification_required'] as bool,
-  deletion: json['deletion'] == null
-      ? null
-      : Deletion6.fromJson(json['deletion'] as Map<String, dynamic>),
-  accountDeletion: json['account_deletion'] as bool?,
+  status: OrderStatus.fromJson(json['status'] as String),
+  allowed: json['allowed'] as bool,
+  reasons: (json['reasons'] as List<dynamic>)
+      .map((e) => Reasons.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  paidAmount: json['paid_amount'] as String,
+  refund: RefundRoute.fromJson(json['refund'] as String),
+  refunds: (json['refunds'] as List<dynamic>)
+      .map((e) => Refunds12.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  text: json['text'] as String,
+  holdRequired: json['hold_required'] as bool,
 );
 
 Map<String, dynamic> _$Data489ToJson(Data489 instance) => <String, dynamic>{
-  'user': instance.user,
-  'store': instance.store,
-  'sms_verification_required': instance.smsVerificationRequired,
-  'deletion': instance.deletion,
-  'account_deletion': instance.accountDeletion,
+  'status': instance.status,
+  'allowed': instance.allowed,
+  'reasons': instance.reasons,
+  'paid_amount': instance.paidAmount,
+  'refund': instance.refund,
+  'refunds': instance.refunds,
+  'text': instance.text,
+  'hold_required': instance.holdRequired,
 };

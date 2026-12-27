@@ -4,43 +4,54 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'opening_hours.dart';
-
 part 'data88.g.dart';
 
 @JsonSerializable()
 class Data88 {
   const Data88({
+    required this.id,
     required this.branchId,
-    required this.configured,
-    required this.pickupMinLeadMinutes,
-    required this.pickupSlotMinutes,
-    required this.pickupMaxDaysAhead,
-    required this.pickupPrepMinutes,
-    required this.roundTheClock,
-    required this.openingHours,
-    required this.updatedAt,
+    required this.name,
+    required this.basis,
+    required this.basisLabel,
+    required this.categoryId,
+    required this.productId,
+    required this.quantity,
+    required this.unitPrice,
+    required this.mxik,
+    required this.packageCode,
+    required this.unit,
+    required this.orderTypes,
+    required this.isActive,
+    required this.sortOrder,
   });
 
   factory Data88.fromJson(Map<String, Object?> json) => _$Data88FromJson(json);
 
+  final int id;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final bool configured;
-  @JsonKey(name: 'pickup_min_lead_minutes')
-  final int pickupMinLeadMinutes;
-  @JsonKey(name: 'pickup_slot_minutes')
-  final int pickupSlotMinutes;
-  @JsonKey(name: 'pickup_max_days_ahead')
-  final int pickupMaxDaysAhead;
-  @JsonKey(name: 'pickup_prep_minutes')
-  final int pickupPrepMinutes;
-  @JsonKey(name: 'round_the_clock')
-  final bool roundTheClock;
-  @JsonKey(name: 'opening_hours')
-  final OpeningHours openingHours;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
+  final String name;
+  final String basis;
+  @JsonKey(name: 'basis_label')
+  final String basisLabel;
+  @JsonKey(name: 'category_id')
+  final int? categoryId;
+  @JsonKey(name: 'product_id')
+  final int? productId;
+  final int quantity;
+  @JsonKey(name: 'unit_price')
+  final String unitPrice;
+  final String? mxik;
+  @JsonKey(name: 'package_code')
+  final String? packageCode;
+  final String unit;
+  @JsonKey(name: 'order_types')
+  final List<String> orderTypes;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  @JsonKey(name: 'sort_order')
+  final int sortOrder;
 
   Map<String, Object?> toJson() => _$Data88ToJson(this);
 }

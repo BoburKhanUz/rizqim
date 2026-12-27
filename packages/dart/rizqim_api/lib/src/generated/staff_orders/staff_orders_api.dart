@@ -24,9 +24,10 @@ abstract class StaffOrdersApi {
   /// (with the same filters) until it is null. Filters: `branch_id` (one branch; another branch the caller does not.
   /// work in is 403, another store's 404), `scope` (`active`: still in progress, `history`: delivered, cancelled,.
   /// rejected, refunded), `status` (comma-separated), `type`, `channel`, `date` or `from`/`to` (days in the store's.
-  /// time zone, at most 93 days), `q` (the start of the order number). Needs orders.view (owner, manager, cashier,.
-  /// waiter, cook). Contact details and the address only for orders.manage. P2-30: `waiting_seconds` as on the kitchen.
-  /// tickets (from acceptance, or creation, to now or to when it became ready).
+  /// time zone, at most 93 days), `q` (the start of the order number, with or without `ORD-`; the order with exactly.
+  /// this number opens the first page, whatever its age). Needs orders.view (owner, manager, cashier, waiter, cook).
+  /// Contact details and the address only for orders.manage. P2-30: `waiting_seconds` as on the kitchen tickets (from.
+  /// acceptance, or creation, to now or to when it became ready).
   ///
   /// [branchId] - One branch of the store; omit for every branch the caller works in.
   ///
@@ -44,7 +45,7 @@ abstract class StaffOrdersApi {
   ///
   /// [to] - Last day (Y-m-d, store time zone), inclusive.
   ///
-  /// [q] - Start of the order number (short code), 1-20 letters or digits.
+  /// [q] - Start of the order number (short code) as people read it, in any case, 1-20 characters: `ORD-AB12CD`, `ordab12`, `ab12` and `#ORD-AB12CD` all find ORD-AB12CD.
   ///
   /// [perPage] - Page size, 1-100 (larger values are capped).
   ///
@@ -74,7 +75,10 @@ abstract class StaffOrdersApi {
   /// once a refund of money paid into the store's own provider account was recorded (the store gives it back from its.
   /// own cabinet: RIZQIM holds none of it), else null; `refund_returned` whether that refund is done (the provider's.
   /// cancel arrived, or a RIZQIM team member recorded the store's refund: show "refunded", never "refund it" again),.
-  /// null when there is no such refund.
+  /// null when there is no such refund. Phase 8: `accepted_by`: the member of the store's staff who accepted the order.
+  /// (null: nobody yet, or not one of them), and `next_statuses`: what this person may set now (draw a button.
+  /// for each; empty: none) with POST /staff/orders/{uuid}/status, `courier_assigned` with POST.
+  /// /orders/{uuid}/assign-courier; both only in a store with the partner app.
   ///
   /// [ifNoneMatch] - Optional: the ETag of the last 200 answer. While nothing it depends on has changed the answer is 304 with no body: keep the last body and the time it was received.
   @GET('/v1/staff/orders/{uuid}')
@@ -95,6 +99,12 @@ abstract class StaffOrdersApi {
   /// A POS order (pos_hall, pos_takeaway) is only moved through the kitchen here (accepted, preparing, ready): it ends.
   /// at the till (POST /pos/orders/{uuid}/close or /cancel), so `delivered`, `canceled`, `rejected` and `on_the_way`.
   /// are a 422 with `data.reason` `pos_order`.
+  /// Phase 8: `expect_status` (optional): the status the person saw when they decided. The order has another one by.
+  /// now: 409 with `data.reason` `stale` and the `status` it has, nothing changed. The status it already has asked for.
+  /// again is still the unchanged 200. Left out: nothing is compared.
+  /// `refund` and `paid_amount` (optional, only read when cancelling or rejecting): the two fields of the cancel preview.
+  /// the person was shown. Other money by now (a payment landed): 409 `stale` with the new preview in `data.preview`,.
+  /// nothing changed: show it and let the person decide again. Left out: not compared.
   @POST('/v1/staff/orders/{uuid}/status')
   Future<PostV1StaffOrdersUuidStatusResponse> staffOrderUpdateStatus({
     @Path('uuid') required String uuid,

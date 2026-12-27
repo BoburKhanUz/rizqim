@@ -6,12 +6,9 @@ part of 'data141.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data141 _$Data141FromJson(Map<String, dynamic> json) => Data141(
-  employee: User.fromJson(json['employee'] as Map<String, dynamic>),
-  inviteLink: json['invite_link'] as String,
-);
+Data141 _$Data141FromJson(Map<String, dynamic> json) =>
+    Data141(id: (json['id'] as num).toInt());
 
 Map<String, dynamic> _$Data141ToJson(Data141 instance) => <String, dynamic>{
-  'employee': instance.employee,
-  'invite_link': instance.inviteLink,
+  'id': instance.id,
 };

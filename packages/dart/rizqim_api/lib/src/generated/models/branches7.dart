@@ -1,0 +1,20 @@
+// coverage:ignore-file
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, unused_import, invalid_annotation_target, unnecessary_import
+
+import 'package:json_annotation/json_annotation.dart';
+
+part 'branches7.g.dart';
+
+@JsonSerializable()
+class Branches7 {
+  const Branches7({required this.id, required this.name});
+
+  factory Branches7.fromJson(Map<String, Object?> json) =>
+      _$Branches7FromJson(json);
+
+  final int id;
+  final String name;
+
+  Map<String, Object?> toJson() => _$Branches7ToJson(this);
+}
