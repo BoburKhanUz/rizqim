@@ -894,7 +894,13 @@ export class FakeApi {
   // POST /orders/{uuid}/status: staff move the order along, or cancel / reject it with a reason
   private changeStatus(order: Order, body: Record<string, unknown>): ApiReply {
     const next = body.status as OrderStatus
-    if (!NEXT_STATUSES[order.status]?.includes(next)) {
+    // CourierDeliveryTracker::refuseUnconfirmed: this route takes no code, and the order's own courier needs one
+    if (next === 'delivered' && this.couriers.refuseCode(order, this.user, undefined)) {
+      return { status: 409, body: { success: false, message: "Kodni ilova yoki Mini App'da kiriting.", data: { reason: 'confirmation_required' } } }
+    }
+    // With the courier app an order can be cancelled after the hand-over too
+    const withCourier = this.couriers.on && next === 'canceled' && ['courier_assigned', 'on_the_way'].includes(order.status)
+    if (!withCourier && !NEXT_STATUSES[order.status]?.includes(next)) {
       return fail(422, `Buyurtmani "${order.status}" holatidan "${String(next)}" holatiga o'tkazib bo'lmaydi.`)
     }
     if (next === 'canceled' || next === 'rejected') {

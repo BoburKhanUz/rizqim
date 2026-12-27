@@ -10,7 +10,6 @@ import {
   getDeliveryDecisions,
   isCourierAppOff,
   mainDecision,
-  useMyPermissions,
   type DeliveryDecisionKind,
   type DeliveryRow,
   type StaffOrder,
@@ -18,25 +17,24 @@ import {
 import { useDeliveryOfOrder } from '../../hooks/useDeliveryOfOrder';
 import { useStaffText } from '../../hooks/useStaffText';
 import { hapticFeedback } from '../../lib/telegram';
+import { useAuthStore } from '../../store/authStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { Button, Card, cx, InlineError, Section, Skeleton } from '../ui';
 import { DeliveryDecisionDialog } from './DeliveryDecisionDialog';
 import { DELIVERY_TEXT } from './deliveryText';
 import { Pill } from './Pill';
 
-const NOBODY: readonly string[] = [];
-
 // Phase 7 (K1): the decisions about the order's delivery for a manager without a computer: the same ones, in the same words,
 // as the panel's "Kuryerlar" page. Nothing at all in a store without the courier app.
 export function DeliveryDecisions({ order }: { order: Pick<StaffOrder, 'uuid' | 'type' | 'status'> }) {
-  const { on, delivery } = useDeliveryOfOrder(order);
-  return on ? <Delivery delivery={delivery} /> : null;
+  const { sees, delivery, permissions } = useDeliveryOfOrder(order);
+  return sees ? <Delivery delivery={delivery} permissions={permissions} /> : null;
 }
 
-function Delivery({ delivery }: { delivery: ReturnType<typeof useDeliveryOfOrder>['delivery'] }) {
+function Delivery({ delivery, permissions }: Pick<ReturnType<typeof useDeliveryOfOrder>, 'delivery' | 'permissions'>) {
   const language = useLanguageStore((state) => state.language);
   const tx = useStaffText(DELIVERY_TEXT);
-  const permissions = useMyPermissions().data?.permissions ?? NOBODY;
+  const viewerId = useAuthStore((state) => state.user?.id ?? null);
   // The delivery as it was when the button was pressed: its version goes with the decision
   const [chosen, setChosen] = useState<{ kind: DeliveryDecisionKind; row: DeliveryRow } | null>(null);
   const [done, setDone] = useState('');
@@ -82,7 +80,7 @@ function Delivery({ delivery }: { delivery: ReturnType<typeof useDeliveryOfOrder
     );
   }
 
-  const decisions = getDeliveryDecisions(row, permissions);
+  const decisions = getDeliveryDecisions(row, permissions, viewerId);
   const main = mainDecision(row, decisions);
   return (
     <Section title={tx('section')}>

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { actionLabel } from '@rizqim/staff';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MainButtonHost } from '../components/ui/MainButtonHost';
@@ -41,7 +42,7 @@ afterEach(() => {
 });
 
 const bodies = () => calls.filter((call) => call.method === 'POST').map((call) => call.body);
-async function deliver() {
+async function deliver(button: RegExp = /Yetkazib berdim/) {
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
@@ -50,7 +51,7 @@ async function deliver() {
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  fireEvent.click(await screen.findByRole('button', { name: /Yetkazib berdim/ }));
+  fireEvent.click(await screen.findByRole('button', { name: button }));
 }
 const enter = (dialog: HTMLElement, code: string) => {
   fireEvent.change(within(dialog).getByLabelText('Kod'), { target: { value: code } });
@@ -84,7 +85,36 @@ describe('CourierDashboard: the code of the customer', () => {
     answer = (code) => refuse(code === undefined ? 'confirmation_required' : 'code_locked');
     await deliver();
     enter(await screen.findByRole('dialog'), '1111');
-    expect(await screen.findByText(/buyurtmani endi menejer yopadi/)).toBeInTheDocument();
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(/5 marta noto'g'ri.*topshirilganini do'kon tasdiqlaydi/);
     expect(screen.queryByLabelText('Kod')).not.toBeInTheDocument();
+  });
+
+  it('says what to do when the customer has no app to read a code from', async () => {
+    answer = () => refuse('confirmation_required');
+    await deliver();
+    expect(await screen.findByRole('dialog')).toHaveTextContent(/telefon yoki kassa orqali.*Do'konga qo'ng'iroq qiling/);
+  });
+
+  it.each([
+    ['uz', "Bu buyurtmani shu yerdan yopib bo'lmadi"],
+    ['ru', 'Отсюда этот заказ закрыть не получилось'],
+    ['en', 'This order could not be closed from here'],
+  ] as const)('closes the field when the refusal is not about the code (%s)', async (language, words) => {
+    useLanguageStore.setState({ language });
+    answer = (code) => (code === undefined ? refuse('confirmation_required') : reply(409, { success: false, message: 'x', data: { reason: 'final_state' } }));
+    await deliver(new RegExp(actionLabel('confirm_delivery', language, 'courier')));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: '4821' } });
+    fireEvent.click(within(dialog).getAllByRole('button').at(-1)!);
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(words);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('keeps the field when no answer came', async () => {
+    answer = (code) => (code === undefined ? refuse('confirmation_required') : reply(503));
+    await deliver();
+    enter(await screen.findByRole('dialog'), '4821');
+    expect(await screen.findByText(/Internetni tekshirib, yana bosing/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Kod')).toBeInTheDocument();
   });
 });

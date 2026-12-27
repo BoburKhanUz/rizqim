@@ -15,7 +15,11 @@ export function OrderCourier({ order }: { order: Pick<Order, 'delivery_code'> })
       </p>
       <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-footnote font-medium">
         <span>{t('code')}</span>{' '}
-        <span className="select-text text-title font-bold tracking-[0.25em]">{order.delivery_code}</span>
+        <span aria-hidden="true" className="select-text text-title font-bold tracking-[0.25em]">
+          {order.delivery_code}
+        </span>
+        {/* A screen reader would say "four thousand eight hundred twenty-one"; the courier needs the digits */}
+        <span className="sr-only">{[...order.delivery_code].join(' ')}</span>
       </p>
       <p className="text-footnote">{t('codeHint')}</p>
     </div>

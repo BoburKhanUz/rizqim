@@ -97,11 +97,12 @@ export function DeliveryCard({ row, decisions, now, showBranch, onDecide }: { ro
   );
 }
 
+// The label stands beside its text, and above it when large letters leave no room for both
 function Line({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex gap-3">
-      <dt className="w-20 shrink-0 text-fg-muted">{label}</dt>
-      <dd className="min-w-0 flex-1 break-words text-fg">{children}</dd>
+    <div className="flex flex-wrap gap-x-3">
+      <dt className="min-w-20 text-fg-muted">{label}</dt>
+      <dd className="min-w-0 grow basis-40 break-words text-fg">{children}</dd>
     </div>
   );
 }

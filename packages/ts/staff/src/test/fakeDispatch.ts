@@ -56,8 +56,9 @@ export class FakeDispatch {
   settings: DispatchSettings;
   // Called when a move changes the order itself (delivered, canceled, on_the_way)
   onOrder: (orderUuid: string, status: 'delivered' | 'canceled' | 'on_the_way') => void = () => {};
-  // The answers already given, by person and key: the same key is answered the same and does nothing twice
-  private answers = new Map<string, DispatchReply>();
+  // The successes already given, by person and key, with the request they answered: the same key is answered the same and does
+  // nothing twice
+  private answers = new Map<string, { request: string; reply: DispatchReply }>();
   private counter = 0;
   private readonly fixture: (name: string) => CourierFixture;
 
@@ -144,12 +145,17 @@ export class FakeDispatch {
     return { status, body: { ...response, data: response.data === null && Object.keys(data).length === 0 ? null : { ...response.data, ...data } } };
   }
 
-  // idempotency.required: 400 without a key, the first answer again with the same one
+  // idempotency.required: 400 without a key. IdempotencyService: a success again with the same key, 409 when the key comes with
+  // another request to the same route (another record or body), and a key whose request was refused is free again
   private once(req: DispatchRequest, person: DispatchPerson, work: () => DispatchReply): DispatchReply {
     if (!req.idempotencyKey?.trim()) return refuse(400, "Idempotency-Key sarlavhasi shart: har amal uchun yangi UUID, qayta yuborishda o'sha kalit.", { reason: 'idempotency_key_required' });
-    const key = `${person.id}:${req.path}:${req.idempotencyKey}`;
-    const reply = this.answers.get(key) ?? work();
-    if (reply.status < 500) this.answers.set(key, reply);
+    const route = req.path.replace(/^(\/v1\/dispatch\/\w+)\/[^/]+\//, '$1/*/');
+    const key = `${person.id}:${req.method} ${route}:${req.idempotencyKey}`;
+    const request = JSON.stringify([req.method, req.path, Object.entries(req.body ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))]);
+    const known = this.answers.get(key);
+    if (known && known.request !== request) return refuse(409, "Bu Idempotency-Key boshqa so'rov uchun ishlatilgan. Yangi so'rov uchun yangi kalit yuboring.", []);
+    const reply = known?.reply ?? work();
+    if (reply.status < 300) this.answers.set(key, { request, reply: structuredClone(reply) });
     return structuredClone(reply);
   }
 
@@ -167,7 +173,8 @@ export class FakeDispatch {
         (person.branchId === null || one.branch_id === person.branchId) &&
         (!query.branch_id || one.branch_id === Number(query.branch_id)) &&
         (!held || one.held) &&
-        (query.state ? one.state === query.state : held || !FINAL.includes(one.state)),
+        (!query.order_uuid || one.order_uuid === query.order_uuid) &&
+        (query.state ? one.state === query.state : held || query.order_uuid !== undefined || !FINAL.includes(one.state)),
     );
     const from = query.cursor ? Number(query.cursor) : 0;
     return ok({
@@ -233,6 +240,8 @@ export class FakeDispatch {
       case 'override-confirm':
         if (final) return this.refusal('dispatch.override_confirm.409.final_state');
         if (!AWAY.includes(one.state)) return refuse(409, "Yetkazishning hozirgi holatida bunday qilib bo'lmaydi.", { reason: 'invalid_state' });
+        // CourierDeliveryTracker::refuseUnconfirmed: whoever carries it needs the customer's code, whatever else they may do
+        if (one.confirmation === 'code' && one.courier?.id === person.id) return refuse(409, "Kodni ilova yoki Mini App'da kiriting.", { reason: 'confirmation_required' });
         this.onOrder(one.order_uuid, 'delivered');
         return done({ state: 'delivered', held: false, times: { ...one.times, completed_at: now } });
       case 'returned':

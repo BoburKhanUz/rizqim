@@ -5,7 +5,8 @@ import { deliveryCodeProblem } from '../api/deliveryCode';
 import { completeOrder } from '../api/orders';
 import { courierFixture } from '../test/courierFixtures';
 import { json, makeQueryClient, mockFetch, ok, testApi, wrapperFor } from '../test/helpers';
-import { DeliveryChangedError, useCourierApp, useCourierIssues, useDeliveryBoard, useDeliveryDecision, useEndCourierShift, useOrderDelivery, useResolveCourierIssue, useSaveDispatchSettings, withActionKey } from './dispatch';
+import { FakeDispatch } from '../test/fakeDispatch';
+import { DeliveryChangedError, useCourierApp, useCourierIssues, useDeliveryBoard, useDeliveryDecision, useDispatchSettings, useEndCourierShift, useLiveCouriers, useOrderDelivery, useResolveCourierIssue, useSaveDispatchSettings, withActionKey } from './dispatch';
 
 const answer = (name: string) => () => {
   const fixture = courierFixture(name);
@@ -42,6 +43,50 @@ describe('useCourierApp', () => {
     expect(refused.result.current.on).toBeUndefined();
   });
 
+  it('does not ask again on every screen after a refusal, and asks once more after a failure', async () => {
+    let answers: Array<() => Response> = [];
+    const { calls } = mockFetch({ [`GET ${D}/couriers/live`]: () => (answers.shift() ?? FORBIDDEN)() });
+    const queryClient = makeQueryClient();
+    const open = () => renderHook(() => useCourierApp(['orders.assign_courier']), { wrapper: wrapperFor(queryClient) });
+    for (let screen = 0; screen < 3; screen++) {
+      const { result, unmount } = open();
+      await waitFor(() => expect(result.current.failed).toBe(true));
+      unmount();
+    }
+    expect(calls).toHaveLength(1);
+
+    queryClient.clear();
+    answers = [() => json({ message: 'x' }, 503), answer('dispatch.couriers_live')];
+    const { result } = open();
+    await waitFor(() => expect(result.current.on).toBe(true), { timeout: 3000 });
+    expect(calls).toHaveLength(3);
+  });
+
+  it('learns the permissions of somebody unknown only when they are refused', async () => {
+    let live = OFF;
+    let permissions = ['orders.view'];
+    const { calls } = mockFetch({
+      [`GET ${D}/couriers/live`]: () => live(),
+      [`GET ${D}/issues`]: answer('dispatch.issues'),
+      'GET /api/v1/me/permissions': () => ok({ role: 'manager', permissions }),
+    });
+    const paths = () => calls.splice(0).map((call) => new URL(call.url).pathname);
+    // A store without the app: one question, as ever
+    const off = setup(() => useCourierApp(null));
+    await waitFor(() => expect(off.result.current.on).toBe(false));
+    expect(paths()).toEqual([`${D}/couriers/live`]);
+    // Nothing of it is theirs: to them it is off
+    live = FORBIDDEN;
+    const none = setup(() => useCourierApp(null));
+    await waitFor(() => expect(none.result.current.on).toBe(false));
+    expect(paths()).toEqual([`${D}/couriers/live`, '/api/v1/me/permissions']);
+    // They may read another part
+    permissions = ['orders.cancel'];
+    const other = setup(() => useCourierApp(null));
+    await waitFor(() => expect(other.result.current.on).toBe(true));
+    expect(paths()).toEqual([`${D}/couriers/live`, '/api/v1/me/permissions', `${D}/issues`]);
+  });
+
   it('learns from any dispatch read that the app went off', async () => {
     let on = true;
     mockFetch({ [`GET ${D}/issues`]: () => (on ? answer('dispatch.issues')() : OFF()) });
@@ -74,6 +119,106 @@ describe('the lists', () => {
     });
     const { result } = setup(() => useOrderDelivery('wanted'));
     await waitFor(() => expect(result.current.data?.order_uuid).toBe('wanted'));
+  });
+});
+
+describe('more than a list can hold', () => {
+  const endless = (request: Request) => ok({ deliveries: [{ ...first, uuid: `d-${new URL(request.url).searchParams.get('cursor') ?? '0'}` }], next_cursor: `${Number(new URL(request.url).searchParams.get('cursor') ?? 0) + 1}` });
+
+  it('says that there is more held food than it shows', async () => {
+    mockFetch({ [`GET ${D}/deliveries`]: endless });
+    const { result } = setup(() => useDeliveryBoard({ state: null, branchId: null }));
+    await waitFor(() => expect(result.current.rows).toBeDefined());
+    expect(result.current.heldTruncated).toBe(true);
+  });
+
+  it("asks for the one order's delivery, and says it could not look through all when the server ignores that", async () => {
+    const { calls } = mockFetch({ [`GET ${D}/deliveries`]: endless });
+    const { result } = setup(() => useOrderDelivery('wanted'));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(calls.every((call) => new URL(call.url).searchParams.get('order_uuid') === 'wanted')).toBe(true);
+  });
+
+  it('does not take a finished delivery whose food is back for an open one', async () => {
+    mockFetch({ [`GET ${D}/deliveries`]: (request) => ok({ deliveries: new URL(request.url).searchParams.get('held') ? [] : [{ ...first, state: 'delivered' }], next_cursor: null }) });
+    const { result } = setup(() => useOrderDelivery(first.order_uuid));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toBeNull();
+  });
+
+  it('stops asking about an order that is over once nothing of it is left', async () => {
+    let rows: Delivery[] = [{ ...first, state: 'canceled' }];
+    const { calls } = mockFetch({ [`GET ${D}/deliveries`]: () => ok({ deliveries: rows, next_cursor: null }) });
+    const { result } = setup(() => useOrderDelivery(first.order_uuid, { refetchInterval: 20, orderOver: true }));
+    await waitFor(() => expect(calls.length).toBeGreaterThan(4));
+    rows = [];
+    await waitFor(() => expect(result.current.data).toBeNull());
+    const asked = calls.length;
+    await act(() => new Promise((done) => setTimeout(done, 120)));
+    expect(calls).toHaveLength(asked);
+  });
+});
+
+describe('a key never repeats an older success', () => {
+  // The real order of things: the server carried it out, its answer got lost
+  function server() {
+    const fake = new FakeDispatch(courierFixture);
+    fake.on = true;
+    fake.addCourier(41, 'Sardor Aliyev');
+    let lose = false;
+    const person = { id: 3, name: 'Aziz', permissions: ['orders.assign_courier', 'orders.cancel', 'staff.manage'], branchId: null };
+    const handle = async (request: Request) => {
+      const url = new URL(request.url);
+      const text = request.method === 'GET' ? '' : await request.text();
+      const reply = fake.handle({ method: request.method, path: url.pathname.replace('/api', ''), query: Object.fromEntries(url.searchParams), body: text ? JSON.parse(text) : null, idempotencyKey: request.headers.get('Idempotency-Key') }, person)!;
+      if (lose && request.method !== 'GET') {
+        lose = false;
+        throw new TypeError('Failed to fetch');
+      }
+      return json(reply.body, reply.status);
+    };
+    const { calls } = mockFetch({ [`GET ${D}/couriers/live`]: handle, [`GET ${D}/settings`]: handle, [`PUT ${D}/settings`]: handle, [`POST ${D}/couriers/41/shift/end`]: handle });
+    return { fake, calls, loseNext: () => (lose = true) };
+  }
+
+  it('ends the shift the courier has started since', async () => {
+    const { fake, loseNext } = server();
+    const { result } = setup(() => ({ live: useLiveCouriers(), end: useEndCourierShift() }));
+    await waitFor(() => expect(result.current.live.data![0]!.on_shift).toBe(true));
+    loseNext();
+    await act(async () => void (await result.current.end.mutateAsync(41).catch(() => null)));
+    await waitFor(() => expect(result.current.live.data![0]!.on_shift).toBe(false));
+    fake.couriers[0]!.on_shift = true;
+    await act(async () => void (await result.current.live.refetch()));
+    await act(() => result.current.end.mutateAsync(41));
+    expect(fake.couriers[0]!.on_shift).toBe(false);
+  });
+
+  it('keeps the key of the shift end while nothing was read since', async () => {
+    const { calls } = mockFetch({
+      [`POST ${D}/couriers/41/shift/end`]: () => {
+        throw new TypeError('Failed to fetch');
+      },
+    });
+    const { result } = setup(() => useEndCourierShift());
+    for (let press = 0; press < 2; press++) await act(async () => void (await result.current.mutateAsync(41).catch(() => null)));
+    const [a, b] = calls.map((call) => call.headers.get('Idempotency-Key'));
+    expect(a).toBe(b);
+  });
+
+  it('saves the setting somebody changed back meanwhile, and reads the settings after a lost answer', async () => {
+    const { fake, calls, loseNext } = server();
+    const before = fake.settings.max_active;
+    const { result } = setup(() => ({ read: useDispatchSettings(), save: useSaveDispatchSettings() }));
+    await waitFor(() => expect(result.current.read.data).toBeDefined());
+    loseNext();
+    await act(async () => void (await result.current.save.mutateAsync({ max_active: before + 1 }).catch(() => null)));
+    await waitFor(() => expect(result.current.read.data!.max_active).toBe(before + 1));
+    // Changed back by somebody else, with or without this screen having read it
+    fake.settings = { ...fake.settings, max_active: before };
+    await act(() => result.current.save.mutateAsync({ max_active: before + 1 }));
+    expect(fake.settings.max_active).toBe(before + 1);
+    expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(2);
   });
 });
 
@@ -175,6 +320,9 @@ describe("the customer's code", () => {
     expect(await calls[1]!.json()).toEqual({ code: '1111' });
     handler = refuse('code_locked');
     expect(await send('1111')).toEqual({ kind: 'locked' });
+    // The staff's own route to "delivered" answers the same refusal as a 409
+    handler = () => json({ success: false, message: 'x', data: { reason: 'confirmation_required' } }, 409);
+    expect(await send()).toEqual({ kind: 'required' });
     handler = refuse('illegal');
     expect(await send('1111')).toBeNull();
   });

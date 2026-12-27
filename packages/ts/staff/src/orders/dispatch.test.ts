@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Delivery, DeliveryState } from '../api/dispatch';
 import { StaffApiError } from '../api/errors';
 import { courierFixture } from '../test/courierFixtures';
-import { conflictState, courierCancelActions, courierOnCancel, deliveryChanges, deliveryWarnings, foodToReturn, getDeliveryDecisions, isStaleDecision, isUnansweredDecision, mainDecision, mergeDeliveries, moneyOnCancel, type DeliveryRow } from './dispatch';
+import { conflictState, courierCancelActions, courierOnCancel, deliveryChanges, deliveryWarnings, foodToReturn, getDeliveryDecisions, isStaleDecision, isUnansweredDecision, mainDecision, mergeDeliveries, moneyOnCancel, paymentOfOrder, type DeliveryRow } from './dispatch';
 
 const [SAMPLE] = courierFixture('dispatch.deliveries').response.data.deliveries as Delivery[];
 const refusal = (name: string) => {
@@ -62,6 +62,16 @@ describe('getDeliveryDecisions', () => {
     expect(getDeliveryDecisions(row('picked_up'), ['staff.manage'])).toEqual([]);
   });
 
+  it("never offers the order's own courier to close it without the customer's code", () => {
+    const mine = { courier: { id: 7, name: 'Bobur Menejer' }, confirmation: 'code' } as const;
+    expect(getDeliveryDecisions(row('picked_up', mine), ALL, 7)).toEqual(['reassign']);
+    expect(getDeliveryDecisions(row('at_customer', mine), ALL, 7)).toEqual(['reassign']);
+    expect(getDeliveryDecisions(row('failed', mine), ALL, 7)).toEqual(['retry', 'reassign', 'returned', 'cancel']);
+    // Anybody else may, and so may they where no code is asked
+    expect(getDeliveryDecisions(row('picked_up', mine), ALL, 8)).toEqual(['reassign', 'confirm']);
+    expect(getDeliveryDecisions(row('picked_up', { ...mine, confirmation: 'none' }), ALL, 7)).toEqual(['reassign', 'confirm']);
+  });
+
   it('has a main one only where the staff are waited for', () => {
     const main = (one: DeliveryRow, permissions = ALL) => mainDecision(one, getDeliveryDecisions(one, permissions));
     expect([main(row('failed')), main(row('released')), main(row('canceled', { held: true }))]).toEqual(['retry', 'reassign', 'returned']);
@@ -75,7 +85,16 @@ describe('moneyOnCancel', () => {
     expect(moneyOnCancel({ payment })).toEqual({ kind: 'cash_not_taken', amount: '85000.00' });
     expect(moneyOnCancel({ payment: { ...payment, method: 'payme', paid: true } })).toEqual({ kind: 'back', amount: '85000.00' });
     expect(moneyOnCancel({ payment: { ...payment, method: 'payme', paid: false } })).toEqual({ kind: 'not_paid_online', amount: '85000.00' });
-    expect(moneyOnCancel({ payment: { ...payment, paid: true } }).kind).toBe('back');
+    // Cash paid at the store beforehand, and keshbek: nobody waits for a card refund
+    expect(moneyOnCancel({ payment: { ...payment, paid: true } }).kind).toBe('back_by_hand');
+    expect(moneyOnCancel({ payment: { ...payment, method: 'keshbek', paid: true } }).kind).toBe('back_to_balance');
+  });
+
+  it("reads the same from the order's own fields", () => {
+    const order = { payment_method: 'cash', payment_status: 'pending', total_price: '85000.00' };
+    expect(moneyOnCancel({ payment: paymentOfOrder(order) })).toEqual({ kind: 'cash_not_taken', amount: '85000.00' });
+    expect(moneyOnCancel({ payment: paymentOfOrder({ ...order, payment_method: 'payme', payment_status: 'paid' }) }).kind).toBe('back');
+    expect(moneyOnCancel({ payment: paymentOfOrder({ ...order, payment_method: 'naqd', payment_status: 'paid' }) }).kind).toBe('back_by_hand');
   });
 });
 

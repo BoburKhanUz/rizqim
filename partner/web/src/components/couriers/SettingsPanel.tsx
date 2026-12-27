@@ -31,6 +31,9 @@ interface Form {
   numbers: Record<NumberKey, string>;
 }
 
+// What the person changed. The rest follows the saved settings as they are read, so another person's change is not undone.
+type Edits = Partial<Omit<Form, 'numbers'>> & { numbers?: Partial<Form['numbers']> };
+
 const formOf = (settings: DispatchSettings): Form => ({
   offer_mode: settings.offer_mode,
   decline_enabled: settings.decline_enabled,
@@ -78,16 +81,16 @@ export function SettingsPanel({ onDone }: { onDone: (message: string | null) => 
 function SettingsForm({ saved, onDone }: { saved: DispatchSettings; onDone: (message: string | null) => void }) {
   const { t, language } = useI18n();
   const save = useSaveDispatchSettings();
-  // What the person changed; null: nothing, the saved settings are shown as they are read
-  const [edited, setEdited] = useState<Form | null>(null);
+  const [edited, setEdited] = useState<Edits>({});
   const [checked, setChecked] = useState(false);
-  const form = edited ?? formOf(saved);
+  const before = formOf(saved);
+  const form: Form = { ...before, ...edited, numbers: { ...before.numbers, ...edited.numbers } };
   const { change, invalid } = changesOf(form, saved);
   const dirty = invalid.length > 0 || Object.keys(change).length > 0;
 
-  const set = (part: Partial<Form>) => {
+  const set = (part: Edits) => {
     onDone(null);
-    setEdited({ ...form, ...part });
+    setEdited({ ...edited, ...part, numbers: { ...edited.numbers, ...part.numbers } });
   };
   const number = (key: NumberKey, label: MessageKey, hint?: MessageKey) => {
     const { min, max, unit } = NUMBERS[key];
@@ -100,7 +103,7 @@ function SettingsForm({ saved, onDone }: { saved: DispatchSettings; onDone: (mes
         suffix={t(unit)}
         hint={hint ? `${t(hint)} (${range})` : range}
         error={checked && invalid.includes(key) ? range : undefined}
-        onChange={(value) => set({ numbers: { ...form.numbers, [key]: value } })}
+        onChange={(value) => set({ numbers: { [key]: value } })}
       />
     );
   };
@@ -110,13 +113,15 @@ function SettingsForm({ saved, onDone }: { saved: DispatchSettings; onDone: (mes
     if (invalid.length > 0 || !dirty || save.isPending) return;
     save.mutate(change, {
       onSuccess: () => {
-        setEdited(null);
+        setEdited({});
         setChecked(false);
         onDone(t('cour_set_saved'));
       },
     });
   };
-  const error = save.error ? (getApiErrorStatus(save.error) === 422 ? firstFieldError(save.error) : undefined) ?? dispatchErrorText(save.error, language) : null;
+  // The answer got lost, and the settings read since are what was asked for: it was saved
+  const landed = save.isError && Object.entries(save.variables).every(([key, value]) => saved[key as keyof DispatchSettings] === value);
+  const error = save.error && dirty && !landed ? (getApiErrorStatus(save.error) === 422 ? firstFieldError(save.error) : undefined) ?? dispatchErrorText(save.error, language) : null;
 
   return (
     <form onSubmit={submit} noValidate className="flex max-w-2xl flex-col gap-6">
@@ -143,7 +148,7 @@ function SettingsForm({ saved, onDone }: { saved: DispatchSettings; onDone: (mes
       </Part>
       <Part title={t('cour_set_handover')}>
         <Card className="flex flex-col gap-4">
-          <Check checked={form.confirmation === 'code'} onChange={(value) => set({ confirmation: value ? 'code' : 'none' })} label={t('cour_set_code')} hint={t('cour_set_codeText')} />
+          <Check checked={form.confirmation === 'code'} onChange={(value) => set({ confirmation: value ? 'code' : 'none' })} label={t('cour_set_code')} hint={`${t('cour_set_codeText')} ${t('cour_set_codeReopen')}`} />
           {number('arrival_radius_m', 'cour_set_radius')}
         </Card>
       </Part>
@@ -154,13 +159,18 @@ function SettingsForm({ saved, onDone }: { saved: DispatchSettings; onDone: (mes
         </Card>
       </Part>
       <FormError message={error} />
+      {landed && !dirty && (
+        <p role="status" className="text-footnote font-bold text-success-soft-fg">
+          {t('cour_set_saved')}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" loading={save.isPending} disabled={!dirty}>
           {t('mgmt_save')}
         </Button>
         {dirty && (
           <>
-            <Button variant="secondary" disabled={save.isPending} onClick={() => setEdited(null)}>
+            <Button variant="secondary" disabled={save.isPending} onClick={() => setEdited({})}>
               {t('mgmt_cancel')}
             </Button>
             <span className="text-footnote text-fg-muted">{t('cour_set_unsaved')}</span>

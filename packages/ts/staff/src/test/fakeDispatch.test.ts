@@ -85,4 +85,35 @@ describe('the dispatch server of the browser tests', () => {
     fake.on = false;
     expect(fake.handle(request('dispatch.settings'), ALL)).toMatchObject({ status: 403, body: { data: { reason: 'courier_app_off' } } });
   });
+
+  it('treats a key as the server does: one request, and only a success is remembered', () => {
+    const fake = start();
+    const save = (max_active: number, key: string) => fake.handle({ method: 'PUT', path: '/v1/dispatch/settings', query: {}, body: { max_active }, idempotencyKey: key }, ALL);
+    const first = save(4, 'k');
+    fake.settings = { ...fake.settings, max_active: 3 };
+    expect(save(4, 'k')).toEqual(first);
+    expect(fake.settings.max_active).toBe(3);
+    // Another request under the same key: 409 without a reason (IdempotencyService)
+    const other = save(5, 'k');
+    expect(other?.status).toBe(409);
+    expect((other!.body as { data: unknown }).data).toEqual([]);
+    // A refusal is not kept: the same request may succeed later
+    const delivery = fake.addDelivery({ state: 'picked_up' });
+    const pickup: DispatchRequest = { method: 'POST', path: `/v1/dispatch/deliveries/${delivery.uuid}/pickup`, query: {}, body: { version: delivery.version }, idempotencyKey: 'p' };
+    expect(fake.handle(pickup, ALL)?.status).toBe(409);
+    delivery.state = 'accepted';
+    expect(fake.handle(pickup, ALL)?.status).toBe(200);
+  });
+
+  it("refuses the order's own courier who closes it without the code, and finds one order's delivery", () => {
+    const fake = start();
+    const mine = fake.addDelivery({ courier: { id: ALL.id, name: ALL.name }, confirmation: 'code' });
+    const confirm = (person = ALL): DispatchReply | null =>
+      fake.handle({ method: 'POST', path: `/v1/dispatch/deliveries/${mine.uuid}/override-confirm`, query: {}, body: { reason: 'oldi', version: mine.version }, idempotencyKey: 'c' }, person);
+    expect(confirm()).toMatchObject({ status: 409, body: { data: { reason: 'confirmation_required' } } });
+    expect(confirm({ ...ALL, id: 9 })?.status).toBe(200);
+    fake.addDelivery();
+    const found = fake.handle({ method: 'GET', path: '/v1/dispatch/deliveries', query: { order_uuid: mine.order_uuid }, body: null, idempotencyKey: null }, ALL);
+    expect((found!.body as { data: { deliveries: Delivery[] } }).data.deliveries.map((one) => [one.uuid, one.state])).toEqual([[mine.uuid, 'delivered']]);
+  });
 });

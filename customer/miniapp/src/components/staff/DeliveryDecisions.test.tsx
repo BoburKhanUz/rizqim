@@ -65,9 +65,33 @@ describe('DeliveryDecisions', () => {
   it('shows nothing to somebody who does not give orders to couriers', async () => {
     permissions = ['orders.view'];
     const { container } = show(dispatch.addDelivery({ state: 'failed' }).order_uuid);
-    await waitFor(() => expect(calls).toHaveLength(1));
+    await waitFor(() => expect(calls.map((call) => call.path)).toEqual(['/dispatch/couriers/live', '/me/permissions']));
     await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(container).toBeEmptyDOMElement();
+    expect(calls).toHaveLength(2);
+  });
+
+  it('asks /dispatch nothing when the permissions are known and open no door', () => {
+    client.setQueryData(['me', 'permissions'], { role: 'manager', permissions: ['orders.view'] });
+    show(dispatch.addDelivery({ state: 'failed' }).order_uuid);
+    expect(calls).toEqual([]);
+  });
+
+  it('stops asking about a cancelled order once its food is back', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const delivery = dispatch.addDelivery({ state: 'canceled', held: true });
+    show(delivery.order_uuid, 'canceled');
+    const asked = () => calls.filter((call) => call.path === '/dispatch/deliveries').length;
+    expect(await screen.findByTestId('order-delivery')).toBeInTheDocument();
+    const first = asked();
+    delivery.held = false;
+    await vi.advanceTimersByTimeAsync(16_000);
+    await waitFor(() => expect(screen.queryByTestId('order-delivery')).not.toBeInTheDocument());
+    const last = asked();
+    expect(last).toBeGreaterThan(first);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(asked()).toBe(last);
+    vi.useRealTimers();
   });
 
   it('cancels a failed delivery with the version it saw, the money said first, and then asks for the food', async () => {
@@ -107,7 +131,7 @@ describe('DeliveryDecisions', () => {
   it('hides the decisions a person has no permission for', async () => {
     permissions = ['orders.assign_courier'];
     show(dispatch.addDelivery({ state: 'failed' }).order_uuid);
-    expect(await screen.findByRole('button', { name: 'Yana yuborish' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Qayta olib borish' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Buyurtmani bekor qilish' })).not.toBeInTheDocument();
   });
 

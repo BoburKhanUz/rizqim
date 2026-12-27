@@ -1,10 +1,12 @@
 import type { CourierIssue, CourierIssueDecision, Delivery, DeliveryDecisionKind, DeliveryState } from '../api/dispatch';
 import { isStaffApiError } from '../api/errors';
-import type { DeliveryChange, MoneyOnCancel } from '../orders/dispatch';
+import { courierOnCancel, moneyOnCancel, paidWith, paymentOfOrder, type DeliveryChange, type MoneyOnCancel, type PaidWith } from '../orders/dispatch';
 import { fillParams, localize, type Language, type Localized } from './localize';
 
 // Phase 7 (K1): the words about couriers and deliveries the panel and the Mini App say alike, so a decision reads the same
-// wherever a manager takes it. Plain words: they are read by whoever runs the restaurant that day.
+// wherever a manager takes it. Plain words: they are read by whoever runs the restaurant that day. A state, a reason and a
+// decision are called what the courier's own app calls them (courier/lib/src/features/*/l10n.dart), so both sides of a phone
+// call mean the same thing.
 
 type Text = Required<Localized>;
 
@@ -12,7 +14,7 @@ export const DELIVERY_STATE_LABELS: Record<DeliveryState, Text> = {
   offered: { uz: 'Kuryerga taklif qilindi', ru: 'Предложен курьеру', en: 'Offered to a courier' },
   accepted: { uz: 'Kuryer qabul qildi', ru: 'Курьер принял', en: 'Courier accepted' },
   picked_up: { uz: "Kuryer yo'lda", ru: 'Курьер в пути', en: 'Courier on the way' },
-  at_customer: { uz: 'Kuryer mijoz eshigida', ru: 'Курьер у клиента', en: 'Courier at the door' },
+  at_customer: { uz: 'Kuryer mijoz oldida', ru: 'Курьер у клиента', en: 'Courier at the customer' },
   failed: { uz: "Yetkazib bo'lmadi", ru: 'Не удалось доставить', en: 'Could not deliver' },
   delivered: { uz: 'Yetkazildi', ru: 'Доставлен', en: 'Delivered' },
   canceled: { uz: 'Bekor qilindi', ru: 'Отменен', en: 'Cancelled' },
@@ -20,9 +22,9 @@ export const DELIVERY_STATE_LABELS: Record<DeliveryState, Text> = {
 };
 
 const FAIL_REASONS: Record<NonNullable<Delivery['fail']>['reason'], Text> = {
-  absent: { uz: 'Mijoz topilmadi', ru: 'Клиента не оказалось на месте', en: 'The customer was not there' },
+  absent: { uz: "Mijoz yo'q yoki javob bermayapti", ru: 'Клиента нет или он не отвечает', en: 'Nobody there or no answer' },
   refused: { uz: 'Mijoz ovqatni olmadi', ru: 'Клиент не взял заказ', en: 'The customer refused the food' },
-  wrong_address: { uz: "Manzil noto'g'ri", ru: 'Неверный адрес', en: 'The address was wrong' },
+  wrong_address: { uz: "Manzil noto'g'ri yoki topilmadi", ru: 'Адрес неверный или не найден', en: 'The address is wrong or not found' },
 };
 
 const ISSUE_REASONS: Record<CourierIssue['reason'], { title: Text; text: Text }> = {
@@ -109,7 +111,7 @@ const DECISIONS: Record<DeliveryDecisionKind, { label: Text; title: Text }> = {
     title: { uz: "{{code}}: ovqat do'konga qaytdimi?", ru: '{{code}}: еда вернулась в заведение?', en: '{{code}}: is the food back at the store?' },
   },
   retry: {
-    label: { uz: 'Yana yuborish', ru: 'Отправить снова', en: 'Send again' },
+    label: { uz: 'Qayta olib borish', ru: 'Везти снова', en: 'Try the delivery again' },
     title: { uz: '{{code}}: kuryer mijozga yana borsinmi?', ru: '{{code}}: отправить курьера снова?', en: '{{code}}: send the courier again?' },
   },
   cancel: {
@@ -180,6 +182,16 @@ const WORDS = {
     ru: 'Клиент заплатил {{amount}}, эти деньги ему вернутся. Если оплата пришла на счет самого заведения, вернуть их должно заведение: после отмены это будет написано в заказе.',
     en: 'The customer paid {{amount}} and gets it back. If it came to the store’s own account, the store pays it back: the order says so after the cancellation.',
   },
+  moneyBackByHand: {
+    uz: "Mijoz {{amount}} naqd pulni do'konda to'lagan: bu pulni unga o'zingiz qaytarib berasiz.",
+    ru: 'Клиент заплатил {{amount}} наличными в заведении: эти деньги вы возвращаете ему сами.',
+    en: 'The customer paid {{amount}} in cash at the store: you give this money back yourselves.',
+  },
+  moneyBackToBalance: {
+    uz: "Mijoz {{amount}} keshbek bilan to'lagan: u o'zi mijozning keshbek hisobiga qaytadi.",
+    ru: 'Клиент заплатил {{amount}} кешбэком: он сам вернется на кешбэк-счет клиента.',
+    en: 'The customer paid {{amount}} with cashback: it goes back to their cashback balance by itself.',
+  },
   moneyCashNotTaken: {
     uz: "Mijoz hali to'lamagan: {{amount}} naqd olinmagan, qaytariladigan pul yo'q.",
     ru: 'Клиент еще не платил: наличные {{amount}} не получены, возвращать нечего.',
@@ -204,6 +216,16 @@ const WORDS = {
     uz: "Mijoz {{amount}} to'lab bo'lgan, kuryer pul olmaydi.",
     ru: 'Клиент уже заплатил {{amount}}, курьер денег не берет.',
     en: 'The customer has already paid {{amount}}: the courier takes no money.',
+  },
+  moneyPaidCash: {
+    uz: "Mijoz {{amount}} naqd pulni do'konda to'lab bo'lgan: kuryer pul olmaydi.",
+    ru: 'Клиент уже заплатил {{amount}} наличными в заведении: курьер денег не берет.',
+    en: 'The customer has already paid {{amount}} in cash at the store: the courier takes no money.',
+  },
+  moneyPaidKeshbek: {
+    uz: "Mijoz {{amount}} keshbek bilan to'lagan: kuryer pul olmaydi.",
+    ru: 'Клиент заплатил {{amount}} кешбэком: курьер денег не берет.',
+    en: 'The customer paid {{amount}} with cashback: the courier takes no money.',
   },
   moneyUnpaidOnline: {
     uz: "Diqqat: mijoz onlayn to'lashi kerak edi, lekin {{amount}} hali kelmagan.",
@@ -275,6 +297,11 @@ const WORDS = {
   },
   errAlreadyResolved: { uz: 'Buni boshqa xodim hal qilib bo\'lgan.', ru: 'Это уже решил другой сотрудник.', en: 'Somebody else has already settled this.' },
   errDecisionNotAllowed: { uz: "Buyurtma o'zgargan: bu qarorni endi berib bo'lmaydi. Boshqasini tanlang.", ru: 'Заказ изменился: такое решение уже невозможно. Выберите другое.', en: 'The order has changed and this decision is no longer possible. Choose another.' },
+  errCodeRequired: {
+    uz: "Bu buyurtmani o'zingiz olib boryapsiz. Mijozdan 4 xonali kodni so'rang va uni Mini App'dagi buyurtmada kiriting.",
+    ru: 'Этот заказ везете вы сами. Попросите у клиента код из 4 цифр и введите его в заказе в Mini App.',
+    en: 'You are the courier of this order. Ask the customer for the 4-digit code and enter it on the order in the Mini App.',
+  },
   errOther: { uz: "Bajarib bo'lmadi. Yana urinib ko'ring.", ru: 'Не получилось. Попробуйте еще раз.', en: 'That did not work. Try again.' },
 } satisfies Record<string, Text>;
 
@@ -313,10 +340,29 @@ export interface DecisionWords {
   label: string;
 }
 
-const MONEY_ON_CANCEL: Record<MoneyOnCancel['kind'], DispatchWord> = { back: 'moneyBack', cash_not_taken: 'moneyCashNotTaken', not_paid_online: 'moneyNotPaidOnline' };
+const MONEY_ON_CANCEL: Record<MoneyOnCancel['kind'], DispatchWord> = { back: 'moneyBack', back_by_hand: 'moneyBackByHand', back_to_balance: 'moneyBackToBalance', cash_not_taken: 'moneyCashNotTaken', not_paid_online: 'moneyNotPaidOnline' };
+
+// The customer has paid already, seen from the door
+const PAID: Record<PaidWith, DispatchWord> = { cash: 'moneyPaidCash', keshbek: 'moneyPaidKeshbek', online: 'moneyPaid' };
 
 export const moneyOnCancelText = (money: MoneyOnCancel, language: Language | string, format: (amount: string) => string): string =>
   dispatchText(MONEY_ON_CANCEL[money.kind], language, { amount: format(money.amount) });
+
+// What somebody reads before they cancel an order that has a courier (the board, the order screen): who has the food, and what
+// happens to the customer's money. Everything comes from the order itself, so it is there at once and for everybody who may
+// cancel; `delivery` (when it is read) knows better where the food is and when the courier was last heard of.
+export function orderCancelWarning(
+  order: Parameters<typeof paymentOfOrder>[0] & { status: string; type: string; courier: { name: string | null } | null },
+  delivery: Delivery | undefined,
+  language: Language | string,
+  format: (amount: string) => string,
+): { courier: string | null; money: string } {
+  const where = courierOnCancel(order, delivery);
+  const contact = delivery?.last_contact_s ?? null;
+  const name = delivery?.courier?.name ?? order.courier?.name ?? dispatchText('someCourier', language);
+  const said = where && [dispatchText(where === 'holds' ? 'cancelHolds' : 'cancelAsked', language, { name }), ...(contact === null ? [] : [dispatchText('lastContact', language, { n: Math.max(1, Math.round(contact / 60)) })])];
+  return { courier: said && said.join(' '), money: moneyOnCancelText(moneyOnCancel({ payment: paymentOfOrder(order) }), language, format) };
+}
 
 // Everything a person reads before they press. `format` writes an amount the way the app does.
 export function deliveryDecisionWords(
@@ -327,9 +373,10 @@ export function deliveryDecisionWords(
 ): DecisionWords {
   const say = (word: DispatchWord, params?: Record<string, string>) => dispatchText(word, language, params);
   const { payment, state } = delivery;
-  const amount = options.format(payment.paid || payment.method !== 'cash' ? payment.total : payment.cash_to_collect);
+  const how = paidWith(payment.method);
+  const amount = options.format(payment.paid || how !== 'cash' ? payment.total : payment.cash_to_collect);
   const name = delivery.courier?.name ?? say('someCourier');
-  const atTheDoor = (cash: DispatchWord) => say(payment.paid ? 'moneyPaid' : payment.method === 'cash' ? cash : 'moneyUnpaidOnline', { amount });
+  const atTheDoor = (cash: DispatchWord) => say(payment.paid ? PAID[how] : how === 'cash' ? cash : 'moneyUnpaidOnline', { amount });
   const away = state === 'picked_up' || state === 'at_customer' || state === 'failed';
   const words: Record<DeliveryDecisionKind, Pick<DecisionWords, 'text' | 'money'>> = {
     reassign: { text: [away ? say('reassignAway', { name }) : say(state === 'released' ? 'assignText' : 'reassignText')], money: null },
@@ -364,6 +411,7 @@ export function deliveryChangeTexts(changes: readonly DeliveryChange[], language
 
 const REFUSALS: Record<string, DispatchWord> = {
   courier_app_off: 'errAppOff',
+  confirmation_required: 'errCodeRequired',
   courier_unavailable: 'errCourierUnavailable',
   not_ready: 'errNotReady',
   active_deliveries: 'errActiveDeliveries',

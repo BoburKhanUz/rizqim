@@ -32,6 +32,24 @@ describe('the dispatch texts', () => {
     expect(words('release', failed).money).toBeNull();
   });
 
+  it('name the way the money was paid, and never promise a refund that does not come', () => {
+    const cash = { ...failed, payment: { ...failed.payment, paid: true } };
+    const keshbek = { ...paid, payment: { ...paid.payment, method: 'keshbek' } };
+    expect(words('cancel', cash).money).toBe("Mijoz 85000 so'm naqd pulni do'konda to'lagan: bu pulni unga o'zingiz qaytarib berasiz.");
+    expect(words('cancel', keshbek).money).toBe("Mijoz 85000 so'm keshbek bilan to'lagan: u o'zi mijozning keshbek hisobiga qaytadi.");
+    for (const kind of ['retry', 'confirm'] as const) {
+      expect(words(kind, cash).money, kind).toBe("Mijoz 85000 so'm naqd pulni do'konda to'lab bo'lgan: kuryer pul olmaydi.");
+      expect(words(kind, keshbek).money, kind).toBe("Mijoz 85000 so'm keshbek bilan to'lagan: kuryer pul olmaydi.");
+    }
+  });
+
+  it("tell the order's own courier to enter the code", () => {
+    const refusal = new StaffApiError(409, { success: false, message: "Kodni ilova yoki Mini App'da kiriting.", data: { reason: 'confirmation_required' } });
+    expect(dispatchErrorText(refusal, 'uz')).toContain('4 xonali kod');
+    expect(dispatchErrorText(refusal, 'ru')).toContain('код из 4 цифр');
+    expect(dispatchErrorText(refusal, 'en')).toContain('4-digit code');
+  });
+
   it('ask for the food only while a courier has it', () => {
     expect(words('cancel', failed).text.join(' ')).toContain("do'konga qaytarishi kerak");
     expect(words('cancel', failed, false).text.join(' ')).not.toContain("do'konga qaytarishi kerak");

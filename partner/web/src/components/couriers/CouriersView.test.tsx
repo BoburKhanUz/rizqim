@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import type { CourierIssue, Delivery, DispatchSettings, LiveCourier } from '@rizqim/staff';
 import { describe, expect, it, vi } from 'vitest';
 import { courierFixture } from '@/test/courierFixtures';
-import { json, mockFetch, renderPage } from '@/test/helpers';
+import { API, json, mockFetch, renderPage } from '@/test/helpers';
+import { AuthProvider } from '../AuthProvider';
 import { CouriersView } from './CouriersView';
 
 const D = '/api/v1/dispatch';
@@ -17,6 +18,8 @@ const OFF = () => json({ success: false, message: "Kuryer ilovasi o'chirilgan", 
 
 const [AWAY, RELEASED] = courierFixture('dispatch.deliveries').response.data.deliveries as Delivery[] as [Delivery, Delivery];
 const CASH_FAILED: Delivery = { ...AWAY, state: 'failed', fail: { reason: 'absent', note: 'Eshikni ochmadi', failed_at: AWAY.times.assigned_at!, can_return_at: AWAY.times.assigned_at! } };
+const KESHBEK_FAILED: Delivery = { ...CASH_FAILED, payment: { ...AWAY.payment, method: 'keshbek', paid: true, cash_to_collect: '0.00' } };
+const CASH_PAID_FAILED: Delivery = { ...CASH_FAILED, payment: { ...AWAY.payment, paid: true, cash_to_collect: '0.00' } };
 const PAID_FAILED: Delivery = { ...CASH_FAILED, payment: { ...AWAY.payment, method: 'payme', paid: true, cash_to_collect: '0.00' } };
 
 function serve({ permissions = ALL, deliveries = [AWAY, RELEASED], held = [] as Delivery[], extra = {} as Record<string, (request: Request) => Response | Promise<Response>> } = {}) {
@@ -54,7 +57,7 @@ describe('who may see "Kuryerlar"', () => {
     serve({ permissions: ['orders.assign_courier'], deliveries: [CASH_FAILED] });
     const { unmount } = renderPage(<CouriersView />);
     const card = await cardOf(AWAY.order_code);
-    expect(within(card).getByRole('button', { name: 'Yana yuborish' })).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Qayta olib borish' })).toBeInTheDocument();
     expect(within(card).queryByRole('button', { name: 'Buyurtmani bekor qilish' })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     unmount();
@@ -152,6 +155,35 @@ describe('deliveries', () => {
     expect(screen.getByRole('status')).toHaveTextContent('K7M2QX: bajarildi.');
   });
 
+  it("does not offer the delivery's own courier to close it without the code", async () => {
+    const mine: Delivery = { ...AWAY, uuid: 'mine', order_code: 'MENIKI', confirmation: 'code', courier: { id: 8, name: 'Dilshod Menejer' } };
+    serve({ deliveries: [{ ...AWAY, confirmation: 'code' }, mine], extra: { 'POST /api/session/refresh': () => json({ access_token: 'access', expires_at: new Date(Date.now() + 900_000).toISOString(), user: { id: 8, name: 'Dilshod Menejer', role: 'manager' } }) } });
+    renderPage(
+      <AuthProvider apiBaseUrl={API}>
+        <CouriersView />
+      </AuthProvider>,
+    );
+    expect(within(await cardOf(AWAY.order_code)).getByRole('button', { name: 'Kodsiz tasdiqlash' })).toBeInTheDocument();
+    const card = await cardOf('MENIKI');
+    await waitFor(() => expect(within(card).queryByRole('button', { name: 'Kodsiz tasdiqlash' })).not.toBeInTheDocument());
+    expect(within(card).getByRole('button', { name: 'Boshqa kuryerga berish' })).toBeInTheDocument();
+  });
+
+  it('says that more food is out than the page can show', async () => {
+    let page = 0;
+    serve({
+      extra: {
+        [`GET ${D}/deliveries`]: (request) =>
+          new URL(request.url).searchParams.get('held')
+            ? ok({ deliveries: [{ ...AWAY, uuid: `held-${++page}`, order_code: `HELD${page}`, state: 'canceled', flags: { ...AWAY.flags, return_pending: true } }], next_cursor: 'more' })
+            : ok({ deliveries: [], next_cursor: null }),
+      },
+    });
+    renderPage(<CouriersView />);
+    await cardOf('HELD1');
+    expect(screen.getByText(/hammasi bu yerga sig'madi/)).toBeInTheDocument();
+  });
+
   it('wants a reason before it closes an order without the code', async () => {
     const { calls } = serve({ extra: { [`POST ${D}/deliveries/${AWAY.uuid}/override-confirm`]: answer('dispatch.override_confirm') } });
     renderPage(<CouriersView />);
@@ -170,11 +202,13 @@ describe('deliveries', () => {
   it.each([
     ['cash that was never taken', CASH_FAILED, "85 000 so'm naqd olinmagan"],
     ['a paid order', PAID_FAILED, "Mijoz 85 000 so'm to'lagan, bu pul unga qaytariladi"],
+    ['cash paid at the store', CASH_PAID_FAILED, "bu pulni unga o'zingiz qaytarib berasiz"],
+    ['keshbek', KESHBEK_FAILED, 'keshbek hisobiga qaytadi'],
   ])("says what happens to the customer's money before a failed delivery is cancelled: %s", async (_, delivery, money) => {
     const { calls } = serve({ deliveries: [delivery], extra: { [`POST ${D}/deliveries/${AWAY.uuid}/resolve-failure`]: answer('dispatch.resolve_failure.cancel') } });
     renderPage(<CouriersView />);
     const card = await cardOf(AWAY.order_code);
-    expect(card).toHaveTextContent('Mijoz topilmadi');
+    expect(card).toHaveTextContent("Mijoz yo'q yoki javob bermayapti");
     await userEvent.click(within(card).getByRole('button', { name: 'Buyurtmani bekor qilish' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog.textContent?.replace(/\u00a0/g, ' ')).toContain(money);
@@ -272,5 +306,60 @@ describe('settings', () => {
     expect(await writes(calls)[0]!.json()).toEqual({ confirmation: 'code', fail_wait_s: 900 });
     expect(writes(calls)[0]!.headers.get('Idempotency-Key')).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: /Mijozdan kod so'raladi/ })).toBeChecked();
+  });
+
+  it.each([
+    ['uz', "kuryerlar Mini App'ni yopib, qayta ochishi kerak"],
+    ['ru', 'курьерам нужно закрыть Mini App и открыть его снова'],
+    ['en', 'couriers have to close the Mini App and open it again'],
+  ] as const)('says next to the code that an open Mini App does not know about it (%s)', async (language, words) => {
+    serve({ permissions: ['staff.manage'] });
+    renderPage(<CouriersView />, language);
+    expect((await screen.findAllByRole('checkbox')).some((box) => box.closest('label')?.textContent?.includes(words))).toBe(true);
+  });
+
+  it('says that the change is saved when only the answer was lost', async () => {
+    let saved = courierFixture('dispatch.settings').response.data as unknown as DispatchSettings;
+    serve({
+      extra: {
+        [`GET ${D}/settings`]: () => ok(saved),
+        [`PUT ${D}/settings`]: async (request) => {
+          saved = { ...saved, ...((await request.json()) as object) };
+          throw new TypeError('Failed to fetch');
+        },
+      },
+    });
+    renderPage(<CouriersView />);
+    await userEvent.click(await screen.findByRole('tab', { name: 'Sozlamalar' }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Mijozdan kod so'raladi/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Saqlash' }));
+    expect(await screen.findByText('Sozlamalar saqlandi.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Saqlash' })).toBeDisabled();
+  });
+
+  it('keeps what somebody else changed while a form is open', async () => {
+    let saved = courierFixture('dispatch.settings').response.data as unknown as DispatchSettings;
+    const { calls } = serve({
+      extra: {
+        [`GET ${D}/settings`]: () => ok(saved),
+        [`PUT ${D}/settings`]: async (request) => {
+          if (writes(calls).length === 1) {
+            saved = { ...saved, max_active: 7 };
+            throw new TypeError('Failed to fetch');
+          }
+          return ok((saved = { ...saved, ...((await request.json()) as object) }));
+        },
+      },
+    });
+    renderPage(<CouriersView />);
+    await userEvent.click(await screen.findByRole('tab', { name: 'Sozlamalar' }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Mijozdan kod so'raladi/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() => expect(screen.getByDisplayValue('7')).toBeInTheDocument());
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() => expect(writes(calls)).toHaveLength(2));
+    expect(await writes(calls)[1]!.json()).toEqual({ confirmation: 'code' });
   });
 });

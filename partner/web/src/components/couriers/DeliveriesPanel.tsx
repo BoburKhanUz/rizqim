@@ -14,6 +14,7 @@ import {
   type DeliveryRow,
   type DeliveryState,
 } from '@rizqim/staff';
+import { useAccess } from '../AuthProvider';
 import { useI18n } from '../I18nProvider';
 import { useNow } from '../orders/useNow';
 import { useBranchScope } from '../shell/BranchScope';
@@ -26,6 +27,7 @@ import { Part, StaleNote } from './parts';
 export function DeliveriesPanel({ permissions, onDone }: { permissions: readonly string[]; onDone: (message: string | null) => void }) {
   const { t, language } = useI18n();
   const selectId = useId();
+  const viewerId = useAccess()?.userId ?? null;
   const { branchId, branches } = useBranchScope();
   const { courierPollInterval } = useLiveOrders();
   const now = useNow(60_000);
@@ -44,7 +46,7 @@ export function DeliveriesPanel({ permissions, onDone }: { permissions: readonly
           <DeliveryCard
             row={row}
             now={now}
-            decisions={getDeliveryDecisions(row, permissions)}
+            decisions={getDeliveryDecisions(row, permissions, viewerId)}
             showBranch={branchId === null && branches.length !== 1}
             onDecide={(kind) => {
               onDone(null);
@@ -76,6 +78,11 @@ export function DeliveriesPanel({ permissions, onDone }: { permissions: readonly
       }
     >
       <StaleNote show={board.stale} />
+      {board.heldTruncated && (
+        <p role="status" className="rounded-control bg-warning-soft px-3 py-2 text-footnote text-warning-soft-fg">
+          {t('cour_del_heldMore')}
+        </p>
+      )}
       {board.error ? (
         <InlineError title={t('loadErrorTitle')} message={dispatchErrorText(board.error, language)} retryLabel={t('retry')} retrying={board.fetching} onRetry={board.refetch} />
       ) : !board.rows ? (

@@ -33,7 +33,7 @@ test('a manager decides about a failed delivery on the order screen', async ({ p
   const card = page.getByTestId('order-delivery')
   const delivered = page.getByRole('button', { name: 'Yetkazib berildi' })
   await expect(card).toContainText("Yetkazib bo'lmadi")
-  await expect(card).toContainText('Mijoz topilmadi')
+  await expect(card).toContainText("Mijoz yo'q yoki javob bermayapti")
   await expect(card).toContainText('Ovqat hali kuryerda')
   // The order's own next step waits until it is decided what happens to the delivery
   await expect(delivered).toHaveCount(0)
@@ -66,6 +66,60 @@ test('a manager decides about a failed delivery on the order screen', async ({ p
   expect(new Set(writes.map((call) => call.idempotencyKey)).size).toBe(3)
 })
 
+test('a manager who carries the order closes it with the code, from the list and from the order', async ({ page, api }) => {
+  const me = api.signInAs('manager')
+  api.couriers.on = true
+  const mine = ['D406', 'D407'].map((short_code) => {
+    const order = api.addOrder({ status: 'on_the_way', order_type: 'delivery', type: 'delivery', short_code, courier_id: me.id })
+    api.couriers.codes[order.uuid] = '4821'
+    api.staff.extras[order.uuid] = { courier: { id: me.id, name: me.name, phone: null } }
+    api.couriers.addFor(order, { state: 'picked_up', confirmation: 'code', courier: { id: me.id, name: me.name ?? '' } })
+    return order
+  })
+  const enter = async (code: string) => {
+    const dialog = page.getByRole('dialog', { name: `#${code}: mijoz kodi` })
+    await dialog.getByLabel('Kod').fill('4821')
+    await look(page, 'own-code')
+    await dialog.getByRole('button', { name: 'Topshirdim' }).click()
+    await expect(dialog).toHaveCount(0)
+  }
+
+  await page.goto('/manager')
+  await page.getByRole('article', { name: /D406/ }).getByRole('button', { name: /Yetkazib berildi/ }).click()
+  await enter('D406')
+  await expect(page.getByRole('article', { name: /D406/ }).getByRole('button', { name: /Yetkazib berildi/ })).toHaveCount(0)
+
+  await page.getByRole('button', { name: '#D407 buyurtmasi: batafsil' }).click()
+  await expect(page.getByTestId('order-delivery').getByRole('button', { name: 'Boshqa kuryerga berish' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Kodsiz tasdiqlash' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Yetkazib berildi' }).click()
+  await enter('D407')
+  await expect(page.getByRole('button', { name: 'Yetkazib berildi' })).toHaveCount(0)
+  expect(mine.map((order) => order.status)).toEqual(['delivered', 'delivered'])
+})
+
+test('a manager is told where the food and the money are before an order with a courier is cancelled', async ({ page, api }) => {
+  api.signInAs('manager')
+  api.couriers.on = true
+  const order = api.addOrder({ status: 'on_the_way', order_type: 'delivery', type: 'delivery', short_code: 'D408' })
+  api.staff.extras[order.uuid] = { courier: { ...SARDOR, phone: null } }
+  const delivery = api.couriers.addFor(order, { state: 'picked_up', courier: SARDOR })
+  await page.goto('/manager')
+  await page.getByRole('button', { name: '#D408 buyurtmasi: batafsil' }).click()
+  await page.getByRole('button', { name: 'Bekor qilish', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Ovqat hozir kuryerda (Sardor Aliyev)')
+  await expect(dialog).toContainText('Mijozning puli')
+  await look(page, 'cancel-order')
+  await dialog.getByRole('radio').first().check()
+  Object.assign(delivery, { state: 'canceled', flags: { ...delivery.flags, return_pending: true } })
+  await dialog.getByRole('button', { name: 'Bekor qilish', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(order.status).toBe('canceled')
+  // The food is still out: the screen keeps asking for it
+  await expect(page.getByTestId('order-delivery').getByRole('button', { name: 'Ovqat qaytdi' })).toBeVisible()
+})
+
 test('without the courier app the order screen has nothing new', async ({ page, api }) => {
   api.signInAs('manager')
   api.addOrder({ status: 'on_the_way', order_type: 'delivery', type: 'delivery', short_code: 'D401' })
@@ -74,6 +128,7 @@ test('without the courier app the order screen has nothing new', async ({ page, 
   await expect(page.getByRole('heading', { name: 'Buyurtma #D401' })).toBeVisible()
   await expect.poll(() => api.calls.filter((call) => call.path.startsWith('/dispatch/')).map((call) => call.status)).toEqual([403])
   await expect(page.getByRole('heading', { name: 'Yetkazish', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Bekor qilish', exact: true })).toHaveCount(0)
   expect(api.callsTo('GET', '/me/permissions')).toHaveLength(0)
 })
 

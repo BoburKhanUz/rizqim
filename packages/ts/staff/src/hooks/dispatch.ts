@@ -22,8 +22,10 @@ import {
   type DispatchSettings,
   type DispatchSettingsChange,
 } from '../api/dispatch';
+import { getApiErrorStatus } from '../api/errors';
 import { newIdempotencyKey } from '../api/idempotency';
-import { conflictState, deliveryChanges, isStaleDecision, isUnansweredDecision, mergeDeliveries, type DeliveryChange, type DeliveryRow } from '../orders/dispatch';
+import { fetchMyPermissions } from '../api/team';
+import { conflictState, deliveryChanges, foodToReturn, isStaleDecision, isUnansweredDecision, mergeDeliveries, OPEN_DELIVERY_STATES, type DeliveryChange, type DeliveryRow } from '../orders/dispatch';
 import { boardKeys } from './board';
 import { useStaffApi } from './context';
 import { staffKeys } from './keys';
@@ -45,6 +47,7 @@ export const dispatchKeys = {
 };
 
 const APP_STALE_MS = 5 * 60_000;
+const APP_RETRY_MS = 500;
 
 // --- Whether the store uses the courier app -------------------------------------------------------------------------
 
@@ -56,19 +59,42 @@ export interface CourierApp {
   retry: () => void;
 }
 
-// A person none of whose permissions opens the courier app is never asked for, and to them it is off
-export function useCourierApp(permissions: readonly string[], options: { enabled?: boolean } = {}): CourierApp {
+const isForbidden = (error: unknown): boolean => getApiErrorStatus(error) === 403;
+
+// For somebody whose permissions the screen has not loaded: the server says that a store does not use the app before it looks
+// at permissions, so one question is enough there. Only when it refuses the person are their permissions read, for the part
+// they may use; without one the app is off to them.
+async function fetchCourierAppFor(api: StaffApi, queryClient: QueryClient): Promise<boolean> {
+  try {
+    return await fetchCourierAppOn(api, 'couriers');
+  } catch (error) {
+    if (!isForbidden(error)) throw error;
+    const { permissions } = await queryClient.fetchQuery({ queryKey: staffKeys.permissions, queryFn: () => fetchMyPermissions(api), staleTime: APP_STALE_MS });
+    const door = courierAppDoor(permissions);
+    if (door === 'couriers') throw error;
+    return door !== null && (await fetchCourierAppOn(api, door));
+  }
+}
+
+// A person none of whose permissions opens the courier app is never asked for, and to them it is off. `permissions` null: not
+// known on this screen.
+export function useCourierApp(permissions: readonly string[] | null, options: { enabled?: boolean } = {}): CourierApp {
   const api = useStaffApi();
-  const door = courierAppDoor(permissions);
-  const enabled = (options.enabled ?? true) && door !== null;
+  const queryClient = useQueryClient();
+  const door = permissions && courierAppDoor(permissions);
+  const closed = permissions !== null && door === null;
+  const enabled = (options.enabled ?? true) && !closed;
   const query = useQuery({
     queryKey: dispatchKeys.app,
-    queryFn: () => fetchCourierAppOn(api, door ?? 'couriers'),
+    queryFn: () => (door ? fetchCourierAppOn(api, door) : fetchCourierAppFor(api, queryClient)),
     enabled,
     staleTime: APP_STALE_MS,
-    retry: false,
+    // A refusal stays one: it is not asked again by every screen that opens. Anything else may be a bad moment.
+    retry: (failures, error) => !isForbidden(error) && failures < 1,
+    retryDelay: APP_RETRY_MS,
+    retryOnMount: (one) => !isForbidden(one.state.error),
   });
-  return { on: door === null ? false : query.data, loading: enabled && query.isPending, failed: query.isError && query.data === undefined, retry: () => void query.refetch() };
+  return { on: closed ? false : query.data, loading: enabled && query.isPending, failed: query.isError && query.data === undefined, retry: () => void query.refetch() };
 }
 
 // A /dispatch read; when it says the app was switched off meanwhile, everybody who asked useCourierApp learns it
@@ -97,17 +123,17 @@ export function useLiveCouriers(options: ReadOptions = {}) {
 
 const MAX_PAGES = 5;
 
-// Every page of a list, up to MAX_PAGES (250 deliveries): the held food, and the search for one order's delivery
-async function readPages(api: StaffApi, query: DeliveriesQuery, stop: (deliveries: Delivery[]) => boolean = () => false): Promise<Delivery[]> {
+// Every page of a list, up to MAX_PAGES (250 deliveries); `truncated`: there are more
+async function readPages(api: StaffApi, query: DeliveriesQuery, stop: (deliveries: Delivery[]) => boolean = () => false): Promise<{ deliveries: Delivery[]; truncated: boolean }> {
   const all: Delivery[] = [];
   let cursor: string | null = null;
   for (let page = 0; page < MAX_PAGES; page++) {
     const answer: Awaited<ReturnType<typeof fetchDeliveries>> = await fetchDeliveries(api, { ...query, ...(cursor ? { cursor } : {}) });
     all.push(...answer.deliveries);
     cursor = answer.nextCursor;
-    if (cursor === null || stop(all)) break;
+    if (cursor === null || stop(all)) return { deliveries: all, truncated: false };
   }
-  return all;
+  return { deliveries: all, truncated: true };
 }
 
 // The deliveries of a branch (null: all) in one state (null: every open one), held food first
@@ -124,11 +150,13 @@ export function useDeliveryBoard(filter: { state: DeliveryState | null; branchId
   });
   const held = useQuery({ ...options, queryKey: dispatchKeys.held(branchId), queryFn: () => read((api) => readPages(api, { ...branch, held: true })) });
   const rows = useMemo<DeliveryRow[] | undefined>(
-    () => (list.data && held.data ? mergeDeliveries(held.data, list.data.pages.flatMap((page) => page.deliveries), state) : undefined),
+    () => (list.data && held.data ? mergeDeliveries(held.data.deliveries, list.data.pages.flatMap((page) => page.deliveries), state) : undefined),
     [list.data, held.data, state],
   );
   return {
     rows,
+    // More food is out than was read: some of it is missing at the top
+    heldTruncated: held.data?.truncated === true,
     error: rows === undefined ? (list.error ?? held.error) : null,
     // What is on screen may be old: the last read did not succeed
     stale: rows !== undefined && (list.isError || held.isError),
@@ -140,18 +168,23 @@ export function useDeliveryBoard(filter: { state: DeliveryState | null; branchId
   };
 }
 
-// The delivery of one order; null when it has none that is open or whose food is out. No route answers one delivery to the
-// staff, so it is looked for in the lists.
-export function useOrderDelivery(orderUuid: string, options: ReadOptions = {}) {
+// The delivery of one order; null when it has none that is open or whose food is out. The list is asked for that order; a
+// server that does not know the filter yet answers all of them, and then it is looked for among them. `orderOver`: nothing
+// more can come of the order, so once nothing is left of its delivery it is not asked about again.
+export function useOrderDelivery(orderUuid: string, { orderOver = false, refetchInterval, ...options }: ReadOptions & { orderOver?: boolean } = {}) {
   const read = useDispatchRead();
   return useQuery({
     ...options,
+    refetchInterval: (query) => (orderOver && query.state.data === null ? false : (refetchInterval ?? false)),
     queryKey: dispatchKeys.ofOrder(orderUuid),
     queryFn: () =>
       read(async (api): Promise<DeliveryRow | null> => {
         const its = (delivery: Delivery) => delivery.order_uuid === orderUuid;
-        const [held, open] = await Promise.all([readPages(api, { held: true }), readPages(api, {}, (deliveries) => deliveries.some(its))]);
-        return mergeDeliveries(held.filter(its), open.filter(its))[0] ?? null;
+        const found = (deliveries: Delivery[]) => deliveries.some(its);
+        const [held, listed] = await Promise.all([readPages(api, { held: true, order_uuid: orderUuid }, found), readPages(api, { order_uuid: orderUuid }, found)]);
+        const [row] = mergeDeliveries(held.deliveries.filter(its), listed.deliveries.filter(its));
+        if (!row && (held.truncated || listed.truncated)) throw new Error('The delivery is not among the ones that could be read');
+        return row && (OPEN_DELIVERY_STATES.includes(row.state) || foodToReturn(row)) ? row : null;
       }),
   });
 }
@@ -175,8 +208,9 @@ export function useDispatchSettings(options: ReadOptions = {}) {
 // --- Writes ---------------------------------------------------------------------------------------------------------
 
 // One Idempotency-Key per intended action: kept while nobody knows whether the server carried it out, so pressing again
-// (also in a dialog opened anew) repeats the same request instead of making a second one. Not for ever: later the same
-// press means something new (the courier has started another shift since).
+// (also in a dialog opened anew) repeats the same request instead of making a second one. The server answers a repeated key
+// with its first success and does nothing, so the intent names what it is relative to: the version of a delivery, the list
+// of couriers that was on the screen. Not for ever either.
 const KEY_KEPT_MS = 5 * 60_000;
 const pendingKeys = new WeakMap<QueryClient, Map<string, { key: string; at: number }>>();
 
@@ -263,7 +297,9 @@ export function useEndCourierShift() {
   const queryClient = useQueryClient();
   return useMutation({
     ...AT_ONCE,
-    mutationFn: (courierId: number) => withActionKey(queryClient, ['shift-end', courierId], (key) => endCourierShift(api, courierId, key)),
+    // Relative to the couriers as last read: whoever is on shift in a newer list has started another one since
+    mutationFn: (courierId: number) =>
+      withActionKey(queryClient, ['shift-end', courierId, queryClient.getQueryState(dispatchKeys.couriers)?.dataUpdatedAt ?? 0], (key) => endCourierShift(api, courierId, key)),
     onSettled: () => refresh(queryClient),
   });
 }
@@ -284,7 +320,13 @@ export function useSaveDispatchSettings() {
   const queryClient = useQueryClient();
   return useMutation({
     ...AT_ONCE,
-    mutationFn: (change: DispatchSettingsChange) => withActionKey(queryClient, ['settings', change], (key) => saveDispatchSettings(api, change, key)),
+    // Every press has its own key: setting the same values twice does no harm, while a repeated key would say "saved" about
+    // settings somebody has changed since
+    mutationFn: (change: DispatchSettingsChange) => saveDispatchSettings(api, change, newIdempotencyKey()),
     onSuccess: (settings: DispatchSettings) => queryClient.setQueryData(dispatchKeys.settings, settings),
+    // Nobody knows whether it was saved: the screen reads it
+    onError: (error) => {
+      if (isUnansweredDecision(error)) void queryClient.invalidateQueries({ queryKey: dispatchKeys.settings });
+    },
   });
 }

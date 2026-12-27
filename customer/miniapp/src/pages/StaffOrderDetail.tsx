@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import { ClipboardList, Clock, MapPin, Navigation, Phone, StickyNote } from 'lucide-react';
 import {
   actionLabel,
+  courierCancelActions,
+  deliveryCodeProblem,
   getOrderActions,
   getStageDurations,
   isPosOrderRefusal,
@@ -14,6 +16,7 @@ import {
   statusLabel,
   useBoardAction,
   useStaffOrder,
+  type DeliveryCodeProblem,
   type OrderAction,
   type StaffOrderDetail as StaffOrderDetailData,
 } from '@rizqim/staff';
@@ -29,9 +32,12 @@ import { useStaffText } from '../hooks/useStaffText';
 import { Button, Card, CardSkeletons, EmptyState, InlineError, PageHeader, Section, StatusBadge } from '../components/ui';
 import { Pill } from '../components/staff/Pill';
 import { OrderLines } from '../components/staff/OrderLines';
+import { CancelCourierWarning } from '../components/staff/CancelCourierWarning';
+import { DeliveryCodeDialog } from '../components/staff/DeliveryCodeDialog';
 import { DeliveryDecisions } from '../components/staff/DeliveryDecisions';
 import { CHANNEL_LABELS, ORDER_TEXT } from '../components/staff/orderText';
-import { getApiErrorMessage, getApiErrorStatus, logApiError } from '../lib/apiError';
+import { StaffCancelDialog } from '../components/CancelDialogs';
+import { getApiErrorMessage, getApiErrorStatus, getApiFieldError, logApiError } from '../lib/apiError';
 import { getPollInterval, POLL_INTERVAL_MS, pollingQueryOptions } from '../lib/polling';
 import { toAmount } from '../lib/money';
 import { formatDateTime, formatMoney, formatOrderCode, formatTime } from '../lib/format';
@@ -60,18 +66,34 @@ function OrderDetailBody({ order }: { order: StaffOrderDetailData }) {
   const code = formatOrderCode(order);
   const money = (value: string | number | null | undefined) => formatMoney(toAmount(value), language);
 
+  const { on: courierApp, sees, delivery, permissions, failed: deliveryFailed } = useDeliveryOfOrder(order);
+  // Phase 7 (K1): the person is the order's courier themselves, and the customer has a code
+  const [codeProblem, setCodeProblem] = useState<DeliveryCodeProblem | null>(null);
+  // The cancel of an order that is with a courier; null: not asked
+  const [cancelling, setCancelling] = useState<{ error: string | null } | null>(null);
+
   const board = useBoardAction({
     onMutate: () => hapticFeedback('medium'),
-    onSuccess: () => notificationOccurred('success'),
-    onError: (err) => {
+    onSuccess: (_data, { action: sent }) => {
+      notificationOccurred('success');
+      if (sent.to !== 'canceled') return;
+      setCancelling(null);
+      if (sees) void delivery.refetch();
+    },
+    onError: (err, { action: sent }) => {
       logApiError('Failed to update status:', err);
       notificationOccurred('error');
-      void showAlert((isPosOrderRefusal(err) ? staffText('posOrderRefused', language) : getApiErrorMessage(err)) || staffText('statusUpdateFailed', language));
+      const problem = deliveryCodeProblem(err);
+      if (problem) return setCodeProblem(delivery.data?.code_attempts_left === 0 ? { kind: 'locked' } : problem);
+      const message = isPosOrderRefusal(err) ? staffText('posOrderRefused', language) : (getApiFieldError(err, 'reason') ?? getApiErrorMessage(err));
+      if (sent.to === 'canceled') return setCancelling({ error: message || staffText('cancelFailed', language) });
+      void showAlert(message || staffText('statusUpdateFailed', language));
     },
   });
 
-  const deliveryFailed = useDeliveryOfOrder(order).failed;
+  // Once the delivery failed, both what comes next and the cancel are decisions about it (DeliveryDecisions)
   const action = deliveryFailed ? null : primaryAction(order);
+  const [cancel] = deliveryFailed ? [] : courierCancelActions(order, permissions, courierApp);
   // The one next step of the order on Telegram's main button (the fallback button elsewhere)
   useMainButton({
     text: action ? actionLabel(action.id, language) : '',
@@ -253,6 +275,29 @@ function OrderDetailBody({ order }: { order: StaffOrderDetailData }) {
           )}
         </Card>
       </Section>
+
+      {cancel && (
+        <Button variant="danger" fullWidth disabled={board.isPending} onClick={() => setCancelling({ error: null })}>
+          {actionLabel(cancel.id, language)}
+        </Button>
+      )}
+
+      {cancel && cancelling && (
+        <StaffCancelDialog
+          order={toOrderRef(order)}
+          mode="cancel"
+          isPending={board.isPending}
+          error={cancelling.error}
+          warning={<CancelCourierWarning order={order} delivery={delivery.data ?? undefined} />}
+          onClose={() => setCancelling(null)}
+          onConfirm={({ reason, note }) => {
+            setCancelling({ error: null });
+            board.mutate({ uuid: order.uuid, action: cancel, reason, note });
+          }}
+        />
+      )}
+
+      {codeProblem && <DeliveryCodeDialog order={order} problem={codeProblem} onClose={() => setCodeProblem(null)} />}
     </div>
   );
 }

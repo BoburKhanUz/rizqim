@@ -1,5 +1,6 @@
 import type { Delivery, DeliveryDecisionKind, DeliveryState } from '../api/dispatch';
 import { getApiErrorStatus, isStaffApiError } from '../api/errors';
+import { normalizePaymentMethod } from '../i18n/messages';
 import { isPosChannel, type OrderAction } from './status';
 
 // Phase 7 (K1): deliveries as DATA the staff screens read. The server is the authority on what may be done with a delivery
@@ -71,9 +72,13 @@ function decisionsIn(row: DeliveryRow): DeliveryDecisionKind[] {
   return foodToReturn(row) ? ['returned'] : [];
 }
 
-// The decisions a person with `permissions` may take on the delivery, the likeliest first, the way out last
-export const getDeliveryDecisions = (row: DeliveryRow, permissions: readonly string[]): DeliveryDecisionKind[] =>
-  decisionsIn(row).filter((kind) => permissions.includes(DECISION_PERMISSION[kind]));
+// The decisions a person with `permissions` may take on the delivery, the likeliest first, the way out last. `viewerId`: the
+// signed-in person; when the delivery is their own and the customer has a code, only the code closes it (409
+// `confirmation_required`), however much they may do otherwise.
+export function getDeliveryDecisions(row: DeliveryRow, permissions: readonly string[], viewerId: number | null = null): DeliveryDecisionKind[] {
+  const needsCode = row.confirmation === 'code' && viewerId !== null && row.courier?.id === viewerId;
+  return decisionsIn(row).filter((kind) => permissions.includes(DECISION_PERMISSION[kind]) && !(kind === 'confirm' && needsCode));
+}
 
 // The decision a screen draws as the main one: only where the delivery waits for the staff. While a courier is at work
 // nothing has to be pressed, and closing an order without the code is never the thing to reach for.
@@ -99,13 +104,31 @@ export function deliveryWarnings(row: DeliveryRow): DeliveryWarning[] {
   return list;
 }
 
-// What becomes of the customer's money when the order is cancelled. Whose account an online payment went to is not in the
-// answer, so `back` says both ways; the order itself names the one that applies after the cancel (`refund_by`).
-export type MoneyOnCancel = { kind: 'back' | 'not_paid_online' | 'cash_not_taken'; amount: string };
+// How the customer pays or paid, as the words about their money tell it apart
+export type PaidWith = 'cash' | 'keshbek' | 'online';
+export function paidWith(method: string | null): PaidWith {
+  const id = normalizePaymentMethod(method);
+  return id === 'cash' || id === 'keshbek' ? id : 'online';
+}
 
-export function moneyOnCancel(delivery: Pick<Delivery, 'payment'>): MoneyOnCancel {
-  const { paid, method, total } = delivery.payment;
-  return { kind: paid ? 'back' : method === 'cash' ? 'cash_not_taken' : 'not_paid_online', amount: total };
+type Payment = Pick<Delivery['payment'], 'method' | 'paid' | 'total'>;
+
+// The same from the order itself, for whoever may not read the delivery, or before it is read
+export const paymentOfOrder = (order: { payment_method: string | null; payment_status: string | null; total_price: string }): Payment => ({
+  method: order.payment_method ?? '',
+  paid: order.payment_status === 'paid',
+  total: order.total_price,
+});
+
+// What becomes of the customer's money when the order is cancelled. Cash paid beforehand is in the store's till, so the store
+// gives it back by hand; keshbek returns to the balance by itself. Whose account an online payment went to is not in the
+// answer, so `back` says both ways; the order itself names the one that applies after the cancel (`refund_by`).
+export type MoneyOnCancel = { kind: 'back' | 'back_by_hand' | 'back_to_balance' | 'not_paid_online' | 'cash_not_taken'; amount: string };
+
+export function moneyOnCancel({ payment: { paid, method, total } }: { payment: Payment }): MoneyOnCancel {
+  const how = paidWith(method);
+  const kind = paid ? ({ cash: 'back_by_hand', keshbek: 'back_to_balance', online: 'back' } as const)[how] : how === 'cash' ? 'cash_not_taken' : 'not_paid_online';
+  return { kind, amount: total };
 }
 
 // --- A refused decision ---------------------------------------------------------------------------------------------

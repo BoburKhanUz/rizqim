@@ -92,11 +92,11 @@ test('a decision made on an old screen does nothing and says what changed; the p
   await expect(card(page, 'BORMA1')).toBeVisible()
   await expect.poll(() => reverb.subscribed).toContain('private-branch.1')
 
-  await card(page, 'BORMA1').getByRole('button', { name: 'Yana yuborish' }).click()
+  await card(page, 'BORMA1').getByRole('button', { name: 'Qayta olib borish' }).click()
   // Meanwhile somebody else cancelled it
   Object.assign(failed.delivery, { state: 'canceled', version: failed.delivery.version + 1, flags: { ...failed.delivery.flags, return_pending: true } })
   const dialog = page.getByRole('alertdialog')
-  await dialog.getByRole('button', { name: 'Yana yuborish' }).click()
+  await dialog.getByRole('button', { name: 'Qayta olib borish' }).click()
   await expect(dialog.getByRole('alert')).toContainText("Buyurtma o'zgargan. Hech narsa qilinmadi")
   await expect(dialog.getByRole('alert')).toContainText("Holati: «Yetkazib bo'lmadi» edi, endi «Bekor qilindi».")
   await dialog.getByRole('button', { name: 'Yopish' }).last().click()
@@ -104,7 +104,7 @@ test('a decision made on an old screen does nothing and says what changed; the p
 
   Object.assign(away.delivery, { state: 'at_customer', version: 9 })
   reverb.emit('private-branch.1', 'delivery.updated', { delivery: { uuid: away.delivery.uuid, state: 'at_customer', version: 9 } })
-  await expect(card(page, 'YOLDA1')).toContainText('Kuryer mijoz eshigida', { timeout: 8_000 })
+  await expect(card(page, 'YOLDA1')).toContainText('Kuryer mijoz oldida', { timeout: 8_000 })
 })
 
 test('each person sees only the decisions of their permissions', async ({ page, api, signIn, reverb }) => {
@@ -112,7 +112,7 @@ test('each person sees only the decisions of their permissions', async ({ page, 
   seed(api)
   api.couriers.addIssue({ reason: 'order_canceled', decisions: ['cash_kept', 'cash_returned', 'dismiss'] })
   await openSignedIn(page, signIn, '/couriers', manager({ permissions: ['orders.view', 'orders.assign_courier'] }))
-  await expect(card(page, 'BORMA1').getByRole('button', { name: 'Yana yuborish' })).toBeVisible()
+  await expect(card(page, 'BORMA1').getByRole('button', { name: 'Qayta olib borish' })).toBeVisible()
   await expect(card(page, 'BORMA1').getByRole('button', { name: 'Buyurtmani bekor qilish' })).toHaveCount(0)
   await expect(page.getByRole('tab')).toHaveCount(0)
 
@@ -180,6 +180,18 @@ test('cancelling an order on the board warns when a courier holds the food', asy
   await dialog.getByRole('radio').first().check()
   await dialog.getByRole('button', { name: 'Bekor qilish' }).last().click()
   await expect.poll(() => away.order.status).toBe('canceled')
+})
+
+test('with letters twice as large a delivery still has room for its text', async ({ page, api, signIn, reverb }) => {
+  void reverb
+  seed(api)
+  await page.setViewportSize({ width: 360, height: 900 })
+  await openSignedIn(page, signIn, '/couriers')
+  await page.addStyleTag({ content: 'html { font-size: 200% }' })
+  const line = card(page, 'YOLDA1').locator('dl > div').first()
+  const [label, text] = [await line.locator('dt').boundingBox(), await line.locator('dd').boundingBox()]
+  expect(text!.y).toBeGreaterThanOrEqual(label!.y + label!.height - 1)
+  if (process.env.SHOTS) await card(page, 'YOLDA1').screenshot({ path: `${process.env.SHOTS}/panel-large-text.png` })
 })
 
 for (const { width, theme } of [

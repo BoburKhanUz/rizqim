@@ -25,8 +25,8 @@ const ORDER = {
   items_total: 0, items_ready: 0, items: [], created_at: new Date().toISOString(), updated_at: new Date().toISOString(), accepted_at: null, preparing_at: null, ready_at: null, closed_at: null, waiting_seconds: 0,
 };
 
-function open(on: boolean, permissions = ['orders.view', 'orders.cancel', 'orders.assign_courier'], status = 'on_the_way') {
-  const order = { ...ORDER, status };
+function open(on: boolean, permissions = ['orders.view', 'orders.cancel', 'orders.assign_courier'], status = 'on_the_way', over: object = {}, deliveries: (() => Response | Promise<Response>) | null = null) {
+  const order = { ...ORDER, status, ...over };
   const { calls } = mockFetch({
     'POST /api/session/refresh': () => json({ access_token: 'access', expires_at: new Date(Date.now() + 900_000).toISOString(), user: { id: 1, name: 'Aziz', role: 'owner' } }),
     'GET /api/v1/me/permissions': () => ok({ role: 'owner', store_id: 1, branch_id: null, branch_scoped: false, permissions, device_uuid: null }),
@@ -34,7 +34,7 @@ function open(on: boolean, permissions = ['orders.view', 'orders.cancel', 'order
     [`GET /api/v1/staff/orders/${order.uuid}`]: () => ok({ ...order, status_history: [], refund_by: null, refund_returned: null }),
     [`POST /api/v1/staff/orders/${order.uuid}/status`]: () => ok({ ...order, status: 'canceled' }),
     [`GET ${D}/issues`]: () => (on ? ok({ issues: [], next_cursor: null }) : json({ success: false, message: 'x', data: { reason: 'courier_app_off' } }, 403)),
-    [`GET ${D}/deliveries`]: (request) => ok({ deliveries: new URL(request.url).searchParams.get('held') ? [] : [AWAY], next_cursor: null }),
+    [`GET ${D}/deliveries`]: (request) => deliveries?.() ?? ok({ deliveries: new URL(request.url).searchParams.get('held') ? [] : [AWAY], next_cursor: null }),
   });
   render(
     <I18nProvider language="uz">
@@ -67,6 +67,19 @@ describe('cancelling an order a courier has', () => {
     await userEvent.click(within(dialog).getAllByRole('radio')[0]!);
     await userEvent.click(within(dialog).getAllByRole('button').at(-1)!);
     await waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.url.endsWith('/status'))).toBe(true));
+  });
+
+  it.each([
+    ['without the right to read deliveries', ['orders.view', 'orders.cancel'], null],
+    ['while the delivery is being read', undefined, () => new Promise<Response>(() => {})],
+    ['when the delivery cannot be read', undefined, () => json({ message: 'x' }, 503)],
+  ] as const)('says what happens to the money %s', async (_, permissions, deliveries) => {
+    open(true, permissions && [...permissions], 'on_the_way', { payment_method: 'keshbek', payment_status: 'paid' }, deliveries);
+    await userEvent.click(await within(await drawer()).findByRole('button', { name: 'Bekor qilish' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText('Mijozning puli')).toBeInTheDocument();
+    expect(dialog).toHaveTextContent('keshbek hisobiga qaytadi');
+    expect(dialog).toHaveTextContent('Ovqat hozir kuryerda (Sardor Aliyev)');
   });
 
   it('says the courier will be told while the food is still at the store', async () => {
