@@ -85,7 +85,12 @@ class _PaymentPageState extends State<PaymentPage> {
 
   /// Javob kelmagan to'lov: aynan shu to'lovlar bilan qayta yuborishda o'sha `Idempotency-Key`.
   /// Javobsiz qolgan to'lov: aynan o'zi (kalit, tasdiq) qayta yuboriladi.
-  final LostRequest _lost = LostRequest();
+  /// Audit F7: kept per bill by the app (`CashierServices.lostRequests`): leaving the page and coming back sends the
+  /// same tender with the same key.
+  late final LostRequest _lost = LostRequest(
+    memory: _scope.services.lostRequests,
+    scope: LostRequest.billPayScope(widget.bill.uuid),
+  );
 
   /// To'landi, chek kutilmoqda.
   PosBillResult? _pending;

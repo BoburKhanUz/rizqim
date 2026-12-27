@@ -12,6 +12,7 @@ import 'src/app.dart';
 import 'src/app_config.dart';
 import 'src/hardware/customer_screen_app.dart';
 import 'src/services.dart';
+import 'src/storage/journal_start.dart';
 import 'src/storage/secure_storage_store.dart';
 import 'src/storage/shell_settings.dart';
 
@@ -42,8 +43,11 @@ Future<void> _main(PosErrorCapture capture) async {
     Directory('${support.path}/pos_sync'),
   );
   // M5 S4: a second copy of the journal outside the app's folder, restored from on start (MACs verified)
-  final SyncStore offline = await SyncStore.open(
-    await _mirrored(journal, client.auth.terminal),
+  // Audit F3: a journal that cannot be opened (disk full, I/O error) does not stop the till: it starts without the
+  // offline mode, the journal untouched, and says so (JournalFailedBanner)
+  final JournalStart offline = await openJournal(
+    () => _mirrored(journal, client.auth.terminal),
+    report: capture.reporter.report,
   );
   runApp(
     CashierApp(
@@ -51,7 +55,8 @@ Future<void> _main(PosErrorCapture capture) async {
         client: client,
         settings: settings,
         realtimeFactory: defaultRealtime,
-        offlineStore: offline,
+        offlineStore: offline.store,
+        journalFailed: offline.failed,
         // P6 local bridge: the hub's keys (never in the plain offline copy)
         lanStore: SecureStorageStore(),
       ),

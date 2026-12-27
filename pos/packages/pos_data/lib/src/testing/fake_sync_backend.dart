@@ -694,6 +694,27 @@ class FakeSyncBackend {
         },
       );
     }
+    // As PosSyncApplier::openOrder: an order whose number is "ready" is no longer open for the kitchen operations
+    // (the REST fake takes them); only a bill (any ready order not closed yet) and the void of a line go on.
+    // NOT modelled: the server takes that void only on a counter order (not dine-in,
+    // PosOrderService::isReadyUnpaidCounterOrder) and rejects it `order_closed` on a ready hall order; the till
+    // does not tell them apart offline (cashier test ready_order_last_void_test voids on a ready table order)
+    final Map<String, Object?>? target = state.orders[orderUuid];
+    if (target != null &&
+        target['status'] == 'ready' &&
+        _openOrderOps.contains(type)) {
+      final bool taken =
+          target['closed_at'] == null &&
+          (type == 'bill.create' || type == 'order.void');
+      if (!taken) {
+        const String text = 'Buyurtma shu orada serverda yopilgan.';
+        return type == 'order.discount'
+            ? _discountRefused(op, p, 'order_closed', text)
+            : _result(op, 'rejected', 'order_closed', text, <String, Object?>{
+                'order_status': 'ready',
+              });
+      }
+    }
     FakeResponse res;
     final Map<String, Object?> refs = <String, Object?>{};
     // Flags the operation earns by itself (as PosSyncApplier), before the ones a test asks for ([flagNext])
@@ -729,7 +750,7 @@ class FakeSyncBackend {
           <String, Object?>{
             'version': _version(orderUuid),
             'items': _items(p['items']),
-            'fire_mode': ?p['fire_mode'],
+            // As PosSyncApplier::round: the round-level `fire_mode` is not read, only each line's own
             if (p['send'] == true) 'send': true,
           },
         );
@@ -810,17 +831,34 @@ class FakeSyncBackend {
         }
       case 'bill.pay':
         final String bill = uuids[p['bill']] ?? p['bill']! as String;
+        // As PosSyncApplier::pay: more than the bill still owes is cut down to it (cash first, then card) and the
+        // payment is a conflict `overpaid` on its bill (the online endpoint refuses an overpayment instead)
+        Object? tenders = p['tenders'];
+        final Map<String, Object?>? owed = _billOf(staff, orderUuid, bill);
+        if (owed != null && tenders is List) {
+          final PosMoney due = PosMoney.parse(owed['due_amount']);
+          final PosMoney taken = PosMoney.sum(<PosMoney>[
+            for (final Object? t in tenders)
+              if (t is Map) PosMoney.parse(t['amount']),
+          ]);
+          if (due.isPositive && taken > due) {
+            tenders = _fit(tenders, taken - due);
+            own.add(<String, Object?>{
+              'flag': 'overpaid',
+              'amount': (taken - due).toApiString(),
+              'server_total': PosMoney.parse(owed['total']).toApiString(),
+            });
+          }
+        }
         res = state.handleAsStaff(
           staff,
           'POST',
           '/api/v1/pos/bills/$bill/payments',
-          <String, Object?>{
-            'tenders': p['tenders'],
-            'shift_uuid': ?p['shift_uuid'],
-          },
+          <String, Object?>{'tenders': tenders, 'shift_uuid': ?p['shift_uuid']},
         );
-        refs['bill_uuid'] = bill;
         final Map<String, Object?>? r = _data(res);
+        // (a payment that does not land on its bill names no bill: PosSyncApplier::unallocated)
+        if (r != null) refs['bill_uuid'] = bill;
         refs['fiscal_status'] =
             ((r?['bill'] as Map?)?['fiscal'] as Map?)?['status'];
         // As the server: the money is taken as it is; what the bill still lacks is for the manager (`underpaid`)
@@ -947,6 +985,23 @@ class FakeSyncBackend {
             'server_discount': applied.toApiString(),
           });
         }
+      case 'order.close':
+        // As PosSyncApplier::close: an order the server does not have is rejected; else applied, and `closed` says
+        // whether it is closed now (the fake closes an order when its last bill is paid; a bill still owed or a
+        // receipt still pending leaves it open: `closed: false`)
+        if (target == null) {
+          return _result(
+            op,
+            'rejected',
+            'order_not_found',
+            "Buyurtma serverda topilmadi (ochilishi rad etilgan bo'lishi mumkin).",
+            const <String, Object?>{},
+          );
+        }
+        refs['closed'] = target['closed_at'] != null;
+        res = const FakeResponse(200, <String, Object?>{
+          'data': <String, Object?>{},
+        });
       default:
         res = const FakeResponse(200, <String, Object?>{
           'data': <String, Object?>{},
@@ -997,6 +1052,59 @@ class FakeSyncBackend {
             refs,
           )
         : _result(op, 'rejected', reason, message, refs);
+  }
+
+  /// Operations that need the order still open (`PosSyncApplier::openOrder`).
+  static const Set<String> _openOrderOps = <String>{
+    'order.round',
+    'order.send',
+    'order.void',
+    'order.served',
+    'order.course_send',
+    'order.weight',
+    'order.discount',
+    'bill.request',
+    'bill.create',
+  };
+
+  /// The bill as the server has it now (`due_amount`, `total`); `null`: not found.
+  Map<String, Object?>? _billOf(int staff, String? orderUuid, String bill) {
+    if (orderUuid == null || !state.orders.containsKey(orderUuid)) return null;
+    final Map<String, Object?>? billing = _data(
+      state.handleAsStaff(
+        staff,
+        'GET',
+        '/api/v1/pos/orders/$orderUuid/bills',
+        const <String, Object?>{},
+      ),
+    );
+    for (final Object? b
+        in (billing?['bills'] as List<Object?>?) ?? const <Object?>[]) {
+      if (b is Map && b['uuid'] == bill) return b.cast<String, Object?>();
+    }
+    return null;
+  }
+
+  /// `PosSyncApplier::fit`: the tenders less [excess], cash first, then the others; emptied ones dropped.
+  static List<Object?> _fit(List<Object?> tenders, PosMoney excess) {
+    final List<Map<String, Object?>> out = <Map<String, Object?>>[
+      for (final Object? t in tenders)
+        if (t is Map) <String, Object?>{...t.cast<String, Object?>()},
+    ];
+    var left = excess;
+    for (final bool cash in <bool>[true, false]) {
+      for (final Map<String, Object?> t in out) {
+        if (!left.isPositive || (t['tender'] == 'cash') != cash) continue;
+        final PosMoney amount = PosMoney.parse(t['amount']);
+        final PosMoney cut = amount > left ? left : amount;
+        t['amount'] = (amount - cut).toApiString();
+        left = left - cut;
+      }
+    }
+    return <Object?>[
+      for (final Map<String, Object?> t in out)
+        if (PosMoney.parse(t['amount']).isPositive) t,
+    ];
   }
 
   /// The server's staff check (`PosSyncApplier::staff`): `(reason, message)` when it fails. Only the rules a test can

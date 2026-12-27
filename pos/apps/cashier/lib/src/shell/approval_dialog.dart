@@ -6,7 +6,10 @@ import 'package:rizqim_api/rizqim_api.dart';
 import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
+import 'lost_request_memory.dart';
 import 'pos_scope.dart';
+
+export 'lost_request_memory.dart';
 
 /// Menejer tasdig'i oynasi: menejer (yoki ega) ismini tanlab o'z PIN'ini teradi → `POST /pos/approvals` → bir martalik
 /// token (60 soniya, faqat shu ruxsat va shu terminal uchun). Yopilsa — `null`.
@@ -69,7 +72,28 @@ Future<T> withApproval<T>(
 ///
 /// Bitta dialog yoki sahifaga bitta. [signature] — so'rov mazmuni (summa, to'lov turlari...): o'zgarsa — yangi so'rov.
 /// Server javob bersa (muvaffaqiyat yoki rad) eslab qolingani o'chadi.
+///
+/// Audit F7: [memory] va [scope] berilsa (schyot to'lovi: [billPayScope]), javobsiz qolgan so'rov ilova darajasida
+/// eslab qolinadi ([LostRequestMemory], `CashierServices.lostRequests`): kassir to'lov sahifasidan chiqib qayta kirsa
+/// ham (yangi sahifa obyekti) o'sha to'lov o'sha `Idempotency-Key` bilan ketadi — server uni bir marta yozadi
+/// (POS_SPEC 5.3 "Javob yo'qoldi").
 class LostRequest {
+  LostRequest({LostRequestMemory? memory, String? scope})
+    : _memory = scope == null ? null : memory,
+      _scope = scope {
+    final LostRequestEntry? kept = scope == null ? null : _memory?.entry(scope);
+    if (kept != null) {
+      _signature = kept.signature;
+      _key = kept.key;
+      _token = kept.token;
+    }
+  }
+
+  /// [scope] of a bill's payment.
+  static String billPayScope(String billUuid) => 'bill.pay:$billUuid';
+
+  final LostRequestMemory? _memory;
+  final String? _scope;
   String? _signature;
   String? _key;
   String? _token;
@@ -81,6 +105,18 @@ class LostRequest {
     _signature = null;
     _key = null;
     _token = null;
+    final String? scope = _scope;
+    if (scope != null) _memory?.remove(scope);
+  }
+
+  void _keep() {
+    final LostRequestMemory? memory = _memory;
+    final String? key = _key;
+    if (memory == null || key == null) return;
+    memory.put(
+      _scope!,
+      LostRequestEntry(signature: _signature!, key: key, token: _token),
+    );
   }
 
   /// [approvalToken] — sahifa oldindan so'ragan menejer tasdig'i: birinchi urinish u bilan ketadi (bir marta).
@@ -109,6 +145,7 @@ class LostRequest {
     } on PosNetworkException catch (e) {
       _key = e.idempotencyKey ?? lostKey;
       _token = lostKey != null && lostToken != null ? lostToken : sentToken;
+      _keep();
       rethrow;
     } on Object {
       clear();

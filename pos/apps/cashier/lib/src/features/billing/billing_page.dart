@@ -1379,6 +1379,14 @@ Future<PrintJob?> printSale(
 }) async {
   final PosScope scope = PosScope.of(context);
   final ReceiptPrinter printer = ReceiptPrinter(scope);
+  // Audit F6: when the receipt has to be read from the server first (the answer did not carry it), the drawer is
+  // kicked now: the cashier holds the change and must not wait for a GET on a slow link. The receipt then prints
+  // without a second kick. Otherwise the kick goes with the receipt, as before
+  final bool kickFirst =
+      openDrawer &&
+      bill.fiscal.receipt == null &&
+      bill.fiscal.receiptUuid != null;
+  if (kickFirst) printer.openDrawer();
   final PosFiscalReceiptDetail? detail = await receiptOf(
     scope.data,
     bill.fiscal,
@@ -1396,6 +1404,6 @@ Future<PrintJob?> printSale(
   return printer.submit(
     context,
     (PaperWidth paper) => layoutFiscalReceipt(doc, paper),
-    openDrawer: openDrawer,
+    openDrawer: openDrawer && !kickFirst,
   );
 }

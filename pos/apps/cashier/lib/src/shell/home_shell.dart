@@ -243,10 +243,15 @@ class _HomeShellState extends State<HomeShell> {
           final PosBilling billing = await data.billing.bills(sale.orderUuid);
           final PosOrder order = await data.orders.get(sale.orderUuid);
           for (final PosBill bill in billing.bills) {
-            // Not issued yet: tried again on the receipt event, the next sync or sign-in
-            if (bill.uuid != sale.billUuid || bill.fiscal.status != 'issued') {
+            if (bill.uuid != sale.billUuid) continue;
+            if (bill.fiscal.status == 'failed') {
+              // Audit F5: the tax provider refused the receipt: asked again for a day (the owner may retry it), then
+              // the sale leaves the list (the receipt prints from "Navbat" → closed orders once issued)
+              await offline.saleFailed(sale.opId);
               continue;
             }
+            // Not issued yet: tried again on the receipt event, the next sync or sign-in
+            if (bill.fiscal.status != 'issued') continue;
             final BuildContext? ctx = _scopeContext;
             if (ctx == null || !ctx.mounted) return;
             final PrintJob? job = await printSale(ctx, bill, order);

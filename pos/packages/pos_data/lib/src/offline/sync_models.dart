@@ -18,25 +18,41 @@ class PosOfflineSale {
     required this.opId,
     required this.orderUuid,
     required this.billUuid,
+    this.at,
   });
 
   factory PosOfflineSale.fromJson(Map<String, Object?> j) => PosOfflineSale(
     opId: '${j['op_id']}',
     orderUuid: '${j['order_uuid']}',
     billUuid: '${j['bill_uuid']}',
+    at: j['at'] is String ? DateTime.tryParse(j['at']! as String) : null,
   );
 
-  /// `bill.pay` amalining `op_id` si.
+  /// `bill.pay` amalining `op_id` si (schyotning ro'yxatga birinchi tushgan to'lovi).
   final String opId;
 
   /// Server uuid'lari.
   final String orderUuid;
   final String billUuid;
 
+  /// Ro'yxatga qachon tushgan (eski yozuvda yo'q: birinchi o'qishda qo'yiladi). Muddat shundan sanaladi
+  /// ([PosOffline.keepSaleDue]).
+  final DateTime? at;
+
+  PosOfflineSale stamped(DateTime now) => at != null
+      ? this
+      : PosOfflineSale(
+          opId: opId,
+          orderUuid: orderUuid,
+          billUuid: billUuid,
+          at: now,
+        );
+
   Map<String, Object?> toJson() => <String, Object?>{
     'op_id': opId,
     'order_uuid': orderUuid,
     'bill_uuid': billUuid,
+    'at': ?at?.toUtc().toIso8601String(),
   };
 }
 

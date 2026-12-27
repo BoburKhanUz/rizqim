@@ -183,6 +183,7 @@ class KitchenPrintIssues extends ChangeNotifier {
   final Map<String, PrintJob> _failed = <String, PrintJob>{};
   final Set<String> _watched = <String>{};
   final List<String> _renderErrors = <String>[];
+  static const int _keepRenderErrors = 20;
   PrintQueue? _queue;
   StreamSubscription<PrintJob>? _sub;
 
@@ -206,6 +207,18 @@ class KitchenPrintIssues extends ChangeNotifier {
     if (job.status == PrintJobStatus.failed) {
       changed = !_failed.containsKey(job.id);
       _failed[job.id] = job;
+    } else if (job.dropped) {
+      // Audit F8: the printer's queue was full and this one was taken out unprinted: said in the banner
+      _failed.remove(job.id);
+      _watched.remove(job.id);
+      _renderErrors.add(
+        "${job.title.isEmpty ? 'Hujjat' : job.title}: chop etish navbati to'lgani uchun tashlandi. Printerni "
+        'tekshiring.',
+      );
+      if (_renderErrors.length > _keepRenderErrors) {
+        _renderErrors.removeRange(0, _renderErrors.length - _keepRenderErrors);
+      }
+      changed = true;
     } else {
       changed = _failed.remove(job.id) != null;
       if (job.status.isFinal) _watched.remove(job.id);

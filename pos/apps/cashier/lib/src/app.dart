@@ -8,6 +8,7 @@ import 'package:rizqim_ui/rizqim_ui.dart';
 
 import 'app_config.dart';
 import 'services.dart';
+import 'storage/journal_start.dart';
 import 'shell/home_shell.dart';
 import 'shell/idle_scope.dart';
 import 'shell/limited_mode.dart';
@@ -49,7 +50,10 @@ class _CashierAppState extends State<CashierApp> {
             navigator: _navigator,
             idleTimeout: services.idleTimeout,
             changes: services.idleChanges,
-            child: child ?? const SizedBox.shrink(),
+            // Audit F3: the journal did not open: the till sells online and says why offline is off
+            child: services.journalFailed
+                ? JournalFailedBanner(child: child ?? const SizedBox.shrink())
+                : child ?? const SizedBox.shrink(),
           ),
         ),
         home: AuthGate(services: services),
