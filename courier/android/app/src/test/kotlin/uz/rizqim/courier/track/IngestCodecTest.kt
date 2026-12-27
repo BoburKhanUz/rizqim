@@ -1,6 +1,5 @@
 package uz.rizqim.courier.track
 
-import com.sun.net.httpserver.HttpServer
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -8,14 +7,19 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.net.InetSocketAddress
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.SocketException
 
 class IngestCodecTest {
-    private var server: HttpServer? = null
+    private var server: LocalServer? = null
 
     @After
     fun stop() {
-        server?.stop(0)
+        server?.close()
     }
 
     @Test
@@ -88,26 +92,20 @@ class IngestCodecTest {
         var seenAuth: String? = null
         var seenBody: String? = null
         var seenType: String? = null
-        val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).also { server = it }
-        http.createContext("/api/v1/courier/locations") { exchange ->
-            seenAuth = exchange.requestHeaders.getFirst("Authorization")
-            seenType = exchange.requestHeaders.getFirst("Content-Type")
-            seenBody = exchange.requestBody.readBytes().toString(Charsets.UTF_8)
-            val answer = """{"data":{"accepted":0,"shift":"open"}}""".toByteArray()
-            exchange.sendResponseHeaders(200, answer.size.toLong())
-            exchange.responseBody.use { it.write(answer) }
-        }
-        http.createContext("/busy") { exchange ->
-            val answer = """{"success":false,"data":{"reason":"geo_unavailable"}}""".toByteArray()
-            exchange.sendResponseHeaders(503, answer.size.toLong())
-            exchange.responseBody.use { it.write(answer) }
-        }
-        http.createContext("/health") { exchange ->
-            exchange.sendResponseHeaders(200, -1)
-            exchange.close()
-        }
-        http.start()
-        val base = "http://127.0.0.1:${http.address.port}"
+        val http = LocalServer { request ->
+            when (request.path) {
+                "/api/v1/courier/locations" -> {
+                    seenAuth = request.headers["authorization"]
+                    seenType = request.headers["content-type"]
+                    seenBody = request.body
+                    Answer(200, """{"data":{"accepted":0,"shift":"open"}}""")
+                }
+                "/busy" -> Answer(503, """{"success":false,"data":{"reason":"geo_unavailable"}}""")
+                "/health" -> Answer(200, "")
+                else -> Answer(404, "")
+            }
+        }.also { server = it }
+        val base = "http://127.0.0.1:${http.port}"
         val sender = HttpSender(connectTimeoutMs = 2000, readTimeoutMs = 2000)
         // built at run time: not a key
         val token = "ingest-" + "t".repeat(6)
@@ -135,5 +133,76 @@ class IngestCodecTest {
         assertEquals(0, sender.get("http://127.0.0.1:1/health").status)
         assertEquals(0, sender.get("not a url").status)
         assertFalse(sender.postJson("http://127.0.0.1:1/x", null, "{}").ok)
+    }
+}
+
+private class Request(val path: String, val headers: Map<String, String>, val body: String)
+
+private class Answer(val status: Int, val body: String)
+
+/**
+ * A one-request-per-connection HTTP/1.1 server on a local port, for [HttpSender]. Plain `java.net` on purpose: an
+ * Android unit test compiles against android.jar, which does not have the HTTP server built into the JDK.
+ */
+private class LocalServer(private val handler: (Request) -> Answer) {
+    private val socket = ServerSocket(0, 16, InetAddress.getByName("127.0.0.1"))
+    val port: Int get() = socket.localPort
+
+    private val thread = Thread {
+        while (!socket.isClosed) {
+            try {
+                socket.accept().use { serve(it) }
+            } catch (_: SocketException) {
+                // closed by the test, or the client went away
+            }
+        }
+    }.apply {
+        isDaemon = true
+        start()
+    }
+
+    fun close() {
+        socket.close()
+        thread.join(2000)
+    }
+
+    private fun serve(client: Socket) {
+        val input = client.getInputStream()
+        val requestLine = readLine(input) ?: return
+        val headers = HashMap<String, String>()
+        while (true) {
+            val line = readLine(input)
+            if (line.isNullOrEmpty()) break
+            val at = line.indexOf(':')
+            if (at > 0) headers[line.substring(0, at).trim().lowercase()] = line.substring(at + 1).trim()
+        }
+        val length = headers["content-length"]?.toIntOrNull() ?: 0
+        val body = ByteArray(length)
+        var read = 0
+        while (read < length) {
+            val n = input.read(body, read, length - read)
+            if (n < 0) break
+            read += n
+        }
+        val answer = handler(Request(requestLine.split(' ').getOrElse(1) { "" }, headers, String(body, 0, read, Charsets.UTF_8)))
+        val bytes = answer.body.toByteArray(Charsets.UTF_8)
+        val head = "HTTP/1.1 ${answer.status} X\r\nContent-Type: application/json\r\n" +
+            "Content-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
+        client.getOutputStream().apply {
+            write(head.toByteArray(Charsets.US_ASCII))
+            write(bytes)
+            flush()
+        }
+    }
+
+    /** One header line without its CRLF; `null` at the end of the stream. */
+    private fun readLine(input: InputStream): String? {
+        val line = ByteArrayOutputStream()
+        while (true) {
+            val b = input.read()
+            if (b < 0) return if (line.size() == 0) null else line.toString("US-ASCII")
+            if (b == '\n'.code) return line.toString("US-ASCII").trimEnd('\r')
+            line.write(b)
+        }
     }
 }
