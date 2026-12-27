@@ -1197,8 +1197,8 @@ bo'lsa (K1-W, K3-W), ular C1-W1 merge bo'lgandan keyin `platform` chegarasi qoid
   qobiq o'zgarsa), `customer-app-server` (sessiya kodi haqiqiy Laravel bilan). Ilova yuboradigan tanalar
   (`packages/api-spec/fixtures/customer-requests.json`) serverda haqiqiy yo'llarda tekshiriladi. O'chirish matnlarida
   12 oy va buyurtmada nima qolmasligi aytiladi. Yoqish va o'chirish tartibi: OPERATIONS.md, 48. Keyin qo'shildi: `release-customer.yml`,
-  `docs/CUSTOMER_APP.md`, `infra/edge/Caddyfile` da `links.<domen>`. **Qilinmadi**: `links` obrazini `deploy.yml` yig'maydi
-  (`COMPOSE_PROFILES=links` dan oldin qo'shiladi).
+  `docs/CUSTOMER_APP.md`, `infra/edge/Caddyfile` da `links.<domen>`. `links` obrazini `deploy.yml` faqat
+  `PROD_ANDROID_CERT_SHA256` berilganda yig'adi.
 - **27.12.2026, ikkinchi mustaqil tekshiruvdan keyin (shu nusxa).** 1: "oldin ochilgan hisob" ekrani (`existing_account`,
   `claim`), "kira olmayman" darhol. 2: isbot faqat SMS va kontakt bilan yangilanadi, qulf olib tashlandi, "Bu men emas"
   hamma sessiyani yopadi. 3: raqam almashtirish eski raqam yoki bot tasdig'i bilan, yangilash native plaginda. 4: hamma

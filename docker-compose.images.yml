@@ -47,10 +47,10 @@ services:
     image: ${IMAGE_PREFIX:-rizqim-local}/pos-site:${IMAGE_TAG:-latest}
     build: !reset null
   # Faqat `links` profili bilan (docker-compose.yml): profilsiz `config --images`, `pull` va deploy.sh kutishi uni
-  # ko'rmaydi. Image'ni deploy.yml HALI YIG'MAYDI: matritsaga qo'shilmaguncha serverning .env iga COMPOSE_PROFILES=links
-  # yozilmaydi (aks holda `pull` yiqiladi va deploy to'xtaydi)
+  # ko'rmaydi. deploy.yml uni faqat PROD_ANDROID_CERT_SHA256 (repozitoriy Variable) berilganda yig'adi: serverning .env iga
+  # COMPOSE_PROFILES=links shundan keyin, bitta muvaffaqiyatli deploy'dan so'ng yoziladi (aks holda `pull` to'xtaydi)
   links:
-    image: ${IMAGE_PREFIX:-rizqim-local}/links:${IMAGE_TAG:-latest}
+    image: ${IMAGE_PREFIX:-rizqim-local}/links-${DEPLOY_TARGET:-production}:${IMAGE_TAG:-latest}
     build: !reset null
   postgres:
     image: ${IMAGE_PREFIX:-rizqim-local}/postgres:${IMAGE_TAG_POSTGRES:-${IMAGE_TAG:-latest}}
