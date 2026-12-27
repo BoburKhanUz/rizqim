@@ -22,7 +22,7 @@ case "$kind" in
     ;;
   release)
     bundle="$miniapp/dist-app"; variant=Prod; flavor=prod
-    if [[ ! "${VITE_API_URL:-}" =~ ^https://[^/]+ ]]; then
+    if [[ ! "${VITE_API_URL:-}" =~ ^https://[^/]+ || "$VITE_API_URL" =~ [[:space:]] ]]; then
       echo "VITE_API_URL must be the server's https address, for example https://api.example.uz/api/v1" >&2
       exit 1
     fi

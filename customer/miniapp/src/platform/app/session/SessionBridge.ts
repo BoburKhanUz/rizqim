@@ -24,6 +24,8 @@
 // - A sign-out holds from the moment it is asked for: before it waits, the plugin writes to the disk that the person left.
 //   From then on `current` is null, the refresh that still runs answers "ended", and a process that dies meanwhile finishes
 //   the rest at its next start.
+// - Who leaves is whoever is signed in when `signOut` is called. A sign-in step that waits for the server at that moment goes
+//   on, and the session it brings stays, also when nobody was signed in: a step that answered 200 is never undone by it.
 // - A refresh whose answer got lost is repeated at once, twice at most, while the server still takes the spent token.
 // - One plugin state per process: a page or an activity that starts again finds the same session.
 // - Nothing of a request or an answer goes to the system log.
@@ -54,7 +56,11 @@ export const NATIVE_ONLY_FIELDS = ['refresh_token', 'refresh_token_expires_at'] 
 
 /** The server's answer as it came, minus NATIVE_ONLY_FIELDS. */
 export interface SessionAnswer {
-  /** The HTTP status; 0: no answer (no connection, time-out after 20 s, TLS failure). */
+  /**
+   * The HTTP status; 0: no answer (no connection, TLS failure, time-out). Mostly within 20 s, but nothing promises that: the
+   * phone's time-outs are for each address of the server (8 s) and each wait for bytes (12 s), without the name lookup.
+   * The server may have heard the request, even twice (HttpWire.java). 503: also the plugin's own "not now".
+   */
   status: number;
   /** `data` of the body: an object, or null when there is none (`[]` from PHP is null too). */
   data: Record<string, unknown> | null;
@@ -115,8 +121,10 @@ export interface SessionBridge {
    * keeps that refresh token in a slot of its own, used for nothing but sending this sign-out again: whenever the app comes
    * to the front, and before every step of a sign-in. When the phone cannot open its store just then, the sealed token stays
    * where it lies and is sent once it can; until then a sign-in answers 503.
+   * `held: false`, left out otherwise: the phone could neither write the sign-out down nor delete what it had stored. Nobody is
+   * signed in until the app is closed, but the next start may find the former person again: the page says so.
    */
-  signOut(): Promise<{ told: boolean }>;
+  signOut(): Promise<{ told: boolean; held?: false }>;
 
   device(): Promise<SessionDevice>;
 

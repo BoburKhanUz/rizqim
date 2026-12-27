@@ -15,10 +15,10 @@ import { failureText, groupPhone, maskedPhone, monthText, phoneDigits } from './
 interface SignInProps {
   port: SignInPort;
   /** Why the person is here again, if there is a reason to give. */
-  farewell: 'left' | 'ended' | 'notMe' | 'erased' | null;
+  farewell: 'left' | 'ended' | 'notMe' | 'erased' | 'notHeld' | null;
 }
 
-const FAREWELL: Record<NonNullable<SignInProps['farewell']>, SigninText> = { left: 'farewellLeft', ended: 'farewellEnded', notMe: 'farewellNotMe', erased: 'farewellErased' };
+const FAREWELL: Record<NonNullable<SignInProps['farewell']>, SigninText> = { left: 'farewellLeft', ended: 'farewellEnded', notMe: 'farewellNotMe', erased: 'farewellErased', notHeld: 'farewellNotHeld' };
 
 const HINTS: Record<Step['name'], readonly SigninText[]> = {
   phone: ['helpNumber', 'helpLimit', 'helpAccount'],

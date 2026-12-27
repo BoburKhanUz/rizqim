@@ -1,6 +1,6 @@
 // The session of the installed app. The native plugin holds it (./SessionBridge.ts); this page knows the 15-minute access
 // token, in memory only (store/authStore.ts, which the app never writes to the device), and who the person is.
-import { AxiosError } from 'axios';
+import { AxiosError, isAxiosError } from 'axios';
 import { create } from 'zustand';
 import { clearSession } from '../../../lib/session';
 import { authClient } from '../../../services/authClient';
@@ -20,8 +20,11 @@ export type SessionPhase =
   | 'unreachable'
   | 'signedIn';
 
-/** Why the sign-in screen is shown again ('left': the person signed out). null: nothing to explain (first start). */
-export type Farewell = 'left' | 'ended' | 'notMe' | 'erased' | null;
+/**
+ * Why the sign-in screen is shown again ('left': the person signed out; 'notHeld': they did, and the phone could not write
+ * it down). null: nothing to explain (first start).
+ */
+export type Farewell = 'left' | 'ended' | 'notMe' | 'erased' | 'notHeld' | null;
 
 /** `deletion` of the sign-in answer and of GET /user, `null` when none is asked for. */
 export interface PendingDeletion {
@@ -160,10 +163,14 @@ function leave(farewell: Farewell): void {
 /** Signs out: this phone forgets the person at once; the plugin tells the server (and again later if it could not). */
 export async function endSession(farewell: Farewell = 'left'): Promise<void> {
   leave(farewell);
+  const mine = epoch;
   // An attempt still on its way to the native store would land there after the plugin has emptied it
   const landing = attemptSaved();
   if (landing) await landing;
-  await sessionBridge().signOut().catch(() => {});
+  // Somebody signed in while it landed: the plugin would sign them out
+  if (mine !== epoch) return;
+  const outcome = await sessionBridge().signOut().catch(() => null);
+  if (outcome?.held === false && mine === epoch) useSession.setState({ farewell: 'notHeld' });
 }
 
 // api.ts takes a rejection for "no answer": the request fails, the person stays signed in
@@ -191,7 +198,7 @@ async function runRenewal(): Promise<string | null> {
   return null;
 }
 
-/** PlatformAccount.renew: one POST /auth/refresh at a time, shared by everyone who asks meanwhile. */
+/** One POST /auth/refresh at a time, shared by everyone who asks meanwhile. */
 export function renewSession(): Promise<string | null> {
   if (renewing) return renewing;
   const run: Promise<string | null> = runRenewal().finally(() => {
@@ -199,6 +206,29 @@ export function renewSession(): Promise<string | null> {
   });
   renewing = run;
   return run;
+}
+
+/** A renewed token that was refused with a 401 all the same. */
+let refusedToken: string | null = null;
+
+/**
+ * PlatformAccount.renew: after a 401. Not again for a token that was itself no help: whatever goes on asking would renew for
+ * ever. Its time running out renews it as always, and the next one is given its chance.
+ */
+export async function renewRefused(): Promise<string | null> {
+  const { token } = useAuthStore.getState();
+  if (token !== null && token === refusedToken && !isStale()) throw unanswered();
+  return renewSession();
+}
+
+/**
+ * PlatformAccount.endsSession: only the server's own word ends a session here. A 401 without its `reason` can be anybody's on
+ * the way, and a session that is over is told by the renewal.
+ */
+export function endsSession(body: unknown, sentWith: string | null): boolean {
+  if (isRecord(body) && isRecord(body.data) && typeof body.data.reason === 'string') return true;
+  refusedToken = sentWith;
+  return false;
 }
 
 /** PlatformAccount.accessToken: the current token, renewed first when it is about to run out. */
@@ -209,14 +239,28 @@ export async function freshToken(): Promise<string | null> {
   return renewSession().catch(() => useAuthStore.getState().token);
 }
 
-async function whoIs(token: string): Promise<{ person: Person; deletion: PendingDeletion | null } | null> {
+interface Known {
+  /** The one that was good. */
+  token: string;
+  person: Person;
+  deletion: PendingDeletion | null;
+}
+
+async function askWho(token: string): Promise<Known | null> {
+  const { data } = await authClient.get<{ data?: Record<string, unknown> }>('/user', { headers: { Authorization: `Bearer ${token}` } });
+  const person = readPerson(data?.data);
+  return person && { token, person, deletion: readDeletion(data?.data?.deletion) };
+}
+
+async function whoIs(token: string): Promise<Known | null> {
   try {
-    const { data } = await authClient.get<{ data?: Record<string, unknown> }>('/user', { headers: { Authorization: `Bearer ${token}` } });
-    const person = readPerson(data?.data);
-    return person && { person, deletion: readDeletion(data?.data?.deletion) };
-  } catch {
-    return null;
+    return await askWho(token);
+  } catch (error) {
+    if (!isAxiosError(error) || error.response?.status !== 401) return null;
   }
+  // It has run out, whatever this phone's clock says of it. Once: a new one that is refused too is no matter of time
+  const renewed = await renewSession().catch(() => null);
+  return renewed === null ? null : askWho(renewed).catch(() => null);
 }
 
 async function storedPerson(): Promise<Person | null> {
@@ -265,7 +309,7 @@ async function runStart(): Promise<void> {
     return;
   }
   const isNew = await mustAskName(known.person);
-  await enter(token, known.person);
+  await enter(known.token, known.person);
   keepPerson(known.person);
   useSession.setState({ phase: 'signedIn', isNew, deletion: known.deletion });
 }

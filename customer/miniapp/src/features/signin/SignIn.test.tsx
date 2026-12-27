@@ -225,6 +225,11 @@ describe('the rest', () => {
     expect(screen.getByRole('status')).toHaveTextContent('You have signed out.');
   });
 
+  it('a sign-out the phone could not write down is said, with what to do', () => {
+    render(<SignIn port={fakePort()} farewell="notHeld" />);
+    expect(screen.getByRole('status')).toHaveTextContent('Your phone could not save that you signed out');
+  });
+
   it('the language is one tap away and the choice is announced', () => {
     render(<SignIn port={fakePort()} farewell="ended" />);
     expect(screen.getByRole('status')).toHaveTextContent('Your sign-in has expired. Sign in again.');

@@ -1,7 +1,7 @@
 # The customer app (customer/mobile, Android) for a release, started by hand: Actions > "Release customer app" > Run workflow.
 # The result is one artifact, "rizqim-customer-<version>-<server>": the App Bundle (.aab) for Google Play, the same build as an APK for
 # a phone in the hand, a .sha256 next to each, and the upload key's fingerprint. Nothing is published: the owner uploads
-# the bundle in Play Console (docs/CUSTOMER_APP.md), and tags the commit with the command the summary shows.
+# the bundle in Play Console (docs/CUSTOMER_APP.md), and tags the commit with the command the summary shows (production only).
 #
 # From main only: what goes to people has passed its checks there.
 #
@@ -188,11 +188,16 @@ jobs:
             echo "Yuklash kaliti (SHA-256): $(cat "$RUNNER_TEMP/release/upload-key-sha256.txt")"
             echo '```'
             echo
-            echo "Fayl Play Console'ga yuklangach shu commit'ga teg qo'yiladi (keyingi reliz raqamni shu teg bilan solishtiradi):"
-            echo
-            echo '```'
-            echo "git tag customer-app-v$version $GITHUB_SHA && git push origin customer-app-v$version"
-            echo '```'
+            # The first address of servers.txt is production's. A tag of any other build would use up the version
+            if [ "$API_URL" = "$(grep -m 1 '^https://' servers.txt)" ]; then
+              echo "Fayl Play Console'ga yuklangach shu commit'ga teg qo'yiladi (keyingi reliz raqamni shu teg bilan solishtiradi):"
+              echo
+              echo '```'
+              echo "git tag customer-app-v$version $GITHUB_SHA && git push origin customer-app-v$version"
+              echo '```'
+            else
+              echo "Bu sinov serverining fayli: Play Console'ga yuklanmaydi va teg qo'yilmaydi."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4

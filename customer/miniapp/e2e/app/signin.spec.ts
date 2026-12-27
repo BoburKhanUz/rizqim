@@ -319,6 +319,30 @@ test.describe('the session', () => {
     expect(session.holds().session).toBe(true)
   })
 
+  test('a request refused again with the new token fails by itself: nobody is signed out for it', async ({ page, session }) => {
+    session.hold()
+    // On the way to the server something answers for it, without the server's reason
+    session.reply('/me/sign-in-notice', { status: 401, body: { message: 'Login to the network' } })
+    await page.goto('/')
+    await expect(home(page)).toBeVisible()
+    await expect.poll(() => session.sentTo('/me/sign-in-notice').length).toBe(2)
+    await page.goto('/orders')
+    await expect(home(page)).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    expect(session.sentTo('/auth/logout')).toEqual([])
+    expect(session.holds().session).toBe(true)
+    // One renewal a page: the second page knows nothing of the first one's
+    expect(session.sentTo('/auth/refresh').length).toBeLessThanOrEqual(2)
+  })
+
+  test('a sign-out the phone cannot write down is said on the sign-in screen', async ({ page, session }) => {
+    session.hold({ phone_verified_at: daysAgo(181) })
+    session.signOutHolds = false
+    await page.goto('/')
+    await button(page, 'Sign out').click()
+    await expect(page.getByTestId('app-sign-in-gate').getByRole('status')).toContainText('Your phone could not save that you signed out')
+  })
+
   test('after a sign-out the next person finds no cart; the refresh token is told to the server', async ({ page, session }) => {
     const line = { id: 'l1', productId: 1, variantId: 1, storeId: 'x', branchId: 1, name: 'Somebody else\'s lavash', price: 30000, quantity: 1, modifiers: [] }
     const first = session.hold({ phone_verified_at: daysAgo(181) })

@@ -11,6 +11,13 @@ interface FakeOptions {
 
 type Body = Record<string, unknown>;
 
+interface Session extends HeldSession {
+  refreshToken: string;
+  device: string;
+  /** Its person signed out and waits for a running renewal: nobody's session, only to be revoked. */
+  leaving?: boolean;
+}
+
 const INSTALL_ID = '0190a3b0-0000-7000-8000-00000000feed';
 
 const isRecord = (value: unknown): value is Body => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -28,10 +35,8 @@ export function createFakeSessionBridge(options: FakeOptions = {}): SessionBridg
   const send: typeof fetch = options.send ?? ((...args) => fetch(...args));
   const device = options.device ?? { platform: 'android' as const, appVersion: '0.0.0' };
   const values = new Map<string, string>();
-  let held: (HeldSession & { refreshToken: string; device: string }) | null = null;
+  let held: Session | null = null;
   let account: unknown = null;
-  // Somebody signs out and waits for a running renewal
-  let leaving = false;
   let refreshing: Promise<RefreshOutcome> | null = null;
 
   const post = async (path: string, body: Body, bearer?: string): Promise<{ answer: SessionAnswer; data: Body | null }> => {
@@ -58,15 +63,17 @@ export function createFakeSessionBridge(options: FakeOptions = {}): SessionBridg
     }
   };
 
-  const keep = (data: Body | null): HeldSession | null => {
-    if (!data || typeof data.token !== 'string' || typeof data.refresh_token !== 'string') return null;
-    held = { accessToken: data.token, accessTokenExpiresAt: String(data.token_expires_at ?? ''), refreshToken: data.refresh_token, device: isRecord(data.device) ? String(data.device.uuid) : (held?.device ?? '') };
-    return { accessToken: held.accessToken, accessTokenExpiresAt: held.accessTokenExpiresAt };
-  };
+  const sessionOf = (data: Body | null): Session | null =>
+    data && typeof data.token === 'string' && typeof data.refresh_token === 'string'
+      ? { accessToken: data.token, accessTokenExpiresAt: String(data.token_expires_at ?? ''), refreshToken: data.refresh_token, device: isRecord(data.device) ? String(data.device.uuid) : '' }
+      : null;
 
   const step = async (path: string, body: Body): Promise<SessionAnswer> => {
     const { answer, data } = await post(path, body);
-    if (answer.status === 200 && keep(data)) {
+    const session = answer.status === 200 ? sessionOf(data) : null;
+    if (session) {
+      // Whoever is leaving meanwhile has their own (signOut)
+      held = session;
       const next = isRecord(data?.user) ? data.user.id : undefined;
       if (next === undefined || next !== account) values.clear();
       account = next;
@@ -81,12 +88,14 @@ export function createFakeSessionBridge(options: FakeOptions = {}): SessionBridg
   };
 
   const runRefresh = async (): Promise<RefreshOutcome> => {
-    if (!held) return { state: 'ended', reason: null };
-    const { answer, data } = await post(SESSION_PATHS.refresh, { refresh_token: held.refreshToken, device_uuid: held.device });
-    const session = answer.status === 200 ? keep(data) : null;
-    // The new pair is the one to revoke
-    if (leaving) return { state: 'ended', reason: null };
-    if (session) return { state: 'renewed', session };
+    const mine = held;
+    if (!mine || mine.leaving) return { state: 'ended', reason: null };
+    const { answer, data } = await post(SESSION_PATHS.refresh, { refresh_token: mine.refreshToken, device_uuid: mine.device });
+    const session = answer.status === 200 ? sessionOf(data) : null;
+    if (session) Object.assign(mine, session, { device: session.device || mine.device });
+    // Signed out meanwhile (the new pair is the one to revoke), or somebody else signed in
+    if (mine.leaving || held !== mine) return { state: 'ended', reason: null };
+    if (session) return { state: 'renewed', session: { accessToken: mine.accessToken, accessTokenExpiresAt: mine.accessTokenExpiresAt } };
     const reason = answer.data?.reason;
     if (isSessionRefused(answer.status, reason)) {
       if (reason === 'account_erased') wipe();
@@ -103,21 +112,21 @@ export function createFakeSessionBridge(options: FakeOptions = {}): SessionBridg
     approval: (input) => step(SESSION_PATHS.approval, { ...input }),
     decline: (input) => step(SESSION_PATHS.decline, { ...input }),
     claim: (input) => step(SESSION_PATHS.claim, { ...input }),
-    current: () => Promise.resolve(!leaving && held ? { accessToken: held.accessToken, accessTokenExpiresAt: held.accessTokenExpiresAt } : null),
+    current: () => Promise.resolve(held && !held.leaving ? { accessToken: held.accessToken, accessTokenExpiresAt: held.accessTokenExpiresAt } : null),
     refresh: () => (refreshing ??= runRefresh().finally(() => (refreshing = null))),
     signOut: async () => {
-      leaving = true;
+      // Whoever is signed in now; a step on its way brings somebody else, who stays
+      const ending = held;
       account = null;
       values.clear();
-      await refreshing;
-      const ending = held;
-      wipe();
-      leaving = false;
       if (!ending) return { told: true };
+      ending.leaving = true;
+      await refreshing;
+      if (held === ending) wipe();
       const { answer } = await post(SESSION_PATHS.signOut, { refresh_token: ending.refreshToken }, ending.accessToken);
       return { told: isSignOutHeard(answer.status, answer.data?.reason, answer.message) };
     },
-    device: () => Promise.resolve({ ...device, sessionDevice: leaving ? null : (held?.device ?? null) }),
+    device: () => Promise.resolve({ ...device, sessionDevice: held && !held.leaving ? held.device : null }),
     store: {
       get: (key) => Promise.resolve(values.get(key) ?? null),
       set: (key, value) => Promise.resolve(void values.set(key, value)),

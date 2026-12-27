@@ -96,6 +96,11 @@ public class SessionCoreTest {
 
         @Override
         public void settle() {}
+
+        @Override
+        public boolean dropOld() {
+            return true;
+        }
     }
 
     private final FakeWire wire = new FakeWire();

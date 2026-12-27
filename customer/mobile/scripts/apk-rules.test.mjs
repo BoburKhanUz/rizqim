@@ -89,6 +89,9 @@ refused('the sample bundle under the real app’s name', { ...demo(), flavor: 'p
 refused('the tests’ fake phone', prod({ assets: [page, { name: 'a.js', text: 'x.__rizqimNative' }] }), /fake phone/)
 refused('two servers', prod({ indexHtml: html("'self' https://other.example") }), /different servers/)
 refused('no server', configured({ plugins: {} }), /no https address/)
+for (const apiUrl of ['https://api.example.uz\nhttps://evil.example/api/v1', 'https://api.example.uz/api/v1\nhttps://evil.example', 'https://api.example.uz ', '\nhttps://api.example.uz/api/v1']) {
+  refused(`an address of several (${JSON.stringify(apiUrl)})`, configured({ plugins: { RizqimSession: { apiUrl } } }), /no https address/)
+}
 refused('a sample build that may reach the network', demo({ indexHtml: html("'self'") }), /may reach the network/)
 refused('a sample build that catches the real links', demo({ manifest: manifest('uz.rizqim.app.namuna', PROD_LINKS) }), /the links are/)
 refused('a manifest nobody can read', prod({ manifest: '' }), /could not be read/)
