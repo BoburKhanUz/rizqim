@@ -92,7 +92,8 @@ do'konda ham yangi buyurtma **baland signal** bilan keladi va o'tkazib yuborilma
 
 ### 3.6. Mijoz mobil ilovasi (9)
 
-Mini App mijozning hamma asosiy ishini bajaradi, shuning uchun alohida ilova buyurtma oqimi bo'lgandan keyin foyda beradi.
+Batafsil reja: [PHASE9_PLAN.md](PHASE9_PLAN.md) (27.12.2026). Egasi qarori: ilova alohida yozilmaydi, mavjud Mini App
+Capacitor bilan o'rnatiladigan ilova qilinadi va mobil ilovaga moslanadi; imkoniyat, narx va qoidalar o'sha.
 
 - C1: kirish, katalog, savat, to'lov. C2: buyurtmani kuzatish, kuryer xaritada, push. C3: keshbek, sharhlar, manzillar.
   C4: iPhone. C5: do'konlarga chiqarish.
