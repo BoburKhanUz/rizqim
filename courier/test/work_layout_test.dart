@@ -77,6 +77,15 @@ final List<_Scene> _scenes = <_Scene>[
   _Scene('shift_on', 'shift-end', (WidgetTester t, PhoneWorld w) async {
     await tapKey(t, 'nav-$shiftRoute');
   }),
+  _Scene('shift_waits', 'shift-continue', (WidgetTester t, PhoneWorld w) async {
+    w.server.addDelivery();
+    w.server.couriers[sardor]!.shift!['needs_reassign'] = true;
+    w.server.markChanged();
+    await reread(t, w);
+    await tapKey(t, 'nav-$shiftRoute');
+    w.server.offline = true;
+    await tapKey(t, 'shift-continue');
+  }),
   _Scene('shift_end_ask', 'shift-end-sure', (
     WidgetTester t,
     PhoneWorld w,

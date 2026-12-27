@@ -145,13 +145,14 @@ void main() {
   });
 
   test(
-    'a number that is nobody\'s, and a platform account, are told apart',
+    'a number that is nobody\'s, a platform account and a block are told apart',
     () async {
       final _Case c = _Case();
       for (final (String reason, SignInProblem problem)
           in <(String, SignInProblem)>[
             ('staff_account_not_found', SignInProblem.notStaff),
             ('platform_account', SignInProblem.platformAccount),
+            ('account_blocked', SignInProblem.blocked),
           ]) {
         c.login.answers['verify'] = FakePhoneLogin.refusal(403, reason);
         c.server.advance(const Duration(minutes: 2));
@@ -200,6 +201,18 @@ void main() {
       expect(c.asked('send-code'), 2);
     },
   );
+
+  test('a chosen account that is blocked is no late choice', () async {
+    final _Case c = _Case();
+    c.login.accounts = <int>[sardor, botir];
+    c.server.block(botir);
+    await c.flow.sendCode(_phone);
+    await c.flow.verify('123456');
+    await c.flow.select(c.flow.accounts.last);
+    expect(c.flow.problem, SignInProblem.blocked);
+    expect(c.flow.step, PhoneSignInStep.phone);
+    expect(c.signedIn, isEmpty);
+  });
 
   test('no connection: said, and the same press works later', () async {
     final _Case c = _Case();

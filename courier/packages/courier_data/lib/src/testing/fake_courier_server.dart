@@ -90,6 +90,9 @@ class FakeCourierAccount {
   /// `settings` overrides (`confirmation`, `decline_enabled`, `offer_mode`, ...).
   final Json settings = <String, Object?>{};
 
+  /// No sign-in ([FakeCourierServer.block]); the tokens of before are dead.
+  bool blocked = false;
+
   /// 426 on `me` and `shift/start`.
   bool outdated = false;
 }
@@ -221,8 +224,8 @@ class FakeAppliedOp {
 /// ```
 ///
 /// Faults are scripted: [offline], [fault] (no answer, an answer lost after the server did the work, any status, a
-/// slow answer, a page that is not the API's), [envelopeErrors] (422 on the whole request), [lockDelivery] (`retry`), [expireAccess] / [killRefresh] (401, `refresh_reused`), [revoke]; the live
-/// channel ([live]) can repeat, hold back, reorder and lose events.
+/// slow answer, a page that is not the API's), [envelopeErrors] (422 on the whole request), [lockDelivery] (`retry`), [expireAccess] / [killRefresh] (401, `refresh_reused`),
+/// [revoke] / [revokeDevice] / [block]; the live channel ([live]) can repeat, hold back, reorder and lose events.
 class FakeCourierServer {
   FakeCourierServer({DateTime? now, CourierFixtures? fixtures})
     : fixtures = fixtures ?? CourierFixtures(),
@@ -314,12 +317,9 @@ class FakeCourierServer {
   );
 
   /// `CourierSignOut::session`: a session on the device is over and not by the staff's doing. When it was the last one on
-  /// the phone of the shift, the offers go back and the shift ends; with an accepted order or food on the way it stays
-  /// open as `needs_reassign`, and the orders stay with the courier.
+  /// the phone of the shift, the shift is signed out; what the courier has accepted stays theirs.
   void _sessionOver(int courierId, String deviceUuid) {
-    final FakeCourierAccount? c = couriers[courierId];
-    final Json? s = _openShift(courierId);
-    if (c == null || s == null || c.shiftDevice != deviceUuid) return;
+    if (couriers[courierId]?.shiftDevice != deviceUuid) return;
     final bool signedIn =
         _refreshTokens.values.any(
           (_RefreshToken t) =>
@@ -334,11 +334,22 @@ class FakeCourierServer {
               t.deviceUuid == deviceUuid &&
               t.expiresAt.isAfter(_now),
         );
-    if (signedIn) return;
+    if (!signedIn) _signOut(courierId, keepAccepted: true);
+  }
+
+  /// `CourierShifts::signOut`: the offers go back, and what was accepted too unless [keepAccepted] (nobody of the staff
+  /// decided it). Then the shift ends; with food on the way, or an accepted order that stays, it waits as `needs_reassign`.
+  void _signOut(int courierId, {required bool keepAccepted}) {
+    final FakeCourierAccount? c = couriers[courierId];
+    final Json? s = _openShift(courierId);
+    if (c == null || s == null) return;
     // The app switched off: only the shift ends, the orders stay as they are
     if (!c.appOn) return endShift(courierId, reason: 'signed_out');
     for (final FakeDelivery d in deliveries.values.toList()) {
-      if (d.courierId == courierId && d.state == 'offered') release(d.uuid);
+      if (d.courierId == courierId &&
+          (d.state == 'offered' || (!keepAccepted && d.state == 'accepted'))) {
+        release(d.uuid);
+      }
     }
     if (!_hasTaken(courierId)) {
       return endShift(courierId, reason: 'signed_out');
@@ -365,6 +376,9 @@ class FakeCourierServer {
     int courierId, {
     String deviceUuid = '7b6d1f1e-52a4-4d0e-9f0b-3f5d7c9e1a01',
   }) {
+    if (couriers[courierId]?.blocked ?? false) {
+      throw StateError('blocked: the server gives no session (403)');
+    }
     refreshDeath = null;
     // Signed in again on this device: the sessions before are over
     for (final _RefreshToken t in _refreshTokens.values) {
@@ -422,12 +436,34 @@ class FakeCourierServer {
     }
   }
 
-  /// The courier's sessions are revoked (blocked account, device revoked): 401 everywhere, sign in again.
-  void revoke(int courierId) {
-    _tokens.removeWhere((_, _Token t) => t.courierId == courierId);
-    _refreshTokens.removeWhere(
-      (_, _RefreshToken t) => t.courierId == courierId,
-    );
+  /// The staff end every session of the courier (`UserBlocking::closeSessions`): 401 everywhere, and the shift is signed
+  /// out. They may sign in again.
+  void revoke(int courierId) => _revoke(courierId);
+
+  /// The staff revoke one phone of the courier: [revoke] of its sessions, and of the shift if it is open there. To the
+  /// server the phone is a new device after this ([session] with another `deviceUuid`).
+  void revokeDevice(int courierId, String deviceUuid) =>
+      _revoke(courierId, deviceUuid);
+
+  /// The courier's account is blocked: [revoke], and no sign-in until [unblock].
+  void block(int courierId) {
+    couriers[courierId]!.blocked = true;
+    revoke(courierId);
+  }
+
+  void unblock(int courierId) => couriers[courierId]!.blocked = false;
+
+  void _revoke(int courierId, [String? deviceUuid]) {
+    bool ends(int courier, String device) =>
+        courier == courierId && (deviceUuid ?? device) == device;
+    _tokens.removeWhere((_, _Token t) => ends(t.courierId, t.deviceUuid));
+    for (final _RefreshToken t in _refreshTokens.values) {
+      if (ends(t.courierId, t.deviceUuid)) t.revoked = true;
+    }
+    final String? shiftDevice = couriers[courierId]?.shiftDevice;
+    if (shiftDevice != null && ends(courierId, shiftDevice)) {
+      _signOut(courierId, keepAccepted: false);
+    }
   }
 
   /// A Dio whose requests come here.

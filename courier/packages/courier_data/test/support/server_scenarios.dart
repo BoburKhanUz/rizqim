@@ -1,5 +1,5 @@
 import 'package:courier_data/courier_data.dart';
-import 'package:rizqim_api/rizqim_api.dart' show RizqimClient;
+import 'package:rizqim_api/rizqim_api.dart' show ApiException, RizqimClient;
 import 'package:test/test.dart';
 
 import 'server_check.dart';
@@ -697,6 +697,131 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
         );
         await phone.refresh();
         expect(phone.store.onShift, isFalse);
+      },
+  'a blocked courier: nothing on the phone undoes it, unblocked they go on':
+      (CheckRun run) async {
+        final CheckCourier sardor = await run.courierWith();
+        final CheckPhone phone = await run.onShift(sardor);
+        final String out = await run.offered(phone, sardor);
+        await phone.store.accept(out);
+        await run.applied(phone, phone.store.pickedUp(out));
+        await phone.store.accept(await run.offered(phone, sardor));
+        await run.offered(phone, sardor);
+        final String shift = phone.store.shift!.uuid;
+
+        await run.server.block(sardor);
+        await expectLater(
+          phone.store.startShift(notificationsEnabled: true),
+          failure(ApiFailure.unauthorized),
+        );
+        expect(phone.store.session, CourierSession.expired);
+        await expectLater(
+          phone.signIn(sardor),
+          throwsA(
+            isA<ApiException>()
+                .having((ApiException e) => e.statusCode, 'status', 403)
+                .having(
+                  (ApiException e) => e.reason,
+                  'reason',
+                  'account_blocked',
+                ),
+          ),
+        );
+
+        // Only the food on its way stayed theirs, and the shift waits for it: none of the attempts above went on with it
+        await run.server.unblock(sardor);
+        await phone.signIn(sardor);
+        expect(phone.store.deliveries.single.uuid, out);
+        expect(phone.store.shift!.uuid, shift);
+        expect(phone.store.shift!.thisDevice, isTrue);
+        expect(phone.store.shift!.needsReassign, isTrue);
+        await expectLater(
+          phone.store.startShift(notificationsEnabled: false),
+          refusal(RefusalReason.notificationsRequired),
+        );
+        await phone.refresh();
+        expect(phone.store.shift!.needsReassign, isTrue);
+
+        await phone.store.startShift(notificationsEnabled: true);
+        await phone.refresh();
+        expect(phone.store.shift!.uuid, shift);
+        expect(phone.store.shift!.needsReassign, isFalse);
+        await run.offered(phone, sardor);
+      },
+  'the staff close every session: what was not picked up goes back':
+      (CheckRun run) async {
+        final CheckCourier sardor = await run.courierWith();
+        final CheckPhone phone = await run.onShift(sardor);
+        await phone.store.accept(await run.offered(phone, sardor));
+        await run.offered(phone, sardor);
+        await run.server.closeSessions(sardor);
+        await phone.refresh();
+        expect(phone.store.session, CourierSession.expired);
+        await phone.signIn(sardor);
+        expect(phone.store.onShift, isFalse);
+        expect(phone.store.deliveries, isEmpty);
+
+        // Also when the shift waited for it already: the courier had signed out
+        await phone.store.startShift(notificationsEnabled: true);
+        await phone.store.accept(await run.offered(phone, sardor));
+        await phone.signOut();
+        await run.server.closeSessions(sardor);
+        await phone.signIn(sardor);
+        expect(phone.store.onShift, isFalse);
+        expect(phone.store.deliveries, isEmpty);
+
+        // Food on its way stays, and it is no block: the courier goes on
+        await phone.store.startShift(notificationsEnabled: true);
+        final String out = await run.atCustomer(phone, sardor);
+        await run.server.closeSessions(sardor);
+        await phone.refresh();
+        await phone.signIn(sardor);
+        expect(phone.store.shift!.needsReassign, isTrue);
+        await phone.store.startShift(notificationsEnabled: true);
+        await run.applied(
+          phone,
+          phone.store.delivered(out, cashCollected: true),
+        );
+        await phone.refresh();
+        expect(phone.store.onShift, isTrue);
+        expect(phone.store.shift!.needsReassign, isFalse);
+      },
+  'the staff revoke the phone: the shift waits, and is taken over':
+      (CheckRun run) async {
+        final CheckCourier sardor = await run.courierWith();
+        final CheckPhone phone = await run.onShift(sardor);
+        final String out = await run.atCustomer(phone, sardor);
+        await phone.store.accept(await run.offered(phone, sardor));
+        final String shift = phone.store.shift!.uuid;
+        // Another phone of theirs, without the shift: nothing happens to it
+        final CheckPhone spare = await run.phone();
+        await spare.signIn(sardor);
+        await run.server.revokeDevice(spare, sardor);
+        await phone.refresh();
+        expect(phone.store.shift!.needsReassign, isFalse);
+        expect(phone.store.deliveries, hasLength(2));
+
+        await run.server.revokeDevice(phone, sardor);
+        await phone.refresh();
+        expect(phone.store.session, CourierSession.expired);
+        // To the server it is another phone from now on
+        await phone.signIn(sardor);
+        expect(phone.store.deliveries.single.uuid, out);
+        expect(phone.store.shift!.uuid, shift);
+        expect(phone.store.shift!.needsReassign, isTrue);
+        expect(phone.store.shiftOnOtherDevice, isTrue);
+        await expectLater(
+          phone.store.startShift(notificationsEnabled: true),
+          refusal(RefusalReason.shiftOnOtherDevice),
+        );
+        await phone.store.startShift(
+          takeover: true,
+          notificationsEnabled: true,
+        );
+        await phone.refresh();
+        expect(phone.store.shift!.uuid, shift);
+        expect(phone.store.shift!.needsReassign, isFalse);
+        await run.offered(phone, sardor);
       },
   'the store switches the app off and on': (CheckRun run) async {
     final CheckCourier sardor = await run.courierWith();

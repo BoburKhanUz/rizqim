@@ -27,7 +27,10 @@ Telefon sinovi — [COURIER_FIELD_TEST.md](COURIER_FIELD_TEST.md).
 - **Smena telefondagi oxirgi sessiya bilan tugaydi** (chiqish, sessiyani yopish, muddat): `CourierSignOut::session()`, so'rovsiz
   tugaganini `courier:shifts-sweep` topadi. Xodimning ishisiz tugagan sessiya kuryerdan faqat javobsiz taklifni oladi: qabul
   qilingan yoki yo'ldagi buyurtma bo'lsa smena `needs_reassign` bo'lib kutadi. Xodimning ishi (blok, barcha sessiyalarni yopish,
-  qurilmani bekor qilish) qabul qilinganini ham qaytaradi. Soxta server ham shunday (`FakeCourierServer._sessionOver`).
+  qurilmani bekor qilish) qabul qilinganini ham qaytaradi. Soxta server ham shunday (`FakeCourierServer._signOut`).
+- **To'xtab turgan smena o'sha telefonda davom etadi**: kuryer qayta kirib «Smenani davom ettirish»ni bosadi, bu odatdagi
+  `shift/start` (belgi olinadi, yangi takliflar keladi). Blokni bu chetlab o'tmaydi: bloklangan hisob kira olmaydi (403
+  `account_blocked`), eski tokeni 401. Qurilmasi bekor qilingan telefon server uchun yangi: smena `takeover` bilan ko'chadi.
 - **Xodim izohi `audit_logs` ga yozilmaydi**: u yerdan hech narsa o'chmaydi. Joyi: muammo qatori yoki yetkazish jurnali (`note`).
 - **Hisob o'chirilganda** mijozning joyi, xabari va izohlari yetkazish qatorlaridan ketadi, navbatchilik va pul qatorlari qoladi
   (`App\Domain\Account\Deletion\ErasureInventory`). Yangi ustun shu ro'yxatga yozilmasa test yiqiladi.

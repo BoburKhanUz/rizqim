@@ -25,6 +25,8 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Store;
 use App\Models\User;
+use App\Services\Admin\Customers\UserBlocking;
+use App\Services\Auth\DeviceService;
 use App\Services\Order\OrderStatusService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
@@ -61,6 +63,7 @@ $staff = function (Store $store, UserRole $role, Branch $branch, string $name) u
         'telegram_id' => '7' . substr($number, -8),
     ]);
 };
+$manager = fn (User $courier): User => User::query()->where('store_id', $courier->store_id)->where('role', UserRole::MANAGER->value)->firstOrFail();
 $delivery = fn (array $c): Delivery => Delivery::query()->where('uuid', $c['delivery'])->firstOrFail();
 
 /** Every time of these rows goes $seconds back: the same as waiting that long. */
@@ -160,6 +163,26 @@ $commands = [
     'expire_access' => fn (array $c) => ['tokens' => DB::table('personal_access_tokens')->where('tokenable_id', $c['courier'])->update(['expires_at' => now()->subSecond()])],
     // How long ago the phone spent a refresh token (3 days: repeating it is no lost answer any more)
     'pass_since_refresh' => fn (array $c) => ['tokens' => DB::table('refresh_tokens')->where('user_id', $c['courier'])->whereNotNull('used_at')->update(['used_at' => DB::raw("used_at - interval '" . (int) $c['seconds'] . " seconds'")])],
+    // What the control centre's block, unblock and closing of the sessions do
+    'block' => function (array $c) use ($manager) {
+        $courier = User::findOrFail($c['courier']);
+        app(UserBlocking::class)->block($courier, $manager($courier), 'Server check');
+
+        return [];
+    },
+    'unblock' => function (array $c) {
+        app(UserBlocking::class)->unblock(User::findOrFail($c['courier']));
+
+        return [];
+    },
+    'close_sessions' => fn (array $c) => app(UserBlocking::class)->closeSessions(User::findOrFail($c['courier'])),
+    // What the store's list of devices does
+    'revoke_device' => function (array $c) use ($manager) {
+        $courier = User::findOrFail($c['courier']);
+        app(DeviceService::class)->revoke(Device::where('uuid', $c['device'])->where('user_id', $courier->id)->firstOrFail(), $manager($courier));
+
+        return [];
+    },
     // A minute of the one-code-a-minute limit
     'pass_code_minute' => function (array $c) {
         RateLimiter::clear(md5('otp-send' . 'cooldown:phone:' . $c['phone']));

@@ -65,6 +65,11 @@ const L10nTable loginL10n = <String, L10nText>{
     ru: 'Этот номер принадлежит учётной записи платформы Rizqim. В приложение курьера входят с номером сотрудника заведения.',
     en: 'This number belongs to a Rizqim platform account. The courier app is for the number of a store employee.',
   ),
+  'login.accountBlocked': L10nText(
+    uz: "Hisobingiz bloklangan, unga kirib bo'lmaydi. Rizqim yordam xizmatiga murojaat qiling.",
+    ru: 'Ваша учётная запись заблокирована, войти в неё нельзя. Обратитесь в поддержку Rizqim.',
+    en: 'Your account is blocked, so you cannot sign in to it. Contact Rizqim support.',
+  ),
   'login.choiceExpired': L10nText(
     uz: "Tanlash vaqti o'tib ketdi. Yangi kod olib, qayta kiring.",
     ru: 'Время выбора истекло. Получите новый код и войдите снова.',

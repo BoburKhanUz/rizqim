@@ -30,6 +30,21 @@ const L10nTable shiftL10n = <String, L10nText>{
     ru: 'Начать смену',
     en: 'Start shift',
   ),
+  'shift.waits': L10nText(
+    uz: "Smena to'xtab turibdi",
+    ru: 'Смена приостановлена',
+    en: 'Shift on hold',
+  ),
+  'shift.waits.text': L10nText(
+    uz: "Hisobdan chiqilgani uchun yangi buyurtma kelmaydi. Qo'lingizdagi buyurtmalarni yetkazishingiz mumkin. Yangilarini olish uchun smenani davom ettiring.",
+    ru: 'Был выполнен выход из аккаунта, поэтому новые заказы не приходят. Заказы, которые у вас, можно довезти. Чтобы получать новые, продолжите смену.',
+    en: 'The account was signed out, so no new orders come. You can still deliver the ones you have. To get new ones, continue the shift.',
+  ),
+  'shift.continue': L10nText(
+    uz: 'Smenani davom ettirish',
+    ru: 'Продолжить смену',
+    en: 'Continue shift',
+  ),
   'shift.refused': L10nText(
     uz: 'Avval bildirishnomalarni yoqing: hozir yangi buyurtma eshitilmaydi.',
     ru: 'Сначала включите уведомления: сейчас нового заказа не будет слышно.',
