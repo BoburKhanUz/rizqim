@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data3.dart';
+import 'data4.dart';
 
 part 'post_v1_area_demand_response.g.dart';
 
@@ -21,7 +21,7 @@ class PostV1AreaDemandResponse {
 
   final bool success;
   final String message;
-  final Data3 data;
+  final Data4 data;
 
   Map<String, Object?> toJson() => _$PostV1AreaDemandResponseToJson(this);
 }

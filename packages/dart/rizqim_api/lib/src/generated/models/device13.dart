@@ -8,13 +8,21 @@ part 'device13.g.dart';
 
 @JsonSerializable()
 class Device13 {
-  const Device13({required this.uuid, required this.name});
+  const Device13({
+    required this.uuid,
+    required this.type,
+    required this.name,
+    required this.isPrintingDevice,
+  });
 
   factory Device13.fromJson(Map<String, Object?> json) =>
       _$Device13FromJson(json);
 
   final String uuid;
-  final String name;
+  final String type;
+  final String? name;
+  @JsonKey(name: 'is_printing_device')
+  final bool isPrintingDevice;
 
   Map<String, Object?> toJson() => _$Device13ToJson(this);
 }

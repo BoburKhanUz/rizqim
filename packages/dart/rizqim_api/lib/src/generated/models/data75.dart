@@ -4,16 +4,28 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'pos_settings.dart';
+
 part 'data75.g.dart';
 
 @JsonSerializable()
 class Data75 {
-  const Data75({required this.changed, required this.unchanged});
+  const Data75({
+    required this.branchId,
+    required this.timezone,
+    required this.businessDayStartsAt,
+    required this.posSettings,
+  });
 
   factory Data75.fromJson(Map<String, Object?> json) => _$Data75FromJson(json);
 
-  final List<int> changed;
-  final List<int> unchanged;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final String timezone;
+  @JsonKey(name: 'business_day_starts_at')
+  final String businessDayStartsAt;
+  @JsonKey(name: 'pos_settings')
+  final PosSettings posSettings;
 
   Map<String, Object?> toJson() => _$Data75ToJson(this);
 }

@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 import 'broadcast/broadcast_api.dart';
 import 'addresses/addresses_api.dart';
 import 'analytics/analytics_api.dart';
+import 'customer_app/customer_app_api.dart';
 import 'stores/stores_api.dart';
 import 'auth/auth_api.dart';
 import 'catalog/catalog_api.dart';
@@ -21,6 +22,7 @@ import 'geocoding/geocoding_api.dart';
 import 'health/health_api.dart';
 import 'landing/landing_api.dart';
 import 'locations/locations_api.dart';
+import 'account/account_api.dart';
 import 'notifications/notifications_api.dart';
 import 'orders/orders_api.dart';
 import 'owner_analytics/owner_analytics_api.dart';
@@ -117,6 +119,7 @@ class RizqimApi {
   BroadcastApi? _broadcast;
   AddressesApi? _addresses;
   AnalyticsApi? _analytics;
+  CustomerAppApi? _customerApp;
   StoresApi? _stores;
   AuthApi? _auth;
   CatalogApi? _catalog;
@@ -131,6 +134,7 @@ class RizqimApi {
   HealthApi? _health;
   LandingApi? _landing;
   LocationsApi? _locations;
+  AccountApi? _account;
   NotificationsApi? _notifications;
   OrdersApi? _orders;
   OwnerAnalyticsApi? _ownerAnalytics;
@@ -215,6 +219,9 @@ class RizqimApi {
   AnalyticsApi get analytics =>
       _analytics ??= AnalyticsApi(_dio, baseUrl: _baseUrl);
 
+  CustomerAppApi get customerApp =>
+      _customerApp ??= CustomerAppApi(_dio, baseUrl: _baseUrl);
+
   StoresApi get stores => _stores ??= StoresApi(_dio, baseUrl: _baseUrl);
 
   AuthApi get auth => _auth ??= AuthApi(_dio, baseUrl: _baseUrl);
@@ -250,6 +257,8 @@ class RizqimApi {
 
   LocationsApi get locations =>
       _locations ??= LocationsApi(_dio, baseUrl: _baseUrl);
+
+  AccountApi get account => _account ??= AccountApi(_dio, baseUrl: _baseUrl);
 
   NotificationsApi get notifications =>
       _notifications ??= NotificationsApi(_dio, baseUrl: _baseUrl);

@@ -12,7 +12,7 @@ _$PutV1OwnerProductsIdModifierGroupsResponseFromJson(
 ) => PutV1OwnerProductsIdModifierGroupsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data217.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data228.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PutV1OwnerProductsIdModifierGroupsResponseToJson(

@@ -7,39 +7,41 @@ part of 'data42.dart';
 // **************************************************************************
 
 Data42 _$Data42FromJson(Map<String, dynamic> json) => Data42(
-  id: (json['id'] as num).toInt(),
-  uuid: json['uuid'] as String,
-  branchId: (json['branch_id'] as num).toInt(),
-  productId: (json['product_id'] as num).toInt(),
-  productName: json['product_name'] as String,
-  productVariantId: (json['product_variant_id'] as num?)?.toInt(),
-  variantName: json['variant_name'] as String?,
-  unit: json['unit'] as String?,
-  label: json['label'] as String?,
-  quantityProduced: json['quantity_produced'] as num?,
-  quantityLeft: json['quantity_left'] as num?,
-  writtenOffQuantity: json['written_off_quantity'] as num?,
-  isOpen: json['is_open'] as bool,
-  startedAt: json['started_at'] as String?,
-  soldOutAt: json['sold_out_at'] as String?,
-  closedAt: json['closed_at'] as String?,
+  period: Period.fromJson(json['period'] as String?),
+  summary: Summary.fromJson(json['summary'] as Map<String, dynamic>),
+  byStatus: Map<String, int>.from(json['by_status'] as Map),
+  byPaymentMethod: (json['by_payment_method'] as List<dynamic>)
+      .map((e) => ByPaymentMethod.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  byOrderType: (json['by_order_type'] as List<dynamic>)
+      .map((e) => ByOrderType.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  byChannel: (json['by_channel'] as List<dynamic>)
+      .map((e) => ByChannel.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  topProducts: (json['top_products'] as List<dynamic>)
+      .map((e) => TopProducts.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  couriers: (json['couriers'] as List<dynamic>)
+      .map((e) => Couriers.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  times: Times.fromJson(json['times'] as Map<String, dynamic>),
+  daily: (json['daily'] as List<dynamic>)
+      .map((e) => Daily.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  generatedAt: json['generated_at'] as String,
 );
 
 Map<String, dynamic> _$Data42ToJson(Data42 instance) => <String, dynamic>{
-  'id': instance.id,
-  'uuid': instance.uuid,
-  'branch_id': instance.branchId,
-  'product_id': instance.productId,
-  'product_name': instance.productName,
-  'product_variant_id': instance.productVariantId,
-  'variant_name': instance.variantName,
-  'unit': instance.unit,
-  'label': instance.label,
-  'quantity_produced': instance.quantityProduced,
-  'quantity_left': instance.quantityLeft,
-  'written_off_quantity': instance.writtenOffQuantity,
-  'is_open': instance.isOpen,
-  'started_at': instance.startedAt,
-  'sold_out_at': instance.soldOutAt,
-  'closed_at': instance.closedAt,
+  'period': instance.period,
+  'summary': instance.summary,
+  'by_status': instance.byStatus,
+  'by_payment_method': instance.byPaymentMethod,
+  'by_order_type': instance.byOrderType,
+  'by_channel': instance.byChannel,
+  'top_products': instance.topProducts,
+  'couriers': instance.couriers,
+  'times': instance.times,
+  'daily': instance.daily,
+  'generated_at': instance.generatedAt,
 };

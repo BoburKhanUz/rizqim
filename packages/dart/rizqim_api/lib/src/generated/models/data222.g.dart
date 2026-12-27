@@ -7,31 +7,33 @@ part of 'data222.dart';
 // **************************************************************************
 
 Data222 _$Data222FromJson(Map<String, dynamic> json) => Data222(
-  period: Period6.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  collecting: json['collecting'] as bool,
-  computedAt: json['computed_at'] as String?,
-  summary: Summary6.fromJson(json['summary'] as Map<String, dynamic>),
-  anonymous: Anonymous.fromJson(json['anonymous'] as Map<String, dynamic>),
-  months: (json['months'] as List<dynamic>)
-      .map((e) => Months.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  histogram: (json['histogram'] as List<dynamic>)
-      .map((e) => Histogram.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  top: (json['top'] as List<dynamic>?)
-      ?.map((e) => Top.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  id: (json['id'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  name: json['name'] as String,
+  purpose: json['purpose'] as String,
+  connection: json['connection'] as String,
+  address: json['address'] as String?,
+  port: (json['port'] as num?)?.toInt(),
+  paperWidth: (json['paper_width'] as num).toInt(),
+  stationId: (json['station_id'] as num?)?.toInt(),
+  deviceId: json['device_id'] as String?,
+  isActive: json['is_active'] as bool,
+  encoding: json['encoding'] as String?,
+  printAsImage: json['print_as_image'] as bool,
 );
 
 Map<String, dynamic> _$Data222ToJson(Data222 instance) => <String, dynamic>{
-  'period': instance.period,
+  'id': instance.id,
   'branch_id': instance.branchId,
-  'collecting': instance.collecting,
-  'computed_at': instance.computedAt,
-  'summary': instance.summary,
-  'anonymous': instance.anonymous,
-  'months': instance.months,
-  'histogram': instance.histogram,
-  'top': instance.top,
+  'name': instance.name,
+  'purpose': instance.purpose,
+  'connection': instance.connection,
+  'address': instance.address,
+  'port': instance.port,
+  'paper_width': instance.paperWidth,
+  'station_id': instance.stationId,
+  'device_id': instance.deviceId,
+  'is_active': instance.isActive,
+  'encoding': instance.encoding,
+  'print_as_image': instance.printAsImage,
 };

@@ -7,13 +7,15 @@ part of 'data365.dart';
 // **************************************************************************
 
 Data365 _$Data365FromJson(Map<String, dynamic> json) => Data365(
-  channel: json['channel'] as String,
-  lastRemindedAt: json['last_reminded_at'] as String,
-  nextAllowedAt: json['next_allowed_at'] as String,
+  totalDebt: json['total_debt'] as String,
+  count: (json['count'] as num).toInt(),
+  accounts: (json['accounts'] as List<dynamic>)
+      .map((e) => Accounts3.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data365ToJson(Data365 instance) => <String, dynamic>{
-  'channel': instance.channel,
-  'last_reminded_at': instance.lastRemindedAt,
-  'next_allowed_at': instance.nextAllowedAt,
+  'total_debt': instance.totalDebt,
+  'count': instance.count,
+  'accounts': instance.accounts,
 };

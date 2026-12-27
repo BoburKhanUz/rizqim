@@ -11,7 +11,7 @@ _$PostV1OwnerCostingRecipesCopyResponseFromJson(Map<String, dynamic> json) =>
     PostV1OwnerCostingRecipesCopyResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data83.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data94.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PostV1OwnerCostingRecipesCopyResponseToJson(

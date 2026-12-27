@@ -4,55 +4,43 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'plan.dart';
-import 'current_period.dart';
-import 'devices.dart';
-import 'notice.dart';
-
 part 'data46.g.dart';
 
 @JsonSerializable()
 class Data46 {
   const Data46({
-    required this.plan,
-    required this.legacy,
-    required this.period,
-    required this.status,
-    required this.trialEndsAt,
-    required this.currentPeriod,
-    required this.termEndsAt,
-    required this.lockedSince,
-    required this.lockAt,
-    required this.settingsLocked,
-    required this.features,
-    required this.requiredPlans,
-    required this.devices,
-    required this.notice,
+    required this.id,
+    required this.branchId,
+    required this.hallId,
+    required this.productVariantId,
+    required this.productName,
+    required this.variantName,
+    required this.unit,
+    required this.quantityPerGuest,
+    required this.isActive,
+    required this.sortOrder,
   });
 
   factory Data46.fromJson(Map<String, Object?> json) => _$Data46FromJson(json);
 
-  final Plan? plan;
-  final bool legacy;
-  final String? period;
-  final String status;
-  @JsonKey(name: 'trial_ends_at')
-  final String? trialEndsAt;
-  @JsonKey(name: 'current_period')
-  final CurrentPeriod? currentPeriod;
-  @JsonKey(name: 'term_ends_at')
-  final String? termEndsAt;
-  @JsonKey(name: 'locked_since')
-  final String? lockedSince;
-  @JsonKey(name: 'lock_at')
-  final String? lockAt;
-  @JsonKey(name: 'settings_locked')
-  final bool settingsLocked;
-  final Map<String, bool> features;
-  @JsonKey(name: 'required_plans')
-  final Map<String, String?> requiredPlans;
-  final Devices devices;
-  final Notice? notice;
+  final int id;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'hall_id')
+  final int? hallId;
+  @JsonKey(name: 'product_variant_id')
+  final int productVariantId;
+  @JsonKey(name: 'product_name')
+  final String? productName;
+  @JsonKey(name: 'variant_name')
+  final String? variantName;
+  final String? unit;
+  @JsonKey(name: 'quantity_per_guest')
+  final num quantityPerGuest;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  @JsonKey(name: 'sort_order')
+  final int sortOrder;
 
   Map<String, Object?> toJson() => _$Data46ToJson(this);
 }

@@ -7,29 +7,19 @@ part of 'data301.dart';
 // **************************************************************************
 
 Data301 _$Data301FromJson(Map<String, dynamic> json) => Data301(
-  daysBefore: (json['days_before'] as num).toInt(),
-  rulePercent: json['rule_percent'] as String,
-  paid: json['paid'] as String,
-  computedRetained: json['computed_retained'] as String,
-  retained: json['retained'] as String,
-  refund: json['refund'] as String,
-  overridden: json['overridden'] as bool,
-  cashRefund: json['cash_refund'] as String,
-  transferRefund: json['transfer_refund'] as String,
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows10.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  subscription: json['subscription'] == null
+      ? null
+      : Subscription.fromJson(json['subscription'] as Map<String, dynamic>),
+  commissionRate: json['commission_rate'] as num,
+  terminals: Terminals.fromJson(json['terminals'] as Map<String, dynamic>),
+  nextInvoice: json['next_invoice'] == null
+      ? null
+      : NextInvoice.fromJson(json['next_invoice'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data301ToJson(Data301 instance) => <String, dynamic>{
-  'days_before': instance.daysBefore,
-  'rule_percent': instance.rulePercent,
-  'paid': instance.paid,
-  'computed_retained': instance.computedRetained,
-  'retained': instance.retained,
-  'refund': instance.refund,
-  'overridden': instance.overridden,
-  'cash_refund': instance.cashRefund,
-  'transfer_refund': instance.transferRefund,
-  'rows': instance.rows,
+  'subscription': instance.subscription,
+  'commission_rate': instance.commissionRate,
+  'terminals': instance.terminals,
+  'next_invoice': instance.nextInvoice,
 };

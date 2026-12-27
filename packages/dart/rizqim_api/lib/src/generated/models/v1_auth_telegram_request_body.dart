@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'device7.dart';
+import 'device9.dart';
 
 part 'v1_auth_telegram_request_body.g.dart';
 
@@ -28,7 +28,7 @@ class V1AuthTelegramRequestBody {
   final String? startParam;
   @JsonKey(name: 'skip_invite')
   final bool? skipInvite;
-  final Device7? device;
+  final Device9? device;
 
   Map<String, Object?> toJson() => _$V1AuthTelegramRequestBodyToJson(this);
 }

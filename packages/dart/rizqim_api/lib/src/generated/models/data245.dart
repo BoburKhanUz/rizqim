@@ -4,59 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch13.dart';
-import 'login_phone_proof.dart';
+import 'period13.dart';
+import 'products10.dart';
+import 'combo_parts.dart';
 
 part 'data245.g.dart';
 
 @JsonSerializable()
 class Data245 {
   const Data245({
-    required this.id,
-    required this.name,
-    required this.role,
-    required this.roleLabel,
-    required this.branch,
-    required this.courierType,
-    required this.phone,
-    required this.loginPhoneEnabled,
-    required this.loginPhoneProof,
-    required this.hasPin,
-    required this.staffCode,
-    required this.telegramLinked,
-    required this.invitePending,
-    required this.canEdit,
-    required this.createdAt,
+    required this.period,
+    required this.branchId,
+    required this.sort,
+    required this.products,
+    required this.comboParts,
   });
 
   factory Data245.fromJson(Map<String, Object?> json) =>
       _$Data245FromJson(json);
 
-  final int id;
-  final String name;
-  final String role;
-  @JsonKey(name: 'role_label')
-  final String roleLabel;
-  final Branch13? branch;
-  @JsonKey(name: 'courier_type')
-  final String? courierType;
-  final String? phone;
-  @JsonKey(name: 'login_phone_enabled')
-  final bool loginPhoneEnabled;
-  @JsonKey(name: 'login_phone_proof')
-  final LoginPhoneProof? loginPhoneProof;
-  @JsonKey(name: 'has_pin')
-  final bool hasPin;
-  @JsonKey(name: 'staff_code')
-  final String? staffCode;
-  @JsonKey(name: 'telegram_linked')
-  final bool telegramLinked;
-  @JsonKey(name: 'invite_pending')
-  final bool invitePending;
-  @JsonKey(name: 'can_edit')
-  final bool canEdit;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final Period13 period;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  final String sort;
+  final List<Products10> products;
+  @JsonKey(name: 'combo_parts')
+  final List<ComboParts> comboParts;
 
   Map<String, Object?> toJson() => _$Data245ToJson(this);
 }

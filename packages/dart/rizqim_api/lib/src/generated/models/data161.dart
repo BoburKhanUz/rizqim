@@ -4,35 +4,51 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data160.dart';
+import 'links5.dart';
+import 'counts3.dart';
 
 part 'data161.g.dart';
 
 @JsonSerializable()
 class Data161 {
   const Data161({
-    required this.data,
-    required this.currentPage,
-    required this.lastPage,
-    required this.perPage,
-    required this.total,
-    required this.from,
-    required this.to,
+    required this.id,
+    required this.code,
+    required this.name,
+    required this.channel,
+    required this.channelLabel,
+    required this.startsAt,
+    required this.endsAt,
+    required this.isActive,
+    required this.status,
+    required this.statusLabel,
+    required this.links,
+    required this.counts,
+    required this.createdAt,
   });
 
   factory Data161.fromJson(Map<String, Object?> json) =>
       _$Data161FromJson(json);
 
-  final List<Data160> data;
-  @JsonKey(name: 'current_page')
-  final int currentPage;
-  @JsonKey(name: 'last_page')
-  final int lastPage;
-  @JsonKey(name: 'per_page')
-  final int perPage;
-  final int total;
-  final int? from;
-  final int? to;
+  final int id;
+  final String code;
+  final String name;
+  final dynamic channel;
+  @JsonKey(name: 'channel_label')
+  final String channelLabel;
+  @JsonKey(name: 'starts_at')
+  final String? startsAt;
+  @JsonKey(name: 'ends_at')
+  final String? endsAt;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  final String status;
+  @JsonKey(name: 'status_label')
+  final String statusLabel;
+  final Links5 links;
+  final Counts3 counts;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Data161ToJson(this);
 }

@@ -7,23 +7,23 @@ part of 'data309.dart';
 // **************************************************************************
 
 Data309 _$Data309FromJson(Map<String, dynamic> json) => Data309(
-  event: Event6.fromJson(json['event'] as Map<String, dynamic>),
-  summary: Summary14.fromJson(json['summary'] as Map<String, dynamic>),
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows16.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  from: json['from'] as String,
+  to: json['to'] as String,
+  events: (json['events'] as List<dynamic>)
+      .map((e) => Events4.fromJson(e as Map<String, dynamic>))
       .toList(),
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries7.fromJson(e as Map<String, dynamic>))
+  dishes: (json['dishes'] as List<dynamic>)
+      .map((e) => Dishes6.fromJson(e as Map<String, dynamic>))
       .toList(),
-  cancellation: json['cancellation'] == null
-      ? null
-      : Cancellation4.fromJson(json['cancellation'] as Map<String, dynamic>),
+  osh: Osh4.fromJson(json['osh'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data309ToJson(Data309 instance) => <String, dynamic>{
-  'event': instance.event,
-  'summary': instance.summary,
-  'rows': instance.rows,
-  'entries': instance.entries,
-  'cancellation': instance.cancellation,
+  'branch_id': instance.branchId,
+  'from': instance.from,
+  'to': instance.to,
+  'events': instance.events,
+  'dishes': instance.dishes,
+  'osh': instance.osh,
 };

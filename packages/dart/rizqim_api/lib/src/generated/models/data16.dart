@@ -4,31 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'sync_key.dart';
-import 'device8.dart';
-import 'store.dart';
-import 'branch2.dart';
-
 part 'data16.g.dart';
 
 @JsonSerializable()
 class Data16 {
   const Data16({
-    required this.token,
-    required this.syncKey,
-    required this.device,
-    required this.store,
-    required this.branch,
+    required this.id,
+    required this.name,
+    required this.phone,
+    required this.telegramUsername,
+    required this.branchId,
+    required this.courierType,
   });
 
   factory Data16.fromJson(Map<String, Object?> json) => _$Data16FromJson(json);
 
-  final String token;
-  @JsonKey(name: 'sync_key')
-  final SyncKey? syncKey;
-  final Device8 device;
-  final Store? store;
-  final Branch2? branch;
+  final int id;
+  final String name;
+  final String? phone;
+  @JsonKey(name: 'telegram_username')
+  final String? telegramUsername;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+
+  /// P1-24: the restaurant's own courier or the Rizqim fleet
+  @JsonKey(name: 'courier_type')
+  final String courierType;
 
   Map<String, Object?> toJson() => _$Data16ToJson(this);
 }

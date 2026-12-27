@@ -7,23 +7,19 @@ part of 'data441.dart';
 // **************************************************************************
 
 Data441 _$Data441FromJson(Map<String, dynamic> json) => Data441(
-  status: json['status'] as String,
-  live: json['live'] as bool,
-  heartbeatSeconds: (json['heartbeat_seconds'] as num).toInt(),
-  silenceSeconds: (json['silence_seconds'] as num).toInt(),
-  pollSeconds: PollSeconds.fromJson(
-    json['poll_seconds'] as Map<String, dynamic>,
-  ),
-  reverb: json['reverb'] == null
-      ? null
-      : Reverb.fromJson(json['reverb'] as Map<String, dynamic>),
+  shiftUuid: json['shift_uuid'] as String?,
+  businessDate: json['business_date'] as String,
+  ownOnly: json['own_only'] as bool,
+  summary: Summary19.fromJson(json['summary'] as Map<String, dynamic>),
+  tips: (json['tips'] as List<dynamic>)
+      .map((e) => Tips16.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data441ToJson(Data441 instance) => <String, dynamic>{
-  'status': instance.status,
-  'live': instance.live,
-  'heartbeat_seconds': instance.heartbeatSeconds,
-  'silence_seconds': instance.silenceSeconds,
-  'poll_seconds': instance.pollSeconds,
-  'reverb': instance.reverb,
+  'shift_uuid': instance.shiftUuid,
+  'business_date': instance.businessDate,
+  'own_only': instance.ownOnly,
+  'summary': instance.summary,
+  'tips': instance.tips,
 };

@@ -7,13 +7,11 @@ part of 'data119.dart';
 // **************************************************************************
 
 Data119 _$Data119FromJson(Map<String, dynamic> json) => Data119(
-  available: json['available'] as bool,
-  card: json['card'] == null
-      ? null
-      : Card.fromJson(json['card'] as Map<String, dynamic>),
+  employee: User.fromJson(json['employee'] as Map<String, dynamic>),
+  inviteLink: json['invite_link'] as String,
 );
 
 Map<String, dynamic> _$Data119ToJson(Data119 instance) => <String, dynamic>{
-  'available': instance.available,
-  'card': instance.card,
+  'employee': instance.employee,
+  'invite_link': instance.inviteLink,
 };

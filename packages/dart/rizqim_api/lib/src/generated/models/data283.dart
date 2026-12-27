@@ -4,20 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'changed.dart';
+import 'count6.dart';
 
 part 'data283.g.dart';
 
 @JsonSerializable()
 class Data283 {
-  const Data283({required this.branchId, required this.changed});
+  const Data283({required this.count});
 
   factory Data283.fromJson(Map<String, Object?> json) =>
       _$Data283FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final List<Changed> changed;
+  final Count6 count;
 
   Map<String, Object?> toJson() => _$Data283ToJson(this);
 }

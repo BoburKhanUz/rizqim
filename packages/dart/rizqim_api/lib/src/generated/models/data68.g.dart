@@ -7,13 +7,29 @@ part of 'data68.dart';
 // **************************************************************************
 
 Data68 _$Data68FromJson(Map<String, dynamic> json) => Data68(
-  rates: (json['rates'] as List<dynamic>)
-      .map((e) => Rates2.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  cardMode: json['card_mode'] == null
+      ? null
+      : CardMode.fromJson(json['card_mode'] as String?),
+  cardModeLabel: json['card_mode_label'] as String?,
+  checklist: (json['checklist'] as List<dynamic>)
+      .map((e) => Checklist.fromJson(e as Map<String, dynamic>))
       .toList(),
-  channels: json['channels'] as List<dynamic>,
+  checklistComplete: json['checklist_complete'] as bool,
+  differenceThreshold: json['difference_threshold'] as String,
+  askBankTotal: json['ask_bank_total'] as bool,
+  sharedTerminal: json['shared_terminal'] as bool,
+  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data68ToJson(Data68 instance) => <String, dynamic>{
-  'rates': instance.rates,
-  'channels': instance.channels,
+  'branch_id': instance.branchId,
+  'card_mode': instance.cardMode,
+  'card_mode_label': instance.cardModeLabel,
+  'checklist': instance.checklist,
+  'checklist_complete': instance.checklistComplete,
+  'difference_threshold': instance.differenceThreshold,
+  'ask_bank_total': instance.askBankTotal,
+  'shared_terminal': instance.sharedTerminal,
+  'updated_at': instance.updatedAt,
 };

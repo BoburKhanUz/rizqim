@@ -7,23 +7,29 @@ part of 'data312.dart';
 // **************************************************************************
 
 Data312 _$Data312FromJson(Map<String, dynamic> json) => Data312(
-  event: Event9.fromJson(json['event'] as Map<String, dynamic>),
-  guests: Guests2.fromJson(json['guests'] as Map<String, dynamic>),
-  stations: (json['stations'] as List<dynamic>)
-      .map((e) => Stations9.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  osh: json['osh'] == null
-      ? null
-      : Osh5.fromJson(json['osh'] as Map<String, dynamic>),
-  warnings: (json['warnings'] as List<dynamic>)
-      .map((e) => Warnings17.fromJson(e as Map<String, dynamic>))
+  daysBefore: (json['days_before'] as num).toInt(),
+  rulePercent: json['rule_percent'] as String,
+  paid: json['paid'] as String,
+  computedRetained: json['computed_retained'] as String,
+  retained: json['retained'] as String,
+  refund: json['refund'] as String,
+  overridden: json['overridden'] as bool,
+  cashRefund: json['cash_refund'] as String,
+  transferRefund: json['transfer_refund'] as String,
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows10.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data312ToJson(Data312 instance) => <String, dynamic>{
-  'event': instance.event,
-  'guests': instance.guests,
-  'stations': instance.stations,
-  'osh': instance.osh,
-  'warnings': instance.warnings,
+  'days_before': instance.daysBefore,
+  'rule_percent': instance.rulePercent,
+  'paid': instance.paid,
+  'computed_retained': instance.computedRetained,
+  'retained': instance.retained,
+  'refund': instance.refund,
+  'overridden': instance.overridden,
+  'cash_refund': instance.cashRefund,
+  'transfer_refund': instance.transferRefund,
+  'rows': instance.rows,
 };

@@ -7,11 +7,13 @@ part of 'data322.dart';
 // **************************************************************************
 
 Data322 _$Data322FromJson(Map<String, dynamic> json) => Data322(
-  requestId: json['request_id'] as String,
-  claimed: json['claimed'] as bool,
+  schedule: Schedule2.fromJson(json['schedule'] as Map<String, dynamic>),
+  entry: Entry2.fromJson(json['entry'] as Map<String, dynamic>),
+  fiscal: Fiscal22.fromJson(json['fiscal'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data322ToJson(Data322 instance) => <String, dynamic>{
-  'request_id': instance.requestId,
-  'claimed': instance.claimed,
+  'schedule': instance.schedule,
+  'entry': instance.entry,
+  'fiscal': instance.fiscal,
 };

@@ -7,11 +7,11 @@ part of 'data293.dart';
 // **************************************************************************
 
 Data293 _$Data293FromJson(Map<String, dynamic> json) => Data293(
-  events: (json['events'] as List<dynamic>)
-      .map((e) => Events2.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  already: json['already'] as bool,
+  receipt: Receipt2.fromJson(json['receipt'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data293ToJson(Data293 instance) => <String, dynamic>{
-  'events': instance.events,
+  'already': instance.already,
+  'receipt': instance.receipt,
 };

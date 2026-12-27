@@ -8,14 +8,20 @@ part 'links.g.dart';
 
 @JsonSerializable()
 class Links {
-  const Links({required this.productId, this.isCritical});
+  const Links({
+    required this.terms,
+    required this.privacy,
+    required this.deleteAccount,
+    required this.support,
+  });
 
   factory Links.fromJson(Map<String, Object?> json) => _$LinksFromJson(json);
 
-  @JsonKey(name: 'product_id')
-  final int productId;
-  @JsonKey(name: 'is_critical')
-  final bool? isCritical;
+  final String terms;
+  final String privacy;
+  @JsonKey(name: 'delete_account')
+  final String deleteAccount;
+  final String support;
 
   Map<String, Object?> toJson() => _$LinksToJson(this);
 }

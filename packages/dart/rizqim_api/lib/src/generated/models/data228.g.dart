@@ -7,21 +7,11 @@ part of 'data228.dart';
 // **************************************************************************
 
 Data228 _$Data228FromJson(Map<String, dynamic> json) => Data228(
-  period: Period8.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  hours: (json['hours'] as List<dynamic>)
-      .map((e) => Hours.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  peak: json['peak'] == null
-      ? null
-      : Peak.fromJson(json['peak'] as Map<String, dynamic>),
-  totals: Totals6.fromJson(json['totals'] as Map<String, dynamic>),
+  productId: (json['product_id'] as num).toInt(),
+  modifierGroups: json['modifier_groups'] as String,
 );
 
 Map<String, dynamic> _$Data228ToJson(Data228 instance) => <String, dynamic>{
-  'period': instance.period,
-  'branch_id': instance.branchId,
-  'hours': instance.hours,
-  'peak': instance.peak,
-  'totals': instance.totals,
+  'product_id': instance.productId,
+  'modifier_groups': instance.modifierGroups,
 };

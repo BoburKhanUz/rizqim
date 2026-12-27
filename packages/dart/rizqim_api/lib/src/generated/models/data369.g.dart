@@ -7,17 +7,11 @@ part of 'data369.dart';
 // **************************************************************************
 
 Data369 _$Data369FromJson(Map<String, dynamic> json) => Data369(
-  businessDate: json['business_date'] as String,
-  preparing: (json['preparing'] as List<dynamic>)
-      .map((e) => Preparing.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  ready: (json['ready'] as List<dynamic>)
-      .map((e) => Ready.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  account: Account3.fromJson(json['account'] as Map<String, dynamic>),
+  entry: Entry3.fromJson(json['entry'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data369ToJson(Data369 instance) => <String, dynamic>{
-  'business_date': instance.businessDate,
-  'preparing': instance.preparing,
-  'ready': instance.ready,
+  'account': instance.account,
+  'entry': instance.entry,
 };

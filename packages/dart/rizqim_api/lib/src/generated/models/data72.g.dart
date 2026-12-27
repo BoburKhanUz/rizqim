@@ -7,25 +7,38 @@ part of 'data72.dart';
 // **************************************************************************
 
 Data72 _$Data72FromJson(Map<String, dynamic> json) => Data72(
-  name: json['name'] as String,
-  quantity: (json['quantity'] as num).toInt(),
-  basePrice: json['base_price'] as String,
-  delta: json['delta'] as String,
-  price: json['price'] as String,
-  parts: (json['parts'] as List<dynamic>)
-      .map((e) => Parts.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  fiscalMode: ComboFiscalMode.fromJson(json['fiscal_mode'] as String),
-  fiscal: Fiscal.fromJson(json['fiscal'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num).toInt(),
+  configured: json['configured'] as bool,
+  tableSlotMinutes: (json['table_slot_minutes'] as num).toInt(),
+  roomSlotMinutes: (json['room_slot_minutes'] as num?)?.toInt(),
+  tapchanSlotMinutes: (json['tapchan_slot_minutes'] as num?)?.toInt(),
+  tableMinAdvanceMinutes: (json['table_min_advance_minutes'] as num).toInt(),
+  roomMinAdvanceMinutes: (json['room_min_advance_minutes'] as num).toInt(),
+  tapchanMinAdvanceMinutes: (json['tapchan_min_advance_minutes'] as num)
+      .toInt(),
+  maxAdvanceDays: (json['max_advance_days'] as num?)?.toInt(),
+  depositMode: json['deposit_mode'] as String,
+  depositModeLabel: json['deposit_mode_label'] as String,
+  depositAmount: json['deposit_amount'] as String,
+  depositFromGuests: (json['deposit_from_guests'] as num).toInt(),
+  depositRequiredToConfirm: json['deposit_required_to_confirm'] as bool,
+  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data72ToJson(Data72 instance) => <String, dynamic>{
-  'name': instance.name,
-  'quantity': instance.quantity,
-  'base_price': instance.basePrice,
-  'delta': instance.delta,
-  'price': instance.price,
-  'parts': instance.parts,
-  'fiscal_mode': instance.fiscalMode,
-  'fiscal': instance.fiscal,
+  'branch_id': instance.branchId,
+  'configured': instance.configured,
+  'table_slot_minutes': instance.tableSlotMinutes,
+  'room_slot_minutes': instance.roomSlotMinutes,
+  'tapchan_slot_minutes': instance.tapchanSlotMinutes,
+  'table_min_advance_minutes': instance.tableMinAdvanceMinutes,
+  'room_min_advance_minutes': instance.roomMinAdvanceMinutes,
+  'tapchan_min_advance_minutes': instance.tapchanMinAdvanceMinutes,
+  'max_advance_days': instance.maxAdvanceDays,
+  'deposit_mode': instance.depositMode,
+  'deposit_mode_label': instance.depositModeLabel,
+  'deposit_amount': instance.depositAmount,
+  'deposit_from_guests': instance.depositFromGuests,
+  'deposit_required_to_confirm': instance.depositRequiredToConfirm,
+  'updated_at': instance.updatedAt,
 };

@@ -7,23 +7,19 @@ part of 'data302.dart';
 // **************************************************************************
 
 Data302 _$Data302FromJson(Map<String, dynamic> json) => Data302(
-  event: Event.fromJson(json['event'] as Map<String, dynamic>),
-  summary: Summary11.fromJson(json['summary'] as Map<String, dynamic>),
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows11.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  branchId: (json['branch_id'] as num).toInt(),
+  from: json['from'] as String,
+  to: json['to'] as String,
   entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries4.fromJson(e as Map<String, dynamic>))
+      .map((e) => Entries3.fromJson(e as Map<String, dynamic>))
       .toList(),
-  cancellation: json['cancellation'] == null
-      ? null
-      : Cancellation.fromJson(json['cancellation'] as Map<String, dynamic>),
+  summary: Summary10.fromJson(json['summary'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data302ToJson(Data302 instance) => <String, dynamic>{
-  'event': instance.event,
-  'summary': instance.summary,
-  'rows': instance.rows,
+  'branch_id': instance.branchId,
+  'from': instance.from,
+  'to': instance.to,
   'entries': instance.entries,
-  'cancellation': instance.cancellation,
+  'summary': instance.summary,
 };

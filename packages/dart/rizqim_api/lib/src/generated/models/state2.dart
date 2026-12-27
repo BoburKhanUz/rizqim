@@ -6,10 +6,14 @@ import 'package:json_annotation/json_annotation.dart';
 
 @JsonEnum()
 enum State2 {
-  @JsonValue('cleaning')
-  cleaning('cleaning'),
-  @JsonValue('free')
-  free('free'),
+  @JsonValue('idle')
+  idle('idle'),
+  @JsonValue('cart')
+  cart('cart'),
+  @JsonValue('payment')
+  payment('payment'),
+  @JsonValue('paid')
+  paid('paid'),
 
   /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.
   $unknown(null);

@@ -4,17 +4,48 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'ingredients.dart';
-
 part 'data73.g.dart';
 
 @JsonSerializable()
 class Data73 {
-  const Data73({required this.ingredients});
+  const Data73({
+    required this.branchId,
+    required this.configured,
+    required this.size,
+    required this.sizeLabel,
+    required this.widthMm,
+    required this.heightMm,
+    required this.scope,
+    required this.scopeLabel,
+    required this.categoryIds,
+    required this.perUnit,
+    required this.bagLabel,
+    required this.updatedAt,
+  });
 
   factory Data73.fromJson(Map<String, Object?> json) => _$Data73FromJson(json);
 
-  final List<Ingredients> ingredients;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final bool configured;
+  final String size;
+  @JsonKey(name: 'size_label')
+  final String sizeLabel;
+  @JsonKey(name: 'width_mm')
+  final int widthMm;
+  @JsonKey(name: 'height_mm')
+  final int heightMm;
+  final String scope;
+  @JsonKey(name: 'scope_label')
+  final String scopeLabel;
+  @JsonKey(name: 'category_ids')
+  final List<int> categoryIds;
+  @JsonKey(name: 'per_unit')
+  final bool perUnit;
+  @JsonKey(name: 'bag_label')
+  final bool bagLabel;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data73ToJson(this);
 }

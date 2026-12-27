@@ -7,21 +7,25 @@ part of 'data230.dart';
 // **************************************************************************
 
 Data230 _$Data230FromJson(Map<String, dynamic> json) => Data230(
-  period: Period9.fromJson(json['period'] as Map<String, dynamic>),
-  collecting: json['collecting'] as bool,
-  dataSince: json['data_since'] as String?,
-  minGroup: (json['min_group'] as num).toInt(),
-  suppressedWeeks: (json['suppressed_weeks'] as num).toInt(),
-  products: (json['products'] as List<dynamic>)
-      .map((e) => Products9.fromJson(e as Map<String, dynamic>))
+  period: Period4.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  compare: json['compare'] as String?,
+  previousPeriod: json['previous_period'] == null
+      ? null
+      : PreviousPeriod.fromJson(
+          json['previous_period'] as Map<String, dynamic>,
+        ),
+  branches: (json['branches'] as List<dynamic>)
+      .map((e) => Branches4.fromJson(e as Map<String, dynamic>))
       .toList(),
+  totals: Totals5.fromJson(json['totals'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data230ToJson(Data230 instance) => <String, dynamic>{
   'period': instance.period,
-  'collecting': instance.collecting,
-  'data_since': instance.dataSince,
-  'min_group': instance.minGroup,
-  'suppressed_weeks': instance.suppressedWeeks,
-  'products': instance.products,
+  'branch_id': instance.branchId,
+  'compare': instance.compare,
+  'previous_period': instance.previousPeriod,
+  'branches': instance.branches,
+  'totals': instance.totals,
 };

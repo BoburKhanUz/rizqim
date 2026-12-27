@@ -4,32 +4,34 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'event5.dart';
-import 'summary13.dart';
-import 'rows14.dart';
-import 'entries6.dart';
-import 'cancellation3.dart';
+import 'ingredients7.dart';
+import 'kazans.dart';
 
 part 'data308.g.dart';
 
 @JsonSerializable()
 class Data308 {
   const Data308({
-    required this.event,
-    required this.summary,
-    required this.rows,
-    required this.entries,
-    required this.cancellation,
+    required this.persons,
+    required this.personsPerKg,
+    required this.oshKg,
+    required this.ingredients,
+    required this.kazans,
+    required this.kazanCapacityKg,
   });
 
   factory Data308.fromJson(Map<String, Object?> json) =>
       _$Data308FromJson(json);
 
-  final Event5 event;
-  final Summary13 summary;
-  final List<Rows14> rows;
-  final List<Entries6> entries;
-  final Cancellation3? cancellation;
+  final int persons;
+  @JsonKey(name: 'persons_per_kg')
+  final String personsPerKg;
+  @JsonKey(name: 'osh_kg')
+  final String oshKg;
+  final List<Ingredients7> ingredients;
+  final List<Kazans> kazans;
+  @JsonKey(name: 'kazan_capacity_kg')
+  final String kazanCapacityKg;
 
   Map<String, Object?> toJson() => _$Data308ToJson(this);
 }

@@ -130,6 +130,14 @@
             "description": "Do'kon harakatlar jurnali (ega). Maxfiy ma'lumotlar va telefon raqamlari yashirilgan."
         },
         {
+            "name": "Customer app",
+            "description": "Mijoz mobil ilovasi: sozlama, kirishning qo'shimcha qadamlari, raqamni almashtirish."
+        },
+        {
+            "name": "Account",
+            "description": "Mijoz hisobini o'chirish: so'rov, 14 kunlik kutish, bekor qilish."
+        },
+        {
             "name": "Owner: menu modifiers",
             "description": "Modifikator guruhlari (sous, qo'shimcha, hajm) va ularni taomlarga ulash (P1-21)."
         },
@@ -9803,7 +9811,7 @@
         "/v1/admin/finance/reports/keshbek": {
             "get": {
                 "operationId": "admin.finance.reports.keshbek",
-                "description": "`period` — \"YYYY-MM\", an Asia/Tashkent month (default: the current one). The month's keshbek movements, each\n`{count, amount}`: `issued` — referral bonuses the platform granted (store_transactions `referral_bonus`,\namount > 0); `clawed_back` — those taken back (amount < 0); `legacy_store_paid` — the bonuses stores paid before\nowner decision 3's addition (`commission` rows with the referral note; not the platform's); `spent` — keshbek\npayments (payments.provider `keshbek`, by created_at, whatever their status now); `returned` — what refunds gave\nback to the balance (the keshbek payment's refunded_to_balance_parts and refunded_to_balance; a payment written\nat the refund of a legacy order whose debit left no row, `backfilled_without_debit_record`, counts as spent at\nthe order's placing and as returned at the refund); `transferred` — balances moved from one account to another\n(an invite row merged into the account that accepted it; a debt counts negative): net 0 platform-wide, not part\nof the movement below. `reconciliation`:\n`opening` (movements before the month) + `movement` = `closing` (month end, from movements); + `after_period` =\n`expected_now`; `live` = SUM(users.balance) now; `difference` = `live` − `expected_now`, 0 while every balance\nchange is recorded. `outstanding` — positive balances (the liability) and negative ones (debts) now, not at the\nmonth end. `unrecorded.keshbek_orders_without_payment` — keshbek orders with no keshbek payment row (a standing\none's debit is unrecorded, the difference shows −total; a refund writes the missing row, so it drops out);\n`unrecorded.invalid_payload_values` — payload values of keshbek payments the report could not read (an amount\nthat is not a plain decimal, a time that is not ISO 8601 with an offset or Z): an unreadable amount is not\ncounted, an unreadable time falls back to the payment's created_at. One database snapshot for the whole report.\n`paid_to_stores` (T4 step 18) — the real money RIZQIM credited to stores in the month for orders paid with\nkeshbek (orders.payment_method `keshbek`; a legacy one without a keshbek payment row too): the wallet\n`settlement` rows and the order-linked debt `topup` rows, by the ledger row's created_at; `count` — the orders.\nGross: the commission and later refunds are not taken off, and it is the wallet credit plus the debt paid off,\nnot what reached a card. `reversed` — what refunds took back from the stores for keshbek orders in the month\n(the settlement side of their `refund` rows, by the row's created_at; `count` — the orders): beside\n`paid_to_stores`, not netted against it — an order paid in one month and refunded in the next is in the first\nmonth's `paid_to_stores` and the second month's `reversed`. Neither is part of the reconciliation. Day by day:\nGET /admin/finance/reports/keshbek/daily. Amounts are decimal strings.",
+                "description": "`period` — \"YYYY-MM\", an Asia/Tashkent month (default: the current one). The month's keshbek movements, each\n`{count, amount}`: `issued` — referral bonuses the platform granted (store_transactions `referral_bonus`,\namount > 0); `clawed_back` — those taken back (amount < 0); `legacy_store_paid` — the bonuses stores paid before\nowner decision 3's addition (`commission` rows with the referral note; not the platform's); `spent` — keshbek\npayments (payments.provider `keshbek`, by created_at, whatever their status now); `returned` — what refunds gave\nback to the balance (the keshbek payment's refunded_to_balance_parts and refunded_to_balance; a payment written\nat the refund of a legacy order whose debit left no row, `backfilled_without_debit_record`, counts as spent at\nthe order's placing and as returned at the refund); `transferred` — balances moved from one account to another\n(an invite row merged into the account that accepted it; a debt counts negative): net 0 platform-wide, not part\nof the movement below; `erased` (Phase 9, account deletion) — what left the balances with erased accounts and\nhas no counterpart: forfeited keshbek less the debts written off (keshbek_transfers `forfeit` and\n`debt_written_off`, by the record's created_at; `count` — the records), a movement: `movement` = issued −\nclawed_back + legacy_store_paid − spent + returned − erased. `reconciliation`:\n`opening` (movements before the month) + `movement` = `closing` (month end, from movements); + `after_period` =\n`expected_now`; `live` = SUM(users.balance) now; `difference` = `live` − `expected_now`, 0 while every balance\nchange is recorded. `outstanding` — positive balances (the liability) and negative ones (debts) now, not at the\nmonth end. `unrecorded.keshbek_orders_without_payment` — keshbek orders with no keshbek payment row (a standing\none's debit is unrecorded, the difference shows −total; a refund writes the missing row, so it drops out);\n`unrecorded.invalid_payload_values` — payload values of keshbek payments the report could not read (an amount\nthat is not a plain decimal, a time that is not ISO 8601 with an offset or Z): an unreadable amount is not\ncounted, an unreadable time falls back to the payment's created_at. One database snapshot for the whole report.\n`paid_to_stores` (T4 step 18) — the real money RIZQIM credited to stores in the month for orders paid with\nkeshbek (orders.payment_method `keshbek`; a legacy one without a keshbek payment row too): the wallet\n`settlement` rows and the order-linked debt `topup` rows, by the ledger row's created_at; `count` — the orders.\nGross: the commission and later refunds are not taken off, and it is the wallet credit plus the debt paid off,\nnot what reached a card. `reversed` — what refunds took back from the stores for keshbek orders in the month\n(the settlement side of their `refund` rows, by the row's created_at; `count` — the orders): beside\n`paid_to_stores`, not netted against it — an order paid in one month and refunded in the next is in the first\nmonth's `paid_to_stores` and the second month's `reversed`. Neither is part of the reconciliation. Day by day:\nGET /admin/finance/reports/keshbek/daily. Amounts are decimal strings.",
                 "summary": "Keshbek report",
                 "tags": [
                     "Admin"
@@ -9910,6 +9918,21 @@
                                                     ]
                                                 },
                                                 "transferred": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "amount": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "count",
+                                                        "amount"
+                                                    ]
+                                                },
+                                                "erased": {
                                                     "type": "object",
                                                     "properties": {
                                                         "count": {
@@ -10042,6 +10065,7 @@
                                                 "spent",
                                                 "returned",
                                                 "transferred",
+                                                "erased",
                                                 "outstanding",
                                                 "reconciliation",
                                                 "unrecorded",
@@ -10073,7 +10097,7 @@
         "/v1/admin/finance/reports/keshbek/daily": {
             "get": {
                 "operationId": "admin.finance.reports.keshbek_daily",
-                "description": "The keshbek liability day by day (Asia/Tashkent days), from the nightly snapshot (keshbek_daily_snapshots; the\njob runs at 00:07 and again at 06:07, so the newest day is yesterday). `from`/`to` — YYYY-MM-DD between\n2020-01-01 and 2100-12-31, at most 366 days; default: the last 30 closed days. `days` holds the stored days of the range, oldest first (a day without a row is absent):\n`liability` — SUM(users.balance) at the day's end (every balance, debts included: the month report's\n`reconciliation.live` of that moment); `holders` — customers with a positive balance (null on a backfilled day\nand on a day measured more than an hour after its end: not recorded); the day's movements `issued`, `clawed_back`, `legacy_store_paid`, `redeemed` (the month report's\n`spent`), `returned` — the month report's rows by day, so the days of a month add up to its figures (as of the\nlast nightly run, `computed_at`); `unexplained` = liability − (the previous day's liability + issued −\nclawed_back + legacy_store_paid − redeemed + returned): 0.00 while every balance change is recorded, null when\nthe previous day has no row. `backfilled` — the day was computed afterwards from the ledgers (the backfill, or a\nnight the job missed), not measured at its end: its `unexplained` cannot show a missing record.\n`backfilled_from` — the first measured day after the backfilled ones (null: nothing backfilled, or nothing\nmeasured after them yet). Amounts are decimal strings. 422: the range is not valid.",
+                "description": "The keshbek liability day by day (Asia/Tashkent days), from the nightly snapshot (keshbek_daily_snapshots; the\njob runs at 00:07 and again at 06:07, so the newest day is yesterday). `from`/`to` — YYYY-MM-DD between\n2020-01-01 and 2100-12-31, at most 366 days; default: the last 30 closed days. `days` holds the stored days of the range, oldest first (a day without a row is absent):\n`liability` — SUM(users.balance) at the day's end (every balance, debts included: the month report's\n`reconciliation.live` of that moment); `holders` — customers with a positive balance (null on a backfilled day\nand on a day measured more than an hour after its end: not recorded); the day's movements `issued`, `clawed_back`, `legacy_store_paid`, `redeemed` (the month report's\n`spent`), `returned`, `erased` — the month report's rows by day, so the days of a month add up to its figures (as of the\nlast nightly run, `computed_at`); `unexplained` = liability − (the previous day's liability + issued −\nclawed_back + legacy_store_paid − redeemed + returned − erased): 0.00 while every balance change is recorded, null when\nthe previous day has no row. `backfilled` — the day was computed afterwards from the ledgers (the backfill, or a\nnight the job missed), not measured at its end: its `unexplained` cannot show a missing record.\n`backfilled_from` — the first measured day after the backfilled ones (null: nothing backfilled, or nothing\nmeasured after them yet). Amounts are decimal strings. 422: the range is not valid.",
                 "summary": "Keshbek by day",
                 "tags": [
                     "Admin"
@@ -10184,6 +10208,9 @@
                                                             "returned": {
                                                                 "type": "string"
                                                             },
+                                                            "erased": {
+                                                                "type": "string"
+                                                            },
                                                             "unexplained": {
                                                                 "type": [
                                                                     "string",
@@ -10203,6 +10230,7 @@
                                                             "legacy_store_paid",
                                                             "redeemed",
                                                             "returned",
+                                                            "erased",
                                                             "unexplained",
                                                             "backfilled"
                                                         ]
@@ -48074,6 +48102,116 @@
                 }
             }
         },
+        "/v1/app/config": {
+            "get": {
+                "operationId": "appConfig.show",
+                "description": "The customer app's first request: no token, answered whether the app is switched on or not. `enabled`: sign-in\nthrough the app is open. `release.state` is `outdated` when the `X-Rizqim-App-Version` header is a version\n(`1.4.0`) below `release.min_version` (the app then takes no new order and offers `release.url`), else `ok`:\nalso without the header or with one that is no version. `links`: the pages the app opens.",
+                "summary": "App configuration",
+                "tags": [
+                    "Customer app"
+                ],
+                "parameters": [
+                    {
+                        "name": "X-Rizqim-App-Version",
+                        "in": "header",
+                        "description": "The app's version, MAJOR.MINOR.PATCH",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "1.4.0"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "enabled": {
+                                                    "type": "boolean"
+                                                },
+                                                "release": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "state": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "ok",
+                                                                "outdated"
+                                                            ]
+                                                        },
+                                                        "min_version": {
+                                                            "type": "string"
+                                                        },
+                                                        "latest": {
+                                                            "type": "string"
+                                                        },
+                                                        "url": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "state",
+                                                        "min_version",
+                                                        "latest",
+                                                        "url"
+                                                    ]
+                                                },
+                                                "links": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "terms": {
+                                                            "type": "string"
+                                                        },
+                                                        "privacy": {
+                                                            "type": "string"
+                                                        },
+                                                        "delete_account": {
+                                                            "type": "string"
+                                                        },
+                                                        "support": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "terms",
+                                                        "privacy",
+                                                        "delete_account",
+                                                        "support"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "enabled",
+                                                "release",
+                                                "links"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            }
+        },
         "/v1/area-demand": {
             "get": {
                 "operationId": "areaDemand.show",
@@ -48433,6 +48571,7 @@
         "/v1/auth/logout": {
             "post": {
                 "operationId": "token.logout",
+                "description": "Without a valid access token (it ran out), the body's `refresh_token` names the session to end; the answer is\nthe same whatever that token is.",
                 "summary": "POST /auth/logout: ends the session this token belongs to. A device-bound token also ends the device's refresh\ntokens; a Mini App token just stops working",
                 "tags": [
                     "Auth"
@@ -48465,9 +48604,25 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "Neither a valid access token nor a refresh_token in the body",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
                     }
-                }
+                },
+                "security": []
             }
         },
         "/v1/auth/logout-all": {
@@ -48510,9 +48665,501 @@
                 }
             }
         },
+        "/v1/auth/phone/approval": {
+            "post": {
+                "operationId": "signInSteps.approval",
+                "description": "Asked by the app while the holder confirms the sign-in in Telegram. `state`: `pending`, or once `approved` with\n`claim_token`, `opened_month` and `expires_in` (the next call is a 410). 410 `approval_denied`,\n`approval_expired` (expired, unknown or used).",
+                "summary": "Sign-in approval: state",
+                "tags": [
+                    "Customer app"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ApprovalRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "state": {
+                                                    "type": "string"
+                                                },
+                                                "claim_token": {
+                                                    "type": "string"
+                                                },
+                                                "opened_month": {
+                                                    "type": "string"
+                                                },
+                                                "expires_in": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "state"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "410": {
+                        "description": "approval_denied, approval_expired",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            }
+        },
+        "/v1/auth/phone/approval/decline": {
+            "post": {
+                "operationId": "signInSteps.decline",
+                "description": "Ends the approval at once and signs in to a new, empty account of this phone (the sign-in answer,\n`is_new_user: true`). 410 as POST /auth/phone/approval. 429 `new_account_limit`: too many new accounts were\nopened on this phone lately, the message says in how many days it works again.",
+                "summary": "Sign-in approval: \"I cannot reach Telegram\"",
+                "tags": [
+                    "Customer app"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ApprovalRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "token": {
+                                                    "type": "string"
+                                                },
+                                                "token_expires_at": {
+                                                    "type": "string"
+                                                },
+                                                "refresh_token": {
+                                                    "type": "string"
+                                                },
+                                                "refresh_token_expires_at": {
+                                                    "type": "string"
+                                                },
+                                                "user": {
+                                                    "$ref": "#/components/schemas/User"
+                                                },
+                                                "store": {
+                                                    "type": "null"
+                                                },
+                                                "sms_verification_required": {
+                                                    "type": "boolean"
+                                                },
+                                                "is_new_user": {
+                                                    "type": "boolean"
+                                                },
+                                                "device": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "uuid": {
+                                                            "type": "string"
+                                                        },
+                                                        "type": {
+                                                            "type": "string"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        },
+                                                        "platform": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "app_version": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "store_id": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "branch_id": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "user": {
+                                                            "type": "null"
+                                                        },
+                                                        "has_push_token": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "last_seen_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "revoked_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "created_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "uuid",
+                                                        "type",
+                                                        "name",
+                                                        "platform",
+                                                        "app_version",
+                                                        "store_id",
+                                                        "branch_id",
+                                                        "user",
+                                                        "has_push_token",
+                                                        "last_seen_at",
+                                                        "revoked_at",
+                                                        "created_at"
+                                                    ]
+                                                },
+                                                "deletion": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "state": {
+                                                            "type": "string"
+                                                        },
+                                                        "execute_after": {
+                                                            "type": "string"
+                                                        },
+                                                        "held_reason": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "state"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "token",
+                                                "token_expires_at",
+                                                "refresh_token",
+                                                "refresh_token_expires_at",
+                                                "user",
+                                                "store",
+                                                "sms_verification_required",
+                                                "is_new_user",
+                                                "device",
+                                                "deletion"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "410": {
+                        "description": "approval_denied, approval_expired",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "new_account_limit, or too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            }
+        },
+        "/v1/auth/phone/claim": {
+            "post": {
+                "operationId": "signInSteps.claim",
+                "description": "The sign-in answer: `mine` signs in to the account that holds the phone (`is_new_user: false`), `not_mine` to a\nnew, empty one (`is_new_user: true`). 410 `claim_expired` (expired, unknown or used). 429 `new_account_limit`:\n`not_mine` was answered too often on this phone lately; `mine` still works with a new sign-in.",
+                "summary": "Claim the existing account or start a new one",
+                "tags": [
+                    "Customer app"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ClaimRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "token": {
+                                                    "type": "string"
+                                                },
+                                                "token_expires_at": {
+                                                    "type": "string"
+                                                },
+                                                "refresh_token": {
+                                                    "type": "string"
+                                                },
+                                                "refresh_token_expires_at": {
+                                                    "type": "string"
+                                                },
+                                                "user": {
+                                                    "$ref": "#/components/schemas/User"
+                                                },
+                                                "store": {
+                                                    "type": "null"
+                                                },
+                                                "sms_verification_required": {
+                                                    "type": "boolean"
+                                                },
+                                                "is_new_user": {
+                                                    "type": "boolean"
+                                                },
+                                                "device": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "uuid": {
+                                                            "type": "string"
+                                                        },
+                                                        "type": {
+                                                            "type": "string"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        },
+                                                        "platform": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "app_version": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "store_id": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "branch_id": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "user": {
+                                                            "type": "null"
+                                                        },
+                                                        "has_push_token": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "last_seen_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "revoked_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "created_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "uuid",
+                                                        "type",
+                                                        "name",
+                                                        "platform",
+                                                        "app_version",
+                                                        "store_id",
+                                                        "branch_id",
+                                                        "user",
+                                                        "has_push_token",
+                                                        "last_seen_at",
+                                                        "revoked_at",
+                                                        "created_at"
+                                                    ]
+                                                },
+                                                "deletion": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "state": {
+                                                            "type": "string"
+                                                        },
+                                                        "execute_after": {
+                                                            "type": "string"
+                                                        },
+                                                        "held_reason": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "state"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "token",
+                                                "token_expires_at",
+                                                "refresh_token",
+                                                "refresh_token_expires_at",
+                                                "user",
+                                                "store",
+                                                "sms_verification_required",
+                                                "is_new_user",
+                                                "device",
+                                                "deletion"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "410": {
+                        "description": "claim_expired",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "new_account_limit, or too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            }
+        },
         "/v1/auth/phone/select-account": {
             "post": {
                 "operationId": "phoneLogin.selectAccount",
+                "description": "Phase 9 (C0-S1): the customer app sends `selection_token` and the chosen account's `ref` (no `user_id`, no\n`device`: the install is the one of the verify call) and is answered like POST /auth/phone/verify (200 or 202).",
                 "summary": "Finish a staff sign-in when the phone holds several staff accounts: the `selection_token` the verify call\nanswered with (single use, 5 minutes) and the chosen `user_id` from its `accounts`. A wrong, used or expired\ntoken, or an account that was not offered, is 422 `selection_invalid` (sign in again with a new code)",
                 "tags": [
                     "Auth"
@@ -48735,6 +49382,26 @@
                                                         "revoked_at",
                                                         "created_at"
                                                     ]
+                                                },
+                                                "deletion": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "state": {
+                                                            "type": "string"
+                                                        },
+                                                        "execute_after": {
+                                                            "type": "string"
+                                                        },
+                                                        "held_reason": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "state"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -48768,6 +49435,66 @@
                                 }
                             }
                         }
+                    },
+                    "202": {
+                        "description": "Customer app: the sign-in goes on, as after POST /auth/phone/verify (reason: approval_required with approval_token and match_code, or existing_account with claim_token and opened_month)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "reason": {
+                                                    "type": "string"
+                                                },
+                                                "approval_token": {
+                                                    "type": "string"
+                                                },
+                                                "match_code": {
+                                                    "type": "string"
+                                                },
+                                                "claim_token": {
+                                                    "type": "string"
+                                                },
+                                                "opened_month": {
+                                                    "type": "string"
+                                                },
+                                                "expires_in": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "reason",
+                                                "expires_in"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The chosen account is a superadmin / platform account (reason: platform_account), or the customer app is switched off (reason: customer_app_off)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": []
@@ -48776,6 +49503,7 @@
         "/v1/auth/phone/send-code": {
             "post": {
                 "operationId": "phoneLogin.sendCode",
+                "summary": "`client: customer_mobile` (the customer app, while `customer_app.enabled` is on): a phone that holds no account\nyet is texted too, out of a budget of its own, and past that budget it is answered the same 200 without an SMS:\nthe answer never says whether the phone holds an account. Without `client` nothing changes",
                 "tags": [
                     "Auth"
                 ],
@@ -48789,6 +49517,12 @@
                                     "phone": {
                                         "type": "string",
                                         "pattern": "^\\+998\\d{9}$"
+                                    },
+                                    "client": {
+                                        "type": "string",
+                                        "enum": [
+                                            "customer_mobile"
+                                        ]
                                     }
                                 },
                                 "required": [
@@ -48875,7 +49609,7 @@
         "/v1/auth/phone/verify": {
             "post": {
                 "operationId": "phoneLogin.verify",
-                "description": "Without `account` (or with `account: customer`) the customer holding the phone signs in (created when there is\nnone). With `account: staff` the store staff account holding it as its login phone does, and a `device` of type\n`web`, `partner_mobile` or `courier` is required: 403 `staff_account_not_found` when there is none; 409\n`account_selection_required` with `selection_token` and `accounts` when the phone holds several (the same person\nin two stores), and the client then calls POST /auth/phone/select-account.\n\nP4-25: a phone that only a superadmin / RIZQIM team account holds never signs in here, in either mode: 403\n`platform_account` (\"Boshqaruv markazidan kiring\"). A customer or staff account with the same phone signs in as usual.",
+                "description": "Without `account` (or with `account: customer`) the customer holding the phone signs in (created when there is\nnone). With `account: staff` the store staff account holding it as its login phone does, and a `device` of type\n`web`, `partner_mobile` or `courier` is required: 403 `staff_account_not_found` when there is none; 409\n`account_selection_required` with `selection_token` and `accounts` when the phone holds several (the same person\nin two stores), and the client then calls POST /auth/phone/select-account.\n\nP4-25: a phone that only a superadmin / RIZQIM team account holds never signs in here, in either mode: 403\n`platform_account` (\"Boshqaruv markazidan kiring\"). A customer or staff account with the same phone signs in as usual.\n\nPhase 9 (C0-S1): a customer signs in by phone only from the customer app: a `device` of type `customer_mobile`\nwith its `uuid` (else 422 `device_required`), and only while the app is switched on (else 403\n`customer_app_off`; the code is not spent by either). The answer is the session (200), or 202\n`approval_required` / `existing_account` when an account already holds the phone and this install is new to it\n(the app goes on with POST /auth/phone/approval or /auth/phone/claim), or 409 `account_selection_required`\nwith `accounts` of `ref` and `opened_month` (POST /auth/phone/select-account with `ref`).",
                 "summary": "Check the SMS code and sign in",
                 "tags": [
                     "Auth"
@@ -49103,6 +49837,26 @@
                                                         "revoked_at",
                                                         "created_at"
                                                     ]
+                                                },
+                                                "deletion": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "state": {
+                                                            "type": "string"
+                                                        },
+                                                        "execute_after": {
+                                                            "type": "string"
+                                                        },
+                                                        "held_reason": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "state"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -49123,8 +49877,8 @@
                             }
                         }
                     },
-                    "403": {
-                        "description": "No store staff account holds this phone (account: staff), or only a superadmin / platform account does (reason: platform_account)",
+                    "409": {
+                        "description": "Several accounts to pick from with POST /auth/phone/select-account: customer accounts (ref, opened_month) or, with account: staff, staff accounts",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -49133,8 +49887,8 @@
                             }
                         }
                     },
-                    "409": {
-                        "description": "Several accounts: customers sharing the phone, or (account: staff) several staff accounts to pick from with POST /auth/phone/select-account",
+                    "403": {
+                        "description": "No store staff account holds this phone (account: staff), only a superadmin / platform account does (reason: platform_account), or the customer app is switched off (reason: customer_app_off)",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -49145,6 +49899,56 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "202": {
+                        "description": "Customer app: the sign-in goes on (reason: approval_required with approval_token and match_code, or existing_account with claim_token and opened_month)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "reason": {
+                                                    "type": "string"
+                                                },
+                                                "approval_token": {
+                                                    "type": "string"
+                                                },
+                                                "match_code": {
+                                                    "type": "string"
+                                                },
+                                                "claim_token": {
+                                                    "type": "string"
+                                                },
+                                                "opened_month": {
+                                                    "type": "string"
+                                                },
+                                                "expires_in": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "reason",
+                                                "expires_in"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
                     }
                 },
                 "security": []
@@ -49421,7 +50225,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "`device` yuborilganda `token` qisqa muddatli bo'ladi va refresh maydonlari qo'shiladi. `start`: ilova qaysi havola bilan ochilgani (Telegram imzolagan `start_param` bo'yicha; so'rov tanasidagi qiymat emas). `store_uuid` — restoran havolasi (`s_<uuid>`) yoki restoran kampaniyasi bo'lsa, mijoz ilovasi shu restoran sahifasini ochadi; aks holda null.",
+                        "description": "`device` yuborilganda `token` qisqa muddatli bo'ladi va refresh maydonlari qo'shiladi. `deletion` faqat hisobni o'chirish so'rovi kutayotgan hisobda keladi (`state`: `pending` + `execute_after`, yoki `held` + `held_reason`). `start`: ilova qaysi havola bilan ochilgani (Telegram imzolagan `start_param` bo'yicha; so'rov tanasidagi qiymat emas). `store_uuid` — restoran havolasi (`s_<uuid>`) yoki restoran kampaniyasi bo'lsa, mijoz ilovasi shu restoran sahifasini ochadi; aks holda null.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -49471,6 +50275,23 @@
                                                     "required": [
                                                         "kind",
                                                         "store_uuid"
+                                                    ]
+                                                },
+                                                "deletion": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "state": {
+                                                            "type": "string"
+                                                        },
+                                                        "execute_after": {
+                                                            "type": "string"
+                                                        },
+                                                        "held_reason": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "state"
                                                     ]
                                                 },
                                                 "token_expires_at": {
@@ -50123,6 +50944,41 @@
                                 }
                             }
                         }
+                    }
+                }
+            }
+        },
+        "/v1/checkout/attempts/{key}": {
+            "get": {
+                "operationId": "notImplemented.checkoutAttempt",
+                "description": "What became of the caller's POST /orders with this Idempotency-Key (asked after a lost answer or a return from\nthe payment page): `state` `placed` with `order_uuid`, `order_number`, `status` and, for an unpaid online\norder, `payment_url` and `payment_expires_at`; or `in_progress`. 404 `not_found`: nothing was placed with this\nkey by this caller.",
+                "summary": "Checkout attempt",
+                "tags": [
+                    "Customer app"
+                ],
+                "parameters": [
+                    {
+                        "name": "key",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "501": {
+                        "description": "Not implemented yet",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
             }
@@ -52559,6 +53415,313 @@
                 }
             }
         },
+        "/v1/me/deletion": {
+            "get": {
+                "operationId": "accountDeletion.show",
+                "description": "`state`: `none`, `pending` or `held`. While pending: `execute_after` (ISO 8601, UTC: the account is erased by\nthe daily job after this time). `held`: the day has passed and the erasure is held back; there is no\n`execute_after`, and `held_reason` says why in general: `refund_due` (money is still to be returned to the\ncustomer), `open_order`, `open_complaint`, or `new_date_pending` (nothing holds it any more: the new day,\ntwo days ahead, is fixed the coming night and announced in Telegram). Pending and held both carry\n`keshbek_at_stake` (the keshbek that will be lost with the account, a decimal string), and both can be taken\nback with POST /me/deletion/cancel.",
+                "summary": "Deletion state",
+                "tags": [
+                    "Account"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "state": {
+                                                    "type": "string"
+                                                },
+                                                "execute_after": {
+                                                    "type": "string"
+                                                },
+                                                "held_reason": {
+                                                    "type": "string"
+                                                },
+                                                "keshbek_at_stake": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "state"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "accountDeletion.store",
+                "description": "`code`: the SMS code (an account with a proved phone). `forfeit_keshbek: true` is required while the account\nholds keshbek: it is lost when the account is erased, 14 days from now. Every session of the account ends at\nonce; signing in again during the wait works and shows the pending state. A repeated request answers the same\npending state.\n\n422 `code_invalid`, `keshbek_confirmation_required` (+ `balance`); 403 `reauth_required` (a Telegram account\nwhose sign-in is older than 5 minutes); 409 `active_orders`, `staff_account`.",
+                "summary": "Ask for the account to be deleted",
+                "tags": [
+                    "Account"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "code": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 12
+                                    },
+                                    "forfeit_keshbek": {
+                                        "type": "boolean"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "state": {
+                                                    "type": "string"
+                                                },
+                                                "execute_after": {
+                                                    "type": "string"
+                                                },
+                                                "held_reason": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "state"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "reason: code_invalid, or keshbek_confirmation_required with keshbek_at_stake",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "Asking for a deletion is switched off (reason: account_deletion_off); an account without a phone must sign in again first (reason: reauth_required)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "reason: active_orders or staff_account",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/me/deletion/cancel": {
+            "post": {
+                "operationId": "accountDeletion.cancel",
+                "description": "409 `not_requested`.",
+                "summary": "Take the request back",
+                "tags": [
+                    "Account"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "state": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "state"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "409": {
+                        "description": "reason: not_requested",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/me/deletion/code": {
+            "post": {
+                "operationId": "accountDeletion.code",
+                "description": "An SMS code to the phone the account proved. 409 `active_orders` (an unfinished order), `staff_account`;\n422 `phone_not_verified` (a Telegram account without a proved phone needs no code: it confirms\nPOST /me/deletion with a sign-in of the last 5 minutes); 429.",
+                "summary": "Send the confirmation code",
+                "tags": [
+                    "Account"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "minItems": 0,
+                                            "maxItems": 0
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "Asking for a deletion is switched off (reason: account_deletion_off)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "reason: active_orders or staff_account",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "reason: phone_not_verified",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "reason: sms_failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/v1/me/notification-preferences": {
             "get": {
                 "operationId": "notificationPreference.show",
@@ -52852,6 +54015,415 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/me/phone-change": {
+            "post": {
+                "operationId": "phoneChange.start",
+                "description": "`change_token`, `method` (`old_phone`: an SMS code goes to the old phone; `telegram`: the bot asks to pick\n`match_code`) and `expires_in`. 403 `not_app_session`, 422 `same_phone`, 409 `deletion_pending` or\n`review_account` (the store reviewers' account keeps its phone).",
+                "summary": "Phone change: start",
+                "tags": [
+                    "Customer app"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PhoneChangeRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "change_token": {
+                                                    "type": "string"
+                                                },
+                                                "method": {
+                                                    "type": "string"
+                                                },
+                                                "match_code": {
+                                                    "type": "string"
+                                                },
+                                                "expires_in": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "change_token",
+                                                "method",
+                                                "expires_in"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "not_app_session",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "deletion_pending, review_account",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/me/phone-change/finish": {
+            "post": {
+                "operationId": "phoneChange.finish",
+                "description": "`user` with the new phone, proved by SMS now; the account's other app sessions end. 409 `not_proved`,\n`phone_taken`; 422 `code_invalid`; 410 `change_expired`.",
+                "summary": "Phone change: finish",
+                "tags": [
+                    "Customer app"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PhoneChangeFinishRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "user": {
+                                                    "$ref": "#/components/schemas/User"
+                                                }
+                                            },
+                                            "required": [
+                                                "user"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "409": {
+                        "description": "not_proved, phone_taken",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "410": {
+                        "description": "change_expired",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/me/phone-change/prove": {
+            "post": {
+                "operationId": "phoneChange.prove",
+                "description": "`state`: `pending` (the bot's answer is awaited) or `proved` (an SMS code then goes to the new phone).\n422 `code_invalid`, 410 `change_denied`, `change_expired`.",
+                "summary": "Phone change: prove the account is yours",
+                "tags": [
+                    "Customer app"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PhoneChangeProveRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "state": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "state"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "410": {
+                        "description": "change_denied, change_expired",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/me/sign-in-notice": {
+            "get": {
+                "operationId": "signInNotice.show",
+                "description": "`notice`: the latest unanswered \"signed in on a new device\" notice of the account about a sign-in later than\nthe caller's own (`id`, `device_name`, `platform`, `signed_in_at`), or null.",
+                "summary": "Sign-in notice",
+                "tags": [
+                    "Customer app"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "notice": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "string"
+                                                        },
+                                                        "device_name": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "platform": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "signed_in_at": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "device_name",
+                                                        "platform",
+                                                        "signed_in_at"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "notice"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/me/sign-in-notice/{id}/answer": {
+            "post": {
+                "operationId": "signInNotice.answer",
+                "description": "`not_me` ends every app session of the account (the caller's too) and forgets every device. 404 `not_found`\n(another account's, a sign-in that is not later than the caller's own, or none), 409 `already_answered`.",
+                "summary": "Answer a sign-in notice",
+                "tags": [
+                    "Customer app"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SignInNoticeAnswerRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object"
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "already_answered",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -113445,6 +115017,16 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "A customer-app session changes its phone with POST /me/phone-change (reason: use_phone_change)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -201995,216 +203577,7 @@
                                 "schema": {
                                     "anyOf": [
                                         {
-                                            "anyOf": [
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "status": {
-                                                            "type": "string",
-                                                            "const": "success"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "status"
-                                                    ]
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "status": {
-                                                            "type": "string",
-                                                            "const": "no_change"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "status"
-                                                    ]
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "status": {
-                                                            "type": "string",
-                                                            "const": "invalid_transition"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "status"
-                                                    ]
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "status": {
-                                                            "type": "string",
-                                                            "const": "cannot_cancel"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "status"
-                                                    ]
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "status": {
-                                                            "type": "string",
-                                                            "const": "forbidden"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "status"
-                                                    ]
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "status": {
-                                                            "type": "string",
-                                                            "const": "invalid_reason"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "status"
-                                                    ]
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "status": {
-                                                            "type": "string",
-                                                            "const": "choose_reason"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "status"
-                                                    ]
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "status": {
-                                                            "type": "string",
-                                                            "const": "back"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "status"
-                                                    ]
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "status": {
-                                                            "type": "string",
-                                                            "const": "error"
-                                                        },
-                                                        "message": {
-                                                            "type": "string",
-                                                            "const": "Invalid token"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "status",
-                                                        "message"
-                                                    ]
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "status": {
-                                                            "type": "string",
-                                                            "const": "unhandled_action"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "status"
-                                                    ]
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "status": {
-                                                            "type": "string",
-                                                            "const": "error"
-                                                        },
-                                                        "message": {
-                                                            "type": "string",
-                                                            "const": "Order not found"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "status",
-                                                        "message"
-                                                    ]
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "status": {
-                                                            "type": "string",
-                                                            "const": "error"
-                                                        },
-                                                        "message": {
-                                                            "type": "string",
-                                                            "const": "Expired token"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "status",
-                                                        "message"
-                                                    ]
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "status": {
-                                                            "type": "string",
-                                                            "const": "error"
-                                                        },
-                                                        "message": {
-                                                            "type": "string",
-                                                            "const": "Already used"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "status",
-                                                        "message"
-                                                    ]
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "status": {
-                                                            "type": "string",
-                                                            "enum": [
-                                                                "debt_reminders_on",
-                                                                "debt_reminders_off"
-                                                            ]
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "status"
-                                                    ]
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "status": {
-                                                            "type": "string",
-                                                            "const": "error"
-                                                        },
-                                                        "message": {
-                                                            "type": "string",
-                                                            "const": "Unknown user"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "status",
-                                                        "message"
-                                                    ]
-                                                }
-                                            ]
+                                            "type": "array"
                                         },
                                         {
                                             "type": "object",
@@ -202694,7 +204067,7 @@
             "get": {
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "`deletion` faqat hisobni o'chirish so'rovi kutayotgan hisobda keladi (`POST /auth/telegram` dagi kabi).",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -202721,6 +204094,23 @@
                                                 },
                                                 "sms_verification_required": {
                                                     "type": "boolean"
+                                                },
+                                                "deletion": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "state": {
+                                                            "type": "string"
+                                                        },
+                                                        "execute_after": {
+                                                            "type": "string"
+                                                        },
+                                                        "held_reason": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "state"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -203019,6 +204409,21 @@
                     6
                 ],
                 "title": "AnalyticsPlatform"
+            },
+            "ApprovalRequest": {
+                "type": "object",
+                "description": "The body of POST /auth/phone/approval and POST /auth/phone/approval/decline (PHASE9 plan 6.1, routes 2 and 3).",
+                "properties": {
+                    "approval_token": {
+                        "type": "string",
+                        "description": "The `approval_token` of the 202 `approval_required` answer of POST /auth/phone/verify.",
+                        "maxLength": 200
+                    }
+                },
+                "required": [
+                    "approval_token"
+                ],
+                "title": "ApprovalRequest"
             },
             "BanquetEventStatus": {
                 "type": "string",
@@ -204488,6 +205893,30 @@
                     "updated_at"
                 ],
                 "title": "ChannelPrice"
+            },
+            "ClaimRequest": {
+                "type": "object",
+                "description": "The body of POST /auth/phone/claim (PHASE9 plan 6.1, route 4).",
+                "properties": {
+                    "claim_token": {
+                        "type": "string",
+                        "description": "The `claim_token` of the 202 `existing_account` answer or of an approved approval.",
+                        "maxLength": 200
+                    },
+                    "answer": {
+                        "type": "string",
+                        "description": "`mine`: sign in to the existing account. `not_mine`: a new, empty account for this phone.",
+                        "enum": [
+                            "mine",
+                            "not_mine"
+                        ]
+                    }
+                },
+                "required": [
+                    "claim_token",
+                    "answer"
+                ],
+                "title": "ClaimRequest"
             },
             "CohortSegmentKind": {
                 "type": "string",
@@ -208836,6 +210265,61 @@
                 ],
                 "title": "Permission"
             },
+            "PhoneChangeFinishRequest": {
+                "type": "object",
+                "description": "The body of POST /me/phone-change/finish (PHASE9 plan 6.1, route 9).",
+                "properties": {
+                    "change_token": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "code": {
+                        "type": "string",
+                        "description": "The SMS code of the new phone."
+                    }
+                },
+                "required": [
+                    "change_token",
+                    "code"
+                ],
+                "title": "PhoneChangeFinishRequest"
+            },
+            "PhoneChangeProveRequest": {
+                "type": "object",
+                "description": "The body of POST /me/phone-change/prove (PHASE9 plan 6.1, route 8).",
+                "properties": {
+                    "change_token": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "code": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The SMS code of the old phone (method `old_phone`); left out while the bot's answer is awaited (method `telegram`)."
+                    }
+                },
+                "required": [
+                    "change_token"
+                ],
+                "title": "PhoneChangeProveRequest"
+            },
+            "PhoneChangeRequest": {
+                "type": "object",
+                "description": "The body of POST /me/phone-change (PHASE9 plan 6.1, route 7).",
+                "properties": {
+                    "new_phone": {
+                        "type": "string",
+                        "description": "The new phone, +998 and nine digits.",
+                        "pattern": "^\\+998\\d{9}$"
+                    }
+                },
+                "required": [
+                    "new_phone"
+                ],
+                "title": "PhoneChangeRequest"
+            },
             "PickupStatus": {
                 "type": "string",
                 "description": "P6-13 (A2): where a counter order with a queue number is for the customer waiting for it (orders.pickup_status, PickupQueue): `preparing` (the kitchen has it, the number shows under \"Tayyorlanmoqda\"), `ready` (called: the number shows under \"Tayyor\" and is announced), `handed` (the customer took it). Null: the order is not in the pickup queue (a table order, a delivery, a POS counter order before its lines went to the kitchen, an online pickup order of a branch without `queue_calling`). A POS counter order is tracked in every format (its kitchen lines outlive a payment taken first); only where `queue_calling` is on is it shown on the board and announced.\n",
@@ -210012,6 +211496,24 @@
                     "closed"
                 ],
                 "title": "ShiftStatus"
+            },
+            "SignInNoticeAnswerRequest": {
+                "type": "object",
+                "description": "The body of POST /me/sign-in-notice/{id}/answer (PHASE9 plan 6.1, route 6).",
+                "properties": {
+                    "answer": {
+                        "type": "string",
+                        "description": "`me`: the notice is closed. `not_me`: every app session of the account ends, every device is forgotten.",
+                        "enum": [
+                            "me",
+                            "not_me"
+                        ]
+                    }
+                },
+                "required": [
+                    "answer"
+                ],
+                "title": "SignInNoticeAnswerRequest"
             },
             "StartKind": {
                 "type": "string",

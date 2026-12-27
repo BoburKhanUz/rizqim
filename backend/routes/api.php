@@ -1,5 +1,6 @@
 <?php
 
+use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\Auth\TelegramAuthController;
@@ -10,7 +11,7 @@ Route::prefix('v1')->group(function () {
     });
 
     Route::middleware(['auth:sanctum', 'staff.store', 'throttle:api'])->group(function () {
-        Route::get('/user', function (Request $request) {
+        Route::get('/user', #[ApiDocResponse(200, description: '`deletion` faqat hisobni o\'chirish so\'rovi kutayotgan hisobda keladi (`POST /auth/telegram` dagi kabi).', type: 'array{success: true, data: array{user: \App\Models\User, store: \App\Models\Store|null, sms_verification_required: bool, deletion?: array{state: string, execute_after?: string, held_reason?: string}}}')] function (Request $request) {
             $user = $request->user();
             $store = $user->store;
             if ($store) {

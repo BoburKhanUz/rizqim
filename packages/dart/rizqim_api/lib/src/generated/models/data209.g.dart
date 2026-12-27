@@ -7,49 +7,29 @@ part of 'data209.dart';
 // **************************************************************************
 
 Data209 _$Data209FromJson(Map<String, dynamic> json) => Data209(
-  uuid: json['uuid'] as String,
-  code: json['code'] as String,
-  kind: json['kind'] as String,
-  faceValue: json['face_value'] as String,
-  balance: json['balance'] as String,
-  currency: json['currency'] as String,
-  validFrom: json['valid_from'] as String,
-  validUntil: json['valid_until'] as String?,
-  status: json['status'] as String,
-  statusLabel: json['status_label'] as String,
-  branch: json['branch'] == null
-      ? null
-      : Branch11.fromJson(json['branch'] as Map<String, dynamic>),
-  sale: Sale3.fromJson(json['sale'] as Map<String, dynamic>),
-  buyer: Buyer3.fromJson(json['buyer'] as Map<String, dynamic>),
-  note: json['note'] as String?,
-  fiscal: Fiscal6.fromJson(json['fiscal'] as Map<String, dynamic>),
-  blocked: json['blocked'] == null
-      ? null
-      : Blocked4.fromJson(json['blocked'] as Map<String, dynamic>),
-  print: json['print'] == null
-      ? null
-      : Print3.fromJson(json['print'] as Map<String, dynamic>),
-  createdAt: json['created_at'] as String?,
+  branchId: (json['branch_id'] as num).toInt(),
+  from: json['from'] as String,
+  to: json['to'] as String,
+  totals: Totals4.fromJson(json['totals'] as Map<String, dynamic>),
+  byDay: (json['by_day'] as List<dynamic>)
+      .map((e) => ByDay.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  byStaff: (json['by_staff'] as List<dynamic>)
+      .map((e) => ByStaff2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  undistributed: json['undistributed'] as String,
+  staff: (json['staff'] as List<dynamic>)
+      .map((e) => Staff.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data209ToJson(Data209 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'code': instance.code,
-  'kind': instance.kind,
-  'face_value': instance.faceValue,
-  'balance': instance.balance,
-  'currency': instance.currency,
-  'valid_from': instance.validFrom,
-  'valid_until': instance.validUntil,
-  'status': instance.status,
-  'status_label': instance.statusLabel,
-  'branch': instance.branch,
-  'sale': instance.sale,
-  'buyer': instance.buyer,
-  'note': instance.note,
-  'fiscal': instance.fiscal,
-  'blocked': instance.blocked,
-  'print': instance.print,
-  'created_at': instance.createdAt,
+  'branch_id': instance.branchId,
+  'from': instance.from,
+  'to': instance.to,
+  'totals': instance.totals,
+  'by_day': instance.byDay,
+  'by_staff': instance.byStaff,
+  'undistributed': instance.undistributed,
+  'staff': instance.staff,
 };

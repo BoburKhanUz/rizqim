@@ -4,36 +4,41 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'batches2.dart';
-import 'days.dart';
-import 'write_offs2.dart';
+import 'packaging_lines.dart';
 
 part 'data40.g.dart';
 
 @JsonSerializable()
 class Data40 {
   const Data40({
+    required this.subtotal,
+    required this.discount,
+    required this.deliveryPrice,
+    required this.packagingAmount,
+    required this.packagingLines,
+    required this.total,
     required this.branchId,
-    required this.from,
-    required this.to,
-    required this.batches,
-    required this.days,
-    required this.writeOffs,
-    required this.inSets,
+    required this.minOrderAmount,
+    required this.meetsMinOrder,
   });
 
   factory Data40.fromJson(Map<String, Object?> json) => _$Data40FromJson(json);
 
+  final String subtotal;
+  final String discount;
+  @JsonKey(name: 'delivery_price')
+  final String deliveryPrice;
+  @JsonKey(name: 'packaging_amount')
+  final String packagingAmount;
+  @JsonKey(name: 'packaging_lines')
+  final List<PackagingLines> packagingLines;
+  final String total;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final String from;
-  final String to;
-  final List<Batches2> batches;
-  final List<Days> days;
-  @JsonKey(name: 'write_offs')
-  final List<WriteOffs2> writeOffs;
-  @JsonKey(name: 'in_sets')
-  final List<dynamic> inSets;
+  @JsonKey(name: 'min_order_amount')
+  final String minOrderAmount;
+  @JsonKey(name: 'meets_min_order')
+  final bool meetsMinOrder;
 
   Map<String, Object?> toJson() => _$Data40ToJson(this);
 }

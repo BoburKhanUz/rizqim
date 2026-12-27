@@ -7,29 +7,11 @@ part of 'data186.dart';
 // **************************************************************************
 
 Data186 _$Data186FromJson(Map<String, dynamic> json) => Data186(
-  stationsCreated: (json['stations_created'] as List<dynamic>)
-      .map((e) => e as String)
+  packages: (json['packages'] as List<dynamic>)
+      .map((e) => Packages.fromJson(e as Map<String, dynamic>))
       .toList(),
-  stationsSkipped: (json['stations_skipped'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  categoriesCreated: (json['categories_created'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  dishesCreated: (json['dishes_created'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  dishesSkipped: (json['dishes_skipped'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  format: Format.fromJson(json['format'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data186ToJson(Data186 instance) => <String, dynamic>{
-  'stations_created': instance.stationsCreated,
-  'stations_skipped': instance.stationsSkipped,
-  'categories_created': instance.categoriesCreated,
-  'dishes_created': instance.dishesCreated,
-  'dishes_skipped': instance.dishesSkipped,
-  'format': instance.format,
+  'packages': instance.packages,
 };

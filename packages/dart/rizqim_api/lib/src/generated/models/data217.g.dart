@@ -7,11 +7,13 @@ part of 'data217.dart';
 // **************************************************************************
 
 Data217 _$Data217FromJson(Map<String, dynamic> json) => Data217(
-  productId: (json['product_id'] as num).toInt(),
-  modifierGroups: json['modifier_groups'] as String,
+  vouchers: (json['vouchers'] as List<dynamic>)
+      .map((e) => Vouchers.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  meta: Meta.fromJson(json['meta'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data217ToJson(Data217 instance) => <String, dynamic>{
-  'product_id': instance.productId,
-  'modifier_groups': instance.modifierGroups,
+  'vouchers': instance.vouchers,
+  'meta': instance.meta,
 };

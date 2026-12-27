@@ -20,7 +20,7 @@ Data305 _$Data305FromJson(Map<String, dynamic> json) => Data305(
       .map((e) => (e as num).toInt())
       .toList(),
   halls: (json['halls'] as List<dynamic>)
-      .map((e) => Halls9.fromJson(e as Map<String, dynamic>))
+      .map((e) => Halls3.fromJson(e as Map<String, dynamic>))
       .toList(),
   eventType: json['event_type'] as String,
   eventTypeLabel: json['event_type_label'] as String,
@@ -48,13 +48,13 @@ Data305 _$Data305FromJson(Map<String, dynamic> json) => Data305(
   packageSnapshot: json['package_snapshot'] as Map<String, dynamic>?,
   packageTotal: json['package_total'] as String,
   warnings: (json['warnings'] as List<dynamic>)
-      .map((e) => Warnings15.fromJson(e as Map<String, dynamic>))
+      .map((e) => Warnings10.fromJson(e as Map<String, dynamic>))
       .toList(),
   extrasTotal: json['extras_total'] as String,
   ordersTotal: json['orders_total'] as String,
   quote: json['quote'] == null
       ? null
-      : Quote4.fromJson(json['quote'] as Map<String, dynamic>),
+      : Quote.fromJson(json['quote'] as Map<String, dynamic>),
   frozenAt: json['frozen_at'] as String?,
   note: json['note'] as String?,
   orderUuid: json['order_uuid'] as String?,
@@ -68,10 +68,10 @@ Data305 _$Data305FromJson(Map<String, dynamic> json) => Data305(
   createdAt: json['created_at'] as String?,
   updatedAt: json['updated_at'] as String?,
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines42.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines39.fromJson(e as Map<String, dynamic>))
       .toList(),
   payments: (json['payments'] as List<dynamic>)
-      .map((e) => Payments7.fromJson(e as Map<String, dynamic>))
+      .map((e) => Payments4.fromJson(e as Map<String, dynamic>))
       .toList(),
   hallTotal: json['hall_total'] as String,
 );

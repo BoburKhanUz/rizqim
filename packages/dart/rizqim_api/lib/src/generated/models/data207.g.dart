@@ -7,31 +7,15 @@ part of 'data207.dart';
 // **************************************************************************
 
 Data207 _$Data207FromJson(Map<String, dynamic> json) => Data207(
-  from: json['from'] as String,
-  to: json['to'] as String,
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  sold: Sold.fromJson(json['sold'] as Map<String, dynamic>),
-  redeemed: Redeemed.fromJson(json['redeemed'] as Map<String, dynamic>),
-  refunded: Refunded.fromJson(json['refunded'] as Map<String, dynamic>),
-  netChange: json['net_change'] as String,
-  outstanding: Outstanding.fromJson(
-    json['outstanding'] as Map<String, dynamic>,
-  ),
-  blocked: Blocked2.fromJson(json['blocked'] as Map<String, dynamic>),
-  expired: Expired.fromJson(json['expired'] as Map<String, dynamic>),
-  asOf: json['as_of'] as String,
+  enforce: json['enforce'] as bool,
+  signingTills: (json['signing_tills'] as num).toInt(),
+  unsignedTills: (json['unsigned_tills'] as List<dynamic>)
+      .map((e) => UnsignedTills2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data207ToJson(Data207 instance) => <String, dynamic>{
-  'from': instance.from,
-  'to': instance.to,
-  'branch_id': instance.branchId,
-  'sold': instance.sold,
-  'redeemed': instance.redeemed,
-  'refunded': instance.refunded,
-  'net_change': instance.netChange,
-  'outstanding': instance.outstanding,
-  'blocked': instance.blocked,
-  'expired': instance.expired,
-  'as_of': instance.asOf,
+  'enforce': instance.enforce,
+  'signing_tills': instance.signingTills,
+  'unsigned_tills': instance.unsignedTills,
 };

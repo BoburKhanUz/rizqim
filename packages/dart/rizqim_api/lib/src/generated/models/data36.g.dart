@@ -7,8 +7,8 @@ part of 'data36.dart';
 // **************************************************************************
 
 Data36 _$Data36FromJson(Map<String, dynamic> json) =>
-    Data36(id: (json['id'] as num).toInt());
+    Data36(state: json['state'] as String);
 
 Map<String, dynamic> _$Data36ToJson(Data36 instance) => <String, dynamic>{
-  'id': instance.id,
+  'state': instance.state,
 };

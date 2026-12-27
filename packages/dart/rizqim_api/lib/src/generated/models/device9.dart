@@ -4,18 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'type2.dart';
+
 part 'device9.g.dart';
 
 @JsonSerializable()
 class Device9 {
-  const Device9({required this.uuid, required this.name, required this.type});
+  const Device9({
+    this.type,
+    this.uuid,
+    this.name,
+    this.platform,
+    this.appVersion,
+    this.pushToken,
+  });
 
   factory Device9.fromJson(Map<String, Object?> json) =>
       _$Device9FromJson(json);
 
-  final String uuid;
+  final Type2? type;
+  final String? uuid;
   final String? name;
-  final String type;
+  final String? platform;
+  @JsonKey(name: 'app_version')
+  final String? appVersion;
+  @JsonKey(name: 'push_token')
+  final String? pushToken;
 
   Map<String, Object?> toJson() => _$Device9ToJson(this);
 }

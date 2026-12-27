@@ -4,17 +4,12 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period12.dart';
-import 'summary8.dart';
-import 'series3.dart';
-import 'by_channel2.dart';
-import 'by_branch.dart';
-import 'by_payment_method2.dart';
-import 'by_order_type2.dart';
-import 'weekdays.dart';
-import 'heatmap.dart';
-import 'hours3.dart';
-import 'delta3.dart';
+import 'period6.dart';
+import 'summary6.dart';
+import 'anonymous.dart';
+import 'months.dart';
+import 'histogram.dart';
+import 'top.dart';
 
 part 'data233.g.dart';
 
@@ -23,45 +18,29 @@ class Data233 {
   const Data233({
     required this.period,
     required this.branchId,
+    required this.collecting,
+    required this.computedAt,
     required this.summary,
-    required this.byStatus,
-    required this.series,
-    required this.byChannel,
-    required this.byBranch,
-    required this.byPaymentMethod,
-    required this.byOrderType,
-    this.weekdays,
-    this.heatmap,
-    this.hours,
-    this.compare,
-    this.previous,
-    this.delta,
+    required this.anonymous,
+    required this.months,
+    required this.histogram,
+    required this.top,
   });
 
   factory Data233.fromJson(Map<String, Object?> json) =>
       _$Data233FromJson(json);
 
-  final Period12 period;
+  final Period6 period;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  final Summary8 summary;
-  @JsonKey(name: 'by_status')
-  final Map<String, int> byStatus;
-  final List<Series3> series;
-  @JsonKey(name: 'by_channel')
-  final List<ByChannel2> byChannel;
-  @JsonKey(name: 'by_branch')
-  final List<ByBranch> byBranch;
-  @JsonKey(name: 'by_payment_method')
-  final List<ByPaymentMethod2> byPaymentMethod;
-  @JsonKey(name: 'by_order_type')
-  final List<ByOrderType2> byOrderType;
-  final List<Weekdays>? weekdays;
-  final Heatmap? heatmap;
-  final Hours3? hours;
-  final String? compare;
-  final Map<String, dynamic>? previous;
-  final Delta3? delta;
+  final bool collecting;
+  @JsonKey(name: 'computed_at')
+  final String? computedAt;
+  final Summary6 summary;
+  final Anonymous anonymous;
+  final List<Months> months;
+  final List<Histogram> histogram;
+  final List<Top>? top;
 
   Map<String, Object?> toJson() => _$Data233ToJson(this);
 }

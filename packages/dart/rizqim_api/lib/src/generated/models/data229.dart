@@ -4,50 +4,30 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'summary7.dart';
-import 'orders.dart';
-import 'stations8.dart';
-import 'products8.dart';
-import 'hours2.dart';
-import 'expo.dart';
+import 'weight_basis.dart';
 
 part 'data229.g.dart';
 
 @JsonSerializable()
 class Data229 {
   const Data229({
-    required this.branchId,
-    required this.from,
-    required this.to,
-    required this.timezone,
-    required this.dayStartsAt,
-    required this.stationId,
-    required this.summary,
-    required this.orders,
-    required this.stations,
-    required this.products,
-    required this.hours,
-    required this.expo,
+    required this.productId,
+    required this.quickMultipliers,
+    required this.waitMinutes,
+    required this.weightMode,
   });
 
   factory Data229.fromJson(Map<String, Object?> json) =>
       _$Data229FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String from;
-  final String to;
-  final String timezone;
-  @JsonKey(name: 'day_starts_at')
-  final String dayStartsAt;
-  @JsonKey(name: 'station_id')
-  final int? stationId;
-  final Summary7 summary;
-  final Orders orders;
-  final List<Stations8> stations;
-  final List<Products8> products;
-  final List<Hours2> hours;
-  final Expo? expo;
+  @JsonKey(name: 'product_id')
+  final int productId;
+  @JsonKey(name: 'quick_multipliers')
+  final List<int>? quickMultipliers;
+  @JsonKey(name: 'wait_minutes')
+  final int? waitMinutes;
+  @JsonKey(name: 'weight_mode')
+  final WeightBasis? weightMode;
 
   Map<String, Object?> toJson() => _$Data229ToJson(this);
 }

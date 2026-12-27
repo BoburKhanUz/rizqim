@@ -7,25 +7,13 @@ part of 'data227.dart';
 // **************************************************************************
 
 Data227 _$Data227FromJson(Map<String, dynamic> json) => Data227(
-  period: Period7.fromJson(json['period'] as Map<String, dynamic>),
-  collecting: json['collecting'] as bool,
-  dataSince: json['data_since'] as String?,
-  minGroup: (json['min_group'] as num).toInt(),
-  suppressedWeeks: (json['suppressed_weeks'] as num).toInt(),
-  steps: (json['steps'] as List<dynamic>)
-      .map((e) => Steps.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  weeks: (json['weeks'] as List<dynamic>)
-      .map((e) => Weeks.fromJson(e as Map<String, dynamic>))
+  productId: (json['product_id'] as num).toInt(),
+  prices: (json['prices'] as List<dynamic>)
+      .map((e) => Prices6.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data227ToJson(Data227 instance) => <String, dynamic>{
-  'period': instance.period,
-  'collecting': instance.collecting,
-  'data_since': instance.dataSince,
-  'min_group': instance.minGroup,
-  'suppressed_weeks': instance.suppressedWeeks,
-  'steps': instance.steps,
-  'weeks': instance.weeks,
+  'product_id': instance.productId,
+  'prices': instance.prices,
 };

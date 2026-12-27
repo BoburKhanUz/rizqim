@@ -11,7 +11,7 @@ GetV1OwnerCostingMenuResponse _$GetV1OwnerCostingMenuResponseFromJson(
 ) => GetV1OwnerCostingMenuResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data81.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data92.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerCostingMenuResponseToJson(

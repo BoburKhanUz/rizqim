@@ -4,19 +4,24 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'batches3.dart';
-
 part 'data41.g.dart';
 
 @JsonSerializable()
 class Data41 {
-  const Data41({required this.branchId, required this.batches});
+  const Data41({
+    required this.paymentUrl,
+    required this.paymentMethod,
+    required this.expiresAt,
+  });
 
   factory Data41.fromJson(Map<String, Object?> json) => _$Data41FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final List<Batches3> batches;
+  @JsonKey(name: 'payment_url')
+  final String paymentUrl;
+  @JsonKey(name: 'payment_method')
+  final String paymentMethod;
+  @JsonKey(name: 'expires_at')
+  final String? expiresAt;
 
   Map<String, Object?> toJson() => _$Data41ToJson(this);
 }

@@ -7,11 +7,11 @@ part of 'data317.dart';
 // **************************************************************************
 
 Data317 _$Data317FromJson(Map<String, dynamic> json) => Data317(
-  staff: (json['staff'] as List<dynamic>)
-      .map((e) => Staff11.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  event: Event2.fromJson(json['event'] as Map<String, dynamic>),
+  settlement: Settlement2.fromJson(json['settlement'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data317ToJson(Data317 instance) => <String, dynamic>{
-  'staff': instance.staff,
+  'event': instance.event,
+  'settlement': instance.settlement,
 };

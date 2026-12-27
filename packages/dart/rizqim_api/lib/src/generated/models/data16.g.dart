@@ -7,23 +7,19 @@ part of 'data16.dart';
 // **************************************************************************
 
 Data16 _$Data16FromJson(Map<String, dynamic> json) => Data16(
-  token: json['token'] as String,
-  syncKey: json['sync_key'] == null
-      ? null
-      : SyncKey.fromJson(json['sync_key'] as Map<String, dynamic>),
-  device: Device8.fromJson(json['device'] as Map<String, dynamic>),
-  store: json['store'] == null
-      ? null
-      : Store.fromJson(json['store'] as Map<String, dynamic>),
-  branch: json['branch'] == null
-      ? null
-      : Branch2.fromJson(json['branch'] as Map<String, dynamic>),
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  phone: json['phone'] as String?,
+  telegramUsername: json['telegram_username'] as String?,
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  courierType: json['courier_type'] as String,
 );
 
 Map<String, dynamic> _$Data16ToJson(Data16 instance) => <String, dynamic>{
-  'token': instance.token,
-  'sync_key': instance.syncKey,
-  'device': instance.device,
-  'store': instance.store,
-  'branch': instance.branch,
+  'id': instance.id,
+  'name': instance.name,
+  'phone': instance.phone,
+  'telegram_username': instance.telegramUsername,
+  'branch_id': instance.branchId,
+  'courier_type': instance.courierType,
 };

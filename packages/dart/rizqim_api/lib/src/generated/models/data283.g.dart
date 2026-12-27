@@ -6,14 +6,9 @@ part of 'data283.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data283 _$Data283FromJson(Map<String, dynamic> json) => Data283(
-  branchId: (json['branch_id'] as num).toInt(),
-  changed: (json['changed'] as List<dynamic>)
-      .map((e) => Changed.fromJson(e as Map<String, dynamic>))
-      .toList(),
-);
+Data283 _$Data283FromJson(Map<String, dynamic> json) =>
+    Data283(count: Count6.fromJson(json['count'] as Map<String, dynamic>));
 
 Map<String, dynamic> _$Data283ToJson(Data283 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'changed': instance.changed,
+  'count': instance.count,
 };

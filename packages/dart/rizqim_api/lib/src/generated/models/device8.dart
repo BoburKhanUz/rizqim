@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user7.dart';
+import 'user4.dart';
 
 part 'device8.g.dart';
 
@@ -38,7 +38,7 @@ class Device8 {
   final int? storeId;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  final User7? user;
+  final User4? user;
   @JsonKey(name: 'has_push_token')
   final bool hasPushToken;
   @JsonKey(name: 'last_seen_at')

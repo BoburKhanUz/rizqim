@@ -7,11 +7,25 @@ part of 'data358.dart';
 // **************************************************************************
 
 Data358 _$Data358FromJson(Map<String, dynamic> json) => Data358(
-  account: Account3.fromJson(json['account'] as Map<String, dynamic>),
-  entry: Entry3.fromJson(json['entry'] as Map<String, dynamic>),
+  channel: Channel6.fromJson(json['channel'] as String),
+  menuVersion: json['menu_version'] as String,
+  branch: Branch18.fromJson(json['branch'] as Map<String, dynamic>),
+  categories: (json['categories'] as List<dynamic>)
+      .map((e) => Category.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  products: (json['products'] as List<dynamic>)
+      .map((e) => Products.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  availability: Availability.fromJson(
+    json['availability'] as Map<String, dynamic>,
+  ),
 );
 
 Map<String, dynamic> _$Data358ToJson(Data358 instance) => <String, dynamic>{
-  'account': instance.account,
-  'entry': instance.entry,
+  'channel': instance.channel,
+  'menu_version': instance.menuVersion,
+  'branch': instance.branch,
+  'categories': instance.categories,
+  'products': instance.products,
+  'availability': instance.availability,
 };

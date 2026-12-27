@@ -10,7 +10,7 @@ V1OwnerIngredientsIdProductsRequestBody
 _$V1OwnerIngredientsIdProductsRequestBodyFromJson(Map<String, dynamic> json) =>
     V1OwnerIngredientsIdProductsRequestBody(
       links: (json['links'] as List<dynamic>)
-          .map((e) => Links.fromJson(e as Map<String, dynamic>))
+          .map((e) => Links2.fromJson(e as Map<String, dynamic>))
           .toList(),
     );
 

@@ -4,8 +4,6 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user.dart';
-
 part 'device.g.dart';
 
 @JsonSerializable()
@@ -37,7 +35,7 @@ class Device {
   final int? storeId;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  final User? user;
+  final dynamic user;
   @JsonKey(name: 'has_push_token')
   final bool hasPushToken;
   @JsonKey(name: 'last_seen_at')

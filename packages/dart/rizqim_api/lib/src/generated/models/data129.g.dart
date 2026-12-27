@@ -10,20 +10,20 @@ Data129 _$Data129FromJson(Map<String, dynamic> json) => Data129(
   uuid: json['uuid'] as String,
   name: json['name'] as String?,
   branchId: (json['branch_id'] as num?)?.toInt(),
-  hasApiKey: json['has_api_key'] as bool,
-  apiKeyLast4: json['api_key_last4'] as String?,
-  apiKeySetAt: json['api_key_set_at'] as String?,
-  ready: json['ready'] as bool,
-  message: json['message'] as String?,
+  smartKassa: json['smart_kassa'] as bool,
+  fiscalKassaId: json['fiscal_kassa_id'] as String?,
+  kassaStatus: json['kassa_status'] == null
+      ? null
+      : KassaStatus.fromJson(json['kassa_status'] as Map<String, dynamic>),
+  lastSeenAt: json['last_seen_at'] as String?,
 );
 
 Map<String, dynamic> _$Data129ToJson(Data129 instance) => <String, dynamic>{
   'uuid': instance.uuid,
   'name': instance.name,
   'branch_id': instance.branchId,
-  'has_api_key': instance.hasApiKey,
-  'api_key_last4': instance.apiKeyLast4,
-  'api_key_set_at': instance.apiKeySetAt,
-  'ready': instance.ready,
-  'message': instance.message,
+  'smart_kassa': instance.smartKassa,
+  'fiscal_kassa_id': instance.fiscalKassaId,
+  'kassa_status': instance.kassaStatus,
+  'last_seen_at': instance.lastSeenAt,
 };

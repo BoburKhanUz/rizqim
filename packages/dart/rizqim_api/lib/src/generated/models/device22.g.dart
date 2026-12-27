@@ -7,7 +7,7 @@ part of 'device22.dart';
 // **************************************************************************
 
 Device22 _$Device22FromJson(Map<String, dynamic> json) =>
-    Device22(uuid: json['uuid'] as String, name: json['name'] as String?);
+    Device22(uuid: json['uuid'] as String, name: json['name'] as String);
 
 Map<String, dynamic> _$Device22ToJson(Device22 instance) => <String, dynamic>{
   'uuid': instance.uuid,

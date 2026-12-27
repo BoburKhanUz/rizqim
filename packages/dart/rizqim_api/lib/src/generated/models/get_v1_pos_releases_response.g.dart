@@ -11,7 +11,7 @@ GetV1PosReleasesResponse _$GetV1PosReleasesResponseFromJson(
 ) => GetV1PosReleasesResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data414.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data425.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1PosReleasesResponseToJson(

@@ -7,15 +7,15 @@ part of 'data27.dart';
 // **************************************************************************
 
 Data27 _$Data27FromJson(Map<String, dynamic> json) => Data27(
-  items: (json['items'] as List<dynamic>)
-      .map((e) => Items.fromJson(e as Map<String, dynamic>))
+  regions: (json['regions'] as List<dynamic>)
+      .map((e) => Regions.fromJson(e as Map<String, dynamic>))
       .toList(),
-  unreadCount: (json['unread_count'] as num).toInt(),
-  pagination: Pagination.fromJson(json['pagination'] as Map<String, dynamic>),
+  districts: (json['districts'] as List<dynamic>)
+      .map((e) => Districts.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data27ToJson(Data27 instance) => <String, dynamic>{
-  'items': instance.items,
-  'unread_count': instance.unreadCount,
-  'pagination': instance.pagination,
+  'regions': instance.regions,
+  'districts': instance.districts,
 };

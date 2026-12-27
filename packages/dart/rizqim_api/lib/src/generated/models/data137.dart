@@ -4,68 +4,33 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'plan2.dart';
-import 'lines12.dart';
+import 'tax_regime.dart';
+import 'fiscal_settings2.dart';
+import 'tax_regimes2.dart';
 
 part 'data137.g.dart';
 
 @JsonSerializable()
 class Data137 {
   const Data137({
-    required this.uuid,
-    required this.number,
-    required this.period,
-    required this.periodStart,
-    required this.periodEnd,
-    required this.plan,
-    required this.terminalsCount,
-    required this.includedTerminals,
-    required this.baseFee,
-    required this.feePerTerminal,
-    required this.lines,
-    required this.amount,
-    required this.kind,
-    required this.paidAmount,
-    required this.status,
-    required this.dueDate,
-    required this.issuedAt,
-    required this.paidAt,
-    required this.voidedAt,
+    required this.tin,
+    required this.taxRegime,
+    required this.fiscalSettings,
+    required this.drivers,
+    required this.taxRegimes,
   });
 
   factory Data137.fromJson(Map<String, Object?> json) =>
       _$Data137FromJson(json);
 
-  final String uuid;
-  final String number;
-  final String period;
-  @JsonKey(name: 'period_start')
-  final String periodStart;
-  @JsonKey(name: 'period_end')
-  final String periodEnd;
-  final Plan2? plan;
-  @JsonKey(name: 'terminals_count')
-  final int terminalsCount;
-  @JsonKey(name: 'included_terminals')
-  final int includedTerminals;
-  @JsonKey(name: 'base_fee')
-  final num baseFee;
-  @JsonKey(name: 'fee_per_terminal')
-  final num feePerTerminal;
-  final List<Lines12> lines;
-  final num amount;
-  final String kind;
-  @JsonKey(name: 'paid_amount')
-  final String paidAmount;
-  final String status;
-  @JsonKey(name: 'due_date')
-  final String dueDate;
-  @JsonKey(name: 'issued_at')
-  final String issuedAt;
-  @JsonKey(name: 'paid_at')
-  final String? paidAt;
-  @JsonKey(name: 'voided_at')
-  final String? voidedAt;
+  final String? tin;
+  @JsonKey(name: 'tax_regime')
+  final TaxRegime? taxRegime;
+  @JsonKey(name: 'fiscal_settings')
+  final FiscalSettings2 fiscalSettings;
+  final List<String> drivers;
+  @JsonKey(name: 'tax_regimes')
+  final List<TaxRegimes2> taxRegimes;
 
   Map<String, Object?> toJson() => _$Data137ToJson(this);
 }

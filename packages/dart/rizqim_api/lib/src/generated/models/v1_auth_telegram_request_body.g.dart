@@ -15,7 +15,7 @@ V1AuthTelegramRequestBody _$V1AuthTelegramRequestBodyFromJson(
   skipInvite: json['skip_invite'] as bool?,
   device: json['device'] == null
       ? null
-      : Device7.fromJson(json['device'] as Map<String, dynamic>),
+      : Device9.fromJson(json['device'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$V1AuthTelegramRequestBodyToJson(

@@ -1092,7 +1092,10 @@ export interface paths {
          *     at the refund of a legacy order whose debit left no row, `backfilled_without_debit_record`, counts as spent at
          *     the order's placing and as returned at the refund); `transferred` — balances moved from one account to another
          *     (an invite row merged into the account that accepted it; a debt counts negative): net 0 platform-wide, not part
-         *     of the movement below. `reconciliation`:
+         *     of the movement below; `erased` (Phase 9, account deletion) — what left the balances with erased accounts and
+         *     has no counterpart: forfeited keshbek less the debts written off (keshbek_transfers `forfeit` and
+         *     `debt_written_off`, by the record's created_at; `count` — the records), a movement: `movement` = issued −
+         *     clawed_back + legacy_store_paid − spent + returned − erased. `reconciliation`:
          *     `opening` (movements before the month) + `movement` = `closing` (month end, from movements); + `after_period` =
          *     `expected_now`; `live` = SUM(users.balance) now; `difference` = `live` − `expected_now`, 0 while every balance
          *     change is recorded. `outstanding` — positive balances (the liability) and negative ones (debts) now, not at the
@@ -1135,9 +1138,9 @@ export interface paths {
          *     `liability` — SUM(users.balance) at the day's end (every balance, debts included: the month report's
          *     `reconciliation.live` of that moment); `holders` — customers with a positive balance (null on a backfilled day
          *     and on a day measured more than an hour after its end: not recorded); the day's movements `issued`, `clawed_back`, `legacy_store_paid`, `redeemed` (the month report's
-         *     `spent`), `returned` — the month report's rows by day, so the days of a month add up to its figures (as of the
+         *     `spent`), `returned`, `erased` — the month report's rows by day, so the days of a month add up to its figures (as of the
          *     last nightly run, `computed_at`); `unexplained` = liability − (the previous day's liability + issued −
-         *     clawed_back + legacy_store_paid − redeemed + returned): 0.00 while every balance change is recorded, null when
+         *     clawed_back + legacy_store_paid − redeemed + returned − erased): 0.00 while every balance change is recorded, null when
          *     the previous day has no row. `backfilled` — the day was computed afterwards from the ledgers (the backfill, or a
          *     night the job missed), not measured at its end: its `unexplained` cannot show a missing record.
          *     `backfilled_from` — the first measured day after the backfilled ones (null: nothing backfilled, or nothing
@@ -5223,6 +5226,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/app/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * App configuration
+         * @description The customer app's first request: no token, answered whether the app is switched on or not. `enabled`: sign-in
+         *     through the app is open. `release.state` is `outdated` when the `X-Rizqim-App-Version` header is a version
+         *     (`1.4.0`) below `release.min_version` (the app then takes no new order and offers `release.url`), else `ok`:
+         *     also without the header or with one that is no version. `links`: the pages the app opens.
+         */
+        get: operations["appConfig.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/area-demand": {
         parameters: {
             query?: never;
@@ -5270,6 +5296,8 @@ export interface paths {
         /**
          * POST /auth/logout: ends the session this token belongs to. A device-bound token also ends the device's refresh
          *     tokens; a Mini App token just stops working
+         * @description Without a valid access token (it ran out), the body's `refresh_token` names the session to end; the answer is
+         *     the same whatever that token is.
          */
         post: operations["token.logout"];
         delete?: never;
@@ -5295,6 +5323,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/phone/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign-in approval: state
+         * @description Asked by the app while the holder confirms the sign-in in Telegram. `state`: `pending`, or once `approved` with
+         *     `claim_token`, `opened_month` and `expires_in` (the next call is a 410). 410 `approval_denied`,
+         *     `approval_expired` (expired, unknown or used).
+         */
+        post: operations["signInSteps.approval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/phone/approval/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign-in approval: "I cannot reach Telegram"
+         * @description Ends the approval at once and signs in to a new, empty account of this phone (the sign-in answer,
+         *     `is_new_user: true`). 410 as POST /auth/phone/approval. 429 `new_account_limit`: too many new accounts were
+         *     opened on this phone lately, the message says in how many days it works again.
+         */
+        post: operations["signInSteps.decline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/phone/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Claim the existing account or start a new one
+         * @description The sign-in answer: `mine` signs in to the account that holds the phone (`is_new_user: false`), `not_mine` to a
+         *     new, empty one (`is_new_user: true`). 410 `claim_expired` (expired, unknown or used). 429 `new_account_limit`:
+         *     `not_mine` was answered too often on this phone lately; `mine` still works with a new sign-in.
+         */
+        post: operations["signInSteps.claim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/phone/select-account": {
         parameters: {
             query?: never;
@@ -5308,6 +5402,8 @@ export interface paths {
          * Finish a staff sign-in when the phone holds several staff accounts: the `selection_token` the verify call
          *     answered with (single use, 5 minutes) and the chosen `user_id` from its `accounts`. A wrong, used or expired
          *     token, or an account that was not offered, is 422 `selection_invalid` (sign in again with a new code)
+         * @description Phase 9 (C0-S1): the customer app sends `selection_token` and the chosen account's `ref` (no `user_id`, no
+         *     `device`: the install is the one of the verify call) and is answered like POST /auth/phone/verify (200 or 202).
          */
         post: operations["phoneLogin.selectAccount"];
         delete?: never;
@@ -5325,6 +5421,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * `client: customer_mobile` (the customer app, while `customer_app.enabled` is on): a phone that holds no account
+         *     yet is texted too, out of a budget of its own, and past that budget it is answered the same 200 without an SMS:
+         *     the answer never says whether the phone holds an account. Without `client` nothing changes
+         */
         post: operations["phoneLogin.sendCode"];
         delete?: never;
         options?: never;
@@ -5351,6 +5452,13 @@ export interface paths {
          *
          *     P4-25: a phone that only a superadmin / RIZQIM team account holds never signs in here, in either mode: 403
          *     `platform_account` ("Boshqaruv markazidan kiring"). A customer or staff account with the same phone signs in as usual.
+         *
+         *     Phase 9 (C0-S1): a customer signs in by phone only from the customer app: a `device` of type `customer_mobile`
+         *     with its `uuid` (else 422 `device_required`), and only while the app is switched on (else 403
+         *     `customer_app_off`; the code is not spent by either). The answer is the session (200), or 202
+         *     `approval_required` / `existing_account` when an account already holds the phone and this install is new to it
+         *     (the app goes on with POST /auth/phone/approval or /auth/phone/claim), or 409 `account_selection_required`
+         *     with `accounts` of `ref` and `opened_month` (POST /auth/phone/select-account with `ref`).
          */
         post: operations["phoneLogin.verify"];
         delete?: never;
@@ -5452,6 +5560,29 @@ export interface paths {
          *     old (App\Domain\Marketplace\MarketplaceBrowse); with a branch (tills, staff screens) from the tables.
          */
         get: operations["menuAvailability.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/checkout/attempts/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Checkout attempt
+         * @description What became of the caller's POST /orders with this Idempotency-Key (asked after a lost answer or a return from
+         *     the payment page): `state` `placed` with `order_uuid`, `order_number`, `status` and, for an unpaid online
+         *     order, `payment_url` and `payment_expires_at`; or `in_progress`. 404 `not_found`: nothing was placed with this
+         *     key by this caller.
+         */
+        get: operations["notImplemented.checkoutAttempt"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5841,6 +5972,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deletion state
+         * @description `state`: `none`, `pending` or `held`. While pending: `execute_after` (ISO 8601, UTC: the account is erased by
+         *     the daily job after this time). `held`: the day has passed and the erasure is held back; there is no
+         *     `execute_after`, and `held_reason` says why in general: `refund_due` (money is still to be returned to the
+         *     customer), `open_order`, `open_complaint`, or `new_date_pending` (nothing holds it any more: the new day,
+         *     two days ahead, is fixed the coming night and announced in Telegram). Pending and held both carry
+         *     `keshbek_at_stake` (the keshbek that will be lost with the account, a decimal string), and both can be taken
+         *     back with POST /me/deletion/cancel.
+         */
+        get: operations["accountDeletion.show"];
+        put?: never;
+        /**
+         * Ask for the account to be deleted
+         * @description `code`: the SMS code (an account with a proved phone). `forfeit_keshbek: true` is required while the account
+         *     holds keshbek: it is lost when the account is erased, 14 days from now. Every session of the account ends at
+         *     once; signing in again during the wait works and shows the pending state. A repeated request answers the same
+         *     pending state.
+         *
+         *     422 `code_invalid`, `keshbek_confirmation_required` (+ `balance`); 403 `reauth_required` (a Telegram account
+         *     whose sign-in is older than 5 minutes); 409 `active_orders`, `staff_account`.
+         */
+        post: operations["accountDeletion.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/deletion/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take the request back
+         * @description 409 `not_requested`.
+         */
+        post: operations["accountDeletion.cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/deletion/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the confirmation code
+         * @description An SMS code to the phone the account proved. 409 `active_orders` (an unfinished order), `staff_account`;
+         *     422 `phone_not_verified` (a Telegram account without a proved phone needs no code: it confirms
+         *     POST /me/deletion with a sign-in of the last 5 minutes); 429.
+         */
+        post: operations["accountDeletion.code"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/notification-preferences": {
         parameters: {
             query?: never;
@@ -5875,6 +6084,112 @@ export interface paths {
         get: operations["permission.show"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/phone-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Phone change: start
+         * @description `change_token`, `method` (`old_phone`: an SMS code goes to the old phone; `telegram`: the bot asks to pick
+         *     `match_code`) and `expires_in`. 403 `not_app_session`, 422 `same_phone`, 409 `deletion_pending` or
+         *     `review_account` (the store reviewers' account keeps its phone).
+         */
+        post: operations["phoneChange.start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/phone-change/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Phone change: finish
+         * @description `user` with the new phone, proved by SMS now; the account's other app sessions end. 409 `not_proved`,
+         *     `phone_taken`; 422 `code_invalid`; 410 `change_expired`.
+         */
+        post: operations["phoneChange.finish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/phone-change/prove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Phone change: prove the account is yours
+         * @description `state`: `pending` (the bot's answer is awaited) or `proved` (an SMS code then goes to the new phone).
+         *     422 `code_invalid`, 410 `change_denied`, `change_expired`.
+         */
+        post: operations["phoneChange.prove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/sign-in-notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sign-in notice
+         * @description `notice`: the latest unanswered "signed in on a new device" notice of the account about a sign-in later than
+         *     the caller's own (`id`, `device_name`, `platform`, `signed_in_at`), or null.
+         */
+        get: operations["signInNotice.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/sign-in-notice/{id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a sign-in notice
+         * @description `not_me` ends every app session of the account (the caller's too) and forgets every device. 404 `not_found`
+         *     (another account's, a sign-in that is not later than the caller's own, or none), 409 `already_answered`.
+         */
+        post: operations["signInNotice.answer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15670,6 +15985,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
+                /** @description `deletion` faqat hisobni o'chirish so'rovi kutayotgan hisobda keladi (`POST /auth/telegram` dagi kabi). */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -15681,6 +15997,11 @@ export interface paths {
                                 user: components["schemas"]["User"];
                                 store: components["schemas"]["Store"] | null;
                                 sms_verification_required: boolean;
+                                deletion?: {
+                                    state: string;
+                                    execute_after?: string;
+                                    held_reason?: string;
+                                };
                             };
                         };
                     };
@@ -15790,6 +16111,14 @@ export interface components {
          * @enum {integer}
          */
         AnalyticsPlatform: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+        /**
+         * ApprovalRequest
+         * @description The body of POST /auth/phone/approval and POST /auth/phone/approval/decline (PHASE9 plan 6.1, routes 2 and 3).
+         */
+        ApprovalRequest: {
+            /** @description The `approval_token` of the 202 `approval_required` answer of POST /auth/phone/verify. */
+            approval_token: string;
+        };
         /**
          * BanquetEventStatus
          * @description A banquet event's life (P6-51): hold (the hall is held without a deposit until `hold_expires_at`; the minute command `pos:banquet-release-holds` cancels an expired hold and releases the hall) → confirmed (the deposit row of the payment schedule is paid, P6-53) → in_progress (the event-day tab is open, P6-54) → settled (the final sale receipt, P6-54). hold or confirmed → cancelled (P6-53 computes the refund/retained parts).
@@ -16165,6 +16494,19 @@ export interface components {
             product?: components["schemas"]["Product"];
             variant?: components["schemas"]["ProductVariant"] | null;
             store?: components["schemas"]["Store"];
+        };
+        /**
+         * ClaimRequest
+         * @description The body of POST /auth/phone/claim (PHASE9 plan 6.1, route 4).
+         */
+        ClaimRequest: {
+            /** @description The `claim_token` of the 202 `existing_account` answer or of an approved approval. */
+            claim_token: string;
+            /**
+             * @description `mine`: sign in to the existing account. `not_mine`: a new, empty account for this phone.
+             * @enum {string}
+             */
+            answer: "mine" | "not_mine";
         };
         /**
          * CohortSegmentKind
@@ -17182,6 +17524,32 @@ export interface components {
          */
         Permission: "orders.view" | "orders.manage" | "orders.cancel" | "orders.discount" | "orders.void_item" | "orders.assign_courier" | "orders.refund" | "kitchen.manage" | "deliveries.manage" | "tables.manage" | "menu.view" | "menu.manage" | "stoplist.manage" | "batches.manage" | "staff.view" | "staff.manage" | "staff.pin" | "devices.view" | "devices.manage" | "reports.view" | "finance.view" | "finance.manage" | "settings.manage" | "zones.manage" | "audit.view" | "permissions.manage" | "pos.open_shift" | "pos.close_shift" | "pos.cash_in_out" | "pos.take_payment" | "pos.reprint_bill" | "branches.manage" | "bookings.manage" | "customer_accounts.manage" | "pos.refund" | "orders.transfer" | "hostess.manage" | "staff_pay.view" | "staff_pay.manage" | "tips.manage" | "vouchers.manage" | "banquets.manage" | "costs.view" | "costs.manage" | "stock.view" | "stock.manage" | "stock.count" | "stock.adjust";
         /**
+         * PhoneChangeFinishRequest
+         * @description The body of POST /me/phone-change/finish (PHASE9 plan 6.1, route 9).
+         */
+        PhoneChangeFinishRequest: {
+            change_token: string;
+            /** @description The SMS code of the new phone. */
+            code: string;
+        };
+        /**
+         * PhoneChangeProveRequest
+         * @description The body of POST /me/phone-change/prove (PHASE9 plan 6.1, route 8).
+         */
+        PhoneChangeProveRequest: {
+            change_token: string;
+            /** @description The SMS code of the old phone (method `old_phone`); left out while the bot's answer is awaited (method `telegram`). */
+            code?: string | null;
+        };
+        /**
+         * PhoneChangeRequest
+         * @description The body of POST /me/phone-change (PHASE9 plan 6.1, route 7).
+         */
+        PhoneChangeRequest: {
+            /** @description The new phone, +998 and nine digits. */
+            new_phone: string;
+        };
+        /**
          * PickupStatus
          * @description P6-13 (A2): where a counter order with a queue number is for the customer waiting for it (orders.pickup_status, PickupQueue): `preparing` (the kitchen has it, the number shows under "Tayyorlanmoqda"), `ready` (called: the number shows under "Tayyor" and is announced), `handed` (the customer took it). Null: the order is not in the pickup queue (a table order, a delivery, a POS counter order before its lines went to the kitchen, an online pickup order of a branch without `queue_calling`). A POS counter order is tracked in every format (its kitchen lines outlive a payment taken first); only where `queue_calling` is on is it shown on the board and announced.
          * @enum {string}
@@ -17470,6 +17838,17 @@ export interface components {
          * @enum {string}
          */
         ShiftStatus: "open" | "closed";
+        /**
+         * SignInNoticeAnswerRequest
+         * @description The body of POST /me/sign-in-notice/{id}/answer (PHASE9 plan 6.1, route 6).
+         */
+        SignInNoticeAnswerRequest: {
+            /**
+             * @description `me`: the notice is closed. `not_me`: every app session of the account ends, every device is forgotten.
+             * @enum {string}
+             */
+            answer: "me" | "not_me";
+        };
         /**
          * StartKind
          * @description Wave P, step 2 (docs/ANALYTICS_PLAN.md A.3, A.4): what an app_open's start_param was, kept as props.start_kind. The raw start_param never is (an invite token, a referrer's id, a store's uuid).
@@ -20959,6 +21338,10 @@ export interface operations {
                                 count: number;
                                 amount: string;
                             };
+                            erased: {
+                                count: number;
+                                amount: string;
+                            };
                             outstanding: {
                                 positive: string;
                                 negative: string;
@@ -21035,6 +21418,7 @@ export interface operations {
                                 legacy_store_paid: string;
                                 redeemed: string;
                                 returned: string;
+                                erased: string;
                                 unexplained: string | null;
                                 backfilled: boolean;
                             }[];
@@ -33307,6 +33691,50 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "appConfig.show": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The app's version, MAJOR.MINOR.PATCH
+                 * @example 1.4.0
+                 */
+                "X-Rizqim-App-Version"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            enabled: boolean;
+                            release: {
+                                /** @enum {string} */
+                                state: "ok" | "outdated";
+                                min_version: string;
+                                latest: string;
+                                url: string;
+                            };
+                            links: {
+                                terms: string;
+                                privacy: string;
+                                delete_account: string;
+                                support: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
     "areaDemand.show": {
         parameters: {
             query: {
@@ -33472,7 +33900,17 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
+            /** @description Neither a valid access token nor a refresh_token in the body */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
         };
     };
     "token.logoutAll": {
@@ -33497,6 +33935,196 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "signInSteps.approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            state: string;
+                            claim_token?: string;
+                            opened_month?: string;
+                            expires_in?: number;
+                        };
+                    };
+                };
+            };
+            /** @description approval_denied, approval_expired */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "signInSteps.decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            token: string;
+                            token_expires_at: string;
+                            refresh_token: string;
+                            refresh_token_expires_at: string;
+                            user: components["schemas"]["User"];
+                            store: null;
+                            sms_verification_required: boolean;
+                            is_new_user: boolean;
+                            device: {
+                                uuid: string;
+                                type: string;
+                                name: string;
+                                platform: string | null;
+                                app_version: string | null;
+                                store_id: number | null;
+                                branch_id: number | null;
+                                user: null;
+                                has_push_token: boolean;
+                                last_seen_at: string | null;
+                                revoked_at: string | null;
+                                created_at: string | null;
+                            };
+                            deletion: {
+                                state: string;
+                                execute_after?: string;
+                                held_reason?: string;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            /** @description approval_denied, approval_expired */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description new_account_limit, or too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "signInSteps.claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaimRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            token: string;
+                            token_expires_at: string;
+                            refresh_token: string;
+                            refresh_token_expires_at: string;
+                            user: components["schemas"]["User"];
+                            store: null;
+                            sms_verification_required: boolean;
+                            is_new_user: boolean;
+                            device: {
+                                uuid: string;
+                                type: string;
+                                name: string;
+                                platform: string | null;
+                                app_version: string | null;
+                                store_id: number | null;
+                                branch_id: number | null;
+                                user: null;
+                                has_push_token: boolean;
+                                last_seen_at: string | null;
+                                revoked_at: string | null;
+                                created_at: string | null;
+                            };
+                            deletion: {
+                                state: string;
+                                execute_after?: string;
+                                held_reason?: string;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            /** @description claim_expired */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description new_account_limit, or too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     "phoneLogin.selectAccount": {
@@ -33560,8 +34188,42 @@ export interface operations {
                                 revoked_at: string | null;
                                 created_at: string | null;
                             };
+                            deletion?: {
+                                state: string;
+                                execute_after?: string;
+                                held_reason?: string;
+                            } | null;
                         };
                     };
+                };
+            };
+            /** @description Customer app: the sign-in goes on, as after POST /auth/phone/verify (reason: approval_required with approval_token and match_code, or existing_account with claim_token and opened_month) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            reason: string;
+                            approval_token?: string;
+                            match_code?: string;
+                            claim_token?: string;
+                            opened_month?: string;
+                            expires_in: number;
+                        };
+                    };
+                };
+            };
+            /** @description The chosen account is a superadmin / platform account (reason: platform_account), or the customer app is switched off (reason: customer_app_off) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description The selection token is unknown, expired or used, or the account was not offered */
@@ -33586,6 +34248,8 @@ export interface operations {
             content: {
                 "application/json": {
                     phone: string;
+                    /** @enum {string} */
+                    client?: "customer_mobile";
                 };
             };
         };
@@ -33690,11 +34354,36 @@ export interface operations {
                                 revoked_at: string | null;
                                 created_at: string | null;
                             };
+                            deletion?: {
+                                state: string;
+                                execute_after?: string;
+                                held_reason?: string;
+                            } | null;
                         };
                     };
                 };
             };
-            /** @description No store staff account holds this phone (account: staff), or only a superadmin / platform account does (reason: platform_account) */
+            /** @description Customer app: the sign-in goes on (reason: approval_required with approval_token and match_code, or existing_account with claim_token and opened_month) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            reason: string;
+                            approval_token?: string;
+                            match_code?: string;
+                            claim_token?: string;
+                            opened_month?: string;
+                            expires_in: number;
+                        };
+                    };
+                };
+            };
+            /** @description No store staff account holds this phone (account: staff), only a superadmin / platform account does (reason: platform_account), or the customer app is switched off (reason: customer_app_off) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -33703,7 +34392,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Several accounts: customers sharing the phone, or (account: staff) several staff accounts to pick from with POST /auth/phone/select-account */
+            /** @description Several accounts to pick from with POST /auth/phone/select-account: customer accounts (ref, opened_month) or, with account: staff, staff accounts */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -33798,7 +34487,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description `device` yuborilganda `token` qisqa muddatli bo'ladi va refresh maydonlari qo'shiladi. `start`: ilova qaysi havola bilan ochilgani (Telegram imzolagan `start_param` bo'yicha; so'rov tanasidagi qiymat emas). `store_uuid` — restoran havolasi (`s_<uuid>`) yoki restoran kampaniyasi bo'lsa, mijoz ilovasi shu restoran sahifasini ochadi; aks holda null. */
+            /** @description `device` yuborilganda `token` qisqa muddatli bo'ladi va refresh maydonlari qo'shiladi. `deletion` faqat hisobni o'chirish so'rovi kutayotgan hisobda keladi (`state`: `pending` + `execute_after`, yoki `held` + `held_reason`). `start`: ilova qaysi havola bilan ochilgani (Telegram imzolagan `start_param` bo'yicha; so'rov tanasidagi qiymat emas). `store_uuid` — restoran havolasi (`s_<uuid>`) yoki restoran kampaniyasi bo'lsa, mijoz ilovasi shu restoran sahifasini ochadi; aks holda null. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -33815,6 +34504,11 @@ export interface operations {
                             start: {
                                 kind: components["schemas"]["StartKind"];
                                 store_uuid: string | null;
+                            };
+                            deletion?: {
+                                state: string;
+                                execute_after?: string;
+                                held_reason?: string;
                             };
                             token_expires_at?: string;
                             refresh_token?: string;
@@ -34027,6 +34721,29 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "notImplemented.checkoutAttempt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            401: components["responses"]["AuthenticationException"];
+            /** @description Not implemented yet */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -35018,6 +35735,192 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
         };
     };
+    "accountDeletion.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            state: string;
+                            execute_after?: string;
+                            held_reason?: string;
+                            keshbek_at_stake?: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "accountDeletion.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    code?: string | null;
+                    forfeit_keshbek?: boolean;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            state: string;
+                            execute_after?: string;
+                            held_reason?: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Asking for a deletion is switched off (reason: account_deletion_off); an account without a phone must sign in again first (reason: reauth_required) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description reason: active_orders or staff_account */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description reason: code_invalid, or keshbek_confirmation_required with keshbek_at_stake */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "accountDeletion.cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            state: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description reason: not_requested */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "accountDeletion.code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: string[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Asking for a deletion is switched off (reason: account_deletion_off) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description reason: active_orders or staff_account */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description reason: phone_not_verified */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description reason: sms_failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "notificationPreference.show": {
         parameters: {
             query?: never;
@@ -35127,6 +36030,227 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "phoneChange.start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneChangeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            change_token: string;
+                            method: string;
+                            match_code?: string;
+                            expires_in: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description not_app_session */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description deletion_pending, review_account */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "phoneChange.finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneChangeFinishRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            user: components["schemas"]["User"];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description not_proved, phone_taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description change_expired */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "phoneChange.prove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneChangeProveRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            state: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description change_denied, change_expired */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "signInNotice.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            notice: {
+                                id: string;
+                                device_name: string | null;
+                                platform: string | null;
+                                signed_in_at: string;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "signInNotice.answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInNoticeAnswerRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: Record<string, never>;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description already_answered */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
         };
     };
     "order.notifications": {
@@ -53674,6 +54798,15 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /** @description A customer-app session changes its phone with POST /me/phone-change (reason: use_phone_change) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -74384,62 +75517,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": ({
-                        /** @constant */
-                        status: "success";
-                    } | {
-                        /** @constant */
-                        status: "no_change";
-                    } | {
-                        /** @constant */
-                        status: "invalid_transition";
-                    } | {
-                        /** @constant */
-                        status: "cannot_cancel";
-                    } | {
-                        /** @constant */
-                        status: "forbidden";
-                    } | {
-                        /** @constant */
-                        status: "invalid_reason";
-                    } | {
-                        /** @constant */
-                        status: "choose_reason";
-                    } | {
-                        /** @constant */
-                        status: "back";
-                    } | {
-                        /** @constant */
-                        status: "error";
-                        /** @constant */
-                        message: "Invalid token";
-                    } | {
-                        /** @constant */
-                        status: "unhandled_action";
-                    } | {
-                        /** @constant */
-                        status: "error";
-                        /** @constant */
-                        message: "Order not found";
-                    } | {
-                        /** @constant */
-                        status: "error";
-                        /** @constant */
-                        message: "Expired token";
-                    } | {
-                        /** @constant */
-                        status: "error";
-                        /** @constant */
-                        message: "Already used";
-                    } | {
-                        /** @enum {string} */
-                        status: "debt_reminders_on" | "debt_reminders_off";
-                    } | {
-                        /** @constant */
-                        status: "error";
-                        /** @constant */
-                        message: "Unknown user";
-                    }) | {
+                    "application/json": unknown[] | {
                         /** @constant */
                         status: "ignored";
                     } | {

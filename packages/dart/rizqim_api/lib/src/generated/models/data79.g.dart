@@ -7,13 +7,13 @@ part of 'data79.dart';
 // **************************************************************************
 
 Data79 _$Data79FromJson(Map<String, dynamic> json) => Data79(
-  ingredient: Ingredient2.fromJson(json['ingredient'] as Map<String, dynamic>),
-  prices: (json['prices'] as List<dynamic>)
-      .map((e) => Prices2.fromJson(e as Map<String, dynamic>))
+  rates: (json['rates'] as List<dynamic>)
+      .map((e) => Rates2.fromJson(e as Map<String, dynamic>))
       .toList(),
+  channels: json['channels'] as List<dynamic>,
 );
 
 Map<String, dynamic> _$Data79ToJson(Data79 instance) => <String, dynamic>{
-  'ingredient': instance.ingredient,
-  'prices': instance.prices,
+  'rates': instance.rates,
+  'channels': instance.channels,
 };

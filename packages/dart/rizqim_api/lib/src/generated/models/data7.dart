@@ -5,8 +5,8 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'user.dart';
-import 'store.dart';
-import 'device3.dart';
+import 'device.dart';
+import 'deletion.dart';
 
 part 'data7.g.dart';
 
@@ -14,32 +14,34 @@ part 'data7.g.dart';
 class Data7 {
   const Data7({
     required this.token,
+    required this.tokenExpiresAt,
+    required this.refreshToken,
+    required this.refreshTokenExpiresAt,
     required this.user,
     required this.store,
     required this.smsVerificationRequired,
     required this.isNewUser,
-    this.tokenExpiresAt,
-    this.refreshToken,
-    this.refreshTokenExpiresAt,
-    this.device,
+    required this.device,
+    required this.deletion,
   });
 
   factory Data7.fromJson(Map<String, Object?> json) => _$Data7FromJson(json);
 
   final String token;
+  @JsonKey(name: 'token_expires_at')
+  final String tokenExpiresAt;
+  @JsonKey(name: 'refresh_token')
+  final String refreshToken;
+  @JsonKey(name: 'refresh_token_expires_at')
+  final String refreshTokenExpiresAt;
   final User user;
-  final Store? store;
+  final dynamic store;
   @JsonKey(name: 'sms_verification_required')
   final bool smsVerificationRequired;
   @JsonKey(name: 'is_new_user')
   final bool isNewUser;
-  @JsonKey(name: 'token_expires_at')
-  final String? tokenExpiresAt;
-  @JsonKey(name: 'refresh_token')
-  final String? refreshToken;
-  @JsonKey(name: 'refresh_token_expires_at')
-  final String? refreshTokenExpiresAt;
-  final Device3? device;
+  final Device device;
+  final Deletion? deletion;
 
   Map<String, Object?> toJson() => _$Data7ToJson(this);
 }

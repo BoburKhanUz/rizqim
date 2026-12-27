@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data4.dart';
+import 'data5.dart';
 
 part 'delete_v1_area_demand_response.g.dart';
 
@@ -21,7 +21,7 @@ class DeleteV1AreaDemandResponse {
 
   final bool success;
   final String message;
-  final Data4 data;
+  final Data5 data;
 
   Map<String, Object?> toJson() => _$DeleteV1AreaDemandResponseToJson(this);
 }
