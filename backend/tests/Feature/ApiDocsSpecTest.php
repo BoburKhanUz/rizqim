@@ -18,11 +18,18 @@ class ApiDocsSpecTest extends TestCase
     /** @var array<string, mixed> */
     private array $doc;
 
+    /**
+     * The document is generated once for the class: it depends on the code only and takes up to a minute.
+     *
+     * @var array<string, mixed>|null
+     */
+    private static ?array $generated = null;
+
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->doc = app(ApiSpec::class)->document();
+        $this->doc = self::$generated ??= app(ApiSpec::class)->document();
     }
 
     public function test_document_has_the_api_info_server_and_bearer_scheme(): void

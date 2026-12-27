@@ -6490,7 +6490,7 @@ ochiq/pauza/qarz holati jonli jadvallardan tekshiriladi (`MarketplaceCheckoutTes
   (`is_open`, ish soati) va `is_order_locked` emas va (yoqilgan bo'lsa) terminal bilan aloqa bor.
 - `GET /stores?page=1&per_page=20`: `page` yoki `per_page` yuborilsa bitta sahifa (standart 20, ko'pi bilan 50, eng
   yaqini birinchi) va `meta: {page, per_page, total, last_page}`. Ularsiz — avvalgidek hamma do'kon, `meta` siz.
-  `for=checkout` (savat) avvalgidek jonli bazadan.
+  `for=checkout` (savat) avvalgidek jonli bazadan; savat manzil nuqtasi bo'lsa `lat` va `lng` ni ham yuboradi.
 - `GET /catalog?lat&lng&view=cards&limit=20`: to'liq mahsulot o'rniga kichik kartalar (standart 20, ko'pi bilan 50):
   `{id, uuid, store_id, category_id, name, description, image_url, image_thumb_urls, batch_tracked, price, unit,
   needs_options, variant, store: {id, uuid, name, address, logo_url, accepting_orders}}`. `price` — eng arzon variant narxi (kanal
