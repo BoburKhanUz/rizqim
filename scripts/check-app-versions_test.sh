@@ -31,8 +31,8 @@ expect() {
   local got=pass
   [ "$rc" -ne 0 ] && got=fail
   if [ "$got" != "$want" ] || { [ -n "$needle" ] && [[ "$out" != *"$needle"* ]]; }; then
-    echo "FAIL $name: wanted $want${needle:+ with '$needle'}, got $got"
-    echo "$out" | sed 's/^/    /'
+    echo "FAIL $name: wanted $want, got $got; expected text: ${needle:-any}"
+    printf '%s\n' "$out"
     failures=$((failures + 1))
   else
     echo "ok   $name"
