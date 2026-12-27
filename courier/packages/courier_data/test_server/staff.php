@@ -160,9 +160,11 @@ $commands = [
     'expire_access' => fn (array $c) => ['tokens' => DB::table('personal_access_tokens')->where('tokenable_id', $c['courier'])->update(['expires_at' => now()->subSecond()])],
     // How long ago the phone spent a refresh token (3 days: repeating it is no lost answer any more)
     'pass_since_refresh' => fn (array $c) => ['tokens' => DB::table('refresh_tokens')->where('user_id', $c['courier'])->whereNotNull('used_at')->update(['used_at' => DB::raw("used_at - interval '" . (int) $c['seconds'] . " seconds'")])],
-    // A minute of the one-code-a-minute limit
+    // A minute of the one-code-a-minute limit, and of the platform's own budget of SMS, which the scenarios together use up
+    // on a fast machine
     'pass_code_minute' => function (array $c) {
         RateLimiter::clear(md5('otp-send' . 'cooldown:phone:' . $c['phone']));
+        RateLimiter::clear('otp-global:minute');
 
         return [];
     },
