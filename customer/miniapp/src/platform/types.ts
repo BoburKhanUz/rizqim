@@ -210,6 +210,11 @@ export interface PlatformAccount {
   /** A request was refused with 401: a new token, or null when the session cannot be renewed. One at a time. */
   renew(): Promise<string | null>;
   /**
+   * A request sent again with a renewed token was refused with 401 too: whether that ends the session. `body` is the answer's,
+   * `sentWith` the token it was sent with. Telegram: always. App: only with the server's own `data.reason`.
+   */
+  endsSession(body: unknown, sentWith: string | null): boolean;
+  /**
    * The token to send right now, for what authorises itself outside the API client (the socket's channel auth on
    * every reconnect). Telegram: the stored 30-day token. App: the current 15-minute token, renewed first when it is
    * about to run out. null: signed out.

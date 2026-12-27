@@ -94,6 +94,28 @@ test('build.sh refuses a release without an https server address, before anythin
   assert.equal(run('build.sh', 'store').status, 2)
 })
 
+// grep takes a value of several lines for several patterns, and one listed line is enough for it
+const BROKEN_URLS = [
+  'https://api.rizqim.uz/api/v1\nhttps://evil.example/api/v1', 'https://evil.example/api/v1\nhttps://api.rizqim.uz/api/v1', 'https://evil.example\n\nhttps://api.rizqim.uz/api/v1',
+  'https://api.rizqim.uz/api/v1\n', '\nhttps://api.rizqim.uz/api/v1', 'https://api.rizqim.uz/api/v1\r', ' https://api.rizqim.uz/api/v1', 'https://api.rizqim.uz /api/v1', 'https://api.rizqim.uz/api/v1\t',
+]
+
+test('an address with a space or a line break in it is refused everywhere', (t) => {
+  const { mobile, root } = releaseFolder(t)
+  const bin = join(root, 'bin')
+  mkdirSync(bin)
+  writeFileSync(join(bin, 'npx'), '#!/usr/bin/env bash\necho BUILT\nexit 9\n', { mode: 0o755 })
+  mkdirSync(join(root, 'customer/miniapp'), { recursive: true })
+  for (const url of BROKEN_URLS) {
+    for (const [name, ...args] of [['check-release.sh'], ['build.sh', 'release']]) {
+      const result = spawnSync('bash', [join(mobile, 'scripts', name), ...args], { encoding: 'utf8', env: { ...cleanEnv, PATH: `${bin}:${process.env.PATH}`, VITE_API_URL: url } })
+      assert.equal(result.status, 1, `${name} ${JSON.stringify(url)}`)
+      assert.equal(result.stdout, '', `${name} ${JSON.stringify(url)}`)
+      assert.match(result.stderr, /VITE_API_URL/)
+    }
+  }
+})
+
 const RELEASE = {
   VITE_API_URL: 'https://api.rizqim.uz/api/v1',
   FIREBASE_APP_ID: 'x', FIREBASE_API_KEY: 'x', FIREBASE_SENDER_ID: 'x', FIREBASE_PROJECT_ID: 'x',
@@ -212,4 +234,25 @@ test('release.sh refuses before anything is built: no key, no Firebase, no serve
   // What the store's Data safety answers say is not sent
   for (const name of ['VITE_ANALYTICS_ENABLED', 'VITE_SENTRY_DSN']) assert.match(release({ ...RELEASE, [name]: 'true' }), new RegExp(name))
   assert.ok(!existsSync(join(dir, 'out')))
+})
+
+test('release-customer.yml: the command that tags a release is shown for the production server only', (t) => {
+  const workflow = readFileSync(script('../../../.github/workflows/release-customer.yml'), 'utf8')
+  const step = workflow.split(/^      - /m).find((text) => text.startsWith('name: Say what was built\n'))
+  const body = step.slice(step.indexOf('        run: |\n') + '        run: |\n'.length).replace(/^ {10}/gm, '')
+  const { mobile, root } = releaseFolder(t)
+  mkdirSync(join(root, 'release'))
+  writeFileSync(join(root, 'release/a.apk.sha256'), 'abc  a.apk\n')
+  writeFileSync(join(root, 'release/upload-key-sha256.txt'), 'AB:CD\n')
+  const summary = (url) => {
+    const file = join(root, 'summary')
+    rmSync(file, { force: true })
+    const result = spawnSync('bash', ['-c', body], { cwd: mobile, encoding: 'utf8', env: { ...cleanEnv, API_URL: url, GITHUB_SHA: 'c0ffee', RUNNER_TEMP: root, GITHUB_OUTPUT: join(root, 'output'), GITHUB_STEP_SUMMARY: file } })
+    assert.equal(result.status, 0, result.stderr)
+    return readFileSync(file, 'utf8')
+  }
+  assert.match(summary('https://api.rizqim.uz/api/v1'), /git tag customer-app-v1\.0\.0 c0ffee && git push origin customer-app-v1\.0\.0/)
+  const staging = summary('https://api.stg.rizqim.uz/api/v1')
+  assert.doesNotMatch(staging, /git tag|git push/)
+  assert.match(staging, /abc {2}a\.apk[^]*Play Console'ga yuklanmaydi/)
 })

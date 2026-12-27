@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
@@ -102,7 +103,12 @@ class SessionCore {
             if (leaving()) finishSignOut();
             if (leaving()) return notNow();
             Wire.Reply reply = wire.post(path, body, null);
-            if (reply.status == 200 && hasPair(reply)) signIn(reply);
+            if (reply.status == 200 && hasPair(reply) && !signIn(reply)) {
+                // Nobody will have this session: the page must not hear of it, and the server can end it
+                Map<String, String> pair = pairOf(reply);
+                wire.post("/auth/logout", map("refresh_token", pair.get(REFRESH)), pair.get(ACCESS));
+                return notNow();
+            }
             return map("status", reply.status, "data", withoutNativeFields(dataOf(reply)), "message", messageOf(reply), "retryAfter", retryAfterOf(reply));
         } finally {
             changing.unlock();
@@ -222,21 +228,46 @@ class SessionCore {
         return System.nanoTime() / 1_000_000;
     }
 
-    /**
-     * The mark goes to the disk first: a refresh that hangs holds the lock for up to 20 s, and whenever the process dies from
-     * here on, the next start finds the person signed out and finishes the rest ({@link #resendSignOuts}).
-     */
     Map<String, Object> signOut() {
-        Map<String, String> mark = ofThePerson();
-        mark.put(Vault.SIGNING_OUT, "1");
-        vault.write(mark);
+        return askToLeave().get();
+    }
+
+    /**
+     * WHO LEAVES IS WHOEVER IS SIGNED IN AT THIS MOMENT. With nobody signed in there is no mark, and a sign-in step that
+     * waits for the server right now goes on undisturbed; with somebody, a step that brings the next person's session puts
+     * the leaving token aside ({@link #signIn}).
+     * The mark goes to the disk before anything is waited for: a request that hangs holds the lock for as long as it hangs
+     * ({@link HttpWire}), and whenever the process dies from here on, the next start finds the person signed out and
+     * finishes the rest ({@link #resendSignOuts}).
+     * Quick; what it returns waits for the lock and the server, and gives the answer.
+     */
+    Supplier<Map<String, Object>> askToLeave() {
+        boolean somebody;
+        synchronized (vault) { // no session comes or goes between the look and the mark
+            somebody = vault.names().contains(REFRESH);
+            Map<String, String> mark = ofThePerson();
+            if (somebody) mark.put(Vault.SIGNING_OUT, "1");
+            vault.write(mark);
+        }
+        boolean held = vault.dropOld();
+        return () -> {
+            boolean told = somebody ? leave() : !hasUnheard();
+            // The disk may have room by now
+            return !somebody || held || vault.dropOld() ? map("told", told) : map("told", told, "held", false);
+        };
+    }
+
+    /** Whether the server heard of it. */
+    private boolean leave() {
         changing.lock();
         try {
-            // Without the mark somebody else has finished it meanwhile: whoever is signed in now is not the one who left
-            return map("told", leaving() ? finishSignOut() : !hasUnheard());
+            if (leaving()) return finishSignOut();
         } finally {
             changing.unlock();
         }
+        // Somebody else has finished it, or a sign-in has left the token to be sent: whoever is signed in now is not the one who left
+        if (hasUnheard()) resendSignOuts();
+        return !hasUnheard();
     }
 
     /** Somebody signed out, and that is not finished. */
@@ -369,22 +400,39 @@ class SessionCore {
         return pair;
     }
 
-    private void signIn(Wire.Reply reply) {
+    /**
+     * false: somebody asked to leave while the server was answering, and the phone can put their token nowhere now. Then
+     * nothing has changed. Otherwise they leave, whoever has just signed in stays, and both are written in one step.
+     */
+    private boolean signIn(Wire.Reply reply) {
         Object user = dataOf(reply).get("user");
         Object id = user instanceof Map ? ((Map<?, ?>) user).get("id") : null;
         String account = id == null ? null : String.valueOf(id);
-        String before;
-        try {
-            before = vault.read(ACCOUNT);
-        } catch (Vault.Unreadable e) {
-            before = null;
+        synchronized (vault) {
+            String before;
+            try {
+                before = vault.read(ACCOUNT);
+            } catch (Vault.Unreadable e) {
+                before = null;
+            }
+            Map<String, String> changes = namesFrom("session/");
+            // What the page stored for the person before stays only when it is proven to be the same one
+            if (account == null || !account.equals(before)) changes.putAll(namesFrom(PAGE));
+            changes.put(ACCOUNT, account);
+            changes.putAll(pairOf(reply));
+            if (!leaving()) {
+                vault.write(changes);
+                return true;
+            }
+            changes.put(Vault.SIGNING_OUT, null);
+            try {
+                String refresh = vault.read(REFRESH);
+                if (refresh != null) changes.put(UNHEARD, unheardWith(refresh));
+            } catch (Vault.Unreadable e) {
+                return false;
+            }
+            return vault.writeIfSealed(changes);
         }
-        Map<String, String> changes = namesFrom("session/");
-        // What the page stored for the person before stays only when it is proven to be the same one
-        if (account == null || !account.equals(before)) changes.putAll(namesFrom(PAGE));
-        changes.put(ACCOUNT, account);
-        changes.putAll(pairOf(reply));
-        vault.write(changes);
     }
 
     /** The server ended it. What the page stored stays for the same person's next sign-in. */
@@ -426,17 +474,20 @@ class SessionCore {
 
     /** Wipes everything and puts the token among the unheard sign-outs, in one step; false: the phone cannot do that now. */
     private boolean putAside(String refresh) {
-        List<String> waiting;
+        Map<String, String> changes = everything();
         try {
-            waiting = unheard();
+            changes.put(UNHEARD, unheardWith(refresh));
         } catch (Vault.Unreadable e) {
             return false;
         }
+        return vault.writeIfSealed(changes);
+    }
+
+    private String unheardWith(String refresh) {
+        List<String> waiting = unheard();
         waiting.add(refresh);
         while (waiting.size() > MOST_UNHEARD) waiting.remove(0);
-        Map<String, String> changes = everything();
-        changes.put(UNHEARD, String.join("\n", waiting));
-        return vault.writeIfSealed(changes);
+        return String.join("\n", waiting);
     }
 
     private boolean hasUnheard() {

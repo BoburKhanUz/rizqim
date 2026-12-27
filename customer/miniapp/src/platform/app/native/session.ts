@@ -10,7 +10,7 @@ export interface SessionPlugin {
   claim(input: { claim_token: string; answer: string }): Promise<SessionAnswer>;
   current(): Promise<{ session: HeldSession | null }>;
   refresh(): Promise<RefreshOutcome>;
-  signOut(): Promise<{ told: boolean }>;
+  signOut(): Promise<{ told: boolean; held?: false }>;
   device(): Promise<SessionDevice>;
   storeGet(input: { key: string }): Promise<{ value: string | null }>;
   storeSet(input: { key: string; value: string }): Promise<void>;

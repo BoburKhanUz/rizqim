@@ -41,9 +41,16 @@ access). The sample build therefore keeps the permission; that it sends nothing 
 * **A session the server ended keeps the cart** and the open checkout attempt for the same person; another person's sign-in
   removes them, a sign-out removes everything.
 * **Whoever signed out stays signed out, whenever the process dies.** `signOut` first writes `signing_out` to the disk (unsealed: it is
-  no secret and must not need the key) and only then waits for a refresh that may hang for 20 s. While the name is there `current()`
+  no secret and must not need the key) and only then waits for a request that may hang. While the name is there `current()`
   is null, a refresh sends nothing, and the pair a running one brings is written down only to be revoked. The next start,
   resume or sign-in step finishes the rest. `SignOutTest` starts a new process after every single write.
+* **Who leaves is whoever is signed in when the page asks** (decided on the thread that brings the page's calls in their order).
+  With nobody signed in nothing is marked. A sign-in step that was waiting for the server meanwhile keeps its session: one
+  write puts the leaving token among the unheard sign-outs, removes the mark and stores the new pair. When that token can be put
+  nowhere, the new session is given back to the server and the page hears 503.
+* **A disk that takes nothing:** when the mark cannot be stored the whole file is deleted, which needs no space, and the process
+  tells the server from its memory. If the process dies before there is room again, the install id and unheard sign-outs are gone
+  with the file. When not even that works, `signOut` answers `held: false` and the sign-in screen says it.
 * **A sign-out the server did not hear is sent again** whenever the app comes to the front and before every step of a sign-in,
   with the refresh token it belongs to. Heard is 200 or the server's own 401 (its `reason`, or "Unauthenticated."); a captive
   portal's answer is not. If the phone cannot read or seal at that moment, the sealed token stays where it lies behind
@@ -51,7 +58,9 @@ access). The sample build therefore keeps the permission; that it sends nothing 
   gone for good is there nothing left to send: the token then ends by its age at the server, or from another phone.
 * **A refresh ends the session only with the server's `reason`.** A bare 401 or 403 is "unavailable". So the body of a 401 has to
   arrive: `HttpWire` does not stream its requests (Java's own client drops that body then) and uses each connection once (one
-  used before is retried by the system itself, and a refresh or a code would be sent twice).
+  used before is retried by the system itself). Android can still send such a request twice: when the connection breaks after it
+  went out and the host has another address. The server bears that for a refresh and a sign-out; a code already spent comes back
+  as wrong. Its time-outs are per address (8 s) and per read (12 s) without the name lookup: no request has a limit as a whole.
 * **A key that does not work now is not a lost key.** `SealedVault` tries three times, then says "unreadable": the page offers to
   try again, nobody is signed out and the install id stays. A key the phone calls gone, or one that failed at five starts in
   a row, is deleted and made anew; what only it could open is dropped. A value that could not be sealed, or that the disk did

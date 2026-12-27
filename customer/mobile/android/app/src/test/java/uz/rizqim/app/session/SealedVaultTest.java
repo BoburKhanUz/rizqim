@@ -28,13 +28,22 @@ public class SealedVaultTest {
         final Map<String, String> values = new HashMap<>();
         /** The disk after every change that reached it, oldest first. */
         final List<Map<String, String>> landed = new ArrayList<>();
+        private Map<String, String> atTheStart = new HashMap<>();
         volatile boolean full;
+        /** Not even the file can be deleted. */
+        volatile boolean stuck;
 
         /** What a new process finds when the last one died with `left` on the disk. */
         static Disk of(Map<String, String> left) {
             Disk disk = new Disk();
             disk.values.putAll(left);
+            disk.atTheStart = left;
             return disk;
+        }
+
+        /** What is there for the next process if this one dies now. */
+        synchronized Map<String, String> left() {
+            return landed.isEmpty() ? atTheStart : landed.get(landed.size() - 1);
         }
 
         @Override
@@ -50,6 +59,13 @@ public class SealedVaultTest {
             }
             if (full) throw new IOException("full");
             landed.add(new HashMap<>(values));
+        }
+
+        @Override
+        public synchronized boolean erase() {
+            if (stuck) return false;
+            landed.add(new HashMap<>());
+            return true;
         }
     }
 
@@ -283,6 +299,39 @@ public class SealedVaultTest {
         assertNull(start().read(Vault.SIGNING_OUT));
     }
 
+    @Test
+    public void whatTheDiskDoesNotTakeLeavesNothingOldThereWhenAskedSo() {
+        SealedVault vault = start();
+        put(vault, "install", "i-1");
+        put(vault, "session/refresh", "r1");
+        assertTrue(vault.dropOld());
+        assertEquals("nothing to drop", 2, disk.left().size());
+        disk.full = true;
+        put(vault, "session/refresh", null);
+        assertEquals(2, disk.left().size());
+        assertTrue(vault.dropOld());
+        assertEquals("{}", disk.left().toString());
+        assertEquals("i-1", vault.read("install"));
+        assertNull(vault.read("session/refresh"));
+        // With room again everything this process knows is back, not only what was written last
+        disk.full = false;
+        vault.settle();
+        assertEquals("i-1", new SealedVault(Disk.of(disk.left()), key).read("install"));
+
+        disk.full = true;
+        disk.stuck = true;
+        put(vault, "install", null);
+        assertFalse(vault.dropOld());
+        disk.full = false;
+        assertTrue(vault.dropOld());
+        assertEquals("{}", disk.left().toString());
+    }
+
+    @Test
+    public void thePhonesOwnFileIsDeletedWhole() {
+        for (boolean gone : new boolean[] { true, false }) assertEquals(gone, new KeystoreVault.Preferences(null, () -> gone).erase());
+    }
+
     /** The phone's own file: `commit()` answers whether the disk took it. */
     @Test
     public void aCommitThatAnswersFalseIsAFailedWrite() throws Exception {
@@ -296,7 +345,7 @@ public class SealedVaultTest {
             SharedPreferences file = (SharedPreferences) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { SharedPreferences.class }, (self, method, args) -> edit[0]);
             boolean failed = false;
             try {
-                new KeystoreVault.Preferences(file).change(Collections.singletonMap("a", "x"));
+                new KeystoreVault.Preferences(file, () -> true).change(Collections.singletonMap("a", "x"));
             } catch (IOException e) {
                 failed = true;
             }

@@ -11,7 +11,13 @@ import java.util.Map;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** POSTs JSON to the server the app was built for, and to no other: redirects are not followed. */
+/**
+ * POSTs JSON to the server the app was built for, and to no other: redirects are not followed.
+ *
+ * There is no limit for a request as a whole. CONNECT_MS is for each address of the host (IPv4 and IPv6 are two already),
+ * READ_MS for each wait for the next bytes, and looking the name up is in neither. Mostly it is over after 20 s; a caller
+ * must do without that promise.
+ */
 final class HttpWire implements Wire {
 
     private static final int CONNECT_MS = 8_000;
@@ -38,8 +44,11 @@ final class HttpWire implements Wire {
             connection.setInstanceFollowRedirects(false);
             connection.setUseCaches(false);
             connection.setDoOutput(true);
-            // Not streamed: Java's own HTTP client gives no body of a 401 then, and the server's reason is in it.
-            // A connection of its own for each request: only one used before is given up and the request sent again unasked
+            // Not streamed: Java's own HTTP client gives no body of a 401 then, and the server's reason is in it. The price:
+            // a body Android still has it may send again by itself. When a connection breaks after the request went out (not
+            // when READ_MS is over) and the host has another address, the same POST goes there, though the first may have been
+            // heard. /auth/refresh and /auth/logout bear that; a code spent by the first makes the second a "wrong code".
+            // A connection of its own for each request: that a used one had gone dead is the other reason to send it again
             connection.setRequestProperty("Connection", "close");
             connection.setRequestProperty("Content-Type", "application/json");
             connection.setRequestProperty("Accept", "application/json");
