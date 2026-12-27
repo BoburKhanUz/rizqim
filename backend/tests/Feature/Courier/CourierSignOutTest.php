@@ -20,7 +20,7 @@ use Tests\TestCase;
 
 /**
  * Review of K1-S2, M2 and minor 1: every way a person's sessions end. In a store with the courier app what the courier had
- * not picked up goes back; in a store that has switched it off the orders stay with the courier, as they always did, and only
+ * not picked up goes back (what they had accepted only by an act of the staff); in a store that has switched it off the orders stay with the courier, as they always did, and only
  * the shift left over from the app ends. Whoever is no store's staff costs not one query more.
  */
 class CourierSignOutTest extends TestCase
@@ -47,6 +47,7 @@ class CourierSignOutTest extends TestCase
             'block' => app(UserBlocking::class)->block($user, $this->owner, 'Sinov'),
             'close sessions' => app(UserBlocking::class)->closeSessions($user),
             'device' => app(DeviceService::class)->revoke($phone['device']->refresh(), $this->owner),
+            'own device' => app(DeviceService::class)->revoke($phone['device']->refresh(), $user),
             'removed' => $this->withoutToken()->actingAs($this->owner, 'sanctum')->deleteJson("/api/v1/owner/employees/{$user->id}")->assertOk(),
         };
     }
@@ -106,7 +107,7 @@ class CourierSignOutTest extends TestCase
         $this->assertSame('signed_out', $this->shiftOf($this->courier)->end_reason?->value);
     }
 
-    /** @return array<string, array{string}> without the plain sign-out: the app ends the shift itself before it */
+    /** @return array<string, array{string}> without the plain sign-out (CourierSessionEndTest) */
     public static function forcedWays(): array
     {
         return array_diff_key(self::ways(), ['logout' => true]);
@@ -127,6 +128,59 @@ class CourierSignOutTest extends TestCase
             $this->leave($way, $phone);
         }
         $this->assertSame('signed_out', $this->shiftOf($this->courier)->end_reason?->value);
+    }
+
+    /** @return array<string, array{string, bool}> the staff's act, and whether the courier's sessions were over before it */
+    public static function staffActs(): array
+    {
+        $acts = [];
+        foreach (['login phone', 'block', 'close sessions', 'device'] as $act) {
+            $acts += [$act => [$act, false], "{$act} after a sign-out" => [$act, true]];
+        }
+
+        return $acts;
+    }
+
+    /** Somebody of the store decided: the accepted orders go back too, also when the shift only waited since a sign-out. */
+    #[DataProvider('staffActs')]
+    public function test_an_act_of_the_staff_takes_the_accepted_orders_back(string $act, bool $signedOut): void
+    {
+        $this->setUpCourierApp();
+        $phone = $this->phone($this->courier);
+        $this->startShift($phone)->assertOk();
+        $accepted = $this->bring($phone, $this->assigned(), 'accepted');
+        $told = $this->notifier();
+        if ($signedOut) {
+            $this->leave('logout', $phone);
+            $this->assertTrue($this->shiftOf($this->courier)->needs_reassign);
+        }
+        $this->leave($act, $phone);
+
+        $this->assertSame([OrderStatus::READY, null], [$accepted->order->refresh()->status, $accepted->order->courier_id]);
+        $this->assertSame('signed_out', $this->shiftOf($this->courier)->end_reason?->value);
+        $this->assertSame(1, count(array_keys($told->getArrayCopy(), "shiftEnded:{$this->courier->id}:signed_out", true)));
+        $this->assertSame($signedOut ? 1 : 0, count(array_keys($told->getArrayCopy(), "needsReassign:{$this->courier->id}", true)));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function ownActs(): array
+    {
+        return ['logout' => ['logout'], 'logout-all' => ['logout-all'], 'own device' => ['own device']];
+    }
+
+    #[DataProvider('ownActs')]
+    public function test_an_act_of_the_courier_leaves_the_accepted_orders(string $act): void
+    {
+        $this->setUpCourierApp();
+        $phone = $this->phone($this->courier);
+        $this->startShift($phone)->assertOk();
+        $accepted = $this->bring($phone, $this->assigned(), 'accepted');
+        $offered = $this->assigned();
+        $this->leave($act, $phone);
+
+        $this->assertSame(['accepted', $this->courier->id], [$accepted->refresh()->state->value, $accepted->courier_id]);
+        $this->assertSame([OrderStatus::READY, null], [$offered->order->refresh()->status, $offered->order->courier_id]);
+        $this->assertSame([true, true], [$this->shiftOf($this->courier)->isOpen(), $this->shiftOf($this->courier)->needs_reassign]);
     }
 
     /** @return list<string> the courier app's reads and the flag's, of $work */

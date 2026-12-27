@@ -3332,7 +3332,7 @@ Hammasi `backend/.env` da, boshqasi aytilgan bo'lsa shu yerda yozilgan. Ro'yxatg
 Qo'llash (konteynerlar qayta yaratiladi, `reverb` 3-qadam uchun):
 
 ```bash
-docker compose up -d --force-recreate backend queue scheduler reverb
+docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler reverb
 ```
 
 Tekshirish: birinchisi `"enabled":true` ni, ikkinchisi `access-control-allow-origin: https://localhost` ni ko'rsatsin.
@@ -3380,7 +3380,7 @@ yashirilgan taom yoki brend sotilmasligi kerak bo'lsa, uni Telegram'da ham yashi
 1. Yangi buyurtmani to'xtatish yetarli bo'lsa, ilovani o'chirmang: `CUSTOMER_APP_MIN_VERSION` ni chiqarilganidan baland
    qiling. Ilova "yangilang" ekranini ko'rsatadi, buyurtmalarini kuzatish ochiq qoladi.
 2. To'liq o'chirishdan oldin 47.6: Telegram'i yo'q va hisobini o'chirishni so'ragan odamlar bekor qila olmay qoladi.
-3. `CUSTOMER_APP_ENABLED=false`, keyin `docker compose up -d --force-recreate backend queue scheduler`. **"O'chiq" degani:**
+3. `CUSTOMER_APP_ENABLED=false`, keyin `docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler`. **"O'chiq" degani:**
    - **To'xtaydi** (403 `customer_app_off`): ilovada telefon bilan yangi kirish; kirgan odamda esa raqamni almashtirish va
      "yangi qurilmadan kirildi" xabari. `GET /app/config` `"enabled":false` deydi, kirish ekrani shuni ko'rsatadi.
    - **Ishlayveradi**: kirib bo'lganlar ilovada qoladi. Menyu, savat, buyurtma, to'lov, push va sessiyani yangilash hamma
@@ -3412,7 +3412,7 @@ bitta buyurtmani ko'rsatadi. **K1–K2 faqat sinov do'konida yoqiladi**, pilot j
 | # | Nima | Qiymat | Bo'lmasa nima bo'ladi |
 |---|---|---|---|
 | 1 | Migratsiyalar | 46-bo'limdagi "7-bosqich" jadvali; tinch soat kerak emas | — |
-| 2 | `COURIER_CODE_KEY` (`backend/.env`) | bir marta: `openssl rand -base64 32`; `APP_KEY` emas | «Mijozdan kod so'raladi» sozlamasi kuchsiz: yangi buyurtmalar kodsiz topshiriladi |
+| 2 | `COURIER_CODE_KEY` (`backend/.env`) | bir marta: `openssl rand -hex 32`; `APP_KEY` emas | «Mijozdan kod so'raladi» sozlamasi kuchsiz: yangi buyurtmalar kodsiz topshiriladi |
 | 3 | `REVERB_ALLOWED_ORIGINS` (Docker'da **ildiz** `.env`) | ro'yxatda API hosti bor (`api.<domen>`; `*` bo'lsa shart emas) | jonli yangilanish yo'q, ilova har 15 soniyada so'raydi |
 | 4 | Push: `FIREBASE_CREDENTIALS_JSON` serverda ([PUSH.md](PUSH.md)) | ilova bilan bitta Firebase loyihasi | yopiq ilovaga taklif yetmaydi: ilova ochiq turishi kerak |
 | 5 | SMS provayderi | haqiqiy | kirish kodi kelmaydi. Kuryer do'kon xodimlari ro'yxatida, telefon raqami yozilgan bo'lsin |
@@ -3420,7 +3420,8 @@ bitta buyurtmani ko'rsatadi. **K1–K2 faqat sinov do'konida yoqiladi**, pilot j
 | 7 | Bayroq `courier_app`, do'kon bo'yicha | yoqiq, **eng oxirida** | ilova va «Kuryerlar» sahifasi 403 `courier_app_off` |
 | 8 | Hamkor paneli → Kuryerlar → Sozlamalar | taklif yoki darhol biriktirish, kutish vaqti, kod, bir vaqtdagi buyurtmalar soni | standart: taklif, 3 daqiqa, kodsiz, 3 ta |
 
-2–4 dan keyin: `docker compose up -d --force-recreate backend queue scheduler reverb`.
+2–4 dan keyin (kuryer kodi ishlaydigan hamma konteyner):
+`docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler reverb`.
 
 APK (`courier/` ichida; imzo: `android/key.properties`, bo'lmasa debug kaliti bilan chiqadi va haqiqiy kalitli versiya uning
 ustiga o'rnatilmaydi):
@@ -3450,11 +3451,26 @@ bo'sh bo'lsa kuryer kod bilan topshira olmaydi (xodim paneldan tasdiqlaydi).
 | Hech kim olmadi | xodimga Telegram va push; panelda «Hozir» | kuryerni qo'lda tanlash |
 | Yetkazib bo'lmadi | xodimga Telegram tugmalari, panel, Mini App | qayta urinish, boshqa kuryer yoki bekor qilish |
 | Muammolar | panel → Kuryerlar → Muammolar | ilova internetsiz yozgan, lekin server qabul qilmagan amal: «yetkazilgan» deb belgilash yoki yopish |
-| Smena egasiz qoldi (`needs_reassign`) | xodimga xabar | kuryer chiqib ketgan yoki bloklangan, ovqat unda: boshqasiga berish yoki «ovqat qaytdi» |
+| Smena egasiz qoldi (`needs_reassign`) | xodimga xabar | kuryer chiqib ketgan yoki bloklangan, tugallanmagan buyurtmasi bor: kuryer bilan bog'lanish, buyurtmani boshqasiga berish yoki «ovqat qaytdi». Kuryer qayta kirib davom etsa ham bo'ladi |
 
-Ishlar (`scheduler`): `courier:offers-expire` (har daqiqa), `courier:shifts-sweep` (har 5 daqiqa; 16 soatlik smena),
+Ishlar (`scheduler`): `courier:offers-expire` (har daqiqa), `courier:shifts-sweep` (har 5 daqiqa; 16 soatlik smena va
+telefonida birorta ham jonli sessiya qolmagan smena),
 `courier:cards-sweep` (har soat; Telegram kartalaridan mijoz ma'lumotini olish), `courier:prune` (kuniga 03:47: jurnal 180 kun,
 koordinata 30 kun). Takliflar o'tmay qolsa, avval `scheduler` ni tekshiring.
+
+**Smena telefondagi sessiya bilan tugaydi.** Javobsiz taklif har holda darhol keyingi kuryerga o'tadi
+(xodim qo'lda tanlagan bo'lsa do'konga qaytadi). Qolgani sessiyani kim tugatganiga bog'liq:
+
+- **Xodimning ishisiz** (kuryer o'zi chiqdi, eski token qayta ishlatildi, muddat o'tdi, boshqa telefonlardagi sessiyalar
+  yopildi): kuryer qabul qilgan buyurtma **undan olinmaydi**, chunki ovqat allaqachon qo'lida bo'lib, «oldim» telefonda
+  yuborilmay turgan bo'lishi mumkin. Tugallanmagan buyurtmasi (qabul qilingan yoki yo'ldagi) bo'lsa smena «egasiz» belgilanadi:
+  yangi buyurtma kelmaydi, xodimga bir marta xabar boradi, buyurtmalar xodim boshqasiga bermaguncha yoki kuryer qayta kirib
+  yetkazmaguncha unda turadi, oxirgisi bilan smena ham tugaydi. Tugallanmagani bo'lmasa smena darhol tugaydi.
+- **Xodimning ishi** («Barcha sessiyalarni yopish», blok, xodimlardan chiqarish, qurilmani bekor qilish, kirish telefonini
+  almashtirish): olib ketilmaganlari do'konga qaytadi, qabul qilinganlari ham; yo'lda ovqati bo'lsa smena «egasiz» belgilanadi.
+
+Oddiy token yangilash va smenani boshqa telefonga ko'chirish smenani tugatmaydi. O'chiq yotgan telefon: refresh token muddati
+(30 kun) yoki 16 soat, qaysi biri oldin kelsa.
 
 Telefon yo'qolsa: boshqaruv markazi → Mijozlar va yordam → Foydalanuvchilar → kuryer → «Barcha sessiyalarni yopish» (kuryer ishdan ketgan bo'lsa ega uni
 xodimlardan chiqaradi). Sessiya shu zahoti 401 bo'ladi, olib ketilmagan buyurtmalar do'konga qaytadi;
@@ -3462,6 +3478,9 @@ yo'ldagi ovqat uniki bo'lib qoladi. Kuryer yangi telefonda kirib smenani «shu q
 Eski telefondagi yuborilmagan amallar o'chmaydi: o'sha kuryer qayta kirsa ketadi.
 
 ### 49.3. Joylashdan oldin tekshiruv
+
+Skriptlar **dasturchi kompyuterida** (yoki CI da) ishlaydi, serverda emas: PHP, Dart/Flutter va o'z PostgreSQL'i kerak, bazani
+bo'shatib oladi.
 
 ```bash
 courier/tool/server-check.sh   # ilova ma'lumot qatlami haqiqiy Laravel va soxta serverda, javoblar bir xil
@@ -3479,9 +3498,10 @@ Ikkalasi o'z bazasini (`rizqim_courier_e2e`) yaratadi va o'chiradi. CI: `courier
 4. **Tekislang** (2-qadam 0 bo'lmagan bo'lsa shart). Buyurtmaga tegmaydi, bayroq yoqiq bo'lsa rad etadi:
 
 ```bash
-docker compose exec backend php artisan courier:reconcile <do'kon id>           # faqat ko'rsatadi
-docker compose exec backend php artisan courier:reconcile <do'kon id> --apply   # yozadi
+docker compose exec -u www-data backend php artisan courier:reconcile <do'kon id>           # faqat ko'rsatadi
+docker compose exec -u www-data backend php artisan courier:reconcile <do'kon id> --apply   # yozadi
 ```
 
 Eski kodga qaytish: avval hamma do'konda 1–4, keyin kod. **Migratsiyalar qaytarilmaydi** (`down()` jadvallarni tarix bilan
-o'chiradi), `COURIER_CODE_KEY` ham o'chirilmaydi. Qayta yoqish: faqat 7-qadam.
+o'chiradi), `COURIER_CODE_KEY` ham o'chirilmaydi. Qayta yoqish: faqat 7-qadam. Eski kod yangi jadvallarni bilmaydi: kuryer tarixi
+bor filialni o'chirish xato beradi (tashqi kalit `NO ACTION`), hisob o'chirilganda esa yetkazishdagi eshik koordinatalari va izohlar qoladi.

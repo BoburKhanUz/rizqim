@@ -5,6 +5,7 @@ namespace App\Domain\Courier\Deliveries;
 use App\Domain\Courier\Contracts\DeliveryDispatcher;
 use App\Domain\Courier\Enums\DeliveryEventSource;
 use App\Domain\Courier\Enums\DeliveryEventType;
+use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Models\Delivery;
 use App\Models\Order;
 use App\Models\User;
@@ -53,14 +54,17 @@ class DeliveryHandBack
         return $result;
     }
 
-    /** The courier's shift ends: whatever of this delivery is still theirs and was not picked up goes back. */
-    public function shiftEnded(Delivery $delivery, int $courierId): void
+    /**
+     * The courier's shift ends: whatever of this delivery is still theirs and was not picked up goes back. $offersOnly: not
+     * what they have accepted, also when that was a moment ago.
+     */
+    public function shiftEnded(Delivery $delivery, int $courierId, bool $offersOnly = false): void
     {
         $order = Order::query()->whereKey($delivery->order_id)->firstOrFail();
-        $this->orders->locked($order, function (Order $locked) use ($courierId) {
+        $this->orders->locked($order, function (Order $locked) use ($courierId, $offersOnly) {
             // As the order says: one given to somebody else while the app was off is not this courier's to give back
             $current = $this->adoption->adopt($locked);
-            if ($current !== null && $current->courier_id === $courierId && $current->state->isBeforePickup()) {
+            if ($current !== null && $current->courier_id === $courierId && ($offersOnly ? $current->state === DeliveryState::OFFERED : $current->state->isBeforePickup())) {
                 $this->letGo($current, DeliveryEventType::RELEASED, null);
             }
         });

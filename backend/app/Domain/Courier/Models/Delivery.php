@@ -8,6 +8,7 @@ use App\Domain\Courier\Enums\CourierKind;
 use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Enums\FailReason;
 use App\Domain\Courier\Enums\CourierPayMode;
+use App\Features\Features;
 use App\Models\Branch;
 use App\Models\Concerns\BelongsToStore;
 use App\Models\Order;
@@ -153,6 +154,32 @@ class Delivery extends Model
         $query->where(fn (Builder $q) => $q
             ->whereIn('state', [DeliveryState::PICKED_UP->value, DeliveryState::AT_CUSTOMER->value])
             ->orWhere(fn (Builder $failed) => $failed->where('state', DeliveryState::FAILED->value)->whereNull('returned_at')));
+    }
+
+    /**
+     * Accepted or on the way: what the courier has said yes to and not finished. The food of an accepted one may be in
+     * their hands already, `picked_up` unsent on the phone.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeTaken(Builder $query): void
+    {
+        $query->where(fn (Builder $q) => $q->where('state', DeliveryState::ACCEPTED->value)->orWhere(fn (Builder $out) => $out->onTheWay()));
+    }
+
+    /**
+     * Whether $staff cannot be taken off their store's staff yet: a store with the courier app, and a delivery in their name
+     * is not over, or food waits with them for its next courier. One rule for the owner's delete (OwnerEmployeeController)
+     * and an invite that would release the seat (InviteSeats).
+     */
+    public static function unfinishedWith(User $staff): bool
+    {
+        return $staff->store_id !== null && Features::enabledInRequest(Features::COURIER_APP, (int) $staff->store_id)
+            && self::query()->where('store_id', $staff->store_id)
+                ->where(fn (Builder $query) => $query
+                    ->where(fn (Builder $own) => $own->where('courier_id', $staff->id)->whereIn('state', array_map(fn (DeliveryState $state) => $state->value, DeliveryState::active())))
+                    ->orWhere(fn (Builder $held) => $held->where('cash_held_by', $staff->id)->where('handover_pending', true)))
+                ->exists();
     }
 
     /**

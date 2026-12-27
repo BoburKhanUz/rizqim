@@ -24,6 +24,11 @@ Telefon sinovi — [COURIER_FIELD_TEST.md](COURIER_FIELD_TEST.md).
 - **Kod** faqat uni ko'ra oladigan mijozdan so'raladi (`DeliveryConfirmation::modeFor`), saqlanmaydi, kuryerga yuborilmaydi.
 - **Yo'qolgan yangilash javobi**: kuryer telefoni eski refresh tokenni 3 kun ichida, ko'pi bilan 10 marta takrorlay oladi, agar
   yangi juftlikning hech biri ishlatilmagan bo'lsa ([AUTH.md](AUTH.md)). Soxta server ham shu qoidada.
+- **Smena telefondagi oxirgi sessiya bilan tugaydi** (chiqish, sessiyani yopish, muddat): `CourierSignOut::session()`, so'rovsiz
+  tugaganini `courier:shifts-sweep` topadi. Xodimning ishisiz tugagan sessiya kuryerdan faqat javobsiz taklifni oladi: qabul
+  qilingan yoki yo'ldagi buyurtma bo'lsa smena `needs_reassign` bo'lib kutadi. Xodimning ishi (blok, barcha sessiyalarni yopish,
+  qurilmani bekor qilish) qabul qilinganini ham qaytaradi. Soxta server ham shunday (`FakeCourierServer._sessionOver`).
+- **Xodim izohi `audit_logs` ga yozilmaydi**: u yerdan hech narsa o'chmaydi. Joyi: muammo qatori yoki yetkazish jurnali (`note`).
 - **Hisob o'chirilganda** mijozning joyi, xabari va izohlari yetkazish qatorlaridan ketadi, navbatchilik va pul qatorlari qoladi
   (`App\Domain\Account\Deletion\ErasureInventory`). Yangi ustun shu ro'yxatga yozilmasa test yiqiladi.
 

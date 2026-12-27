@@ -69,8 +69,8 @@ class AccountErasureCourierTest extends TestCase
         $this->travel(601)->seconds();
         $failed = $this->act($phone, 'failed', $delivery, self::DOOR + ['reason' => 'absent', 'note' => "Olmazorova eshikni ochmadi"]);
         $this->assertSame('applied', $failed['status'], (string) json_encode($failed));
-        $issue = CourierSyncIssue::create(['store_id' => $delivery->store_id, 'courier_id' => $phone['user']->id, 'delivery_id' => $delivery->id, 'type' => 'delivered', 'reason' => 'order_canceled']);
-        $issue->update(['resolved_by' => $this->manager->id, 'resolved_at' => now(), 'decision' => 'dismiss', 'payload' => ['note' => 'Olmazorova bilan gaplashildi', 'seen' => 1]]);
+        $issue = CourierSyncIssue::create(['store_id' => $delivery->store_id, 'courier_id' => $phone['user']->id, 'branch_id' => $delivery->branch_id, 'delivery_id' => $delivery->id, 'type' => 'delivered', 'reason' => 'order_canceled', 'payload' => ['seen' => 1]]);
+        $this->dispatch($this->manager, 'POST', "issues/{$issue->refresh()->uuid}/resolve", ['decision' => 'dismiss', 'note' => 'Olmazorova bilan gaplashildi'])->assertOk();
         TelegramOrderMessage::create(['store_id' => $delivery->store_id, 'order_id' => $delivery->order_id, 'user_id' => $phone['user']->id, 'chat_id' => 700100, 'message_id' => $delivery->id, 'kind' => 'courier_card', 'created_at' => now()]);
 
         return $delivery->refresh();
@@ -91,6 +91,7 @@ class AccountErasureCourierTest extends TestCase
         $decliner = $this->makeStaff(UserRole::COURIER, $this->branch);
         $mine = $this->eventfulDelivery($customer, $phone, $decliner);
         $this->setStatus($mine->order->refresh(), $this->owner, 'canceled', ['cancel_reason' => 'delivery_failed_absent'])->assertOk();
+        $this->dispatch($this->manager, 'POST', "deliveries/{$mine->uuid}/returned", ['result' => 'received', 'note' => 'Olmazorova olmadi, qaytdi'])->assertOk();
         $theirs = $this->eventfulDelivery($other, $phone, $this->makeStaff(UserRole::COURIER, $this->branch));
         $before = $this->delivery($mine);
         $this->assertSame([true, true, true], [$before['arrived_lat'] !== null, $before['done_lat'] !== null, $before['fail_note'] !== null], 'the delivery holds what must go');
@@ -111,6 +112,11 @@ class AccountErasureCourierTest extends TestCase
         $issue = CourierSyncIssue::query()->where('delivery_id', $mine->id)->sole();
         $this->assertSame([['seen' => 1], 'dismiss', $this->manager->id], [$issue->payload, $issue->decision?->value, $issue->resolved_by]);
         $this->assertSame($events, DB::table('delivery_events')->where('delivery_id', $mine->id)->count());
+        $returned = DB::table('delivery_events')->where('delivery_id', $mine->id)->where('type', 'return_confirmed')->sole();
+        $this->assertSame([['result' => 'received'], $this->manager->id], [json_decode($returned->payload, true), (int) $returned->actor_id]);
+        // The stored answers of the staff's own requests live a day, the erasure waits longer: the scheduler's daily prune
+        $this->artisan('model:prune')->assertSuccessful();
+        // The security journal too: nothing can be taken out of it, so the words never went in
         $this->assertSame([], $this->tablesHolding('Olmazorova', $theirs->order_id));
 
         // Somebody else's delivery, and the couriers' own rows, are not touched

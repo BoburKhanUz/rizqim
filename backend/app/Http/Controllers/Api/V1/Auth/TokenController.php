@@ -122,7 +122,7 @@ class TokenController extends Controller
             $device = $current->device;
             $owner = $current->user;
             if ($current->used_at !== null || !$device || !$owner || (int) $device->user_id !== (int) $owner->id) {
-                $this->tokens->revokeFamily($current->family_id);
+                $this->tokens->revokeFamily($current->family_id, $device);
             } else {
                 $this->tokens->revokeUserDevice($owner, $device);
             }
@@ -144,7 +144,7 @@ class TokenController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        $this->tokens->revokeAllForUser($user);
+        $this->tokens->revokeAllForUser($user, ownDoing: true);
         // Phase 9 (C0-S1): every install of the customer app is new to the account again
         app(KnownDevices::class)->forgetAll($user);
 

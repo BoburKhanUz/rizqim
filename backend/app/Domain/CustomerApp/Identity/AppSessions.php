@@ -40,6 +40,8 @@ class AppSessions
         TokenService::revokeRefreshTokens(RefreshToken::where('user_id', $user->id)->where('device_id', '!=', $keep->id));
         $user->tokens()->where('name', TokenService::ACCESS_TOKEN_NAME)
             ->where(fn ($query) => $query->whereNull('device_id')->orWhere('device_id', '!=', $keep->id))->delete();
+        // Phase 7 (K1): the courier app was one of them ($keep is a customer app: no shift is open on it)
+        app(\App\Domain\Courier\Shifts\CourierSignOut::class)->account($user, ownDoing: true);
         Device::where('user_id', $user->id)->whereKeyNot($keep->id)->whereNotNull('push_token')->update(['push_token' => null]);
     }
 }

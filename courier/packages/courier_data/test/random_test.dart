@@ -523,7 +523,10 @@ class Day {
         ..envelopeErrors = const <String>[];
       w.disk.full = false;
       w.server.couriers[current]!.appOn = true;
-      if (w.store.shiftOnOtherDevice) {
+      // Taken by another phone, or over with a session that ended (or waiting for its orders since then)
+      if (w.store.shiftOnOtherDevice ||
+          (w.store.session == CourierSession.active &&
+              !w.server.isOnShift(current))) {
         await online(() => w.store.startShift(takeover: true));
       }
       if (w.store.owner != null) unawaited(w.store.refresh());
@@ -794,7 +797,11 @@ class Day {
           for (final Delivery d in fresh.value!.deliveries) d.raw,
         ]),
       );
-      expect(w.store.shift?.uuid, w.server.couriers[c]!.shift!['uuid']);
+      final Json shift = w.server.couriers[c]!.shift!;
+      expect(
+        w.store.shift?.uuid,
+        shift['state'] == 'open' ? shift['uuid'] : null,
+      );
     }
     check();
     await w.signOut();

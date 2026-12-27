@@ -174,6 +174,36 @@ class CourierConfirmationTest extends TestCase
         $this->assertSame([0, 'code'], [$delivery->refresh()->code_attempts, $delivery->confirm_mode->value]);
     }
 
+    /**
+     * Two couriers and offers that run out: the order goes round by itself, nobody of the staff in between, and brings no new
+     * tries. The staff who give it to somebody else do, and the journal says who.
+     */
+    public function test_only_the_staff_give_new_tries_not_an_order_that_goes_on_by_itself(): void
+    {
+        $colleague = $this->makeStaff(\App\Enums\UserRole::COURIER, $this->branch);
+        $order = $this->deliveryOrder(OrderStatus::READY);
+        $this->startShift($this->phone($colleague))->assertOk();
+        $this->actingAs($this->manager, 'sanctum')->postJson("/api/v1/orders/{$order->uuid}/status", ['status' => 'courier_assigned'])->assertOk();
+        $delivery = $this->deliveryOf($order);
+        $this->assertSame('offered', $delivery->state->value);
+        $holder = $delivery->courier_id === $colleague->id ? $colleague : $this->courier;
+        foreach (range(1, 5) as $try) {
+            $this->complete($delivery, $this->wrong($delivery), $holder);
+        }
+        $this->assertSame(5, $delivery->refresh()->code_attempts);
+
+        $this->travel(10)->minutes();
+        $this->artisan('courier:offers-expire')->assertSuccessful();
+
+        $next = $holder->is($colleague) ? $this->courier : $colleague;
+        $this->assertSame([$next->id, 'offered', 5], [$delivery->refresh()->courier_id, $delivery->state->value, $delivery->code_attempts]);
+        $this->assertSame('422:code_locked', $this->complete($delivery, $this->code($delivery), $next));
+
+        $this->assign($order->refresh(), $holder);
+        $this->assertSame([$holder->id, 0], [$delivery->refresh()->courier_id, $delivery->code_attempts]);
+        $this->assertSame($this->manager->id, (int) DB::table('delivery_events')->where('delivery_id', $delivery->id)->where('type', 'reassigned')->latest('id')->value('actor_id'));
+    }
+
     /** Without a key on the server no code can be shown: nobody is asked for one. */
     public function test_a_server_without_a_key_asks_for_no_code(): void
     {

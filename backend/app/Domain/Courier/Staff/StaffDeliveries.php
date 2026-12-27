@@ -196,8 +196,9 @@ class StaffDeliveries
             if (!$out || !in_array($delivery->state, [DeliveryState::FAILED, DeliveryState::CANCELED], true)) {
                 throw new CourierRefusal("Qaytariladigan ovqat yo'q.", 409, 'invalid_state');
             }
-            $this->moves->confirmReturn($delivery, $staff);
-            $this->record('delivery.returned', $order, $delivery, $staff, ['result' => $result->value, 'note' => $note]);
+            // The note may name the customer: into the delivery's journal, which an account erasure reaches, not the audit
+            $this->moves->confirmReturn($delivery, $staff, $note);
+            $this->record('delivery.returned', $order, $delivery, $staff, ['result' => $result->value]);
         });
     }
 

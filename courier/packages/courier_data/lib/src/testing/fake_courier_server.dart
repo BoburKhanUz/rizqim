@@ -297,8 +297,68 @@ class FakeCourierServer {
   FakeCourierAccount addCourier({int id = 41, int storeId = 7}) =>
       couriers[id] = FakeCourierAccount(id, storeId);
 
-  bool isOnShift(int courierId) =>
-      couriers[courierId]?.shift?['state'] == 'open';
+  /// On shift and reachable: new orders are offered. Not a shift that waits for its orders (`needs_reassign`).
+  bool isOnShift(int courierId) {
+    final Json? s = _openShift(courierId);
+    return s != null && s['needs_reassign'] != true;
+  }
+
+  Json? _openShift(int courierId) {
+    final Json? s = couriers[courierId]?.shift;
+    return s?['state'] == 'open' ? s : null;
+  }
+
+  bool _hasTaken(int courierId) => deliveries.values.any(
+    (FakeDelivery d) =>
+        d.courierId == courierId && (d.state == 'accepted' || _onTheWay(d)),
+  );
+
+  /// `CourierSignOut::session`: a session on the device is over and not by the staff's doing. When it was the last one on
+  /// the phone of the shift, the offers go back and the shift ends; with an accepted order or food on the way it stays
+  /// open as `needs_reassign`, and the orders stay with the courier.
+  void _sessionOver(int courierId, String deviceUuid) {
+    final FakeCourierAccount? c = couriers[courierId];
+    final Json? s = _openShift(courierId);
+    if (c == null || s == null || c.shiftDevice != deviceUuid) return;
+    final bool signedIn =
+        _refreshTokens.values.any(
+          (_RefreshToken t) =>
+              t.courierId == courierId &&
+              t.deviceUuid == deviceUuid &&
+              !t.revoked &&
+              t.spentAt == null,
+        ) ||
+        _tokens.values.any(
+          (_Token t) =>
+              t.courierId == courierId &&
+              t.deviceUuid == deviceUuid &&
+              t.expiresAt.isAfter(_now),
+        );
+    if (signedIn) return;
+    // The app switched off: only the shift ends, the orders stay as they are
+    if (!c.appOn) return endShift(courierId, reason: 'signed_out');
+    for (final FakeDelivery d in deliveries.values.toList()) {
+      if (d.courierId == courierId && d.state == 'offered') release(d.uuid);
+    }
+    if (!_hasTaken(courierId)) {
+      return endShift(courierId, reason: 'signed_out');
+    }
+    if (s['needs_reassign'] == true) return;
+    s['needs_reassign'] = true;
+    _rev++;
+    _emit(courierId, 'event.courier_shift_changed', <String, Object?>{
+      'courier_id': courierId,
+      'state': 'open',
+    });
+  }
+
+  /// `CourierShifts::settle`: a shift that waited for its orders ends with the last of them.
+  void _settle(int? courierId) {
+    if (courierId == null || _hasTaken(courierId)) return;
+    if (_openShift(courierId)?['needs_reassign'] == true) {
+      endShift(courierId, reason: 'signed_out');
+    }
+  }
 
   /// A signed-in session of the courier on a device (what the sign-in would return).
   UserSession session(
@@ -357,6 +417,9 @@ class FakeCourierServer {
     _tokens.clear();
     _refreshTokens.clear();
     refreshDeath = reason;
+    for (final FakeCourierAccount c in couriers.values) {
+      if (c.shiftDevice != null) _sessionOver(c.id, c.shiftDevice!);
+    }
   }
 
   /// The courier's sessions are revoked (blocked account, device revoked): 401 everywhere, sign in again.
@@ -570,6 +633,7 @@ class FakeCourierServer {
       'version': d.version,
     });
     _changed(d, bump: false);
+    if (from != toCourierId) _settle(from);
   }
 
   /// Staff takes the delivery back (before pick-up).
@@ -586,6 +650,7 @@ class FakeCourierServer {
       'state': 'released',
       'version': d.version,
     });
+    _settle(from);
   }
 
   /// The order is cancelled by any path (5.2, transition 11).
@@ -599,6 +664,7 @@ class FakeCourierServer {
     d.json['dropoff'] = null;
     _end(d);
     _changed(d);
+    _settle(d.courierId);
   }
 
   /// Staff decides a failed delivery: try again (5.2, transition 9).
@@ -624,6 +690,7 @@ class FakeCourierServer {
     s['state'] = 'ended';
     s['ended_at'] = isoUtc(_now);
     s['end_reason'] = reason;
+    s['needs_reassign'] = false;
     _rev++;
     _emit(courierId, 'event.courier_shift_changed', <String, Object?>{
       'courier_id': courierId,
@@ -826,6 +893,7 @@ class FakeCourierServer {
         t.revoked = true;
       }
     }
+    _sessionOver(token.courierId, token.deviceUuid);
     return _ok(null);
   }
 
@@ -861,6 +929,7 @@ class FakeCourierServer {
           (_, _Token a) =>
               a.courierId == t.courierId && a.deviceUuid == t.deviceUuid,
         );
+        _sessionOver(t.courierId, t.deviceUuid);
       }
       return FakeResponse(401, <String, Object?>{
         'success': false,
@@ -1098,7 +1167,7 @@ class FakeCourierServer {
         _setting(me, 'offer_mode') == 'offer') {
       return _fixture('courier.shift_start.422.notifications_required');
     }
-    final bool open = isOnShift(me.id);
+    final bool open = _openShift(me.id) != null;
     if (open &&
         me.shiftDevice != token.deviceUuid &&
         body['takeover'] != true) {
@@ -1107,6 +1176,8 @@ class FakeCourierServer {
     if (!open) {
       me.shift = newShift();
     }
+    // Back at work: nothing waits for another courier any more
+    me.shift!['needs_reassign'] = false;
     me.shiftDevice = token.deviceUuid;
     _rev++;
     final Json data = fixtures.data('courier.shift_start');
@@ -1520,6 +1591,7 @@ class FakeCourierServer {
         if (disputed) d.flags['disputed'] = true;
         _end(d);
         _changed(d);
+        _settle(me.id);
         return result('applied');
       case 'failed':
         // Nobody to wait for at a wrong address, at the door or before it
@@ -1566,6 +1638,7 @@ class FakeCourierServer {
         }
         d.times['returned_at'] = stamp;
         _changed(d);
+        _settle(me.id);
         return result('applied');
     }
   }

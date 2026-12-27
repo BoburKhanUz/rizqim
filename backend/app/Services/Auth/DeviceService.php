@@ -179,7 +179,7 @@ class DeviceService
         $pending = $this->pendingOps($device);
         DB::transaction(function () use ($device, $actor, $self, $pending, $pendingConfirmed) {
             // Phase 7 (K1): the courier's shift that is open on this phone ends, or waits for the staff (food on the way)
-            app(\App\Domain\Courier\Shifts\CourierSignOut::class)->device($device);
+            app(\App\Domain\Courier\Shifts\CourierSignOut::class)->device($device, ownDoing: $actor !== null && $device->user_id === $actor->id);
             $device->forceFill(['revoked_at' => now(), 'revoked_by' => $actor?->id, 'push_token' => null])->save();
             $this->tokens->revokeDevice($device);
 

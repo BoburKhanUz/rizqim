@@ -94,6 +94,7 @@ class DispatchIssuesTest extends TestCase
         $this->assertSame([$this->second->id, 'courier_assigned'], [$delivery->refresh()->courier_id, $delivery->order->refresh()->status->value]);
         $audit = AuditLog::query()->where('action', 'delivery.issue_resolved')->sole();
         $this->assertSame(['dismiss', (int) $this->manager->id], [$audit->payload_json['decision'], (int) $audit->user_id]);
+        $this->assertArrayNotHasKey('note', $audit->payload_json, 'the words are on the issue, where an account erasure reaches them');
 
         $again = $this->resolve($issue, 'mark_delivered')->assertStatus(409);
         $this->assertSame(CourierContract::response('dispatch.issue_resolve.409.already_resolved'), $again->json());
