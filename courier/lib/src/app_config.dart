@@ -1,0 +1,81 @@
+import 'package:flutter/material.dart' show ThemeMode;
+
+/// Ilova sozlamalari. Qiymatlar `--dart-define` bilan beriladi:
+/// `flutter run --dart-define=RIZQIM_API_URL=https://staging.example.uz/api --dart-define=RIZQIM_REVERB_KEY=...`.
+///
+/// Firebase (push) ham shu yerda: to'rtta `FIREBASE_*` qiymati berilmasa push o'chiq, ilova odatdagidek ishlaydi.
+/// Repozitoriyda kalit ham, `google-services.json` ham yo'q (docs/PHASE7_PLAN.md, 4-bo'lim).
+abstract final class AppConfig {
+  /// Backend manzili, `/api` bilan tugaydi (yo'llar `/v1/...` dan boshlanadi).
+  static const String apiBaseUrl = String.fromEnvironment(
+    'RIZQIM_API_URL',
+    defaultValue: 'http://localhost/api',
+  );
+
+  /// Reverb ilova kaliti (`REVERB_APP_KEY`). Bo'sh bo'lsa real-time o'chiq: ekranlar so'rov bilan yangilanadi.
+  static const String reverbKey = String.fromEnvironment('RIZQIM_REVERB_KEY');
+
+  /// Reverb manzili, agar backend bilan bir xostda bo'lmasa (`wss://ws.example.uz`).
+  static const String reverbUrl = String.fromEnvironment('RIZQIM_REVERB_URL');
+
+  /// WebSocket'ga yuboriladigan `Origin` (bo'sh — backend manzilining origin'i).
+  static const String reverbOrigin = String.fromEnvironment(
+    'RIZQIM_REVERB_ORIGIN',
+  );
+
+  /// Firebase: `google-services.json` dagi `mobilesdk_app_id` (`1:1234567890:android:abc...`).
+  static const String firebaseAppId = String.fromEnvironment('FIREBASE_APP_ID');
+
+  /// Firebase: `current_key` (Android API kaliti).
+  static const String firebaseApiKey = String.fromEnvironment(
+    'FIREBASE_API_KEY',
+  );
+
+  /// Firebase: `project_number`.
+  static const String firebaseSenderId = String.fromEnvironment(
+    'FIREBASE_SENDER_ID',
+  );
+
+  /// Firebase: `project_id`.
+  static const String firebaseProjectId = String.fromEnvironment(
+    'FIREBASE_PROJECT_ID',
+  );
+
+  /// Dala sinovi (docs/PHASE7_PLAN.md 3.1) so'rov yuboradigan ochiq sog'liq manzili; bo'sh — shu backend'ning
+  /// `/v1/health` i.
+  static const String fieldTestUrl = String.fromEnvironment(
+    'RIZQIM_FIELD_TEST_URL',
+  );
+
+  /// [fieldTestUrl] yoki backend'ning ochiq sog'liq manzili.
+  static String get fieldTestHealthUrl =>
+      fieldTestUrl.isNotEmpty ? fieldTestUrl : '$apiBaseUrl/v1/health';
+
+  /// Mavzu: `light` yoki `dark` (suratga olish uchun); bo'sh — tizimniki.
+  static const String theme = String.fromEnvironment('RIZQIM_THEME');
+
+  /// [theme] ni [ThemeMode] ga aylantiradi.
+  static ThemeMode get themeMode => switch (theme) {
+    'light' => ThemeMode.light,
+    'dark' => ThemeMode.dark,
+    _ => ThemeMode.system,
+  };
+
+  /// pubspec.yaml'dagi versiya bilan bir xil (scripts/check-app-versions.sh tekshiradi); serverga yuboriladi.
+  static const String version = '0.1.0';
+
+  /// pubspec.yaml'dagi qurilish raqami (`0.1.0+1` dagi `1`).
+  static const int build = 1;
+
+  /// `<version>+<build>`: `X-Rizqim-App-Version` sarlavhasi va kirish so'rovi uchun.
+  static const String fullVersion = '$version+$build';
+
+  /// `X-Rizqim-App` sarlavhasi (backend `DeviceApp::COURIER`).
+  static const String app = 'courier';
+
+  /// Real-time jonli bo'lmaganda ro'yxatlar shu oraliqda qayta so'raladi (docs/PHASE7_PLAN.md 7.4).
+  static const Duration pollInterval = Duration(seconds: 15);
+
+  /// Real-time ulangan bo'lsa ham ehtiyot uchun.
+  static const Duration livePollInterval = Duration(seconds: 60);
+}

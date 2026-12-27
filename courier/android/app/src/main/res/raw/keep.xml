@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Resource shrinking (release builds) drops what no code names. Notification icons and sounds are named from Dart
+     and from push payloads only, so they are kept here (flutter_local_notifications: "Release build configuration"). -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_courier,@mipmap/ic_launcher,@raw/*" />

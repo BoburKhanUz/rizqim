@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tracking_channel">Местоположение</string>
+    <string name="tracking_channel_description">Показывает, что во время смены отправляется местоположение</string>
+    <string name="tracking_title">Смена открыта</string>
+    <string name="tracking_text">Ваше местоположение отправляется в заведение</string>
+</resources>

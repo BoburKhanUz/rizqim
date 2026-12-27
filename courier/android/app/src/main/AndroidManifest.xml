@@ -1,0 +1,112 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The debug/profile manifests add INTERNET themselves; a release build needs it here -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- Location "while the app is in use" only (docs/PHASE7_PLAN.md section 4). ACCESS_BACKGROUND_LOCATION is NOT
+         requested: the location service is a foreground service of type `location`, started while the app is
+         visible, and it keeps the while-in-use access for as long as it runs. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- Android 9+: any foreground service. Android 14+: the permission of the service's type, next to it
+         (developer.android.com/develop/background-work/services/fgs/service-types#location) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <!-- Android 13+: asked at run time, after the explanation screen -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- A short, timed wake lock around each upload, so the processor does not sleep in the middle of a request -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- Not declared on purpose: REQUEST_IGNORE_BATTERY_OPTIMIZATIONS (the courier is taken to the system's battery
+         page instead), SCHEDULE_EXACT_ALARM / USE_EXACT_ALARM (the heartbeat alarm is inexact),
+         RECEIVE_BOOT_COMPLETED (a `location` service cannot start at boot), USE_FULL_SCREEN_INTENT. -->
+
+    <application
+        android:label="Rizqim Kuryer"
+        android:name="${applicationName}"
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <!-- Specifies an Android theme to apply to this Activity as soon as
+                 the Android process has started. This theme is visible to the user
+                 while the Flutter UI initializes. After that, this theme continues
+                 to determine the Window background behind the Flutter UI. -->
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+
+        <!-- The courier's location service (docs/PHASE7_PLAN.md 3.1). Type `location`; not exported; it outlives the
+             task (the courier swipes the app away), and it is START_NOT_STICKY in code: the system cannot bring a
+             `location` service back from the background on Android 14+, only the courier opening the app can. -->
+        <service
+            android:name=".LocationService"
+            android:exported="false"
+            android:foregroundServiceType="location"
+            android:stopWithTask="false"/>
+        <!-- The inexact alarm that wakes the running service in Doze; it never starts the service -->
+        <receiver
+            android:name=".HeartbeatReceiver"
+            android:exported="false"/>
+
+        <!-- Don't delete the meta-data below.
+             This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+    </application>
+    <!-- Required to query activities that can process text, see:
+         https://developer.android.com/training/package-visibility and
+         https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
+
+         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT"/>
+            <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- Android 11+ package visibility: the links the app opens (url_launcher's canLaunchUrl answers false for a
+             scheme that is not listed here). Phone call, navigators, maps, the browser. -->
+        <intent>
+            <action android:name="android.intent.action.DIAL"/>
+            <data android:scheme="tel"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="yandexnavi"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="yandexmaps"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="dgis"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="google.navigation"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="geo"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
+        </intent>
+    </queries>
+</manifest>

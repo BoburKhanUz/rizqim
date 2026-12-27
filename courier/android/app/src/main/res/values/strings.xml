@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Texts the system shows without the Flutter engine: the location service's notification and its channel.
+         Uzbek (Latin) is the default; values-ru and values-en follow the phone's language. -->
+    <string name="tracking_channel">Joylashuv</string>
+    <string name="tracking_channel_description">Smena ochiq paytida joylashuv yuborilayotganini ko\'rsatadi</string>
+    <string name="tracking_title">Smena ochiq</string>
+    <string name="tracking_text">Joylashuvingiz do\'konga yuborilmoqda</string>
+</resources>

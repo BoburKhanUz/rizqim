@@ -41,6 +41,9 @@ jobs:
       # P6 hardware: the Android builds of the POS apps (android-build job; Kotlin is compiled only there). The same
       # paths gate the Windows builds (windows-build job: pos/** and packages/dart/**)
       android: ${{ steps.filter.outputs.android }}
+      # K0-A: the courier Android app (courier-android job). Its own filter: a change under courier/ builds the
+      # courier APK only, never the POS apps' Android or Windows builds
+      courier: ${{ steps.filter.outputs.courier }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -59,6 +62,8 @@ jobs:
               - '.github/workflows/ci.yml'
             miniapp:
               - 'customer/miniapp/**'
+              # The table its place name matcher shares with the backend
+              - 'backend/tests/Fixtures/place_name_cases.json'
               # P1-25: the design system the Mini App links from packages/ts/ui
               - 'packages/ts/ui/**'
               # P2-13: the staff screens' shared package and the API client it is built on
@@ -156,6 +161,15 @@ jobs:
               - 'pos/**'
               - 'packages/dart/**'
               - 'pubspec*'
+              - '.github/workflows/ci.yml'
+            # K0-A: the courier app's Android build (courier-android job): the app, its data package, and the shared
+            # Dart packages it links. Not pos/**: the courier app links pos_sync only, which the flutter job tests
+            courier:
+              - 'courier/**'
+              - 'packages/dart/**'
+              - 'pos/packages/pos_sync/**'
+              - 'pubspec*'
+              - 'scripts/check-app-versions*'
               - '.github/workflows/ci.yml'
             # P3-33: the POS stack end-to-end test against the real backend (pos-stack-e2e job): the backend, the POS packages
             # and the API client they are built on, the test and its script
@@ -1459,9 +1473,12 @@ jobs:
       - name: Format
         run: dart format --output=none --set-exit-if-changed .
 
-      # M5 S5: AppConfig.version/build of the four POS apps equal their pubspec.yaml version (sent to the server)
-      - name: POS app versions
-        run: scripts/check-app-versions.sh
+      # M5 S5: AppConfig.version/build of the four POS apps equal their pubspec.yaml version (sent to the server).
+      # K0-A: the courier app too; the script's own test runs first
+      - name: App versions (POS apps and the courier app)
+        run: |
+          bash scripts/check-app-versions_test.sh
+          scripts/check-app-versions.sh
 
       - name: Analyze
         run: flutter analyze
@@ -1470,7 +1487,7 @@ jobs:
       - name: Tests
         run: |
           set -e
-          for dir in packages/dart/* pos/apps/* courier partner/mobile customer/mobile; do
+          for dir in packages/dart/* pos/apps/* courier courier/packages/* partner/mobile customer/mobile; do
             if [ ! -f "$dir/pubspec.yaml" ] || [ ! -d "$dir/test" ]; then continue; fi
             echo "::group::$dir"
             if grep -q 'sdk: flutter' "$dir/pubspec.yaml"; then
@@ -1621,6 +1638,157 @@ jobs:
             (cd "pos/apps/$app" && flutter build apk --debug --target-platform android-arm64)
             echo "::endgroup::"
           done
+
+  # --- K0-A: the courier Android app ------------------------------------------------------------------------------
+  # Separate from the POS builds on purpose (its own path filter): a change under courier/ compiles the courier app
+  # only and never starts the Windows job. There is no Android SDK on the developers' machines, so this job is where
+  # the Kotlin location service, the manifest and the Gradle configuration are compiled at all:
+  #   * JVM tests of the pure Kotlin `track` package (sampling, thinning, the buffer, the wire format);
+  #   * the release APKs per ABI (--split-per-abi, armeabi-v7a + arm64-v8a) and the size gate: red over 25 MB
+  #     (docs/PHASE7_PLAN.md section 4);
+  #   * the permissions of the merged manifest (plugins add theirs): none of the forbidden ones;
+  #   * no Firebase setting in the build without --dart-define, and the Gradle bridge that makes them with it.
+  # No emulator and no phone: the behaviour of the service is the field test (K0-T).
+  courier-android:
+    name: Courier app (Kotlin tests, release APK, size gate)
+    needs: changes
+    if: needs.changes.outputs.courier == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      FLUTTER_VERSION: 3.47.5
+      # courier/android/app/build.gradle.kts compiles against API 37 (androidx.core 1.19 requires it)
+      ANDROID_PLATFORM: android-37.0
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      # The gate itself is tested first: 25 MB passes, one byte more is red, a missing ABI is red
+      - name: Size gate self-test
+        run: bash courier/tool/check-apk-size_test.sh
+
+      # Same NDK handling as the android-build job (the Flutter SDK pins the version)
+      - name: Resolve NDK version
+        id: ndk
+        run: |
+          set -euo pipefail
+          version="$(grep -hoE 'val ndkVersion: String = "[0-9]+\.[0-9]+\.[0-9]+"' "$FLUTTER_ROOT/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)"
+          if [ -z "$version" ]; then
+            echo "::error::Could not find the NDK version pinned by Flutter $FLUTTER_VERSION"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          path: /usr/local/lib/android/sdk/ndk/${{ steps.ndk.outputs.version }}
+          key: android-ndk-${{ runner.os }}-${{ steps.ndk.outputs.version }}
+
+      # The NDK and the API 37 platform, installed here with retries so that Gradle finds them ready (a truncated
+      # download inside Gradle fails the whole build)
+      - name: Install Android NDK and platform
+        env:
+          NDK_VERSION: ${{ steps.ndk.outputs.version }}
+        run: |
+          set -euo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          install() { # install <package> <file that proves it is there>
+            for attempt in 1 2 3; do
+              if [ -f "$2" ]; then
+                return 0
+              fi
+              echo "Installing $1 (attempt $attempt of 3)"
+              if "$sdkmanager" --install "$1"; then
+                continue
+              fi
+              echo "::warning::$1: attempt $attempt failed, cleaning up and retrying"
+              rm -rf "$(dirname "$2")" "$ANDROID_HOME/.temp"
+              sleep 10
+            done
+            test -f "$2"
+          }
+          install "ndk;$NDK_VERSION" "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties"
+          install "platforms;$ANDROID_PLATFORM" "$ANDROID_HOME/platforms/$ANDROID_PLATFORM/android.jar"
+
+      # Writes android/local.properties and the Gradle wrapper without building
+      - name: Configure the Android project
+        working-directory: courier
+        run: flutter build apk --config-only
+
+      - name: Kotlin unit tests (sampling, buffer, wire format)
+        working-directory: courier/android
+        run: ./gradlew :app:testDebugUnitTest
+
+      # Signed with the debug key (no android/key.properties here); the release workflow signs with the real one
+      - name: Build release APKs (per ABI)
+        working-directory: courier
+        run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
+
+      - name: APK size (at most 25 MB each)
+        run: bash courier/tool/check-apk-size.sh courier/build/app/outputs/flutter-apk
+
+      # The merged manifest is what ships: a plugin may add permissions the app's own manifest does not have
+      - name: Permissions of the built APK
+        run: |
+          set -euo pipefail
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)"
+          apk=courier/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          permissions="$("$aapt2" dump permissions "$apk")"
+          echo "$permissions"
+          status=0
+          for forbidden in ACCESS_BACKGROUND_LOCATION REQUEST_IGNORE_BATTERY_OPTIMIZATIONS SCHEDULE_EXACT_ALARM USE_EXACT_ALARM USE_FULL_SCREEN_INTENT SYSTEM_ALERT_WINDOW; do
+            if grep -q "android.permission.$forbidden'" <<<"$permissions"; then
+              echo "::error::Reliz APK'da taqiqlangan ruxsat bor: $forbidden"
+              status=1
+            fi
+          done
+          for required in ACCESS_FINE_LOCATION FOREGROUND_SERVICE FOREGROUND_SERVICE_LOCATION POST_NOTIFICATIONS INTERNET; do
+            if ! grep -q "android.permission.$required'" <<<"$permissions"; then
+              echo "::error::Reliz APK'da kerakli ruxsat yo'q: $required"
+              status=1
+            fi
+          done
+          exit "$status"
+
+      # Push is off without the FIREBASE_* defines: the APK built above must hold no Firebase setting. With them, the
+      # Gradle bridge (app/build.gradle.kts) must produce the four string resources. The values are made up here
+      - name: Firebase settings come from --dart-define only
+        working-directory: courier/android
+        run: |
+          set -euo pipefail
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)"
+          apk=../build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          if "$aapt2" dump resources "$apk" | grep -E 'string/(google_app_id|google_api_key|gcm_defaultSenderId|project_id)\b'; then
+            echo "::error::Sozlamasiz yig'ilgan APK'da Firebase resursi bor"
+            exit 1
+          fi
+          defines=""
+          for define in "FIREBASE_APP_ID=ci-app" "FIREBASE_API_KEY=ci-key" "FIREBASE_SENDER_ID=ci-sender" "FIREBASE_PROJECT_ID=ci-project"; do
+            defines="${defines:+$defines,}$(printf '%s' "$define" | base64 -w0)"
+          done
+          ./gradlew :app:generateDebugResValues "-Pdart-defines=$defines"
+          generated="$(grep -rhoE 'name="(google_app_id|google_api_key|gcm_defaultSenderId|project_id)"' ../build/app/generated | sort -u | wc -l)"
+          if [ "$generated" -ne 4 ]; then
+            echo "::error::--dart-define bilan Firebase resurslari yaratilmadi ($generated / 4)"
+            exit 1
+          fi
 
   # --- P6 Windows: Windows debug builds of the POS apps and the Windows-only tests ---------------------------------
   # There is no Windows machine in development: the Win32 code (the customer display's full-screen placement on the
