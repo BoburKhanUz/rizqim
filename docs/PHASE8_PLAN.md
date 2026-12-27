@@ -726,6 +726,10 @@ javobsiz buyurtmani avtomatik bekor qilish, kassa ilovasi ovozini kuchaytirish, 
 
 ## 13. Egasi savollari
 
+**Egasining javoblari (27.12.2026):** Q1 (a): SMS ha, xarajati RIZQIM'dan; Q2 (a): kassali do'konda telefonlar 15 soniyadan keyin;
+Q3 (a): buyurtma turadi, operator qo'ng'iroq qiladi; Q5 (a): ovozsiz rejimda ham jiringlaydi, "Bezovta qilinmasin"da yo'q,
+"Ishda emasman" tugmasi bor. Q4 birinchi versiyaga kirmaydi, H4 dan oldin so'raladi.
+
 | # | Savol | Variantlar | Tavsiya |
 |---|---|---|---|
 | Q1 | Javobsiz signalda SMS yuborilsinmi va kimga? | (a) Ha: 3 daqiqadan keyin, egasi va filial menejerlarining tasdiqlangan raqamiga (ko'pi bilan 3 ta; qo'shimcha raqam faqat kod bilan), do'konga kuniga 20 tagacha, butun platformaga soatlik chegara, xarajat RIZQIM hisobidan. (b) SMS yo'q: faqat Telegram va boshqa xodim telefoni. (c) (a) kabi, lekin xarajat do'kon hisobidan | **(a)**. Sabab: internetsiz yetadigan yagona kanal; chegaralar platformada bo'lgani uchun xarajat cheklangan |
