@@ -75,11 +75,11 @@ html[data-offline] {
   html[data-platform="app"] {
     /* The WebView's own glow (or bounce) at the ends of the page: the pull is the app's (features/appshell/pull.ts) */
     overscroll-behavior-y: none;
-  }
-  html {
     /* No blue flash on a tap, no callout on a long press of a link or a picture: neither belongs to an app */
     -webkit-tap-highlight-color: transparent;
     -webkit-touch-callout: none;
+  }
+  html {
     /* Focus and scrollIntoView keep what they reveal above the bottom dock */
     scroll-padding-bottom: calc(var(--rz-dock-height) + 12px);
     /* ... and below the top band (status bar and Telegram's buttons in full-screen) */
@@ -146,7 +146,8 @@ html[data-offline] {
 
   /*
    * A line of text that is a link by itself: it looks as it did and is hit within 44px of height. Not for links with
-   * another control right above or below them: the areas would overlap.
+   * another control right above or below them: the areas would overlap. Inside a sentence the area would lie over the words
+   * around it (measured in e2e/tapAreasFlow.ts): there Telegram has none, and in the app the words lie over the area.
    */
   .tap-area {
     position: relative;
@@ -159,6 +160,14 @@ html[data-offline] {
     width: max(100%, 44px);
     height: max(100%, 44px);
     transform: translateY(-50%);
+  }
+  html:not([data-platform="app"]) p > .tap-area::after {
+    content: none;
+  }
+  html[data-platform="app"] p:has(> .tap-area) > :not(.tap-area),
+  html[data-platform="app"] :has(> p > .tap-area) > :not(:has(> .tap-area)) {
+    position: relative;
+    z-index: 1;
   }
 
   /*

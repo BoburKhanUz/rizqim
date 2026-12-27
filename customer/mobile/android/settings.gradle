@@ -1,3 +1,4 @@
 include ':app'
+include ':orgjson'
 
 apply from: 'capacitor.settings.gradle'

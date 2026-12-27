@@ -11,6 +11,7 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Supplier;
 import org.json.JSONException;
 
 /** SessionCore for the page (src/platform/app/native/session.ts). The page sends no address and no header. */
@@ -21,23 +22,31 @@ public class SessionPlugin extends Plugin {
         Map<String, Object> run();
     }
 
-    private final ExecutorService requests = Executors.newCachedThreadPool();
+    // Of the process, not of the activity, which is made anew when the page's process dies (MainActivity): two cores would
+    // each spend the one refresh token. What runs meanwhile finishes: an answer with a new pair still reaches the vault.
+    private static final ExecutorService requests = Executors.newCachedThreadPool();
+    private static SessionCore shared;
+
     private SessionCore core;
+
+    static synchronized SessionCore ofProcess(Supplier<SessionCore> make) {
+        if (shared == null) shared = make.get();
+        return shared;
+    }
 
     @Override
     public void load() {
-        start(new SessionCore(new HttpWire(getConfig().getString("apiUrl")), new KeystoreVault(getContext().getApplicationContext()), deviceName(), appVersion()));
+        start(ofProcess(() -> new SessionCore(new HttpWire(getConfig().getString("apiUrl")), KeystoreVault.open(getContext().getApplicationContext()), deviceName(), appVersion())));
     }
 
     void start(SessionCore core) {
         this.core = core;
-        requests.execute(core::resendSignOuts);
     }
 
+    /** Also right after the start. */
     @Override
-    protected void handleOnDestroy() {
-        // What runs may finish: an answer with a new pair must still reach the vault
-        requests.shutdown();
+    protected void handleOnResume() {
+        requests.execute(core::resendSignOuts);
     }
 
     @PluginMethod
@@ -109,16 +118,11 @@ public class SessionPlugin extends Plugin {
     private void answer(PluginCall call, Work work) {
         requests.execute(() -> {
             try {
-                give(call, work.run());
+                call.resolve(Json.writeInto(new JSObject(), work.run()));
             } catch (JSONException | RuntimeException e) {
-                call.reject("session"); // a bad key or value of the store; never the text of the exception
+                call.reject("session"); // a bad key of the store, or one the phone cannot open now; never the text of the exception
             }
         });
-    }
-
-    /** The one way from here to the page (SessionPluginTest listens at it). */
-    void give(PluginCall call, Map<String, Object> answer) throws JSONException {
-        call.resolve(Json.writeInto(new JSObject(), answer));
     }
 
     private static String deviceName() {

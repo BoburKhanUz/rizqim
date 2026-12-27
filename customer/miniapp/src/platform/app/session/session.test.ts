@@ -27,7 +27,7 @@ function fakeBridge(overrides: Partial<SessionBridge> = {}) {
       values.clear();
       return Promise.resolve({ told: true });
     }),
-    device: () => Promise.resolve({ uuid: 'd', platform: 'android' as const, appVersion: '1.0.0' }),
+    device: () => Promise.resolve({ sessionDevice: 'd', platform: 'android' as const, appVersion: '1.0.0' }),
     store: {
       get: (key: string) => Promise.resolve(values.get(key) ?? null),
       set: (key: string, value: string) => Promise.resolve(void values.set(key, value)),
@@ -90,8 +90,42 @@ describe('starting', () => {
     expect(app.useAuthStore.getState().token).toBe('old');
   });
 
-  it('a session the server ended: signed out, told why, storage clean', async () => {
+  it('a phone that cannot open its store now: a way to try again, never the sign-in', async () => {
+    const current = vi.fn((): Promise<never> => Promise.reject(new Error('session')));
+    fakeBridge({ current });
+    const app = await load();
+    await app.startSession();
+    expect(app.useSession.getState().phase).toBe('unreachable');
+    current.mockResolvedValue({ accessToken: 'held', accessTokenExpiresAt: IN_10_MIN() } as never);
+    bridgeHolder.current!.store.get = () => Promise.resolve(JSON.stringify({ user: person(7), store: null }));
+    await app.startSession();
+    expect(app.useSession.getState().phase).toBe('signedIn');
+  });
+
+  it('the name of a new account is asked for again after a restart, until it is answered', async () => {
+    const bridge = fakeBridge();
+    let app = await load();
+    await app.startSession();
+    await app.beginSession(signInData(7, { is_new_user: true }));
+    expect(app.useSession.getState().isNew).toBe(true);
+    bridge.current = () => Promise.resolve({ accessToken: 'held', accessTokenExpiresAt: IN_10_MIN() });
+
+    vi.resetModules();
+    app = await load();
+    await app.startSession();
+    expect(app.useSession.getState()).toMatchObject({ phase: 'signedIn', isNew: true });
+    app.nameAnswered();
+    expect(app.useSession.getState().isNew).toBe(false);
+
+    vi.resetModules();
+    app = await load();
+    await app.startSession();
+    expect(app.useSession.getState()).toMatchObject({ phase: 'signedIn', isNew: false });
+  });
+
+  it('a session the server ended: signed out, told why, the person forgotten; the cart waits for them', async () => {
     localStorage.setItem('cart-storage:7', '{"state":{"items":[1]},"version":0}');
+    localStorage.setItem('address-storage:7', '{"state":{},"version":0}');
     const bridge = fakeBridge({
       current: () => Promise.resolve({ accessToken: 'old', accessTokenExpiresAt: AGO() }),
       refresh: vi.fn((): Promise<RefreshOutcome> => Promise.resolve({ state: 'ended', reason: 'refresh_expired' })),
@@ -101,7 +135,10 @@ describe('starting', () => {
     await app.startSession();
     expect(app.useSession.getState()).toMatchObject({ phase: 'signedOut', farewell: 'ended' });
     expect(app.useAuthStore.getState().token).toBeNull();
-    expect(localStorage.getItem('cart-storage:7')).toBeNull();
+    expect(app.useCartStore.getState().items).toEqual([]);
+    expect(localStorage.getItem('cart-storage:7')).toContain('[1]');
+    expect(localStorage.getItem('address-storage:7')).toBeNull();
+    await vi.waitFor(() => expect(bridge.values.has('person')).toBe(false));
   });
 });
 
@@ -165,7 +202,7 @@ describe('one phone, two people', () => {
     await app.beginSession(signInData(7));
     app.useCartStore.getState().addItem(line, { name: 'Evos', address: 'x' } as never);
     app.useCartStore.setState({ checkoutAttempt: { key: 'k-1', fingerprint: 'phone and address' } as never });
-    await vi.waitFor(() => expect(bridge.values.get('checkout-attempt')).toContain('k-1'));
+    await vi.waitFor(() => expect(bridge.values.get('checkout-attempt:7')).toContain('k-1'));
     expect(localStorage.getItem('cart-storage:7')).toContain('Osh');
     // The attempt's body has the phone and the address: never in localStorage; nor the token
     expect(JSON.stringify({ ...localStorage })).not.toMatch(/k-1|phone and address|access-7/);
@@ -180,11 +217,48 @@ describe('one phone, two people', () => {
     expect(app.useAuthStore.getState().user?.id).toBe(8);
   });
 
+  it('after the server ended the session the same person has the cart back, another one never sees it', async () => {
+    const bridge = fakeBridge({ refresh: vi.fn((): Promise<RefreshOutcome> => Promise.resolve({ state: 'ended', reason: null })) });
+    const app = await load();
+    await app.startSession();
+    await app.beginSession(signInData(7));
+    app.useCartStore.getState().addItem(line, { name: 'Evos', address: 'x' } as never);
+    app.useCartStore.setState({ checkoutAttempt: { key: 'k-1', fingerprint: 'f' } as never });
+    await vi.waitFor(() => expect(bridge.values.get('checkout-attempt:7')).toContain('k-1'));
+    await app.renewSession();
+    expect(app.useCartStore.getState()).toMatchObject({ items: [], checkoutAttempt: null });
+
+    await app.beginSession(signInData(7));
+    expect(app.useCartStore.getState().items).toHaveLength(1);
+    expect(app.useCartStore.getState().checkoutAttempt).toMatchObject({ key: 'k-1' });
+
+    await app.renewSession();
+    await app.beginSession(signInData(8));
+    expect(app.useCartStore.getState()).toMatchObject({ items: [], checkoutAttempt: null });
+    expect(Object.keys(localStorage).filter((key) => key.endsWith(':7'))).toEqual([]);
+  });
+
+  it('an attempt still on its way to the native store does not land there after the sign-out', async () => {
+    const bridge = fakeBridge();
+    const app = await load();
+    await app.startSession();
+    await app.beginSession(signInData(7));
+    let land = () => {};
+    const set = bridge.store.set;
+    bridge.store.set = (key, value) => new Promise((resolve) => (land = () => resolve(set(key, value))));
+    app.useCartStore.setState({ checkoutAttempt: { key: 'k-1', fingerprint: 'f' } as never });
+    await new Promise((resolve) => setTimeout(resolve));
+    const leaving = app.endSession();
+    land();
+    await leaving;
+    expect([...bridge.values.keys()]).toEqual([]);
+  });
+
   it('the same person finds the cart and the open attempt again after the app was killed', async () => {
     localStorage.setItem('cart-storage:7', JSON.stringify({ state: { items: [line], storeName: 'Evos', storeAddress: '', specialInstructions: '' }, version: 0 }));
     const bridge = fakeBridge({ current: () => Promise.resolve({ accessToken: 'held', accessTokenExpiresAt: IN_10_MIN() }) });
     bridge.values.set('person', JSON.stringify({ user: person(7), store: null }));
-    bridge.values.set('checkout-attempt', JSON.stringify({ key: 'k-1', fingerprint: 'f' }));
+    bridge.values.set('checkout-attempt:7', JSON.stringify({ key: 'k-1', fingerprint: 'f' }));
     const app = await load();
     await app.startSession();
     expect(app.useCartStore.getState().items).toHaveLength(1);

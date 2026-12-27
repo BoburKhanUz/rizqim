@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import requests from '../../../../../../packages/api-spec/fixtures/customer-requests.json';
 import { queryClient } from '../../../lib/queryClient';
 import { currentTelegramId } from '../../../lib/session';
 import api from '../../../services/api';
@@ -61,10 +62,19 @@ describe('what the phone’s events do in the app', () => {
     expect(changed).toHaveBeenCalledTimes(1);
   });
 
-  it('registers the phone with its token', async () => {
-    vi.mocked(sessionBridge).mockReturnValue({ device: async () => ({ uuid: 'u-1', platform: 'android', appVersion: '1.2.0' }) } as never);
+  it('gives the token to the device of the session, and makes no other one', async () => {
+    vi.mocked(sessionBridge).mockReturnValue({ device: async () => ({ sessionDevice: 'u-1', platform: 'android', appVersion: '1.2.0' }) } as never);
     const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} });
-    await sendToken('fcm');
-    expect(post).toHaveBeenCalledExactlyOnceWith('/devices', { type: 'customer_mobile', uuid: 'u-1', platform: 'android', app_version: '1.2.0', push_token: 'fcm' });
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ data: {} });
+    await sendToken('<push-token>');
+    expect(put).toHaveBeenCalledExactlyOnceWith('/devices/u-1/push-token', requests['PUT /devices/{uuid}/push-token']);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('without a device of the session sends nothing, and says so: it is tried again', async () => {
+    vi.mocked(sessionBridge).mockReturnValue({ device: async () => ({ sessionDevice: null, platform: 'android', appVersion: '1.2.0' }) } as never);
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ data: {} });
+    await expect(sendToken('fcm')).rejects.toThrow();
+    expect(put).not.toHaveBeenCalled();
   });
 });

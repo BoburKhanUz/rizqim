@@ -150,11 +150,11 @@ describe('links', () => {
     expect(effects.reread).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['https://evil.example/p/1', 'rizqim://order/1', `rizqim://pay/${ORDER}/cancel`])('%s opens the home page', async (url) => {
+  it.each(['https://evil.example/p/1', 'rizqim://order/1', `rizqim://pay/${ORDER}/cancel`])('%s changes nothing: the person may be in the middle of an order', async (url) => {
     const { emit, effects } = await start();
     emit('app.appUrlOpen', { url });
     await settle();
-    expect(effects.openPath).toHaveBeenCalledExactlyOnceWith('/');
+    expect(effects.openPath).not.toHaveBeenCalled();
     expect(effects.reread).not.toHaveBeenCalled();
   });
 });

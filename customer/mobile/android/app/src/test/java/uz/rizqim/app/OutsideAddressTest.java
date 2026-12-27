@@ -1,5 +1,6 @@
 package uz.rizqim.app;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -19,5 +20,25 @@ public class OutsideAddressTest {
         for (String url : new String[] { null, "", "https:", "https:///x", "http://rizqim.uz", "intent://x#Intent;end", "file:///sdcard/x", "content://x", "javascript:alert(1)", "rizqim://pay/1", "/orders", " https://x" }) {
             assertFalse(String.valueOf(url), OutsideAddress.isAllowed(url));
         }
+    }
+
+    @Test
+    public void thePageMovesInsideTheAppOnly() {
+        String app = "https://localhost";
+        for (String url : new String[] { "https://localhost", "https://localhost/", "https://localhost/orders?x=1#y" }) {
+            assertEquals(url, OutsideAddress.Way.HERE, OutsideAddress.wayOf(url, app));
+        }
+        for (String url : new String[] { "https://t.me/x", "tel:+998901234567", "https://localhost.evil.example/", "https://localhost@evil.example/", "https://localhost:8443/" }) {
+            assertEquals(url, OutsideAddress.Way.OUT, OutsideAddress.wayOf(url, app));
+        }
+        for (String url : new String[] { null, "", "http://localhost/", "intent://x#Intent;end", "file:///sdcard/x", "content://x", "javascript:alert(1)", "data:text/html,x", "blob:https://localhost/1", "rizqim://pay/1", "market://details?id=x" }) {
+            assertEquals(String.valueOf(url), OutsideAddress.Way.NOWHERE, OutsideAddress.wayOf(url, app));
+        }
+    }
+
+    @Test
+    public void thePaymentTabTakesWebPagesOnly() {
+        assertTrue(OutsideAddress.isWebPage("https://pay.example.uz/1?x=2"));
+        for (String url : new String[] { null, "", "http://pay.example.uz", "tel:1", "intent://x", "https:///x" }) assertFalse(String.valueOf(url), OutsideAddress.isWebPage(url));
     }
 }

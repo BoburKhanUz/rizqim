@@ -22,8 +22,8 @@ describe('a link that opened the app', () => {
     'javascript:alert(1)',
     'not a link',
     '',
-  ])('%s opens the home page', (url) => {
-    expect(readLink(url)).toBe('home');
+  ])('%s means nothing to the app', (url) => {
+    expect(readLink(url)).toBeNull();
   });
 });
 

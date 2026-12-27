@@ -5,7 +5,7 @@
 //   - nobody signed in: nothing is read or written on the device;
 //   - 'auth-storage' (the access token and the person): never on the device; the native plugin holds the session;
 //   - 'cart-storage': localStorage under the account's own key, WITHOUT the open checkout attempt (its body has the phone and
-//     the address), which goes to the native store;
+//     the address), which goes to the native store, under the account's name too;
 //   - the rest: localStorage under the account's own key.
 import type { StateStorage } from 'zustand/middleware';
 import { identity } from '../session/identity';
@@ -13,7 +13,7 @@ import { sessionBridge } from '../session/bridge';
 
 const SESSION_STORE = 'auth-storage';
 const CART_STORE = 'cart-storage';
-export const ATTEMPT_KEY = 'checkout-attempt';
+export const attemptKey = (account: string) => `checkout-attempt:${account}`;
 
 interface Saved {
   state?: { checkoutAttempt?: unknown } & Record<string, unknown>;
@@ -40,23 +40,30 @@ const parse = (raw: string | null): Saved | null => {
 
 // The attempt as it was last handed to the native store, so that a changed quantity does not write it again
 let attempt: string | null = null;
-let writes: Promise<unknown> = Promise.resolve();
+let writes: Promise<unknown> | null = null;
 
-function saveAttempt(value: unknown): void {
+function saveAttempt(account: string, value: unknown): void {
   const next = value === null || value === undefined ? null : JSON.stringify(value);
   if (next === attempt) return;
   attempt = next;
   const { store } = sessionBridge();
+  const key = attemptKey(account);
   // One after another: "placed" must not be overtaken by the attempt before it
-  writes = writes.then(() => (next === null ? store.remove(ATTEMPT_KEY) : store.set(ATTEMPT_KEY, next))).catch(() => {});
+  const write: Promise<unknown> = (writes ?? Promise.resolve())
+    .then(() => (next === null ? store.remove(key) : store.set(key, next)))
+    .catch(() => {})
+    .finally(() => {
+      if (writes === write) writes = null;
+    });
+  writes = write;
 }
 
-/** Resolves once every attempt handed over so far is in the native store. */
-export const attemptSaved = (): Promise<unknown> => writes;
+/** Resolves once every attempt handed over so far is in the native store; null: all of them are. */
+export const attemptSaved = (): Promise<unknown> | null => writes;
 
-async function readCart(raw: string | null): Promise<string | null> {
+async function readCart(account: string, raw: string | null): Promise<string | null> {
   await writes;
-  const kept = await sessionBridge().store.get(ATTEMPT_KEY).catch(() => null);
+  const kept = await sessionBridge().store.get(attemptKey(account)).catch(() => null);
   attempt = kept;
   if (kept === null) return raw;
   const saved = parse(raw) ?? { state: {}, version: 0 };
@@ -67,7 +74,7 @@ async function readCart(raw: string | null): Promise<string | null> {
   }
 }
 
-/** Forgets what this module remembers of the account that is leaving (the native store is wiped by the sign-out). */
+/** Forgets what this module remembers of the account that is leaving. */
 export function forgetAttempt(): void {
   attempt = null;
 }
@@ -82,7 +89,7 @@ const accountStore: StateStorage = {
     } catch {
       // blocked storage: starts empty
     }
-    return name === CART_STORE ? readCart(raw) : raw;
+    return name === CART_STORE ? readCart(account, raw) : raw;
   },
   setItem: (name, value) => {
     const account = identity();
@@ -92,7 +99,7 @@ const accountStore: StateStorage = {
       const saved = parse(value);
       if (saved?.state) {
         const { checkoutAttempt, ...state } = saved.state;
-        saveAttempt(checkoutAttempt);
+        saveAttempt(account, checkoutAttempt);
         text = JSON.stringify({ ...saved, state });
       }
     }
@@ -105,7 +112,7 @@ const accountStore: StateStorage = {
   removeItem: (name) => {
     const account = identity();
     if (account === null || name === SESSION_STORE) return;
-    if (name === CART_STORE) saveAttempt(null);
+    if (name === CART_STORE) saveAttempt(account, null);
     try {
       local()?.removeItem(keyOf(name, account));
     } catch {

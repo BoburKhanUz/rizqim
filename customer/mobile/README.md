@@ -10,6 +10,7 @@ Kerak: Node 24, JDK 21, Android SDK 37 (`ANDROID_HOME`); avval shu papkada va `c
 scripts/build.sh demo                                                # namuna: server kerak emas, ma'lumot ilovaning ichida
 VITE_API_URL=https://<server>/api/v1 scripts/build.sh release        # haqiqiy ilova
 scripts/check.sh                                                     # skriptlar, versiyalar, Java testlari
+scripts/check-server.sh                                              # sessiya kodi haqiqiy backend bilan (Postgres kerak)
 ```
 
 APK: `android/app/build/outputs/apk/{demo,prod}/release/`. `build.sh` hajm (25 MB) va manifestni o'zi tekshiradi.

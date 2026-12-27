@@ -2,6 +2,7 @@ package uz.rizqim.app.session;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static uz.rizqim.app.session.SessionCoreTest.fixture;
 import static uz.rizqim.app.session.SessionCoreTest.map;
@@ -29,23 +30,16 @@ public class SessionPluginTest {
     /** Capacitor's own call object; what would go over the bridge is kept as text instead. */
     private static final class Call extends PluginCall {
 
-        final Map<String, Object> options;
         final BlockingQueue<String> answer = new LinkedBlockingQueue<>();
 
-        Call(String method, Map<String, Object> options) {
-            super(null, "RizqimSession", "1", method, null);
-            this.options = options;
+        Call(String method, Map<String, Object> options) throws Exception {
+            super(null, "RizqimSession", "1", method, Json.writeInto(new JSObject(), options));
         }
 
-        // Android's org.json, which holds the options in the app, is only a stub on the JVM
-        @Override
-        public String getString(String name, String otherwise) {
-            return (String) options.getOrDefault(name, otherwise);
-        }
-
+        // The very object whose text Capacitor posts to the page
         @Override
         public void resolve(JSObject data) {
-            answer.add(String.valueOf(data));
+            answer.add(data.toString());
         }
 
         @Override
@@ -67,12 +61,7 @@ public class SessionPluginTest {
 
     private final SessionCoreTest.FakeWire wire = new SessionCoreTest.FakeWire();
     private final SessionCoreTest.MemoryVault vault = new SessionCoreTest.MemoryVault();
-    private final SessionPlugin plugin = new SessionPlugin() {
-        @Override
-        void give(PluginCall call, Map<String, Object> answer) {
-            ((Call) call).answer.add(String.valueOf(answer));
-        }
-    };
+    private final SessionPlugin plugin = new SessionPlugin();
     private final List<String> heard = new ArrayList<>();
 
     private String call(String method, Object... options) throws Exception {
@@ -93,11 +82,12 @@ public class SessionPluginTest {
     }
 
     private static Map<String, Object> secretPair() {
-        return map("message", "", "data", map("token", "access-1", "token_expires_at", "2027-01-15T10:15:00+00:00", "refresh_token", SECRET, "refresh_token_expires_at", "2027-04-15T10:15:00+00:00"));
+        return map("message", "", "data", map("token", "access-1", "token_expires_at", "2027-01-15T10:15:00+00:00", "refresh_token", SECRET, "refresh_token_expires_at", "2027-04-15T10:15:00+00:00",
+            "user", map("id", 7), "device", map("uuid", "0190a3b0-0000-7000-8000-0000000000d1")));
     }
 
     private void expectNothingOfIt() {
-        for (String answer : heard) assertFalse(answer, answer.contains(SECRET) || answer.contains("refresh_token") || answer.contains("<refresh_token>"));
+        for (String answer : heard) assertFalse(answer, answer.contains(SECRET) || answer.contains("refresh_token") || answer.contains("refresh-token"));
     }
 
     @Test
@@ -109,7 +99,7 @@ public class SessionPluginTest {
 
         for (String signIn : new String[] { "verify", "selectAccount", "approval", "claim", "decline" }) {
             wire.replies.add(new Wire.Reply(200, secretPair(), null));
-            assertTrue(call(signIn).contains("status=200"));
+            assertTrue(call(signIn).contains("\"status\":200"));
         }
         // It is here, so the search below has something to find
         assertTrue(vault.values.containsValue(SECRET) || vault.values.toString().contains(SECRET));
@@ -125,7 +115,7 @@ public class SessionPluginTest {
             call("storeGet", "key", name.replaceFirst("^.*[/:]", ""));
         }
         wire.replies.add(new Wire.Reply(200, map("message", "", "data", map("refresh_token", SECRET)), null));
-        assertTrue(call("signOut").contains("told=true"));
+        assertTrue(call("signOut").contains("\"told\":true"));
         assertEquals(SECRET, wire.sent.get(wire.sent.size() - 1).body.get("refresh_token"));
         call("current");
         expectNothingOfIt();
@@ -142,12 +132,47 @@ public class SessionPluginTest {
             if (String.valueOf(fixture(name)).contains("refresh_token=")) withToken++;
             for (String method : new String[] { "verify", "selectAccount", "approval", "claim", "decline", "refresh" }) {
                 wire.replies.add(new Wire.Reply(200, fixture(name), null));
+                // Another name for the token in a new fixture would make the search below find nothing
+                if (String.valueOf(fixture(name)).contains("refresh_token=")) assertTrue(name, String.valueOf(fixture(name)).contains("refresh_token=<refresh-token>"));
                 call(method);
                 wire.replies.clear();
             }
         }
         assertTrue("fixtures with a refresh token: " + withToken, withToken >= 4);
         expectNothingOfIt();
+    }
+
+    /** The activity is made anew when the page's process dies: two cores would spend one refresh token twice. */
+    @Test
+    public void aSecondPluginOfTheProcessHasTheSameSessionAndGoesOnAfterTheFirstIsGone() throws Exception {
+        int[] made = { 0 };
+        SessionPlugin first = new SessionPlugin();
+        first.start(SessionPlugin.ofProcess(() -> {
+            made[0]++;
+            return new SessionCore(wire, vault, "Phone", "1.0.0");
+        }));
+        plugin.start(SessionPlugin.ofProcess(() -> {
+            throw new AssertionError("a second core");
+        }));
+        assertEquals(1, made[0]);
+        wire.replies.add(new Wire.Reply(200, secretPair(), null));
+        call("verify");
+        assertTrue(call("current").contains("access-1"));
+        assertSame(SessionPlugin.ofProcess(() -> null), SessionPlugin.ofProcess(() -> null));
+    }
+
+    @Test
+    public void unheardSignOutsAreSentAgainWhenTheAppComesBack() throws Exception {
+        plugin.start(new SessionCore(wire, vault, "Phone", "1.0.0"));
+        wire.replies.add(new Wire.Reply(200, secretPair(), null));
+        call("verify");
+        assertTrue(call("signOut").contains("\"told\":false"));
+        int sent = wire.sent.size();
+        wire.replies.add(new Wire.Reply(200, null, null));
+        plugin.handleOnResume();
+        for (int i = 0; i < 200 && vault.read("unheard_sign_outs") != null; i++) Thread.sleep(10);
+        assertEquals(sent + 1, wire.sent.size());
+        assertEquals("/auth/logout", wire.sent.get(sent).path);
     }
 
     @Test

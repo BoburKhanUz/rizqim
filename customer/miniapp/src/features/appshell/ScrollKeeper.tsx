@@ -16,8 +16,14 @@ const page: ScrollView = {
   onUserInput(listener) {
     const events = ['touchstart', 'wheel', 'keydown'] as const;
     for (const event of events) window.addEventListener(event, listener, { passive: true });
+    // The page's own scrollbar (Telegram on a computer): a press on it is nobody's click
+    const onScrollbar = (event: MouseEvent) => {
+      if (event.target === document.documentElement && event.clientX >= document.documentElement.clientWidth) listener();
+    };
+    window.addEventListener('mousedown', onScrollbar);
     return () => {
       for (const event of events) window.removeEventListener(event, listener);
+      window.removeEventListener('mousedown', onScrollbar);
     };
   },
 };

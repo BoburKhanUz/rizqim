@@ -19,17 +19,27 @@ import java.util.regex.Pattern;
  * rule it exists for: the refresh token never leaves this class except to the server. Methods block; the plugin calls them
  * off the main thread. Nothing here is ever logged.
  */
-final class SessionCore {
+class SessionCore {
 
     private static final Set<String> NATIVE_ONLY = new HashSet<>(Arrays.asList("refresh_token", "refresh_token_expires_at"));
     private static final Pattern STORE_KEY = Pattern.compile("[a-z0-9_.:-]{1,64}");
     private static final int LARGEST_VALUE = 64 * 1024;
+    private static final int MOST_KEYS = 32;
     private static final int MOST_UNHEARD = 5;
 
-    // Names in the vault. '/' is not allowed in a store key, so the page's keys can never name one of the first four.
+    // The server takes a spent refresh token once more for 30 s after the first time (auth.tokens.refresh_grace_seconds),
+    // for an answer that got lost on the way. A repeat begun within REPEAT_WITHIN_MS still arrives in that time.
+    private static final long[] REPEAT_AFTER_MS = { 0, 1_000 };
+    private static final long REPEAT_WITHIN_MS = 15_000;
+
+    // Names in the vault. '/' is not allowed in a store key, so the page's keys can never name one that is not its own.
     private static final String ACCESS = "session/access";
     private static final String ACCESS_EXPIRES = "session/access_expires";
     private static final String REFRESH = "session/refresh";
+    /** The server's own id of this device, from its answer. Not INSTALL, which only signs the phone in. */
+    private static final String DEVICE = "session/device";
+    /** Whose page/* values there are; outlives a session the server ended. */
+    private static final String ACCOUNT = "account";
     private static final String UNHEARD = "unheard_sign_outs";
     private static final String INSTALL = "install";
     private static final String PAGE = "page/";
@@ -41,6 +51,7 @@ final class SessionCore {
 
     /** Held by everything that changes the session, for as long as its request runs. */
     private final ReentrantLock changing = new ReentrantLock(true);
+    private final ReentrantLock resending = new ReentrantLock();
     private FutureTask<Map<String, Object>> refreshing;
 
     SessionCore(Wire wire, Vault vault, String deviceName, String appVersion) {
@@ -53,8 +64,14 @@ final class SessionCore {
     // --- the sign-in steps
 
     Map<String, Object> verify(String phone, String code) {
+        String install;
+        try {
+            install = install();
+        } catch (Vault.Unreadable e) {
+            return map("status", 503, "data", null, "message", "", "retryAfter", null); // a new id would be another phone
+        }
         return step("/auth/phone/verify", map("phone", phone, "code", code, "device",
-            map("type", "customer_mobile", "uuid", install(), "name", deviceName, "platform", "android", "app_version", appVersion)));
+            map("type", "customer_mobile", "uuid", install, "name", deviceName, "platform", "android", "app_version", appVersion)));
     }
 
     Map<String, Object> selectAccount(String selectionToken, String ref) {
@@ -74,10 +91,11 @@ final class SessionCore {
     }
 
     private Map<String, Object> step(String path, Map<String, Object> body) {
+        resendSignOuts();
         changing.lock();
         try {
             Wire.Reply reply = wire.post(path, body, null);
-            if (reply.status == 200) keep(reply);
+            if (reply.status == 200 && hasPair(reply)) signIn(reply);
             return map("status", reply.status, "data", withoutNativeFields(dataOf(reply)), "message", messageOf(reply), "retryAfter", retryAfterOf(reply));
         } finally {
             changing.unlock();
@@ -86,7 +104,7 @@ final class SessionCore {
 
     // --- the session
 
-    /** What the page may know of the stored session; null: signed out. */
+    /** What the page may know of the stored session; null: signed out. {@link Vault.Unreadable}: nobody can say now. */
     Map<String, Object> current() {
         String access = vault.read(ACCESS);
         if (access == null || vault.read(REFRESH) == null) return null;
@@ -131,30 +149,79 @@ final class SessionCore {
         changing.lock();
         try {
             String refresh = vault.read(REFRESH);
-            if (refresh == null) return map("state", "ended", "reason", null);
-            Wire.Reply reply = wire.post("/auth/refresh", map("refresh_token", refresh, "device_uuid", install()), null);
-            if (reply.status == 200 && keep(reply)) return map("state", "renewed", "session", current());
+            String device = vault.read(DEVICE);
+            if (refresh == null || device == null) {
+                forgetSession();
+                return map("state", "ended", "reason", null);
+            }
+            Map<String, Object> body = map("refresh_token", refresh, "device_uuid", device);
+            Wire.Reply reply = postUntilHeard(body);
+            if (reply.status == 200 && hasPair(reply)) {
+                vault.write(pairOf(reply));
+                return map("state", "renewed", "session", current());
+            }
             Map<String, Object> data = dataOf(reply);
             Object reason = data == null ? null : data.get("reason");
             if (reply.status == 401 || (reply.status == 403 && reason instanceof String)) {
-                wipe(null);
+                forgetSession();
                 return map("state", "ended", "reason", reason instanceof String ? reason : null);
             }
             return map("state", "unavailable", "status", reply.status);
+        } catch (Vault.Unreadable e) {
+            return map("state", "unavailable", "status", 0);
         } finally {
             changing.unlock();
         }
     }
 
+    /** A lost answer may have carried the only new pair: it is asked for again at once, while the server still gives it. */
+    private Wire.Reply postUntilHeard(Map<String, Object> body) {
+        long begun = now();
+        Wire.Reply reply = wire.post("/auth/refresh", body, null);
+        int status = reply.status;
+        for (long after : REPEAT_AFTER_MS) {
+            // Somebody waiting (a sign-out) needs no new pair
+            if (!isLost(reply) || changing.hasQueuedThreads()) break;
+            if (after > 0) pause(after);
+            if (now() - begun > REPEAT_WITHIN_MS) break;
+            reply = wire.post("/auth/refresh", body, null);
+            if (reply.status != 0) status = reply.status;
+        }
+        return reply.status == 0 && status != 0 ? new Wire.Reply(status, null, null) : reply;
+    }
+
+    private static boolean isLost(Wire.Reply reply) {
+        return reply.status == 0 || reply.status == 500 || reply.status == 502 || reply.status == 504 || (reply.status == 200 && !hasPair(reply));
+    }
+
+    void pause(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    long now() {
+        return System.nanoTime() / 1_000_000;
+    }
+
     Map<String, Object> signOut() {
         changing.lock();
         try {
-            String refresh = vault.read(REFRESH);
+            String refresh;
+            String access;
+            try {
+                refresh = vault.read(REFRESH);
+                access = vault.read(ACCESS);
+            } catch (Vault.Unreadable e) {
+                wipe(null); // signed out here whatever the phone can read
+                return map("told", false);
+            }
             if (refresh == null) {
                 wipe(null);
                 return map("told", true);
             }
-            String access = vault.read(ACCESS);
             // The device is signed out before the server is asked: a process killed meanwhile must not open signed in
             wipe(refresh);
             boolean told = heard(wire.post("/auth/logout", map("refresh_token", refresh), access));
@@ -165,10 +232,12 @@ final class SessionCore {
         }
     }
 
-    /** At start: the sign-outs the server never heard of. Without an answer they stay for the next start. */
+    /** The sign-outs the server never heard of: when the app comes to the front, and before every step of a sign-in. */
     void resendSignOuts() {
-        for (String refresh : unheard()) {
-            if (heard(wire.post("/auth/logout", map("refresh_token", refresh), null))) {
+        if (!resending.tryLock()) return;
+        try {
+            for (String refresh : unheard()) {
+                if (!heard(wire.post("/auth/logout", map("refresh_token", refresh), null))) return;
                 changing.lock();
                 try {
                     forgetUnheard(refresh);
@@ -176,6 +245,10 @@ final class SessionCore {
                     changing.unlock();
                 }
             }
+        } catch (Vault.Unreadable e) {
+            // next time
+        } finally {
+            resending.unlock();
         }
     }
 
@@ -185,17 +258,28 @@ final class SessionCore {
 
     // --- the device and the page's own small values
 
+    /** `sessionDevice`: this phone as the server names it in this session; the install id is nobody's business. */
     Map<String, Object> device() {
-        return map("uuid", install(), "platform", "android", "appVersion", appVersion);
+        String device;
+        try {
+            device = vault.read(DEVICE);
+        } catch (Vault.Unreadable e) {
+            device = null;
+        }
+        return map("sessionDevice", device, "platform", "android", "appVersion", appVersion);
     }
 
     String storeGet(String key) {
         return vault.read(storeName(key));
     }
 
-    void storeSet(String key, String value) {
+    synchronized void storeSet(String key, String value) {
+        String name = storeName(key);
         if (value.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > LARGEST_VALUE) throw new IllegalArgumentException("value too large");
-        vault.write(Collections.singletonMap(storeName(key), value));
+        int others = 0;
+        for (String there : vault.names()) if (there.startsWith(PAGE) && !there.equals(name)) others++;
+        if (others >= MOST_KEYS) throw new IllegalArgumentException("too many keys");
+        vault.write(Collections.singletonMap(name, value));
     }
 
     void storeRemove(String key) {
@@ -218,27 +302,65 @@ final class SessionCore {
         return uuid;
     }
 
-    /** Stores the pair of the answer, in one write; false: there is none in it. */
-    private boolean keep(Wire.Reply reply) {
+    private static boolean hasPair(Wire.Reply reply) {
         Map<String, Object> data = dataOf(reply);
-        if (data == null || !(data.get("token") instanceof String) || !(data.get("refresh_token") instanceof String)) return false;
+        return data != null && data.get("token") instanceof String && data.get("refresh_token") instanceof String;
+    }
+
+    /** The session of an answer that has one: always written in one step. */
+    private static Map<String, String> pairOf(Wire.Reply reply) {
+        Map<String, Object> data = dataOf(reply);
         Object expires = data.get("token_expires_at");
         Map<String, String> pair = new HashMap<>();
         pair.put(ACCESS, (String) data.get("token"));
         pair.put(ACCESS_EXPIRES, expires instanceof String ? (String) expires : "");
         pair.put(REFRESH, (String) data.get("refresh_token"));
-        vault.write(pair);
-        return true;
+        Object device = data.get("device") instanceof Map ? ((Map<?, ?>) data.get("device")).get("uuid") : null;
+        if (device instanceof String) pair.put(DEVICE, (String) device);
+        return pair;
+    }
+
+    private void signIn(Wire.Reply reply) {
+        Object user = dataOf(reply).get("user");
+        Object id = user instanceof Map ? ((Map<?, ?>) user).get("id") : null;
+        String account = id == null ? null : String.valueOf(id);
+        String before;
+        try {
+            before = vault.read(ACCOUNT);
+        } catch (Vault.Unreadable e) {
+            before = null;
+        }
+        Map<String, String> changes = namesFrom("session/");
+        // What the page stored for the person before stays only when it is proven to be the same one
+        if (account == null || !account.equals(before)) changes.putAll(namesFrom(PAGE));
+        changes.put(ACCOUNT, account);
+        changes.putAll(pairOf(reply));
+        vault.write(changes);
+    }
+
+    /** The server ended it. What the page stored stays for the same person's next sign-in. */
+    private void forgetSession() {
+        vault.write(namesFrom("session/"));
+    }
+
+    private Map<String, String> namesFrom(String start) {
+        Map<String, String> gone = new HashMap<>();
+        for (String name : vault.names()) if (name.startsWith(start)) gone.put(name, null);
+        return gone;
     }
 
     /** Everything of the person; `unheard`: the refresh token whose sign-out is about to be sent. */
     private void wipe(String unheard) {
-        Map<String, String> changes = new HashMap<>();
-        for (String name : vault.names()) {
-            if (name.startsWith("session/") || name.startsWith(PAGE)) changes.put(name, null);
-        }
+        Map<String, String> changes = namesFrom("session/");
+        changes.putAll(namesFrom(PAGE));
+        changes.put(ACCOUNT, null);
         if (unheard != null) {
-            List<String> waiting = unheard();
+            List<String> waiting;
+            try {
+                waiting = unheard();
+            } catch (Vault.Unreadable e) {
+                waiting = new ArrayList<>();
+            }
             waiting.add(unheard);
             while (waiting.size() > MOST_UNHEARD) waiting.remove(0);
             changes.put(UNHEARD, String.join("\n", waiting));

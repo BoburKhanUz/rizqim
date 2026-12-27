@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { FAKE_NATIVE_KEY } from './fakeNative'
-import { answer, daysAgo, expect, fixtureBody, test, type SessionServer } from './sessionServer'
+import { answer, daysAgo, expect, fixtureBody, INSTALL_ID, test, type SessionServer } from './sessionServer'
 
 // C1-W2: signing in with the installed app, and what stands before the app for somebody who is signed in. The answers are the
 // frozen fixtures; the native half (which alone knows the refresh token) runs outside the page (./sessionServer.ts).
@@ -44,6 +44,7 @@ async function expectNoRefreshToken(page: Page, session: SessionServer) {
   // The search works: the access token, which the page may know, is found
   expect(memory).toContain('access-of-session-')
   expect(memory).not.toContain('must-stay-native')
+  expect(memory).not.toContain(INSTALL_ID)
   expect(await kept(page)).not.toMatch(/must-stay-native|access-of-session/)
 }
 
@@ -66,6 +67,9 @@ test.describe('signing in', () => {
   test('a new account is asked for a name, once', async ({ page, session }) => {
     session.reply(VERIFY, session.signedIn('verify.200.new'))
     await enterCode(page)
+    await expect(heading(page, 'What is your name?')).toBeVisible()
+    // Closed at that question: it is still there when the app opens again
+    await page.reload()
     await expect(heading(page, 'What is your name?')).toBeVisible()
     await page.getByLabel('Name').fill('  Laylo ')
     await button(page, 'Save').click()
@@ -273,16 +277,18 @@ test.describe('the session', () => {
     }
     for (const path of session.refused) expect(session.sentTo(path).length).toBeGreaterThan(0)
     expect(session.sentTo('/auth/refresh')).toHaveLength(1)
-    expect(session.sentTo('/auth/refresh')[0]).toMatchObject({ native: true, body: { device_uuid: '0190a3b0-0000-7000-8000-0000000000d1' } })
+    expect(session.sentTo('/auth/refresh')[0]).toMatchObject({ native: true, body: { device_uuid: session.device } })
+    expect(session.device).not.toBe(INSTALL_ID)
     await expectNoRefreshToken(page, session)
   })
 
-  test('the refresh is refused: the sign-in screen, and the phone keeps nothing', async ({ page, session }) => {
+  test('the refresh is refused: the sign-in screen, and the phone keeps nothing but the cart, until another person comes', async ({ page, session }) => {
     const user = session.hold()
     await page.addInitScript((id) => {
       if (!sessionStorage.getItem('seeded')) {
         sessionStorage.setItem('seeded', '1')
         localStorage.setItem(`cart-storage:${id}`, '{"state":{"items":[],"storeName":"Evos"},"version":0}')
+        localStorage.setItem(`address-storage:${id}`, '{"state":{},"version":0}')
       }
     }, user.id)
     await page.goto('/')
@@ -291,8 +297,16 @@ test.describe('the session', () => {
     session.expireTokens()
     await page.goto('/orders')
     await expect(page.getByText('Your sign-in has expired. Sign in again.')).toBeVisible()
-    expect(session.holds()).toEqual({ session: false, values: [] })
-    expect(await page.evaluate((id) => Object.keys(localStorage).filter((key) => key.endsWith(`:${id}`)), user.id)).toEqual([])
+    await expect.poll(() => session.holds()).toEqual({ session: false, values: [] })
+    const keysOf = () => page.evaluate((id) => Object.keys(localStorage).filter((key) => key.endsWith(`:${id}`)), user.id)
+    expect(await keysOf()).toEqual([`cart-storage:${user.id}`])
+
+    session.reply(VERIFY, session.signedIn('verify.200.known', { id: 2002, name: 'Next' }))
+    await page.getByLabel('Your phone number').fill('907654321')
+    await button(page, 'Get a code').click()
+    await page.getByLabel('SMS code').fill('123456')
+    await expect(home(page)).toBeVisible()
+    expect(await keysOf()).toEqual([])
   })
 
   test('no connection while renewing is not a sign-out', async ({ page, session }) => {

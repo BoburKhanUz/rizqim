@@ -20,6 +20,9 @@ public class MainActivity extends BridgeActivity {
     /** The system's own large-text setting is followed up to here; beyond it the page's rows break. */
     private static final float LARGEST_TEXT = 1.3f;
 
+    /** Of the process: it outlives the activity that starts again. */
+    private static final PageDeaths pageDeaths = new PageDeaths();
+
     private volatile boolean pageReady;
 
     @Override
@@ -31,11 +34,15 @@ public class MainActivity extends BridgeActivity {
 
         registerPlugin(ShellPlugin.class);
         registerPlugin(SessionPlugin.class);
+        // An instance: Capacitor registers those last, so it takes the place of the library's own "Browser"
+        bridgeBuilder.addPluginInstance(new PaymentTabPlugin());
         bridgeBuilder.addWebViewListener(new WebViewListener() {
-            // The system takes the page's process first when memory runs out: start the page again instead of crashing
+            // The system takes the page's process first when memory runs out: start the page again instead of crashing. One
+            // that keeps dying closes the app: the person can open it again, a loop they could not leave.
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-                recreate();
+                if (pageDeaths.mayStartAgain(SystemClock.elapsedRealtime())) recreate();
+                else finishAndRemoveTask();
                 return true;
             }
         });

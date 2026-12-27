@@ -9,7 +9,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Android's org.json to plain maps and back: the rules (SessionCore) are tested on the JVM, where org.json is a stub. */
+/** Android's org.json to plain maps and back. */
 final class Json {
 
     private Json() {}

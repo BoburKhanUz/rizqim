@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StateStorage } from 'zustand/middleware';
 import { setIdentity } from '../session/identity';
-import { ATTEMPT_KEY, attemptSaved, followAccount, forgetAttempt } from './accountStorage';
+import { attemptKey, attemptSaved, followAccount, forgetAttempt } from './accountStorage';
 
 const held = new Map<string, string>();
 vi.mock('../session/bridge', () => ({
@@ -55,10 +55,26 @@ describe('the stores of whoever is signed in', () => {
     void storage.setItem('cart-storage', cart({ key: 'k', body: { phone: '+998901234567' } }));
     await attemptSaved();
     expect(JSON.stringify({ ...localStorage })).not.toMatch(/998901234567|checkoutAttempt/);
-    expect(held.get(ATTEMPT_KEY)).toContain('+998901234567');
+    expect(held.get(attemptKey('1'))).toContain('+998901234567');
     expect(JSON.parse((await storage.getItem('cart-storage'))!)).toEqual(JSON.parse(cart({ key: 'k', body: { phone: '+998901234567' } })));
     void storage.setItem('cart-storage', cart(null));
     await attemptSaved();
-    expect(held.has(ATTEMPT_KEY)).toBe(false);
+    expect(held.has(attemptKey('1'))).toBe(false);
   });
+
+  it('never gives one person’s open attempt to another', async () => {
+    setIdentity('1');
+    void storage.setItem('cart-storage', cart({ key: 'k' }));
+    await attemptSaved();
+    forgetAttempt();
+    setIdentity('2');
+    expect(await storage.getItem('cart-storage')).toBeNull();
+    void storage.setItem('cart-storage', cart(null));
+    await attemptSaved();
+    forgetAttempt();
+    setIdentity('1');
+    expect(await storage.getItem('cart-storage')).toContain('"k"');
+  });
+
+  it('fits the keys the native store takes', () => expect(attemptKey('1000')).toMatch(/^[a-z0-9_.:-]{1,64}$/));
 });

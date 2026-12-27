@@ -5,11 +5,13 @@ import { NATIVE_ONLY_FIELDS, SESSION_PATHS, type HeldSession, type RefreshOutcom
 
 interface FakeOptions {
   baseUrl?: string;
-  device?: SessionDevice;
+  device?: Omit<SessionDevice, 'sessionDevice'>;
   send?: typeof fetch;
 }
 
 type Body = Record<string, unknown>;
+
+const INSTALL_ID = '0190a3b0-0000-7000-8000-00000000feed';
 
 const isRecord = (value: unknown): value is Body => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -24,9 +26,10 @@ function withoutNativeFields(value: unknown): unknown {
 export function createFakeSessionBridge(options: FakeOptions = {}): SessionBridge {
   const baseUrl = options.baseUrl ?? (import.meta.env.VITE_API_URL || '/api/v1');
   const send: typeof fetch = options.send ?? ((...args) => fetch(...args));
-  const device: SessionDevice = options.device ?? { uuid: '0190a3b0-0000-7000-8000-00000000feed', platform: 'android', appVersion: '0.0.0' };
+  const device = options.device ?? { platform: 'android' as const, appVersion: '0.0.0' };
   const values = new Map<string, string>();
-  let held: (HeldSession & { refreshToken: string }) | null = null;
+  let held: (HeldSession & { refreshToken: string; device: string }) | null = null;
+  let account: unknown = null;
   let refreshing: Promise<RefreshOutcome> | null = null;
 
   const post = async (path: string, body: Body, bearer?: string): Promise<{ answer: SessionAnswer; data: Body | null }> => {
@@ -55,29 +58,34 @@ export function createFakeSessionBridge(options: FakeOptions = {}): SessionBridg
 
   const keep = (data: Body | null): HeldSession | null => {
     if (!data || typeof data.token !== 'string' || typeof data.refresh_token !== 'string') return null;
-    held = { accessToken: data.token, accessTokenExpiresAt: String(data.token_expires_at ?? ''), refreshToken: data.refresh_token };
+    held = { accessToken: data.token, accessTokenExpiresAt: String(data.token_expires_at ?? ''), refreshToken: data.refresh_token, device: isRecord(data.device) ? String(data.device.uuid) : (held?.device ?? '') };
     return { accessToken: held.accessToken, accessTokenExpiresAt: held.accessTokenExpiresAt };
   };
 
   const step = async (path: string, body: Body): Promise<SessionAnswer> => {
     const { answer, data } = await post(path, body);
-    if (answer.status === 200) keep(data);
+    if (answer.status === 200 && keep(data)) {
+      const next = isRecord(data?.user) ? data.user.id : undefined;
+      if (next === undefined || next !== account) values.clear();
+      account = next;
+    }
     return answer;
   };
 
   const wipe = () => {
     held = null;
+    account = null;
     values.clear();
   };
 
   const runRefresh = async (): Promise<RefreshOutcome> => {
     if (!held) return { state: 'ended', reason: null };
-    const { answer, data } = await post(SESSION_PATHS.refresh, { refresh_token: held.refreshToken, device_uuid: device.uuid });
+    const { answer, data } = await post(SESSION_PATHS.refresh, { refresh_token: held.refreshToken, device_uuid: held.device });
     const session = answer.status === 200 ? keep(data) : null;
     if (session) return { state: 'renewed', session };
     const reason = typeof answer.data?.reason === 'string' ? answer.data.reason : null;
     if (answer.status === 401 || (answer.status === 403 && reason !== null)) {
-      wipe();
+      held = null;
       return { state: 'ended', reason };
     }
     return { state: 'unavailable', status: answer.status };
@@ -85,7 +93,7 @@ export function createFakeSessionBridge(options: FakeOptions = {}): SessionBridg
 
   return {
     verify: ({ phone, code }) =>
-      step(SESSION_PATHS.verify, { phone, code, device: { type: 'customer_mobile', uuid: device.uuid, name: 'Web', platform: device.platform, app_version: device.appVersion } }),
+      step(SESSION_PATHS.verify, { phone, code, device: { type: 'customer_mobile', uuid: INSTALL_ID, name: 'Web', platform: device.platform, app_version: device.appVersion } }),
     selectAccount: (input) => step(SESSION_PATHS.selectAccount, { ...input }),
     approval: (input) => step(SESSION_PATHS.approval, { ...input }),
     decline: (input) => step(SESSION_PATHS.decline, { ...input }),
@@ -100,7 +108,7 @@ export function createFakeSessionBridge(options: FakeOptions = {}): SessionBridg
       const { answer } = await post(SESSION_PATHS.signOut, { refresh_token: ending.refreshToken }, ending.accessToken);
       return { told: answer.status === 200 };
     },
-    device: () => Promise.resolve(device),
+    device: () => Promise.resolve({ ...device, sessionDevice: held?.device ?? null }),
     store: {
       get: (key) => Promise.resolve(values.get(key) ?? null),
       set: (key, value) => Promise.resolve(void values.set(key, value)),

@@ -7,15 +7,16 @@ import { authClient } from '../../../services/authClient';
 import { useAuthStore } from '../../../store/authStore';
 import { useConsentStore } from '../../../store/consentStore';
 import type { ApiUser, Store } from '../../../types';
-import { closeStoresOf, openStoresOf } from './accountStores';
+import { closeStoresOf, forgetOthersThan, openStoresOf } from './accountStores';
 import { sessionBridge } from './bridge';
+import { attemptSaved } from '../storage/accountStorage';
 import { identity } from './identity';
 
 export type SessionPhase =
   /** Asking the plugin. */
   | 'starting'
   | 'signedOut'
-  /** A session is held, but nobody could be asked whose it is (the first sign-in was cut off, no connection now). */
+  /** Whose session it is nobody could say now: the first sign-in was cut off and there is no connection, or the phone cannot open its store. */
   | 'unreachable'
   | 'signedIn';
 
@@ -40,6 +41,8 @@ interface SessionState {
 export const useSession = create<SessionState>()(() => ({ phase: 'starting', farewell: null, isNew: false, deletion: null }));
 
 const PERSON_KEY = 'person';
+// The account whose person was not asked for a name yet: the app may be closed at that question
+const ASK_NAME_KEY = 'ask-name';
 /** Renewed this long before the token runs out. */
 export const RENEW_AHEAD_MS = 60_000;
 
@@ -88,6 +91,19 @@ export function keepPerson(person: Person): void {
   void sessionBridge().store.set(PERSON_KEY, JSON.stringify(person)).catch(() => {});
 }
 
+function forget(key: string): void {
+  void sessionBridge().store.remove(key).catch(() => {});
+}
+
+/** The name was given, or the person does not want to. */
+export function nameAnswered(): void {
+  useSession.setState({ isNew: false });
+  forget(ASK_NAME_KEY);
+}
+
+const mustAskName = async (person: Person): Promise<boolean> =>
+  (await sessionBridge().store.get(ASK_NAME_KEY).catch(() => null)) === String(person.user.id);
+
 async function enter(token: string, person: Person): Promise<void> {
   changing = true;
   try {
@@ -106,11 +122,15 @@ export async function beginSession(data: Record<string, unknown>): Promise<boole
   if (!person || typeof data.token !== 'string' || data.token === '') return false;
   epoch += 1;
   noteExpiry(data.token_expires_at);
+  const isNew = data.is_new_user === true;
+  forgetOthersThan(String(person.user.id));
   await enter(data.token, person);
   keepPerson(person);
+  if (isNew) void sessionBridge().store.set(ASK_NAME_KEY, String(person.user.id)).catch(() => {});
+  else forget(ASK_NAME_KEY);
   // The sign-in screen carried the consent sentence: marked before the app is there, or it would show it once more
   useConsentStore.getState().markNoticeSeen();
-  useSession.setState({ phase: 'signedIn', farewell: null, isNew: data.is_new_user === true, deletion: readDeletion(data.deletion) });
+  useSession.setState({ phase: 'signedIn', farewell: null, isNew, deletion: readDeletion(data.deletion) });
   return true;
 }
 
@@ -121,7 +141,8 @@ function leave(farewell: Farewell): void {
   const account = identity();
   // The token and what was read with it go first, then the person's stores
   clearSession();
-  closeStoresOf(account);
+  // A session the server ended is not the person's wish: their cart waits for them
+  closeStoresOf(account, farewell === 'ended');
   changing = false;
   useSession.setState({ phase: 'signedOut', farewell, isNew: false, deletion: null });
 }
@@ -129,6 +150,9 @@ function leave(farewell: Farewell): void {
 /** Signs out: this phone forgets the person at once; the plugin tells the server (and again later if it could not). */
 export async function endSession(farewell: Farewell = null): Promise<void> {
   leave(farewell);
+  // An attempt still on its way to the native store would land there after the plugin has emptied it
+  const landing = attemptSaved();
+  if (landing) await landing;
   await sessionBridge().signOut().catch(() => {});
 }
 
@@ -146,7 +170,8 @@ async function runRenewal(): Promise<string | null> {
     return outcome.session.accessToken;
   }
   if (outcome.state === 'unavailable') throw unanswered();
-  // The plugin has wiped its side already
+  // The plugin has wiped the session; who the person was is the page's own to forget
+  forget(PERSON_KEY);
   leave(outcome.reason === 'account_erased' ? 'erased' : 'ended');
   return null;
 }
@@ -191,8 +216,12 @@ async function storedPerson(): Promise<Person | null> {
 async function runStart(): Promise<void> {
   useSession.setState({ phase: 'starting' });
   const mine = epoch;
-  const held = await sessionBridge().current().catch(() => null);
+  const held = await sessionBridge().current().catch(() => 'unknown' as const);
   if (mine !== epoch) return;
+  if (held === 'unknown') {
+    useSession.setState({ phase: 'unreachable' });
+    return;
+  }
   if (!held) {
     useSession.setState({ phase: 'signedOut' });
     return;
@@ -207,8 +236,10 @@ async function runStart(): Promise<void> {
     if (token === null) return;
   }
   if (person) {
+    const isNew = await mustAskName(person);
+    if (mine !== epoch) return;
     await enter(token, person);
-    useSession.setState({ phase: 'signedIn' });
+    useSession.setState({ phase: 'signedIn', isNew });
     return;
   }
   // Signed in, but the app was closed before it wrote down who
@@ -218,9 +249,10 @@ async function runStart(): Promise<void> {
     useSession.setState({ phase: 'unreachable' });
     return;
   }
+  const isNew = await mustAskName(known.person);
   await enter(token, known.person);
   keepPerson(known.person);
-  useSession.setState({ phase: 'signedIn', deletion: known.deletion });
+  useSession.setState({ phase: 'signedIn', isNew, deletion: known.deletion });
 }
 
 /** Asks the plugin who is signed in. Once per page; again only from 'unreachable'. */

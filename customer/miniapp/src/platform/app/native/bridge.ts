@@ -199,7 +199,6 @@ export function createBridge(plugins: ShellPlugins, effects: () => Promise<Effec
   });
   void app.addListener('appUrlOpen', ({ url }) => {
     if (readLink(url) === 'payReturn') reread();
-    else void effects().then(({ openPath }) => openPath('/'));
   });
   // The payment tab was closed by hand: paid or not, only the server says
   void browser.addListener('browserFinished', reread);

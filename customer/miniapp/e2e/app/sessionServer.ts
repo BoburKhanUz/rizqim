@@ -18,6 +18,9 @@ import { APP_API_ORIGIN, expect, test as base } from './fixtures'
 export { expect }
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), '../../../../packages/api-spec/fixtures/customer')
+
+/** What the phone calls itself in `verify`. The server gives the device another id in its answer, and knows it by that one only. */
+export const INSTALL_ID = '0190a3b0-0000-7000-8000-00000000beef'
 type Json = Record<string, unknown>
 
 /** The body of a frozen answer (a fresh copy). */
@@ -51,7 +54,11 @@ export class SessionServer {
   readonly sent: Sent[] = []
   /** What each path answers next: a list is used up one by one, its last entry stays. */
   private answers = new Map<Path, Answer[]>()
-  private held: { access: string; refresh: string; expiresAt: string } | null = null
+  private held: { access: string; refresh: string; expiresAt: string; device: string } | null = null
+  /** The device the server named in the last pair it gave out. */
+  device = ''
+  /** Whose `values` they are. */
+  private person: unknown = null
   private count = 0
   private readonly values = new Map<string, string>()
   /** All refresh tokens ever given out: none may be found in the page. */
@@ -105,6 +112,7 @@ export class SessionServer {
     this.good.add(token)
     const body = fixtureBody(name)
     Object.assign(body.data, { token, refresh_token: refresh, token_expires_at: new Date(Date.now() + minutes * 60_000).toISOString(), user, deletion: this.deletion })
+    this.device = String((body.data.device as Json).uuid)
     return { status: 200, body: body as unknown as Json }
   }
 
@@ -134,7 +142,10 @@ export class SessionServer {
   }
 
   private keep(data: Json): void {
-    this.held = { access: String(data.token), refresh: String(data.refresh_token), expiresAt: String(data.token_expires_at) }
+    this.held = { access: String(data.token), refresh: String(data.refresh_token), expiresAt: String(data.token_expires_at), device: String((data.device as Json).uuid) }
+    const id = (data.user as Json).id
+    if (id !== this.person) this.values.clear()
+    this.person = id
   }
 
   private take(path: Path): Reply | null {
@@ -147,6 +158,7 @@ export class SessionServer {
 
   private wipe(): void {
     this.held = null
+    this.person = null
     this.values.clear()
   }
 
@@ -154,6 +166,8 @@ export class SessionServer {
     this.sent.push({ path, body, native: true })
     // As long as a request takes: whatever is asked for meanwhile really overlaps it
     await new Promise((resolve) => setTimeout(resolve, 40))
+    // As the server does (TokenService): a refresh token sent with another device than its own ends the whole session
+    if (path === '/auth/refresh' && body.device_uuid !== this.device) return { status: 401, body: { success: false, message: '', data: { reason: 'refresh_invalid' } } }
     return this.take(path)
   }
 
@@ -173,7 +187,7 @@ export class SessionServer {
   async plugin(method: string, input: Json): Promise<unknown> {
     switch (method) {
       case 'verify':
-        return this.step('/auth/phone/verify', { ...input, device: { type: 'customer_mobile', uuid: '0190a3b0-0000-7000-8000-0000000000d1' } })
+        return this.step('/auth/phone/verify', { ...input, device: { type: 'customer_mobile', uuid: INSTALL_ID } })
       case 'selectAccount':
         return this.step('/auth/phone/select-account', input)
       case 'approval':
@@ -186,13 +200,13 @@ export class SessionServer {
         return this.held && { accessToken: this.held.access, accessTokenExpiresAt: this.held.expiresAt }
       case 'refresh': {
         if (!this.held) return { state: 'ended', reason: null }
-        const reply = await this.post('/auth/refresh', { refresh_token: this.held.refresh, device_uuid: '0190a3b0-0000-7000-8000-0000000000d1' })
+        const reply = await this.post('/auth/refresh', { refresh_token: this.held.refresh, device_uuid: this.held.device })
         if (reply?.status === 200) {
           this.keep(reply.body.data as Json)
           return { state: 'renewed', session: { accessToken: this.held.access, accessTokenExpiresAt: this.held.expiresAt } }
         }
         if (reply?.status === 401) {
-          this.wipe()
+          this.held = null
           return { state: 'ended', reason: (reply.body.data as Json | null)?.reason ?? null }
         }
         return { state: 'unavailable', status: reply?.status ?? 0 }
@@ -204,7 +218,7 @@ export class SessionServer {
         return { told: (await this.post('/auth/logout', { refresh_token: ending.refresh })) !== null }
       }
       case 'device':
-        return { uuid: '0190a3b0-0000-7000-8000-0000000000d1', platform: 'android', appVersion: '1.0.0' }
+        return { sessionDevice: this.held?.device ?? null, platform: 'android', appVersion: '1.0.0' }
       case 'store.get':
         return this.values.get(String(input.key)) ?? null
       case 'store.set':

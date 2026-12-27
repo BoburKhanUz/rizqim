@@ -14,7 +14,7 @@ import { useAuthStore } from '../../../store/authStore';
 import { useLanguageStore } from '../../../store/languageStore';
 import { native } from '../native';
 import { sessionBridge } from '../session/bridge';
-import { endSession, startSession, useSession, type PendingDeletion } from '../session/session';
+import { endSession, nameAnswered, startSession, type PendingDeletion } from '../session/session';
 import { answerNotice, cancelDeletion, proveNumber, saveName, sendProofCode, snoozeProof, type SignInNotice } from './account';
 import { supportUrl, useAppConfig } from './appConfig';
 import { SNOOZE_MS } from './proof';
@@ -135,7 +135,7 @@ export function NameScreen() {
   const t = signinTexts.use();
   const [name, setName] = useState('');
   const { busy, error, ask, clear } = useAsk();
-  const done = () => useSession.setState({ isNew: false });
+  const done = nameAnswered;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (name.trim() && (await ask(() => saveName(name.trim())))) done();

@@ -83,6 +83,17 @@ android {
         sourceCompatibility JavaVersion.VERSION_21
         targetCompatibility JavaVersion.VERSION_21
     }
+    testOptions {
+        unitTests.all {
+            // scripts/check-server.sh: RealServerTest speaks TLS with a certificate made for that run
+            if (System.getenv('RIZQIM_SERVER')) {
+                systemProperty 'javax.net.ssl.trustStore', System.getenv('RIZQIM_SERVER_TRUST')
+                systemProperty 'javax.net.ssl.trustStorePassword', 'changeit'
+                outputs.upToDateWhen { false }
+                testLogging.showStandardStreams = true
+            }
+        }
+    }
     androidResources {
         // The libraries bring texts in 80 languages; the app speaks three
         localeFilters += ['uz', 'ru', 'en']
@@ -123,6 +134,7 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
+    testRuntimeOnly project(':orgjson')
 }
 
 apply from: 'capacitor.build.gradle'

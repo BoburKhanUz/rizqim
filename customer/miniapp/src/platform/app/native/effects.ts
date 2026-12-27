@@ -20,8 +20,10 @@ export function onAccount(listener: () => void): void {
 }
 
 export async function sendToken(token: string): Promise<void> {
-  const { uuid, platform, appVersion } = await sessionBridge().device();
-  await api.post('/devices', { type: 'customer_mobile', uuid, platform, app_version: appVersion, push_token: token });
+  // The device the sign-in made. The sign-out takes the token off it again (docs/PUSH.md, 4)
+  const { sessionDevice } = await sessionBridge().device();
+  if (!sessionDevice) throw new Error('no device of the session');
+  await api.put(`/devices/${encodeURIComponent(sessionDevice)}/push-token`, { push_token: token });
 }
 
 export function reread(): void {

@@ -33,6 +33,10 @@ describe('the stand-in for the session plugin', () => {
     expect(JSON.stringify(both)).not.toContain('kept');
     await bridge.refresh();
     expect(bodies().slice(1).map(({ body }) => body.refresh_token)).toEqual(['kept-1', 'kept-2']);
+    // The device as the server names it, not the install id of `verify`
+    expect(bodies().slice(1).map(({ body }) => body.device_uuid)).toEqual([known.data.device.uuid, known.data.device.uuid]);
+    expect((bodies()[0].body.device as { uuid: string }).uuid).not.toBe(known.data.device.uuid);
+    expect((await bridge.device()).sessionDevice).toBe(known.data.device.uuid);
   });
 
   it('keeps the session when nobody answers, and forgets it on a refusal', async () => {
@@ -44,7 +48,24 @@ describe('the stand-in for the session plugin', () => {
     expect(await bridge.current()).not.toBeNull();
     expect(await bridge.refresh()).toEqual({ state: 'ended', reason: 'refresh_expired' });
     expect(await bridge.current()).toBeNull();
-    expect(await bridge.store.get('person')).toBeNull();
+    // What the page stored is the page's to forget: the same person may come back to it
+    expect(await bridge.store.get('person')).toBe('{}');
+  });
+
+  it('empties the store for another person, and at a sign-out', async () => {
+    const other = { ...pair(2), data: { ...pair(2).data, user: { ...known.data.user, id: 2000 } } };
+    const { bridge } = setUp(json(200, pair(1)), json(401, {}), json(200, pair(1)), json(200, other), json(200, {}));
+    await bridge.verify({ phone: 'p', code: 'c' });
+    await bridge.store.set('a', '1');
+    await bridge.refresh();
+    await bridge.verify({ phone: 'p', code: 'c' });
+    expect(await bridge.store.get('a')).toBe('1');
+    await bridge.verify({ phone: 'q', code: 'c' });
+    expect(await bridge.store.get('a')).toBeNull();
+    await bridge.store.set('a', '2');
+    await bridge.signOut();
+    expect(await bridge.store.get('a')).toBeNull();
+    expect((await bridge.device()).sessionDevice).toBeNull();
   });
 
   it('signs out with the refresh token a running renewal brings', async () => {

@@ -11,13 +11,18 @@
 // General rules for the plugin
 // - Requests go to `<VITE_API_URL><path>` as JSON with `Accept: application/json`. The page passes no address and no
 //   header; the plugin knows the API address of its build (https only in a release).
-// - The plugin adds `device: {type: "customer_mobile", uuid, name, platform, app_version, push_token?}` to `verify` and
-//   `device_uuid` to `refresh`. `uuid` is made once per install, kept in the native store, survives a sign-out and is never
-//   logged.
+// - The plugin adds `device: {type: "customer_mobile", uuid, name, platform, app_version}` to `verify`. This `uuid` is the
+//   install id: made once per install, kept in the native store, survives a sign-out, is never logged and never reaches
+//   the page.
+// - To `refresh` it adds `device_uuid`: `data.device.uuid` of the sign-in answer, the server's own id of the device. It is
+//   NOT the install id; for any other value the server revokes the whole session.
 // - A promise of this interface is never rejected for what the server or the network did: no answer is `status: 0`.
-//   It may reject only when the plugin itself is broken (the page then shows the "try again" text).
+//   It may reject only when the plugin itself is broken, or when the phone cannot open its store now (the page then shows
+//   the "try again" text, and never takes it for "signed out").
 // - Calls that write the session (the sign-in steps, `refresh`, `signOut`) run one after another inside the plugin: a
 //   sign-out waits for a running refresh and then ends the session with the NEWEST refresh token.
+// - A refresh whose answer got lost is repeated at once, twice at most, while the server still takes the spent token.
+// - One plugin state per process: a page or an activity that starts again finds the same session.
 // - Nothing of a request or an answer goes to the system log.
 
 /** POST paths behind each step: the plugin sends to these and to no other. */
@@ -56,14 +61,17 @@ export interface HeldSession {
 export type RefreshOutcome =
   /** A new pair was stored; this is its access token. */
   | { state: 'renewed'; session: HeldSession }
-  /** The server refused the refresh token (401, or 403 with a reason), or there is none: the plugin wiped the session. */
+  /**
+   * The server refused the refresh token (401, or 403 with a reason), or there is none: the plugin wiped the session. What
+   * the page put into `store` is still there, for the same person's next sign-in.
+   */
   | { state: 'ended'; reason: string | null }
   /** No answer, 429 or 5xx: the session is untouched and may be tried again. */
   | { state: 'unavailable'; status: number };
 
 export interface SessionDevice {
-  /** The install's own id (see above). The page shows it nowhere and keeps no copy. */
-  uuid: string;
+  /** The server's id of this device in the session that is held; null: signed out. */
+  sessionDevice: string | null;
   platform: 'android' | 'ios';
   /** Semver, sent as X-Rizqim-App-Version with GET /app/config. */
   appVersion: string;
@@ -78,7 +86,10 @@ export interface SessionBridge {
   decline(input: { approval_token: string }): Promise<SessionAnswer>;
   claim(input: { claim_token: string; answer: 'mine' | 'not_mine' }): Promise<SessionAnswer>;
 
-  /** The stored session, also when its access token ran out (the page then calls `refresh`); null: signed out. No request. */
+  /**
+   * The stored session, also when its access token ran out (the page then calls `refresh`); null: signed out. No request.
+   * Rejects when the phone cannot say.
+   */
   current(): Promise<HeldSession | null>;
 
   /** Spends the stored refresh token. The plugin runs one at a time: a call made meanwhile gets the same outcome. */
@@ -87,7 +98,8 @@ export interface SessionBridge {
   /**
    * Ends the session: POST /auth/logout, ALWAYS with `refresh_token` in the body (and the access token as the bearer when
    * there is one), then wipes the session and `store` whatever the server said. With no answer (`told: false`) the plugin
-   * keeps that refresh token in a slot of its own, used for nothing but sending this sign-out again at the next start.
+   * keeps that refresh token in a slot of its own, used for nothing but sending this sign-out again: whenever the app comes
+   * to the front, and before every step of a sign-in.
    */
   signOut(): Promise<{ told: boolean }>;
 
@@ -95,7 +107,8 @@ export interface SessionBridge {
 
   /**
    * Small values that must not lie in the WebView's localStorage (the signed-in person, the open checkout attempt).
-   * Encrypted at rest, wiped by `signOut` and by a refresh that ended. Keys: [a-z0-9_.:-]{1,64}; values up to 64 KB.
+   * Encrypted at rest, wiped by `signOut` and when another person signs in. Keys: [a-z0-9_.:-]{1,64}, 32 at most; values up
+   * to 64 KB.
    */
   store: {
     get(key: string): Promise<string | null>;

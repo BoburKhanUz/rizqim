@@ -31,9 +31,14 @@ export function useSignInFlow(port: SignInPort) {
   // Counts what the person asked for: the answer to an older question changes nothing
   const turn = useRef(0);
   const running = useRef(false);
+  // The question to Telegram that is on its way, and an "approved" that came while something else was asked: the server
+  // says it once
+  const polling = useRef<Promise<void> | null>(null);
+  const approved = useRef<SignInResult | null>(null);
 
   const go = useCallback((next: Step, problem: Failure | null = null) => {
     turn.current += 1;
+    approved.current = null;
     setStep(next);
     setFailure(problem);
     setResent(false);
@@ -114,8 +119,12 @@ export function useSignInFlow(port: SignInPort) {
       const mine = turn.current;
       const answer = await port.approval({ approval_token: waitingFor }).catch(() => broken);
       asking = false;
-      if (over || mine !== turn.current) return;
+      if (over) return;
       const result = readSignIn(answer);
+      if (mine !== turn.current) {
+        if (result.kind !== 'pending' && result.kind !== 'failed') approved.current = result;
+        return;
+      }
       if (result.kind === 'pending') return setFailure(null);
       if (result.kind === 'failed' && !START_OVER.includes(result.failure.code)) {
         // No connection, a limit, a server in trouble: the question stays open
@@ -125,8 +134,11 @@ export function useSignInFlow(port: SignInPort) {
       }
       await follow(result);
     };
-    const timer = setInterval(() => void poll(), POLL_MS);
-    const stop = port.onReturn(() => void poll());
+    const look = () => {
+      if (!asking) polling.current = poll();
+    };
+    const timer = setInterval(look, POLL_MS);
+    const stop = port.onReturn(look);
     return () => {
       over = true;
       clearInterval(timer);
@@ -149,7 +161,14 @@ export function useSignInFlow(port: SignInPort) {
     sendCode: () => run(() => send(false)),
     resendCode: () => run(() => send(true)),
     verify: (code: string) => ask(() => port.verify({ phone: `${UZ_PHONE_PREFIX}${phone}`, code }), 'code'),
-    withoutTelegram: (token: string) => ask(() => port.decline({ approval_token: token })),
+    withoutTelegram: (token: string) =>
+      run(async () => {
+        const mine = turn.current;
+        const result = readSignIn(await port.decline({ approval_token: token }));
+        // Refused perhaps because the approval came first
+        if (result.kind === 'failed') await polling.current;
+        await follow((result.kind === 'failed' && mine === turn.current && approved.current) || result);
+      }),
     claim: (token: string, answer: 'mine' | 'not_mine') => ask(() => port.claim({ claim_token: token, answer })),
     choose: (token: string, ref: string) => ask(() => port.selectAccount({ selection_token: token, ref })),
     toPhone: () => go({ name: 'phone' }),

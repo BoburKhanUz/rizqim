@@ -30,15 +30,29 @@ public class ShellPlugin extends Plugin {
     @PluginMethod
     public void openExternal(PluginCall call) {
         String url = call.getString("url");
-        if (!OutsideAddress.isAllowed(url)) {
-            call.reject("address");
-            return;
-        }
+        if (!OutsideAddress.isAllowed(url)) call.reject("address");
+        else if (open(Uri.parse(url))) call.resolve();
+        else call.reject("nothing opens it");
+    }
+
+    /**
+     * The page leaving by itself. Capacitor asks here first, and would otherwise hand any address at all to the phone
+     * (Bridge.launchIntent). true: the page does not go there.
+     */
+    @Override
+    public Boolean shouldOverrideLoad(Uri url) {
+        String app = getBridge().getScheme() + "://" + getBridge().getHost();
+        OutsideAddress.Way way = OutsideAddress.wayOf(url.toString(), app);
+        if (way == OutsideAddress.Way.OUT) open(url);
+        return way != OutsideAddress.Way.HERE;
+    }
+
+    private boolean open(Uri url) {
         try {
-            getContext().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            call.resolve();
+            getContext().startActivity(new Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
         } catch (ActivityNotFoundException e) {
-            call.reject("nothing opens it");
+            return false;
         }
     }
 

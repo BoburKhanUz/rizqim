@@ -4,8 +4,9 @@ const ORDER = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 // The return from the payment page (infra/links/, plan 3.6). Whether it was paid only the server says
 const PAY_RETURN = new RegExp(`^(?:rizqim://pay|https://links\\.rizqim\\.uz/p)/${ORDER}/?(?:[?#].*)?$`, 'i');
 
-export function readLink(url: string): 'payReturn' | 'home' {
-  return PAY_RETURN.test(url) ? 'payReturn' : 'home';
+/** null: not one of ours. It changes nothing: whoever sent it, the person may be in the middle of an order. */
+export function readLink(url: string): 'payReturn' | null {
+  return PAY_RETURN.test(url) ? 'payReturn' : null;
 }
 
 // docs/PUSH.md, section 5. null: no page of its own; coming to the front asks for the notice (../gate/account.ts)
