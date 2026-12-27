@@ -14,6 +14,7 @@ class V1AuthTelegramRequestBody {
     required this.initData,
     required this.botUsername,
     this.startParam,
+    this.skipInvite,
     this.device,
   });
 
@@ -25,6 +26,8 @@ class V1AuthTelegramRequestBody {
   final String botUsername;
   @JsonKey(name: 'start_param')
   final String? startParam;
+  @JsonKey(name: 'skip_invite')
+  final bool? skipInvite;
   final Device7? device;
 
   Map<String, Object?> toJson() => _$V1AuthTelegramRequestBodyToJson(this);

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Card, cx, formatDateTime, formatMoney, Pill } from '@rizqim/ui';
-import type { Shift, ShiftReport } from '@rizqim/staff';
+import { readShiftExtras, type Shift, type ShiftReport } from '@rizqim/staff';
 import { inZone } from '@/lib/storeTime';
 import { useAccess } from '../AuthProvider';
 import { useI18n } from '../I18nProvider';
@@ -53,6 +53,9 @@ export function ShiftReportView({ shift, report, branchName }: { shift: Shift; r
   // P6-15: the portions written off at this till (null when there were none)
   const writeOffs = readShiftWriteOffs(report);
   const continued = report.continued;
+  // Wave X round 2: the optional lines (complimentary bills, late and waiting refunds, late payments); null: not shown
+  const extras = readShiftExtras(report);
+  const countLine = (line: { count: number; amount: string }) => `${money(line.amount)} (${line.count})`;
   // A2: a bozorlik expense can be written into the stock from here
   const canReceive = useCan().can('stock.manage');
   const timezone = useAccess()?.timezone ?? DEFAULT_TIMEZONE;
@@ -241,13 +244,30 @@ export function ShiftReportView({ shift, report, branchName }: { shift: Shift; r
         <Section title={t('shift_other')}>
           <dl>
             <Figure label={t('shift_discounts')} value={`${money(report.discounts.amount)} (${report.discounts.count})`} />
+            {extras.complimentary && <Figure label={t('shift_complimentary')} value={countLine(extras.complimentary)} />}
             <Figure label={t('shift_voids')} value={`${money(report.voids.amount)} (${report.voids.count})`} />
             <Figure label={t('shift_refundsCount')} value={`${money(report.refunds.amount)} (${report.refunds.count})`} />
+            {extras.lateRefunds && <Figure label={t('shift_refundsLate')} value={countLine(extras.lateRefunds)} />}
+            {/* Not refunds yet: the provider has not answered. A warning before the Z, never a refusal */}
+            {extras.pendingQrRefunds && <Figure label={t('shift_refundsPendingQr')} value={countLine(extras.pendingQrRefunds)} tone="warning" />}
             {/* S6: payments a till took after its staff member went on without a PIN during an outage; old Z reports have no such key */}
             {continued && continued.count > 0 && <Figure label={t('shift_continued')} value={`${money(continued.amount)} (${continued.count})`} tone="warning" />}
           </dl>
         </Section>
       </div>
+
+      {/* Money the till took offline that reached the server after its shift had closed: its own line, outside the
+          sales, the tenders and the expected cash of this shift */}
+      {extras.latePayments && (
+        <div role="group" aria-label={t('shift_latePayments')} className="flex break-inside-avoid flex-col gap-2 rounded-card border border-line bg-warning-soft p-4 print:border-fg-subtle print:bg-transparent">
+          <h2 className="text-headline font-bold text-fg">{t('shift_latePayments')}</h2>
+          <dl>
+            <Figure label={t('shift_latePayments')} value={countLine(extras.latePayments)} strong />
+            <Figure label={t('shift_latePaymentsCash')} value={money(extras.latePayments.cash)} />
+          </dl>
+          <p className="text-footnote text-fg-muted print:text-fg">{t('shift_latePaymentsNote')}</p>
+        </div>
+      )}
 
       {writeOffs && <ShiftWriteOffs writeOffs={writeOffs} />}
 

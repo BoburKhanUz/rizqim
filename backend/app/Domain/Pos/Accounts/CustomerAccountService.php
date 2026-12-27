@@ -220,6 +220,26 @@ class CustomerAccountService implements CustomerAccountLedger
     }
 
     /**
+     * Audit au1 F1: the shift open on the terminal, locked for a money write (PosShift::lockForMoney); none (or no
+     * terminal: a normal sign-in has no drawer) refuses a CASH repayment with 409 `repayment_needs_shift`. A repayment
+     * is not a sale: the guest's bill is never held up by this, and card and QR repayments need no shift.
+     */
+    private function drawerShift(CustomerAccount $account, ?int $deviceId): int
+    {
+        $shiftId = $deviceId === null ? null : \App\Models\PosShift::where('device_id', $deviceId)
+            ->where('store_id', $account->store_id)
+            ->where('status', \App\Domain\Pos\Shifts\ShiftStatus::OPEN->value)
+            ->value('id');
+        $shift = $shiftId !== null ? \App\Models\PosShift::lockForMoney((int) $shiftId) : null;
+        // Read again under the lock: a Z that closed it meanwhile is seen
+        if ($shift === null || !$shift->isOpen()) {
+            throw new CustomerAccountException("Naqd qarz to'lovini kassada oling: naqd pul ochiq smenali kassada qabul qilinadi.", 'repayment_needs_shift', 409);
+        }
+
+        return (int) $shift->id;
+    }
+
+    /**
      * Money received against the debt, with its CREDIT receipt. Idempotent by `key` (the request's Idempotency-Key).
      */
     public function repay(CustomerAccount $account, Money $amount, PosTender $tender, ?string $cardType, ?string $transactionId, ?string $note, ?string $key, User $actor, ?int $deviceId, ?int $branchId): CustomerAccountEntry
@@ -236,6 +256,15 @@ class CustomerAccountService implements CustomerAccountLedger
         $line = app(FiscalLineBuilder::class)->forCharge($store, 'credit', $amount);
 
         $entry = DB::transaction(function () use ($account, $amount, $tender, $cardType, $transactionId, $note, $key, $actor, $deviceId, $branchId) {
+            // The retry of a repayment already taken is answered with it, whatever happened to the shift since
+            if ($key !== null && ($existing = CustomerAccountEntry::where('customer_account_id', $account->id)->where('idempotency_key', $key)->first())) {
+                return $existing;
+            }
+            // Audit au1 F1: cash goes into a drawer, so a cash repayment is taken on a terminal with its shift open
+            // and belongs to that shift (ShiftReport::repayments); the row lock keeps a closing Z from missing it.
+            // The shift first, then the account: the order a payment on credit takes them in (PaymentService)
+            $shiftId = $tender === PosTender::CASH ? $this->drawerShift($account, $deviceId) : null;
+
             $account = CustomerAccount::whereKey($account->id)->lockForUpdate()->firstOrFail();
 
             if ($key !== null && ($existing = CustomerAccountEntry::where('customer_account_id', $account->id)->where('idempotency_key', $key)->first())) {
@@ -258,6 +287,7 @@ class CustomerAccountService implements CustomerAccountLedger
                 'note' => $note,
                 'idempotency_key' => $key,
                 'device_id' => $deviceId,
+                'shift_id' => $shiftId,
                 'user_id' => $actor->id,
                 'branch_id' => $branchId,
             ]);

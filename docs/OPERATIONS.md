@@ -929,7 +929,8 @@ obyekt yo'q» deydi.
 
 **Mavjud o'rnatishda birinchi marta** (jadvallar soniga qarab bir necha soniya). Vaqti: 04:45-05:30 Toshkent. Kechki ishlar
 (Toshkent vaqti): 02:30 dan zaxira zanjiri (pgBackRest, so'ng `pg_dump` hamma jadvalni o'qish qulfida ushlaydi, so'ng
-jurnallar arxivi), 03:40 `db:partitions:archive`, oyning birinchi dushanbasi 04:00 tiklash mashqi (UTC bo'yicha birinchi
+jurnallar arxivi), 03:40 `db:partitions:archive`, 03:40 `area-demand:sweep` («Do'kon ochilsa xabar bering» so'rovlarining
+tungi tekshiruvi: pastda), oyning birinchi dushanbasi 04:00 tiklash mashqi (UTC bo'yicha birinchi
 yakshanba 23:00), 05:00 `model:prune` va `queue:prune-failed` (qisqa DELETE: band jadvalni db-roles bir necha soniyadan keyin
 qayta uradi, zararsiz), 05:40 `db:partitions:ensure`. Shuning uchun 02:30-04:30 oralig'ida va oyning birinchi dushanbasida
 qilmang. `backup` konteyneri `db-roles` tugashini kutadi, shuning uchun `up -d --build` dagi ishga tushishdagi zaxira
@@ -1305,7 +1306,7 @@ Kirish kodlari (hamkor paneli, xodim va kassa telefon orqali kirishi, Mini App'd
 - `delivery` (diqqat, chegaradan): gateway limiti (429), 422, javob yo'q / 5xx (3 urinishdan keyin), gateway xabari bo'lmagan javob (muvaffaqiyat faqat 200/201 + `id` + ma'lum holat).
 Oyna davomida xato bo'lmasa ogohlantirish o'zi yopiladi.
 
-**Limitlar (review 17).** `otp-send` throttle'ida raqam va foydalanuvchi limitlaridan tashqari butun platforma uchun umumiy chegara: daqiqasiga `SMS_OTP_GLOBAL_PER_MINUTE` (standart 40; gateway kalit bo'yicha daqiqasiga 60 so'rov oladi) va kuniga `SMS_OTP_GLOBAL_PER_DAY` (standart 1000; SIM paketlari oylik). Oshsa 429 «Juda ko'p urinish...». Gateway'ning o'z 429 javobi ham foydalanuvchiga xuddi shunday 429 bo'lib qaytadi (avval 500 edi). Diqqat: umumiy chegarani bir kishi to'ldirib, boshqalarning kirishini bir daqiqaga to'xtatishi mumkin — hujum paytida `delivery`/429 ko'paysa chegarani vaqtincha oshiring yoki manzillarni bloklang.
+**Limitlar (review 17, audit S3).** Raqam va foydalanuvchi limitlari `otp-send` throttle'ida (kirmagan so'rovchi IP bo'yicha, IPv6 — /64 tarmog'i bo'yicha). Butun platforma uchun umumiy chegara endi throttle'da emas, `PhoneOtpService::send` ichida — faqat gateway'ga haqiqatan berilgan SMS sanaladi (noto'g'ri tanali yoki SMS yubormaydigan so'rov uni sarflamaydi): daqiqasiga `SMS_OTP_GLOBAL_PER_MINUTE` (standart 40; gateway kalit bo'yicha daqiqasiga 60 so'rov oladi) va kuniga `SMS_OTP_GLOBAL_PER_DAY` (standart 1000; SIM paketlari oylik). Oshsa 429 «Juda ko'p urinish...». Gateway'ning o'z 429 javobi ham foydalanuvchiga xuddi shunday 429 bo'lib qaytadi (avval 500 edi). Kirish yo'li (`POST /auth/phone/send-code`) hisobi yo'q raqamga SMS yubormaydi (`PHONE_LOGIN_SMS_TO_UNKNOWN_PHONES`, [AUTH.md](AUTH.md)), shuning uchun begona odam umumiy chegarani faqat hisobi bor raqamlar orqali (raqam boshiga soatiga 5 ta) yoki kirgan holda sarflay oladi — hujum paytida `delivery`/429 ko'paysa chegarani vaqtincha oshiring yoki manzillarni bloklang.
 
 **Navbat muddati.** Kod `ttl_seconds: 300` bilan ketadi (kod 5 daqiqa yashaydi); boshqa SMS (bron tasdig'i, Telegram havolasi) `ONLINEGROUP_SMS_MESSAGE_TTL` (standart 3600 s) gacha navbatda kutadi.
 
@@ -2723,6 +2724,17 @@ to'xtatmaydi.
   `OFD_MARKETPLACE_DAILY_REPORT_DAYS`, 1..31; bir xil raqamlar bilan ko'pi bilan 24 urinish) va raqamlari o'zgargan kunni
   qayta yuboradi (raqamlar o'zgarsa urinishlar hisobi yangidan boshlanadi). Cheksiz kun yuborilmaydi.
   `OFD_MARKETPLACE_DAILY_REPORT=false` — o'chirish.
+- `area-demand:sweep` — har kecha 03:40 (X7 to'lqini, `scheduler`; OFD'ga aloqasi yo'q, shu soatdagi boshqa ish sifatida
+  shu yerda yozilgan). «Do'kon ochilsa xabar bering» so'rovlarining xavfsizlik to'ri: har ochiq so'rov nuqtasi do'konlar
+  ro'yxatiga qayta solinadi, endi yetkazib beriladigan nuqta egasiga Telegram'da bir marta yoziladi va so'rov yopiladi
+  (odatdagi yo'l — filial yoki do'kon o'zgarganda navbatga qo'yiladigan `NotifyAreaDemand`; bu buyruq u o'tkazib
+  yuborganini topadi). Yopilgan so'rov 90 kundan keyin kunlik `model:prune` bilan o'chadi. Qo'lda:
+  `docker compose exec -u www-data scheduler php artisan area-demand:sweep` (takrorlash xavfsiz: xabar bir marta ketadi).
+  `AREA_DEMAND_ENABLED=false` (`backend/.env`) yangi so'rovlarni to'xtatadi (tugma ko'rinmaydi, `POST /area-demand` 503);
+  saqlanganlari baribir javob oladi, bekor qilinadi va shu buyruq bilan yopiladi. Bitta do'kon kuniga ko'pi bilan
+  `AREA_DEMAND_STORE_DAILY_CAP` (200) ta so'rovni yopadi, qolgani keyingi kechaga qoladi. Logda
+  `area demand: a store reached its daily cap` (`critical`, `store_id`) chiqsa: o'sha do'kon filialining yetkazish
+  radiusi xizmat ko'rsatadigan hududidan ancha keng bo'lishi mumkin — Ovqatxonalar kartasidan filial radiusini tekshiring.
 - `ofd:komitent-check` — har kecha 03:40. `txkm` javob bermasa holat o'zgarmaydi. Do'konlar ro'yxatdan o'tgan paytda
   `txkm` **bo'sh ro'yxat** qaytarsa, bu javob deb olinmaydi (hech kim `missing` bo'lmaydi), xato sifatida ko'rsatiladi.
 - `ofd:reconcile` — har soat :50 da. Oxirgi 7 kunda (`OFD_MARKETPLACE_RECONCILE_DAYS`) to'langan, yo'li `ofd_marketplace`

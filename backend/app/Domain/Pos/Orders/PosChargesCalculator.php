@@ -70,6 +70,9 @@ class PosChargesCalculator
     {
         $items = Money::sum(...$order->items()
             ->where('kitchen_status', '!=', KitchenItemStatus::VOID->value)
+            // Money review: a pre-order line flagged at "Keldi" took nothing and was never sent: it counts 0 in the
+            // order's totals (and every charge made from them) until a send claims it (BillableOrder::unclaimed)
+            ->where(\App\Domain\Pos\Billing\BillableOrder::claimed(...))
             ->pluck('total_price')
             ->all());
         if (!$order->channel->isPos()) {

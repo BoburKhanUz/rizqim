@@ -11,7 +11,7 @@ _$GetV1OwnerStockReceiptsUuidResponseFromJson(Map<String, dynamic> json) =>
     GetV1OwnerStockReceiptsUuidResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data276.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data281.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$GetV1OwnerStockReceiptsUuidResponseToJson(

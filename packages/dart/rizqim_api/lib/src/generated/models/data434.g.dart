@@ -7,23 +7,17 @@ part of 'data434.dart';
 // **************************************************************************
 
 Data434 _$Data434FromJson(Map<String, dynamic> json) => Data434(
-  status: json['status'] as String,
-  live: json['live'] as bool,
-  heartbeatSeconds: (json['heartbeat_seconds'] as num).toInt(),
-  silenceSeconds: (json['silence_seconds'] as num).toInt(),
-  pollSeconds: PollSeconds.fromJson(
-    json['poll_seconds'] as Map<String, dynamic>,
-  ),
-  reverb: json['reverb'] == null
-      ? null
-      : Reverb.fromJson(json['reverb'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num).toInt(),
+  date: json['date'] as String,
+  entries: (json['entries'] as List<dynamic>)
+      .map((e) => Entries13.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  summary: Summary20.fromJson(json['summary'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data434ToJson(Data434 instance) => <String, dynamic>{
-  'status': instance.status,
-  'live': instance.live,
-  'heartbeat_seconds': instance.heartbeatSeconds,
-  'silence_seconds': instance.silenceSeconds,
-  'poll_seconds': instance.pollSeconds,
-  'reverb': instance.reverb,
+  'branch_id': instance.branchId,
+  'date': instance.date,
+  'entries': instance.entries,
+  'summary': instance.summary,
 };

@@ -54,19 +54,45 @@ class PhoneLoginController extends Controller
             'phone' => 'required|string|regex:/^\+998\d{9}$/',
         ]);
 
-        // Sent whether or not an account exists: the answer must not tell who is registered
-        $sent = $this->otp->send($request->phone);
+        // A customer app that signs new people up by phone (auth.phone_login.sms_to_unknown_phones): every phone gets
+        // an SMS, so the gateway's answer says nothing about who is registered and the caller hears it
+        if (config('auth.phone_login.sms_to_unknown_phones')) {
+            $sent = $this->otp->send($request->phone);
 
-        // Review 17 M3: the gateway's own limit answers like ours (429, "Juda ko'p urinish...")
+            // Review 17 M3: the gateway's own limit answers like ours (429, "Juda ko'p urinish...")
+            if ($sent['rate_limited']) {
+                throw new ThrottleRequestsException('Too Many Attempts.', null, ['Retry-After' => 60]);
+            }
+
+            if (!$sent['sent']) {
+                return $this->error("SMS yuborib bo'lmadi. Birozdan so'ng qayta urinib ko'ring.", [], 500);
+            }
+
+            return $this->success(['code' => PhoneOtpService::exposeCode($sent['code'])], 'Tasdiqlash kodi yuborildi.');
+        }
+
+        // Audit S3: no SMS to a phone that holds no account (anybody could make the platform text any +998 number,
+        // on its budget). The answer must not tell who is registered. Wave X round 2 (R4): so the SMS goes to the
+        // gateway after the response (its latency, limit or failure are not in the answer), and a used-up platform
+        // budget refuses both kinds of phone
+        $sent = $this->holdsAnAccount($request->phone)
+            ? $this->otp->sendAfterResponse($request->phone)
+            : $this->otp->answerWithoutSms();
+
         if ($sent['rate_limited']) {
             throw new ThrottleRequestsException('Too Many Attempts.', null, ['Retry-After' => 60]);
         }
 
-        if (!$sent['sent']) {
-            return $this->error("SMS yuborib bo'lmadi. Birozdan so'ng qayta urinib ko'ring.", [], 500);
-        }
-
         return $this->success(['code' => PhoneOtpService::exposeCode($sent['code'])], 'Tasdiqlash kodi yuborildi.');
+    }
+
+    /**
+     * Whether somebody proved $phone as theirs: a customer's verified phone, a staff login phone, or a platform
+     * account's (its holder gets the code and then the 403 that sends them to the control centre).
+     */
+    private function holdsAnAccount(string $phone): bool
+    {
+        return User::where('phone', $phone)->whereNotNull('phone_verified_at')->exists();
     }
 
     /**
@@ -96,7 +122,9 @@ class PhoneLoginController extends Controller
         ], $staff ? self::staffDeviceRules() : []));
 
         if ($error = $this->otp->verify($request->phone, $request->code)) {
-            return $this->error($error, [], 422);
+            // Round 2 (R4): one refusal for every reason while only phones that hold an account are sent a code
+            // (a "wrong code" as opposed to "no code" would say the phone holds one)
+            return $this->error(config('auth.phone_login.sms_to_unknown_phones') ? $error : PhoneOtpService::SIGN_IN_REFUSAL, [], 422);
         }
 
         if ($staff) {

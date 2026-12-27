@@ -4,34 +4,28 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'ingredients7.dart';
-import 'kazans.dart';
+import 'approved_by.dart';
 
 part 'data292.g.dart';
 
 @JsonSerializable()
 class Data292 {
   const Data292({
-    required this.persons,
-    required this.personsPerKg,
-    required this.oshKg,
-    required this.ingredients,
-    required this.kazans,
-    required this.kazanCapacityKg,
+    required this.token,
+    required this.permission,
+    required this.expiresAt,
+    required this.approvedBy,
   });
 
   factory Data292.fromJson(Map<String, Object?> json) =>
       _$Data292FromJson(json);
 
-  final int persons;
-  @JsonKey(name: 'persons_per_kg')
-  final String personsPerKg;
-  @JsonKey(name: 'osh_kg')
-  final String oshKg;
-  final List<Ingredients7> ingredients;
-  final List<Kazans> kazans;
-  @JsonKey(name: 'kazan_capacity_kg')
-  final String kazanCapacityKg;
+  final String token;
+  final String permission;
+  @JsonKey(name: 'expires_at')
+  final String expiresAt;
+  @JsonKey(name: 'approved_by')
+  final ApprovedBy approvedBy;
 
   Map<String, Object?> toJson() => _$Data292ToJson(this);
 }

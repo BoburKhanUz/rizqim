@@ -7,23 +7,23 @@ part of 'data156.dart';
 // **************************************************************************
 
 Data156 _$Data156FromJson(Map<String, dynamic> json) => Data156(
-  data: (json['data'] as List<dynamic>)
-      .map((e) => Data155.fromJson(e as Map<String, dynamic>))
+  id: (json['id'] as num).toInt(),
+  uuid: json['uuid'] as String,
+  productId: (json['product_id'] as num).toInt(),
+  productName: json['product_name'] as String,
+  prices: (json['prices'] as List<dynamic>).map((e) => e as String).toList(),
+  isActive: json['is_active'] as bool,
+  parts: (json['parts'] as List<dynamic>)
+      .map((e) => Parts4.fromJson(e as Map<String, dynamic>))
       .toList(),
-  currentPage: (json['current_page'] as num).toInt(),
-  lastPage: (json['last_page'] as num).toInt(),
-  perPage: (json['per_page'] as num).toInt(),
-  total: (json['total'] as num).toInt(),
-  from: (json['from'] as num?)?.toInt(),
-  to: (json['to'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data156ToJson(Data156 instance) => <String, dynamic>{
-  'data': instance.data,
-  'current_page': instance.currentPage,
-  'last_page': instance.lastPage,
-  'per_page': instance.perPage,
-  'total': instance.total,
-  'from': instance.from,
-  'to': instance.to,
+  'id': instance.id,
+  'uuid': instance.uuid,
+  'product_id': instance.productId,
+  'product_name': instance.productName,
+  'prices': instance.prices,
+  'is_active': instance.isActive,
+  'parts': instance.parts,
 };

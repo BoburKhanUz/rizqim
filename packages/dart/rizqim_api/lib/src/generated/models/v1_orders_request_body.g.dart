@@ -26,6 +26,9 @@ V1OrdersRequestBody _$V1OrdersRequestBodyFromJson(Map<String, dynamic> json) =>
       pickupAt: json['pickup_at'] == null
           ? null
           : DateTime.parse(json['pickup_at'] as String),
+      apartment: json['apartment'] as String?,
+      floor: json['floor'] as String?,
+      expectedTotal: json['expected_total'] as num?,
     );
 
 Map<String, dynamic> _$V1OrdersRequestBodyToJson(
@@ -43,4 +46,7 @@ Map<String, dynamic> _$V1OrdersRequestBodyToJson(
   'notes': instance.notes,
   'promo_code': instance.promoCode,
   'pickup_at': instance.pickupAt?.toIso8601String(),
+  'apartment': instance.apartment,
+  'floor': instance.floor,
+  'expected_total': instance.expectedTotal,
 };

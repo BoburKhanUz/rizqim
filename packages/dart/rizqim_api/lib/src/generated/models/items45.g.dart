@@ -17,7 +17,7 @@ Items45 _$Items45FromJson(Map<String, dynamic> json) => Items45(
   quantityLabel: json['quantity_label'] as String,
   unitPrice: json['unit_price'] as String,
   modifiers: (json['modifiers'] as List<dynamic>)
-      .map((e) => Modifiers20.fromJson(e as Map<String, dynamic>))
+      .map((e) => Modifiers19.fromJson(e as Map<String, dynamic>))
       .toList(),
   modifiersTotal: json['modifiers_total'] as String,
   totalPrice: json['total_price'] as String,
@@ -31,19 +31,20 @@ Items45 _$Items45FromJson(Map<String, dynamic> json) => Items45(
   readyAt: json['ready_at'] as String?,
   addedBy: json['added_by'] == null
       ? null
-      : AddedBy8.fromJson(json['added_by'] as Map<String, dynamic>),
+      : AddedBy7.fromJson(json['added_by'] as Map<String, dynamic>),
   addedAt: json['added_at'] as String?,
   voidedAt: json['voided_at'] as String?,
   voidedBy: json['voided_by'] == null
       ? null
-      : VoidedBy8.fromJson(json['voided_by'] as Map<String, dynamic>),
+      : VoidedBy7.fromJson(json['voided_by'] as Map<String, dynamic>),
   voidReason: json['void_reason'] as String?,
+  unavailableReason: json['unavailable_reason'] as String?,
   courseNo: (json['course_no'] as num?)?.toInt(),
   weightStatus: json['weight_status'] as String?,
   weightBasis: json['weight_basis'] as String?,
   weighedBy: json['weighed_by'] == null
       ? null
-      : WeighedBy8.fromJson(json['weighed_by'] as Map<String, dynamic>),
+      : WeighedBy7.fromJson(json['weighed_by'] as Map<String, dynamic>),
   weighedAt: json['weighed_at'] as String?,
 );
 
@@ -73,6 +74,7 @@ Map<String, dynamic> _$Items45ToJson(Items45 instance) => <String, dynamic>{
   'voided_at': instance.voidedAt,
   'voided_by': instance.voidedBy,
   'void_reason': instance.voidReason,
+  'unavailable_reason': instance.unavailableReason,
   'course_no': instance.courseNo,
   'weight_status': instance.weightStatus,
   'weight_basis': instance.weightBasis,

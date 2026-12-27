@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MainButtonHost } from '../components/ui/MainButtonHost';
@@ -9,6 +9,7 @@ import { useAddressStore } from '../store/useAddressStore';
 import { useAuthStore } from '../store/authStore';
 import { useCartStore, type CartItem } from '../store/cartStore';
 import { failedRequest } from '../test/httpErrors';
+import { fakePreview } from '../test/checkoutPreview';
 import { makeProduct, makeStore, makeUser, makeVariant } from '../test/factories';
 import type { BranchAvailability, ModifierGroup, StoreListItem } from '../types';
 import Cart from './Cart';
@@ -17,10 +18,14 @@ import Cart from './Cart';
 // delivery quote of the server and the Idempotency-Key of the order.
 
 vi.mock('../lib/telegram', () => ({ hapticFeedback: vi.fn(), tg: { initDataUnsafe: {} } }));
-vi.mock('../services/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
+// The total preview (POST /orders/preview) is answered by a fake of its own (test/checkoutPreview.ts), so `post` only ever
+// sees what the customer did: the order, the promo code
+const { post, previewPost } = vi.hoisted(() => ({ post: vi.fn(), previewPost: vi.fn() }));
+vi.mock('../services/api', () => ({
+  default: { get: vi.fn(), post: (url: string, ...rest: unknown[]) => (url === '/orders/preview' ? previewPost(url, ...rest) : post(url, ...rest)) },
+}));
 
 const get = vi.mocked(api.get);
-const post = vi.mocked(api.post);
 
 const BRANCH = { id: 5, store_id: 1, name: 'Asosiy filial', latitude: 41.31, longitude: 69.28, radius_km: 10, address: "Amir Temur ko'chasi 1", phone: null };
 const STORE: StoreListItem = { ...makeStore({ id: 1, payment_settings: { cash: { enabled: true } }, delivery_fee: 9000, min_order: 20000 }), branches: [BRANCH] };
@@ -61,6 +66,8 @@ function quoteOf(overrides: Record<string, unknown> = {}) {
 let availability: BranchAvailability[];
 let quote: () => Promise<unknown>;
 let products = PRODUCTS;
+// What the fake preview charges for delivery: the zone's fee of quoteOf() unless a test says otherwise
+let previewDeliveryPrice = 12000;
 
 function serve() {
   get.mockImplementation((url) => {
@@ -72,7 +79,11 @@ function serve() {
   });
 }
 
-const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+// (two turns of the timers: the total preview is asked once the store and the quote have answered, and answers a turn later)
+const flush = () => act(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+});
 let queryClient: QueryClient;
 
 async function renderCart(items: CartItem[]) {
@@ -107,6 +118,10 @@ beforeEach(() => {
   useCartStore.setState({ checkoutAttempt: null });
   post.mockReset();
   post.mockResolvedValue({ data: { success: true, data: { order_number: 'A100' } } });
+  // The server's total for the cart: the menu's current prices and what the server charges for delivery there
+  previewPost.mockReset();
+  previewPost.mockImplementation(fakePreview({ products: () => products, deliveryPrice: () => previewDeliveryPrice }));
+  previewDeliveryPrice = 12000;
 });
 
 describe('Cart: lines of the new menu', () => {
@@ -236,6 +251,7 @@ describe('Cart: the delivery quote of the server', () => {
 
   it('says "Bepul" past the free-delivery threshold', async () => {
     quote = () => Promise.resolve({ data: { success: true, data: quoteOf({ delivery_price: '0.00', free_delivery_applies: true }) } });
+    previewDeliveryPrice = 0;
     await renderCart([burger]);
 
     expect(screen.getByText('Yetkazib berish: Bepul')).toBeInTheDocument();
@@ -260,7 +276,9 @@ describe('Cart: the delivery quote of the server', () => {
     await flush();
 
     expect(screen.getByRole('button', { name: /^Olib ketish/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(orderButton()).toBeEnabled();
+    // ...once the server has priced the pickup order
+    await waitFor(() => expect(orderButton()).toBeEnabled());
+    expect(previewPost.mock.calls.at(-1)?.[1]).toMatchObject({ type: 'pickup', branch_id: 5 });
   });
 
   it("blocks an order below the zone's minimum, with the minimum from the quote", async () => {
@@ -274,6 +292,7 @@ describe('Cart: the delivery quote of the server', () => {
 
   it('keeps the store fee and minimum for a store that has drawn no zones', async () => {
     quote = () => Promise.reject(failedRequest(422, { success: false, message: 'x', data: { reason: 'zones_not_configured' } }, '/delivery/quote'));
+    previewDeliveryPrice = 9000; // the store's own fee, as the server charges a store without zones
     await renderCart([burger]);
 
     expect(screen.queryByText('Bu manzilga yetkazib berilmaydi')).not.toBeInTheDocument();

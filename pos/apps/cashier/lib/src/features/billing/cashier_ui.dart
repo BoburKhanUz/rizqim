@@ -157,11 +157,16 @@ class TonePill extends StatelessWidget {
               Icon(icon, size: 16, color: fg),
               const SizedBox(width: 4),
             ],
-            Text(
-              label,
-              style: RzType.footnote.copyWith(
-                color: fg,
-                fontWeight: FontWeight.w600,
+            // A long label in a narrow column (the bills list: "Qisman to'langan") is cut, never overflowing
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: RzType.footnote.copyWith(
+                  color: fg,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],

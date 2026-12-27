@@ -7,13 +7,11 @@ part of 'data321.dart';
 // **************************************************************************
 
 Data321 _$Data321FromJson(Map<String, dynamic> json) => Data321(
-  requestId: json['request_id'] as String,
-  printerId: (json['printer_id'] as num?)?.toInt(),
-  targetDevice: json['target_device'] as String?,
+  requests: (json['requests'] as List<dynamic>)
+      .map((e) => Requests.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data321ToJson(Data321 instance) => <String, dynamic>{
-  'request_id': instance.requestId,
-  'printer_id': instance.printerId,
-  'target_device': instance.targetDevice,
+  'requests': instance.requests,
 };

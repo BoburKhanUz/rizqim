@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data417.dart';
+import 'data422.dart';
 
 part 'get_v1_pos_shifts_uuid_x_report_response.g.dart';
 
@@ -22,7 +22,7 @@ class GetV1PosShiftsUuidXReportResponse {
 
   final bool success;
   final String message;
-  final Data417 data;
+  final Data422 data;
 
   Map<String, Object?> toJson() =>
       _$GetV1PosShiftsUuidXReportResponseToJson(this);

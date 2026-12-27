@@ -114,3 +114,20 @@ describe('deleteAddress', () => {
     expect(useAddressStore.getState()).toMatchObject({ addresses: [], selectedAddressId: null });
   });
 });
+
+describe('address store: moving a pin', () => {
+  it('drops the region and district tags of the old point', () => {
+    useAddressStore.setState({
+      addresses: [{ id: 1, title: 'Uy', address: 'A', lat: 40.6, lng: 72.2, is_default: true, region_id: 2, district_id: 21, region_name: 'R', district_name: 'D' }],
+    });
+    useAddressStore.getState().updateAddress(1, { lat: 40.6, lng: 72.2, address: 'B' });
+    expect(useAddressStore.getState().addresses[0].district_id).toBe(21);
+
+    useAddressStore.getState().updateAddress(1, { lat: 40.8, lng: 72.3 });
+    const moved = useAddressStore.getState().addresses[0];
+    expect(moved.district_id).toBeUndefined();
+    expect(moved.district_name).toBeUndefined();
+    expect(moved.region_id).toBeUndefined();
+    expect(moved.region_name).toBeUndefined();
+  });
+});

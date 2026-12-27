@@ -147,6 +147,9 @@ class PosOrderPresenter
             'voided_at' => $item->voided_at?->toJSON(),
             'voided_by' => $item->voidedBy ? ['id' => (int) $item->voidedBy->id, 'name' => $item->voidedBy->name] : null,
             'void_reason' => $item->void_reason,
+            // Audit au3 H3: why a booking's pre-ordered line could not be taken at "Keldi" (held, nothing taken; the
+            // send checks again); null on an ordinary line
+            'unavailable_reason' => $item->unavailable_reason,
             // P6-21: the line's course (null: no courses)
             'course_no' => $item->course_no,
             // P6-25: "weight later": awaiting (the quantity is the estimate) | weighed (the real weight) | null

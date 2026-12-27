@@ -6,9 +6,18 @@ part of 'data237.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data237 _$Data237FromJson(Map<String, dynamic> json) =>
-    Data237(hallId: (json['hall_id'] as num).toInt());
+Data237 _$Data237FromJson(Map<String, dynamic> json) => Data237(
+  branchId: (json['branch_id'] as num).toInt(),
+  weekendDays: (json['weekend_days'] as List<dynamic>)
+      .map((e) => (e as num).toInt())
+      .toList(),
+  holidays: (json['holidays'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
+);
 
 Map<String, dynamic> _$Data237ToJson(Data237 instance) => <String, dynamic>{
-  'hall_id': instance.hallId,
+  'branch_id': instance.branchId,
+  'weekend_days': instance.weekendDays,
+  'holidays': instance.holidays,
 };

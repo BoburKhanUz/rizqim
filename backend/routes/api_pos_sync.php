@@ -28,6 +28,9 @@ Route::middleware(['auth:device', 'tenant', 'throttle:pos-sync'])->prefix('pos/s
 Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->prefix('pos/sync')->group(function () {
     Route::get('/errors', [PosSyncController::class, 'errors'])->middleware('permission:orders.view');
     Route::post('/errors/{opId}/resolve', [PosSyncController::class, 'resolve'])->whereUuid('opId')->middleware(['permission:orders.cancel', EnsureIdempotency::class . ':pos.sync.resolve,optional']);
+    // Wave X (au3 H1): the manager's way out for money a till took offline that is on no bill (docs/POS_SPEC.md §5.3)
+    Route::post('/payments/{payment}/attach', [PosSyncController::class, 'attachPayment'])->whereUuid('payment')->middleware(['permission:orders.cancel', EnsureIdempotency::class . ':pos.sync.payment_attach']);
+    Route::post('/payments/{payment}/refund', [PosSyncController::class, 'refundPayment'])->whereUuid('payment')->middleware(['permission:pos.refund', EnsureIdempotency::class . ':pos.sync.payment_refund']);
 });
 
 Route::middleware(['auth:device', 'tenant', 'throttle:pos-sync'])->get('/pos/lan', [PosLanController::class, 'show']);

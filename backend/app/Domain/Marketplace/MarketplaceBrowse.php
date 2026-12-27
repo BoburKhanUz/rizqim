@@ -10,6 +10,7 @@ use App\Support\RowId;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -38,12 +39,22 @@ final class MarketplaceBrowse
      */
     public function handle(Request $request, Closure $next, string $read): Response
     {
-        if (!StoreDirectory::enabled() || !in_array($request->getMethod(), ['GET', 'HEAD'], true)) {
+        if (!in_array($request->getMethod(), ['GET', 'HEAD'], true)) {
             return $next($request);
         }
 
         $user = $request->user('sanctum') ?: $request->user();
         $user = $user instanceof User ? $user : null;
+
+        // Wave X7: the nearest pickup stores are answered here whether the read model is on or off (PickupDirectory
+        // reads the tables itself when the cache is away), so the controller's list keeps its one answer shape
+        if ($read === 'stores' && $request->query('fulfilment') === 'pickup') {
+            return $this->pickup($request, $user);
+        }
+
+        if (!StoreDirectory::enabled()) {
+            return $next($request);
+        }
 
         return match ($read) {
             'stores' => $this->stores($request, $user) ?? $next($request),
@@ -66,6 +77,33 @@ final class MarketplaceBrowse
         }
 
         return response()->json($body);
+    }
+
+    /**
+     * GET /stores?fulfilment=pickup&lat=&lng=: the nearest open stores that take pickup orders (no delivery-area
+     * filter), each card with `min_distance` and `pickup_branch_id`. For a pin no store delivers to.
+     *
+     * @throws ValidationException
+     */
+    private function pickup(Request $request, ?User $user): JsonResponse
+    {
+        $point = Validator::make($request->query(), [
+            'lat' => ['required', 'numeric', 'between:-90,90'],
+            'lng' => ['required', 'numeric', 'between:-180,180'],
+            'radius_km' => ['nullable', 'numeric', 'gt:0'],
+            'limit' => ['nullable', 'integer', 'min:1'],
+        ])->validate();
+
+        return response()->json([
+            'success' => true,
+            'data' => app(PickupDirectory::class)->near(
+                (float) $point['lat'],
+                (float) $point['lng'],
+                PickupDirectory::radius($point['radius_km'] ?? null),
+                PickupDirectory::limit($point['limit'] ?? null),
+                $user,
+            ),
+        ]);
     }
 
     private function catalog(Request $request, ?User $user): ?JsonResponse

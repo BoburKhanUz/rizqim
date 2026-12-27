@@ -4,51 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'links3.dart';
-import 'counts2.dart';
+import 'kinds.dart';
+import 'stations4.dart';
 
 part 'data144.g.dart';
 
 @JsonSerializable()
 class Data144 {
-  const Data144({
-    required this.id,
-    required this.code,
-    required this.name,
-    required this.channel,
-    required this.channelLabel,
-    required this.startsAt,
-    required this.endsAt,
-    required this.isActive,
-    required this.status,
-    required this.statusLabel,
-    required this.links,
-    required this.counts,
-    required this.createdAt,
-  });
+  const Data144({required this.kinds, required this.stations});
 
   factory Data144.fromJson(Map<String, Object?> json) =>
       _$Data144FromJson(json);
 
-  final int id;
-  final String code;
-  final String name;
-  final dynamic channel;
-  @JsonKey(name: 'channel_label')
-  final String channelLabel;
-  @JsonKey(name: 'starts_at')
-  final String? startsAt;
-  @JsonKey(name: 'ends_at')
-  final String? endsAt;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  final String status;
-  @JsonKey(name: 'status_label')
-  final String statusLabel;
-  final Links3 links;
-  final Counts2 counts;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final List<Kinds> kinds;
+  final List<Stations4> stations;
 
   Map<String, Object?> toJson() => _$Data144ToJson(this);
 }

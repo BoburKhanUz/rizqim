@@ -215,12 +215,23 @@ class OwnerSettingsController extends Controller
             }
         };
 
+        // Audit S7: the logo and banner are shown to every customer, so they are what POST /owner/settings/upload
+        // stored (its `path`, or its `url` on this server) or an https URL on a host the platform lists
+        // (filesystems.store_image_hosts); never any URL typed in. The value already stored, sent back unchanged,
+        // never blocks a save
+        $storeImage = function (string $attribute, mixed $value, \Closure $fail) use ($store) {
+            if (!is_string($value) || $value === $store->getOriginal($attribute) || self::isStoreImage($value)) {
+                return;
+            }
+            $fail("Rasmni ilova orqali yuklang: tashqi havola qabul qilinmaydi.");
+        };
+
         $request->validate([
             // P2-12: the store's name and timezone (the panel's settings page edits them too); left out = kept
             'name' => 'sometimes|required|string|max:255',
             'timezone' => 'sometimes|required|string|timezone:all',
-            'logo' => 'nullable|string|max:500',
-            'banner' => 'nullable|string|max:500',
+            'logo' => ['nullable', 'string', 'max:500', $storeImage],
+            'banner' => ['nullable', 'string', 'max:500', $storeImage],
             'description' => 'nullable|string|max:1000',
             'phone' => 'nullable|string|max:255',
             'address' => 'nullable|string|max:500',
@@ -443,6 +454,34 @@ class OwnerSettingsController extends Controller
         }
 
         return $public;
+    }
+
+    /**
+     * Whether $value is a logo / banner this server may show: the `path` of an upload (`store_assets/<file>`), that
+     * upload's URL on this server, or an https URL on a listed host (filesystems.store_image_hosts).
+     */
+    private static function isStoreImage(string $value): bool
+    {
+        $file = '[A-Za-z0-9_-][A-Za-z0-9._-]*';
+        if (str_contains($value, '..') || preg_match('/[\x00-\x20\\\\]/', $value) === 1) {
+            return false;
+        }
+        if (preg_match('#^store_assets/' . $file . '$#', $value) === 1) {
+            return true;
+        }
+
+        foreach ([asset('storage/store_assets'), \Illuminate\Support\Facades\Storage::disk('public')->url('store_assets')] as $own) {
+            if (str_starts_with($value, $own . '/') && preg_match('#^' . $file . '$#', substr($value, strlen($own) + 1)) === 1) {
+                return true;
+            }
+        }
+
+        $parts = parse_url($value);
+
+        return is_array($parts)
+            && ($parts['scheme'] ?? null) === 'https'
+            && !isset($parts['user']) && !isset($parts['pass']) && !isset($parts['port'])
+            && in_array(strtolower((string) ($parts['host'] ?? '')), array_map('strtolower', (array) config('filesystems.store_image_hosts', [])), true);
     }
 
     /**

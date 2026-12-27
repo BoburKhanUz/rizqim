@@ -1,5 +1,6 @@
 import type { StaffApi } from './client';
 import { unwrap } from './errors';
+import { newIdempotencyKey, withIdempotency } from './idempotency';
 import type { JsonRequest, OkData } from './types';
 
 // The store's balances, the debt ledger, the wallet of online payments and the payout requests (GET /owner/finance).
@@ -25,9 +26,10 @@ export async function initiateTopup(api: StaffApi, input: TopupInput): Promise<T
 export type PayoutInput = JsonRequest<'ownerFinance.requestPayout'>;
 export type PayoutResult = OkData<'ownerFinance.requestPayout'>;
 
-// POST /owner/payouts: asks to pay the wallet balance out to a card.
-export async function requestPayout(api: StaffApi, input: PayoutInput): Promise<PayoutResult> {
-  const body = unwrap(await api.client.POST('/v1/owner/payouts', { body: input }));
+// POST /owner/payouts: asks to pay the wallet balance out to a card. Money: the request carries an Idempotency-Key, so
+// the same key on a retry gives the first answer back and one payout is asked for (a caller that retries passes its key).
+export async function requestPayout(api: StaffApi, input: PayoutInput, key: string = newIdempotencyKey()): Promise<PayoutResult> {
+  const body = unwrap(await api.client.POST('/v1/owner/payouts', { body: input, ...withIdempotency(key) }));
   return body.data;
 }
 

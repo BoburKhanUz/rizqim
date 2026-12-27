@@ -12,6 +12,7 @@ V1AuthTelegramRequestBody _$V1AuthTelegramRequestBodyFromJson(
   initData: json['initData'] as String,
   botUsername: json['bot_username'] as String,
   startParam: json['start_param'] as String?,
+  skipInvite: json['skip_invite'] as bool?,
   device: json['device'] == null
       ? null
       : Device7.fromJson(json['device'] as Map<String, dynamic>),
@@ -23,5 +24,6 @@ Map<String, dynamic> _$V1AuthTelegramRequestBodyToJson(
   'initData': instance.initData,
   'bot_username': instance.botUsername,
   'start_param': instance.startParam,
+  'skip_invite': instance.skipInvite,
   'device': instance.device,
 };

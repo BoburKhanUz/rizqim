@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property numeric-string $amount
  * @property numeric-string $balance_after
  * @property int|null $member_id
+ * @property int|null $shift_id audit au1 F1: the shift whose drawer took a cash repayment
  * @property \Illuminate\Support\Carbon|null $business_date
  */
 class CustomerAccountEntry extends Model

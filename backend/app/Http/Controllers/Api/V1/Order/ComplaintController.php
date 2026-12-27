@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Api\V1\Order;
 
 use App\Http\Controllers\Controller;
 use Dedoc\Scramble\Attributes\Group;
+use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use App\Enums\Permission;
 use App\Models\Complaint;
 use App\Models\Order;
 use App\Services\Admin\Customers\ComplaintInbox;
+use App\Services\Auth\PermissionService;
 use App\Traits\ApiResponse;
 use Illuminate\Support\Facades\DB;
 
@@ -34,6 +37,12 @@ class ComplaintController extends Controller
         $userRole = $user->role->value ?? null; // null for an in-memory user created without a role
 
         if (in_array($userRole, ['owner', 'manager'])) {
+            // Audit S5: the store's complaints (the customer's name, phone and order) are orders.view; the owner may
+            // take it from the manager role
+            if (!app(PermissionService::class)->has($user, Permission::ORDERS_VIEW)) {
+                return $this->error('Ruxsat etilmagan.', [], 403);
+            }
+
             $query = Complaint::with(['order', 'user'])
                 ->whereHas('order', function ($q) use ($user, $userRole) {
                     $q->where('store_id', $user->store_id);
@@ -86,7 +95,11 @@ class ComplaintController extends Controller
 
     /**
      * Owner or Manager replies to the complaint.
+     *
+     * Needs `orders.manage`. Allowed while the complaint is `pending` (the first answer) or `owner_replied` (the
+     * answer is corrected); once the customer escalated it or support closed it: 409 `complaint_not_open`.
      */
+    #[ApiDocResponse(409, 'The complaint was escalated to RIZQIM or closed: the reply is not changed', type: 'array{success: false, message: string, data: array{reason: string, status: string}}')]
     public function reply(Request $request, $id): JsonResponse
     {
         $user = $request->user();
@@ -103,21 +116,36 @@ class ComplaintController extends Controller
             'reply' => 'required|string|max:1000',
         ]);
 
-        $complaint = Complaint::whereHas('order', function ($q) use ($user, $userRole) {
-            $q->where('store_id', $user->store_id);
-            if ($userRole === 'manager' && $user->branch_id) {
-                $q->where('branch_id', $user->branch_id);
+        // Audit S4: under the row lock, and only while the complaint is the store's to answer: `pending` (the first
+        // answer) or `owner_replied` (correcting it). Once the customer sent it on to RIZQIM (`in_review`) or support
+        // closed it, the answer is part of that case: it is not rewritten and the status is not pulled back (409)
+        [$complaint, $answered] = DB::transaction(function () use ($user, $userRole, $id, $request) {
+            $complaint = Complaint::whereHas('order', function ($q) use ($user, $userRole) {
+                $q->where('store_id', $user->store_id);
+                if ($userRole === 'manager' && $user->branch_id) {
+                    $q->where('branch_id', $user->branch_id);
+                }
+            })->lockForUpdate()->find($id);
+
+            if (!$complaint || !in_array($complaint->status, ['pending', 'owner_replied'], true)) {
+                return [$complaint, false];
             }
-        })->find($id);
+
+            $complaint->update([
+                'reply' => $request->reply,
+                'status' => 'owner_replied',
+            ]);
+
+            return [$complaint, true];
+        });
 
         if (!$complaint) {
             return $this->error('Shikoyat topilmadi.', [], 404);
         }
 
-        $complaint->update([
-            'reply' => $request->reply,
-            'status' => 'owner_replied',
-        ]);
+        if (!$answered) {
+            return $this->error("Bu shikoyat RIZQIM yordam xizmatiga yuborilgan yoki yopilgan: javobni endi o'zgartirib bo'lmaydi.", ['reason' => 'complaint_not_open', 'status' => $complaint->status], 409);
+        }
 
         return $this->success($complaint, 'Javob muvaffaqiyatli saqlandi.');
     }

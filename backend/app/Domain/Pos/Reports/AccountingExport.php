@@ -36,7 +36,7 @@ final class AccountingExport
     /** At most this many business days in one workbook. */
     public const MAX_DAYS = 93;
 
-    public const DAY_HEADERS = ['Sana', 'Filial', 'Cheklar', 'Tushum', 'Naqd', 'Karta', 'QR', 'Nasiya', 'Avansdan', 'Sertifikatdan', 'Qaytarish', 'Chegirma', 'Xizmat haqi', 'Onlayn tushum'];
+    public const DAY_HEADERS = ['Sana', 'Filial', 'Cheklar', 'Tushum', 'Naqd', 'Karta', 'QR', 'Nasiya', 'Avansdan', 'Sertifikatdan', 'Qaytarish', 'Chegirma', 'Xizmat haqi', 'Onlayn tushum', "Kechikkan to'lov"];
 
     public const SALES_HEADERS = ['Filial', 'Taom', 'Variant', 'MXIK kodi', 'Qadoq kodi', 'Birlik', 'Miqdor', 'Summa', 'QQS stavkasi'];
 
@@ -87,6 +87,7 @@ final class AccountingExport
         "Chiqimlar — faqat kassadan naqd chiqqani (xarid, chiqim, ish haqi), miqdorsiz; kartadan yoki o'tkazma bilan xarid tizimda yo'q.",
         "Tushum — kassada olingan pul (qaytarishdan oldin): shu kunning smena hisobotlari (Z) yig'indisi; qaytarish alohida ustunda.",
         "Onlayn tushum — kassadan o'tmagan yetkazilgan buyurtmalar; Tushum ustuniga kirmaydi. Filiali yo'q onlayn buyurtmalar \"Filialsiz\" qatorida.",
+        "Kechikkan to'lov — kassa internetsiz olgan, lekin serverga smenasi yopilgandan keyin yetib kelgan pul: kassaning keyingi smenasi kunida ko'rsatiladi, Tushum, Naqd va Karta ustunlariga kirmaydi (o'sha smenaning kutilgan naqdiga ham). Kunning umumiy daromadi = Tushum + Onlayn tushum + Kechikkan to'lov.",
         "Qozon hosili va hisobdan chiqarish varaqlari faqat partiya moduli yoqilgan filiallar uchun.",
         "Ustunlar buxgalter namunasi kelgach o'zgarishi mumkin (1C formati hali noma'lum).",
     ];
@@ -158,7 +159,7 @@ final class AccountingExport
                 $day['date'], $day['branch'], (int) $day['bills'], self::number($day['revenue']), self::number($day['cash']),
                 self::number($day['card']), self::number($day['qr']), self::number($day['account']), self::number($day['prepayment']),
                 self::number($day['voucher']), self::number($day['refunded']), self::number($day['discount']),
-                self::number($day['service_charge']), self::number($day['online']),
+                self::number($day['service_charge']), self::number($day['online']), self::number($day['late']),
             ]));
         }
 
@@ -267,9 +268,11 @@ final class AccountingExport
                 'discount' => $day['discounts']['amount'],
                 'service_charge' => $day['sales']['service_charge'],
                 'online' => $day['online']['revenue'],
+                // Wave X round 2: money of an earlier, closed shift adopted by a shift of this day (not in "Tushum")
+                'late' => $day['late_payments']['amount'],
             ];
 
-            if ($row['bills'] > 0 || !Money::of($row['revenue'])->isZero() || !Money::of($row['refunded'])->isZero() || !Money::of($row['online'])->isZero()) {
+            if ($row['bills'] > 0 || !Money::of($row['revenue'])->isZero() || !Money::of($row['refunded'])->isZero() || !Money::of($row['online'])->isZero() || !Money::of($row['late'])->isZero()) {
                 $rows[] = $row;
             }
         }

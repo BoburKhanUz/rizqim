@@ -104,6 +104,7 @@ final class FiscalReceipt {
     this.footer = 'Xaridingiz uchun rahmat!',
     this.discount = PosMoney.zero,
     this.discountPercent,
+    this.noFiscalReceipt = false,
   });
 
   final FiscalReceiptType type;
@@ -146,6 +147,10 @@ final class FiscalReceipt {
 
   /// Foizli chegirmaning foizi (`"10"`); summa bo'lsa `null`.
   final String? discountPercent;
+
+  /// Wave X: the server issues no fiscal receipt for this document (`fiscal.status` = `not_required`: a bill a 100%
+  /// discount took whole, closed with no payment). The slip says so instead of "Fiskal ma'lumot kutilmoqda".
+  final bool noFiscalReceipt;
 
   /// Qatorlarda chegirma ko'rsatilmagan, lekin chekda chegirma bor: oxirida "Berilgan chegirma" qatori chiqadi.
   bool get showsDiscountTotal =>

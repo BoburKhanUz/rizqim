@@ -107,6 +107,52 @@ class ShiftReportView {
   /// S6: PIN'siz davom etilgan xodim olgan to'lovlar; 0 bo'lsa yoki kalit yo'q (eski Z) — ko'rsatilmaydi.
   PosReportTotal get continued => report.continued;
 
+  /// Wave X: the lines that stand apart from the sales and the drawer, on screen and in print. Every key is optional
+  /// (an older server or a Z kept before the audit fixes sends none): only what is there, with a count above 0.
+  List<ReportAmount> get auditLines {
+    final PosReportTotal lateRefunds = report.lateRefunds;
+    final PosReportTotal pendingQr = report.pendingQrRefunds;
+    final PosReportTotal free = report.complimentary;
+    final PosReportTotal late = report.latePayments;
+    return <ReportAmount>[
+      if (lateRefunds.count > 0)
+        ReportAmount(
+          'Oldingi smenadan qaytarish',
+          lateRefunds.amount,
+          count: lateRefunds.count,
+        ),
+      if (pendingQr.count > 0)
+        ReportAmount(
+          'QR qaytarish kutilmoqda',
+          pendingQr.amount,
+          count: pendingQr.count,
+        ),
+      if (free.count > 0)
+        ReportAmount(
+          "To'lovsiz yopilgan (100%)",
+          free.amount,
+          count: free.count,
+        ),
+      if (late.count > 0) ...<ReportAmount>[
+        ReportAmount("Kechikkan to'lovlar", late.amount, count: late.count),
+        if (late.cash.isPositive) ReportAmount('  naqd', late.cash),
+      ],
+    ];
+  }
+
+  /// Wave X: what the cashier should know about [auditLines] (never a refusal: the Z closes all the same).
+  List<String> get auditNotes {
+    final PosReportTotal pendingQr = report.pendingQrRefunds;
+    return <String>[
+      if (pendingQr.count > 0)
+        "QR qaytarish (${pendingQr.count} ta, ${pendingQr.amount.format()}) hali provayder javobini kutmoqda: "
+            "tasdiqlangach keyingi smena hisobotida ko'rinadi.",
+      if (report.latePayments.count > 0)
+        "Kechikkan to'lovlar: oldingi smenada internetsiz olingan pul. Savdo, to'lov turlari va kassadagi naqd "
+            "hisobiga kirmaydi.",
+    ];
+  }
+
   /// P6-43: smenadagi sertifikatlar.
   PosShiftVouchers get vouchers => report.vouchers;
 
@@ -259,6 +305,8 @@ class ShiftReportView {
           for (final MapEntry<int, int> e in denominations.entries)
             if (e.value > 0) CashDenomination(e.key, e.value),
       ],
+      extras: auditLines,
+      warnings: auditNotes,
       voidedItems: voidsCount,
       voidedAmount: voidsAmount,
       fiscalPending: fiscalPending,

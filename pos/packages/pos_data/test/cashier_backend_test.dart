@@ -704,6 +704,8 @@ void main() {
     );
 
     test('debtors, repayment with its credit receipt and a create with a manager approval', () async {
+      // Audit au1 F1: cash is taken into an open shift's drawer (409 `repayment_needs_shift` without one)
+      h.state.openShift();
       final String a = backend.seedAccount(
         name: 'Jamshid aka',
         phone: '+998901112233',

@@ -4,18 +4,27 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'count3.dart';
+import 'user_role.dart';
 
 part 'data264.g.dart';
 
 @JsonSerializable()
 class Data264 {
-  const Data264({required this.count});
+  const Data264({
+    required this.id,
+    required this.name,
+    required this.role,
+    required this.branchId,
+  });
 
   factory Data264.fromJson(Map<String, Object?> json) =>
       _$Data264FromJson(json);
 
-  final Count3 count;
+  final int id;
+  final String name;
+  final UserRole role;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
 
   Map<String, Object?> toJson() => _$Data264ToJson(this);
 }

@@ -406,6 +406,34 @@ export class FakeApi {
   /** Wave M2: what the store list and the store's menu say about taking orders now (open, not locked, reachable). */
   acceptingOrders = true
 
+  /** Round X2: more branches of the store, beside the Chilonzor one (the store list and the store's menu carry them). */
+  extraBranches: BranchSummary[] = []
+  /**
+   * Round X2: true = GET /stores and the feed, asked with `lat` and `lng`, hold the store only for a point within the
+   * delivery radius of one of its branches, as the real lists do. false (the default): the store is listed everywhere.
+   */
+  listByDeliveryRadius = false
+  /**
+   * Round X2: how far the delivery zone reaches from the Chilonzor branch, when it is not the branch's own radius. The
+   * real server routes a store with zones by its zones, whatever the radius the store lists are narrowed by.
+   */
+  zoneRadiusKm: number | null = null
+  /** Wave X7: whether GET /area-demand offers "tell me when a store opens here". */
+  areaDemandAvailable = false
+  private areaDemandRequested = false
+
+  private branches(): BranchSummary[] {
+    return [BRANCH, ...this.extraBranches]
+  }
+
+  /** Whether a list narrowed to the point holds the store (always, unless listByDeliveryRadius is on). */
+  private listedAt(query: Record<string, string>): boolean {
+    const lat = Number(query.lat)
+    const lng = Number(query.lng)
+    if (!this.listByDeliveryRadius || query.lat === undefined || query.lng === undefined || !Number.isFinite(lat) || !Number.isFinite(lng)) return true
+    return this.branches().some((branch) => distanceKm({ lat, lng }, { lat: Number(branch.latitude), lng: Number(branch.longitude) }) <= branch.radius_km)
+  }
+
   private route(method: string, path: string, query: Record<string, string>, body: Record<string, unknown> | null, authorization: string | null, idempotencyKey: string | null): ApiReply {
     if (method === 'POST' && path === '/auth/telegram') return this.login(body)
     // Public: no token (GET /api/v1/realtime)
@@ -420,6 +448,11 @@ export class FakeApi {
     if (method === 'GET' && path === '/stores') return this.stores(query)
     if (method === 'GET' && path === '/catalog') return this.catalog(query)
     if (method === 'GET' && path === '/couriers') return ok([])
+    // Wave X7: "tell me when a store opens here" for a pin (GET asks, POST requests, DELETE takes it back)
+    if (path === '/area-demand' && (method === 'GET' || method === 'POST' || method === 'DELETE')) {
+      if (method !== 'GET') this.areaDemandRequested = method === 'POST'
+      return ok({ available: this.areaDemandAvailable, requested: this.areaDemandRequested })
+    }
     // The profile's region / district pickers: none set up
     if (method === 'GET' && path === '/locations') return ok({ regions: [], districts: [] })
     // The unread badge of the home screen's bell: no notifications
@@ -434,6 +467,8 @@ export class FakeApi {
       return ok(this.pickupSlots ? { enabled: true, ...this.pickupSlots } : { enabled: false, min_lead_minutes: 0, slot_minutes: 15, slots: [] })
     }
     if (method === 'POST' && path === '/orders') return this.placeOrder(body ?? {}, idempotencyKey)
+    // The cart's total preview: priced by the code that places the order, nothing written
+    if (method === 'POST' && path === '/orders/preview') return this.placeOrder(body ?? {}, null, true)
     if (method === 'POST' && path === '/analytics/events') return this.analyticsEvents(body)
 
     const staffReply = this.staff.handle(method, path, query, body)
@@ -475,17 +510,27 @@ export class FakeApi {
     return {
       id, uuid, name, address, logo, logo_url, banner, banner_url, description, is_open, is_premium, review_count,
       payment_settings, status, open_time, close_time, min_order_amount, min_order, delivery_fee, is_order_locked,
-      branches: [BRANCH],
+      branches: this.branches(),
     }
   }
 
   // GET /stores: the old list (every store), or one page of it with `meta` (wave M2); for=checkout as before
   private stores(query: Record<string, string>): ApiReply {
     const item = { ...this.storeListItem(), ...(query.for === 'checkout' ? {} : { accepting_orders: this.acceptingOrders }) }
-    if (query.page === undefined && query.per_page === undefined) return ok([item])
+    // Wave X7: fulfilment=pickup: the store whatever its delivery radius, with the distance to its nearest branch
+    if (query.fulfilment === 'pickup') {
+      const point = { lat: Number(query.lat), lng: Number(query.lng) }
+      if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return fail(422, 'The given data was invalid.', { lat: ['The lat field is required.'] })
+      const nearest = this.branches()
+        .map((branch) => ({ id: branch.id, km: distanceKm(point, { lat: Number(branch.latitude), lng: Number(branch.longitude) }) }))
+        .sort((a, b) => a.km - b.km)[0]
+      const takesPickup = this.store.payment_settings?.pickup_enabled !== false && this.acceptingOrders
+      return ok(takesPickup && nearest.km <= (Number(query.radius_km) || 50) ? [{ ...item, accepting_orders: true, min_distance: nearest.km, pickup_branch_id: nearest.id }] : [])
+    }
+    const all = this.listedAt(query) ? [item] : []
+    if (query.page === undefined && query.per_page === undefined) return ok(all)
     const page = Number(query.page) || 1
     const perPage = Number(query.per_page) || 20
-    const all = [item]
     return ok(all.slice((page - 1) * perPage, page * perPage), { meta: { page, per_page: perPage, total: all.length, last_page: Math.max(1, Math.ceil(all.length / perPage)) } })
   }
 
@@ -517,6 +562,8 @@ export class FakeApi {
   // GET /catalog (the global feed, full products or view=cards) and GET /catalog?store_id=... (one store, by uuid or id)
   private catalog(query: Record<string, string>): ApiReply {
     if (!query.store_id) {
+      // Narrowed to a point nobody delivers to: an empty feed
+      if (!this.listedAt(query)) return ok({ categories: [], products: [], promos: [], highlight_product: null })
       if (query.view === 'cards') {
         const cards = this.products.map((product) => this.cardOf(product)).slice(0, Number(query.limit) || 20)
         return ok({ categories: [CATEGORY], products: cards, promos: [], highlight_product: null })
@@ -526,7 +573,7 @@ export class FakeApi {
     }
     if (query.store_id !== this.store.uuid && query.store_id !== String(this.store.id)) return fail(404, 'Do\'kon topilmadi.')
     return ok({
-      store: { ...this.store, branches: [BRANCH], ratings: [], accepting_orders: this.acceptingOrders, seller: this.seller },
+      store: { ...this.store, branches: this.branches(), ratings: [], accepting_orders: this.acceptingOrders, seller: this.seller },
       categories: [CATEGORY],
       products: this.products,
       availability: this.availabilityBranches(),
@@ -587,15 +634,13 @@ export class FakeApi {
 
   // The branch's availability, shaped like MenuAvailability::forStore
   private availabilityBranches() {
-    return [
-      {
-        branch_id: BRANCH.id,
-        stopped: { products: [], variants: this.stoppedVariantIds, modifiers: this.stoppedModifierIds },
-        sold_out: { variants: [] },
-        stop_list: [],
-        batches: [],
-      },
-    ]
+    return this.branches().map((branch) => ({
+      branch_id: branch.id,
+      stopped: { products: [], variants: this.stoppedVariantIds, modifiers: this.stoppedModifierIds },
+      sold_out: { variants: [] },
+      stop_list: [],
+      batches: [],
+    }))
   }
 
   // GET /catalog/availability?store_id=
@@ -606,7 +651,7 @@ export class FakeApi {
 
   /** The zone covers the branch's service area; a point outside it is "outside_zone". */
   private zoneCovers(lat: number, lng: number): boolean {
-    return distanceKm({ lat, lng }, { lat: Number(BRANCH.latitude), lng: Number(BRANCH.longitude) }) <= BRANCH.radius_km
+    return distanceKm({ lat, lng }, { lat: Number(BRANCH.latitude), lng: Number(BRANCH.longitude) }) <= (this.zoneRadiusKm ?? BRANCH.radius_km)
   }
 
   // GET /delivery/quote?store=&lat=&lng=&subtotal= (docs/ZONES.md)
@@ -662,8 +707,9 @@ export class FakeApi {
     return reply(202, { success: true, message: '', data: { accepted, dropped: events.length - accepted } })
   }
 
-  // POST /orders
-  private placeOrder(body: Record<string, unknown>, idempotencyKey: string | null): ApiReply {
+  // POST /orders, and with `preview` POST /orders/preview: the same checks and prices up to the total, then nothing is
+  // placed (a cart below the zone's minimum is still priced, with meets_min_order false)
+  private placeOrder(body: Record<string, unknown>, idempotencyKey: string | null, preview = false): ApiReply {
     type Line = { variant_id: string; quantity: number; modifiers?: Array<{ id: string; quantity?: number } | string>; combo?: Array<{ option_id: string; quantity?: number }> }
     const lines = Array.isArray(body.items) ? (body.items as Line[]) : []
     const items: Order['items'] = []
@@ -753,6 +799,10 @@ export class FakeApi {
     if (items.length === 0) return fail(422, 'The given data was invalid.', { items: ['Savat bo\'sh.'] })
 
     const isDelivery = body.type === 'delivery'
+    // A pickup names one of the store's branches (CreateOrderAction); how far the customer lives is not asked
+    if (!isDelivery && !this.branches().some((branch) => branch.id === body.branch_id)) {
+      return fail(400, 'Tanlangan filial ushbu restoranga tegishli emas yoki hozir ishlamayapti.')
+    }
     // A delivery order is priced by the zone that covers the point, and refused (422 data.reason) when none does
     if (isDelivery && typeof body.latitude === 'number' && typeof body.longitude === 'number') {
       if (!this.zoneCovers(body.latitude, body.longitude)) {
@@ -762,10 +812,29 @@ export class FakeApi {
       }
     }
     const subtotal = items.reduce((sum, item) => sum + Number(item.total_price), 0)
-    if (isDelivery && this.zonesConfigured && subtotal < this.zoneMinOrder) {
+    const belowMinimum = isDelivery && this.zonesConfigured && subtotal < this.zoneMinOrder
+    if (belowMinimum && !preview) {
       return reply(422, { success: false, message: 'Bu hududda eng kam buyurtma summasi.', data: { reason: 'below_minimum_order', min_order_amount: this.zoneMinOrder.toFixed(2), subtotal: subtotal.toFixed(2) } })
     }
     const deliveryPrice = isDelivery ? this.store.delivery_fee : 0
+    const total = (subtotal + deliveryPrice).toFixed(2)
+    if (preview) {
+      return ok({
+        subtotal: subtotal.toFixed(2),
+        discount: '0.00',
+        delivery_price: deliveryPrice.toFixed(2),
+        packaging_amount: '0.00',
+        packaging_lines: [],
+        total,
+        branch_id: typeof body.branch_id === 'number' ? body.branch_id : BRANCH.id,
+        min_order_amount: (isDelivery && this.zonesConfigured ? this.zoneMinOrder : 0).toFixed(2),
+        meets_min_order: !belowMinimum,
+      })
+    }
+    // The total the customer confirmed must be the one the order is placed at
+    if (body.expected_total !== undefined && body.expected_total !== null && Number(body.expected_total) !== Number(total)) {
+      return reply(422, { success: false, message: "Buyurtma summasi o'zgardi.", code: 'total_changed', data: { reason: 'total_changed', total } })
+    }
     const address = typeof body.address === 'string' ? body.address : null
     this.idempotencyKeys.push(idempotencyKey)
     const order = this.addOrder({
@@ -778,7 +847,7 @@ export class FakeApi {
       branch_id: typeof body.branch_id === 'number' ? body.branch_id : null,
       subtotal: subtotal.toFixed(2),
       delivery_price: deliveryPrice.toFixed(2),
-      total_price: (subtotal + deliveryPrice).toFixed(2),
+      total_price: total,
       address,
       shipping_address: isDelivery ? { address, latitude: Number(body.latitude), longitude: Number(body.longitude) } : null,
       notes: typeof body.notes === 'string' ? body.notes : null,

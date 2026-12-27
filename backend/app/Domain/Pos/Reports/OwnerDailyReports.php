@@ -728,12 +728,14 @@ final class OwnerDailyReports
     }
 
     /**
-     * @param  array{bills: int, received: string, refunded: string, online_orders: int}  $totals
+     * @param  array{bills: int, received: string, refunded: string, online_orders: int, late?: string}  $totals
      */
     private static function hasSales(array $totals): bool
     {
         return $totals['bills'] > 0 || $totals['online_orders'] > 0
-            || \App\Support\Money::of($totals['received'])->isPositive() || \App\Support\Money::of($totals['refunded'])->isPositive();
+            || \App\Support\Money::of($totals['received'])->isPositive() || \App\Support\Money::of($totals['refunded'])->isPositive()
+            // Wave X round 2: a day whose only money is late money an opened shift adopted is not an empty day
+            || \App\Support\Money::of($totals['late'] ?? '0')->isPositive();
     }
 
     /**

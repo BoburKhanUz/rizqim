@@ -5,6 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'offline.dart';
+import 'complimentary.dart';
 
 part 'discounts.g.dart';
 
@@ -14,6 +15,7 @@ class Discounts {
     required this.count,
     required this.amount,
     required this.offline,
+    required this.complimentary,
   });
 
   factory Discounts.fromJson(Map<String, Object?> json) =>
@@ -22,6 +24,7 @@ class Discounts {
   final int count;
   final String amount;
   final Offline offline;
+  final Complimentary complimentary;
 
   Map<String, Object?> toJson() => _$DiscountsToJson(this);
 }

@@ -4,54 +4,34 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'variants.dart';
+
 part 'data47.g.dart';
 
 @JsonSerializable()
 class Data47 {
   const Data47({
-    required this.id,
-    required this.branchId,
-    required this.name,
-    required this.basis,
-    required this.basisLabel,
-    required this.categoryId,
     required this.productId,
-    required this.quantity,
-    required this.unitPrice,
-    required this.mxik,
-    required this.packageCode,
-    required this.unit,
-    required this.orderTypes,
-    required this.isActive,
-    required this.sortOrder,
+    required this.name,
+    required this.description,
+    required this.imageUrl,
+    required this.batchTracked,
+    required this.variants,
   });
 
   factory Data47.fromJson(Map<String, Object?> json) => _$Data47FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String name;
-  final String basis;
-  @JsonKey(name: 'basis_label')
-  final String basisLabel;
-  @JsonKey(name: 'category_id')
-  final int? categoryId;
   @JsonKey(name: 'product_id')
-  final int? productId;
-  final int quantity;
-  @JsonKey(name: 'unit_price')
-  final String unitPrice;
-  final String? mxik;
-  @JsonKey(name: 'package_code')
-  final String? packageCode;
-  final String unit;
-  @JsonKey(name: 'order_types')
-  final List<String> orderTypes;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  @JsonKey(name: 'sort_order')
-  final int sortOrder;
+  final int productId;
+  final String name;
+  final String? description;
+  @JsonKey(name: 'image_url')
+  final String? imageUrl;
+
+  /// P2-30: sold from a batch (kazan): without an open batch on the branch it is sold out (docs/MENU.md §4)
+  @JsonKey(name: 'batch_tracked')
+  final bool batchTracked;
+  final List<Variants> variants;
 
   Map<String, Object?> toJson() => _$Data47ToJson(this);
 }

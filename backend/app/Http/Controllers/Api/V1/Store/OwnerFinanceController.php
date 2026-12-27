@@ -81,7 +81,9 @@ class OwnerFinanceController extends Controller
     /**
      * Create a new payout request.
      *
-     * Answers the request in the shape of GET /owner/payouts (card masked), never the stored card number.
+     * Answers the request in the shape of GET /owner/payouts (card masked), never the stored card number. An
+     * `Idempotency-Key` header (one per form attempt) makes a retry safe: the same key with the same body within 24
+     * hours returns the first answer (header `Idempotent-Replayed: true`) and creates nothing; with another body 409.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . PayoutView::LEGACY_SHAPE . '}')]
     public function requestPayout(Request $request, LedgerService $ledger): JsonResponse
@@ -102,8 +104,9 @@ class OwnerFinanceController extends Controller
             $request->merge(['card_number' => preg_replace('/\s+/', '', $request->input('card_number'))]);
         }
 
+        // Audit au1: the amount columns hold 12 digits: more (or a fraction of a tiyin) is a 422, never a server error
         $data = $request->validate([
-            'amount' => 'required|numeric|min:1000',
+            'amount' => ['required', 'numeric', 'min:1000', 'max:9999999999', 'regex:/^\d+(\.\d{1,2})?$/'],
             'card_number' => 'required|string|digits:16',
             'notes' => 'nullable|string|max:500',
         ], [
@@ -111,7 +114,14 @@ class OwnerFinanceController extends Controller
         ]);
 
         try {
-            $payout = $ledger->requestPayout($store, Money::of($data['amount']), $data['card_number'], $data['notes'] ?? null);
+            // Audit au4 F6: the Idempotency-Key is marked used in the transaction that creates the request, so a retry
+            // after a lost answer never creates a second one (IdempotencyService::markApplied)
+            $payout = \Illuminate\Support\Facades\DB::transaction(function () use ($request, $ledger, $store, $data) {
+                $payout = $ledger->requestPayout($store, Money::of($data['amount']), $data['card_number'], $data['notes'] ?? null);
+                app(\App\Services\Idempotency\IdempotencyService::class)->markApplied($request);
+
+                return $payout;
+            });
         } catch (\DomainException $e) {
             return $this->error($e->getMessage(), [], 422);
         }
@@ -141,8 +151,9 @@ class OwnerFinanceController extends Controller
             return $this->error('Do\'kon topilmadi.', [], 404);
         }
 
+        // Audit au1: the amount columns hold 12 digits: more (or a fraction of a tiyin) is a 422, never a server error
         $data = $request->validate([
-            'amount' => 'required|numeric|min:1000',
+            'amount' => ['required', 'numeric', 'min:1000', 'max:9999999999', 'regex:/^\d+(\.\d{1,2})?$/'],
             'provider' => 'required|string|in:click,payme',
         ]);
 

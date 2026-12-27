@@ -4,26 +4,16 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user.dart';
-import 'store.dart';
-
 part 'data449.g.dart';
 
 @JsonSerializable()
 class Data449 {
-  const Data449({
-    required this.user,
-    required this.store,
-    required this.smsVerificationRequired,
-  });
+  const Data449({required this.received});
 
   factory Data449.fromJson(Map<String, Object?> json) =>
       _$Data449FromJson(json);
 
-  final User user;
-  final Store? store;
-  @JsonKey(name: 'sms_verification_required')
-  final bool smsVerificationRequired;
+  final bool received;
 
   Map<String, Object?> toJson() => _$Data449ToJson(this);
 }

@@ -7,19 +7,17 @@ part of 'data285.dart';
 // **************************************************************************
 
 Data285 _$Data285FromJson(Map<String, dynamic> json) => Data285(
-  subscription: json['subscription'] == null
-      ? null
-      : Subscription.fromJson(json['subscription'] as Map<String, dynamic>),
-  commissionRate: json['commission_rate'] as num,
-  terminals: Terminals.fromJson(json['terminals'] as Map<String, dynamic>),
-  nextInvoice: json['next_invoice'] == null
-      ? null
-      : NextInvoice.fromJson(json['next_invoice'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num).toInt(),
+  seesMoney: json['sees_money'] as bool,
+  writeoffs: (json['writeoffs'] as List<dynamic>)
+      .map((e) => Writeoffs2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  nextCursor: json['next_cursor'] as String?,
 );
 
 Map<String, dynamic> _$Data285ToJson(Data285 instance) => <String, dynamic>{
-  'subscription': instance.subscription,
-  'commission_rate': instance.commissionRate,
-  'terminals': instance.terminals,
-  'next_invoice': instance.nextInvoice,
+  'branch_id': instance.branchId,
+  'sees_money': instance.seesMoney,
+  'writeoffs': instance.writeoffs,
+  'next_cursor': instance.nextCursor,
 };

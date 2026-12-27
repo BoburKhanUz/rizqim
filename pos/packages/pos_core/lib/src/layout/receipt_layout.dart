@@ -113,7 +113,11 @@ PrintLayout layoutFiscalReceipt(FiscalReceipt r, PaperWidth paper) {
   }
 
   w.divider();
-  if (r.type.hasFiscalSign) {
+  if (r.noFiscalReceipt) {
+    // Nothing was paid: no fiscal receipt exists or will come
+    w.center("To'lovsiz yopildi", bold: true);
+    w.center('Fiskal chek berilmaydi');
+  } else if (r.type.hasFiscalSign) {
     final FiscalInfo? f = r.fiscal;
     if (f == null || f.fiscalSign == null) {
       w.center("Fiskal ma'lumot kutilmoqda", bold: true);

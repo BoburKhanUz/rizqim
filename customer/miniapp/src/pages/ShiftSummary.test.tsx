@@ -65,11 +65,16 @@ let closed: ReturnType<typeof shift>[];
 let client: QueryClient;
 // reportsOnly: a manager with reports.view but no till permission is refused the till route /pos/shifts/current
 let permission: 'ok' | 'forbidden' | 'down' | 'reportsOnly';
+// Extra keys of the open shifts' X report and of the last Z (wave X round 2: the optional lines)
+let xExtra: Record<string, unknown>;
+let zExtra: Record<string, unknown>;
 
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   useLanguageStore.setState({ language: 'uz' });
   permission = 'ok';
+  xExtra = {};
+  zExtra = {};
   open = [shift()];
   closed = [shift({ uuid: 's-closed', status: 'closed', z_number: 12, business_date: '2026-10-21', closed_at: '2026-10-21T19:00:00+00:00', closed_by: { id: 5, name: 'Kassir Ali' }, expected_cash: '1750000.00', counted_cash: '1740000.00', difference: '-10000.00' })];
   ({ calls } = stubStaffApi((call) => {
@@ -81,14 +86,14 @@ beforeEach(() => {
       if (call.path === '/pos/shifts' && call.query.status === 'open') return success(open);
       // P3-26: the open shifts and their X reports come in one call
       if (call.path === '/pos/shifts/current') {
-        const shifts = open.map((item) => ({ shift: item, report: report() }));
+        const shifts = open.map((item) => ({ shift: item, report: report(xExtra) }));
         return success({ shift: shifts[0]?.shift ?? null, report: shifts[0]?.report ?? null, shifts });
       }
       return success(closed);
     }
     const x = /^\/pos\/shifts\/([^/]+)\/x-report$/.exec(call.path);
     if (x && open.some((item) => item.uuid === x[1])) return success({ shift: open.find((item) => item.uuid === x[1]), report: report() });
-    if (call.path === '/pos/shifts/s-closed') return success({ ...closed[0], summary: report({ sales: { bills: 14, net: '3150000.00' } }) });
+    if (call.path === '/pos/shifts/s-closed') return success({ ...closed[0], summary: report({ sales: { bills: 14, net: '3150000.00' }, ...zExtra }) });
     return reply(404, { success: false, message: "yo'q" });
   }));
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -203,6 +208,40 @@ describe('ShiftSummary', () => {
     expect(screen.getByRole('group', { name: 'Ochiq smena: Kassa 2' })).toBeInTheDocument();
     expect(within(screen.getByRole('group', { name: 'Oxirgi Z hisobot' })).getByText('Z № 12')).toBeInTheDocument();
     expect(callsTo(calls, '/pos/shifts').map((call) => call.query.status).sort()).toEqual(['closed', 'open']);
+  });
+
+  // Wave X round 2: the optional lines of the X and Z reports
+  it('shows the complimentary bills, the late and waiting refunds and the late payments when there are some', async () => {
+    xExtra = {
+      discounts: { count: 2, amount: '95000.00', complimentary: { count: 1, amount: '45000.00' } },
+      refunds: { count: 2, amount: '33000.00', late: { count: 2, amount: '33000.00' }, pending_qr: { count: 1, amount: '17000.00' } },
+      late_payments: { count: 3, amount: '260000.00', cash: '110000.00' },
+    };
+    zExtra = { late_payments: { count: 1, amount: '70000.00', cash: '0.00' } };
+    owner();
+    renderPage();
+    await flush();
+
+    const card = screen.getByRole('group', { name: 'Ochiq smena: Kassa 1' });
+    const row = (label: string) => within(card).getByText(label).closest('div') as HTMLElement;
+    expect(row('shundan mehmon hisobidan')).toHaveTextContent("45 000 so'm (1)");
+    expect(row("shundan oldingi smena to'lovlari")).toHaveTextContent("33 000 so'm (2)");
+    expect(row('QR qaytarish kutilmoqda')).toHaveTextContent("17 000 so'm (1)");
+    expect(row("Kechikib kelgan to'lovlar")).toHaveTextContent("260 000 so'm (3)");
+    expect(within(card).getByText("Kechikib kelgan to'lovlar oldingi smenada olingan (naqd: 110 000 so'm): tushumga va kassadagi naqdga kirmaydi.")).toBeInTheDocument();
+
+    const z = screen.getByRole('group', { name: 'Oxirgi Z hisobot' });
+    expect(within(z).getByText("Kechikib kelgan to'lovlar").closest('div')).toHaveTextContent("70 000 so'm (1)");
+  });
+
+  it('leaves those lines out of a report without the keys', async () => {
+    owner();
+    renderPage();
+    await flush();
+
+    for (const label of ['shundan mehmon hisobidan', "shundan oldingi smena to'lovlari", 'QR qaytarish kutilmoqda', "Kechikib kelgan to'lovlar"]) {
+      expect(screen.queryByText(label)).toBeNull();
+    }
   });
 
   it('speaks Russian when the app does', async () => {

@@ -13,6 +13,7 @@ import 'by_channel7.dart';
 import 'by_waiter6.dart';
 import 'discounts6.dart';
 import 'continued5.dart';
+import 'late_payments6.dart';
 import 'voids6.dart';
 import 'batch_writeoffs6.dart';
 import 'refunds11.dart';
@@ -50,6 +51,7 @@ class Report3 {
     required this.cash,
     required this.movements,
     this.continued,
+    this.latePayments,
   });
 
   factory Report3.fromJson(Map<String, Object?> json) =>
@@ -72,6 +74,8 @@ class Report3 {
   final List<ByWaiter6> byWaiter;
   final Discounts6 discounts;
   final Continued5? continued;
+  @JsonKey(name: 'late_payments')
+  final LatePayments6? latePayments;
   final Voids6 voids;
   @JsonKey(name: 'batch_writeoffs')
   final BatchWriteoffs6 batchWriteoffs;

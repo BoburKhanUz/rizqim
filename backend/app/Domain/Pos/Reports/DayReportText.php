@@ -131,17 +131,26 @@ final class DayReportText
 
         if ((int) $report['online']['orders'] > 0) {
             $lines[] = 'Onlayn (RIZQIM): ' . (int) $report['online']['orders'] . ' ta buyurtma, ' . self::som($report['online']['revenue']);
-            if ($hasTill) {
-                $lines[] = 'Jami (kassa + onlayn): ' . self::som($report['grand_total']);
-            }
+        }
+        // Wave X round 2: money of an earlier, closed shift that reached the server after its Z and was adopted by a
+        // shift of this day: this day's revenue, outside "Tushum" (a report kept before it has no such key)
+        $late = (int) ($report['late_payments']['count'] ?? 0);
+        if ($late > 0) {
+            $lines[] = "Kechikkan to'lovlar: {$late} ta, " . self::som($report['late_payments']['amount'] ?? 0) . ' (oldingi smenada olingan, tushumga qo\'shimcha)';
+        }
+        if ($hasTill && ((int) $report['online']['orders'] > 0 || $late > 0)) {
+            $lines[] = 'Jami (' . implode(' + ', array_filter(['kassa', (int) $report['online']['orders'] > 0 ? 'onlayn' : null, $late > 0 ? 'kechikkan' : null])) . '): ' . self::som($report['grand_total']);
         }
         if ((int) $report['refunds']['count'] > 0) {
             $lines[] = 'Qaytarish: ' . (int) $report['refunds']['count'] . ' ta, ' . self::plain($report['refunds']['amount']);
         }
         if ((int) $report['discounts']['count'] > 0) {
             $offline = (int) $report['discounts']['offline']['count'];
+            // Round 2: of them, bills closed on a 100% discount (in "Cheklar" and the average, with no takings)
+            $free = (int) ($report['discounts']['complimentary']['count'] ?? 0);
             $lines[] = 'Chegirma: ' . (int) $report['discounts']['count'] . ' ta, ' . self::plain($report['discounts']['amount'])
-                . ($offline > 0 ? " (internetsiz: {$offline} ta, " . self::plain($report['discounts']['offline']['amount']) . ')' : '');
+                . ($offline > 0 ? " (internetsiz: {$offline} ta, " . self::plain($report['discounts']['offline']['amount']) . ')' : '')
+                . ($free > 0 ? " (100% bepul: {$free} ta, " . self::plain($report['discounts']['complimentary']['amount'] ?? 0) . ')' : '');
         }
         if ((int) $report['voids']['count'] > 0) {
             $lines[] = "O'chirilgan taomlar: " . (int) $report['voids']['count'] . ' ta, ' . self::plain($report['voids']['amount']);

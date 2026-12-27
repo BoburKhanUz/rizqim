@@ -179,6 +179,34 @@ Section 9 is a short note of what a "whole day" answer would change later; it ha
    gives a cooked line back; it carries no `restock`), every other change of a ready order is `order_closed`, and in
    enforce mode the void is still a concession (section 4). Tests: `PosSyncReadyOrderVoidTest`.
 
+10. Wave X (fixed; audit au1 F2): an order's `short_code` (`POS` + 6 random characters, `ORD-` + 6 for the
+    marketplace) was drawn once, with a unique index over every store's orders. A collision failed the insert: online
+    a 500, in the queue `order.open` rejected `invalid_payload` for good, and with it the whole offline sale and its
+    cash. Now `Order::drawShortCode` draws again while the code is taken (8 characters after 10 taken draws), and a
+    unique violation of that index (two orders drawing the same code at the same moment) is a transient error
+    (`TransientDatabaseError`): the operation stays in the queue and passes with another code.
+11. Wave X (fixed; audit au3 H2): the queue read the order without a lock (`PosSyncApplier::openOrder`) and passed
+    that version to the domain services, which lock and compare. A change committed in between rejected the offline
+    operation `version_conflict` for good; a `bill.create` lost that way left its `bill.pay` unallocated. `openOrder`
+    now reads under the order's row lock, held to the end of the operation's transaction. Lock order: the order is the
+    first lock of those operations and of every service they call (then lines, bills, stock); none takes a shift's row.
+    The money path keeps shift → order → bill (`bill.pay` reads the order unlocked; `PaymentService` locks).
+12. Wave X (fixed; audit au5 F1, server half): the round-level `fire_mode` of `order.round` / `order.open` was not
+    read (`lineInputs` defaulted every line to `now`), so a round held offline went to the kitchen at sync. It is now
+    the default of the lines that name none.
+13. Wave X (fixed; audit au3 H1): an unallocated payment left its order open for good (no refund, no cancel, no bill
+    knew of it). `UnallocatedPayments`: a manager attaches it to a bill of the order (created when there is none;
+    receipt and close follow the normal path; a larger payment is split) or refunds it (cash from an open shift's
+    drawer, no fiscal refund; the order can then be cancelled) — `POST /pos/sync/payments/{uuid}/attach|refund`,
+    shift → order → bill → payment locks, idempotent, audited, the sync error settled with it. **Closed-shift
+    route:** money that reaches the server while its till has no open shift (force-closed with the queue still on the
+    till) is kept without a shift, marked `late_sync`, and joins the till's next shift as it opens
+    (`PosShift::created` → `UnallocatedPayments::adoptLate`: the payment's `shift_id`, a noted `sale` cash row for
+    cash, the bills it covers). Chosen over a separate "late record" because it keeps one rule — every payment is in
+    exactly one shift's X/Z — and needs no new report section; its cost is that the next shift's opening cash must be
+    entered without that money (POS_SPEC 5.3). The closed shift's Z is never changed. Tests:
+    `PosSyncAuditFixesTest`, `PosSyncUnallocatedPaymentTest`, `MarketplaceShortCodeTest`.
+
 ## 2. Proposal A: the 24-hour stop
 
 **Rule.** The limit separates *starting* from *finishing*.

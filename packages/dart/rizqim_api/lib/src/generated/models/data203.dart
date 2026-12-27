@@ -4,20 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'voucher.dart';
-import 'entries.dart';
+import 'settings3.dart';
+import 'options6.dart';
 
 part 'data203.g.dart';
 
 @JsonSerializable()
 class Data203 {
-  const Data203({required this.voucher, required this.entries});
+  const Data203({required this.settings, required this.options});
 
   factory Data203.fromJson(Map<String, Object?> json) =>
       _$Data203FromJson(json);
 
-  final Voucher voucher;
-  final List<Entries> entries;
+  final Settings3 settings;
+  final Options6 options;
 
   Map<String, Object?> toJson() => _$Data203ToJson(this);
 }

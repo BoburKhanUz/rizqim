@@ -8,6 +8,7 @@ import 'staff27.dart';
 import 'device22.dart';
 import 'origin_device.dart';
 import 'order13.dart';
+import 'unallocated_payments.dart';
 import 'resolved_by.dart';
 
 part 'errors.g.dart';
@@ -34,6 +35,7 @@ class Errors {
     required this.order,
     required this.payload,
     required this.refs,
+    required this.unallocatedPayments,
     required this.resolvedAt,
     required this.resolvedBy,
     required this.resolution,
@@ -70,6 +72,8 @@ class Errors {
   final Order13? order;
   final Map<String, dynamic> payload;
   final Map<String, dynamic> refs;
+  @JsonKey(name: 'unallocated_payments')
+  final List<UnallocatedPayments> unallocatedPayments;
   @JsonKey(name: 'resolved_at')
   final String? resolvedAt;
   @JsonKey(name: 'resolved_by')

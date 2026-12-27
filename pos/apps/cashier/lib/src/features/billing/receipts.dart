@@ -405,6 +405,8 @@ FiscalReceipt saleReceiptOf({
     // P3-37: the server's lines are after the discount — the receipt tells it once at the end
     discount: bill.discount.abs(),
     discountPercent: _percent(order?.discountPercent),
+    // Wave X: a bill closed with no payment (100% discount) has no fiscal receipt and none is awaited
+    noFiscalReceipt: bill.fiscal.status == 'not_required',
   );
 }
 

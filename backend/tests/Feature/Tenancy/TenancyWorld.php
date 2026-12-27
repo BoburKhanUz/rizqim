@@ -271,6 +271,15 @@ trait TenancyWorld
         $approval = $this->own($c, 'POST', '/pos/approvals', ['permission' => 'pos.refund', 'user_id' => $w['manager']->id, 'pin' => '5926'])->json('data.token');
         $this->own($c, 'POST', '/pos/refunds', ['payment_uuid' => $w['payment']->uuid, 'amount' => '1000', 'reason' => $p . 'Qaytarish', 'approval_token' => $approval]);
         $w['refund'] = PosRefund::where('store_id', $w['store']->id)->firstOrFail();
+        // Wave X round 2: money the till took offline for that order that could not go onto a bill and came after its
+        // shift was closed (PosSyncApplier::unallocated: no bill, no shift, marked late), so the manager's refund of
+        // it (POST /pos/sync/payments/{payment}/refund) has a payment to give back
+        $w['unallocated_payment'] = Payment::create([
+            'order_id' => $w['paid_order']->id, 'store_id' => $w['store']->id, 'bill_id' => null, 'shift_id' => null, 'device_id' => $w['till']['device']->id,
+            'received_by' => $w['cashier']->id, 'provider' => 'card', 'amount' => $this->n('7000'), 'status' => 'paid', 'paid_at' => now(),
+            'card_type' => 'uzcard', 'transaction_id' => $p . 'RRN', 'offline_paid_at' => now(), 'synced_at' => now(),
+            'payload' => ['late_sync' => ['pending' => true]],
+        ]);
 
         // A fast-food order in the queue, and a marketplace order the till has not accepted yet
         $w['queue_order'] = $open(['channel' => 'pos_takeaway', 'items' => [$line('tea', 1)], 'send' => true]);

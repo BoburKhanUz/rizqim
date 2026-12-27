@@ -4,44 +4,54 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'card_mode.dart';
-import 'checklist.dart';
-
 part 'data52.g.dart';
 
 @JsonSerializable()
 class Data52 {
   const Data52({
+    required this.id,
     required this.branchId,
-    required this.cardMode,
-    required this.cardModeLabel,
-    required this.checklist,
-    required this.checklistComplete,
-    required this.differenceThreshold,
-    required this.askBankTotal,
-    required this.sharedTerminal,
-    required this.updatedAt,
+    required this.name,
+    required this.basis,
+    required this.basisLabel,
+    required this.categoryId,
+    required this.productId,
+    required this.quantity,
+    required this.unitPrice,
+    required this.mxik,
+    required this.packageCode,
+    required this.unit,
+    required this.orderTypes,
+    required this.isActive,
+    required this.sortOrder,
   });
 
   factory Data52.fromJson(Map<String, Object?> json) => _$Data52FromJson(json);
 
+  final int id;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  @JsonKey(name: 'card_mode')
-  final CardMode? cardMode;
-  @JsonKey(name: 'card_mode_label')
-  final String? cardModeLabel;
-  final List<Checklist> checklist;
-  @JsonKey(name: 'checklist_complete')
-  final bool checklistComplete;
-  @JsonKey(name: 'difference_threshold')
-  final String differenceThreshold;
-  @JsonKey(name: 'ask_bank_total')
-  final bool askBankTotal;
-  @JsonKey(name: 'shared_terminal')
-  final bool sharedTerminal;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
+  final String name;
+  final String basis;
+  @JsonKey(name: 'basis_label')
+  final String basisLabel;
+  @JsonKey(name: 'category_id')
+  final int? categoryId;
+  @JsonKey(name: 'product_id')
+  final int? productId;
+  final int quantity;
+  @JsonKey(name: 'unit_price')
+  final String unitPrice;
+  final String? mxik;
+  @JsonKey(name: 'package_code')
+  final String? packageCode;
+  final String unit;
+  @JsonKey(name: 'order_types')
+  final List<String> orderTypes;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  @JsonKey(name: 'sort_order')
+  final int sortOrder;
 
   Map<String, Object?> toJson() => _$Data52ToJson(this);
 }

@@ -7,13 +7,17 @@ part of 'data64.dart';
 // **************************************************************************
 
 Data64 _$Data64FromJson(Map<String, dynamic> json) => Data64(
-  combos: (json['combos'] as List<dynamic>)
-      .map((e) => Combos.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  fiscalMode: ComboFiscalMode.fromJson(json['fiscal_mode'] as String),
+  branchId: (json['branch_id'] as num).toInt(),
+  timezone: json['timezone'] as String,
+  businessDayStartsAt: json['business_day_starts_at'] as String,
+  posSettings: PosSettings.fromJson(
+    json['pos_settings'] as Map<String, dynamic>,
+  ),
 );
 
 Map<String, dynamic> _$Data64ToJson(Data64 instance) => <String, dynamic>{
-  'combos': instance.combos,
-  'fiscal_mode': instance.fiscalMode,
+  'branch_id': instance.branchId,
+  'timezone': instance.timezone,
+  'business_day_starts_at': instance.businessDayStartsAt,
+  'pos_settings': instance.posSettings,
 };

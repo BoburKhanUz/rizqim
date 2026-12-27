@@ -150,6 +150,10 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
 
   static bool _settled(PosBill b) => b.isTaken;
 
+  /// Wave X: a live bill whose total is 0 (a 100% discount) that nobody settled yet.
+  static bool _nothingToPay(PosBill b) =>
+      !b.isPaid && b.status != 'void' && !b.isTaken && !b.total.isPositive;
+
   /// Schyotga hali tushmagan qatorlar (to'lov boshlangan schyotlardagisidan tashqari).
   List<SplitLine> _remainingLines() {
     final PosOrder order = _order!;
@@ -161,7 +165,10 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
       }
     }
     return <SplitLine>[
-      for (final PosOrderItem i in order.activeItems)
+      // (a flagged pre-order line that never went to the kitchen is on no bill: the server voids it)
+      for (final PosOrderItem i in order.activeItems.where(
+        (PosOrderItem i) => !i.notCounted,
+      ))
         if (i.quantity - (taken[i.id] ?? PosQuantity.zero)
             case final PosQuantity left when left.isPositive)
           SplitLine(
@@ -318,12 +325,13 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
     scope.go(CashierDestination.floor);
   }
 
-  Future<void> _refund(PosBill bill) async {
+  Future<void> _refund(PosBill bill, {bool reversal = false}) async {
     final PosRefund? refund = await showRefundDialog(
       context,
       bill: bill,
       order: _order,
       refunds: _billing?.refunds ?? const <PosRefund>[],
+      reversal: reversal,
     );
     if (refund != null && mounted) await refresh();
   }
@@ -546,7 +554,10 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
       (_) => unawaited(_pay(_shownBill!)),
       enabled: () {
         final PosBill? b = _shownBill;
-        return !_busy && b != null && !b.isPaid && b.dueAmount.isPositive;
+        return !_busy &&
+            b != null &&
+            !b.isPaid &&
+            (b.dueAmount.isPositive || _nothingToPay(b));
       },
     ),
     PosPrintIntent: PosShortcutAction<PosPrintIntent>(
@@ -1091,6 +1102,18 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
                   onPressed: _busy ? null : () => _pay(bill),
                 ),
               ),
+            // Wave X: a bill a 100% discount took whole has nothing to pay: closed on the payment page, no tender
+            if (_nothingToPay(bill))
+              Tooltip(
+                message: "To'lovsiz yopish (F8)",
+                child: RzButton(
+                  key: ValueKey<String>('bill-close-free-${bill.number}'),
+                  label: "Yopish, to'lov yo'q",
+                  icon: Icons.redeem_rounded,
+                  size: RzButtonSize.lg,
+                  onPressed: _busy ? null : () => _pay(bill),
+                ),
+              ),
             if (!_settled(bill) || bill.dueAmount.isPositive)
               Tooltip(
                 message: 'Schyotni chiqarish (F9)',
@@ -1124,6 +1147,17 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
               _discountButton(),
               if (_order?.hasDiscount ?? false) _removeDiscountButton(),
             ],
+            // Wave X: a payment on a bill that is not fully paid goes back whole (no refund receipt)
+            if (canReversePayment(bill, _billing!.refunds) &&
+                !limitedMode(context))
+              RzButton(
+                key: ValueKey<String>('bill-reverse-${bill.number}'),
+                label: "To'lovni qaytarish",
+                icon: Icons.undo_rounded,
+                size: RzButtonSize.lg,
+                variant: RzButtonVariant.ghost,
+                onPressed: _busy ? null : () => _refund(bill, reversal: true),
+              ),
             if (refundable && bill.isPaid && !limitedMode(context))
               RzButton(
                 label: 'Pulni qaytarish',
@@ -1379,6 +1413,14 @@ Future<PrintJob?> printSale(
 }) async {
   final PosScope scope = PosScope.of(context);
   final ReceiptPrinter printer = ReceiptPrinter(scope);
+  // Audit F6: when the receipt has to be read from the server first (the answer did not carry it), the drawer is
+  // kicked now: the cashier holds the change and must not wait for a GET on a slow link. The receipt then prints
+  // without a second kick. Otherwise the kick goes with the receipt, as before
+  final bool kickFirst =
+      openDrawer &&
+      bill.fiscal.receipt == null &&
+      bill.fiscal.receiptUuid != null;
+  if (kickFirst) printer.openDrawer();
   final PosFiscalReceiptDetail? detail = await receiptOf(
     scope.data,
     bill.fiscal,
@@ -1396,6 +1438,6 @@ Future<PrintJob?> printSale(
   return printer.submit(
     context,
     (PaperWidth paper) => layoutFiscalReceipt(doc, paper),
-    openDrawer: openDrawer,
+    openDrawer: openDrawer && !kickFirst,
   );
 }

@@ -5,8 +5,12 @@
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
+import '../models/delete_v1_area_demand_response.dart';
+import '../models/get_v1_area_demand_response.dart';
 import '../models/get_v1_stores_response.dart';
+import '../models/post_v1_area_demand_response.dart';
 import '../models/post_v1_stores_store_id_rate_response.dart';
+import '../models/v1_area_demand_request_body.dart';
 import '../models/v1_stores_store_id_rate_request_body.dart';
 
 part 'stores_api.g.dart';
@@ -14,6 +18,47 @@ part 'stores_api.g.dart';
 @RestApi()
 abstract class StoresApi {
   factory StoresApi(Dio dio, {String? baseUrl}) = _StoresApi;
+
+  /// My request for a point.
+  ///
+  /// Whether the customer has asked to be told when a store opens at this point (`requested`), and whether new.
+  /// requests are taken at all (`available`: false hides the button). `lat` and `lng` are the point as it is stored:.
+  /// rounded to 0.001 degree (about 100 m).
+  ///
+  /// [lat] - Latitude of the pin.
+  ///
+  /// [lng] - Longitude of the pin.
+  @GET('/v1/area-demand')
+  Future<GetV1AreaDemandResponse> areaDemandShow({
+    @Query('lat') required num lat,
+    @Query('lng') required num lng,
+  });
+
+  /// Tell me when a store opens here.
+  ///
+  /// Stores one open request per customer and point (the pin rounded to about 100 m; the exact pin is not kept).
+  /// `region` and `district` are a hint: each is kept only when it names a row of `GET /locations` (any spelling the.
+  /// geocoder uses; switched on or not), as that row's name; any other text is dropped. Idempotent: asking again answers the same request.
+  /// (200; the first time 201). When a store's delivery area starts covering the point, the customer gets one.
+  /// Telegram message and the request is closed. 409 `area_covered` when a store already delivers there, 503.
+  /// `area_demand_disabled` when requests are switched off.
+  @POST('/v1/area-demand')
+  Future<PostV1AreaDemandResponse> areaDemandStore({
+    @Body() required V1AreaDemandRequestBody body,
+  });
+
+  /// Take my request back.
+  ///
+  /// Cancels the customer's open request for the point. Nothing to cancel answers the same.
+  ///
+  /// [lat] - Latitude of the pin.
+  ///
+  /// [lng] - Longitude of the pin.
+  @DELETE('/v1/area-demand')
+  Future<DeleteV1AreaDemandResponse> areaDemandDestroy({
+    @Query('lat') required num lat,
+    @Query('lng') required num lng,
+  });
 
   /// Stores near the customer.
   ///
@@ -25,6 +70,10 @@ abstract class StoresApi {
   ///      * o'qish modeli"): the same cards plus `accepting_orders` (open now, not order-locked, reachable). With `page` or.
   /// `per_page` one page is answered, with `meta` {page, per_page, total, last_page}; without them every store, as.
   /// before. `for=checkout` (the cart) reads the database, as before. This method is the read model's fallback.
+  ///
+  /// Wave X7: `fulfilment=pickup` is answered before this method, with or without the read model.
+  /// (MarketplaceBrowse::pickup, App\Domain\Marketplace\PickupDirectory): the nearest open stores that take pickup.
+  /// orders, for a pin nobody delivers to.
   ///
   /// [page] - Wave M2: the page (from 1); with it or `per_page` the answer is one page and carries `meta`.
   ///
@@ -38,6 +87,12 @@ abstract class StoresApi {
   ///
   /// [districtId] - Without coordinates: stores with a branch in this district.
   ///
+  /// [fulfilment] - Wave X7: `pickup` lists the nearest open stores that take pickup orders instead (no delivery-area filter; `lat` and `lng` required): the same cards, nearest first, each with `min_distance` (km) and `pickup_branch_id`. For a pin nobody delivers to.
+  ///
+  /// [radiusKm] - With `fulfilment=pickup`: how far to look (default 50, at most 100).
+  ///
+  /// [limit] - With `fulfilment=pickup`: how many stores (default 5, at most 20).
+  ///
   /// [ifNoneMatch] - Optional: the ETag of the last 200 answer. While nothing it depends on has changed the answer is 304 with no body: keep the last body and the time it was received.
   @GET('/v1/stores')
   Future<GetV1StoresResponse> storeIndex({
@@ -47,6 +102,9 @@ abstract class StoresApi {
     @Query('lng') num? lng,
     @Query('region_id') int? regionId,
     @Query('district_id') int? districtId,
+    @Query('fulfilment') String? fulfilment,
+    @Query('radius_km') num? radiusKm,
+    @Query('limit') int? limit,
     @Header('If-None-Match') String? ifNoneMatch,
   });
 

@@ -18,11 +18,18 @@ class ApiDocsSpecTest extends TestCase
     /** @var array<string, mixed> */
     private array $doc;
 
+    /**
+     * The document is generated once for the class: it depends on the code only and takes up to a minute.
+     *
+     * @var array<string, mixed>|null
+     */
+    private static ?array $generated = null;
+
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->doc = app(ApiSpec::class)->document();
+        $this->doc = self::$generated ??= app(ApiSpec::class)->document();
     }
 
     public function test_document_has_the_api_info_server_and_bearer_scheme(): void
@@ -73,7 +80,12 @@ class ApiDocsSpecTest extends TestCase
         $operation = $this->doc['paths']['/v1/orders/{uuid}/cancel']['post'];
 
         $this->assertSame('uuid', $operation['parameters'][0]['name']);
-        $this->assertSame('#/components/schemas/Order', $operation['responses']['200']['content']['application/json']['schema']['properties']['data']['$ref']);
+        // Wave X round 2 (R4): the buyer's own schema, an allowlist instead of the whole Order
+        $this->assertSame('#/components/schemas/CustomerOrderResource', $operation['responses']['200']['content']['application/json']['schema']['properties']['data']['$ref']);
+        $customerOrder = $this->doc['components']['schemas']['CustomerOrderResource']['properties'];
+        $this->assertArrayHasKey('receipts', $customerOrder);
+        $this->assertSame([], array_values(array_intersect(['commission_amount', 'settlement_error', 'payment_owner', 'manager_id', 'sync_flags', 'user_id'], array_keys($customerOrder))));
+        $this->assertArrayNotHasKey('variant', $customerOrder['items']['items']['properties']);
         $this->assertArrayNotHasKey('const', $operation['responses']['200']['content']['application/json']['schema']['properties']['message']);
         $this->assertSame('#/components/schemas/ErrorResponse', $operation['responses']['404']['content']['application/json']['schema']['$ref']);
         $this->assertSame(['success', 'message'], $this->doc['components']['schemas']['ErrorResponse']['required']);
@@ -148,10 +160,13 @@ class ApiDocsSpecTest extends TestCase
 
     public function test_docs_json_route_serves_the_same_document(): void
     {
+        // Not the class's first document: a second generation in one process loses some descriptions (the generator's
+        // own parser cache), so like is compared with like
+        $document = app(ApiSpec::class)->document();
         $response = $this->getJson('/docs/api.json')->assertOk();
 
         // Compared as decoded objects: an empty schema `{}` must not turn into `[]`
-        $this->assertEquals(json_decode(ApiSpec::encode($this->doc)), json_decode((string) $response->getContent()));
+        $this->assertEquals(json_decode(ApiSpec::encode($document)), json_decode((string) $response->getContent()));
 
         $this->get('/docs/api')->assertOk()->assertSee('Rizqim API');
     }
@@ -159,10 +174,11 @@ class ApiDocsSpecTest extends TestCase
     public function test_export_command_writes_the_file_and_check_detects_drift(): void
     {
         $path = sys_get_temp_dir() . '/rizqim-openapi-' . uniqid() . '.json';
+        $document = app(ApiSpec::class)->document();
 
         try {
             $this->artisan('api-spec:export', ['--path' => $path])->assertSuccessful();
-            $this->assertSame(ApiSpec::encode($this->doc), File::get($path));
+            $this->assertSame(ApiSpec::encode($document), File::get($path));
             $this->assertStringEndsWith("}\n", File::get($path));
 
             $this->artisan('api-spec:export', ['--path' => $path, '--check' => true])->assertSuccessful();

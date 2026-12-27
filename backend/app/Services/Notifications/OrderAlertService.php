@@ -2,6 +2,7 @@
 
 namespace App\Services\Notifications;
 
+use App\Domain\Delivery\Geometry;
 use App\Enums\NotificationType;
 use App\Enums\OrderType;
 use App\Enums\UserRole;
@@ -82,12 +83,16 @@ class OrderAlertService
                         ->where('branch_id', $order->branch_id))
                         ->get();
                     if ($couriers->isNotEmpty()) {
+                        // Wave X round 2 (R4): none of them is the order's courier yet, and the API shows a courier only
+                        // their own deliveries: the area, never the address, the map point or the customer. The one who
+                        // gets the order reads the full address in the assignment message and in the app
+                        $area = $this->roughArea($order);
                         foreach ($couriers as $courier) {
                             $text = "🔔 *Yangi tayyor buyurtma! (Kuryer biriktirilmagan)*\n\n"
                                   . "🔢 *Buyurtma ID:* #{$order->short_code}\n"
-                                  . "📍 *Manzil:* {$displayAddress}\n"
+                                  . ($area !== null ? "📍 *Hudud:* {$area}\n" : '')
                                   . "Menejer orqali o'zingizni biriktirishingizni so'rang.";
-                            $this->send($courier, NotificationType::COURIER_TASKS, $text, $order->id, 'telegram_branch_couriers_ready', $keyboard, $this->pushMessages->forCourier($order, assigned: false));
+                            $this->send($courier, NotificationType::COURIER_TASKS, $text, $order->id, 'telegram_branch_couriers_ready', [], $this->pushMessages->forCourier($order, assigned: false));
                         }
                     } else {
                         // Fallback: if no couriers are registered, notify managers/owners as they act as couriers
@@ -151,6 +156,33 @@ class OrderAlertService
             ]),
             push: $push,
         ));
+    }
+
+    /**
+     * Where an order goes, roughly: its delivery zone and how far from the branch the point is (to the half kilometre,
+     * no direction), for couriers who are not the order's courier. Null when neither is known: the address text is
+     * never parsed for a district.
+     */
+    protected function roughArea(Order $order): ?string
+    {
+        $parts = [];
+
+        // Markdown control characters in a zone's name would break the message
+        $zone = trim(str_replace(['*', '_', '`', '[', ']'], '', (string) $order->delivery_zone_name));
+        if ($zone !== '') {
+            $parts[] = $zone;
+        }
+
+        $lat = $order->shipping_address['latitude'] ?? null;
+        $lng = $order->shipping_address['longitude'] ?? null;
+        $branch = $order->branch;
+        if (is_numeric($lat) && is_numeric($lng) && $branch !== null && is_numeric($branch->latitude) && is_numeric($branch->longitude)) {
+            $km = Geometry::haversineKm((float) $branch->latitude, (float) $branch->longitude, (float) $lat, (float) $lng);
+            $rounded = max(0.5, round($km * 2) / 2);
+            $parts[] = 'filialdan taxminan ' . str_replace('.', ',', (string) $rounded) . ' km';
+        }
+
+        return $parts === [] ? null : implode(', ', $parts);
     }
 
     /**

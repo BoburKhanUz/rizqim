@@ -17,6 +17,8 @@ import 'lan/lan_bill_prints.dart';
 import 'lan/lan_publisher.dart';
 import 'printing/bill_print_service.dart';
 import 'printing/printing_service.dart';
+import 'shell/lost_request_memory.dart';
+import 'shell/sync_remainders.dart';
 import 'storage/shell_settings.dart';
 
 /// Ulangan terminal uchun real-time (kalit sozlanmagan yoki terminal filialsiz bo'lsa `null`).
@@ -45,6 +47,7 @@ class CashierServices {
     this.exportDirectory,
     this.releases,
     this.linkOpener = _openLink,
+    this.journalFailed = false,
   }) : data =
            data ??
            PosData(
@@ -82,6 +85,17 @@ class CashierServices {
   bool noticeOpen = false;
 
   /// M5 S5 (review M1): to'lov jarayonda (to'lov sahifasi, tez kassaning to'lovi): "Yangilash" kutadi.
+  /// Audit F7: payments whose answer was lost, kept per bill for the run of the app (`LostRequest`).
+  final LostRequestMemory lostRequests = LostRequestMemory();
+
+  /// Wave X: what was split off an unallocated payment when it went onto a bill and is still to be given back
+  /// (`SyncErrorsCard`); the server's error list does not name it, so the till remembers the attach answer.
+  final SyncRemainders syncRemainders = SyncRemainders();
+
+  /// Audit F3: the offline journal could not be opened at start (`JournalStart.failed`): the till runs without the
+  /// offline mode and shows `JournalFailedBanner` on every screen.
+  final bool journalFailed;
+
   final PaymentActivity payments = PaymentActivity();
 
   /// Review P6 wave 4 (C3): offlayn to'lov va kutilayotgan dinamik QR (`null` — oflayn rejim yo'q yoki [data] tashqaridan).

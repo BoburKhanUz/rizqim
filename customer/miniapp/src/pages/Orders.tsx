@@ -21,6 +21,7 @@ import { formatLineQuantity } from '../lib/quantity';
 import { formatDateTime, formatMoney, formatOrderCode } from '../lib/format';
 import { formatPickupTime } from '../lib/pickupTime';
 import { getPaymentMethodLabel } from '../lib/paymentMethod';
+import { isAwaitingOnlinePayment, payOrder } from '../lib/orderPayment';
 import type { Order, PaymentStatus } from '../types';
 
 // The colour of the payment status text (a *-soft-fg token: readable on the card in both themes)
@@ -118,6 +119,22 @@ export default function Orders() {
     setCancelError(null);
   };
 
+  // Audit au4 F2: paying an online order whose payment page was closed. The link is asked from the server again, which
+  // refuses it for an order that was paid, cancelled or whose time to pay is over: the list is then loaded again, and
+  // the button goes with the order's new state (CancelUnpaidOnlineOrdersJob cancels an order left unpaid)
+  const [payingUuid, setPayingUuid] = useState<string | null>(null);
+  const handlePay = async (order: Order) => {
+    if (payingUuid !== null) return;
+    hapticFeedback('medium');
+    setPayingUuid(order.uuid);
+    const result = await payOrder(order.uuid);
+    setPayingUuid(null);
+    if (result.ok) return;
+    hapticFeedback('error');
+    if (result.stale) void queryClient.invalidateQueries({ queryKey: ORDERS_KEY });
+    void showAlert(t(result.messageKey));
+  };
+
   // Rating
   const [showRatingModal, setShowRatingModal] = useState(false);
   const [ratingStoreId, setRatingStoreId] = useState<number | null>(null);
@@ -207,6 +224,16 @@ export default function Orders() {
             <span className="text-body font-bold text-brand">{formatMoney(order.total_price, language)}</span>
           </div>
         </div>
+
+        {/* Audit au4 F2: an online order nobody paid yet: said on the card itself, with the button that opens the payment page */}
+        {isAwaitingOnlinePayment(order) && (
+          <div className="mt-3 flex flex-col gap-2 rounded-control bg-warning-soft p-3 text-warning-soft-fg" data-testid="order-awaiting-payment">
+            <p className="text-footnote font-medium">{t('orderAwaitingPaymentShort')}</p>
+            <Button icon={CreditCard} fullWidth loading={payingUuid === order.uuid} disabled={payingUuid !== null && payingUuid !== order.uuid} onClick={() => void handlePay(order)}>
+              {payingUuid === order.uuid ? t('orderPayOpening') : `${t('orderPay')} · ${formatMoney(order.total_price, language)}`}
+            </Button>
+          </div>
+        )}
 
         {refundByStore && (
           <p className="mt-3 rounded-control bg-info-soft p-3 text-footnote font-medium text-info-soft-fg" data-testid="order-refund-by-store">

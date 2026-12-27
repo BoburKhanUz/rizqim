@@ -1,5 +1,7 @@
 import 'package:pos_sync/pos_sync.dart';
 
+import 'package:pos_core/pos_core.dart';
+
 import '../json.dart';
 import '../http/pos_exceptions.dart';
 
@@ -18,25 +20,41 @@ class PosOfflineSale {
     required this.opId,
     required this.orderUuid,
     required this.billUuid,
+    this.at,
   });
 
   factory PosOfflineSale.fromJson(Map<String, Object?> j) => PosOfflineSale(
     opId: '${j['op_id']}',
     orderUuid: '${j['order_uuid']}',
     billUuid: '${j['bill_uuid']}',
+    at: j['at'] is String ? DateTime.tryParse(j['at']! as String) : null,
   );
 
-  /// `bill.pay` amalining `op_id` si.
+  /// `bill.pay` amalining `op_id` si (schyotning ro'yxatga birinchi tushgan to'lovi).
   final String opId;
 
   /// Server uuid'lari.
   final String orderUuid;
   final String billUuid;
 
+  /// Ro'yxatga qachon tushgan (eski yozuvda yo'q: birinchi o'qishda qo'yiladi). Muddat shundan sanaladi
+  /// ([PosOffline.keepSaleDue]).
+  final DateTime? at;
+
+  PosOfflineSale stamped(DateTime now) => at != null
+      ? this
+      : PosOfflineSale(
+          opId: opId,
+          orderUuid: orderUuid,
+          billUuid: billUuid,
+          at: now,
+        );
+
   Map<String, Object?> toJson() => <String, Object?>{
     'op_id': opId,
     'order_uuid': orderUuid,
     'bill_uuid': billUuid,
+    'at': ?at?.toUtc().toIso8601String(),
   };
 }
 
@@ -166,6 +184,7 @@ class PosSyncError {
     this.resolution,
     this.resolutionNote,
     this.amount,
+    this.unallocatedPayments = const <PosUnallocatedPayment>[],
   });
 
   factory PosSyncError.fromJson(PosJson j) {
@@ -203,6 +222,11 @@ class PosSyncError {
       resolution: j.strOrNull('resolution'),
       resolutionNote: j.strOrNull('resolution_note'),
       amount: amount,
+      // Wave X: absent on a server before the audit fixes
+      unallocatedPayments: j.objects(
+        'unallocated_payments',
+        PosUnallocatedPayment.fromJson,
+      ),
     );
   }
 
@@ -231,8 +255,188 @@ class PosSyncError {
   /// To'lov amalida olingan summa (so'm), boshqasida `null`.
   final String? amount;
 
+  /// Wave X: the money this operation recorded outside a bill, as it is now (`unallocated_payments`); empty for
+  /// every other operation and on an older server.
+  final List<PosUnallocatedPayment> unallocatedPayments;
+
   bool get isRejected => status == 'rejected';
   bool get isResolved => resolvedAt != null;
+}
+
+/// Wave X: a payment the till took offline that is on no bill (`unallocated_payments[]` of a sync error; the answer
+/// of `POST /pos/sync/payments/{uuid}/attach` and `/refund`). A manager puts it on a bill or gives it back.
+class PosUnallocatedPayment {
+  const PosUnallocatedPayment({
+    required this.uuid,
+    required this.tender,
+    required this.amount,
+    required this.status,
+    this.allocated = false,
+    this.billUuid,
+    this.shiftUuid,
+    this.lateSync = false,
+    this.remainder = false,
+    this.orderUuid,
+    this.orderStatus,
+    this.orderClosed = false,
+  });
+
+  factory PosUnallocatedPayment.fromJson(PosJson j) => PosUnallocatedPayment(
+    uuid: j.str('uuid'),
+    tender: j.strOrNull('tender') ?? '',
+    amount: j.money('amount'),
+    status: j.strOrNull('status') ?? '',
+    allocated: j.boolean('allocated'),
+    billUuid: j.strOrNull('bill_uuid'),
+    shiftUuid: j.strOrNull('shift_uuid'),
+    lateSync: j.boolean('late_sync'),
+    remainder: j.boolean('remainder'),
+    orderUuid: j.strOrNull('order_uuid'),
+    orderStatus: j.strOrNull('order_status'),
+    orderClosed: j.boolean('order_closed'),
+  );
+
+  final String uuid;
+
+  /// `cash`, `card`, ...
+  final String tender;
+  final PosMoney amount;
+
+  /// `paid` or `refunded`.
+  final String status;
+
+  /// Already on a bill.
+  final bool allocated;
+  final String? billUuid;
+  final String? shiftUuid;
+
+  /// Came after its shift was closed and waits for the till's next shift ("Kechikkan").
+  final bool lateSync;
+
+  /// Split off a larger payment when that was put on a bill ("Qoldiq"): the server says so (round 2 review), so
+  /// the till shows it as a remainder after a restart too. An older server sends no key: `false`.
+  final bool remainder;
+  final String? orderUuid;
+  final String? orderStatus;
+
+  /// The order is closed or cancelled: the money cannot go onto a bill, only back to the guest.
+  final bool orderClosed;
+
+  /// Something is still to be done with it (attach or refund).
+  bool get isOpen => !allocated && status == 'paid';
+}
+
+/// The bill an unallocated payment was put on (`attach` answer).
+class PosAttachedBill {
+  const PosAttachedBill({
+    required this.uuid,
+    required this.number,
+    required this.status,
+    this.total = PosMoney.zero,
+    this.paid = PosMoney.zero,
+    this.due = PosMoney.zero,
+    this.fiscalStatus,
+  });
+
+  factory PosAttachedBill.fromJson(PosJson j) => PosAttachedBill(
+    uuid: j.str('uuid'),
+    number: j.intOrNull('number') ?? 1,
+    status: j.strOrNull('status') ?? '',
+    total: j.money('total'),
+    paid: j.money('paid'),
+    due: j.money('due'),
+    fiscalStatus: j.strOrNull('fiscal_status'),
+  );
+
+  final String uuid;
+  final int number;
+  final String status;
+  final PosMoney total;
+  final PosMoney paid;
+  final PosMoney due;
+  final String? fiscalStatus;
+}
+
+/// `POST /pos/sync/payments/{uuid}/attach`: the payment, its bill and, when the payment was larger than what the bill
+/// still owed, the [remainder]: a new unallocated payment to give back to the guest.
+class PosPaymentAttached {
+  const PosPaymentAttached({
+    required this.payment,
+    required this.bill,
+    this.remainder,
+  });
+
+  factory PosPaymentAttached.fromJson(PosJson j) => PosPaymentAttached(
+    payment: PosUnallocatedPayment.fromJson(j.obj('payment')),
+    bill: PosAttachedBill.fromJson(j.obj('bill')),
+    remainder: switch (j.objOrNull('remainder')) {
+      final PosJson r => PosUnallocatedPayment.fromJson(r),
+      null => null,
+    },
+  );
+
+  final PosUnallocatedPayment payment;
+  final PosAttachedBill bill;
+  final PosUnallocatedPayment? remainder;
+}
+
+/// `POST /pos/sync/payments/{uuid}/refund`: the payment (now `refunded`) and what was given back.
+class PosPaymentGivenBack {
+  const PosPaymentGivenBack({
+    required this.payment,
+    required this.amount,
+    this.method,
+  });
+
+  factory PosPaymentGivenBack.fromJson(PosJson j) {
+    final PosJson refund = j.obj('refund');
+    return PosPaymentGivenBack(
+      payment: PosUnallocatedPayment.fromJson(j.obj('payment')),
+      amount: refund.money('amount'),
+      method: refund.strOrNull('method'),
+    );
+  }
+
+  final PosUnallocatedPayment payment;
+  final PosMoney amount;
+
+  /// `cash` (left the drawer) or `card` (reversed on the bank terminal).
+  final String? method;
+}
+
+/// A bill offered by 422 `bill_required` (`data.bills[]`): the order has several open bills.
+class PosBillChoice {
+  const PosBillChoice({
+    required this.uuid,
+    required this.number,
+    this.total = PosMoney.zero,
+  });
+
+  factory PosBillChoice.fromJson(PosJson j) => PosBillChoice(
+    uuid: j.str('uuid'),
+    number: j.intOrNull('number') ?? 1,
+    total: j.money('total'),
+  );
+
+  /// The bills of a `bill_required` refusal ([PosException.data]); unreadable entries are skipped.
+  static List<PosBillChoice> of(Map<String, Object?> data) {
+    final Object? bills = data['bills'];
+    if (bills is! List) return const <PosBillChoice>[];
+    final List<PosBillChoice> out = <PosBillChoice>[];
+    for (final Object? b in bills) {
+      if (b is! Map) continue;
+      try {
+        out.add(PosBillChoice.fromJson(PosJson.of(b)));
+      } on FormatException {
+        continue;
+      }
+    }
+    return out;
+  }
+
+  final String uuid;
+  final int number;
+  final PosMoney total;
 }
 
 /// `GET /pos/sync/errors` sahifasi.

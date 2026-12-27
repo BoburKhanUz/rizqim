@@ -23,18 +23,18 @@ rizqim/
 ├── backend/                Laravel API (ishlayapti)
 ├── customer/
 │   ├── miniapp/            React: Telegram Mini App (ishlayapti)
-│   └── mobile/             Flutter: mijoz ilovasi (6-bosqich)
+│   └── mobile/             Flutter: mijoz ilovasi (9-bosqich)
 ├── partner/
 │   ├── web/                Next.js: hamkor boshqaruv paneli (2-bosqich)
-│   └── mobile/             Flutter: ega va menejer (5-bosqich)
-├── courier/                Flutter: kuryer ilovasi (4-bosqich)
+│   └── mobile/             Flutter: ega va menejer (8-bosqich)
+├── courier/                Flutter: kuryer ilovasi (7-bosqich)
 ├── pos/
 │   ├── apps/               cashier, waiter, kds, customer_display (2–3-bosqich)
 │   └── packages/           pos_core, pos_sync, pos_hardware, pos_fiscal, pos_ui (3-bosqich)
 ├── packages/
 │   ├── dart/               umumiy Dart paketlari
 │   └── ts/                 umumiy TypeScript paketlari
-├── services/               Python servislari (7-bosqich)
+├── services/               Python servislari (10-bosqich)
 ├── infra/                  docker, nginx, deploy (keyinroq shu yerga ko'chadi)
 ├── scripts/                zaxira nusxa va tiklash skriptlari
 └── docs/                   hujjatlar

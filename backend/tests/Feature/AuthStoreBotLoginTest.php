@@ -62,19 +62,39 @@ class AuthStoreBotLoginTest extends TestCase
         $this->assertDatabaseCount('personal_access_tokens', 0);
     }
 
-    public function test_store_bot_logs_in_customers_and_its_own_staff(): void
+    /**
+     * Audit S2: the store's owner holds its bot token and can sign initData for ANY Telegram id. A sign-in through it
+     * returns that store's own staff and nobody else: a global customer account (its token opens every store, with the
+     * person's phone, addresses and orders) is neither returned nor created.
+     */
+    public function test_store_bot_logs_in_its_own_staff_and_never_a_global_customer_account(): void
     {
         User::create(['name' => 'A Courier', 'telegram_id' => '8800003', 'store_id' => $this->storeA->id, 'role' => UserRole::COURIER]);
-        User::create(['name' => 'Customer', 'telegram_id' => '8800004', 'role' => UserRole::CUSTOMER]);
+        $customer = User::create(['name' => 'Customer', 'telegram_id' => '8800004', 'role' => UserRole::CUSTOMER, 'phone' => '+998901112233', 'address' => 'Home street 1']);
 
-        // Staff of another store who also has a customer account gets the customer account, never the staff seat
+        // Staff of another store who also has a customer account
         User::create(['name' => 'B Courier', 'telegram_id' => '8800005', 'store_id' => $this->storeB->id, 'role' => UserRole::COURIER]);
-        $alsoCustomer = User::create(['name' => 'B Courier As Customer', 'telegram_id' => '8800005', 'role' => UserRole::CUSTOMER]);
+        User::create(['name' => 'B Courier As Customer', 'telegram_id' => '8800005', 'role' => UserRole::CUSTOMER]);
 
         $this->loginViaStoreBot(8800003)->assertOk()->assertJsonPath('data.user.role', UserRole::COURIER->value);
-        $this->loginViaStoreBot(8800004)->assertOk()->assertJsonPath('data.user.role', UserRole::CUSTOMER->value);
-        $this->loginViaStoreBot(8800005)->assertOk()->assertJsonPath('data.user.id', $alsoCustomer->id);
-        $this->loginViaStoreBot(8800006)->assertOk()->assertJsonPath('data.user.role', UserRole::CUSTOMER->value);
+        $this->assertDatabaseCount('personal_access_tokens', 1);
+
+        $refused = $this->loginViaStoreBot(8800004)->assertForbidden();
+        $this->assertNull($refused->json('data.token'));
+        $this->assertNull($refused->json('data.user'));
+        $this->assertSame('Customer', $customer->fresh()->name, 'the forged first_name was not written to the account');
+        $this->loginViaStoreBot(8800005)->assertForbidden();
+        // Nobody holds this id: no account is created through a store's bot
+        $this->loginViaStoreBot(8800006)->assertForbidden();
+        $this->assertDatabaseMissing('users', ['telegram_id' => '8800006']);
+        $this->assertDatabaseCount('personal_access_tokens', 1);
+
+        // The same customer on the global bot signs in as before
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/v1/auth/telegram', [
+            'initData' => $this->signedInitData(self::GLOBAL_TOKEN, 8800004),
+            'bot_username' => 'rizqim_global_bot',
+        ])->assertOk()->assertJsonPath('data.user.id', $customer->id);
     }
 
     public function test_store_bot_cannot_claim_another_stores_invite_or_touch_other_stores_accounts(): void
@@ -95,12 +115,52 @@ class AuthStoreBotLoginTest extends TestCase
             'telegram_invite_token' => 'emp_storeAinvite',
         ]);
 
-        $this->loginViaStoreBot(8800008, 'invite_emp_storeBinvite')->assertOk()->assertJsonPath('data.user.role', UserRole::CUSTOMER->value);
+        $this->loginViaStoreBot(8800008, 'invite_emp_storeBinvite')->assertForbidden();
         $this->assertSame('emp_storeBinvite', $invite->fresh()->telegram_invite_token);
+        $this->assertDatabaseMissing('users', ['telegram_id' => '8800008']);
 
-        // Own store's invite works, but the person's seat in store B is left alone
-        $this->loginViaStoreBot(8800007, 'invite_emp_storeAinvite')->assertOk()->assertJsonPath('data.user.id', $inviteA->id);
+        // Review of S1/S2: the store's owner holds its bot token and can sign initData for ANY Telegram id, so its own
+        // invite is not applied through it either (it would bind a person who never opened the link, and release
+        // their stale seats elsewhere). Nobody is bound, nothing is released, the invite stays
+        $this->loginViaStoreBot(8800007, 'invite_emp_storeAinvite')->assertForbidden();
         $this->assertSame('8800007', $seatInB->fresh()->telegram_id);
+        $this->loginViaStoreBot(8800010, 'invite_emp_storeAinvite')->assertForbidden();
+        $this->assertDatabaseMissing('users', ['telegram_id' => '8800010']);
+        $this->assertSame('emp_storeAinvite', $inviteA->fresh()->telegram_invite_token);
+        $this->assertStringStartsWith('temp_', (string) $inviteA->fresh()->telegram_id);
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
+
+    /**
+     * The same invite is accepted where Telegram itself says who the person is: /start on the platform bot (the
+     * webhook), which is where the invite links of every store point.
+     */
+    public function test_a_store_with_its_own_bot_still_onboards_staff_through_the_platform_bots_start(): void
+    {
+        config(['services.telegram.webhook_secret' => 'fx1-webhook-secret']);
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response(['ok' => true])]);
+        $owner = User::create(['name' => 'A Owner', 'telegram_id' => '8800020', 'store_id' => $this->storeA->id, 'role' => UserRole::OWNER]);
+
+        $branch = \App\Models\Branch::create(['store_id' => $this->storeA->id, 'name' => 'A filial', 'address' => 'Asaka']);
+
+        $created = $this->actingAs($owner, 'sanctum')
+            ->postJson('/api/v1/owner/employees/invite', ['name' => 'Yangi kuryer', 'role' => 'courier', 'branch_id' => $branch->id])
+            ->assertSuccessful();
+        $link = (string) $created->json('data.invite_link');
+        $this->assertStringStartsWith('https://t.me/rizqim_global_bot?start=invite_', $link);
+        $payload = substr($link, strlen('https://t.me/rizqim_global_bot?start='));
+
+        $this->postJson('/api/v1/telegram/webhook', ['update_id' => 1, 'message' => [
+            'message_id' => 1,
+            'from' => ['id' => 8800021, 'first_name' => 'Kuryer'],
+            'chat' => ['id' => 8800021, 'type' => 'private'],
+            'text' => "/start {$payload}",
+        ]], ['X-Telegram-Bot-Api-Secret-Token' => 'fx1-webhook-secret'])->assertOk();
+
+        $seat = User::where('telegram_id', '8800021')->sole();
+        $this->assertSame($this->storeA->id, (int) $seat->store_id);
+        $this->assertSame(UserRole::COURIER, $seat->role);
+        $this->assertNull($seat->telegram_invite_token);
     }
 
     public function test_global_bot_no_longer_logs_in_super_admin(): void

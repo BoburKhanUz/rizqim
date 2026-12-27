@@ -8,10 +8,10 @@ part of 'data282.dart';
 
 Data282 _$Data282FromJson(Map<String, dynamic> json) => Data282(
   already: json['already'] as bool,
-  writeoff: Writeoff2.fromJson(json['writeoff'] as Map<String, dynamic>),
+  receipt: Receipt2.fromJson(json['receipt'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data282ToJson(Data282 instance) => <String, dynamic>{
   'already': instance.already,
-  'writeoff': instance.writeoff,
+  'receipt': instance.receipt,
 };

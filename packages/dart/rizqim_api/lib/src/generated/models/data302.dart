@@ -4,11 +4,11 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'event4.dart';
-import 'summary12.dart';
-import 'rows13.dart';
-import 'entries5.dart';
-import 'cancellation2.dart';
+import 'event.dart';
+import 'summary11.dart';
+import 'rows11.dart';
+import 'entries4.dart';
+import 'cancellation.dart';
 
 part 'data302.g.dart';
 
@@ -25,11 +25,11 @@ class Data302 {
   factory Data302.fromJson(Map<String, Object?> json) =>
       _$Data302FromJson(json);
 
-  final Event4 event;
-  final Summary12 summary;
-  final List<Rows13> rows;
-  final List<Entries5> entries;
-  final Cancellation2? cancellation;
+  final Event event;
+  final Summary11 summary;
+  final List<Rows11> rows;
+  final List<Entries4> entries;
+  final Cancellation? cancellation;
 
   Map<String, Object?> toJson() => _$Data302ToJson(this);
 }

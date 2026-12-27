@@ -273,7 +273,8 @@ $pos = [
     ],
     'POST api/v1/pos/customer-accounts/{uuid}/repayments' => [
         'params' => fn (array $s) => ['uuid' => $s['account']->uuid],
-        'body' => fn (array $s) => ['amount' => '1000', 'tender' => 'cash'],
+        // By card: a cash repayment needs the till's open shift (409 repayment_needs_shift; audit au1 F1)
+        'body' => fn (array $s) => ['amount' => '1000', 'tender' => 'card'],
         'ok' => $o(201, 201, 201),
     ],
     'GET api/v1/pos/customer-accounts/{uuid}/statement' => ['params' => fn (array $s) => ['uuid' => $s['account']->uuid], 'ok' => $o(200)],
@@ -470,6 +471,15 @@ $pos = [
         'params' => fn (array $s) => ['opId' => $s['sync_error']],
         'body' => fn (array $s) => ['resolution' => 'dismissed', 'note' => 'Tekshirildi'],
         'ok' => $o(200, 200, 403),
+    ],
+    // Wave X (au3 H1). The world's payment is on a bill: attaching it again changes nothing (200), only for a payment
+    // that was found. Round 2: the refund gives back the world's unallocated card payment (201; asked again by the
+    // next actor: the same refund, 201)
+    'POST api/v1/pos/sync/payments/{payment}/attach' => ['params' => fn (array $s) => ['payment' => $s['payment']->uuid], 'ok' => $o(200, 200, 403)],
+    'POST api/v1/pos/sync/payments/{payment}/refund' => [
+        'params' => fn (array $s) => ['payment' => $s['unallocated_payment']->uuid],
+        'body' => fn (array $s) => ['reason' => 'Qaytarish'],
+        'ok' => $o(201, 201, 403),
     ],
     'GET api/v1/pos/sync/status' => ['ok' => ['device' => 200]],
     'PUT api/v1/pos/tables/{id}/state' => [
@@ -1001,6 +1011,9 @@ $notTenant = [
     'GET api/v1/catalog' => 'marketplace: public by store',
     'GET api/v1/catalog/availability' => 'marketplace: public by store',
     'GET api/v1/stores' => 'marketplace: public by store',
+    'GET api/v1/area-demand' => 'customer: the caller\'s own "tell me when a store opens here" request (area_demand_requests has no store; user_id check)',
+    'POST api/v1/area-demand' => 'customer: the caller\'s own request, platform table area_demand_requests (no store_id); reads the public store list only',
+    'DELETE api/v1/area-demand' => 'customer: cancels the caller\'s own request (user_id check)',
     'GET api/v1/stores/{store}/zones' => 'marketplace: public delivery zones of a store',
     'GET api/v1/stores/{store}/branches/{branch}/pickup-slots' => 'marketplace: public pickup slots of a store',
     'GET api/v1/delivery/quote' => 'marketplace: public delivery quote',
@@ -1012,6 +1025,8 @@ $notTenant = [
     'POST api/v1/promo/validate' => 'customer checkout: PromoCodeService::isValidForStore',
     'GET api/v1/orders' => 'customer and courier order lists (also scanned for B by ListLeakTest)',
     'POST api/v1/orders' => 'customer checkout: CreateOrderAction checks store, branch and variants',
+    'POST api/v1/orders/preview' => 'customer checkout: the total preview, the same CreateOrderAction checks, nothing written (CheckoutPreviewTest)',
+    'POST api/v1/orders/{uuid}/payment-link' => 'customer: the payment link of the caller\'s own order only (user_id), 404 otherwise (Checkout/OrderPaymentLinkTest)',
     'GET api/v1/notifications' => 'user-owned notifications (also scanned for B by ListLeakTest)',
     'POST api/v1/notifications/read' => 'user-owned notifications',
     'POST api/v1/complaints' => 'customer: H2, agent F (ComplaintController)',

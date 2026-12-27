@@ -11,7 +11,7 @@ GetV1DeliveryQuoteResponse _$GetV1DeliveryQuoteResponseFromJson(
 ) => GetV1DeliveryQuoteResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data10.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data13.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1DeliveryQuoteResponseToJson(

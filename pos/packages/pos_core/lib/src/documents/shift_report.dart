@@ -75,6 +75,8 @@ final class ShiftReport {
     this.qrProviders = const <ReportAmount>[],
     this.banquets = const <ReportAmount>[],
     this.continued,
+    this.extras = const <ReportAmount>[],
+    this.warnings = const <String>[],
   });
 
   final ShiftReportKind kind;
@@ -156,6 +158,13 @@ final class ShiftReport {
 
   /// S6: PIN'siz davom etilgan xodim olgan to'lovlar (soni va summasi); null yoki soni 0 — chop etilmaydi.
   final ReportAmount? continued;
+
+  /// Wave X: lines that stand apart from the sales and the drawer (refunds of an earlier shift's payments, QR
+  /// refunds awaiting the provider, bills closed with no payment, late offline payments). Empty: not printed.
+  final List<ReportAmount> extras;
+
+  /// Wave X: plain notes printed under [extras] (a QR refund still waiting for its provider).
+  final List<String> warnings;
 
   PosMoney get netSales => sales - refunds;
 

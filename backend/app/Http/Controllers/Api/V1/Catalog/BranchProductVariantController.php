@@ -17,9 +17,10 @@ class BranchProductVariantController extends Controller
     /**
      * List all products and variants with their branch override settings.
      *
-     * A manager always gets their own branch; an owner must send `branch_id` (422 without it).
+     * A branch manager always gets their own branch; an owner and a store-wide manager (no branch) must send
+     * `branch_id` (422 without it). Needs `menu.view`, `stoplist.manage` or `menu.manage`.
      */
-    #[QueryParameter('branch_id', description: 'Owner: the branch to list (required). Ignored for a manager.', type: 'int')]
+    #[QueryParameter('branch_id', description: 'Owner, store-wide manager: the branch to list (required). Ignored for a branch manager.', type: 'int')]
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -32,8 +33,9 @@ class BranchProductVariantController extends Controller
             return $this->error('Ruxsat etilmagan', [], 403);
         }
 
-        // An id past bigint reads as missing (a 422), never as a failing query
-        $branchId = $userRole === 'manager' ? $user->branch_id : \App\Support\RowId::parse($request->query('branch_id'));
+        // An id past bigint reads as missing (a 422), never as a failing query. A branch manager always gets their own
+        // branch; a store-wide manager (no branch) names one of the store's, as the owner does (audit S5)
+        $branchId = $userRole === 'manager' && $user->branch_id ? $user->branch_id : \App\Support\RowId::parse($request->query('branch_id'));
         if (!$branchId) {
             return $this->error('Filialni tanlang (branch_id).', [], 422);
         }
@@ -86,6 +88,9 @@ class BranchProductVariantController extends Controller
 
     /**
      * Update or Create branch-specific overrides for a variant.
+     *
+     * Needs `stoplist.manage` or `menu.manage`. A branch manager writes their own branch whatever `branch_id` says; an
+     * owner and a store-wide manager write the branch they name.
      */
     public function update(Request $request): JsonResponse
     {
@@ -108,7 +113,9 @@ class BranchProductVariantController extends Controller
             'sort_order' => 'nullable|integer',
         ]);
 
-        $branchId = $userRole === 'manager' ? $user->branch_id : $request->branch_id;
+        // A branch manager writes their own branch whatever the body names; a store-wide manager (no branch) and the
+        // owner write the branch they name, checked against the store below (audit S5: it was a 404 for that manager)
+        $branchId = $userRole === 'manager' && $user->branch_id ? $user->branch_id : $request->branch_id;
 
         // Verify branch belongs to store
         $branch = \App\Models\Branch::where('store_id', $user->store_id)

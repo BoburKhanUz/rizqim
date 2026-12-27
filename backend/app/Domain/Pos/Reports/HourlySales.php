@@ -18,7 +18,8 @@ use Illuminate\Support\Facades\DB;
  * The till part is the money of the payments that belong to the shifts of those business days (`payments.shift_id`,
  * status paid or refunded: the filter of the shift X/Z report, ShiftReport), so the hours add up to the days'
  * `sales.received`. The hour is the moment the money was taken, in the store's time zone: the till's own offline
- * moment (`offline_paid_at`) when the payment came in later. Refunds are not taken off the hours: `totals.refunded`
+ * moment (`offline_paid_at`) when the payment came in later. Money that reached the server after its shift was closed
+ * (the shift report's `late_payments`) is in no hour, as it is not in `sales.received`. Refunds are not taken off the hours: `totals.refunded`
  * has them. The online part is its own pair of columns, by the hour the order was placed: the day report's online
  * orders (DayReport::onlineScopes: another channel, delivered, no paid or refunded payment on a shift; a whole-store
  * report also has the orders without a branch), so the hours' online columns add up to the days' `online`.
@@ -82,6 +83,8 @@ final class HourlySales
                 ->where('payments.store_id', $store->id)
                 ->whereIn('payments.shift_id', $shiftIds)
                 ->whereIn('payments.status', ['paid', 'refunded'])
+                // Wave X round 2: late money (taken in an earlier, closed shift) is not in `sales.received`
+                ->whereRaw(\App\Domain\Pos\Sync\UnallocatedPayments::NOT_LATE_SQL)
                 ->selectRaw("extract(hour from (({$stamp} at time zone 'UTC') at time zone ?))::int as hour, count(*) as payments, count(distinct payments.bill_id) as bills, coalesce(sum(payments.amount), 0) as revenue", [$zone])
                 ->groupByRaw('1')
                 ->get();

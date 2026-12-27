@@ -3,20 +3,19 @@ import { formatMoney } from './format';
 import { toAmount } from './money';
 import type { ApiErrorBody, DeliveryRefusalReason } from '../types';
 import type { CheckoutErrorCode } from './analytics';
+import { useLanguageStore, type TranslationKey } from '../store/languageStore';
 
 // What to tell the customer when the server refuses a delivery quote or an order. The server's own messages are Uzbek and
 // fit to show for the domain refusals (`data.reason`, 422 `errors`); what is not (Laravel's English defaults, a
 // bare "Server Error", a dropped connection) is replaced here by a clear sentence, never shown raw.
-
-export const OUTSIDE_ZONE_MESSAGE = "Bu manzilga yetkazib berilmaydi. Boshqa manzilni tanlang yoki olib ketishni tanlang.";
-export const BRANCH_CLOSED_MESSAGE = "Bu manzilga xizmat ko'rsatadigan filial hozir yopiq. Keyinroq urinib ko'ring yoki olib ketishni tanlang.";
-
-const MENU_CHANGED_MESSAGE = "Savatdagi taomlardan biri menyuda yo'q yoki hozir sotilmaydi. Iltimos, savatni yangilang.";
+// Round X2: the app's own sentences are said in its language (uz, ru, en: lib/checkoutMessages.ts), read when the
+// message is asked for.
+const t = (key: TranslationKey, replacements?: Record<string, string | number>) => useLanguageStore.getState().t(key, replacements);
 
 export function belowMinimumMessage(minOrderAmount: string | number | null | undefined): string {
   return minOrderAmount === null || minOrderAmount === undefined
-    ? "Savatdagi summa bu hudud uchun eng kam buyurtma summasidan kam. Yana taom qo'shing."
-    : `Bu hududda eng kam buyurtma summasi ${formatMoney(toAmount(minOrderAmount))}. Yana taom qo'shing.`;
+    ? t('orderErrBelowMinimum')
+    : t('orderErrBelowMinimumAmount', { amount: formatMoney(toAmount(minOrderAmount)) });
 }
 
 // The refusal reasons that make a delivery address unusable, with the sentence for each.
@@ -24,9 +23,9 @@ export function refusalMessage(reason: string | undefined, minOrderAmount?: stri
   switch (reason as DeliveryRefusalReason | undefined) {
     case 'outside_zone':
     case 'branch_outside_zone':
-      return OUTSIDE_ZONE_MESSAGE;
+      return t('orderErrOutsideZone');
     case 'branch_closed':
-      return BRANCH_CLOSED_MESSAGE;
+      return t('orderErrBranchClosed');
     case 'below_minimum_order':
       return belowMinimumMessage(minOrderAmount);
     default:
@@ -84,7 +83,7 @@ export function describeOrderFailure(error: unknown): OrderFailure {
   });
 
   if (!response) {
-    return failure("Internet bilan aloqa yo'q. Buyurtma yuborilganmi-yo'qmi, aniq emas: qaytadan urinib ko'ring, buyurtma ikki marta yaratilmaydi.");
+    return failure(t('orderErrNoConnection'));
   }
 
   const body = response.data;
@@ -94,18 +93,18 @@ export function describeOrderFailure(error: unknown): OrderFailure {
   if (byReason) return failure(byReason, { refreshQuote: true });
 
   const { status } = response;
-  if (status === 409) return failure("Bu buyurtma hozir yuborilmoqda. Bir necha soniyadan keyin «Buyurtmalarim» bo'limini tekshiring.");
-  if (status === 429) return failure("So'rovlar juda ko'p. Bir ozdan keyin qayta urinib ko'ring.");
-  if (status >= 500) return failure("Serverda xatolik yuz berdi. Birozdan keyin qayta urinib ko'ring.");
+  if (status === 409) return failure(t('orderErrInProgress'));
+  if (status === 429) return failure(t('orderErrTooMany'));
+  if (status >= 500) return failure(t('orderErrServer'));
 
   const fieldError = status === 422 ? firstFieldError(body) : undefined;
   const text = fieldError ?? (typeof body?.message === 'string' && !isGenericEnglish(body.message) ? body.message : undefined);
 
-  if (text && /yetkazib berish hududidan tashqarida/i.test(text)) return failure(OUTSIDE_ZONE_MESSAGE, { refreshQuote: true });
-  if (text && /not found or unavailable/i.test(text)) return failure(MENU_CHANGED_MESSAGE, { refreshMenu: true });
+  if (text && /yetkazib berish hududidan tashqarida/i.test(text)) return failure(t('orderErrOutsideZone'), { refreshQuote: true });
+  if (text && /not found or unavailable/i.test(text)) return failure(t('orderErrMenuChanged'), { refreshMenu: true });
   if (text) return failure(text, { refreshMenu: MENU_TROUBLE.test(text) });
 
-  return failure("Buyurtma berishda xatolik yuz berdi. Iltimos, qaytadan urinib ko'ring.");
+  return failure(t('orderErrGeneric'));
 }
 
 // Wave P (analytics): the `checkout_error` code of a refusal, by its reason (docs/API.md "Analitika hodisalari").

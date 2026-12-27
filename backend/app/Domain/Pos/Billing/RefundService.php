@@ -41,9 +41,18 @@ use Illuminate\Support\Str;
  * `credit`). P6-43: a gift certificate part (PosTender::VOUCHER) goes back onto the certificate (VoucherLedger::
  * reverse; `prepayment` on the refund receipt), never as cash. Review P6W4 C2: a QR payment a provider confirmed
  * is refunded in two phases (refundQr, QrRefunds): the provider is never asked while the shift's lock is held. A payment refunded in full is `refunded`; an order whose payments all are, too (and may be cancelled).
+ *
+ * Audit au3 M1: a payment on a bill that is NOT paid yet (a part payment; the guest left, or the wrong tender) is
+ * reversed by the same request: the whole payment, the same permission, shift rule and tender routes (cash from the
+ * drawer, card / QR through the provider, deposit / nasiya / certificate back where they came from), audited as
+ * `pos.payment_reversed`, and NO fiscal refund (the bill has no sale receipt; `fiscal_status` = `not_required`).
+ * The bill left without a payment is voided, the open order is unpaid again: bill, change or cancel it as usual.
  */
 final class RefundService
 {
+    /** pos_refunds.fiscal_status of a payment reversed on an unpaid bill (audit au3 M1): no REFUND receipt is due. */
+    public const NO_RECEIPT = BillFiscalizer::NO_RECEIPT;
+
     public const TENDERS = [PosTender::CASH, PosTender::CARD, PosTender::QR, PosTender::PREPAYMENT, PosTender::ACCOUNT, PosTender::VOUCHER];
 
     public function __construct(
@@ -73,16 +82,29 @@ final class RefundService
         }
 
         $shift = $this->shifts->forAction($user, $shiftUuid, (int) $order->branch_id);
-        if ((int) $payment->shift_id !== (int) $shift->id) {
-            throw PosActionException::conflict('refund_outside_shift', "Faqat shu smenada olingan to'lovni qaytarish mumkin.");
+        // Money review: a payment of another shift is refunded only as the whole-payment reversal on a bill that is
+        // still unpaid, once its own shift is closed (money a closed shift took, put onto a bill it does not cover:
+        // UnallocatedPayments::attach). It runs in this open shift — the cash leaves today's drawer — and keeps the
+        // closed shift as its origin (`refunds.late`); the closed shift's Z is not touched
+        $foreign = (int) $payment->shift_id !== (int) $shift->id;
+        if ($foreign) {
+            $own = $payment->shift_id !== null ? PosShift::find($payment->shift_id) : null;
+            $bill = OrderBill::find($payment->bill_id);
+            if (($own !== null && $own->isOpen()) || $bill === null || !$bill->status->isPayable() || PosQrPayment::where('payment_id', $payment->id)->exists()) {
+                throw PosActionException::conflict('refund_outside_shift', "Faqat shu smenada olingan to'lovni qaytarish mumkin.");
+            }
         }
 
         if ($tender === PosTender::QR && ($qr = PosQrPayment::where('payment_id', $payment->id)->first()) !== null) {
             return $this->refundQr($user, $payment, $order, $qr, $amount, $reason, $approvalToken, $shift, $device, $applied);
         }
 
-        $refund = DB::transaction(function () use ($user, $payment, $order, $tender, $amount, $reason, $approvalToken, $shift, $device, $applied) {
-            [$shift, $payment, $bill, $left] = $this->lockAndCheck($shift, $payment, $amount);
+        $refund = DB::transaction(function () use ($user, $payment, $order, $tender, $amount, $reason, $approvalToken, $shift, $device, $applied, $foreign) {
+            [$shift, $payment, $bill, $left, $reversal] = $this->lockAndCheck($shift, $payment, $amount);
+            if ($foreign && !$reversal) {
+                // Covered meanwhile: a paid bill's payment is refunded in its own shift only
+                throw PosActionException::conflict('refund_outside_shift', "Faqat shu smenada olingan to'lovni qaytarish mumkin.");
+            }
 
             $approvedBy = $this->approvals->authorize($user, Permission::POS_REFUND, $order, $approvalToken, $device);
 
@@ -90,10 +112,28 @@ final class RefundService
                 throw PosActionException::conflict('not_enough_cash', "Kassada buncha naqd pul yo'q.");
             }
 
-            return $this->record($user, $payment, $order, $bill, $shift, $tender, $amount, $left, $reason, $approvedBy, $device, $applied);
+            return $this->record($user, $payment, $order, $bill, $shift, $tender, $amount, $left, $reason, $approvedBy, $device, $applied, originShiftId: $foreign && $payment->shift_id !== null ? (int) $payment->shift_id : null, reversal: $reversal);
         });
 
-        return $this->fiscalizer->issueRefund($refund);
+        return $this->finish($refund);
+    }
+
+    /**
+     * After the refund is committed: its REFUND receipt, or (audit au3 M1: a payment reversed on an unpaid bill, no
+     * sale receipt exists) none, and the tills are told the bill changed.
+     */
+    private function finish(PosRefund $refund): PosRefund
+    {
+        if ($refund->getAttribute('fiscal_status') !== self::NO_RECEIPT) {
+            return $this->fiscalizer->issueRefund($refund);
+        }
+        $order = Order::find($refund->order_id);
+        $bill = OrderBill::find($refund->bill_id);
+        if ($order !== null && $bill !== null) {
+            event(new \App\Events\Broadcast\BillChangedBroadcast($order, $bill, 'payment'));
+        }
+
+        return $refund;
     }
 
     /**
@@ -148,8 +188,9 @@ final class RefundService
 
     /**
      * Review P6W4 C2: the provider's answer about a QR refund attempt (asked outside any transaction): done — the
-     * refund is recorded (its uuid the attempt's, receipts, the shift's refunds; a shift closed meanwhile still gets it:
-     * the money went back), refused — `failed` (409 qr_refund_failed), no answer — `unknown` (409 qr_refund_unknown).
+     * refund is recorded (its uuid the attempt's, receipts, the shift's refunds; audit au1 F3: when the shift was closed
+     * meanwhile the money still went back, and the refund is recorded on the till's open shift with
+     * `origin_shift_id`, or with no shift until the till's next one opens — never on the frozen Z), refused — `failed` (409 qr_refund_failed), no answer — `unknown` (409 qr_refund_unknown).
      *
      * @throws PosActionException
      */
@@ -170,6 +211,21 @@ final class RefundService
 
         $refund = DB::transaction(function () use ($attempt, $result, $applied) {
             $shift = PosShift::lockForMoney((int) $attempt->shift_id);
+            // Audit au1 F3: the shift was closed while the provider was silent: its Z is frozen and must stay right.
+            // The refund joins the shift open on the same till now (keeping the shift it came from), or waits,
+            // marked late (no shift), for the till's next shift (ShiftService::open): the next X/Z shows it
+            $originShiftId = null;
+            if (!$shift->isOpen()) {
+                $originShiftId = (int) $shift->id;
+                $openId = $shift->device_id === null ? null : PosShift::where('device_id', $shift->device_id)
+                    ->where('branch_id', $shift->branch_id)
+                    ->where('status', \App\Domain\Pos\Shifts\ShiftStatus::OPEN->value)
+                    ->value('id');
+                $shift = $openId !== null ? PosShift::lockForMoney((int) $openId) : null;
+                if ($shift !== null && !$shift->isOpen()) {
+                    $shift = null;
+                }
+            }
             $payment = Payment::whereKey($attempt->payment_id)->lockForUpdate()->firstOrFail();
             $attempt = PosQrRefundAttempt::whereKey($attempt->id)->lockForUpdate()->firstOrFail();
             if ($attempt->status === QrRefundStatus::REFUNDED) {
@@ -186,17 +242,19 @@ final class RefundService
             $left = Money::of($payment->amount)->minus(Money::of(PosRefund::where('payment_id', $payment->id)->sum('amount')));
 
             return $this->record($user, $payment, $order, $bill, $shift, PosTender::QR, $amount, $left, $attempt->reason, $attempt->approved_by, $device, $applied,
-                fn (PosRefund $refund) => app(QrRefunds::class)->settle($attempt, $refund, $result), (string) $attempt->uuid);
+                fn (PosRefund $refund) => app(QrRefunds::class)->settle($attempt, $refund, $result), (string) $attempt->uuid, $originShiftId,
+                // Audit au3 M1: the bill never got its sale receipt (still unpaid): a reversal, no fiscal refund
+                $this->unpaid($bill));
         });
 
-        return $this->fiscalizer->issueRefund($refund);
+        return $this->finish($refund);
     }
 
     /**
      * Locks the shift (first, as payments and the Z do: closed meanwhile, nothing leaves its drawer) and the payment,
      * and checks the bill has its sale receipt and the amount fits what is left of the payment.
      *
-     * @return array{0: PosShift, 1: Payment, 2: OrderBill, 3: Money}
+     * @return array{0: PosShift, 1: Payment, 2: OrderBill, 3: Money, 4: bool}  the last: a reversal on an unpaid bill
      *
      * @throws PosActionException
      */
@@ -206,9 +264,11 @@ final class RefundService
         if (!$shift->isOpen()) {
             throw PosActionException::conflict('shift_closed', 'Smena yopilgan.');
         }
-        $payment = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
         $bill = OrderBill::findOrFail($payment->bill_id);
-        if ($bill->status !== BillStatus::PAID || $bill->getAttribute('fiscal_receipt_uuid') === null) {
+        // Audit au3 M1: a payment on a bill that is not paid yet is reversed, not refunded (unpaid())
+        $reversal = $this->unpaid($bill);
+        $payment = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+        if (!$reversal && ($bill->status !== BillStatus::PAID || $bill->getAttribute('fiscal_receipt_uuid') === null)) {
             throw PosActionException::conflict('bill_not_fiscalized', "Schyotning sotuv cheki hali chiqmagan: qaytarishni keyinroq qiling.");
         }
 
@@ -217,8 +277,30 @@ final class RefundService
         if ($amount->isGreaterThan($left)) {
             throw PosActionException::invalid('refund_exceeds_payment', "Qaytarish summasi to'lovdan qolganidan ({$left->toString()} so'm) ko'p.", ['left' => $left->toString()]);
         }
+        if ($reversal && !$amount->equals($left)) {
+            throw PosActionException::invalid('reversal_must_be_full', "To'lanmagan schyotdagi to'lov faqat to'liq qaytariladi: {$left->toString()} so'm.", ['left' => $left->toString()]);
+        }
 
-        return [$shift, $payment, $bill, $left];
+        return [$shift, $payment, $bill, $left, $reversal];
+    }
+
+    /**
+     * Audit au3 M1: whether the bill is still being paid — open or printed, its payments not covering it — so no sale
+     * receipt exists or was asked for: a payment on it is REVERSED (the money back by its tender, no fiscal refund).
+     * A covered bill waiting for its receipt ("fiskal kutmoqda") is not: its receipt may already be at the provider.
+     * Decided under the order's row lock (after the shift's, as a payment takes them), so a payment covering the
+     * bill at the same moment is either seen or waits.
+     */
+    private function unpaid(OrderBill $bill): bool
+    {
+        if (!$bill->status->isPayable()) {
+            return false;
+        }
+        Order::whereKey($bill->order_id)->lockForUpdate()->firstOrFail();
+        $bill = OrderBill::whereKey($bill->id)->lockForUpdate()->firstOrFail();
+        $paid = Money::sum(...Payment::where('bill_id', $bill->id)->where('status', PaymentStatus::PAID->value)->pluck('amount')->all());
+
+        return $bill->status->isPayable() && $paid->isLessThan($bill->total);
     }
 
     /**
@@ -229,8 +311,12 @@ final class RefundService
      *
      * @throws PosActionException
      */
-    private function record(User $user, Payment $payment, Order $order, OrderBill $bill, PosShift $shift, PosTender $tender, Money $amount, Money $left, string $reason, ?int $approvedBy, ?Device $device, ?Closure $applied, ?Closure $reversed = null, ?string $uuid = null): PosRefund
+    private function record(User $user, Payment $payment, Order $order, OrderBill $bill, ?PosShift $shift, PosTender $tender, Money $amount, Money $left, string $reason, ?int $approvedBy, ?Device $device, ?Closure $applied, ?Closure $reversed = null, ?string $uuid = null, ?int $originShiftId = null, bool $reversal = false): PosRefund
     {
+        // Only a late QR refund has no shift (audit au1 F3): every other tender is refunded within its open shift
+        if ($shift === null && $tender !== PosTender::QR) {
+            throw PosActionException::conflict('shift_closed', 'Smena yopilgan.');
+        }
         $refund = PosRefund::create(array_filter([
             'uuid' => $uuid,
             'store_id' => $order->store_id,
@@ -238,13 +324,16 @@ final class RefundService
             'order_id' => $order->id,
             'bill_id' => $bill->id,
             'payment_id' => $payment->id,
-            'shift_id' => $shift->id,
+            'shift_id' => $shift?->id,
+            'origin_shift_id' => $originShiftId,
             'amount' => $amount->toString(),
             'method' => $tender->value,
             'reason' => $reason,
             'user_id' => $user->id,
             'approved_by' => $approvedBy,
             'device_id' => $device?->id,
+            // Audit au3 M1: a reversal on an unpaid bill has no sale receipt to refund
+            'fiscal_status' => $reversal ? self::NO_RECEIPT : null,
         ], fn ($value) => $value !== null));
         if ($tender === PosTender::CASH) {
             $this->shifts->recordRefund($shift, $refund, $user, $device, $approvedBy);
@@ -276,11 +365,21 @@ final class RefundService
             $payment->forceFill(['status' => PaymentStatus::REFUNDED->value])->save();
             $open = Payment::where('order_id', $order->id)->where('status', PaymentStatus::PAID->value)->whereIn('provider', array_map(fn (PosTender $t) => $t->value, PosTender::cases()))->exists();
             if (!$open) {
-                Order::whereKey($order->id)->update(['payment_status' => PaymentStatus::REFUNDED->value]);
+                // A reversal leaves an open order unpaid again (it may be paid anew, changed or cancelled)
+                Order::whereKey($order->id)->update(['payment_status' => $reversal && $order->getAttribute('closed_at') === null ? PaymentStatus::PENDING->value : PaymentStatus::REFUNDED->value]);
             }
         }
+        if ($reversal) {
+            // The bill left without any payment is voided: the order is billed again, changed or cancelled as usual.
+            // The order's version moves so the tills holding it reload
+            if (!Payment::where('bill_id', $bill->id)->where('status', PaymentStatus::PAID->value)->exists()) {
+                OrderBill::whereKey($bill->id)->whereIn('status', [BillStatus::OPEN->value, BillStatus::PRINTED->value])
+                    ->update(['status' => BillStatus::VOID->value, 'voided_at' => now(), 'updated_at' => now()]);
+            }
+            Order::whereKey($order->id)->increment('version');
+        }
 
-        $this->audit->record('pos.refund', $order, [], [], array_filter([
+        $this->audit->record($reversal ? 'pos.payment_reversed' : 'pos.refund', $order, [], [], array_filter([
             'refund' => $refund->uuid,
             'payment' => $payment->uuid,
             'bill' => $bill->uuid,

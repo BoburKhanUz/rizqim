@@ -15,6 +15,7 @@ use App\Models\Store;
 use App\Actions\Auth\ValidateTelegramInitDataAction;
 use App\Actions\Auth\AuthenticateTelegramUserAction;
 use App\Actions\Auth\GenerateAuthTokenAction;
+use App\Services\Auth\InviteRefusedException;
 use App\Services\Auth\PlatformAccountSignInException;
 
 #[Group('Auth', "Kirish: Telegram, SMS kod, refresh token, chiqish, ruxsatlar (docs/AUTH.md).")]
@@ -31,6 +32,7 @@ class TelegramAuthController extends Controller
     ) {}
 
     #[ApiDocResponse(403, 'Superadmin yoki RIZQIM jamoasi hisobi: Telegram orqali kirish yopiq (`reason: platform_account`), yoki bu bot orqali kirib bo\'lmaydi', type: 'array{success: false, message: string, data: array{reason?: string}}')]
+    #[ApiDocResponse(409, 'Xodim taklifi (`invite_…`) qabul qilinmadi, hech narsa o\'zgarmadi: bu Telegram hisobi boshqa do\'konda ega yoki xodim (`reason: invite_account_in_another_store`), yoki shu do\'konning egasi (`reason: invite_owner_account`)', type: 'array{success: false, message: string, data: array{reason: string}}')]
     #[ApiDocResponse(200, description: '`device` yuborilganda `token` qisqa muddatli bo\'ladi va refresh maydonlari qo\'shiladi. `start`: ilova qaysi havola bilan ochilgani (Telegram imzolagan `start_param` bo\'yicha; so\'rov tanasidagi qiymat emas). `store_uuid` — restoran havolasi (`s_<uuid>`) yoki restoran kampaniyasi bo\'lsa, mijoz ilovasi shu restoran sahifasini ochadi; aks holda null.', type: 'array{success: true, message: string, data: array{token: string, user: User, store: Store|null, sms_verification_required: bool, start: array{kind: StartKind, store_uuid: string|null}, token_expires_at?: string, refresh_token?: string, refresh_token_expires_at?: string, device?: array{uuid: string, type: string, name: string, platform: string|null, app_version: string|null, store_id: int|null, branch_id: int|null, user: array{id: int, name: string, role: string}|null, has_push_token: bool, last_seen_at: string|null, revoked_at: string|null, created_at: string|null}}}')]
     /**
      * Telegram sign-in (Mini App)
@@ -38,6 +40,10 @@ class TelegramAuthController extends Controller
      * `start_param` in the body is the legacy carrier of a staff invite, a friend's referral link and the
      * `store_<uuid>` store context, used only when the signed initData has none. Campaign and store-link attribution
      * (`c_<code>`, `s_<uuid>`) never reads it: only the `start_param` Telegram signed inside `initData` counts.
+     *
+     * A staff invite is never applied to somebody who is the owner or staff of another store, or the owner of the
+     * inviting store: 409 with `data.reason` `invite_account_in_another_store` / `invite_owner_account`, nothing is
+     * changed. The client then repeats the call with `skip_invite: true` to sign in as the account the person has.
      */
     public function authenticate(Request $request): JsonResponse
     {
@@ -47,6 +53,10 @@ class TelegramAuthController extends Controller
             // No length rule: a value longer than Telegram's own 512 is no link of ours (StartParam::parse: unknown),
             // never a refused sign-in
             'start_param' => 'nullable|string',
+            // Audit S1: sign in as the account the person already has, leaving a staff invite of this launch out (the
+            // Mini App sends it after a 409 `invite_…`: the link stays in the launch's signed data). It only ever
+            // takes the invite away, so it is trusted from the body
+            'skip_invite' => 'sometimes|boolean',
         ] + DeviceRegistrationRules::rules()); // optional `device`: opt-in refresh tokens (the Mini App sends none)
 
         $globalBotUsername = config('services.telegram.bot_username');
@@ -113,10 +123,13 @@ class TelegramAuthController extends Controller
 
         // 4. Find or Create User
         try {
-            $user = $this->authenticateAction->execute($telegramUser, $store, $startParam, $botStore, $signedStart);
+            $user = $this->authenticateAction->execute($telegramUser, $store, $startParam, $botStore, $signedStart, $request->boolean('skip_invite'));
         } catch (PlatformAccountSignInException $e) {
             // P4-25: superadmin and platform accounts sign in through the control center only
             return $this->error($e->getMessage(), ['reason' => PlatformAccountSignInException::REASON], 403);
+        } catch (InviteRefusedException $e) {
+            // Audit S1: the invite is not applied and no account is touched; an ordinary launch signs in as before
+            return $this->error($e->getMessage(), ['reason' => $e->reason], 409);
         }
 
         if (!$user) {

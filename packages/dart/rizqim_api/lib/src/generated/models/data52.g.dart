@@ -7,29 +7,39 @@ part of 'data52.dart';
 // **************************************************************************
 
 Data52 _$Data52FromJson(Map<String, dynamic> json) => Data52(
+  id: (json['id'] as num).toInt(),
   branchId: (json['branch_id'] as num).toInt(),
-  cardMode: json['card_mode'] == null
-      ? null
-      : CardMode.fromJson(json['card_mode'] as String?),
-  cardModeLabel: json['card_mode_label'] as String?,
-  checklist: (json['checklist'] as List<dynamic>)
-      .map((e) => Checklist.fromJson(e as Map<String, dynamic>))
+  name: json['name'] as String,
+  basis: json['basis'] as String,
+  basisLabel: json['basis_label'] as String,
+  categoryId: (json['category_id'] as num?)?.toInt(),
+  productId: (json['product_id'] as num?)?.toInt(),
+  quantity: (json['quantity'] as num).toInt(),
+  unitPrice: json['unit_price'] as String,
+  mxik: json['mxik'] as String?,
+  packageCode: json['package_code'] as String?,
+  unit: json['unit'] as String,
+  orderTypes: (json['order_types'] as List<dynamic>)
+      .map((e) => e as String)
       .toList(),
-  checklistComplete: json['checklist_complete'] as bool,
-  differenceThreshold: json['difference_threshold'] as String,
-  askBankTotal: json['ask_bank_total'] as bool,
-  sharedTerminal: json['shared_terminal'] as bool,
-  updatedAt: json['updated_at'] as String?,
+  isActive: json['is_active'] as bool,
+  sortOrder: (json['sort_order'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data52ToJson(Data52 instance) => <String, dynamic>{
+  'id': instance.id,
   'branch_id': instance.branchId,
-  'card_mode': instance.cardMode,
-  'card_mode_label': instance.cardModeLabel,
-  'checklist': instance.checklist,
-  'checklist_complete': instance.checklistComplete,
-  'difference_threshold': instance.differenceThreshold,
-  'ask_bank_total': instance.askBankTotal,
-  'shared_terminal': instance.sharedTerminal,
-  'updated_at': instance.updatedAt,
+  'name': instance.name,
+  'basis': instance.basis,
+  'basis_label': instance.basisLabel,
+  'category_id': instance.categoryId,
+  'product_id': instance.productId,
+  'quantity': instance.quantity,
+  'unit_price': instance.unitPrice,
+  'mxik': instance.mxik,
+  'package_code': instance.packageCode,
+  'unit': instance.unit,
+  'order_types': instance.orderTypes,
+  'is_active': instance.isActive,
+  'sort_order': instance.sortOrder,
 };

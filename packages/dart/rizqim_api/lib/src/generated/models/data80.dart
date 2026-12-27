@@ -4,46 +4,47 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'lines2.dart';
-
 part 'data80.g.dart';
 
 @JsonSerializable()
 class Data80 {
   const Data80({
-    required this.productId,
-    required this.productName,
-    required this.inCalculator,
-    required this.personsPerKg,
-    required this.yieldQuantity,
-    required this.yieldUnit,
-    required this.yieldMissing,
-    required this.portionGrams,
-    required this.currentVersion,
-    required this.lines,
+    required this.id,
+    required this.uuid,
+    required this.name,
+    required this.baseUnit,
+    required this.kind,
+    required this.supplierNote,
+    required this.archived,
+    required this.price,
+    required this.priceSince,
+    required this.priceMissing,
+    required this.hasRecipe,
+    required this.usedIn,
+    required this.locked,
   });
 
   factory Data80.fromJson(Map<String, Object?> json) => _$Data80FromJson(json);
 
-  @JsonKey(name: 'product_id')
-  final int productId;
-  @JsonKey(name: 'product_name')
-  final String productName;
-  @JsonKey(name: 'in_calculator')
-  final bool inCalculator;
-  @JsonKey(name: 'persons_per_kg')
-  final String personsPerKg;
-  @JsonKey(name: 'yield_quantity')
-  final String? yieldQuantity;
-  @JsonKey(name: 'yield_unit')
-  final String yieldUnit;
-  @JsonKey(name: 'yield_missing')
-  final bool yieldMissing;
-  @JsonKey(name: 'portion_grams')
-  final int? portionGrams;
-  @JsonKey(name: 'current_version')
-  final int currentVersion;
-  final List<Lines2> lines;
+  final int id;
+  final String uuid;
+  final String name;
+  @JsonKey(name: 'base_unit')
+  final String? baseUnit;
+  final String kind;
+  @JsonKey(name: 'supplier_note')
+  final String? supplierNote;
+  final bool archived;
+  final String? price;
+  @JsonKey(name: 'price_since')
+  final String? priceSince;
+  @JsonKey(name: 'price_missing')
+  final bool priceMissing;
+  @JsonKey(name: 'has_recipe')
+  final bool hasRecipe;
+  @JsonKey(name: 'used_in')
+  final int usedIn;
+  final bool locked;
 
   Map<String, Object?> toJson() => _$Data80ToJson(this);
 }

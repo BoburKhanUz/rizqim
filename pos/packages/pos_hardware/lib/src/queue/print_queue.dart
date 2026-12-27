@@ -53,6 +53,10 @@ class PrintJob {
   PrinterErrorKind? lastErrorKind;
   DateTime? finishedAt;
 
+  /// Audit F8: taken out of a full queue ([PrintQueue.maxWaitingPerPrinter]) without being printed (`canceled`,
+  /// [lastError] says why).
+  bool dropped = false;
+
   final Completer<PrintJob> _settled = Completer<PrintJob>();
 
   /// Ish chop etilganda yoki bekor qilinganda tugaydi (muvaffaqiyatsiz urinishlardan keyin ham emas: `failed`
@@ -139,6 +143,7 @@ class PrintQueue {
     this.transportFor = defaultTransportFor,
     this.retryPolicy = const RetryPolicy(),
     this.autoResumeAfter,
+    this.maxWaitingPerPrinter = 200,
     Future<void> Function(Duration)? sleep,
     DateTime Function()? clock,
   }) : _sleep = sleep ?? Future<void>.delayed,
@@ -147,6 +152,17 @@ class PrintQueue {
   final TransportFactory transportFor;
   final RetryPolicy retryPolicy;
   final Duration? autoResumeAfter;
+
+  /// Audit F8: at most this many documents wait for one printer (queued or failed). A printer that is down for hours
+  /// would otherwise pile tickets up without end (memory, and a flood of stale tickets when it comes back). Past
+  /// the limit the OLDEST waiting document is dropped ([PrintJob.dropped], [overflowMessage]). A drawer kick is
+  /// never counted.
+  final int maxWaitingPerPrinter;
+
+  /// What a dropped document and its printer's state say.
+  static const String overflowMessage =
+      "Chop etish navbati to'ldi: eng eski hujjat tashlandi. Printerni tekshiring.";
+
   final Future<void> Function(Duration) _sleep;
   final DateTime Function() _clock;
 
@@ -220,11 +236,37 @@ class PrintQueue {
       lane.jobs.insert(at < 0 ? lane.jobs.length : at, job);
     } else {
       lane.jobs.add(job);
+      _bound(lane);
     }
     _emitJob(job);
     _emitState(lane);
     lane.kick();
     return job;
+  }
+
+  /// Audit F8: keeps the lane within [maxWaitingPerPrinter]: the oldest waiting documents go (never the one on the
+  /// wire, never a drawer kick).
+  void _bound(_PrinterLane lane) {
+    bool waits(PrintJob j) =>
+        j.kind == PrintJobKind.document &&
+        (j.status == PrintJobStatus.queued ||
+            j.status == PrintJobStatus.failed) &&
+        !identical(j, lane.current);
+    var over = lane.jobs.where(waits).length - maxWaitingPerPrinter;
+    while (over > 0) {
+      final PrintJob oldest = lane.jobs.firstWhere(waits);
+      lane.jobs.remove(oldest);
+      oldest
+        ..dropped = true
+        ..lastError = overflowMessage;
+      lane.message = overflowMessage;
+      _finish(oldest, PrintJobStatus.canceled);
+      over--;
+    }
+    if (!lane.jobs.any((PrintJob j) => j.status == PrintJobStatus.failed)) {
+      // (the document that stopped the lane was dropped: the rest goes on)
+      lane.paused = false;
+    }
   }
 
   /// Ish chop etilguncha yoki `failed` bo'lguncha kutadi (testlar va "chek chiqdimi" tugmasi uchun).
@@ -388,8 +430,20 @@ class _PrinterLane {
     unawaited(old.close());
   }
 
+  /// The document being printed or waiting between its tries.
+  PrintJob? current;
+
+  /// Audit F8: a document waits between two tries ([_wait]): the transport is free.
+  bool waiting = false;
+  Future<void>? _drawers;
+
   void kick() {
-    if (running || disposed) return;
+    if (disposed) return;
+    if (running) {
+      // Audit F8: the cashier holds the change: a drawer kick does not wait out a document's retries (1 + 3 + 10 s)
+      if (waiting) _openDrawersNow();
+      return;
+    }
     // A stopped lane still opens the drawer (the cashier is holding the change)
     if (paused && _next() == null) return;
     running = true;
@@ -401,11 +455,75 @@ class _PrinterLane {
       while (!disposed) {
         final PrintJob? job = _next();
         if (job == null) break;
-        await _print(job);
+        current = job;
+        try {
+          await _print(job);
+        } finally {
+          current = null;
+        }
       }
     } finally {
       running = false;
     }
+  }
+
+  /// Audit F8: between two tries of a document: [delay], with the drawer kicks that are waiting, or come meanwhile,
+  /// sent at once (one try each). The next try of the document starts only after a kick on the wire is over.
+  Future<void> _wait(Duration delay) async {
+    waiting = true;
+    try {
+      final Future<void> sleep = queue._sleep(delay);
+      _openDrawersNow();
+      await sleep;
+    } finally {
+      waiting = false;
+    }
+    final Future<void>? kicks = _drawers;
+    if (kicks != null) await kicks;
+  }
+
+  void _openDrawersNow() {
+    if (_drawers != null) return;
+    PrintJob? next() {
+      for (final PrintJob j in jobs) {
+        if (j.kind == PrintJobKind.drawer &&
+            j.status == PrintJobStatus.queued) {
+          return j;
+        }
+      }
+      return null;
+    }
+
+    if (next() == null) return;
+    _drawers = () async {
+      // (only while the document still waits: afterwards the lane takes the kicks in its own order)
+      while (!disposed && waiting) {
+        final PrintJob? job = next();
+        if (job == null) break;
+        job
+          ..status = PrintJobStatus.printing
+          ..attempts += 1;
+        queue._emitJob(job);
+        try {
+          await transport.openDrawer(job.bytes);
+          jobs.remove(job);
+          queue._finish(job, PrintJobStatus.done);
+        } on Object catch (e) {
+          // Not kept for later, as in [_print]
+          jobs.remove(job);
+          job
+            ..lastError = e is PrinterException
+                ? e.message
+                : 'Printer xatosi: $e'
+            ..lastErrorKind = e is PrinterException
+                ? e.kind
+                : PrinterErrorKind.failed
+            ..status = PrintJobStatus.failed;
+          queue._emitJob(job);
+        }
+        queue._emitState(this);
+      }
+    }().whenComplete(() => _drawers = null);
   }
 
   /// Keyingi ish: navbat to'xtagan bo'lsa faqat kassa qutisi.
@@ -450,7 +568,7 @@ class _PrinterLane {
           job.status = PrintJobStatus.queued;
           queue._emitJob(job);
           queue._emitState(this);
-          await queue._sleep(delays[retryIndex]);
+          await _sleepFor(job, delays[retryIndex]);
           if (job.status != PrintJobStatus.queued) return; // bekor qilindi
           continue;
         }
@@ -464,7 +582,7 @@ class _PrinterLane {
         if (retryIndex < delays.length) {
           job.status = PrintJobStatus.queued;
           queue._emitJob(job);
-          await queue._sleep(delays[retryIndex]);
+          await _sleepFor(job, delays[retryIndex]);
           if (job.status != PrintJobStatus.queued) return; // bekor qilindi
           continue;
         }
@@ -494,6 +612,9 @@ class _PrinterLane {
       return;
     }
   }
+
+  Future<void> _sleepFor(PrintJob job, Duration delay) =>
+      job.kind == PrintJobKind.document ? _wait(delay) : queue._sleep(delay);
 
   static PrinterStatus _statusFor(PrinterErrorKind kind) => switch (kind) {
     PrinterErrorKind.offline ||

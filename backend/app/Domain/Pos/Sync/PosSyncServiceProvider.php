@@ -47,6 +47,10 @@ class PosSyncServiceProvider extends ServiceProvider
             }
         });
 
+        // Wave X (au3 H1): money that reached the server while its till had no open shift joins the till's next
+        // shift as it opens (inside the open's transaction; never in its way)
+        \App\Models\PosShift::created(fn (\App\Models\PosShift $shift) => UnallocatedPayments::adoptInto($shift));
+
         RateLimiter::for('pos-sync', fn (Request $request) => Limit::perMinute(120)->by(
             ($device = $request->user('device')) instanceof Device ? 'pos-sync:' . $device->id : 'ip:' . $request->ip()
         ));

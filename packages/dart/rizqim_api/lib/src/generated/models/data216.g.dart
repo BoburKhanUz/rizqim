@@ -7,21 +7,13 @@ part of 'data216.dart';
 // **************************************************************************
 
 Data216 _$Data216FromJson(Map<String, dynamic> json) => Data216(
-  timezone: json['timezone'] as String,
-  months: (json['months'] as num).toInt(),
-  collecting: json['collecting'] as bool,
-  computedAt: json['computed_at'] as String?,
-  basis: ReportBasis.fromJson(json['basis'] as String),
-  cohorts: (json['cohorts'] as List<dynamic>)
-      .map((e) => Cohorts.fromJson(e as Map<String, dynamic>))
+  productId: (json['product_id'] as num).toInt(),
+  prices: (json['prices'] as List<dynamic>)
+      .map((e) => Prices6.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data216ToJson(Data216 instance) => <String, dynamic>{
-  'timezone': instance.timezone,
-  'months': instance.months,
-  'collecting': instance.collecting,
-  'computed_at': instance.computedAt,
-  'basis': instance.basis,
-  'cohorts': instance.cohorts,
+  'product_id': instance.productId,
+  'prices': instance.prices,
 };

@@ -34,6 +34,12 @@ class PosRefundController extends PosBillingController
      * `reverse_exceeds_applied`), a nasiya part (`account`) comes off the customer's debt (409 `reverse_exceeds_charge`,
      * `more_than_debt` when it was repaid); neither moves cash. A REFUND receipt naming the sale receipt is asked for
      * (`fiscal`; its payment marked `prepayment` / `credit` for those parts); the owner is told in Telegram.
+     *
+     * A payment on a bill that is NOT paid yet (a part payment) is reversed by the same request: `amount` must be the
+     * whole payment (422 `reversal_must_be_full`, `left`), the money goes back by its tender, no REFUND receipt is asked
+     * for (`fiscal.status` = `not_required`: there is no sale receipt), the bill left without a payment becomes `void`
+     * and the order may be billed again, changed or cancelled. A covered bill waiting for its receipt stays 409
+     * `bill_not_fiscalized`.
      */
     #[ApiDocResponse(201, type: 'array{success: true, message: string, data: ' . BillPresenter::REFUND . '}')]
     public function store(Request $request, RefundService $refunds, BillPresenter $presenter): JsonResponse

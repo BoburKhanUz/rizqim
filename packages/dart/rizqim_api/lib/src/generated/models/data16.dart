@@ -4,48 +4,31 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user10.dart';
+import 'sync_key.dart';
+import 'device8.dart';
+import 'store.dart';
+import 'branch2.dart';
 
 part 'data16.g.dart';
 
 @JsonSerializable()
 class Data16 {
   const Data16({
-    required this.uuid,
-    required this.type,
-    required this.name,
-    required this.platform,
-    required this.appVersion,
-    required this.storeId,
-    required this.branchId,
-    required this.user,
-    required this.hasPushToken,
-    required this.lastSeenAt,
-    required this.revokedAt,
-    required this.createdAt,
+    required this.token,
+    required this.syncKey,
+    required this.device,
+    required this.store,
+    required this.branch,
   });
 
   factory Data16.fromJson(Map<String, Object?> json) => _$Data16FromJson(json);
 
-  final String uuid;
-  final String type;
-  final String name;
-  final String? platform;
-  @JsonKey(name: 'app_version')
-  final String? appVersion;
-  @JsonKey(name: 'store_id')
-  final int? storeId;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final User10? user;
-  @JsonKey(name: 'has_push_token')
-  final bool hasPushToken;
-  @JsonKey(name: 'last_seen_at')
-  final String? lastSeenAt;
-  @JsonKey(name: 'revoked_at')
-  final String? revokedAt;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final String token;
+  @JsonKey(name: 'sync_key')
+  final SyncKey? syncKey;
+  final Device8 device;
+  final Store? store;
+  final Branch2? branch;
 
   Map<String, Object?> toJson() => _$Data16ToJson(this);
 }

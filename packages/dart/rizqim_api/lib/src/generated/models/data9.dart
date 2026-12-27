@@ -4,32 +4,41 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'store.dart';
+import 'start.dart';
+import 'device6.dart';
+
 part 'data9.g.dart';
 
 @JsonSerializable()
 class Data9 {
   const Data9({
-    required this.id,
-    required this.name,
-    required this.phone,
-    required this.telegramUsername,
-    required this.branchId,
-    required this.courierType,
+    required this.token,
+    required this.user,
+    required this.store,
+    required this.smsVerificationRequired,
+    required this.start,
+    this.tokenExpiresAt,
+    this.refreshToken,
+    this.refreshTokenExpiresAt,
+    this.device,
   });
 
   factory Data9.fromJson(Map<String, Object?> json) => _$Data9FromJson(json);
 
-  final int id;
-  final String name;
-  final String? phone;
-  @JsonKey(name: 'telegram_username')
-  final String? telegramUsername;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-
-  /// P1-24: the restaurant's own courier or the Rizqim fleet
-  @JsonKey(name: 'courier_type')
-  final String courierType;
+  final String token;
+  final dynamic user;
+  final Store? store;
+  @JsonKey(name: 'sms_verification_required')
+  final bool smsVerificationRequired;
+  final Start start;
+  @JsonKey(name: 'token_expires_at')
+  final String? tokenExpiresAt;
+  @JsonKey(name: 'refresh_token')
+  final String? refreshToken;
+  @JsonKey(name: 'refresh_token_expires_at')
+  final String? refreshTokenExpiresAt;
+  final Device6? device;
 
   Map<String, Object?> toJson() => _$Data9ToJson(this);
 }

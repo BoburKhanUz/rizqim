@@ -7,7 +7,7 @@ import 'package:json_annotation/json_annotation.dart';
 import 'customer2.dart';
 import 'delivery5.dart';
 import 'courier2.dart';
-import 'items36.dart';
+import 'items37.dart';
 
 part 'online3.g.dart';
 
@@ -101,7 +101,7 @@ class Online3 {
   final int itemsTotal;
   @JsonKey(name: 'items_ready')
   final int itemsReady;
-  final List<Items36> items;
+  final List<Items37> items;
   @JsonKey(name: 'created_at')
   final String? createdAt;
   @JsonKey(name: 'updated_at')

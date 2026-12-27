@@ -136,6 +136,43 @@ describe('the Z report', () => {
     expect(within(old.article).queryByText("PIN'siz davom etilgan")).not.toBeInTheDocument();
   });
 
+  // Wave X round 2: the optional lines of the report
+  it('shows the complimentary bills, the late and waiting refunds and the late payments, each only when there are some', async () => {
+    const summary = report({
+      discounts: { ...report().discounts, complimentary: { count: 1, amount: '45000.00' } },
+      refunds: { ...report().refunds, late: { count: 2, amount: '33000.00' }, pending_qr: { count: 1, amount: '17000.00' } },
+      // Not in the generated client yet (added on the server in round 2): spread in, as the server sends it
+      ...({ late_payments: { count: 3, amount: '260000.00', cash: '110000.00' } } as object),
+    });
+    const { article } = await openZ({ [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, summary }) });
+    const row = (label: string) => within(article).getByText(label).closest('div') as HTMLElement;
+
+    expect(row('shundan mehmon hisobidan (100% chegirma)')).toHaveTextContent("45 000 so'm (1)");
+    expect(row('shundan oldingi smena to\'lovlari bo\'yicha')).toHaveTextContent("33 000 so'm (2)");
+    expect(row('QR qaytarish javobi kutilmoqda')).toHaveTextContent("17 000 so'm (1)");
+    const late = within(article).getByRole('group', { name: "Kechikib kelgan to'lovlar" });
+    expect(late).toHaveTextContent("260 000 so'm (3)");
+    expect(late).toHaveTextContent("shundan naqd");
+    expect(late).toHaveTextContent("110 000 so'm");
+    expect(late).toHaveTextContent("Oldingi smenada olingan: bu smenaning tushumi va kassadagi naqdiga kirmaydi.");
+  });
+
+  it('leaves those lines out of a report without the keys', async () => {
+    const old = await openZ();
+    for (const label of ['shundan mehmon hisobidan (100% chegirma)', "shundan oldingi smena to'lovlari bo'yicha", 'QR qaytarish javobi kutilmoqda']) {
+      expect(within(old.article).queryByText(label)).not.toBeInTheDocument();
+    }
+    expect(within(old.article).queryByRole('group', { name: "Kechikib kelgan to'lovlar" })).not.toBeInTheDocument();
+  });
+
+  it('leaves those lines out at zero', async () => {
+    const zero = await openZ({
+      [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, summary: report({ refunds: { ...report().refunds, late: { count: 0, amount: '0.00' }, pending_qr: { count: 0, amount: '0.00' } }, ...({ late_payments: { count: 0, amount: '0.00', cash: '0.00' } } as object) }) }),
+    });
+    expect(within(zero.article).queryByText('QR qaytarish javobi kutilmoqda')).not.toBeInTheDocument();
+    expect(within(zero.article).queryByRole('group', { name: "Kechikib kelgan to'lovlar" })).not.toBeInTheDocument();
+  });
+
   it('shows "no difference" and "over" in words too', async () => {
     const { article, typing } = await openZ({ [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, difference: '0.00', summary: report() }) });
     expect(within(article).getByText("Farq yo'q")).toBeInTheDocument();

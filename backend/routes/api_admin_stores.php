@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Admin\AdminAreaDemandController;
 use App\Http\Controllers\Api\V1\Admin\AdminStoreActionController;
 use App\Http\Controllers\Api\V1\Admin\AdminStoreApplicationController;
 use App\Http\Controllers\Api\V1\Admin\AdminStoreBroadcastController;
@@ -26,6 +27,8 @@ Route::middleware('admin.can:stores.view')->group(function () use ($id) {
     Route::get('/store-applications/{uuid}', [AdminStoreApplicationController::class, 'show'])->whereUuid('uuid')->name('stores.application');
     Route::get('/store-tasks', [AdminStoreCrmController::class, 'tasks'])->name('stores.tasks');
     Route::get('/store-broadcasts', [AdminStoreBroadcastController::class, 'index'])->name('stores.broadcasts');
+    // Wave X7: where customers wait for a store (open "Do'kon ochilsa xabar bering" requests by region and district)
+    Route::get('/store-demand', [AdminAreaDemandController::class, 'index'])->name('stores.demand');
     // Wave Q1: a store's customer reviews, the hidden ones too
     Route::get('/stores/{id}/reviews', [AdminStoreReviewController::class, 'index'])->where('id', $id)->name('stores.reviews');
 });

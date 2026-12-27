@@ -41,6 +41,13 @@ function dropInventedLocations(addresses: Address[]): Address[] {
   return addresses.map((address) => (isInventedPoint(address.lat, address.lng) ? { ...address, lat: null, lng: null } : address));
 }
 
+// A moved pin may be in another district: the old tags go unless the change brings its own
+function applyChanges(address: Address, changes: Partial<Omit<Address, 'id'>>): Address {
+  const moved = (changes.lat !== undefined && changes.lat !== address.lat) || (changes.lng !== undefined && changes.lng !== address.lng);
+  const untagged = moved ? { region_id: undefined, district_id: undefined, region_name: undefined, district_name: undefined } : {};
+  return { ...address, ...untagged, ...changes };
+}
+
 export const useAddressStore = create<AddressState>()(
   persist(
     (set) => ({
@@ -54,7 +61,7 @@ export const useAddressStore = create<AddressState>()(
         selectedAddressId: address.id
       })),
       updateAddress: (id, changes) => set((state) => ({
-        addresses: state.addresses.map((address) => (address.id === id ? { ...address, ...changes } : address))
+        addresses: state.addresses.map((address) => (address.id === id ? applyChanges(address, changes) : address))
       })),
       deleteAddress: (id) => set((state) => ({
         addresses: state.addresses.filter(a => a.id !== id),

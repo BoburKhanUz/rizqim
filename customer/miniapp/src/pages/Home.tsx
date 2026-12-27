@@ -13,6 +13,7 @@ import { ReplaceCartDialog } from '../components/catalog/ReplaceCartDialog';
 import { SearchField } from '../components/catalog/SearchField';
 import { StoreCard } from '../components/catalog/StoreCard';
 import { useLanguageStore } from '../store/languageStore';
+import OutOfAreaState from '../features/address/OutOfAreaState';
 import { formatMoney } from '../lib/format';
 import { getProductBasePrice } from '../lib/catalog';
 import { getLocationParams } from '../lib/location';
@@ -219,18 +220,7 @@ export default function Home() {
         </Section>
       )}
 
-      {nothingAtAddress && (
-        <EmptyState
-          icon={MapPin}
-          title="Bu manzilga hozircha yetkazib beradigan oshxona yo'q"
-          text="Boshqa manzilni tanlab ko'ring yoki keyinroq qayta kiring."
-          action={
-            <Button variant="secondary" onClick={() => navigate('/profile')}>
-              Manzilni o'zgartirish
-            </Button>
-          }
-        />
-      )}
+      {nothingAtAddress && <OutOfAreaState />}
 
       {marketplaceEmpty && !nothingAtAddress && (
         <EmptyState

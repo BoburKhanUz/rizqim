@@ -6,6 +6,8 @@ import { hapticFeedback } from '../../lib/telegram';
 import { Button, Spinner, fieldClass } from '../../components/ui';
 import { reverseGeocode, searchAddress } from './geocodeApi';
 import { GeolocationError, getCurrentPosition } from './geolocation';
+import { namesInAddress } from './placeNames';
+import type { PlaceNames } from './placeNames';
 import type { GeolocationFailure } from './geolocation';
 import type { AddressLocationValue, GeocodedPlace, LatLng } from './types';
 
@@ -20,6 +22,12 @@ const GEOLOCATION_MESSAGES: Record<GeolocationFailure, string> = {
   timeout: "Joylashuvni aniqlash uzoq davom etdi. Qayta urinib ko'ring yoki xaritada belgilang.",
 };
 
+// The provider's own fields, with the address text filling what it left out
+function placeNames(place: GeocodedPlace): PlaceNames {
+  const stated = namesInAddress(place.address);
+  return { district: place.district ?? stated.district, region: place.region ?? stated.region };
+}
+
 interface Notice {
   tone: 'info' | 'warn';
   text: string;
@@ -29,6 +37,8 @@ interface AddressLocationFieldProps {
   value: AddressLocationValue;
   /** Gets only what changed. Merge it into the latest state: `setValue((prev) => ({ ...prev, ...patch }))`. */
   onChange: (patch: Partial<AddressLocationValue>) => void;
+  /** Where the pin is, by name: null when it has just moved and nothing is known yet. */
+  onPlaceNames?: (names: PlaceNames | null) => void;
   /** Where the map opens until a pin exists (the restaurant, say). It only moves the view: it is never saved. */
   fallbackCenter?: LatLng | null;
   /** Marks the address text as required for the surrounding <form>. */
@@ -43,7 +53,7 @@ interface AddressLocationFieldProps {
  *
  * Coordinates stay null until a real point is picked.
  */
-export default function AddressLocationField({ value, onChange, fallbackCenter = null, required = false, mapHeight = 220 }: AddressLocationFieldProps) {
+export default function AddressLocationField({ value, onChange, onPlaceNames, fallbackCenter = null, required = false, mapHeight = 220 }: AddressLocationFieldProps) {
   const [isLocating, setIsLocating] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [isResolving, setIsResolving] = useState(false);
@@ -84,8 +94,11 @@ export default function AddressLocationField({ value, onChange, fallbackCenter =
       if (!place) {
         setNotice({ tone: 'warn', text: "Bu nuqta uchun manzil topilmadi. Manzilni o'zingiz yozing: joylashuv saqlanadi." });
       } else if (typedRef.current) {
+        // The customer's text stays; where the pin is comes from the pin all the same
+        onPlaceNames?.(placeNames(place));
         setSuggestion(place.address);
       } else {
+        onPlaceNames?.(placeNames(place));
         onChange({ address: place.address });
       }
     } catch {
@@ -101,6 +114,7 @@ export default function AddressLocationField({ value, onChange, fallbackCenter =
     setNotice(null);
     setResults(null);
     setSuggestion(null);
+    onPlaceNames?.(null);
     onChange({ lat: point.lat, lng: point.lng });
 
     cancelReverse();
@@ -121,6 +135,7 @@ export default function AddressLocationField({ value, onChange, fallbackCenter =
     try {
       const device = await getCurrentPosition();
       const point = { lat: roundCoordinate(device.lat), lng: roundCoordinate(device.lng) };
+      onPlaceNames?.(null);
       onChange({ lat: point.lat, lng: point.lng });
       hapticFeedback('success');
       void resolveAddress(point);
@@ -170,6 +185,7 @@ export default function AddressLocationField({ value, onChange, fallbackCenter =
     setResults(null);
     setSuggestion(null);
     setNotice(null);
+    onPlaceNames?.(placeNames(place));
     onChange({ address: place.address, lat: roundCoordinate(place.lat), lng: roundCoordinate(place.lng) });
   };
 

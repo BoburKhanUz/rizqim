@@ -130,10 +130,20 @@ final class ShiftService
 
                 $this->movement($shift, CashMovementType::OPENING, $openingCash, $user, $device, ['note' => $note]);
 
+                // Audit au1 F3: QR refunds settled while this till had no shift open (marked late: no shift, the
+                // closed shift they came from kept) join this shift: its X/Z shows them (`refunds.late`). Those of
+                // a shift without a terminal go to the branch's next shift
+                $late = PosRefund::whereNull('shift_id')->whereNotNull('origin_shift_id')
+                    ->where('branch_id', $branch->id)
+                    ->whereIn('origin_shift_id', PosShift::where('branch_id', $branch->id)
+                        ->where(fn ($query) => $query->where('device_id', $device->id)->orWhereNull('device_id'))
+                        ->select('id'))
+                    ->update(['shift_id' => $shift->id]);
+
                 $this->audit->record('pos.shift_opened', $shift, [], [], [
                     'opening_cash' => $openingCash->toString(),
                     'business_date' => $shift->business_date->toDateString(),
-                ], ['actor' => $user, 'device' => $device]);
+                ] + ($late > 0 ? ['late_refunds' => $late] : []), ['actor' => $user, 'device' => $device]);
 
                 if ($applied) {
                     $applied();
@@ -524,7 +534,12 @@ final class ShiftService
             }
         }
 
-        $refunds = PosRefund::where('shift_id', $shift->id)->where(fn ($query) => $query->whereNull('fiscal_status')->orWhere('fiscal_status', '!=', 'issued'))->get();
+        // Money review: a refund with no bill (unallocated money given back: UnallocatedPayments::refund) is due no
+        // receipt; rows written before that was recorded are settled here, never held against the Z
+        PosRefund::where('shift_id', $shift->id)->whereNull('bill_id')->whereNull('fiscal_status')
+            ->update(['fiscal_status' => \App\Domain\Pos\Billing\RefundService::NO_RECEIPT]);
+        // Audit au3 M1: a payment reversed on an unpaid bill is due no receipt
+        $refunds = PosRefund::where('shift_id', $shift->id)->where(fn ($query) => $query->whereNull('fiscal_status')->orWhereNotIn('fiscal_status', ['issued', \App\Domain\Pos\Billing\RefundService::NO_RECEIPT]))->get();
         $refundsPending = [];
         foreach ($refunds as $refund) {
             if ($refund->getAttribute('fiscal_status') !== 'pending' || !$this->fiscal->hasPending(PosRefund::FISCAL_SUBJECT, (int) $refund->id)) {

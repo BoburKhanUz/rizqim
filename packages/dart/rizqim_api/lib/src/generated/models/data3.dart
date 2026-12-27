@@ -8,11 +8,22 @@ part 'data3.g.dart';
 
 @JsonSerializable()
 class Data3 {
-  const Data3({required this.code});
+  const Data3({
+    required this.available,
+    required this.requested,
+    required this.lat,
+    required this.lng,
+    required this.createdAt,
+  });
 
   factory Data3.fromJson(Map<String, Object?> json) => _$Data3FromJson(json);
 
-  final String? code;
+  final bool available;
+  final bool requested;
+  final String lat;
+  final String lng;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Data3ToJson(this);
 }

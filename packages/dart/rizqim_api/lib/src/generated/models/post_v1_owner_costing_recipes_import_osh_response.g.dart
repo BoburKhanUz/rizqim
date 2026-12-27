@@ -12,7 +12,7 @@ _$PostV1OwnerCostingRecipesImportOshResponseFromJson(
 ) => PostV1OwnerCostingRecipesImportOshResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data79.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data84.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1OwnerCostingRecipesImportOshResponseToJson(

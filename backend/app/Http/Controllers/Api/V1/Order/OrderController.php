@@ -21,10 +21,14 @@ use App\Models\Order;
 use App\Services\Notifications\NotificationFeedService;
 use App\Services\Notifications\OrderAlertService;
 use App\Services\Order\CourierListService;
+use App\Http\Resources\CustomerOrderResource;
+use App\Services\Order\CourierOrderPresenter;
 use App\Services\Order\OrderQueryService;
 use App\Services\Order\OrderReportService;
 use App\Services\Order\OrderStatusService;
+use App\Services\Order\OrderTotalChangedException;
 use App\Services\Order\OrderTransitionException;
+use App\Services\Order\PaymentLinkRefusedException;
 use App\Services\Order\PaymentLinkService;
 use App\Services\Notifications\TelegramNotificationService;
 use App\Services\Telegram\TelegramMessenger;
@@ -81,6 +85,20 @@ class OrderController extends Controller
      * (owner decision 4: {refund_by: store_own_account, returned: bool} when a refund of money paid into the
      * restaurant's own account was recorded — the restaurant gives it back, `returned` once the provider shows it back
      * or a RIZQIM team member recorded the restaurant's refund — else null). Staff lists (floor staff's own till orders included) do not.
+     *
+     * Wave X (X8): with a courier's token every order holds only `id`, `uuid`, `short_code`, `status`,
+     * `payment_status`, `payment_method`, `order_type`, `type`, `currency`, `total_price`, `delivery_price`, `notes`,
+     * `address`, `shipping_address` ({address, latitude, longitude, apartment, floor}), `branch_id`, `courier_id`,
+     * `created_at`, `updated_at`, `items` ({id, product_name, variant_name, quantity, unit}; voided lines left out),
+     * `user` ({name, phone}) and `branch` ({id, name, address, phone, latitude, longitude}). Once the order is
+     * finished (delivered, canceled, rejected, refunded) `user.phone`, `address`, `shipping_address` and `notes` are
+     * null. The same shape answers a courier's POST /orders/{uuid}/status and /complete.
+     *
+     * Wave X round 2 (R4): with a customer's token every order is the `CustomerOrderResource` schema (the answer of
+     * POST /orders/{uuid}/cancel): what the order screens show, with `seller`, `receipts` and `refund`; no commission,
+     * settlement, staff or till columns and no menu rows behind the lines (`items.*.variant`). With an owner's or a
+     * manager's token `user` and `courier` are {id, name, phone} and `manager` is {id, name}, never a whole users row.
+     * The documented item type stays `Order` (the owner's and manager's shape): the three role shapes share one route.
      */
     #[QueryParameter('scope', description: 'Omit for the full legacy list.', type: "'active'|'history'")]
     #[QueryParameter('per_page', description: 'Only with `scope=history`: page size, 1-50 (larger values are capped at 50).', type: 'int', default: OrderQueryService::HISTORY_DEFAULT_PER_PAGE)]
@@ -108,7 +126,7 @@ class OrderController extends Controller
             $orders = $this->orders->visibleTo($user);
             $attach($orders);
 
-            return $this->success($orders);
+            return $this->success($this->forRole($user, $orders));
         }
 
         $invalid = fn (string $field, string $message) => response()->json([
@@ -125,7 +143,7 @@ class OrderController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => '',
-                'data' => $active['orders'],
+                'data' => $this->forRole($user, $active['orders']),
                 'meta' => ['truncated' => $active['truncated']],
             ]);
         }
@@ -155,15 +173,44 @@ class OrderController extends Controller
         return response()->json([
             'success' => true,
             'message' => '',
-            'data' => $history['orders'],
+            'data' => $this->forRole($user, $history['orders']),
             'meta' => ['next_cursor' => $history['next_cursor'], 'per_page' => $perPage],
         ]);
     }
 
     /**
+     * Wave X (X8): the listed orders as this user's role reads them. A courier gets only what the delivery screen
+     * shows (CourierOrderPresenter: arrays holding a subset of Order's fields, hence the documented type); every
+     * other role gets the orders as before.
+     *
+     * @param  \Illuminate\Support\Collection<int, Order>  $orders
+     * @return \Illuminate\Support\Collection<int, Order>
+     */
+    private function forRole(\App\Models\User $user, \Illuminate\Support\Collection $orders): \Illuminate\Support\Collection
+    {
+        // Round 2 (R4): a buyer's own orders are the customer shape (CustomerOrderResource)
+        if ($this->orders->listsOwnOrders($user)) {
+            /** @var \Illuminate\Support\Collection<int, Order> $shaped */
+            $shaped = CustomerOrderResource::list($orders);
+
+            return $shaped;
+        }
+
+        if (!CourierOrderPresenter::appliesTo($user)) {
+            return $orders;
+        }
+
+        /** @var \Illuminate\Support\Collection<int, Order> $shaped */
+        $shaped = app(CourierOrderPresenter::class)->list($orders);
+
+        return $shaped;
+    }
+
+    /**
      * Mark an order delivered (courier)
      *
-     * 403/422 when the order's status or the user's role does not allow it.
+     * 403/422 when the order's status or the user's role does not allow it. A courier's answer is the courier
+     * shape of GET /orders, already finished: no phone, address, coordinates or comment (wave X, X8).
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: Order}')]
     public function complete(Request $request, string $uuid): JsonResponse
@@ -191,12 +238,12 @@ class OrderController extends Controller
             return $this->error($e->getMessage(), [], $e->status);
         }
 
-        if ($result->changed) {
-            // Still in the response, as when the delivered alert (now the listener's) was sent from here and loaded it
-            $result->order->loadMissing('user');
-        }
-
-        return $this->success($result->order, 'Order delivered successfully.');
+        // Wave X (X8): the courier's answer is the final shape at once (no phone, address or comment any more).
+        // Round 2 (R4): staff standing in get the order with its people as {id, name, phone} (OrderQueryService)
+        return $this->success(
+            CourierOrderPresenter::appliesTo($user) ? app(CourierOrderPresenter::class)->present($result->order) : OrderQueryService::staffAnswer($result->order),
+            'Order delivered successfully.'
+        );
     }
 
     /**
@@ -233,6 +280,13 @@ class OrderController extends Controller
      * show it `{enabled: false, available: false}`. In test mode a Payme `payment_url` opens Payme's sandbox checkout.
      * The same 422 shape with `payment_provider_unconfigured` when the order would be paid to the platform's merchant
      * account and its ids are not set (no order is created).
+     *
+     * Audit au4: `apartment` and `floor` (delivery) are kept on the order (`shipping_address.apartment` / `.floor`) and
+     * added to the address line staff read ("Chilonzor 12, 45-xonadon, 3-qavat"). `expected_total` is the total the
+     * customer confirmed (`total` of `POST /orders/preview`): when the server prices the order differently now, nothing
+     * is placed and the answer is 422 with `code` / `data.reason` `total_changed` and the current `data.total`; the
+     * amount charged is always the server's. `payment_expires_at`: until when an online order waits for its payment
+     * before it is cancelled as unpaid (null for cash / keshbek); `POST /orders/{uuid}/payment-link` gives the link again.
      */
     #[ApiDocResponse(422, type: 'array{success: false, message: string, data: array{reason: string, min_order_amount?: string, subtotal?: string}}', description: "Yetkazib berish hududi: manzilga yetkazib bo'lmaydi yoki buyurtma hududning eng kam summasidan kam")]
     #[HeaderParameter('Idempotency-Key', description: 'Optional, 1-255 visible characters (e.g. a UUID made per checkout attempt). Same key + same body within 24 hours: the first response is returned again; another body: 409.', type: 'string')]
@@ -263,6 +317,11 @@ class OrderController extends Controller
             'promo_code' => 'nullable|string|max:50',
             // P6-34: a pickup for later (module scheduled_pickup), an ISO time from GET /stores/{id}/branches/{branch}/pickup-slots
             'pickup_at' => 'nullable|date',
+            // Audit au4 F3: the apartment and floor of a delivery address (kept on the order and shown after the address)
+            'apartment' => 'nullable|string|max:20',
+            'floor' => 'nullable|string|max:20',
+            // Audit au4 F5: the total the customer confirmed (POST /orders/preview `total`); another total places nothing
+            'expected_total' => 'nullable|numeric|min:0|max:999999999999',
         ]);
 
         // P1-34: a hall order is taken by a waiter or the till (the POS path), never from the customer apps: without a
@@ -274,7 +333,7 @@ class OrderController extends Controller
         }
 
         try {
-            $payload = $request->only(['store_id', 'type', 'payment_method', 'address', 'latitude', 'longitude', 'branch_id', 'notes', 'promo_code', 'pickup_at']);
+            $payload = $request->only(['store_id', 'type', 'payment_method', 'address', 'latitude', 'longitude', 'branch_id', 'notes', 'promo_code', 'pickup_at', 'apartment', 'floor', 'expected_total']);
             // P1-34: the channel (its prices and visibility) is decided by how the customer signed in, not by the body
             $payload['channel'] = $this->channelOf($request);
 
@@ -298,10 +357,24 @@ class OrderController extends Controller
                 'order_number' => $order->short_code,
                 'status' => $order->status->value,
                 'payment_url' => $this->paymentLinks->forOrder($order),
+                /**
+                 * Audit au4 F2: until when an online order waits for its payment (ISO 8601; null otherwise)
+                 *
+                 * @var string|null
+                 */
+                'payment_expires_at' => PaymentLinkService::expiresAt($order)?->toIso8601String(),
             ], 'Order created successfully.', 201);
 
         } catch (\Illuminate\Validation\ValidationException $e) {
             throw $e;
+        } catch (OrderTotalChangedException $e) {
+            // Audit au4 F5: the total moved since the customer confirmed it; nothing was placed
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'code' => OrderTotalChangedException::CODE,
+                'data' => ['reason' => OrderTotalChangedException::CODE, 'total' => $e->total->toString()],
+            ], 422);
         } catch (DeliveryUnavailableException $e) {
             // P1-32: delivery zones, the same shape as GET /delivery/quote (data.reason, plus e.g. min_order_amount)
             return $this->error($e->getMessage(), $e->data(), 422);
@@ -324,10 +397,136 @@ class OrderController extends Controller
     }
 
     /**
+     * Preview an order's total (checkout)
+     *
+     * Audit au4: what `POST /orders` would charge for this cart, priced by the same code, without placing anything:
+     * the items subtotal at the menu's current prices, the promo code's discount (with its cap and minimum), the
+     * delivery fee (the zone's or the store's), the branch's packaging lines (module packaging, never discounted) and
+     * the total. The cart shows this total and sends it back as `expected_total`. No payment method is needed. An order
+     * below the minimum is still priced (`meets_min_order` false, `min_order_amount` the zone's or the store's); every
+     * other refusal is the one `POST /orders` would give: 422 with `errors` (a dish sold out or stopped, a broken
+     * modifier rule, `errors.promo_code` for a code that no longer applies), 422 with `data.reason` for a delivery
+     * zone refusal, 400 with the reason otherwise (store closed, branch not found...). Money is decimal strings.
+     */
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{subtotal: string, discount: string, delivery_price: string, packaging_amount: string, packaging_lines: list<array{name: string, quantity: int, unit: string|null, unit_price: string, amount: string}>, total: string, branch_id: int, min_order_amount: string, meets_min_order: bool}}')]
+    #[ApiDocResponse(422, type: 'array{success: false, message: string, data: array{reason: string, min_order_amount?: string, subtotal?: string}}', description: "Yetkazib berish hududi: manzilga yetkazib bo'lmaydi")]
+    public function preview(Request $request): JsonResponse
+    {
+        $request->validate([
+            'store_id' => 'bail|required|integer|min:1|exists:stores,id',
+            'items' => 'required|array|min:1',
+            'items.*.variant_id' => 'required|uuid',
+            'items.*.quantity' => 'required|numeric|gt:0|max:9999',
+            'items.*.modifiers' => 'nullable|array|max:50',
+            'items.*.combo' => 'nullable|array|max:30',
+            'items.*.combo.*.option_id' => 'required|uuid',
+            'items.*.combo.*.quantity' => 'nullable|integer|min:1|max:10',
+            'items.*.combo.*.modifiers' => 'nullable|array|max:20',
+            'type' => 'required|string|in:delivery,pickup,dine_in',
+            'branch_id' => 'bail|required_if:type,pickup|nullable|integer|min:1|exists:branches,id',
+            'latitude' => 'required_if:type,delivery|nullable|numeric',
+            'longitude' => 'required_if:type,delivery|nullable|numeric',
+            'promo_code' => 'nullable|string|max:50',
+            'pickup_at' => 'nullable|date',
+        ]);
+
+        if ($request->input('type') === OrderType::DINE_IN->value) {
+            throw ValidationException::withMessages([
+                'type' => "Zalda ovqatlanish buyurtmasini ilovadan berib bo'lmaydi: uni ofitsiant yoki kassa qabul qiladi. Yetkazib berish yoki olib ketishni tanlang.",
+            ]);
+        }
+
+        try {
+            $payload = $request->only(['store_id', 'type', 'latitude', 'longitude', 'branch_id', 'promo_code', 'pickup_at']);
+            $payload['channel'] = $this->channelOf($request);
+
+            $preview = $this->createOrderAction->preview($request->user(), $request->items, $payload);
+
+            return $this->success([
+                'subtotal' => $preview['subtotal']->toString(),
+                'discount' => $preview['discount']->toString(),
+                'delivery_price' => $preview['delivery_price']->toString(),
+                'packaging_amount' => $preview['packaging_amount']->toString(),
+                // What the customer reads of a packaging line (the fiscal codes stay on the order)
+                'packaging_lines' => array_map(fn (array $line) => [
+                    'name' => (string) ($line['name'] ?? ''),
+                    'quantity' => (int) ($line['quantity'] ?? 0),
+                    'unit' => isset($line['unit']) ? (string) $line['unit'] : null,
+                    'unit_price' => \App\Support\Money::of($line['unit_price'] ?? 0)->toString(),
+                    'amount' => \App\Support\Money::of($line['amount'] ?? 0)->toString(),
+                ], $preview['packaging_lines']),
+                'total' => $preview['total']->toString(),
+                'branch_id' => $preview['branch_id'],
+                'min_order_amount' => $preview['min_order_amount']->toString(),
+                'meets_min_order' => $preview['meets_min_order'],
+            ]);
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (DeliveryUnavailableException $e) {
+            return $this->error($e->getMessage(), $e->data(), 422);
+        } catch (\PDOException $e) {
+            if (\App\Support\ConcurrencyFailure::is($e)) {
+                throw $e;
+            }
+            \Illuminate\Support\Facades\Log::error('Order could not be previewed', ['user_id' => $request->user()?->id, 'error' => $e->getMessage()]);
+
+            return $this->error("Buyurtma summasini hisoblab bo'lmadi. Birozdan so'ng qayta urinib ko'ring.", [], 500);
+        } catch (\Exception $e) {
+            return $this->error($e->getMessage(), [], 400);
+        }
+    }
+
+    /**
+     * Get the payment link of an own unpaid order again (customer)
+     *
+     * Audit au4: the Click / Payme / Paylov checkout link of the caller's own online order that is still unpaid, for a
+     * customer who closed the payment page (`payment_url` is otherwise only in the answer of `POST /orders`). Nothing
+     * is written: asking again gives the same link. `expires_at`: when the order is cancelled if it stays unpaid (null
+     * once the store took it on). 404 for an order that is not the caller's. 422 with `code` / `data.reason`:
+     * `not_online_payment` (cash, keshbek), `already_paid`, `order_closed` (cancelled, rejected, refunded),
+     * `payment_expired` (the time to pay is over: the order is being cancelled), `payment_in_progress` (a Paylov
+     * payment is still being confirmed) or `payment_unavailable` (the provider is switched off or not set up).
+     */
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{payment_url: string, payment_method: string, expires_at: string|null}}')]
+    #[ApiDocResponse(422, type: 'array{success: false, message: string, code: string, data: array{reason: string}}')]
+    public function paymentLink(Request $request, string $uuid): JsonResponse
+    {
+        $user = $request->user();
+        if (!$user) {
+            return $this->error('Unauthorized.', [], 401);
+        }
+
+        // The caller's own order as a customer, whichever store it is at; anybody else's reads as not there
+        $order = Str::isUuid($uuid) ? Order::where('uuid', $uuid)->where('user_id', $user->id)->first() : null;
+        if (!$order) {
+            return $this->error('Buyurtma topilmadi.', [], 404);
+        }
+
+        try {
+            $link = $this->paymentLinks->retryFor($order);
+        } catch (PaymentLinkRefusedException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'code' => $e->reason,
+                'data' => ['reason' => $e->reason],
+            ], 422);
+        }
+
+        return $this->success([
+            'payment_url' => $link['payment_url'],
+            'payment_method' => $link['payment_method'],
+            'expires_at' => $link['expires_at']?->toIso8601String(),
+        ]);
+    }
+
+    /**
      * Change an order's status (owner, manager, courier)
      *
      * Only the transitions the order's state machine allows; cancelling or rejecting needs a `reason`. Answers 200
      * with the unchanged order when it is already in that status; 403/422 when the transition is not allowed.
+     * A courier's answer is the courier shape of GET /orders (wave X, X8). For staff `user` and `courier` are
+     * {id, name, phone} (round 2).
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: Order}')]
     public function updateStatus(Request $request, string $uuid): JsonResponse
@@ -384,7 +583,10 @@ class OrderController extends Controller
         }
 
         return $this->success(
-            $result->order->load(['items.variant.product', 'user', 'courier']),
+            // Wave X (X8): a courier's answer is shaped like their list (CourierOrderPresenter)
+            CourierOrderPresenter::appliesTo($user)
+                ? app(CourierOrderPresenter::class)->present($result->order)
+                : OrderQueryService::staffAnswer($result->order),
             $result->changed ? 'Order status updated successfully.' : 'Buyurtma allaqachon shu holatda.'
         );
     }
@@ -394,9 +596,10 @@ class OrderController extends Controller
      *
      * The customer cancels their own order: only while it is new and unpaid (Order::isCancellableByCustomer), always
      * with the reason customer_request. Stock, promo use and the like come back as with any cancellation; a payment
-     * arriving afterwards is refused by the payment webhooks. Returns the order as GET /orders lists it.
+     * arriving afterwards is refused by the payment webhooks. Returns the order as GET /orders lists it for its
+     * customer (wave X round 2: the allowlist `CustomerOrderResource`, with `seller`, `receipts` and `refund`).
      */
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: Order}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: CustomerOrderResource}')]
     public function cancel(Request $request, string $uuid, TelegramNotificationService $telegram): JsonResponse
     {
         $user = $request->user();
@@ -437,7 +640,12 @@ class OrderController extends Controller
             $telegram->sendCustomerCancelled($result->order);
         }
 
-        return $this->success($result->order->load(['items.variant.product']), 'Buyurtma bekor qilindi.');
+        // Round 2 (R4): the buyer's shape of GET /orders, with the same `seller`, `receipts` and `refund`
+        $own = collect([$result->order]);
+        app(\App\Domain\Receipts\CustomerOrderReceipts::class)->attach($own);
+        \App\Services\Payment\StoreOwnRefund::attachForCustomer($own);
+
+        return $this->success(new CustomerOrderResource($result->order), 'Buyurtma bekor qilindi.');
     }
 
     /**
@@ -467,7 +675,8 @@ class OrderController extends Controller
      * Assign a courier to an order (orders.assign_courier)
      *
      * 403/422 when the order's status does not allow it or the courier is not the store's. P2-30: by permission
-     * (orders.assign_courier with orders.manage on this order: OrderPolicy::assignCourier), not by role.
+     * (orders.assign_courier with orders.manage on this order: OrderPolicy::assignCourier), not by role. `user` and
+     * `courier` in the answer are {id, name, phone} (wave X round 2).
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: Order}')]
     public function assignCourier(Request $request, string $uuid): JsonResponse
@@ -501,7 +710,8 @@ class OrderController extends Controller
         }
 
         // The courier hears about it from the SendCourierAssignedAlert listener, as with every other way of assigning one
-        return $this->success($result->order->load(['items.variant.product', 'user', 'courier']), 'Courier assigned successfully.');
+        // Round 2 (R4): the customer and the courier as {id, name, phone}, never a whole users row
+        return $this->success(OrderQueryService::staffAnswer($result->order), 'Courier assigned successfully.');
     }
 
     /**

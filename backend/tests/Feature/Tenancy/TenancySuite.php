@@ -256,6 +256,8 @@ trait TenancySuite
             'branch_id' => $id('branch'),
             'account_uuid' => fn (array $s) => $s['account']->uuid,
             'banquet_package_id' => $id('banquet_package'),
+            // Wave X round 2: the bill an unallocated payment is put on (POST /pos/sync/payments/{payment}/attach)
+            'bill_uuid' => fn (array $s) => $s['paid_bill']->uuid,
             'brand_id' => $id('brand'),
             'courier_id' => $id('courier'),
             'device_id' => $device,

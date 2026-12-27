@@ -4,24 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'role3.dart';
+import 'data160.dart';
 
 part 'data161.g.dart';
 
 @JsonSerializable()
 class Data161 {
   const Data161({
-    required this.role,
-    required this.permission,
-    required this.allowed,
+    required this.data,
+    required this.currentPage,
+    required this.lastPage,
+    required this.perPage,
+    required this.total,
+    required this.from,
+    required this.to,
   });
 
   factory Data161.fromJson(Map<String, Object?> json) =>
       _$Data161FromJson(json);
 
-  final Role3 role;
-  final String permission;
-  final bool allowed;
+  final List<Data160> data;
+  @JsonKey(name: 'current_page')
+  final int currentPage;
+  @JsonKey(name: 'last_page')
+  final int lastPage;
+  @JsonKey(name: 'per_page')
+  final int perPage;
+  final int total;
+  final int? from;
+  final int? to;
 
   Map<String, Object?> toJson() => _$Data161ToJson(this);
 }

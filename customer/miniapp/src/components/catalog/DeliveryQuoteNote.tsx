@@ -1,6 +1,8 @@
 import { AlertTriangle, Bike, Clock } from 'lucide-react';
 import { formatMoney } from '../../lib/format';
 import { toAmount } from '../../lib/money';
+import { refusalMessage } from '../../lib/orderErrors';
+import { useLanguageStore } from '../../store/languageStore';
 import type { DeliveryQuoteState } from '../../hooks/useDeliveryQuote';
 import { Button, Spinner } from '../ui';
 
@@ -13,6 +15,7 @@ interface DeliveryQuoteNoteProps {
 // What the server said about delivering to the chosen address, under the address: the fee (or "Bepul"), the minimum
 // order and the time, or why it will not deliver there. Nothing is calculated here.
 export function DeliveryQuoteNote({ quote, onChoosePickup }: DeliveryQuoteNoteProps) {
+  const t = useLanguageStore((state) => state.t);
   switch (quote.status) {
     case 'off':
     case 'unconfigured':
@@ -21,7 +24,7 @@ export function DeliveryQuoteNote({ quote, onChoosePickup }: DeliveryQuoteNotePr
     case 'loading':
       return (
         <p role="status" className="flex items-center gap-2 text-footnote text-fg-muted">
-          <Spinner className="size-4" /> Yetkazib berish narxi hisoblanmoqda…
+          <Spinner className="size-4" /> {t('quoteLoading')}
         </p>
       );
 
@@ -30,11 +33,12 @@ export function DeliveryQuoteNote({ quote, onChoosePickup }: DeliveryQuoteNotePr
         <div role="alert" className="flex items-start gap-3 rounded-card bg-danger-soft p-3 text-danger-soft-fg">
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
           <div className="flex min-w-0 flex-col items-start gap-2">
-            <p className="text-footnote font-bold">Bu manzilga yetkazib berilmaydi</p>
-            <p className="text-footnote">{quote.message}</p>
+            <p className="text-footnote font-bold">{t('quoteRefusedTitle')}</p>
+            {/* The app's own words for the reason in the language it speaks now; else the server's sentence */}
+            <p className="text-footnote">{refusalMessage(quote.reason, null) ?? quote.message}</p>
             {onChoosePickup && (
               <Button variant="secondary" onClick={onChoosePickup}>
-                Olib ketishni tanlash
+                {t('quoteChoosePickup')}
               </Button>
             )}
           </div>
@@ -46,9 +50,9 @@ export function DeliveryQuoteNote({ quote, onChoosePickup }: DeliveryQuoteNotePr
         <div role="alert" className="flex items-start gap-3 rounded-card bg-warning-soft p-3 text-warning-soft-fg">
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
           <div className="flex min-w-0 flex-col items-start gap-2">
-            <p className="text-footnote">Yetkazib berish narxini hisoblab bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.</p>
+            <p className="text-footnote">{t('quoteError')}</p>
             <Button variant="secondary" onClick={quote.retry}>
-              Qayta urinish
+              {t('quoteRetry')}
             </Button>
           </div>
         </div>
@@ -63,15 +67,15 @@ export function DeliveryQuoteNote({ quote, onChoosePickup }: DeliveryQuoteNotePr
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-fg">
             <span className="flex items-center gap-2 font-bold">
               <Bike aria-hidden="true" className="size-4 shrink-0 text-brand" />
-              Yetkazib berish: {fee > 0 ? formatMoney(fee) : 'Bepul'}
+              {t('quoteFee', { fee: fee > 0 ? formatMoney(fee) : t('cartFree') })}
             </span>
             {data.eta && (
               <span className="flex items-center gap-1 whitespace-nowrap font-normal text-fg-muted">
-                <Clock aria-hidden="true" className="size-4" /> ~{data.eta.minutes} daqiqa
+                <Clock aria-hidden="true" className="size-4" /> {t('quoteEta', { n: data.eta.minutes })}
               </span>
             )}
           </p>
-          {minOrder > 0 && <p>Minimal buyurtma: {formatMoney(minOrder)}</p>}
+          {minOrder > 0 && <p>{t('quoteMinOrder', { amount: formatMoney(minOrder) })}</p>}
         </div>
       );
     }

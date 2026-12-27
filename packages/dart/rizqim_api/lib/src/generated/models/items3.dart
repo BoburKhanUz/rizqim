@@ -4,18 +4,26 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'combo2.dart';
+
 part 'items3.g.dart';
 
 @JsonSerializable()
 class Items3 {
-  const Items3({required this.productId, required this.targetSeconds});
+  const Items3({
+    required this.variantId,
+    required this.quantity,
+    this.modifiers,
+    this.combo,
+  });
 
   factory Items3.fromJson(Map<String, Object?> json) => _$Items3FromJson(json);
 
-  @JsonKey(name: 'product_id')
-  final int productId;
-  @JsonKey(name: 'target_seconds')
-  final int? targetSeconds;
+  @JsonKey(name: 'variant_id')
+  final String variantId;
+  final num quantity;
+  final List<String>? modifiers;
+  final List<Combo2>? combo;
 
   Map<String, Object?> toJson() => _$Items3ToJson(this);
 }

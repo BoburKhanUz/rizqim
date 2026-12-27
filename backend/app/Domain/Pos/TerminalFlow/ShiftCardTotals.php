@@ -35,7 +35,10 @@ final class ShiftCardTotals
 
         $transactions = [];
 
+        // Wave X round 2: a late card payment (taken in an earlier, closed shift: ShiftReport `late_payments`) is in
+        // the bank terminal's earlier day total, never in this shift's
         $payments = Payment::where('shift_id', $shift->id)->where('provider', $card)->whereIn('status', ['paid', 'refunded'])
+            ->whereRaw(\App\Domain\Pos\Sync\UnallocatedPayments::NOT_LATE_SQL)
             ->orderBy('id')->get(['id', 'amount', 'transaction_id']);
         $tips = DB::table('pos_tips')->whereIn('payment_id', $payments->pluck('id'))->where('kind', 'tip')->where('method', $card)
             ->groupBy('payment_id')->selectRaw('payment_id, sum(amount) as amount')->pluck('amount', 'payment_id');

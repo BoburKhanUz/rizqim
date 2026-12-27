@@ -68,11 +68,53 @@ class _OrderPageState extends State<OrderPage> {
             livePollInterval: s.livePollInterval,
           )
           ..onNotice = _notice
+          ..onItemUnavailable = _itemUnavailable
           ..start();
   }
 
   void _notice(String message, {bool error = false}) {
     if (mounted) showNotice(context, message, error: error);
+  }
+
+  /// Wave X: the kitchen will not get this pre-ordered line: the waiter removes it, or removes it and picks another
+  /// dish.
+  void _itemUnavailable(PosOrderItem item, String reason) {
+    if (!mounted) return;
+    unawaited(() async {
+      final String? choice = await showDialog<String>(
+        context: context,
+        builder: (BuildContext context) => AlertDialog(
+          key: const ValueKey<String>('item-unavailable-dialog'),
+          title: Text('${item.displayName}: mavjud emas'),
+          content: Text(
+            "$reason\n\nHech narsa oshxonaga yuborilmadi. Bu taomni olib tashlang yoki boshqasiga almashtiring, "
+            "keyin qayta yuboring.",
+          ),
+          actions: <Widget>[
+            RzButton(
+              label: 'Yopish',
+              variant: RzButtonVariant.ghost,
+              onPressed: () => Navigator.pop(context),
+            ),
+            RzButton(
+              key: const ValueKey<String>('unavailable-replace'),
+              label: 'Almashtirish',
+              variant: RzButtonVariant.secondary,
+              onPressed: () => Navigator.pop(context, 'replace'),
+            ),
+            RzButton(
+              key: const ValueKey<String>('unavailable-remove'),
+              label: 'Olib tashlash',
+              variant: RzButtonVariant.danger,
+              onPressed: () => Navigator.pop(context, 'remove'),
+            ),
+          ],
+        ),
+      );
+      if (choice == null || !mounted) return;
+      final bool ok = await _ctl.voidPending(_approving, item.id);
+      if (ok && mounted && choice == 'replace') await _addItems();
+    }());
   }
 
   @override

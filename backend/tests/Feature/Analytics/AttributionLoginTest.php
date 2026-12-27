@@ -244,15 +244,22 @@ class AttributionLoginTest extends TestCase
         // A link the person really opened in the global bot stays parked: the store's bot must not consume it either
         DB::table('pending_attributions')->insert(['telegram_id' => '7300090', 'campaign_id' => $campaign->id, 'created_at' => now(), 'expires_at' => now()->addDays(30)]);
 
-        // The store's owner holds this token and can sign any start_param for any Telegram id
-        $this->telegramLogin(7300090, signed: 'c_tg_ads_1', botUsername: 'store_own_bot', botToken: $ownToken)->assertOk()
-            ->assertJsonPath('data.start.kind', 'none')
-            ->assertJsonPath('data.start.store_uuid', null);
+        // The store's owner holds this token and can sign any start_param for any Telegram id. Audit S2: such a
+        // sign-in returns nobody but that store's staff, so no customer account is created through it at all
+        $this->telegramLogin(7300090, signed: 'c_tg_ads_1', botUsername: 'store_own_bot', botToken: $ownToken)->assertForbidden();
 
-        $this->assertDatabaseHas('users', ['telegram_id' => '7300090']);
+        $this->assertDatabaseMissing('users', ['telegram_id' => '7300090']);
         $this->assertSame(0, DB::table('user_attributions')->count());
         $this->assertSame(1, DB::table('pending_attributions')->count());
-        $this->assertNull(LaunchMarker::get((int) User::where('telegram_id', '7300090')->value('id')));
+
+        // Its own staff signs in, with no launch read from the start_param the store's token signed
+        $staff = User::create(['name' => 'Bot kassir', 'telegram_id' => '7300091', 'store_id' => $store->id, 'role' => UserRole::CASHIER]);
+        $this->telegramLogin(7300091, signed: 'c_tg_ads_1', botUsername: 'store_own_bot', botToken: $ownToken)->assertOk()
+            ->assertJsonPath('data.user.id', $staff->id)
+            ->assertJsonPath('data.start.kind', 'none')
+            ->assertJsonPath('data.start.store_uuid', null);
+        $this->assertSame(0, DB::table('user_attributions')->count());
+        $this->assertNull(LaunchMarker::get($staff->id));
     }
 
     public function test_staff_and_platform_accounts_never_get_a_row_or_a_marker(): void

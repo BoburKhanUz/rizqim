@@ -138,6 +138,25 @@ class ShiftReportBody extends StatelessWidget {
             amount: v.continued.amount,
           ),
         ],
+        // Wave X: apart from the sales and the drawer (shown only when the server sends them and there are some)
+        if (v.auditLines.isNotEmpty) ...<Widget>[
+          title('Alohida qaydlar'),
+          for (final ReportAmount t in v.auditLines)
+            AmountRow(
+              key: ValueKey<String>('x-audit-${t.label.trim()}'),
+              label: t.count == null ? t.label : '${t.label} (${t.count})',
+              amount: t.amount,
+              muted: t.label.startsWith('  '),
+            ),
+          for (final String note in v.auditNotes)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                note,
+                style: RzType.footnote.copyWith(color: c.fgMuted),
+              ),
+            ),
+        ],
         title('Avans va nasiya'),
         AmountRow(label: 'Olingan avanslar', amount: v.depositsTaken),
         AmountRow(label: 'Sotuvda ayirilgan avans', amount: v.depositsApplied),

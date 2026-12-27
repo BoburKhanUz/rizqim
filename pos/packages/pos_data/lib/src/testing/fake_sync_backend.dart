@@ -114,6 +114,369 @@ class FakeSyncBackend {
   /// `staff_id` — faqat shu kassada PIN bilan kirgani ma'lum xodim ([sessionStartedAt]), aks holda `null`.
   final List<Map<String, Object?>> unverified = <Map<String, Object?>>[];
 
+  /// Wave X (audit au3 H1): payments the server recorded on no bill, as `UnallocatedPayments::present` shows them
+  /// plus `op_id` (the sync error that recorded them). [seedUnallocated] adds one with its error.
+  final List<Map<String, Object?>> unallocatedPayments =
+      <Map<String, Object?>>[];
+
+  /// Refunds of unallocated payments (`POST /pos/sync/payments/{uuid}/refund`), by payment uuid.
+  final Map<String, Map<String, Object?>> paymentRefunds =
+      <String, Map<String, Object?>>{};
+
+  int _paymentSeq = 0;
+
+  /// A sync error "payment_unallocated" with one payment on no bill, as the server would have recorded a `bill.pay`
+  /// it could not put on its bill. Returns the payment's uuid.
+  String seedUnallocated({
+    required String orderUuid,
+    String amount = '50000.00',
+    String tender = 'cash',
+    bool lateSync = false,
+    String reason = 'payment_unallocated',
+  }) {
+    _paymentSeq++;
+    final String n = _paymentSeq.toString().padLeft(12, '0');
+    final String opId = '0b000000-0000-4000-8000-$n';
+    final String uuid = '0c000000-0000-4000-8000-$n';
+    results[opId] = <String, Object?>{
+      'op_id': opId,
+      'seq': 900 + _paymentSeq,
+      'type': 'bill.pay',
+      'status': 'conflict',
+      'reason': reason,
+      'message': "To'lov schyotga tushmadi: pul yozildi, menejer tekshirsin.",
+      'refs': <String, Object?>{
+        'order_uuid': orderUuid,
+        'payments': <Object?>[uuid],
+      },
+      'payload': <String, Object?>{
+        'order': orderUuid,
+        'tenders': <Object?>[
+          <String, Object?>{'tender': tender, 'amount': amount},
+        ],
+      },
+      'occurred_at': state.now().toUtc().toIso8601String(),
+      'staff_id': 2,
+    };
+    unallocatedPayments.add(<String, Object?>{
+      'op_id': opId,
+      'uuid': uuid,
+      'tender': tender,
+      'amount': amount,
+      'status': 'paid',
+      'bill_uuid': null,
+      'shift_uuid': lateSync ? null : state.shift?['uuid'],
+      'late_sync': lateSync,
+      'order_uuid': orderUuid,
+    });
+    return uuid;
+  }
+
+  /// `UnallocatedPayments::present`: the payment as it is now (the order's status read live).
+  Map<String, Object?> _presentPayment(Map<String, Object?> p) {
+    final Map<String, Object?>? order = state.orders[p['order_uuid']];
+    return <String, Object?>{
+      'uuid': p['uuid'],
+      'tender': p['tender'],
+      'amount': p['amount'],
+      'status': p['status'],
+      'allocated': p['bill_uuid'] != null,
+      'bill_uuid': p['bill_uuid'],
+      'shift_uuid': p['shift_uuid'],
+      'late_sync': p['late_sync'] ?? false,
+      'remainder': p['split_from'] != null,
+      'order_uuid': p['order_uuid'],
+      'order_status': order?['status'],
+      'order_closed':
+          order != null &&
+          (order['closed_at'] != null || order['status'] == 'canceled'),
+    };
+  }
+
+  static FakeResponse _refuse(
+    int status,
+    String? reason,
+    String message, [
+    Map<String, Object?> data = const <String, Object?>{},
+  ]) => FakeResponse(status, <String, Object?>{
+    'success': false,
+    'message': message,
+    'data': <String, Object?>{'reason': ?reason, ...data},
+  });
+
+  /// `UnallocatedPayments::settle`: the error is resolved once none of its payments is left on no bill.
+  void _settlePayment(Map<String, Object?> p) {
+    final bool left = unallocatedPayments.any(
+      (Map<String, Object?> x) =>
+          x['op_id'] == p['op_id'] &&
+          x['status'] == 'paid' &&
+          x['bill_uuid'] == null,
+    );
+    if (!left) resolved.add('${p['op_id']}');
+  }
+
+  /// `POST /pos/sync/payments/{uuid}/attach` and `/refund` (PosSyncController, UnallocatedPayments).
+  FakeResponse _paymentAction(FakeRequest r, String uuid, String action) {
+    if (r.idempotencyKey == null || r.idempotencyKey!.trim().isEmpty) {
+      return _refuse(
+        428,
+        'idempotency_key_required',
+        'Idempotency-Key sarlavhasi majburiy.',
+      );
+    }
+    Map<String, Object?>? p;
+    for (final Map<String, Object?> x in unallocatedPayments) {
+      if (x['uuid'] == uuid) p = x;
+    }
+    // A payment the caller holds no permission for is "not found", as the server answers
+    final String permission = action == 'attach'
+        ? 'orders.cancel'
+        : 'pos.refund';
+    if (p == null || !state.permissionsOf(r.member).contains(permission)) {
+      return _refuse(404, null, "To'lov topilmadi.");
+    }
+    final Map<String, Object?>? order = state.orders[p['order_uuid']];
+    final Map<String, Object?> orderOut = <String, Object?>{
+      'uuid': p['order_uuid'],
+      'status': order?['status'],
+      'version': order?['version'],
+      'closed_at': order?['closed_at'],
+    };
+    if (action == 'refund') {
+      final String reason = '${r.data['reason'] ?? ''}'.trim();
+      if (reason.isEmpty) {
+        return const FakeResponse(422, <String, Object?>{
+          'success': false,
+          'message': 'Sabab majburiy.',
+          'errors': <String, Object?>{
+            'reason': <Object?>['Sabab majburiy.'],
+          },
+        });
+      }
+      if (p['bill_uuid'] != null) {
+        return _refuse(
+          422,
+          'payment_allocated',
+          "Bu to'lov schyotga tegishli: uni odatdagi qaytarish (qaytarish cheki bilan) orqali qaytaring.",
+        );
+      }
+      if (p['tender'] != 'cash' && p['tender'] != 'card') {
+        return _refuse(
+          422,
+          'refund_tender_invalid',
+          "Bu to'lovni kassada qaytarib bo'lmaydi (naqd yoki karta to'lovi emas).",
+        );
+      }
+      final Map<String, Object?>? done = paymentRefunds[uuid];
+      if (done == null) {
+        if (p['tender'] == 'cash' && state.shift == null) {
+          return _refuse(
+            409,
+            'shift_not_open',
+            "Ochiq smena yo'q: naqd pul qaysi kassadan qaytarilishini bilish uchun avval smenani oching.",
+          );
+        }
+        paymentRefunds[uuid] = <String, Object?>{
+          'uuid': '0d000000-0000-4000-8000-${uuid.substring(24)}',
+          'amount': p['amount'],
+          'method': p['tender'],
+          'reason': reason,
+          'shift_uuid': state.shift?['uuid'],
+          'created_at': state.now().toUtc().toIso8601String(),
+        };
+        p['status'] = 'refunded';
+        _settlePayment(p);
+      }
+      return FakeResponse(201, <String, Object?>{
+        'success': true,
+        'message': "To'lov mijozga qaytarildi.",
+        'data': <String, Object?>{
+          'payment': _presentPayment(p),
+          'refund': paymentRefunds[uuid],
+          'order': orderOut,
+        },
+      });
+    }
+
+    // attach
+    final int staff = r.member['id']! as int;
+    Map<String, Object?>? billing() => order == null
+        ? null
+        : _data(
+            state.handleAsStaff(
+              staff,
+              'GET',
+              '/api/v1/pos/orders/${p!['order_uuid']}/bills',
+              const <String, Object?>{},
+            ),
+          );
+    List<Map<String, Object?>> billsOf(
+      Map<String, Object?>? b,
+    ) => <Map<String, Object?>>[
+      for (final Object? x in (b?['bills'] as List<Object?>?) ?? <Object?>[])
+        if (x is Map) x.cast<String, Object?>(),
+    ];
+    Map<String, Object?> presentBill(Map<String, Object?> b) =>
+        <String, Object?>{
+          'uuid': b['uuid'],
+          'number': b['number'],
+          'status': b['status'],
+          'total': b['total'],
+          'paid': b['paid_amount'],
+          'due': b['due_amount'],
+          'fiscal_status': (b['fiscal'] as Map?)?['status'],
+          'fiscal_receipt_uuid': (b['fiscal'] as Map?)?['receipt_uuid'],
+        };
+    if (p['bill_uuid'] != null) {
+      // Done already (a repeated request): what it is on now
+      for (final Map<String, Object?> b in billsOf(billing())) {
+        if (b['uuid'] == p['bill_uuid']) {
+          return _ok(<String, Object?>{
+            'payment': _presentPayment(p),
+            'bill': presentBill(b),
+            'order': orderOut,
+            'remainder': null,
+          }, message: "To'lov schyotga qo'yildi.");
+        }
+      }
+    }
+    if (order == null ||
+        order['closed_at'] != null ||
+        order['status'] == 'delivered' ||
+        order['status'] == 'canceled') {
+      return _refuse(
+        409,
+        'order_closed',
+        "Buyurtma yopilgan yoki bekor qilingan: bu pulni schyotga qo'yib bo'lmaydi, mijozga qaytaring.",
+        <String, Object?>{'order_status': order?['status']},
+      );
+    }
+    if (p['status'] != 'paid') {
+      return _refuse(409, 'payment_refunded', "Bu to'lov mijozga qaytarilgan.");
+    }
+    bool payable(Map<String, Object?> b) =>
+        b['status'] == 'open' || b['status'] == 'printed';
+    List<Map<String, Object?>> all = billsOf(billing());
+    Map<String, Object?>? bill;
+    final String? named = r.data['bill_uuid'] as String?;
+    if (named != null && named.isNotEmpty) {
+      for (final Map<String, Object?> b in all) {
+        if (b['uuid'] == named) bill = b;
+      }
+      if (bill == null) {
+        return _refuse(422, 'bill_not_found', 'Schyot topilmadi.');
+      }
+      if (!payable(bill)) {
+        return bill['status'] == 'paid'
+            ? _refuse(409, 'bill_paid', "Schyot to'langan.")
+            : _refuse(
+                409,
+                'bill_void',
+                'Bu schyot bekor qilingan: buyurtmaning joriy schyotini oling.',
+              );
+      }
+    } else {
+      final List<Map<String, Object?>> open = all.where(payable).toList();
+      if (open.length > 1) {
+        return _refuse(
+          422,
+          'bill_required',
+          "Buyurtmada bir nechta ochiq schyot bor: to'lov qaysi biriga qo'yilishini tanlang.",
+          <String, Object?>{
+            'bills': <Object?>[
+              for (final Map<String, Object?> b in open)
+                <String, Object?>{
+                  'uuid': b['uuid'],
+                  'number': b['number'],
+                  'total': b['total'],
+                },
+            ],
+          },
+        );
+      }
+      bill = open.firstOrNull;
+      if (bill == null) {
+        // No bill: billed as the till's "Hisob" does (one bill of the whole order)
+        final FakeResponse made = state.handleAsStaff(
+          staff,
+          'POST',
+          '/api/v1/pos/orders/${p['order_uuid']}/bills',
+          <String, Object?>{'mode': 'single', 'version': order['version']},
+        );
+        if (_data(made) == null) return made;
+        all = billsOf(billing());
+        bill = all.where(payable).firstOrNull;
+        if (bill == null) return made;
+      }
+    }
+    final PosMoney due = PosMoney.parse(bill['due_amount']);
+    if (!due.isPositive) {
+      return _refuse(
+        409,
+        'bill_awaiting_fiscal',
+        "Schyot to'liq to'langan, fiskal chek kutilmoqda: bu pulni mijozga qaytaring.",
+      );
+    }
+    final PosMoney amount = PosMoney.parse(p['amount']);
+    final PosMoney kept = amount > due ? due : amount;
+    // The payment goes onto the bill by the REST fake's own payment path (the receipt of a covered bill, the order's
+    // close). NOT modelled: the server needs no open shift for this; the REST fake's payment does
+    final FakeResponse paid = state.handleAsStaff(
+      staff,
+      'POST',
+      '/api/v1/pos/bills/${bill['uuid']}/payments',
+      <String, Object?>{
+        'tenders': <Object?>[
+          <String, Object?>{
+            'tender': p['tender'],
+            'amount': kept.toApiString(),
+            if (p['tender'] == 'card') ...<String, Object?>{
+              'card_type': 'uzcard',
+              'transaction_id': 'offline-${uuid.substring(24)}',
+            },
+          },
+        ],
+      },
+      idempotencyKey: 'attach-$uuid',
+    );
+    final Map<String, Object?>? result = _data(paid);
+    if (result == null) return paid;
+    Map<String, Object?>? remainder;
+    if (amount > due) {
+      // Split: the bill's part stays on this payment, the rest is a new unallocated payment of the same operation
+      _paymentSeq++;
+      remainder = <String, Object?>{
+        ...p,
+        'uuid':
+            '0c000000-0000-4000-8000-${_paymentSeq.toString().padLeft(12, '0')}',
+        'amount': (amount - due).toApiString(),
+        'status': 'paid',
+        'bill_uuid': null,
+        // (the root payment, also when a remainder is split again: UnallocatedPayments::split)
+        'split_from': p['split_from'] ?? uuid,
+      };
+      unallocatedPayments.add(remainder);
+    }
+    p
+      ..['amount'] = kept.toApiString()
+      ..['bill_uuid'] = bill['uuid'];
+    _settlePayment(p);
+    final Map<String, Object?>? after = state.orders[p['order_uuid']];
+    return _ok(<String, Object?>{
+      'payment': _presentPayment(p),
+      'bill': presentBill(
+        (result['bill']! as Map<Object?, Object?>).cast<String, Object?>(),
+      ),
+      'order': <String, Object?>{
+        'uuid': p['order_uuid'],
+        'status': after?['status'],
+        'version': after?['version'],
+        'closed_at': after?['closed_at'],
+      },
+      'remainder': remainder == null ? null : _presentPayment(remainder),
+    }, message: "To'lov schyotga qo'yildi.");
+  }
+
   /// Server kassaning navbati haqida bilgani.
   int pendingReported = 0;
 
@@ -171,6 +534,12 @@ class FakeSyncBackend {
           'total': list.length,
         },
       });
+    }
+    final RegExpMatch? pay = RegExp(
+      r'^/v1/pos/sync/payments/([^/]+)/(attach|refund)$',
+    ).firstMatch(r.path);
+    if (r.method == 'POST' && pay != null) {
+      return _paymentAction(r, pay.group(1)!, pay.group(2)!);
     }
     final RegExpMatch? m = RegExp(r'^/v1/pos/sync/errors/([^/]+)/resolve$')
         .firstMatch(r.path);
@@ -694,6 +1063,27 @@ class FakeSyncBackend {
         },
       );
     }
+    // As PosSyncApplier::openOrder: an order whose number is "ready" is no longer open for the kitchen operations
+    // (the REST fake takes them); only a bill (any ready order not closed yet) and the void of a line go on.
+    // The void is taken only on a counter order (not dine-in, PosOrderService::isReadyUnpaidCounterOrder): a ready
+    // hall order rejects it `order_closed`.
+    final Map<String, Object?>? target = state.orders[orderUuid];
+    if (target != null &&
+        target['status'] == 'ready' &&
+        _openOrderOps.contains(type)) {
+      final bool taken =
+          target['closed_at'] == null &&
+          (type == 'bill.create' ||
+              (type == 'order.void' && target['channel'] != 'pos_hall'));
+      if (!taken) {
+        const String text = 'Buyurtma shu orada serverda yopilgan.';
+        return type == 'order.discount'
+            ? _discountRefused(op, p, 'order_closed', text)
+            : _result(op, 'rejected', 'order_closed', text, <String, Object?>{
+                'order_status': 'ready',
+              });
+      }
+    }
     FakeResponse res;
     final Map<String, Object?> refs = <String, Object?>{};
     // Flags the operation earns by itself (as PosSyncApplier), before the ones a test asks for ([flagNext])
@@ -729,7 +1119,7 @@ class FakeSyncBackend {
           <String, Object?>{
             'version': _version(orderUuid),
             'items': _items(p['items']),
-            'fire_mode': ?p['fire_mode'],
+            // As PosSyncApplier::round: the round-level `fire_mode` is not read, only each line's own
             if (p['send'] == true) 'send': true,
           },
         );
@@ -810,17 +1200,34 @@ class FakeSyncBackend {
         }
       case 'bill.pay':
         final String bill = uuids[p['bill']] ?? p['bill']! as String;
+        // As PosSyncApplier::pay: more than the bill still owes is cut down to it (cash first, then card) and the
+        // payment is a conflict `overpaid` on its bill (the online endpoint refuses an overpayment instead)
+        Object? tenders = p['tenders'];
+        final Map<String, Object?>? owed = _billOf(staff, orderUuid, bill);
+        if (owed != null && tenders is List) {
+          final PosMoney due = PosMoney.parse(owed['due_amount']);
+          final PosMoney taken = PosMoney.sum(<PosMoney>[
+            for (final Object? t in tenders)
+              if (t is Map) PosMoney.parse(t['amount']),
+          ]);
+          if (due.isPositive && taken > due) {
+            tenders = _fit(tenders, taken - due);
+            own.add(<String, Object?>{
+              'flag': 'overpaid',
+              'amount': (taken - due).toApiString(),
+              'server_total': PosMoney.parse(owed['total']).toApiString(),
+            });
+          }
+        }
         res = state.handleAsStaff(
           staff,
           'POST',
           '/api/v1/pos/bills/$bill/payments',
-          <String, Object?>{
-            'tenders': p['tenders'],
-            'shift_uuid': ?p['shift_uuid'],
-          },
+          <String, Object?>{'tenders': tenders, 'shift_uuid': ?p['shift_uuid']},
         );
-        refs['bill_uuid'] = bill;
         final Map<String, Object?>? r = _data(res);
+        // (a payment that does not land on its bill names no bill: PosSyncApplier::unallocated)
+        if (r != null) refs['bill_uuid'] = bill;
         refs['fiscal_status'] =
             ((r?['bill'] as Map?)?['fiscal'] as Map?)?['status'];
         // As the server: the money is taken as it is; what the bill still lacks is for the manager (`underpaid`)
@@ -888,7 +1295,7 @@ class FakeSyncBackend {
           for (final Object? i
               in (state.orders[orderUuid]!['items'] as List<Object?>?) ??
                   const <Object?>[]) {
-            if (i is Map && i['kitchen_status'] != 'void') {
+            if (i is Map<String, Object?> && FakePosState.billable(i)) {
               items += PosMoney.parse(i['total_price']).tiyin;
             }
           }
@@ -947,6 +1354,23 @@ class FakeSyncBackend {
             'server_discount': applied.toApiString(),
           });
         }
+      case 'order.close':
+        // As PosSyncApplier::close: an order the server does not have is rejected; else applied, and `closed` says
+        // whether it is closed now (the fake closes an order when its last bill is paid; a bill still owed or a
+        // receipt still pending leaves it open: `closed: false`)
+        if (target == null) {
+          return _result(
+            op,
+            'rejected',
+            'order_not_found',
+            "Buyurtma serverda topilmadi (ochilishi rad etilgan bo'lishi mumkin).",
+            const <String, Object?>{},
+          );
+        }
+        refs['closed'] = target['closed_at'] != null;
+        res = const FakeResponse(200, <String, Object?>{
+          'data': <String, Object?>{},
+        });
       default:
         res = const FakeResponse(200, <String, Object?>{
           'data': <String, Object?>{},
@@ -997,6 +1421,59 @@ class FakeSyncBackend {
             refs,
           )
         : _result(op, 'rejected', reason, message, refs);
+  }
+
+  /// Operations that need the order still open (`PosSyncApplier::openOrder`).
+  static const Set<String> _openOrderOps = <String>{
+    'order.round',
+    'order.send',
+    'order.void',
+    'order.served',
+    'order.course_send',
+    'order.weight',
+    'order.discount',
+    'bill.request',
+    'bill.create',
+  };
+
+  /// The bill as the server has it now (`due_amount`, `total`); `null`: not found.
+  Map<String, Object?>? _billOf(int staff, String? orderUuid, String bill) {
+    if (orderUuid == null || !state.orders.containsKey(orderUuid)) return null;
+    final Map<String, Object?>? billing = _data(
+      state.handleAsStaff(
+        staff,
+        'GET',
+        '/api/v1/pos/orders/$orderUuid/bills',
+        const <String, Object?>{},
+      ),
+    );
+    for (final Object? b
+        in (billing?['bills'] as List<Object?>?) ?? const <Object?>[]) {
+      if (b is Map && b['uuid'] == bill) return b.cast<String, Object?>();
+    }
+    return null;
+  }
+
+  /// `PosSyncApplier::fit`: the tenders less [excess], cash first, then the others; emptied ones dropped.
+  static List<Object?> _fit(List<Object?> tenders, PosMoney excess) {
+    final List<Map<String, Object?>> out = <Map<String, Object?>>[
+      for (final Object? t in tenders)
+        if (t is Map) <String, Object?>{...t.cast<String, Object?>()},
+    ];
+    var left = excess;
+    for (final bool cash in <bool>[true, false]) {
+      for (final Map<String, Object?> t in out) {
+        if (!left.isPositive || (t['tender'] == 'cash') != cash) continue;
+        final PosMoney amount = PosMoney.parse(t['amount']);
+        final PosMoney cut = amount > left ? left : amount;
+        t['amount'] = (amount - cut).toApiString();
+        left = left - cut;
+      }
+    }
+    return <Object?>[
+      for (final Map<String, Object?> t in out)
+        if (PosMoney.parse(t['amount']).isPositive) t,
+    ];
   }
 
   /// The server's staff check (`PosSyncApplier::staff`): `(reason, message)` when it fails. Only the rules a test can
@@ -1116,6 +1593,13 @@ class FakeSyncBackend {
       'order': null,
       'payload': p,
       'refs': e['refs'],
+      // Wave X (au3 H1): the money this operation recorded outside a bill, as it is now
+      'unallocated_payments': <Object?>[
+        // (UnallocatedPayments::ofOperation lists the payments the operation recorded and the remainders split off
+        // them, so a restarted till can still give a remainder back)
+        for (final Map<String, Object?> x in unallocatedPayments)
+          if (x['op_id'] == e['op_id']) _presentPayment(x),
+      ],
       'sig_status': e['sig_status'],
       'resolved_at': e['resolved_at'],
       'resolved_by': null,

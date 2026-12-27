@@ -546,8 +546,7 @@ class FakeCashierBackend {
   Map<int, int> _remaining(Map<String, Object?> order) {
     final Map<int, int> left = <int, int>{
       for (final Map<String, Object?> i in _items(order))
-        if (i['kitchen_status'] != 'void')
-          i['id']! as int: _milli(i['quantity']),
+        if (FakePosState.billable(i)) i['id']! as int: _milli(i['quantity']),
     };
     for (final Map<String, Object?> b in _live(order).where(_settled)) {
       for (final Map<String, Object?> i
@@ -590,6 +589,8 @@ class FakeCashierBackend {
     if (left.isEmpty) {
       return _fail(422, 'nothing_to_bill', "Schyotga tushadigan taom qolmadi.");
     }
+    // BillService::voidUnclaimed: flagged pre-order lines that never went to the kitchen are voided by the system
+    final List<int> dropped = state.voidUnclaimed(order);
     // Ochiq va chiqarilgan schyotlar qayta tuziladi
     for (final Map<String, Object?> b in _billsOf(order)) {
       if (!_settled(b) && b['status'] != 'void') b['status'] = 'void';
@@ -630,10 +631,13 @@ class FakeCashierBackend {
             final Map<String, Object?> line = (i! as Map<Object?, Object?>)
                 .cast<String, Object?>();
             final int id = (line['order_item_id']! as num).toInt();
+            // A till that still lists an auto-voided line: the line is dropped from its spec
+            if (dropped.contains(id)) continue;
             final int q = _milli(line['quantity']);
             part[id] = (part[id] ?? 0) + q;
             covered[id] = (covered[id] ?? 0) + q;
           }
+          if (part.isEmpty && dropped.isNotEmpty) continue;
           parts.add(part);
           guests.add((bill['guests'] as num?)?.toInt());
         }
@@ -997,6 +1001,44 @@ class FakeCashierBackend {
           in (r.data['tenders'] as List<Object?>?) ?? <Object?>[])
         (t! as Map<Object?, Object?>).cast<String, Object?>(),
     ];
+    // PaymentService::pay (audit au3 M2): a bill whose total is 0 (a 100% discount) is settled with `tenders: []`,
+    // no payment and no receipt (`fiscal.status` = `not_required`); a tender on it is 422 `nothing_to_pay`
+    final bool payable =
+        bill['status'] == 'open' || bill['status'] == 'printed';
+    if (tenders.isEmpty && _t(bill['total']) <= 0) {
+      if (bill['status'] == 'paid') {
+        return _fail(409, 'bill_paid', "Schyot to'langan.");
+      }
+      if (bill['status'] == 'void') {
+        return _fail(
+          409,
+          'bill_void',
+          'Bu schyot bekor qilingan: buyurtmaning joriy schyotini oling.',
+        );
+      }
+      bill
+        ..['shift_uuid'] = state.shift!['uuid']
+        ..['fiscal'] = <String, Object?>{
+          'status': 'not_required',
+          'receipt_uuid': null,
+          'error': null,
+          'receipt': null,
+        };
+      _finishBill(bill, order);
+      _billEvent(order, bill, 'paid');
+      return _ok(<String, Object?>{
+        'bill': bill,
+        'order': _orderState(order),
+        'copy': false,
+      }, message: "To'landi.");
+    }
+    if (tenders.isNotEmpty && payable && _t(bill['total']) <= 0) {
+      return _fail(
+        422,
+        'nothing_to_pay',
+        "Bu schyotda to'lanadigan summa yo'q (100% chegirma): uni to'lovsiz yoping.",
+      );
+    }
     if (tenders.isEmpty) {
       return _fail(422, 'tenders_required', "To'lov turi tanlanmagan.");
     }
@@ -1521,12 +1563,37 @@ class FakeCashierBackend {
           }
           final int amount = _t(r.data['amount']);
           final int left = _t(p['amount']) - _t(p['refunded_amount']);
+          // RefundService::unpaid (audit au3 M1): a payment on a bill that is still being paid (open or printed,
+          // not covered) is REVERSED: whole, no fiscal refund. A covered bill waiting for its receipt is not
+          final bool reversal =
+              (b['status'] == 'open' || b['status'] == 'printed') &&
+              _t(b['paid_amount']) < _t(b['total']);
+          if (!reversal &&
+              (b['status'] != 'paid' ||
+                  (b['fiscal'] as Map?)?['receipt_uuid'] == null)) {
+            return _fail(
+              409,
+              'bill_not_fiscalized',
+              'Schyotning sotuv cheki hali chiqmagan: qaytarishni keyinroq qiling.',
+            );
+          }
           if (amount <= 0 || amount > left) {
             return _fail(
               422,
               'refund_exceeds_payment',
               "Qaytarish to'lovdan ko'p bo'lmaydi.",
             );
+          }
+          if (reversal && amount != left) {
+            return FakeResponse(422, <String, Object?>{
+              'success': false,
+              'message':
+                  "To'lanmagan schyotdagi to'lov faqat to'liq qaytariladi: ${_m(left)} so'm.",
+              'data': <String, Object?>{
+                'reason': 'reversal_must_be_full',
+                'left': _m(left),
+              },
+            });
           }
           if (p['tender'] == 'cash' &&
               amount >
@@ -1611,6 +1678,41 @@ class FakeCashierBackend {
           p['refunded_amount'] = _m(_t(p['refunded_amount']) + amount);
           if (_t(p['refunded_amount']) >= _t(p['amount'])) {
             p['status'] = 'refunded';
+          }
+          if (reversal) {
+            // No REFUND receipt (there is no sale receipt); the bill left without a payment is voided and the order
+            // is unpaid again (its version moves so the tills reload)
+            b
+              ..['paid_amount'] = _m(_t(b['paid_amount']) - amount)
+              ..['due_amount'] = _m(_t(b['due_amount']) + amount);
+            if (_paymentsOf(b)
+                .every((Map<String, Object?> x) => x['status'] != 'paid')) {
+              b['status'] = 'void';
+            }
+            final Map<String, Object?>? order = state.orders[e.key];
+            if (order != null) {
+              order['version'] = (order['version']! as int) + 1;
+            }
+            final Map<String, Object?> reversed = <String, Object?>{
+              'uuid': refundUuid,
+              'order_uuid': e.key,
+              'bill_uuid': b['uuid'],
+              'payment_uuid': p['uuid'],
+              'amount': _m(amount),
+              'method': p['tender'],
+              'reason': reason,
+              'approved_by': null,
+              'fiscal': <String, Object?>{
+                'status': 'not_required',
+                'receipt_uuid': null,
+                'error': null,
+                'receipt': null,
+              },
+              'created_at': _iso(state.now()),
+              'shift_uuid': state.shift?['uuid'],
+            };
+            refunds.add(reversed);
+            return _ok(reversed, status: 201, message: 'Pul qaytarildi.');
           }
           final String receipt = _uuid('r');
           receipts[receipt] = <String, Object?>{
@@ -1925,6 +2027,22 @@ class FakeCashierBackend {
           if (p['shift_uuid'] == shiftUuid) <String, Object?>{...p, '_bill': b},
   ];
 
+  /// X/Z `late_payments`, `refunds.late` and `refunds.pending_qr` (the server always sends them, zero when there is
+  /// none); a test sets what the open shift's report says.
+  Map<String, Object?> latePayments = <String, Object?>{
+    'count': 0,
+    'amount': '0.00',
+    'cash': '0.00',
+  };
+  Map<String, Object?> lateRefunds = <String, Object?>{
+    'count': 0,
+    'amount': '0.00',
+  };
+  Map<String, Object?> pendingQrRefunds = <String, Object?>{
+    'count': 0,
+    'amount': '0.00',
+  };
+
   Map<String, Object?> _report(Map<String, Object?> shift) {
     final String id = '${shift['uuid']}';
     final List<Map<String, Object?>> pays = _shiftPayments(id);
@@ -1935,6 +2053,15 @@ class FakeCashierBackend {
         p['_bill']! as Map<String, Object?>,
     };
     int billsSum(String key) => sumOf(billSet, key);
+    final List<Map<String, Object?>> complimentary = <Map<String, Object?>>[
+      for (final List<Map<String, Object?>> list in bills.values)
+        for (final Map<String, Object?> b in list)
+          if (b['shift_uuid'] == id &&
+              b['status'] == 'paid' &&
+              _t(b['total']) <= 0 &&
+              _t(b['discount']) > 0)
+            b,
+    ];
     final List<Map<String, Object?>> refundsIn = <Map<String, Object?>>[
       for (final Map<String, Object?> f in refunds)
         if (f['shift_uuid'] == id) f,
@@ -2133,12 +2260,22 @@ class FakeCashierBackend {
             .where((Map<String, Object?> b) => _t(b['discount']) > 0)
             .length,
         'amount': _m(billsSum('discount')),
+        // Audit au3 M2: bills a 100% discount took whole (settled with no payment)
+        'complimentary': <String, Object?>{
+          'count': complimentary.length,
+          'amount': _m(sumOf(complimentary, 'discount')),
+        },
       },
+      // Wave X round 2: money taken offline that came after its shift had closed (not in sales, tenders or cash)
+      'late_payments': Map<String, Object?>.of(latePayments),
       'voids': <String, Object?>{'count': 0, 'amount': '0.00'},
       'refunds': <String, Object?>{
         'count': refundsIn.length,
         'amount': _m(refunded),
         'by_method': <Object?>[],
+        // Audit au1 F3
+        'late': Map<String, Object?>.of(lateRefunds),
+        'pending_qr': Map<String, Object?>.of(pendingQrRefunds),
       },
       'deposits': <String, Object?>{
         'taken': <String, Object?>{
@@ -3757,6 +3894,14 @@ class FakeCashierBackend {
           );
         }
         final String tender = '${r.data['tender']}';
+        // CustomerAccountService::drawerShift (audit au1 F1): cash is taken into an open shift's drawer
+        if (tender == 'cash' && state.shift == null) {
+          return _fail(
+            409,
+            'repayment_needs_shift',
+            "Naqd qarz to'lovini kassada oling: naqd pul ochiq smenali kassada qabul qilinadi.",
+          );
+        }
         if (tender == 'card' &&
             ('${r.data['card_type'] ?? ''}'.isEmpty ||
                 '${r.data['transaction_id'] ?? ''}'.trim().isEmpty)) {
@@ -4796,7 +4941,7 @@ class FakeCashierBackend {
     for (final Object? i in (order['items'] as List<Object?>?) ?? <Object?>[]) {
       final Map<String, Object?> item = (i! as Map<Object?, Object?>)
           .cast<String, Object?>();
-      if (item['kitchen_status'] != 'void') subtotal += _t(item['total_price']);
+      if (FakePosState.billable(item)) subtotal += _t(item['total_price']);
     }
     if (promo['min_order'] != null && subtotal < _t(promo['min_order'])) {
       return _refusal(

@@ -247,4 +247,29 @@ class PaymentClickWebhookTest extends TestCase
         $this->assertSame(1, StoreTransaction::where('store_id', $this->store->id)->where('type', StoreTransactionType::TOPUP->value)->count());
         $this->assertSame('paid', $topup->fresh()->status);
     }
+
+    /**
+     * Audit S7: anybody can post to the callback URL, so nothing is logged before the signature holds, and the log
+     * line carries the payment's identifiers only: never the whole body (the signature, whatever else was posted).
+     */
+    public function test_the_callback_is_logged_only_after_the_signature_check_and_never_in_full(): void
+    {
+        $logged = [];
+        \Illuminate\Support\Facades\Log::listen(function (\Illuminate\Log\Events\MessageLogged $event) use (&$logged) {
+            if (str_contains($event->message, 'Click Webhook')) {
+                $logged[] = $event->context;
+            }
+        });
+
+        // Unsigned junk: a wrong signature, an unknown order, a missing field
+        $this->click(0, $this->order->uuid, '50000', '9001', 'not-the-secret', overrides: ['junk' => str_repeat('A', 5000)])->assertJsonPath('error', -1);
+        $this->click(0, (string) \Illuminate\Support\Str::uuid(), '50000', overrides: ['junk' => 'x'])->assertJsonPath('error', -5);
+        $this->postJson('/api/v1/payments/click/webhook', ['junk' => 'x'])->assertJsonPath('error', -8);
+        $this->assertSame([], $logged, 'an unsigned request was logged');
+
+        $this->click(0, $this->order->uuid, '50000', overrides: ['junk' => 'not-for-the-log'])->assertJsonPath('error', 0);
+        $this->assertCount(1, $logged);
+        $this->assertSame(['click_trans_id', 'merchant_trans_id', 'amount', 'action', 'error'], array_keys($logged[0]));
+        $this->assertSame([$this->order->uuid, '50000'], [$logged[0]['merchant_trans_id'], $logged[0]['amount']]);
+    }
 }

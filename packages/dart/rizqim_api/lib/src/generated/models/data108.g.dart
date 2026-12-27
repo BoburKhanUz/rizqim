@@ -7,11 +7,11 @@ part of 'data108.dart';
 // **************************************************************************
 
 Data108 _$Data108FromJson(Map<String, dynamic> json) => Data108(
-  topupUuid: json['topup_uuid'] as String,
-  paymentUrl: json['payment_url'] as String,
+  employee: User.fromJson(json['employee'] as Map<String, dynamic>),
+  inviteLink: json['invite_link'] as String,
 );
 
 Map<String, dynamic> _$Data108ToJson(Data108 instance) => <String, dynamic>{
-  'topup_uuid': instance.topupUuid,
-  'payment_url': instance.paymentUrl,
+  'employee': instance.employee,
+  'invite_link': instance.inviteLink,
 };

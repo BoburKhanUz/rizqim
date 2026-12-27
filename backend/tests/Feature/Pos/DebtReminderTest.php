@@ -858,7 +858,7 @@ class DebtReminderTest extends TestCase
         // A charge and a repayment right after, in the cooldown and outside the hours, as always
         $this->tashkent('23:30:00');
         app(CustomerAccountLedger::class)->charge($uuid, Money::of('50000'), (string) Str::uuid(), (int) $this->manager->id);
-        $this->api($this->cashier, 'POST', "/api/v1/pos/customer-accounts/{$uuid}/repayments", ['amount' => '350000', 'tender' => 'cash'], ['Idempotency-Key' => 'pay-1'])
+        $this->api($this->cashier, 'POST', "/api/v1/pos/customer-accounts/{$uuid}/repayments", ['amount' => '350000', 'tender' => 'card'], ['Idempotency-Key' => 'pay-1'])
             ->assertCreated()->assertJsonPath('data.account.balance', '0.00');
 
         // Repaid: nothing to remind of, even once the cooldown is over

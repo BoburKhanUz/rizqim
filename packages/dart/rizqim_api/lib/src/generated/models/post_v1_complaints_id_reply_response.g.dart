@@ -11,9 +11,7 @@ PostV1ComplaintsIdReplyResponse _$PostV1ComplaintsIdReplyResponseFromJson(
 ) => PostV1ComplaintsIdReplyResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: json['data'] == null
-      ? null
-      : Complaint.fromJson(json['data'] as Map<String, dynamic>),
+  data: json['data'] as String,
 );
 
 Map<String, dynamic> _$PostV1ComplaintsIdReplyResponseToJson(

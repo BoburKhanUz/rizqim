@@ -797,6 +797,87 @@ void main() {
     expect(h.adapter.to('POST', '/pos/sync'), hasLength(sends + 1));
   });
 
+  test(
+    'round 2 review: a pre-order line flagged unavailable and never sent counts nothing offline: not in the '
+    'totals after a round, not in the discount base, not on the offline bill',
+    () async {
+      final String room = h.state.seedOrder(tableId: 1, guests: 4);
+      h.state.seedRound(room, <(int, String)>[(4, '3')], sent: false);
+      final Map<String, Object?> raw = h.state.orders[room]!;
+      final Map<String, Object?> row =
+          (raw['items']! as List<Object?>).last! as Map<String, Object?>;
+      row['unavailable_reason'] = 'Shashlik stop-listda.';
+      h.state.touchOrder(raw, 'flagged');
+      h.state.offlineDiscount = true;
+      await h.warmUp();
+      final PosOrder before = await h.pos.orders.get(room);
+      final PosOrderItem flagged = before.items.last;
+      expect(flagged.notCounted, isTrue);
+      await h.goOffline();
+
+      // A round offline takes the totals again: the flagged line stays out of them
+      final PosOrder after = await h.pos.orders.addRound(
+        room,
+        version: before.version,
+        items: <PosLineInput>[line(1, '2')],
+        send: true,
+      );
+      final PosMoney added = after.items.last.totalPrice;
+      expect(after.subtotal, before.subtotal + added);
+
+      // 10% of the lines that count
+      final PosOrder discounted = await h.pos.orders.discount(
+        room,
+        version: after.version,
+        kind: PosDiscountKind.percent,
+        value: '10',
+        reason: 'Doimiy mijoz',
+      );
+      expect(
+        discounted.discount.tiyin,
+        (after.subtotal.tiyin * 10 / 100).round(),
+      );
+
+      final PosBilling billing = await h.pos.billing.createBills(
+        room,
+        version: discounted.version,
+      );
+      final PosBill bill = billing.bills.single;
+      expect(bill.subtotal, after.subtotal);
+      expect(bill.total, discounted.totalPrice);
+      expect(
+        bill.items.map((PosBillItem i) => i.orderItemId),
+        isNot(contains(flagged.id)),
+      );
+      // As the server does when the bill is created: the line is voided by the system
+      final PosOrderItem gone = (await h.pos.orders.get(room))
+          .item(flagged.id)!;
+      expect(gone.isVoid, isTrue);
+      expect(gone.voidedBy, isNull);
+
+      final PosBillResult paid = await h.pos.billing.pay(
+        bill.uuid,
+        tenders: <PosTenderInput>[PosTenderInput.cash(bill.total)],
+        shiftUuid: h.state.shift!['uuid']! as String,
+      );
+      expect(paid.order.isClosed, isTrue);
+
+      h.adapter.offline = false;
+      expect((await h.offline.syncNow()).drained, isTrue);
+      // Nothing is refused and no amount differs (the discount is its own notice for the owner)
+      expect(
+        sync.results.values.map((Map<String, Object?> r) => r['status']),
+        isNot(contains('rejected')),
+      );
+      expect(
+        sync.results.values.map((Map<String, Object?> r) => r['reason']),
+        isNot(contains('amount_mismatch')),
+      );
+      expect(h.state.orders[room]!['status'], 'delivered');
+      expect(h.state.orders[room]!['status'], 'delivered');
+    },
+  );
+
   test('wave V: an unsent line of a ready, unpaid counter order is voided offline, the rest is billed and paid, and '
       'the queue is applied; a cooked line still needs the server', () async {
     // A takeaway whose number is already "Tayyor" (both lines cooked), with one more line never sent

@@ -294,9 +294,24 @@ class TelegramNotificationService
         }
     }
 
-    public function updateOrderTelegramMessage(Order $order, ?string $actorName = null, ?string $messageId = null, ?string $chatId = null): void
+    /**
+     * Wave X round 2 (R4): $forCourier is a courier's own chat. Once the order is final (delivered, canceled, rejected,
+     * refunded) the message there is rewritten to the order's code, total and outcome: the customer's name, phone,
+     * address and comment do not stay in the courier's Telegram history, as they do not in the courier's API
+     * (CourierOrderPresenter).
+     */
+    public function updateOrderTelegramMessage(Order $order, ?string $actorName = null, ?string $messageId = null, ?string $chatId = null, bool $forCourier = false): void
     {
         if (!$this->telegram->isConfigured() || !$chatId || !$messageId) {
+            return;
+        }
+
+        if ($forCourier && in_array($order->status, \App\Services\Order\OrderQueryService::TERMINAL_STATUSES, true)) {
+            $this->telegram->editMessageText($chatId, $messageId, $this->finishedCourierMessage($order), [
+                'parse_mode' => 'Markdown',
+                'reply_markup' => ['inline_keyboard' => []],
+            ]);
+
             return;
         }
 
@@ -306,6 +321,25 @@ class TelegramNotificationService
             'parse_mode' => 'Markdown',
             'reply_markup' => $keyboard,
         ]);
+    }
+
+    /**
+     * What is left of a courier's delivery message once the order is final: no customer, address or comment.
+     */
+    public function finishedCourierMessage(Order $order): string
+    {
+        $header = match ($order->status->value) {
+            'delivered' => "🎉 *Yetkazildi #{$order->short_code}*",
+            'canceled' => "❌ *Bekor qilindi #{$order->short_code}*",
+            'rejected' => "❌ *Rad etildi #{$order->short_code}*",
+            'refunded' => "↩️ *Pul qaytarildi #{$order->short_code}*",
+            default => "*Buyurtma #{$order->short_code}*",
+        };
+
+        return "{$header}\n\n"
+            . '💰 *' . number_format((float) $order->total_price, 0, '.', ' ') . " UZS*\n"
+            . '⏰ ' . ($order->updated_at ?? now())->copy()->setTimezone('Asia/Tashkent')->format('d.m.Y H:i') . "\n\n"
+            . "Mijoz ma'lumotlari yetkazish tugagach ko'rsatilmaydi.";
     }
 
     public function buildMessageAndKeyboard(Order $order, ?string $actorName = null): array

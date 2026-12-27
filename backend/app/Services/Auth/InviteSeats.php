@@ -1,0 +1,121 @@
+<?php
+
+namespace App\Services\Auth;
+
+use App\Enums\UserRole;
+use App\Models\Store;
+use App\Models\User;
+use App\Services\Audit\AuditLogger;
+use Illuminate\Support\Collection;
+
+/**
+ * The staff seats a Telegram id holds in OTHER stores than an invite's, as an invite sees them (audit S1 and its
+ * review):
+ *
+ * - a LIVE seat refuses the invite (InviteRefusedException::ANOTHER_STORE): the store works (it exists and is switched
+ *   on, stores.is_active: the rule the Telegram sign-in itself uses for staff) and the person is not blocked there.
+ *   Its owner takes the person off the staff list first. A store that only owes money (payment_required,
+ *   finance_hold) is switched on: its till works and so does the seat. An OWNER's seat is always live, whatever
+ *   became of the store: an invite never takes an owner out of their store.
+ * - a STALE seat does not refuse: the store is deleted or switched off (nobody is left to take the person out), or
+ *   the person is blocked on that seat (they cannot use it). Without this such a person could never accept an
+ *   invite again. A stale seat is released when the invite is applied (release()).
+ *
+ * A seat in the invite's own store is not looked at here (the invite gives that account its role).
+ */
+final class InviteSeats
+{
+    public const STORE_INACTIVE = 'store_inactive';
+
+    public const BLOCKED = 'blocked';
+
+    public function __construct(private readonly AuditLogger $audit) {}
+
+    /**
+     * Whether $telegramId holds a live seat in another store than $invite's.
+     */
+    public static function holdsLiveSeat(User $invite, string $telegramId): bool
+    {
+        return self::others($invite, $telegramId)->contains(fn (User $seat) => self::staleReason($seat) === null);
+    }
+
+    /**
+     * Releases the stale seats of $telegramId, for an invite that is being applied. Call it inside the transaction
+     * that applies the invite, after the refusal was ruled out: the rows are read again under their locks (FOR
+     * UPDATE, in id order), and a seat that is live after all (a store switched back on meanwhile) refuses the invite
+     * there and then, with nothing released.
+     *
+     * A release is the employee delete's own path for a person with history (User::retireFromStore): the customer
+     * role; no store, branch, staff code, PIN or session. The users row stays, so everything that names it (orders,
+     * shifts, payments, the audit journal) keeps its name; so does a block on it (blocked_at is not touched: the
+     * person's new seat is another row, as an invite has always made it). Each release is written to the old
+     * store's journal (`staff.seat_released`).
+     *
+     * @return int seats released
+     *
+     * @throws InviteRefusedException
+     */
+    public function release(User $invite, string $telegramId): int
+    {
+        $seats = self::others($invite, $telegramId, lock: true);
+        if ($seats->contains(fn (User $seat) => self::staleReason($seat) === null)) {
+            throw new InviteRefusedException(InviteRefusedException::ANOTHER_STORE);
+        }
+
+        foreach ($seats as $seat) {
+            $before = ['role' => $seat->role->value, 'store_id' => $seat->store_id, 'branch_id' => $seat->branch_id];
+            $context = ['actor' => $seat, 'device' => null, 'store_id' => $seat->store_id, 'branch_id' => $seat->branch_id];
+            $meta = [
+                'reason' => self::staleReason($seat),
+                'staff_name' => $seat->name,
+                'invited_to_store_id' => $invite->store_id,
+                'invited_role' => $invite->role->value,
+            ];
+
+            $seat->retireFromStore();
+
+            $this->audit->record('staff.seat_released', $seat, $before, ['role' => UserRole::CUSTOMER->value, 'store_id' => null, 'branch_id' => null], $meta, $context);
+        }
+
+        return $seats->count();
+    }
+
+    /**
+     * Why the seat does not count, or null for a live one.
+     */
+    private static function staleReason(User $seat): ?string
+    {
+        if ($seat->role === UserRole::OWNER) {
+            return null;
+        }
+        if ($seat->blocked_at !== null) {
+            return self::BLOCKED;
+        }
+
+        // Round 2 review: gone for good only. A soft-deleted store is not found (the model's scope); a suspended or
+        // rejected one is closed by the team. A store waiting to be activated (pending, under review: `is_active`
+        // false) or switched off for a while still has its staff: that seat is live, an invite elsewhere is refused
+        $status = Store::query()->whereKey($seat->store_id)->value('status');
+        $status = $status instanceof \BackedEnum ? $status->value : $status;
+
+        return $status === null || in_array($status, [\App\Enums\StoreStatus::SUSPENDED->value, \App\Enums\StoreStatus::REJECTED->value], true)
+            ? self::STORE_INACTIVE
+            : null;
+    }
+
+    /**
+     * @return Collection<int, User>
+     */
+    private static function others(User $invite, string $telegramId, bool $lock = false): Collection
+    {
+        return User::query()
+            ->where('telegram_id', $telegramId)
+            ->where('id', '!=', $invite->id)
+            ->whereNotNull('store_id')
+            ->where('store_id', '!=', $invite->store_id)
+            ->where('role', '!=', UserRole::CUSTOMER->value)
+            ->orderBy('id')
+            ->when($lock, fn ($query) => $query->lockForUpdate())
+            ->get();
+    }
+}

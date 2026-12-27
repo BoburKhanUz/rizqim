@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data50.dart';
+import 'data55.dart';
 
 part 'get_v1_owner_branches_branch_pickup_settings_response.g.dart';
 
@@ -22,7 +22,7 @@ class GetV1OwnerBranchesBranchPickupSettingsResponse {
 
   final bool success;
   final String message;
-  final Data50 data;
+  final Data55 data;
 
   Map<String, Object?> toJson() =>
       _$GetV1OwnerBranchesBranchPickupSettingsResponseToJson(this);

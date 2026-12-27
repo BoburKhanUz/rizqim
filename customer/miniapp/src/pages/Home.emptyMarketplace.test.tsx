@@ -76,7 +76,7 @@ describe('Home: empty marketplace after a sign-in without a store', () => {
     serve([]);
     await openHome();
 
-    expect(screen.getByText("Bu manzilga hozircha yetkazib beradigan oshxona yo'q")).toBeInTheDocument();
+    expect(screen.getByText("Bu manzilga hozircha yetkazib beradigan do'kon yo'q")).toBeInTheDocument();
     expect(screen.queryByText("Hozircha oshxonalar yo'q")).not.toBeInTheDocument();
     expect(screen.queryByText('Siz uchun tavsiyalar')).not.toBeInTheDocument();
 

@@ -26,6 +26,9 @@ class V1OrdersRequestBody {
     this.notes,
     this.promoCode,
     this.pickupAt,
+    this.apartment,
+    this.floor,
+    this.expectedTotal,
   });
 
   factory V1OrdersRequestBody.fromJson(Map<String, Object?> json) =>
@@ -52,6 +55,14 @@ class V1OrdersRequestBody {
   /// P6-34: a pickup for later (module scheduled_pickup), an ISO time from GET /stores/{id}/branches/{branch}/pickup-slots
   @JsonKey(name: 'pickup_at')
   final DateTime? pickupAt;
+
+  /// Audit au4 F3: the apartment and floor of a delivery address (kept on the order and shown after the address)
+  final String? apartment;
+  final String? floor;
+
+  /// Audit au4 F5: the total the customer confirmed (POST /orders/preview `total`); another total places nothing
+  @JsonKey(name: 'expected_total')
+  final num? expectedTotal;
 
   Map<String, Object?> toJson() => _$V1OrdersRequestBodyToJson(this);
 }

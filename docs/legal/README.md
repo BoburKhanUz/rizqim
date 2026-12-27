@@ -144,3 +144,15 @@ yozilmaydi: birinchi ochilish belgisi faqat qurilmada saqlanadi.
   Foydalanish shartlari va Siyosatni qabul qilmagan (rozilik telefon yuborilganda beriladi). Yurist baholasin: bunga
   Siyosatda (1.1 yoki bot bo'limi) bir gap kerakmi va 30 kun muddat ma'qulmi. Atributsiya o'chiq paytda
   (`ANALYTICS_ATTRIBUTION_ENABLED`) bu jadvalga hech narsa yozilmaydi.
+- **Yurist uchun eslatma: «Do'kon ochilsa xabar bering» so'rovida manzilning taxminiy nuqtasi saqlanadi
+  (`area_demand_requests`, X7).** Mini App'da hech kim yetkazib bermaydigan manzil tanlangan mijoz shu tugmani bossa,
+  uning hisobi (`user_id`) bilan birga manzil nuqtasi **taxminan 100 m gacha yaxlitlangan** holda (kenglik va uzunlik
+  3 kasr xonagacha; aniq uy nuqtasi emas) va, bor bo'lsa, viloyat va tuman nomi (faqat platforma ma'lumotnomasidagi nom; mijoz yozgan manzil matni emas) saqlanadi. Maqsad bitta: shu nuqtaga
+  yetkazib beradigan do'kon paydo bo'lganda mijozga Telegram'da **bir marta** xabar berish; platforma egasi boshqaruv
+  markazida talabni hududlar bo'yicha jamlangan holda ko'radi. Mijoz so'rovni o'zi istalgan payt bekor qila oladi
+  (o'sha ekrandagi tugma); so'rov xabar yuborilganda yoki bekor qilinganda yopiladi va yopilganidan 90 kun o'tgach
+  avtomatik o'chiriladi (kunlik `model:prune`), ochiq so'rov esa do'kon paydo bo'lguncha yoki mijoz bekor qilguncha
+  turadi; hisob o'chirilsa so'rovlari ham o'chadi. `AREA_DEMAND_ENABLED=false` yangi so'rovlarni to'xtatadi. Yurist
+  baholasin: Siyosatning joylashuv ma'lumotlari bo'limiga (yoki 1.1 ga) shu haqda bir gap kerakmi, ochiq so'rov uchun
+  yuqori muddat belgilash lozimmi va tugmani bosish alohida rozilik sifatida yetarlimi. E'lon qilingan Siyosat matni
+  bu o'zgarish bilan **o'zgartirilmagan**.

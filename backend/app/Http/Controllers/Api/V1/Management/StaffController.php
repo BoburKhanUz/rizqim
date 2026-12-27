@@ -226,7 +226,8 @@ class StaffController extends ManagementController
 
     private function inviteLink(User $user): string
     {
-        $bot = $user->store?->telegram_bot_username ?: config('services.telegram.bot_username');
+        // Always the platform bot: its /start is where an invite is accepted (a store's own bot accepts none)
+        $bot = (string) config('services.telegram.bot_username');
 
         return "https://t.me/{$bot}?start=invite_{$user->telegram_invite_token}";
     }

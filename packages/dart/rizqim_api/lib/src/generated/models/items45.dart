@@ -4,10 +4,10 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'modifiers20.dart';
-import 'added_by8.dart';
-import 'voided_by8.dart';
-import 'weighed_by8.dart';
+import 'modifiers19.dart';
+import 'added_by7.dart';
+import 'voided_by7.dart';
+import 'weighed_by7.dart';
 
 part 'items45.g.dart';
 
@@ -39,6 +39,7 @@ class Items45 {
     required this.voidedAt,
     required this.voidedBy,
     required this.voidReason,
+    required this.unavailableReason,
     required this.courseNo,
     required this.weightStatus,
     required this.weightBasis,
@@ -64,7 +65,7 @@ class Items45 {
   final String quantityLabel;
   @JsonKey(name: 'unit_price')
   final String unitPrice;
-  final List<Modifiers20> modifiers;
+  final List<Modifiers19> modifiers;
   @JsonKey(name: 'modifiers_total')
   final String modifiersTotal;
   @JsonKey(name: 'total_price')
@@ -85,15 +86,17 @@ class Items45 {
   @JsonKey(name: 'ready_at')
   final String? readyAt;
   @JsonKey(name: 'added_by')
-  final AddedBy8? addedBy;
+  final AddedBy7? addedBy;
   @JsonKey(name: 'added_at')
   final String? addedAt;
   @JsonKey(name: 'voided_at')
   final String? voidedAt;
   @JsonKey(name: 'voided_by')
-  final VoidedBy8? voidedBy;
+  final VoidedBy7? voidedBy;
   @JsonKey(name: 'void_reason')
   final String? voidReason;
+  @JsonKey(name: 'unavailable_reason')
+  final String? unavailableReason;
   @JsonKey(name: 'course_no')
   final int? courseNo;
   @JsonKey(name: 'weight_status')
@@ -101,7 +104,7 @@ class Items45 {
   @JsonKey(name: 'weight_basis')
   final String? weightBasis;
   @JsonKey(name: 'weighed_by')
-  final WeighedBy8? weighedBy;
+  final WeighedBy7? weighedBy;
   @JsonKey(name: 'weighed_at')
   final String? weighedAt;
 

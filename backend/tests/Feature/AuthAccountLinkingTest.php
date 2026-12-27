@@ -27,6 +27,9 @@ class AuthAccountLinkingTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // These flows ask for a sign-in code for phones that hold no account yet (audit S3: off by default, no SMS then;
+        // tests/Feature/SecurityAudit/OtpBudgetAndSmsAbuseTest.php covers the default)
+        config(['auth.phone_login.sms_to_unknown_phones' => true]);
 
         $this->mock(SmsServiceInterface::class)->shouldReceive('send')->andReturnUsing(function (string $phone, string $message) {
             preg_match('/\d{6}/', $message, $match);

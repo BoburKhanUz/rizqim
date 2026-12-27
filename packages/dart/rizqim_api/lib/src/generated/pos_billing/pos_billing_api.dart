@@ -130,6 +130,11 @@ abstract class PosBillingApi {
   /// "fiskal kutmoqda" (`fiscal.status` pending or failed): retry with `.../fiscal-retry`. A line without MXIK: 422.
   /// `mxik_missing` before any money is taken. Optional `version`. Needs pos.take_payment.
   ///
+  /// A bill whose `total` is 0 (a 100% discount) is settled with `tenders: []`: no payment and no fiscal receipt.
+  /// (`fiscal.status` = `not_required`), the bill is `paid`, the order closes, the shift's X/Z shows it under.
+  /// `discounts.complimentary`. `tenders: []` on a bill with something to pay: 422 `tenders_required`; a tender on a zero.
+  /// bill: 422 `nothing_to_pay`.
+  ///
   /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
   @POST('/v1/pos/bills/{uuid}/payments')
   Future<PostV1PosBillsUuidPaymentsResponse> posBillPay({
@@ -251,6 +256,12 @@ abstract class PosBillingApi {
   /// `reverse_exceeds_applied`), a nasiya part (`account`) comes off the customer's debt (409 `reverse_exceeds_charge`,.
   /// `more_than_debt` when it was repaid); neither moves cash. A REFUND receipt naming the sale receipt is asked for.
   /// (`fiscal`; its payment marked `prepayment` / `credit` for those parts); the owner is told in Telegram.
+  ///
+  /// A payment on a bill that is NOT paid yet (a part payment) is reversed by the same request: `amount` must be the.
+  /// whole payment (422 `reversal_must_be_full`, `left`), the money goes back by its tender, no REFUND receipt is asked.
+  /// for (`fiscal.status` = `not_required`: there is no sale receipt), the bill left without a payment becomes `void`.
+  /// and the order may be billed again, changed or cancelled. A covered bill waiting for its receipt stays 409.
+  /// `bill_not_fiscalized`.
   ///
   /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
   @POST('/v1/pos/refunds')

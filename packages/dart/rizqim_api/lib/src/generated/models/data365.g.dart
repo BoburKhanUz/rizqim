@@ -7,25 +7,13 @@ part of 'data365.dart';
 // **************************************************************************
 
 Data365 _$Data365FromJson(Map<String, dynamic> json) => Data365(
-  branch: Branch19.fromJson(json['branch'] as Map<String, dynamic>),
-  store: json['store'] == null
-      ? null
-      : Store5.fromJson(json['store'] as Map<String, dynamic>),
-  device: Device12.fromJson(json['device'] as Map<String, dynamic>),
-  tillUuid: json['till_uuid'] as String?,
-  modules: Modules2.fromJson(json['modules'] as Map<String, dynamic>),
-  serverTime: json['server_time'] as String,
-  cart: json['cart'] == null
-      ? null
-      : Cart.fromJson(json['cart'] as Map<String, dynamic>),
+  channel: json['channel'] as String,
+  lastRemindedAt: json['last_reminded_at'] as String,
+  nextAllowedAt: json['next_allowed_at'] as String,
 );
 
 Map<String, dynamic> _$Data365ToJson(Data365 instance) => <String, dynamic>{
-  'branch': instance.branch,
-  'store': instance.store,
-  'device': instance.device,
-  'till_uuid': instance.tillUuid,
-  'modules': instance.modules,
-  'server_time': instance.serverTime,
-  'cart': instance.cart,
+  'channel': instance.channel,
+  'last_reminded_at': instance.lastRemindedAt,
+  'next_allowed_at': instance.nextAllowedAt,
 };

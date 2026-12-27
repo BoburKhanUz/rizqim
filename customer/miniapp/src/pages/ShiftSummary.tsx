@@ -1,5 +1,5 @@
 import { BadgeCheck, Clock, Lock } from 'lucide-react';
-import { useBranchShiftSummary, type Localized, type Shift, type ShiftReport } from '@rizqim/staff';
+import { readShiftExtras, useBranchShiftSummary, type Localized, type Shift, type ShiftReport } from '@rizqim/staff';
 import { useWorkBranch } from '../hooks/useWorkBranch';
 import { useStaffText } from '../hooks/useStaffText';
 import { Card, CardSkeletons, EmptyState, InlineError, PageHeader, Section } from '../components/ui';
@@ -28,6 +28,15 @@ const TEXT = {
   refunds: { uz: 'Qaytarishlar', ru: 'Возвраты' },
   deposits: { uz: 'Olingan avans', ru: 'Принятые авансы' },
   repayments: { uz: "Qarz to'lovlari", ru: 'Погашения долга' },
+  // Wave X round 2: the optional lines of the report (shown only when there is something in them)
+  complimentary: { uz: 'shundan mehmon hisobidan', ru: 'из них за счёт заведения' },
+  refundsLate: { uz: "shundan oldingi smena to'lovlari", ru: 'из них по оплатам прошлой смены' },
+  refundsPendingQr: { uz: 'QR qaytarish kutilmoqda', ru: 'Ожидается возврат QR' },
+  latePayments: { uz: "Kechikib kelgan to'lovlar", ru: 'Оплаты с опозданием' },
+  latePaymentsNote: {
+    uz: "Kechikib kelgan to'lovlar oldingi smenada olingan (naqd: {{cash}}): tushumga va kassadagi naqdga kirmaydi.",
+    ru: 'Оплаты с опозданием приняты в прошлой смене (наличными: {{cash}}): в выручку и наличные в кассе не входят.',
+  },
   noOpen: { uz: "Hozir ochiq smena yo'q", ru: 'Сейчас нет открытой смены' },
   noOpenText: { uz: 'Smenani kassada kassir ochadi.', ru: 'Смену на кассе открывает кассир.' },
   lastZ: { uz: 'Oxirgi Z hisobot', ru: 'Последний Z-отчёт' },
@@ -62,8 +71,11 @@ function Difference({ difference, tx }: { difference: string | null; tx: Tx }) {
   return value < 0 ? <Pill tone="danger">{tx('diffShort', { amount: formatMoney(Math.abs(value)) })}</Pill> : <Pill tone="warning">{tx('diffOver', { amount: formatMoney(value) })}</Pill>;
 }
 
+const countLine = (line: { count: number; amount: string }) => `${formatMoney(line.amount)} (${line.count})`;
+
 function OpenShiftCard({ shift, report, tx }: { shift: Shift; report: ShiftReport; tx: Tx }) {
   const tenders = Object.fromEntries(report.by_tender.map((row) => [row.tender, row.amount]));
+  const extras = readShiftExtras(report);
   return (
     <Card className="flex flex-col gap-2" role="group" aria-label={`${tx('open')}: ${shift.device?.name ?? ''}`}>
       <div className="flex items-center justify-between gap-2">
@@ -87,16 +99,23 @@ function OpenShiftCard({ shift, report, tx }: { shift: Shift; report: ShiftRepor
         <Figure label={tx('prepayment')} value={formatMoney(tenders.prepayment)} />
         <Figure label={tx('account')} value={formatMoney(tenders.account)} />
         <Figure label={tx('discount')} value={formatMoney(report.discounts.amount)} />
+        {extras.complimentary && <Figure label={tx('complimentary')} value={countLine(extras.complimentary)} />}
         <Figure label={tx('voids')} value={formatMoney(report.voids.amount)} />
         <Figure label={tx('refunds')} value={formatMoney(report.refunds.amount)} />
+        {extras.lateRefunds && <Figure label={tx('refundsLate')} value={countLine(extras.lateRefunds)} />}
+        {extras.pendingQrRefunds && <Figure label={tx('refundsPendingQr')} value={countLine(extras.pendingQrRefunds)} />}
         <Figure label={tx('deposits')} value={formatMoney(report.deposits.taken.amount)} />
         <Figure label={tx('repayments')} value={formatMoney(report.credit.repayments.amount)} />
+        {extras.latePayments && <Figure label={tx('latePayments')} value={countLine(extras.latePayments)} />}
       </dl>
+      {/* Money the till took offline that came after its shift had closed: outside the takings and the expected cash */}
+      {extras.latePayments && <p className="text-footnote text-fg-muted">{tx('latePaymentsNote', { cash: formatMoney(extras.latePayments.cash) })}</p>}
     </Card>
   );
 }
 
 function LastZCard({ shift, report, tx }: { shift: Shift; report: ShiftReport | null; tx: Tx }) {
+  const latePayments = report ? readShiftExtras(report).latePayments : null;
   return (
     <Card className="flex flex-col gap-2" role="group" aria-label={tx('lastZ')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -112,6 +131,7 @@ function LastZCard({ shift, report, tx }: { shift: Shift; report: ShiftReport | 
       </p>
       <dl className="divide-y divide-line">
         {report && <Figure label={tx('sales')} value={formatMoney(report.sales.net)} strong />}
+        {latePayments && <Figure label={tx('latePayments')} value={countLine(latePayments)} />}
         <Figure label={tx('expected')} value={shift.expected_cash === null ? '—' : formatMoney(shift.expected_cash)} />
         <Figure label={tx('counted')} value={shift.counted_cash === null ? '—' : formatMoney(shift.counted_cash)} />
         <div className="flex items-center justify-between gap-3 py-1">

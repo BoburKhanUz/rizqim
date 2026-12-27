@@ -4,19 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'settings5.dart';
+import 'calendar.dart';
+import 'tariffs.dart';
 
 part 'data235.g.dart';
 
 @JsonSerializable()
 class Data235 {
-  const Data235({required this.channels, required this.settings});
+  const Data235({required this.calendar, required this.tariffs});
 
   factory Data235.fromJson(Map<String, Object?> json) =>
       _$Data235FromJson(json);
 
-  final List<dynamic> channels;
-  final List<Settings5> settings;
+  final Calendar calendar;
+  final List<Tariffs> tariffs;
 
   Map<String, Object?> toJson() => _$Data235ToJson(this);
 }

@@ -8,8 +8,12 @@ import 'package:retrofit/retrofit.dart';
 import '../models/get_v1_pos_sync_errors_response.dart';
 import '../models/get_v1_pos_sync_status_response.dart';
 import '../models/post_v1_pos_sync_errors_op_id_resolve_response.dart';
+import '../models/post_v1_pos_sync_payments_payment_attach_response.dart';
+import '../models/post_v1_pos_sync_payments_payment_refund_response.dart';
 import '../models/post_v1_pos_sync_response.dart';
 import '../models/v1_pos_sync_errors_op_id_resolve_request_body.dart';
+import '../models/v1_pos_sync_payments_payment_attach_request_body.dart';
+import '../models/v1_pos_sync_payments_payment_refund_request_body.dart';
 import '../models/v1_pos_sync_request_body.dart';
 
 part 'pos_sync_api.g.dart';
@@ -94,6 +98,43 @@ abstract class PosSyncApi {
     @Path('opId') required String opId,
     @Body() required V1PosSyncErrorsOpIdResolveRequestBody body,
     @Header('Idempotency-Key') String? idempotencyKey,
+  });
+
+  /// Attach an unallocated payment to a bill.
+  ///
+  /// Money a till took offline that could not go onto its bill at sync (a sync error `payment_unallocated`,.
+  /// `staff_unverified`, `payment_unverified`; its payments are in `unallocated_payments` of GET /pos/sync/errors) is.
+  /// put onto a bill of its order: `bill_uuid` (an open bill of the order), else the order's one open bill, else a.
+  /// new single bill. A covered bill gets its receipt and the order closes as after any payment; a smaller payment.
+  /// leaves `bill.due` to be paid at the till; a larger one is split and the rest comes back as `remainder`, still.
+  /// unallocated (give it back with POST /pos/sync/payments/{uuid}/refund). The drawer's cash does not move: it was.
+  /// counted when the payment was recorded. Repeating it changes nothing. 409 `order_closed` (closed or cancelled:.
+  /// refund it instead), 422 `bill_required` with `bills` (several open bills: name one), 409 `payment_refunded`.
+  /// Needs orders.cancel (owner, manager).
+  ///
+  /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
+  @POST('/v1/pos/sync/payments/{payment}/attach')
+  Future<PostV1PosSyncPaymentsPaymentAttachResponse> posSyncAttachPayment({
+    @Path('payment') required String payment,
+    @Header('Idempotency-Key') required String idempotencyKey,
+    @Body() V1PosSyncPaymentsPaymentAttachRequestBody? body,
+  });
+
+  /// Refund an unallocated payment.
+  ///
+  /// The whole unallocated payment goes back to the guest as it came: cash from an open shift's drawer (`shift_uuid`,.
+  /// else the caller's till's shift, else the shift of the till that took it; 409 `shift_not_open` when none is.
+  /// open, 409 `not_enough_cash`), a card payment reversed on the bank terminal. No fiscal refund receipt: no sale.
+  /// receipt was issued for money that is on no bill. The payment becomes `refunded`; an order with no other payment.
+  /// can then be cancelled. Repeating it answers the same refund. 422 `payment_allocated`: a payment on a bill is.
+  /// refunded with POST /pos/refunds. Needs pos.refund (owner, manager).
+  ///
+  /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
+  @POST('/v1/pos/sync/payments/{payment}/refund')
+  Future<PostV1PosSyncPaymentsPaymentRefundResponse> posSyncRefundPayment({
+    @Path('payment') required String payment,
+    @Header('Idempotency-Key') required String idempotencyKey,
+    @Body() required V1PosSyncPaymentsPaymentRefundRequestBody body,
   });
 
   /// Sync status of this till.

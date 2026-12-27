@@ -4,38 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'recipe4.dart';
-import 'inherited4.dart';
-import 'versions4.dart';
+import 'copied.dart';
+import 'skipped.dart';
 
 part 'data83.g.dart';
 
 @JsonSerializable()
 class Data83 {
-  const Data83({
-    required this.target,
-    required this.targetId,
-    required this.name,
-    required this.yieldUnit,
-    required this.yieldInBatchUnits,
-    required this.recipe,
-    required this.inherited,
-    required this.versions,
-  });
+  const Data83({required this.copied, required this.skipped});
 
   factory Data83.fromJson(Map<String, Object?> json) => _$Data83FromJson(json);
 
-  final String target;
-  @JsonKey(name: 'target_id')
-  final int targetId;
-  final String name;
-  @JsonKey(name: 'yield_unit')
-  final String yieldUnit;
-  @JsonKey(name: 'yield_in_batch_units')
-  final bool yieldInBatchUnits;
-  final Recipe4? recipe;
-  final Inherited4? inherited;
-  final List<Versions4> versions;
+  final List<Copied> copied;
+  final List<Skipped> skipped;
 
   Map<String, Object?> toJson() => _$Data83ToJson(this);
 }

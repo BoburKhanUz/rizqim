@@ -211,7 +211,9 @@ abstract class OwnerReportsApi {
   ///
   /// The till's day as the sum of its shifts' reports (a closed shift's Z, an open shift's X as of now: `final` is.
   /// false then), so `sales` equals the day's Z reports to the tiyin; `basis` is `shifts`. `online`: delivered.
-  /// online orders of the day that were not paid at the till; `grand_total` = `sales.received` + `online.revenue`.
+  /// online orders of the day that were not paid at the till; `grand_total` = `sales.received` + `online.revenue` + `late_payments.amount`.
+  /// `late_payments`: money a till took offline that reached the server after its shift was closed, adopted by a.
+  /// shift of this day (not in `sales` or `by_tender`; revenue of this day).
   /// `unassigned_payments`: payments taken on a terminal that belong to no shift (not in the takings).
   /// `compare.*.percent`: the change of `sales.received` against the day before and a week before, null when that.
   /// day took nothing. `date` is a business day (YYYY-MM-DD, default: today's); `branch_id` narrows to a branch (a.

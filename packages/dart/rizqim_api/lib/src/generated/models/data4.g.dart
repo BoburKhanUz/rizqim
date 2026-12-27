@@ -7,29 +7,17 @@ part of 'data4.dart';
 // **************************************************************************
 
 Data4 _$Data4FromJson(Map<String, dynamic> json) => Data4(
-  token: json['token'] as String,
-  user: User.fromJson(json['user'] as Map<String, dynamic>),
-  store: json['store'] == null
-      ? null
-      : Store.fromJson(json['store'] as Map<String, dynamic>),
-  smsVerificationRequired: json['sms_verification_required'] as bool,
-  isNewUser: json['is_new_user'] as bool,
-  tokenExpiresAt: json['token_expires_at'] as String?,
-  refreshToken: json['refresh_token'] as String?,
-  refreshTokenExpiresAt: json['refresh_token_expires_at'] as String?,
-  device: json['device'] == null
-      ? null
-      : Device3.fromJson(json['device'] as Map<String, dynamic>),
+  available: json['available'] as bool,
+  requested: json['requested'] as bool,
+  lat: json['lat'] as String,
+  lng: json['lng'] as String,
+  createdAt: json['created_at'] as String?,
 );
 
 Map<String, dynamic> _$Data4ToJson(Data4 instance) => <String, dynamic>{
-  'token': instance.token,
-  'user': instance.user,
-  'store': instance.store,
-  'sms_verification_required': instance.smsVerificationRequired,
-  'is_new_user': instance.isNewUser,
-  'token_expires_at': instance.tokenExpiresAt,
-  'refresh_token': instance.refreshToken,
-  'refresh_token_expires_at': instance.refreshTokenExpiresAt,
-  'device': instance.device,
+  'available': instance.available,
+  'requested': instance.requested,
+  'lat': instance.lat,
+  'lng': instance.lng,
+  'created_at': instance.createdAt,
 };

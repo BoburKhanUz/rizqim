@@ -111,6 +111,10 @@ class RevisionMapCoverageTest extends TestCase
             // a customer account and the bot's parked links. The marketing pages read them when they open (plain GET,
             // no ETag, no poll, no live channel); no till or order screen shows them
             'campaigns', 'user_attributions', 'pending_attributions',
+            // Wave X7: customers' "tell me when a store opens here" requests. The Mini App asks for its own request
+            // when the out-of-area screen opens (plain GET, no ETag, no poll); the control centre's demand list is a
+            // plain GET too; no till or order screen shows them
+            'area_demand_requests',
             // T4 (agent B0): rollups of a store's customers and of its Mini App funnel, written by the reports queue
             // (nightly; the funnel every 15 minutes). The report pages read them when they open (plain GET, no ETag,
             // no refetch interval, no live channel); no till or order screen shows them

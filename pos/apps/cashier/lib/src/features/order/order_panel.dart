@@ -369,7 +369,8 @@ class _RoundSection extends StatelessWidget {
         .firstOrNull;
     final PosMoney sum = PosMoney.sum(
       items
-          .where((PosOrderItem i) => !i.isVoid)
+          // (a flagged pre-order line is not money: the server counts it 0)
+          .where((PosOrderItem i) => !i.isVoid && !i.notCounted)
           .map((PosOrderItem i) => i.totalPrice),
     );
     return Column(
@@ -400,7 +401,7 @@ class _RoundSection extends StatelessWidget {
             ],
           ),
         ),
-        for (final PosOrderItem i in items)
+        for (final PosOrderItem i in items) ...<Widget>[
           PosOrderLineTile(
             key: ValueKey<String>('item-${i.id}'),
             quantityLabel: itemQuantityLabel(i),
@@ -412,12 +413,35 @@ class _RoundSection extends StatelessWidget {
             modifiers: itemModifierLabels(i),
             note: i.note,
             seat: i.seatNo,
-            amount: i.totalPrice,
+            amount: i.notCounted ? null : i.totalPrice,
             voided: i.isVoid,
             voidReason: i.voidReason,
             status: restaurantStatusChip(i),
             onTap: () => onItemTap(i),
           ),
+          // Wave X: a pre-ordered dish that cannot be cooked now (stop-list, removed from the menu): the kitchen
+          // will not get it and it is not in the total (the server counts it 0 and voids it when the bill is
+          // created, so a payment is never held up); the cashier may remove or replace it at once
+          if (i.notCounted)
+            Padding(
+              key: ValueKey<String>('item-unavailable-${i.id}'),
+              padding: const EdgeInsets.fromLTRB(16, 0, 12, 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Icon(Icons.block_rounded, size: 18, color: c.dangerSoftFg),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      "Yo'q edi, hisobga kirmaydi: ${i.unavailableReason} Oshxonaga yuborilmaydi; schyot "
+                      "chiqarilganda o'zi olib tashlanadi. Xohlasangiz hozir olib tashlang yoki almashtiring.",
+                      style: RzType.footnote.copyWith(color: c.dangerSoftFg),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ],
     );
   }

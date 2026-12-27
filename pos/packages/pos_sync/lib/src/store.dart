@@ -98,6 +98,10 @@ class SyncStore {
   // the next append fences it off first (see [_append]).
   String? _failedLine;
 
+  // Audit F3: a torn tail found at start that could not be cut (the journal could not be rewritten): the next append
+  // starts on a fresh line (see [_load]).
+  bool _fenceNext = false;
+
   // Every mutation (journal append, compaction, copy write) runs one at a time, in call order: the sender's acks,
   // the cashier's payment and a copy refresh can all be in flight at once.
   Future<void>? _tail;
@@ -167,6 +171,10 @@ class SyncStore {
   /// Server javob bergan amallar (eng yangisi oxirida), ko'pi bilan [keepAnswered].
   List<SyncOperation> get answered =>
       List<SyncOperation>.unmodifiable(_answered);
+
+  /// Audit F2: answered operations the copies do not have yet (no [markReloaded] after them): the app stopped between
+  /// the server's answers and the reload of the server state, so that reload is still owed.
+  bool get reloadDue => _answered.any((SyncOperation o) => o.seq > _floorSeq);
 
   /// Rad etilgan yoki farq bilan qo'llangan amallar (eng yangisi birinchi).
   List<SyncOperation> get errors => <SyncOperation>[
@@ -620,6 +628,12 @@ class SyncStore {
 
   Future<void> _append(Map<String, Object?> record) async {
     final String? failed = _failedLine;
+    if (failed == null && _fenceNext) {
+      // Audit F3: a torn tail that could not be cut at start and is too short to name: only fenced off
+      await storage.appendLine('');
+      _journalLines++;
+      _fenceNext = false;
+    }
     if (failed != null) {
       // M5 bug 3: the last append failed and the app went on. An empty line ends whatever part of that line is in the
       // file, so this record starts on a fresh line; the `void` record names the failed line by its checksum, so the
@@ -632,6 +646,7 @@ class SyncStore {
       );
       _journalLines++;
       _failedLine = null;
+      _fenceNext = false;
     }
     final String line = _encode(record);
     try {
@@ -789,7 +804,19 @@ class SyncStore {
     _pending.sort((SyncOperation a, SyncOperation b) => a.seq.compareTo(b.seq));
     if (count < lines.length) {
       // Cut the torn tail now, before anything is appended after it
-      await storage.replaceLines(lines.sublist(0, count));
+      try {
+        await storage.replaceLines(lines.sublist(0, count));
+      } on Object {
+        // Audit F3: the journal cannot be rewritten now (disk full, a read-only folder). The till still starts, with
+        // every line it could read, and nothing is cut: the next append first ends the torn bytes with an empty
+        // line ([_append]), so the new line does not stick to them. A fragment long enough to carry its whole
+        // checksum is also named by a `void` record (not damage at the next start); a shorter one is reported as
+        // a damaged line then. Never read as an operation either way.
+        final String torn = lines[count];
+        _journalLines = lines.length;
+        _fenceNext = true;
+        if (torn.length >= 8) _failedLine = torn;
+      }
     }
 
     SyncSeal? noted;
@@ -911,6 +938,7 @@ class SyncStore {
     _journalLines = lines.length;
     // The file is whole again: nothing of a failed append is left in it
     _failedLine = null;
+    _fenceNext = false;
   }
 
   void _emit() {

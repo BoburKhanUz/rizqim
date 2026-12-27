@@ -234,6 +234,23 @@ Mini App va mobil ilovalar savatda `GET /delivery/quote` (summa bilan, filial ta
 ko'rsatadi va xaritada `GET /stores/{store}/zones` hududlarini chizadi; buyurtmadagi yakuniy narx baribir serverda
 qayta hisoblanadi.
 
+## Hech kim yetkazmaydigan manzil (X7)
+
+Mijozning nuqtasi hech bir do'kon doirasiga tushmasa, Mini App bo'sh sahifa o'rniga uch yo'l ko'rsatadi:
+
+1. "Bu manzilga hozircha yetkazib beradigan do'kon yo'q" xabari va "Manzilni o'zgartirish" tugmasi.
+2. **Olib ketish**: 50 km ichidagi eng yaqin 5 ta ochiq, olib ketishni yoqqan do'kon masofasi bilan
+   ("Asaka osh — 12 km, olib ketish mumkin"). Bosilsa do'kon sahifasi ochiladi.
+3. **"Do'kon ochilsa xabar bering"**: mijozning so'rovi saqlanadi (nuqta 100 m gacha yaxlitlanadi). Shu nuqtani
+   qoplaydigan do'kon paydo bo'lganda mijozga Telegram orqali bir marta xabar boradi. Mijoz so'rovni bekor qila oladi.
+
+"Qoplaydi" degani: do'kon ro'yxatda ko'rinadi va filialining radiusi nuqtaga yetadi; do'kon hudud (zona) chizgan
+bo'lsa, nuqta faol hududlardan birining ichida ham bo'lishi kerak. Tekshiruv filial yoki hudud saqlanganda va do'kon
+faollashganda navbat ishi bilan, har kecha esa to'liq qayta o'tadi.
+
+Boshqaruv markazida Ovqatxonalar → Talab sahifasi ochiq so'rovlarni viloyat va tuman bo'yicha sanab ko'rsatadi:
+qayerda do'kon ulash kerakligini shu ro'yxat aytadi. API: `docs/API.md`, "Yetkazilmaydigan manzil (X7)".
+
 ## Kodda
 
 | Nima | Qayerda |

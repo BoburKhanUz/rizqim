@@ -4,31 +4,37 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'sync_key.dart';
-import 'device8.dart';
-import 'store.dart';
-import 'branch2.dart';
+import 'zone.dart';
+import 'branch.dart';
+import 'eta.dart';
 
 part 'data13.g.dart';
 
 @JsonSerializable()
 class Data13 {
   const Data13({
-    required this.token,
-    required this.syncKey,
-    required this.device,
-    required this.store,
+    required this.zone,
     required this.branch,
+    required this.deliveryPrice,
+    required this.minOrderAmount,
+    required this.freeDeliveryApplies,
+    required this.meetsMinOrder,
+    required this.eta,
   });
 
   factory Data13.fromJson(Map<String, Object?> json) => _$Data13FromJson(json);
 
-  final String token;
-  @JsonKey(name: 'sync_key')
-  final SyncKey? syncKey;
-  final Device8 device;
-  final Store? store;
-  final Branch2? branch;
+  final Zone zone;
+  final Branch branch;
+  @JsonKey(name: 'delivery_price')
+  final String deliveryPrice;
+  @JsonKey(name: 'min_order_amount')
+  final String minOrderAmount;
+  @JsonKey(name: 'free_delivery_applies')
+  final bool freeDeliveryApplies;
+  @JsonKey(name: 'meets_min_order')
+  final bool? meetsMinOrder;
+  final Eta? eta;
 
   Map<String, Object?> toJson() => _$Data13ToJson(this);
 }

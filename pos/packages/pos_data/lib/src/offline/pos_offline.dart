@@ -92,7 +92,49 @@ class PosOffline {
     // Answers from before this start were emitted then (and their receipts are in the store's own list)
     _emitted.addAll(store.answered.map((SyncOperation o) => o.opId));
     _startSender(device);
+    // Audit F2: the app may have stopped between the server's answers (in the journal) and what follows a drain
+    // (the receipt list, the reload of the server state). Both are owed again now: the receipt list at once (it is
+    // local and written once per payment), the reload at the first contact with the server ([_onConnectivity])
+    _catchUpDue = store.reloadDue;
+    unawaited(_recordOwedSales());
   }
+
+  /// Audit F2: the reload after a drain is still owed (the app stopped before it, or it failed).
+  bool _catchUpDue = false;
+  bool _catchingUp = false;
+
+  Future<void> _recordOwedSales() async {
+    // (a journal of another device is being set aside: nothing of it is recorded)
+    if (_forgetting != null || _held) return;
+    try {
+      await _recordSales(store.answered);
+    } on Object {
+      // Not saved: the next drain records them again
+    }
+  }
+
+  /// Audit F2: what [_afterDrain] does, when it is owed and nothing is queued (a queue drains by itself and does it).
+  /// Asked on an answer from the server, with a staff member signed in (the reload reads the floor and the orders
+  /// as staff). A failed attempt is made again on the way [back] from offline or for another staff member, not on
+  /// every answer (a server that keeps refusing would be asked in a loop).
+  void _catchUp({bool back = false}) {
+    final int? staff = staffId();
+    if (!_catchUpDue ||
+        _catchingUp ||
+        _disposed ||
+        _held ||
+        _forgetting != null ||
+        staff == null ||
+        store.hasPending ||
+        (_catchUpFailed && !back && _catchUpFailedAs == staff)) {
+      return;
+    }
+    _catchingUp = true;
+    unawaited(_afterDrain().whenComplete(() => _catchingUp = false));
+  }
+
+  bool _catchUpFailed = false;
+  int? _catchUpFailedAs;
 
   /// M5 S1 review: the sender starts only for a journal that belongs to the terminal this device holds now
   /// ([device]: the restored terminal's uuid; not given — not checked).
@@ -298,65 +340,143 @@ class PosOffline {
   Stream<List<SyncOperation>> get synced => _synced.stream;
 
   /// Oflayn to'langan, serverga yetgan va sotuv cheki hali chop etilmagan schyotlar (diskda saqlanadi: ilova qayta
-  /// ochilsa yoki xodim almashsa ham yo'qolmaydi va qayta chiqmaydi). Chek chiqqach [salePrinted].
-  List<PosOfflineSale> get salesToPrint => <PosOfflineSale>[
+  /// ochilsa yoki xodim almashsa ham yo'qolmaydi va qayta chiqmaydi). Chek chiqqach [salePrinted]. Audit F5: bitta
+  /// schyot — bitta yozuv (ikki bo'lak to'lov chekni ikki marta chiqarmaydi); [keepSaleDue] dan eski yozuv ko'rinmaydi.
+  List<PosOfflineSale> get salesToPrint {
+    final DateTime now = _clock();
+    return <PosOfflineSale>[
+      for (final PosOfflineSale s in _salesTodo())
+        if (!_saleExpired(s, now)) s,
+    ];
+  }
+
+  /// Audit F5: a sale stays on the print list this long at most. A receipt the tax provider never issues (failed, or
+  /// a bill never paid in full) would otherwise be asked for at every sync and sign-in for ever; it stays on the
+  /// server and prints from "Navbat" → closed orders.
+  static const Duration keepSaleDue = Duration(days: 7);
+
+  /// Audit F5: a sale whose fiscal receipt is `failed` is dropped from the list once it is this old (the owner may
+  /// retry a failed receipt by hand; within this time the receipt still prints by itself once issued).
+  static const Duration keepFailedSale = Duration(hours: 24);
+
+  bool _saleExpired(PosOfflineSale s, DateTime now) =>
+      s.at != null && now.difference(s.at!) > keepSaleDue;
+
+  List<PosOfflineSale> _salesTodo() => <PosOfflineSale>[
     for (final Object? s
         in (store.doc(_salesKey)?.map?['todo'] as List<Object?>?) ??
             const <Object?>[])
       if (s is Map) PosOfflineSale.fromJson(s.cast<String, Object?>()),
   ];
 
-  /// Chek chop etildi: ro'yxatdan olinadi.
+  /// Chek chop etildi: ro'yxatdan olinadi (schyoti eslab qolinadi: shu schyotning boshqa to'lovi uni qayta qo'shmaydi).
   Future<void> salePrinted(String opId) async {
-    final List<PosOfflineSale> todo = salesToPrint;
+    final List<PosOfflineSale> todo = _salesTodo();
+    final List<String> bills = _salesList('bills');
     final int before = todo.length;
-    todo.removeWhere((PosOfflineSale s) => s.opId == opId);
+    todo.removeWhere((PosOfflineSale s) {
+      if (s.opId != opId) return false;
+      if (!bills.contains(s.billUuid)) bills.add(s.billUuid);
+      return true;
+    });
     if (todo.length == before) return;
-    await _writeSales(todo, _salesSeen());
+    await _writeSales(todo, _salesList('seen'), bills);
   }
 
-  List<String> _salesSeen() => <String>[
+  /// Audit F5: the receipt of this sale will not come (the tax provider refused it): once the entry is older than
+  /// [keepFailedSale] it leaves the list, as a printed one does. `true`: dropped.
+  Future<bool> saleFailed(String opId) async {
+    final DateTime now = _clock();
+    for (final PosOfflineSale s in _salesTodo()) {
+      if (s.opId != opId) continue;
+      if (s.at == null || now.difference(s.at!) <= keepFailedSale) {
+        return false;
+      }
+      await salePrinted(opId);
+      return true;
+    }
+    return false;
+  }
+
+  List<String> _salesList(String name) => <String>[
     for (final Object? id
-        in (store.doc(_salesKey)?.map?['seen'] as List<Object?>?) ??
+        in (store.doc(_salesKey)?.map?[name] as List<Object?>?) ??
             const <Object?>[])
       '$id',
   ];
 
-  Future<void> _writeSales(List<PosOfflineSale> todo, List<String> seen) =>
-      store.putDoc(_salesKey, <String, Object?>{
-        'todo': <Object?>[for (final PosOfflineSale s in todo) s.toJson()],
-        'seen': seen.length > keepPrintedSales
-            ? seen.sublist(seen.length - keepPrintedSales)
-            : seen,
-      });
+  static List<String> _lastOf(List<String> ids) => ids.length > keepPrintedSales
+      ? ids.sublist(ids.length - keepPrintedSales)
+      : ids;
 
-  /// Serverga yetgan `bill.pay` amallari chop etish ro'yxatiga (bir marta). M5 S1 review: xodim tekshiruvidan o'tmagan
-  /// (`staff_unverified`), lekin schyotga tushgan to'lov ham (server `bill_uuid` qaytaradi: schyot to'langan) — chek
-  /// to'xtamaydi. Schyotga tushmagan to'lovda `bill_uuid` yo'q: chek yo'q.
+  Future<void> _writeSales(
+    List<PosOfflineSale> todo,
+    List<String> seen,
+    List<String> bills,
+  ) => store.putDoc(_salesKey, <String, Object?>{
+    'todo': <Object?>[for (final PosOfflineSale s in todo) s.toJson()],
+    'seen': _lastOf(seen),
+    // Bills whose receipt was printed (or given up on): never queued again
+    'bills': _lastOf(bills),
+  });
+
+  /// Serverga yetgan `bill.pay` amallari chop etish ro'yxatiga (bir marta; qayta chaqirilsa hech narsa o'zgarmaydi).
+  /// * Audit F4: rad etilmagan (`applied` yoki har qanday `conflict`: `staff_unverified`, `overpaid`,
+  ///   `payment_unverified`, …) va server `bill_uuid` qaytargan to'lov schyotga tushgan — chek to'xtamaydi.
+  ///   Schyotga tushmagan to'lovda `bill_uuid` yo'q: chek yo'q. (Chop etuvchi baribir `fiscal.status == issued` ni
+  ///   kutadi.)
+  /// * Audit F5: ro'yxat schyot bo'yicha: schyoti ro'yxatda turgan yoki cheki chiqqan to'lov qayta qo'shilmaydi.
+  ///   Muddati o'tgan yozuvlar ([keepSaleDue]) shu yerda diskdan ham olinadi.
   Future<void> _recordSales(List<SyncOperation> answered) async {
-    final List<String> seen = _salesSeen();
+    final DateTime now = _clock();
+    final List<String> seen = _salesList('seen');
     final Set<String> known = seen.toSet();
-    final List<PosOfflineSale> todo = salesToPrint;
-    var added = false;
+    final List<String> bills = _salesList('bills');
+    final List<PosOfflineSale> saved = _salesTodo();
+    var changed = false;
+    final List<PosOfflineSale> todo = <PosOfflineSale>[];
+    for (final PosOfflineSale s in saved) {
+      if (_saleExpired(s, now)) {
+        if (!bills.contains(s.billUuid)) bills.add(s.billUuid);
+        changed = true;
+        continue;
+      }
+      // An entry of an older build: its time starts now
+      if (s.at == null) changed = true;
+      // (one entry per bill, also among entries an older build wrote)
+      if (todo.any((PosOfflineSale t) => t.billUuid == s.billUuid)) {
+        changed = true;
+        continue;
+      }
+      todo.add(s.stamped(now));
+    }
     for (final SyncOperation op in answered) {
-      final bool settled =
-          op.status == SyncOpStatus.applied ||
-          (op.status == SyncOpStatus.conflict &&
-              op.reason == PosSyncReasons.staffUnverified);
       if (op.type != SyncOpType.billPay ||
-          !settled ||
+          op.status == SyncOpStatus.rejected ||
+          op.status == SyncOpStatus.pending ||
           known.contains(op.opId)) {
         continue;
       }
       final String? order = op.refs['order_uuid'] as String?;
       final String? bill = op.refs['bill_uuid'] as String?;
       if (order == null || bill == null) continue;
-      todo.add(PosOfflineSale(opId: op.opId, orderUuid: order, billUuid: bill));
       seen.add(op.opId);
       known.add(op.opId);
-      added = true;
+      changed = true;
+      if (bills.contains(bill) ||
+          todo.any((PosOfflineSale t) => t.billUuid == bill)) {
+        continue;
+      }
+      todo.add(
+        PosOfflineSale(
+          opId: op.opId,
+          orderUuid: order,
+          billUuid: bill,
+          at: now,
+        ),
+      );
     }
-    if (added) await _writeSales(todo, seen);
+    if (changed) await _writeSales(todo, seen, bills);
   }
 
   DateTime? get _menuTakenAt {
@@ -627,7 +747,17 @@ class PosOffline {
     await _enqueue(SyncOpType.orderRound, <String, Object?>{
       'order': uuid,
       'base_version': ?_serverVersion(uuid),
-      'items': <Object?>[for (final PosLineInput i in items) _line(cat, i)],
+      // Audit F1: the round's mode is written on every line that has none of its own. The sync endpoint reads the
+      // mode per line (PosSyncApplier::lineInputs), so a "hold" round kept only at the round level went to the
+      // kitchen when the queue was sent
+      'items': <Object?>[
+        for (final PosLineInput i in items)
+          <String, Object?>{
+            ..._line(cat, i),
+            if (i.fireMode == null && fireMode != null)
+              'fire_mode': fireMode.wire,
+          },
+      ],
       'fire_mode': ?fireMode?.wire,
       if (send) 'send': true,
       'idempotency_key': ?idempotencyKey,
@@ -732,8 +862,18 @@ class PosOffline {
     String? idempotencyKey,
   }) async {
     _guard('orders.manage', changing: true);
-    final PosOrderItem? item = order(uuid).item(itemId);
+    final PosOrder current = order(uuid);
+    final PosOrderItem? item = current.item(itemId);
     if (item == null) throw const PosOfflineUnavailable('Taom topilmadi.');
+    if (current.status == 'ready' && current.channel == 'pos_hall') {
+      // As the server (PosSyncApplier::void, PosOrderService::isReadyUnpaidCounterOrder): a `ready` order takes a
+      // void only when it is a counter order. Queued on a hall order it would come back rejected `order_closed`
+      // after the till had already shown the line as gone.
+      throw const PosOfflineUnavailable(
+        "Tayyor bo'lgan stol buyurtmasidan taom o'chirilmaydi: buyurtma yopilishga tayyor. Xato bo'lsa, internet "
+        "tiklangach menejer bilan tuzating.",
+      );
+    }
     if (item.wasSent) {
       throw const PosOfflineUnavailable(
         "Oshxonaga yuborilgan taomni internetsiz o'chirib bo'lmaydi: menejer tasdig'i kerak.",
@@ -976,7 +1116,7 @@ class PosOffline {
     }
     final PosMoney items = PosMoney.sum(<PosMoney>[
       for (final Map<String, Object?> i in book.state(uuid)!.items)
-        if (i['kitchen_status'] != 'void') PosMoney.parse(i['total_price']),
+        if (OfflineOrderState.counts(i)) PosMoney.parse(i['total_price']),
     ]);
     if (h == 0) {
       // Taking a discount off raises the bill: whoever may ask at all may do it, no reason needed
@@ -1569,6 +1709,38 @@ class PosOffline {
     body: <String, Object?>{'resolution': resolution, 'note': ?note},
   );
 
+  /// Wave X: `POST /pos/sync/payments/{uuid}/attach`: puts an unallocated payment onto a bill of its order (the one
+  /// named, else the order's one unpaid bill, else a new single bill). [PosRejected] `bill_required` (`data.bills`):
+  /// several open bills, name one; [PosConflict] `order_closed`: only a refund is left. Needs `orders.cancel`.
+  /// A lost answer is retried with the same [idempotencyKey] ([PosException.idempotencyKey]).
+  Future<PosPaymentAttached> attachPayment(
+    String paymentUuid, {
+    String? billUuid,
+    String? idempotencyKey,
+  }) => _http.mutate(
+    'POST',
+    '/v1/pos/sync/payments/$paymentUuid/attach',
+    (Object? data) => PosPaymentAttached.fromJson(dataObject(data)),
+    idempotencyKey: idempotencyKey,
+    body: <String, Object?>{'bill_uuid': ?billUuid},
+  );
+
+  /// Wave X: `POST /pos/sync/payments/{uuid}/refund`: gives an unallocated payment back to the guest, whole (cash
+  /// from an open shift's drawer: [PosConflict] `shift_not_open`, `not_enough_cash`; a card payment is reversed on
+  /// the bank terminal). No fiscal refund receipt. Needs `pos.refund`.
+  Future<PosPaymentGivenBack> refundPayment(
+    String paymentUuid, {
+    required String reason,
+    String? shiftUuid,
+    String? idempotencyKey,
+  }) => _http.mutate(
+    'POST',
+    '/v1/pos/sync/payments/$paymentUuid/refund',
+    (Object? data) => PosPaymentGivenBack.fromJson(dataObject(data)),
+    idempotencyKey: idempotencyKey,
+    body: <String, Object?>{'reason': reason, 'shift_uuid': ?shiftUuid},
+  );
+
   /// Hozir yuborish (aloqa qaytgan bo'lsa). The answer is that of an attempt made for this call: one that left earlier,
   /// while the network was down, is waited for and the queue sent afresh ([SyncSender.drain]).
   Future<SyncDrainResult> syncNow() {
@@ -1997,6 +2169,7 @@ class PosOffline {
       if (at != null) unawaited(store.markContact(at));
       _stopProbe();
       if (back && store.hasPending) sender.nudge();
+      _catchUp(back: back);
     } else {
       _startProbe();
     }
@@ -2094,8 +2267,13 @@ class PosOffline {
         }
       }
       await store.markReloaded();
+      _catchUpDue = false;
+      _catchUpFailed = false;
     } on PosException {
-      // The next drain or refresh does it again
+      // The next drain does it again, or [_catchUp]
+      _catchUpDue = true;
+      _catchUpFailed = true;
+      _catchUpFailedAs = staffId();
     }
     _emit();
   }

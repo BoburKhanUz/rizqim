@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Billing;
 
+use App\Domain\Pos\Sync\UnallocatedPayments;
 use App\Domain\Pos\Contracts\AdvanceLedger;
 use App\Domain\Pos\Contracts\CustomerAccountLedger;
 use App\Domain\Pos\Contracts\PosTender;
@@ -90,10 +91,17 @@ final class PaymentService
      *
      * @throws PosActionException
      */
-    public function pay(User $user, OrderBill $bill, array $tenders, ?string $approvalToken, ?string $shiftUuid, ?int $version, ?Device $device, ?Closure $applied = null, ?\DateTimeInterface $offlinePaidAt = null, ?int $tipStaffId = null, ?string $tipApprovalToken = null, ?int $offlineWaiterId = null, bool $staffUnverified = false, ?User $attributed = null): OrderBill
+    public function pay(User $user, OrderBill $bill, array $tenders, ?string $approvalToken, ?string $shiftUuid, ?int $version, ?Device $device, ?Closure $applied = null, ?\DateTimeInterface $offlinePaidAt = null, ?int $tipStaffId = null, ?string $tipApprovalToken = null, ?int $offlineWaiterId = null, bool $staffUnverified = false, ?User $attributed = null, ?PosShift $lateOf = null): OrderBill
     {
         $order = Order::findOrFail($bill->order_id);
         $shift = $this->shifts->forAction($user, $shiftUuid, (int) $order->branch_id);
+        // Audit au3 M2: nothing to pay (a 100% discount) and no tender given: the bill is settled as complimentary
+        if ($tenders === [] && !Money::of($bill->total)->isPositive()) {
+            return $this->complimentary($user, $bill, $shift, $version, $device, $applied, $staffUnverified);
+        }
+        if ($tenders !== [] && $bill->status->isPayable() && !Money::of($bill->total)->isPositive()) {
+            throw PosActionException::invalid('nothing_to_pay', "Bu schyotda to'lanadigan summa yo'q (100% chegirma): uni to'lovsiz yoping.");
+        }
         $normalized = $this->normalize($tenders);
         $offline = $offlinePaidAt !== null;
         if ($offlineWaiterId !== null && TipService::recipient((int) $order->store_id, (int) $order->branch_id, $offlineWaiterId) === null) {
@@ -127,7 +135,7 @@ final class PaymentService
             $this->fiscalizer->lines($bill);
         }
 
-        [$bill, $covered] = DB::transaction(function () use ($user, $bill, $normalized, $approvalToken, $shift, $version, $device, $applied, $offlinePaidAt, $tipStaffId, $tipApproval, $tipApprovalToken, $waiterOf, $staffUnverified, $attributed) {
+        [$bill, $covered] = DB::transaction(function () use ($user, $bill, $normalized, $approvalToken, $shift, $version, $device, $applied, $offlinePaidAt, $tipStaffId, $tipApproval, $tipApprovalToken, $waiterOf, $staffUnverified, $attributed, $lateOf) {
             // Review P3-35: the shift's row first (the Z and refunds lock it too, then the orders): a shift closed
             // meanwhile takes no more money, and a closing Z never misses a payment made at the same moment
             $shift = PosShift::lockForMoney((int) $shift->id);
@@ -219,12 +227,18 @@ final class PaymentService
                     'transaction_id' => $tender['transaction_id'],
                     'card_last4' => $tender['card_last4'],
                     'reference' => $tender['reference'],
-                    'payload' => $payload,
+                    // Round 2 review: money a till took offline in `$lateOf`, a shift closed before the queue
+                    // drained, synced into the till's next shift: late exactly as an adopted payment
+                    // (UnallocatedPayments::adoptLate), so both orders of events give the same reports
+                    'payload' => $lateOf !== null
+                        ? [UnallocatedPayments::LATE => UnallocatedPayments::lateIn($shift, (string) $lateOf->uuid)] + (array) ($payload ?? [])
+                        : $payload,
                     // P3-31: money a till took offline, synced now (the sale receipt keeps when it was taken)
                     'offline_paid_at' => $offlinePaidAt,
                     'synced_at' => $offlinePaidAt !== null ? now() : null,
                 ]);
-                if ($tender['tender']->isCashDrawer()) {
+                // (late cash was counted at the closed shift's close, or is in this shift's opening cash: no drawer row)
+                if ($tender['tender']->isCashDrawer() && $lateOf === null) {
                     $this->shifts->recordSale($shift, $payment, $user, $device);
                 }
                 if ($tender['tip'] !== null) {
@@ -270,6 +284,62 @@ final class PaymentService
         event(new BillChangedBroadcast(Order::findOrFail($bill->order_id), $bill, 'payment'));
 
         return $covered ? $this->fiscalizer->issue($bill, $staffUnverified ? null : $user) : $bill->refresh();
+    }
+
+    /**
+     * Audit au3 M2: settles a bill whose total is 0 (the order's discount took everything: the owner's guest). No
+     * payment is recorded and NO fiscal receipt is asked for (a sale receipt of 0 is not a valid fiscal document); the
+     * bill joins the shift (its X/Z counts it as a discount, `discounts.complimentary`), becomes `paid` and the order
+     * closes as after any payment. The same locks as a payment: the shift, the order, the bill.
+     *
+     * @throws PosActionException
+     */
+    private function complimentary(User $user, OrderBill $bill, PosShift $shift, ?int $version, ?Device $device, ?Closure $applied, bool $staffUnverified): OrderBill
+    {
+        $bill = DB::transaction(function () use ($user, $bill, $shift, $version, $device, $applied, $staffUnverified) {
+            $shift = PosShift::lockForMoney((int) $shift->id);
+            if (!$shift->isOpen()) {
+                throw PosActionException::conflict('shift_closed', 'Smena yopilgan.');
+            }
+            $order = BillService::lockOpenOrder(Order::findOrFail($bill->order_id), $version);
+            $bill = OrderBill::whereKey($bill->id)->lockForUpdate()->firstOrFail();
+            if ($bill->status === BillStatus::PAID) {
+                throw PosActionException::conflict('bill_paid', "Schyot to'langan.");
+            }
+            if ($bill->status === BillStatus::VOID) {
+                throw PosActionException::conflict('bill_void', "Bu schyot bekor qilingan: buyurtmaning joriy schyotini oling.");
+            }
+            if (Money::of($bill->total)->isPositive()) {
+                throw PosActionException::invalid('tenders_required', "Kamida bitta to'lov turini kiriting.");
+            }
+            if ($bill->basis !== BillableOrder::fingerprint($order)) {
+                throw BillService::orderChanged();
+            }
+
+            $bill->forceFill(['shift_id' => $shift->id, 'fiscal_status' => 'pending', 'waiter_id' => $order->waiter_id !== null ? (int) $order->waiter_id : null])->save();
+            if ($order->getAttribute('shift_id') === null) {
+                $order->forceFill(['shift_id' => $shift->id]);
+            }
+            OrderCloser::bumpVersion($order);
+            $order->save();
+
+            $this->audit->record('pos.bill_complimentary', $order, [], [], [
+                'bill' => $bill->uuid,
+                'subtotal' => $bill->subtotal,
+                'discount' => $bill->discount,
+            ] + ($staffUnverified ? ['staff_unverified' => true] : []), ['actor' => $staffUnverified ? null : $user, 'device' => $device]);
+
+            if ($applied) {
+                $applied();
+            }
+
+            return $bill;
+        });
+
+        event(new BillChangedBroadcast(Order::findOrFail($bill->order_id), $bill, 'payment'));
+
+        // Paid without a receipt (BillFiscalizer::issue: a zero bill marked `pending`), which closes the order
+        return $this->fiscalizer->issue($bill, $staffUnverified ? null : $user);
     }
 
     /**

@@ -3,6 +3,7 @@ import { isAxiosError } from 'axios';
 import api from '../services/api';
 import { useDebouncedValue } from './useDebouncedValue';
 import { isDeliveryRefusalReason, refusalMessage, refusalReasonOf } from '../lib/orderErrors';
+import { useLanguageStore } from '../store/languageStore';
 import type { LatLng } from '../features/address/types';
 import type { ApiErrorBody, ApiResponse, DeliveryQuote, DeliveryRefusalReason } from '../types';
 
@@ -69,7 +70,7 @@ export async function fetchDeliveryQuote(store: string, point: LatLng, subtotal:
     const reason = response?.status === 422 ? refusalReasonOf(response.data) : undefined;
     if (reason === 'zones_not_configured') return { kind: 'unconfigured' };
     if (isDeliveryRefusalReason(reason)) {
-      return { kind: 'refused', reason, message: refusalMessage(reason, null) ?? response?.data?.message ?? "Bu manzilga yetkazib berilmaydi." };
+      return { kind: 'refused', reason, message: refusalMessage(reason, null) ?? response?.data?.message ?? useLanguageStore.getState().t('quoteRefusedFallback') };
     }
     throw error;
   }

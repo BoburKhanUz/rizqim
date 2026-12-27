@@ -831,7 +831,11 @@ class FakePosState {
     }
     // As the server's IdempotencyService: the same key (per actor and route) with the same body gets the first
     // successful answer again, with another body a 409
-    final String scope = '$token $method $path $idempotencyKey';
+    // (IdempotencyService::actorOf: the user, else the terminal. The same person signed in again resends under the
+    // same actor; another person's session is another actor, for whom the key is new)
+    final int? user = _staffTokens[token];
+    final String actor = user != null ? 'user:$user' : 'device:$token';
+    final String scope = '$actor $method $path $idempotencyKey';
     final String hash = _canonical(_decode(body));
     final (String, FakeResponse)? seen = _replays[scope];
     if (seen != null) {
@@ -1771,6 +1775,7 @@ class FakePosState {
       'voided_at': null,
       'voided_by': null,
       'void_reason': null,
+      'unavailable_reason': null,
     });
     return null;
   }
@@ -1782,10 +1787,39 @@ class FakePosState {
     return null;
   }
 
+  /// BillableOrder::claimed (wave X round 2): a pre-order line flagged at "Keldi" (`unavailable_reason`) that never
+  /// went to the kitchen was not taken by the guest: it counts 0 in the order's totals and is never billed.
+  static bool claimed(Map<String, Object?> item) =>
+      item['unavailable_reason'] == null || item['sent_at'] != null;
+
+  /// A live line that counts in the totals and on a bill: not voided and [claimed].
+  static bool billable(Map<String, Object?> item) =>
+      item['kitchen_status'] != 'void' && claimed(item);
+
+  /// BillService::voidUnclaimed: creating (or printing) a bill voids the flagged lines that were never sent, by the
+  /// system (`voided_by: null`, the reason says so), without a version move; `order.items_changed` `voided` follows.
+  List<int> voidUnclaimed(Map<String, Object?> order) {
+    final List<int> ids = <int>[];
+    for (final Map<String, Object?> i in _items(order)) {
+      if (i['kitchen_status'] == 'void' || claimed(i)) continue;
+      i
+        ..['kitchen_status'] = 'void'
+        ..['voided_at'] = _iso(now())
+        ..['voided_by'] = null
+        ..['void_reason'] =
+            'Mavjud emas, schyotga kiritilmadi (avtomatik): ${i['unavailable_reason']}';
+      ids.add(i['id']! as int);
+    }
+    if (ids.isEmpty) return ids;
+    _recompute(order);
+    _itemsChanged(order, 'voided', ids);
+    return ids;
+  }
+
   void _recompute(Map<String, Object?> order) {
     var subtotal = 0;
     for (final Map<String, Object?> i in _items(order)) {
-      if (i['kitchen_status'] != 'void') subtotal += _tiyin(i['total_price']);
+      if (billable(i)) subtotal += _tiyin(i['total_price']);
     }
     final Map<String, Object?> charges =
         (order['charges'] as Map<String, Object?>?) ?? <String, Object?>{};
@@ -1990,6 +2024,10 @@ class FakePosState {
     return _ok(order, status: 201, message: 'Buyurtma ochildi.');
   }
 
+  /// Order item ids whose dish is back (stop-list lifted, a new batch): sending such a line flagged
+  /// `unavailable_reason` goes through and clears the flag. Any other flagged line answers 422 `item_unavailable`.
+  final Set<int> availableAgain = <int>{};
+
   List<int> _sendLines(Map<String, Object?> order, List<int>? ids) {
     final List<int> sent = <int>[];
     for (final Map<String, Object?> i in _items(order)) {
@@ -2049,6 +2087,18 @@ class FakePosState {
         "Buyurtma yopilgan yoki bekor qilingan: uni o'zgartirib bo'lmaydi.",
       );
     }
+    if (action.startsWith('items/') &&
+        action.endsWith('/void') &&
+        order['status'] == 'ready' &&
+        order['channel'] == 'pos_hall') {
+      // PosOrderService::void: a `ready` order takes a void only when it is a counter order
+      // (isReadyUnpaidCounterOrder); a ready hall order is no longer open
+      return _fail(
+        422,
+        'order_closed',
+        "Buyurtma yopilgan yoki bekor qilingan: uni o'zgartirib bo'lmaydi.",
+      );
+    }
     final FakeResponse? manage = _authorize(member, 'orders.manage', null);
     if (manage != null && action != 'cancel') return manage;
     if (action == 'request-bill') return _requestBill(order, data, member);
@@ -2087,14 +2137,43 @@ class FakePosState {
           for (final Map<String, Object?> i in _items(order).skip(before))
             i['id']! as int,
         ];
+        // PosOrderService::addRound: a round sent at once fires its own "now" lines, not what else waits on the order
         final List<int> sent = data['send'] == true
-            ? _sendLines(order, null)
+            ? _sendLines(order, <int>[
+                for (final Map<String, Object?> i in _items(order).skip(before))
+                  if (i['fire_mode'] != 'hold') i['id']! as int,
+              ])
             : const <int>[];
         _touch(order, 'round_added', itemIds: added);
         // P3-35: like the server, a round sent at once also says `sent` (the same version)
         if (sent.isNotEmpty) _itemsChanged(order, 'sent', sent);
         return _ok(order, message: "Taomlar qo'shildi.");
       case <String>['send']:
+        // PosOrderService::send (audit au3 H3): a pre-order line flagged unavailable at "Keldi" is checked again;
+        // still unavailable: 422 `item_unavailable` with the line, nothing sent
+        final List<int>? wanted = (data['item_ids'] as List<Object?>?)
+            ?.cast<int>();
+        for (final Map<String, Object?> i in _items(order)) {
+          if (i['kitchen_status'] != 'pending' ||
+              i['unavailable_reason'] == null) {
+            continue;
+          }
+          final bool chosen = wanted == null
+              ? i['fire_mode'] != 'hold'
+              : wanted.contains(i['id']);
+          if (!chosen) continue;
+          if (!availableAgain.contains(i['id'])) {
+            return FakeResponse(422, <String, Object?>{
+              'success': false,
+              'message': i['unavailable_reason'],
+              'data': <String, Object?>{
+                'reason': 'item_unavailable',
+                'item_id': i['id'],
+              },
+            });
+          }
+          i['unavailable_reason'] = null;
+        }
         final List<int> sent = _sendLines(
           order,
           (data['item_ids'] as List<Object?>?)?.cast<int>(),
@@ -2323,7 +2402,7 @@ class FakePosState {
     }
     var subtotal = 0;
     for (final Map<String, Object?> i in _items(order)) {
-      if (i['kitchen_status'] != 'void') subtotal += _tiyin(i['total_price']);
+      if (billable(i)) subtotal += _tiyin(i['total_price']);
     }
     final String reason = '${data['reason'] ?? ''}'.trim();
     if (value > 0) {

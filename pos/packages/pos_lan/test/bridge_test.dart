@@ -316,6 +316,24 @@ void main() {
       ),
       hasLength(1),
     );
+
+    // Audit F1: a "hold" round from a phone is queued with the mode on each line (the server reads it per line)
+    expect(
+      (await botir.send(LanOpType.orderRound, <String, Object?>{
+        'order': order,
+        'items': <Object?>[line(2, '1')],
+        'fire_mode': 'hold',
+        'send': true,
+      })).accepted,
+      isTrue,
+    );
+    final SyncOperation heldRound = pos.offline!.store.pending.last;
+    expect(heldRound.type, SyncOpType.orderRound);
+    expect(
+      ((heldRound.payload['items']! as List<Object?>).single!
+          as Map<String, Object?>)['fire_mode'],
+      'hold',
+    );
   });
 
   test('when the internet returns the till\'s queue reaches the server in order, the LAN operations with their origin, '

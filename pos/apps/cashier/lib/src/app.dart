@@ -8,6 +8,7 @@ import 'package:rizqim_ui/rizqim_ui.dart';
 
 import 'app_config.dart';
 import 'services.dart';
+import 'storage/journal_start.dart';
 import 'shell/home_shell.dart';
 import 'shell/idle_scope.dart';
 import 'shell/limited_mode.dart';
@@ -49,7 +50,10 @@ class _CashierAppState extends State<CashierApp> {
             navigator: _navigator,
             idleTimeout: services.idleTimeout,
             changes: services.idleChanges,
-            child: child ?? const SizedBox.shrink(),
+            // Audit F3: the journal did not open: the till sells online and says why offline is off
+            child: services.journalFailed
+                ? JournalFailedBanner(child: child ?? const SizedBox.shrink())
+                : child ?? const SizedBox.shrink(),
           ),
         ),
         home: AuthGate(services: services),
@@ -249,7 +253,15 @@ class _TerminalHomeState extends State<TerminalHome> {
 
   void _onAuth(AuthEvent e) {
     switch (e.kind) {
+      case AuthEventKind.terminalRevoked || AuthEventKind.terminalForgotten:
+        // Another terminal next: nothing of this one is sent again
+        _s.lostRequests.ownedBy(null);
+        return;
       case AuthEventKind.staffSignedIn:
+        // Money review: the server scopes an Idempotency-Key by the person. The requests kept for a lost answer
+        // belong to whoever made them: the same person back after a lock resends them, another person does not
+        // (under their session the same key would be a new request: the payment recorded twice)
+        _s.lostRequests.ownedBy(_session.staffId);
         _notice = null;
         unawaited(_loadBootstrap());
       case AuthEventKind.staffSignedOut:

@@ -4,7 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'opening_hours.dart';
+import 'business_day.dart';
+import 'days2.dart';
 
 part 'data50.g.dart';
 
@@ -12,35 +13,17 @@ part 'data50.g.dart';
 class Data50 {
   const Data50({
     required this.branchId,
-    required this.configured,
-    required this.pickupMinLeadMinutes,
-    required this.pickupSlotMinutes,
-    required this.pickupMaxDaysAhead,
-    required this.pickupPrepMinutes,
-    required this.roundTheClock,
-    required this.openingHours,
-    required this.updatedAt,
+    required this.businessDay,
+    required this.days,
   });
 
   factory Data50.fromJson(Map<String, Object?> json) => _$Data50FromJson(json);
 
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final bool configured;
-  @JsonKey(name: 'pickup_min_lead_minutes')
-  final int pickupMinLeadMinutes;
-  @JsonKey(name: 'pickup_slot_minutes')
-  final int pickupSlotMinutes;
-  @JsonKey(name: 'pickup_max_days_ahead')
-  final int pickupMaxDaysAhead;
-  @JsonKey(name: 'pickup_prep_minutes')
-  final int pickupPrepMinutes;
-  @JsonKey(name: 'round_the_clock')
-  final bool roundTheClock;
-  @JsonKey(name: 'opening_hours')
-  final OpeningHours openingHours;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
+  @JsonKey(name: 'business_day')
+  final BusinessDay businessDay;
+  final List<Days2> days;
 
   Map<String, Object?> toJson() => _$Data50ToJson(this);
 }

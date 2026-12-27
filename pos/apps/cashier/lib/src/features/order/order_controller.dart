@@ -18,10 +18,14 @@ typedef ApprovalRunner = Future<T> Function<T>(
 
 /// Foydalanuvchiga xabar (sahifa SnackBar qilib ko'rsatadi).
 class OrderNotice {
-  const OrderNotice(this.message, {this.error = false});
+  const OrderNotice(this.message, {this.error = false, this.unavailableItem});
 
   final String message;
   final bool error;
+
+  /// Wave X: the send was refused 422 `item_unavailable` for this line (the server's `item_id`): the page points at
+  /// it and offers to remove or replace it. [message] is the server's reason.
+  final PosOrderItem? unavailableItem;
 }
 
 /// Buyurtma muharriri holati: buyurtma (server), menyu, yangi bosqich qoralamasi va amallar.
@@ -874,6 +878,19 @@ class OrderController extends ChangeNotifier {
     } on PosApprovalCancelled {
       return false;
     } on PosException catch (e) {
+      if (e is PosRejected && e.reason == 'item_unavailable') {
+        // Wave X: a pre-ordered dish cannot be cooked now. Nothing was sent; the order is read again (the line
+        // carries the reason) and the page offers to remove or replace that line
+        await _reloadQuietly();
+        final int? itemId = (e.data['item_id'] as num?)?.toInt();
+        final PosOrderItem? line = itemId == null ? null : _order?.item(itemId);
+        if (line != null && !_notices.isClosed) {
+          _notices.add(
+            OrderNotice(e.message, error: true, unavailableItem: line),
+          );
+          return false;
+        }
+      }
       _emit(posErrorText(e), error: true);
       // The screen is out of date (closed, changed elsewhere, P3-35: a bill on it is being paid): show the server's
       if (e is PosVersionConflict || e.needsOrderReload) {

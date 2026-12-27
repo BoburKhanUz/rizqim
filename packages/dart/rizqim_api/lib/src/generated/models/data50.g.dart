@@ -8,26 +8,16 @@ part of 'data50.dart';
 
 Data50 _$Data50FromJson(Map<String, dynamic> json) => Data50(
   branchId: (json['branch_id'] as num).toInt(),
-  configured: json['configured'] as bool,
-  pickupMinLeadMinutes: (json['pickup_min_lead_minutes'] as num).toInt(),
-  pickupSlotMinutes: (json['pickup_slot_minutes'] as num).toInt(),
-  pickupMaxDaysAhead: (json['pickup_max_days_ahead'] as num).toInt(),
-  pickupPrepMinutes: (json['pickup_prep_minutes'] as num).toInt(),
-  roundTheClock: json['round_the_clock'] as bool,
-  openingHours: OpeningHours.fromJson(
-    json['opening_hours'] as Map<String, dynamic>,
+  businessDay: BusinessDay.fromJson(
+    json['business_day'] as Map<String, dynamic>,
   ),
-  updatedAt: json['updated_at'] as String?,
+  days: (json['days'] as List<dynamic>)
+      .map((e) => Days2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data50ToJson(Data50 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
-  'configured': instance.configured,
-  'pickup_min_lead_minutes': instance.pickupMinLeadMinutes,
-  'pickup_slot_minutes': instance.pickupSlotMinutes,
-  'pickup_max_days_ahead': instance.pickupMaxDaysAhead,
-  'pickup_prep_minutes': instance.pickupPrepMinutes,
-  'round_the_clock': instance.roundTheClock,
-  'opening_hours': instance.openingHours,
-  'updated_at': instance.updatedAt,
+  'business_day': instance.businessDay,
+  'days': instance.days,
 };

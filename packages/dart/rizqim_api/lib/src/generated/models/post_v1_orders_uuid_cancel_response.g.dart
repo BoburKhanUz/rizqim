@@ -11,7 +11,7 @@ PostV1OrdersUuidCancelResponse _$PostV1OrdersUuidCancelResponseFromJson(
 ) => PostV1OrdersUuidCancelResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Order.fromJson(json['data'] as Map<String, dynamic>),
+  data: CustomerOrderResource.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1OrdersUuidCancelResponseToJson(

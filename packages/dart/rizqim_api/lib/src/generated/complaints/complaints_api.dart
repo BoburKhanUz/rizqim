@@ -34,7 +34,10 @@ abstract class ComplaintsApi {
     @Path('id') required String id,
   });
 
-  /// Owner or Manager replies to the complaint
+  /// Owner or Manager replies to the complaint.
+  ///
+  /// Needs `orders.manage`. Allowed while the complaint is `pending` (the first answer) or `owner_replied` (the.
+  /// answer is corrected); once the customer escalated it or support closed it: 409 `complaint_not_open`.
   @POST('/v1/complaints/{id}/reply')
   Future<PostV1ComplaintsIdReplyResponse> complaintReply({
     @Path('id') required String id,

@@ -23,6 +23,10 @@ class StoreController extends Controller
      * o'qish modeli"): the same cards plus `accepting_orders` (open now, not order-locked, reachable). With `page` or
      * `per_page` one page is answered, with `meta` {page, per_page, total, last_page}; without them every store, as
      * before. `for=checkout` (the cart) reads the database, as before. This method is the read model's fallback.
+     *
+     * Wave X7: `fulfilment=pickup` is answered before this method, with or without the read model
+     * (MarketplaceBrowse::pickup, App\Domain\Marketplace\PickupDirectory): the nearest open stores that take pickup
+     * orders, for a pin nobody delivers to.
      */
     #[QueryParameter('page', description: 'Wave M2: the page (from 1); with it or `per_page` the answer is one page and carries `meta`.', type: 'int', required: false)]
     #[QueryParameter('per_page', description: 'Wave M2: stores per page (default 20, at most 50).', type: 'int', required: false)]
@@ -30,6 +34,9 @@ class StoreController extends Controller
     #[QueryParameter('lng', description: 'Longitude of the delivery point (with `lat`).', type: 'float')]
     #[QueryParameter('region_id', description: 'Without coordinates: stores with a branch in this region.', type: 'int')]
     #[QueryParameter('district_id', description: 'Without coordinates: stores with a branch in this district.', type: 'int')]
+    #[QueryParameter('fulfilment', description: 'Wave X7: `pickup` lists the nearest open stores that take pickup orders instead (no delivery-area filter; `lat` and `lng` required): the same cards, nearest first, each with `min_distance` (km) and `pickup_branch_id`. For a pin nobody delivers to.', type: 'string', required: false)]
+    #[QueryParameter('radius_km', description: 'With `fulfilment=pickup`: how far to look (default 50, at most 100).', type: 'float', required: false)]
+    #[QueryParameter('limit', description: 'With `fulfilment=pickup`: how many stores (default 5, at most 20).', type: 'int', required: false)]
     public function index(Request $request)
     {
         $user = $request->user('sanctum') ?: $request->user();

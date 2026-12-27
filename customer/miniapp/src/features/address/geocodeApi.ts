@@ -10,10 +10,15 @@ const REQUEST_TIMEOUT_MS = 12000;
 // Never trust the wire: a place without a usable address and point is dropped.
 function parsePlace(raw: unknown): GeocodedPlace | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { address, lat, lng } = raw as Record<string, unknown>;
+  const { address, lat, lng, district, region } = raw as Record<string, unknown>;
   const point = toLatLng(lat, lng);
   if (typeof address !== 'string' || address.trim() === '' || point === null) return null;
-  return { address: address.trim(), ...point };
+  return {
+    address: address.trim(),
+    ...point,
+    ...(typeof district === 'string' && district !== '' ? { district } : {}),
+    ...(typeof region === 'string' && region !== '' ? { region } : {}),
+  };
 }
 
 /**

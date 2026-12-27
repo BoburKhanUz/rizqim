@@ -3,6 +3,10 @@
 Holat: **loyiha** (28.10.2026), egasi tasdig'ini kutmoqda. Kod 4-bosqichning 2-to'lqini (billing v2, ulash jarayoni)
 merge qilingandan keyin boshlanadi; muzokaralar (13-bo'lim) hozirdan parallel boradi.
 
+**Egasi qarori (26.12.2026): integratsiyalar ochiq bo'ladi.** RIZQIM Partner API (4.7) ochiq hujjat bilan chiqadi, har
+qanday vendor o'zi ulana oladi. Do'kon ma'lumoti faqat egasi ruxsati bilan, shaxsiy ma'lumot ommaga ochilmaydi. Rejaning
+qolgan qarorlari (13-bo'lim) hali tasdiqlanmagan.
+
 Asos: [POS va agregator integratsiyalari](research/reports/POS%20va%20agregator%20integratsiyalari.md) (asosiy manba),
 [Alipos va agregator POS modeli](research/reports/Alipos%20va%20agregator%20POS%20modeli.md),
 [POS bozori narxlar va fiskal terminallar](research/reports/POS%20bozori%20narxlar%20va%20fiskal%20terminallar.md),
@@ -62,7 +66,7 @@ ochilmaydi, ikki marta chek olmaydi; RIZQIM jamoasi har bir ulanishning sog'lig'
 | **Holatlar** | Tashqi holat → Rizqim `OrderStatus` (3.2-jadval); RIZQIM kuryeri bo'lsa "tayyor"dan keyingi holatlar Rizqim'niki | Kassir/KDS amali → Yandex holati; Yandex holatni o'zi so'raydi (`GET /order/{id}/status`); kassadagi "Pauza" → `/block` (`too_busy`) |
 | **To'lov** | Usul va kim pul oldi: onlayn (Click, joyning Payme kassasi), platforma Payme kassasi, eshik oldida naqd/karta; yetkazish haqi alohida qator. iiko'da onlayn to'lov `External`, oldindan to'langan, fiskal bo'lmagan "Rizqim onlayn" to'lov turi bilan | Agregatorda oldindan to'langan yoki joy kuryeriga naqd; summa va to'lov farqi `payment_discrepancy` da |
 | **Fiskal** (`fiscalized_by`) | To'lov yo'nalishi bo'yicha (7-bo'lim): `payment_provider` yoki `venue_pos`; tashqi POS'ga "chek tashqarida chiqarilgan" belgisi shu qiymatdan | `aggregator` (oldindan to'langan) yoki `venue_pos` (joy kuryeri naqd oldi); tashqi chek havolasi berilsa saqlanadi |
-| **Komissiya** | Odatdagi RIZQIM komissiyasi kanal bo'yicha: RIZQIM kuryeri 15%, o'zi yetkazsa 10%, olib ketish 5%. POS'ga yuborilmaydi | RIZQIM komissiyasi 0% (bu marketpleys buyurtmasi emas, GMV'ga kirmaydi). Agregator komissiyasi solishtirish va egaga hisobot uchun yoziladi |
+| **Komissiya** | Odatdagi RIZQIM komissiyasi kanal bo'yicha: RIZQIM kuryeri 10%, o'zi yetkazsa 10%, olib ketish 10%. POS'ga yuborilmaydi | RIZQIM komissiyasi 0% (bu marketpleys buyurtmasi emas, GMV'ga kirmaydi). Agregator komissiyasi solishtirish va egaga hisobot uchun yoziladi |
 | **Mijoz** | Faqat buyurtmaga kerakli: ism, telefon, manzil, izoh. iiko'da `one-time` mijoz (joyning sodiqlik bazasiga tushmaydi) | Agregator bergan ma'lumot faqat buyurtmani bajarish uchun; RIZQIM reklamasiga ishlatilmaydi |
 
 ### 3.2. Holatlar xaritasi

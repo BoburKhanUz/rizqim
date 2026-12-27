@@ -7,15 +7,15 @@ part of 'data190.dart';
 // **************************************************************************
 
 Data190 _$Data190FromJson(Map<String, dynamic> json) => Data190(
-  enforce: json['enforce'] as bool,
-  signingTills: (json['signing_tills'] as num).toInt(),
-  unsignedTills: (json['unsigned_tills'] as List<dynamic>)
-      .map((e) => UnsignedTills.fromJson(e as Map<String, dynamic>))
+  settings: Settings.fromJson(json['settings'] as Map<String, dynamic>),
+  merchants: (json['merchants'] as List<dynamic>)
+      .map((e) => Merchants.fromJson(e as Map<String, dynamic>))
       .toList(),
+  options: Options4.fromJson(json['options'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data190ToJson(Data190 instance) => <String, dynamic>{
-  'enforce': instance.enforce,
-  'signing_tills': instance.signingTills,
-  'unsigned_tills': instance.unsignedTills,
+  'settings': instance.settings,
+  'merchants': instance.merchants,
+  'options': instance.options,
 };

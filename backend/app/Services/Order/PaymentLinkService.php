@@ -74,6 +74,84 @@ class PaymentLinkService
     }
 
     /**
+     * Until when an online order waits for its payment (audit au4 F2): CancelUnpaidOnlineOrdersJob cancels a new,
+     * unpaid one config('orders.unpaid_online_ttl_minutes') after it was placed. Null for another payment method, a
+     * paid order, one the store already took on (the job leaves it alone) or with the expiry switched off.
+     */
+    public static function expiresAt(Order $order): ?\Carbon\CarbonInterface
+    {
+        $ttl = (int) config('orders.unpaid_online_ttl_minutes', 30);
+        if ($ttl < 1 || $order->created_at === null
+            || !in_array($order->payment_method, (array) config('orders.online_payment_methods', []), true)
+            || $order->status !== \App\Enums\OrderStatus::NEW
+            || $order->payment_status === \App\Enums\PaymentStatus::PAID) {
+            return null;
+        }
+
+        return $order->created_at->copy()->addMinutes($ttl);
+    }
+
+    /**
+     * The checkout link of the customer's own unpaid online order, again (audit au4 F2: the payment page was closed,
+     * and the link was only ever in the answer of POST /orders). The same link forOrder() gave at checkout: nothing is
+     * written, so asking twice changes nothing. Refused for an order that is not paid online, is paid, was cancelled,
+     * rejected or refunded (the payment webhooks refuse those too), whose time to pay is over, whose Paylov payment is
+     * still being confirmed (a second payment could take the money twice), or whose provider is switched off.
+     *
+     * @return array{payment_url: string, payment_method: string, expires_at: ?\Carbon\CarbonInterface}
+     *
+     * @throws PaymentLinkRefusedException
+     */
+    public function retryFor(Order $order): array
+    {
+        $method = (string) $order->payment_method;
+        if (!isset(self::LINK_CREDENTIALS[$method])) {
+            throw new PaymentLinkRefusedException(PaymentLinkRefusedException::NOT_ONLINE);
+        }
+        if ($order->payment_status === \App\Enums\PaymentStatus::PAID) {
+            throw new PaymentLinkRefusedException(PaymentLinkRefusedException::ALREADY_PAID);
+        }
+        if (in_array($order->status, [\App\Enums\OrderStatus::CANCELED, \App\Enums\OrderStatus::REJECTED, \App\Enums\OrderStatus::REFUNDED], true)) {
+            throw new PaymentLinkRefusedException(PaymentLinkRefusedException::ORDER_CLOSED);
+        }
+
+        $expiresAt = self::expiresAt($order);
+        if ($expiresAt !== null && $expiresAt->isPast()) {
+            throw new PaymentLinkRefusedException(PaymentLinkRefusedException::EXPIRED);
+        }
+
+        // A Paylov perform waiting for its status read may be money already taken (CancelUnpaidOnlineOrdersJob leaves
+        // such an order alone for the same reason)
+        if ($method === 'paylov' && \App\Models\Payment::where('order_id', $order->id)->where('provider', 'paylov')
+            ->where('status', \App\Enums\PaymentStatus::PENDING->value)->whereNotNull('provider_transaction_id')->get()
+            ->contains(fn ($payment) => \App\Services\Payment\Paylov\PaylovPayments::isUnconfirmed($payment)
+                || (\App\Services\Payment\Paylov\PaylovPayments::state($payment)['state'] ?? null) === \App\Services\Payment\Paylov\PaylovPayments::STATE_MISMATCH)) {
+            throw new PaymentLinkRefusedException(PaymentLinkRefusedException::IN_PROGRESS);
+        }
+
+        // Switched off by the RIZQIM team, or paid to the platform's account while its ids are not set
+        $store = $order->store;
+        $ownAccount = $order->payment_owner !== 'PLATFORM' && (bool) $store?->collectsOwnPayments($method);
+        if (!Store::isPaymentMethodAvailable($method) || (!$ownAccount && self::missingPlatformIds($method) !== [])) {
+            throw new PaymentLinkRefusedException(PaymentLinkRefusedException::UNAVAILABLE);
+        }
+        // Money review: an order placed to the store's own account whose store no longer collects its own payments
+        // would get the platform's ids here (forOrder), and the webhook refuses a platform payment for a store-owned
+        // order: no link, rather than one that takes the customer to a payment that cannot be accepted
+        if ($order->payment_owner === 'STORE' && !$ownAccount) {
+            throw new PaymentLinkRefusedException(PaymentLinkRefusedException::UNAVAILABLE);
+        }
+
+        $url = $this->forOrder($order);
+        if ($url === null || $url === '') {
+            // '' when the store has switched the provider off since
+            throw new PaymentLinkRefusedException(PaymentLinkRefusedException::UNAVAILABLE);
+        }
+
+        return ['payment_url' => $url, 'payment_method' => $method, 'expires_at' => $expiresAt];
+    }
+
+    /**
      * The Click/Payme/Paylov checkout URL for a new online order: null for other payment methods, '' when the store
      * has switched the provider off.
      */

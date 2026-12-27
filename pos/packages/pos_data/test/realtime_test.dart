@@ -300,7 +300,8 @@ void main() {
             ? const FakeResponse(403, <String, Object?>{'message': 'Forbidden'})
             : null;
         rt.start();
-        await settle();
+        // Bounded wait, not a fixed pause: the refusal arrives after a connect and an auth round trip
+        await until(() => rt.state == PosLiveState.subscriptionFailed);
         expect(rt.state, PosLiveState.subscriptionFailed);
       },
     );

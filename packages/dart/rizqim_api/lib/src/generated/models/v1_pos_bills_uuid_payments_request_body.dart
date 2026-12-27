@@ -23,6 +23,7 @@ class V1PosBillsUuidPaymentsRequestBody {
     Map<String, Object?> json,
   ) => _$V1PosBillsUuidPaymentsRequestBodyFromJson(json);
 
+  /// Present, and empty only for a bill with nothing to pay (a 100% discount: settled as complimentary)
   final List<Tenders> tenders;
   @JsonKey(name: 'tip_staff_id')
   final int? tipStaffId;

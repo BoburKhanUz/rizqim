@@ -24,7 +24,9 @@ use Laravel\Sanctum\PersonalAccessToken;
  *   staff session token bound to that terminal. A new session on the terminal ends the previous one; revoking the
  *   terminal or changing the PIN ends them all.
  * - Failures are counted per terminal and person (AUTH_PIN_MAX_ATTEMPTS) and per person on all terminals
- *   (AUTH_PIN_MAX_ATTEMPTS_PER_USER); reaching either locks with a doubling delay. Attempts for one person run one at
+ *   (AUTH_PIN_MAX_ATTEMPTS_PER_USER); reaching either locks with a doubling delay. A failure counts for
+ *   AUTH_PIN_FAILURE_WINDOW_SECONDS (an hour) and a success does not clear it (audit S7); the count is of one PIN, so a
+ *   PIN set by the owner or a manager starts a clean one. Attempts for one person run one at
  *   a time under a cache lock, so parallel requests cannot share one count. Wrong PIN, unknown person, another
  *   store's person and a person without a PIN all get the same answer and the same bcrypt work, so the terminal
  *   cannot be used to find out who exists.
@@ -213,12 +215,19 @@ class StaffPinService
         // Keyed on the person when they exist, else on what was typed, so both cases lock out alike
         $who = $candidate ? 'u' . $candidate->id : 'x' . sha1($device->store_id . '|' . ($userId ?? '') . '|' . ($staffCode ?? ''));
 
+        // Review of S7: the failures are counted on the PIN they were made on (its generation: users.pin_set_at, which
+        // only setPin moves, i.e. the owner or a manager who may manage this person's PIN, signed in themselves). A
+        // new PIN so starts a clean count: without this, failures that no success clears any more kept a person
+        // locked, or one slip from the next lockout, after their PIN was replaced. Nothing a guesser can do moves the
+        // generation: the id and the staff code are the same person and PIN, a success changes nothing
+        $counted = $candidate ? $who . ':g' . ($candidate->pin_set_at?->getTimestamp() ?? 0) : $who;
+
         // One attempt per person at a time, on every terminal: the lockout check, the bcrypt check and the failure
         // count happen as one step, so parallel requests are counted one by one instead of all reading the same count
         try {
             Cache::lock('pin-attempt:' . $who, 30)->block(
                 max(1, (int) config('auth.pin.attempt_wait_seconds', 10)),
-                fn () => $this->attempt($candidate, $pin, 'pin-lock:' . $device->id . ':' . $who, 'pin-lock:any:' . $who),
+                fn () => $this->attempt($candidate, $pin, 'pin-lock:' . $device->id . ':' . $counted, 'pin-lock:any:' . $counted),
             );
         } catch (LockTimeoutException) {
             throw $this->lockedOut(5);
@@ -245,8 +254,13 @@ class StaffPinService
     /**
      * Check the PIN unless the person is locked out, on this terminal (AUTH_PIN_MAX_ATTEMPTS) or across all terminals
      * of the store (auth.pin.max_attempts_per_user, so moving to another terminal does not start over). Failures
-     * count on both; only a success clears them (the person's count and this terminal's). Runs under the person's
-     * attempt lock.
+     * count on both. Runs under the person's attempt lock.
+     *
+     * Audit S7: a success clears NOTHING. The count is of everybody's attempts on this person's PIN, so clearing it
+     * when the person themselves signs in handed whoever was guessing a fresh set of tries after each of the person's
+     * successes. A failure leaves the count only by getting old (auth.pin.failure_window_seconds); a lockout runs
+     * its time. Both counters are of the person's current PIN (verify(): the keys carry its generation), so they
+     * start empty for a PIN the owner or a manager has just set.
      *
      * @throws AuthTokenException
      */
@@ -258,7 +272,7 @@ class StaffPinService
         ];
         $states = [];
         foreach (array_keys($limits) as $key) {
-            $states[$key] = Cache::get($key, ['failures' => 0, 'locked_until' => 0]);
+            $states[$key] = $this->state($key);
         }
 
         $this->ensureNotLocked($states);
@@ -268,8 +282,6 @@ class StaffPinService
             && $candidate !== null;
 
         if ($valid) {
-            Cache::deleteMultiple(array_keys($limits));
-
             return;
         }
 
@@ -282,8 +294,36 @@ class StaffPinService
         throw new AuthTokenException("Xodim yoki PIN noto'g'ri.", 'pin_invalid', 422);
     }
 
+    /** How long a failure counts, in seconds */
+    private function failureWindow(): int
+    {
+        return max(60, (int) config('auth.pin.failure_window_seconds', 3600));
+    }
+
     /**
-     * @param  array<string, array{failures: int, locked_until: int}>  $states
+     * The failures still counted (their times, oldest first) and the lockout of a counter.
+     *
+     * @return array{failures: list<int>, locked_until: int}
+     */
+    private function state(string $key): array
+    {
+        $stored = Cache::get($key);
+        $failures = is_array($stored) ? ($stored['failures'] ?? []) : [];
+        $now = now()->getTimestamp();
+        // A count kept before the window existed (a plain number): its failures count as just made
+        if (is_int($failures)) {
+            $failures = array_fill(0, min(64, max(0, $failures)), $now);
+        }
+        $oldest = $now - $this->failureWindow();
+
+        return [
+            'failures' => array_values(array_filter(is_array($failures) ? $failures : [], fn ($at) => is_int($at) && $at > $oldest)),
+            'locked_until' => is_array($stored) ? (int) ($stored['locked_until'] ?? 0) : 0,
+        ];
+    }
+
+    /**
+     * @param  array<string, array{failures: list<int>, locked_until: int}>  $states
      *
      * @throws AuthTokenException
      */
@@ -296,25 +336,28 @@ class StaffPinService
     }
 
     /**
-     * @param  array{failures: int, locked_until: int}  $state
-     * @return array{failures: int, locked_until: int}
+     * @param  array{failures: list<int>, locked_until: int}  $state
+     * @return array{failures: list<int>, locked_until: int}
      */
     private function recordFailure(string $key, array $state, int $max): array
     {
-        $failures = $state['failures'] + 1;
+        $now = now()->getTimestamp();
+        // Bounded: the doubling below stops at 2^10 anyway
+        $failures = array_slice([...$state['failures'], $now], -($max + 16));
         $lockedUntil = $state['locked_until'];
+        $maxLockout = (int) config('auth.pin.max_lockout_seconds', 3600);
 
-        if ($failures >= $max) {
-            // 1st lockout: the base delay, then doubling with every further failure, capped
+        if (count($failures) >= $max) {
+            // 1st lockout: the base delay, then doubling with every further failure inside the window, capped
             $seconds = min(
-                (int) config('auth.pin.max_lockout_seconds', 3600),
-                (int) config('auth.pin.lockout_seconds', 60) * (2 ** min(10, $failures - $max)),
+                $maxLockout,
+                (int) config('auth.pin.lockout_seconds', 60) * (2 ** min(10, count($failures) - $max)),
             );
-            $lockedUntil = max($lockedUntil, now()->getTimestamp() + max(1, $seconds));
+            $lockedUntil = max($lockedUntil, $now + max(1, $seconds));
         }
 
         $state = ['failures' => $failures, 'locked_until' => $lockedUntil];
-        Cache::put($key, $state, now()->addDay());
+        Cache::put($key, $state, now()->addSeconds(max($this->failureWindow(), $maxLockout) + 60));
 
         return $state;
     }

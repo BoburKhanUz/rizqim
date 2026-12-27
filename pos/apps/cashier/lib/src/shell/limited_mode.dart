@@ -8,6 +8,8 @@ import 'package:rizqim_ui/rizqim_ui.dart';
 import '../features/billing/cashier_ui.dart';
 import 'destinations.dart';
 import 'pos_scope.dart';
+import 'sync_remainders.dart';
+import 'unallocated_payments.dart';
 
 /// Internetsiz rejimda bajarib bo'lmaydigan tugma ostidagi izoh.
 const String offlineOnlyReason = "Internet yo'q: bu amal internet tiklangach.";
@@ -457,6 +459,42 @@ class _SyncErrorsCardState extends State<SyncErrorsCard> {
     );
   }
 
+  List<Widget> _unallocated(PosSyncError e) {
+    final SyncRemainders remainders = PosScope.of(context)
+        .services
+        .syncRemainders;
+    final Set<String> listed = <String>{
+      for (final PosUnallocatedPayment p in e.unallocatedPayments) p.uuid,
+    };
+    // The server lists a split-off remainder too (so it survives a restart); the one this run of the app split
+    // keeps its "Qoldiq" tile
+    final Set<String> split = <String>{
+      for (final PosUnallocatedPayment p in remainders.of(e.opId)) p.uuid,
+    };
+    return <Widget>[
+      for (final PosUnallocatedPayment p in e.unallocatedPayments)
+        if (p.isOpen)
+          UnallocatedPaymentTile(
+            key: ValueKey<String>('tile-${p.uuid}'),
+            opId: e.opId,
+            payment: p,
+            remainders: remainders,
+            remainder: p.remainder || split.contains(p.uuid),
+            onChanged: () => unawaited(_load()),
+          ),
+      for (final PosUnallocatedPayment p in remainders.of(e.opId))
+        if (!listed.contains(p.uuid))
+          UnallocatedPaymentTile(
+            key: ValueKey<String>('tile-${p.uuid}'),
+            opId: e.opId,
+            payment: p,
+            remainders: remainders,
+            remainder: true,
+            onChanged: () => unawaited(_load()),
+          ),
+    ];
+  }
+
   Widget _row(RzColors c, PosSyncError e, bool canResolve) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: <Widget>[
@@ -490,6 +528,9 @@ class _SyncErrorsCardState extends State<SyncErrorsCard> {
             style: RzType.body.copyWith(color: c.fgMuted),
           ),
         ),
+      // Wave X: money that is on no bill: put on the bill or given back, here (never offline: both are the
+      // server's own actions)
+      if (!limitedMode(context)) ..._unallocated(e),
       if (canResolve)
         Wrap(
           spacing: 8,

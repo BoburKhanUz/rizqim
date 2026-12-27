@@ -140,6 +140,7 @@ class FpmPoolRoutingTest extends TestCase
             'checkout: delivery quote' => ['GET', '/api/v1/delivery/quote', 'store=1&lat=41.3&lng=69.2&subtotal=50000', '', $customer, 'fpm_default'],
             'checkout: pickup slots' => ['GET', '/api/v1/stores/1/branches/2/pickup-slots', '', '', $customer, 'fpm_default'],
             'checkout: the cart\'s store (branches, payment methods)' => ['GET', '/api/v1/stores', 'for=checkout', '', $customer, 'fpm_default'],
+            'checkout: the same with the address pin' => ['GET', '/api/v1/stores', 'for=checkout&lat=41.3&lng=69.2', '', $customer, 'fpm_default'],
             'checkout' => ['POST', '/api/v1/orders', '', '', $customer, 'fpm_default'],
             'order cancel' => ['POST', '/api/v1/orders/x1/cancel', '', '', $customer, 'fpm_default'],
             'Mini App sign-in' => ['POST', '/api/v1/auth/telegram', '', '', '', 'fpm_default'],
@@ -183,7 +184,7 @@ class FpmPoolRoutingTest extends TestCase
     public function test_checkout_reads_are_not_in_the_market_pool(): void
     {
         $cart = (string) file_get_contents(base_path('../customer/miniapp/src/pages/Cart.tsx'));
-        $this->assertStringContainsString("api.get<ApiResponse<StoreListItem[]>>('/stores', { params: { for: 'checkout' } })", $cart,
+        $this->assertStringContainsString("api.get<ApiResponse<StoreListItem[]>>('/stores', { params: { for: 'checkout', ...point } })", $cart,
             'the cart asks for its store (branches, payment methods, order lock) with for=checkout');
         $this->assertStringContainsString("'/delivery/quote'", (string) file_get_contents(base_path('../customer/miniapp/src/hooks/useDeliveryQuote.ts')));
         $this->assertStringContainsString('/pickup-slots', (string) file_get_contents(base_path('../customer/miniapp/src/components/catalog/PickupTimePicker.tsx')));
