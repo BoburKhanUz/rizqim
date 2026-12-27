@@ -253,7 +253,15 @@ class _TerminalHomeState extends State<TerminalHome> {
 
   void _onAuth(AuthEvent e) {
     switch (e.kind) {
+      case AuthEventKind.terminalRevoked || AuthEventKind.terminalForgotten:
+        // Another terminal next: nothing of this one is sent again
+        _s.lostRequests.ownedBy(null);
+        return;
       case AuthEventKind.staffSignedIn:
+        // Money review: the server scopes an Idempotency-Key by the person. The requests kept for a lost answer
+        // belong to whoever made them: the same person back after a lock resends them, another person does not
+        // (under their session the same key would be a new request: the payment recorded twice)
+        _s.lostRequests.ownedBy(_session.staffId);
         _notice = null;
         unawaited(_loadBootstrap());
       case AuthEventKind.staffSignedOut:

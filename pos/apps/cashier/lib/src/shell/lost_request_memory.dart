@@ -35,4 +35,14 @@ class LostRequestMemory {
 
   /// Another staff member or terminal: nothing of the one before is sent again.
   void clear() => _entries.clear();
+
+  Object? _owner;
+
+  /// The person signed in at the till now (`null`: the terminal was unpaired). The server scopes an
+  /// `Idempotency-Key` by the actor, so an entry is only ever sent again by the person who made it: when the
+  /// person changes the memory is emptied; the same person back after a lock keeps theirs.
+  void ownedBy(Object? staffId) {
+    if (staffId == null || (_owner != null && _owner != staffId)) clear();
+    _owner = staffId;
+  }
 }

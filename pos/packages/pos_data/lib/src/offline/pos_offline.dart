@@ -862,8 +862,18 @@ class PosOffline {
     String? idempotencyKey,
   }) async {
     _guard('orders.manage', changing: true);
-    final PosOrderItem? item = order(uuid).item(itemId);
+    final PosOrder current = order(uuid);
+    final PosOrderItem? item = current.item(itemId);
     if (item == null) throw const PosOfflineUnavailable('Taom topilmadi.');
+    if (current.status == 'ready' && current.channel == 'pos_hall') {
+      // As the server (PosSyncApplier::void, PosOrderService::isReadyUnpaidCounterOrder): a `ready` order takes a
+      // void only when it is a counter order. Queued on a hall order it would come back rejected `order_closed`
+      // after the till had already shown the line as gone.
+      throw const PosOfflineUnavailable(
+        "Tayyor bo'lgan stol buyurtmasidan taom o'chirilmaydi: buyurtma yopilishga tayyor. Xato bo'lsa, internet "
+        "tiklangach menejer bilan tuzating.",
+      );
+    }
     if (item.wasSent) {
       throw const PosOfflineUnavailable(
         "Oshxonaga yuborilgan taomni internetsiz o'chirib bo'lmaydi: menejer tasdig'i kerak.",
@@ -1697,6 +1707,38 @@ class PosOffline {
     '/v1/pos/sync/errors/$opId/resolve',
     (Object? data) => PosSyncError.fromJson(dataObject(data)),
     body: <String, Object?>{'resolution': resolution, 'note': ?note},
+  );
+
+  /// Wave X: `POST /pos/sync/payments/{uuid}/attach`: puts an unallocated payment onto a bill of its order (the one
+  /// named, else the order's one unpaid bill, else a new single bill). [PosRejected] `bill_required` (`data.bills`):
+  /// several open bills, name one; [PosConflict] `order_closed`: only a refund is left. Needs `orders.cancel`.
+  /// A lost answer is retried with the same [idempotencyKey] ([PosException.idempotencyKey]).
+  Future<PosPaymentAttached> attachPayment(
+    String paymentUuid, {
+    String? billUuid,
+    String? idempotencyKey,
+  }) => _http.mutate(
+    'POST',
+    '/v1/pos/sync/payments/$paymentUuid/attach',
+    (Object? data) => PosPaymentAttached.fromJson(dataObject(data)),
+    idempotencyKey: idempotencyKey,
+    body: <String, Object?>{'bill_uuid': ?billUuid},
+  );
+
+  /// Wave X: `POST /pos/sync/payments/{uuid}/refund`: gives an unallocated payment back to the guest, whole (cash
+  /// from an open shift's drawer: [PosConflict] `shift_not_open`, `not_enough_cash`; a card payment is reversed on
+  /// the bank terminal). No fiscal refund receipt. Needs `pos.refund`.
+  Future<PosPaymentGivenBack> refundPayment(
+    String paymentUuid, {
+    required String reason,
+    String? shiftUuid,
+    String? idempotencyKey,
+  }) => _http.mutate(
+    'POST',
+    '/v1/pos/sync/payments/$paymentUuid/refund',
+    (Object? data) => PosPaymentGivenBack.fromJson(dataObject(data)),
+    idempotencyKey: idempotencyKey,
+    body: <String, Object?>{'reason': reason, 'shift_uuid': ?shiftUuid},
   );
 
   /// Hozir yuborish (aloqa qaytgan bo'lsa). The answer is that of an attempt made for this call: one that left earlier,

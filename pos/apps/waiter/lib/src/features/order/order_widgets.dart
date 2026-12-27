@@ -185,6 +185,15 @@ class OrderLineTile extends StatelessWidget {
                             fontStyle: FontStyle.italic,
                           ),
                         ),
+                      // Wave X: a pre-ordered dish that cannot be cooked now: the kitchen will not get it
+                      if (item.notCounted)
+                        Text(
+                          "Yo'q edi, hisobga kirmaydi: ${item.unavailableReason} Olib tashlang yoki almashtiring.",
+                          key: ValueKey<String>('item-unavailable-${item.id}'),
+                          style: RzType.footnote.copyWith(
+                            color: c.dangerSoftFg,
+                          ),
+                        ),
                       if (voided && (item.voidReason ?? '').isNotEmpty)
                         Text(
                           'Sabab: ${item.voidReason}',
@@ -214,7 +223,8 @@ class OrderLineTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  item.totalPrice.format(),
+                  // (a flagged pre-order line is not money: no price)
+                  item.notCounted ? '—' : item.totalPrice.format(),
                   style: RzType.body.copyWith(
                     color: voided ? c.fgSubtle : c.fg,
                     decoration: voided ? TextDecoration.lineThrough : null,

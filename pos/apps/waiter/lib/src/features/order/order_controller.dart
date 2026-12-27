@@ -66,6 +66,10 @@ class OrderController extends ChangeNotifier {
   /// Qisqa xabar (ekran uni pastda ko'rsatadi): `(matn, xatomi)`.
   void Function(String message, {bool error})? onNotice;
 
+  /// Wave X: a send was refused 422 `item_unavailable` for this line ([reason] is the server's text): the page
+  /// points at it and offers to remove or replace it.
+  void Function(PosOrderItem item, String reason)? onItemUnavailable;
+
   PosRefreshScheduler? _scheduler;
   StreamSubscription<PosCatalog>? _catalogSub;
   Timer? _retry;
@@ -665,6 +669,27 @@ class OrderController extends ChangeNotifier {
         unawaited(_loadBill());
       } on Object {
         // yangilab bo'lmadi: xabar baribir ko'rsatiladi
+      }
+    }
+    if (e is PosRejected && e.reason == 'item_unavailable') {
+      // Nothing reached the kitchen: the order is read again (the line carries the reason) and the page asks what
+      // to do with that line
+      try {
+        order = await data.orders.get(uuid);
+      } on Object {
+        // the next poll shows it
+      }
+      final int? itemId = (e.data['item_id'] as num?)?.toInt();
+      PosOrderItem? line;
+      for (final PosOrderItem i in order?.items ?? const <PosOrderItem>[]) {
+        if (i.id == itemId) line = i;
+      }
+      final void Function(PosOrderItem item, String reason)? ask =
+          onItemUnavailable;
+      if (line != null && ask != null) {
+        lastError = e.message;
+        ask(line, e.message);
+        return;
       }
     }
     final String text = describeError(e);

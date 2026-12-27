@@ -444,6 +444,7 @@ class PosOrderItem {
     this.voidedAt,
     this.voidedBy,
     this.voidReason,
+    this.unavailableReason,
     this.setParts,
     this.courseNo,
     this.weightStatus,
@@ -480,6 +481,7 @@ class PosOrderItem {
     voidedAt: j.dateOrNull('voided_at'),
     voidedBy: PosRef.maybe(j, 'voided_by'),
     voidReason: j.strOrNull('void_reason'),
+    unavailableReason: j.strOrNull('unavailable_reason'),
     setParts: PosSetPart.listOf(j['set_parts']),
     courseNo: j.intOrNull('course_no'),
     weightStatus: PosWeightStatus.fromWire(j.strOrNull('weight_status')),
@@ -517,6 +519,18 @@ class PosOrderItem {
   final DateTime? voidedAt;
   final PosRef? voidedBy;
   final String? voidReason;
+
+  /// Wave X: a pre-order line whose dish was unavailable when the guests arrived (`unavailable_reason`: the server's
+  /// own Uzbek text: stop-list, the batch ran out). Nothing was taken for it; sending it checks again and answers 422
+  /// `item_unavailable` (`data.item_id`) while it still is.
+  final String? unavailableReason;
+
+  bool get isUnavailable =>
+      unavailableReason != null && unavailableReason!.isNotEmpty && !isVoid;
+
+  /// Wave X: a flagged pre-order line that never went to the kitchen is not part of the money: the server counts it
+  /// 0 in the order's totals and voids it when the bill is created, so it never stands in the way of a payment.
+  bool get notCounted => isUnavailable && !wasSent;
 
   /// P6-15: kompleks qatorining tarkibi (sotuv paytidagi nusxa; kompleks emas — `null`).
   final List<PosSetPart>? setParts;

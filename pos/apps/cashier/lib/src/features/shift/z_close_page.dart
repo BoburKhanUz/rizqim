@@ -288,6 +288,19 @@ class _ZClosePageState extends State<ZClosePage> {
                   ),
                 ],
               ),
+              // Wave X: a QR refund the provider has not answered yet is told before the Z. A warning only: the
+              // shift closes all the same
+              if (widget.report.pendingQrRefunds.count > 0) ...<Widget>[
+                const SizedBox(height: 16),
+                NoticeBanner(
+                  key: const ValueKey<String>('z-pending-qr'),
+                  message:
+                      "QR qaytarish kutilmoqda: ${widget.report.pendingQrRefunds.count} ta, "
+                      "${widget.report.pendingQrRefunds.amount.format()}. Provayder hali javob bermadi. Smenani "
+                      "yopish mumkin: tasdiqlangach qaytarish keyingi smena hisobotida ko'rinadi.",
+                  tone: StatusTone.warning,
+                ),
+              ],
               const SizedBox(height: 16),
               RzButton(
                 key: const ValueKey<String>('z-close'),

@@ -18,6 +18,7 @@ import 'lan/lan_publisher.dart';
 import 'printing/bill_print_service.dart';
 import 'printing/printing_service.dart';
 import 'shell/lost_request_memory.dart';
+import 'shell/sync_remainders.dart';
 import 'storage/shell_settings.dart';
 
 /// Ulangan terminal uchun real-time (kalit sozlanmagan yoki terminal filialsiz bo'lsa `null`).
@@ -86,6 +87,10 @@ class CashierServices {
   /// M5 S5 (review M1): to'lov jarayonda (to'lov sahifasi, tez kassaning to'lovi): "Yangilash" kutadi.
   /// Audit F7: payments whose answer was lost, kept per bill for the run of the app (`LostRequest`).
   final LostRequestMemory lostRequests = LostRequestMemory();
+
+  /// Wave X: what was split off an unallocated payment when it went onto a bill and is still to be given back
+  /// (`SyncErrorsCard`); the server's error list does not name it, so the till remembers the attach answer.
+  final SyncRemainders syncRemainders = SyncRemainders();
 
   /// Audit F3: the offline journal could not be opened at start (`JournalStart.failed`): the till runs without the
   /// offline mode and shows `JournalFailedBanner` on every screen.

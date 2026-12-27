@@ -59,26 +59,46 @@ String refundEffect(String tender) => switch (tender) {
 /// Smena ichida pul qaytarish (POS_SPEC 2.10): qaysi to'lovdan (naqd, karta, QR, avans, nasiya), qancha, sabab;
 /// `pos.refund` yoki menejer tasdig'i. Qaytarish cheki chop etiladi, naqdda kassa qutisi ochiladi. [refunds] — shu
 /// buyurtmaning avvalgi qaytarishlari (to'lovdan qancha qolganini bilish uchun).
+///
+/// Wave X (audit au3 M1), [reversal]: a payment on a bill that is NOT fully paid (a part payment: the guest left, the
+/// wrong tender) is given back whole by the same request: the amount is fixed, there is no refund receipt (the bill
+/// has no sale receipt; `fiscal.status` = `not_required`), the bill left without a payment is voided on the server.
 Future<PosRefund?> showRefundDialog(
   BuildContext context, {
   required PosBill bill,
   PosOrder? order,
   List<PosRefund> refunds = const <PosRefund>[],
+  bool reversal = false,
 }) => showScopedDialog<PosRefund>(
   context,
-  (BuildContext _) => _RefundDialog(bill: bill, order: order, refunds: refunds),
+  (BuildContext _) => _RefundDialog(
+    bill: bill,
+    order: order,
+    refunds: refunds,
+    reversal: reversal,
+  ),
 );
+
+/// Wave X: the bill is still being paid (open or printed, its payments not covering it) and holds a payment that can
+/// be given back: "To'lovni qaytarish" reverses it whole.
+bool canReversePayment(PosBill bill, List<PosRefund> refunds) =>
+    !bill.isPaid &&
+    bill.status != 'void' &&
+    bill.dueAmount.isPositive &&
+    hasRefundable(bill, refunds);
 
 class _RefundDialog extends StatefulWidget {
   const _RefundDialog({
     required this.bill,
     this.order,
     this.refunds = const <PosRefund>[],
+    this.reversal = false,
   });
 
   final PosBill bill;
   final PosOrder? order;
   final List<PosRefund> refunds;
+  final bool reversal;
 
   @override
   State<_RefundDialog> createState() => _RefundDialogState();
@@ -121,7 +141,10 @@ class _RefundDialogState extends State<_RefundDialog> {
 
   Future<void> _submit() async {
     final PosPayment? p = _payment;
-    final PosMoney? amount = parseMoney(_amount.text);
+    // A reversal is always the whole of what is left of the payment
+    final PosMoney? amount = widget.reversal && p != null
+        ? _left(p)
+        : parseMoney(_amount.text);
     final String reason = _reason.text.trim();
     setState(() {
       _error = p == null
@@ -154,6 +177,28 @@ class _RefundDialogState extends State<_RefundDialog> {
         ),
       );
       if (!mounted) return;
+      if (refund.fiscal.status == 'not_required') {
+        // Wave X: a payment reversed on an unpaid bill: no refund receipt exists or will come. Cash leaves the
+        // drawer all the same
+        if ((refund.method ?? p.tender) == 'cash') {
+          ReceiptPrinter(scope).openDrawer();
+        }
+        showPosMessage(context, switch (refund.method ?? p.tender) {
+          'prepayment' =>
+            '${refund.amount.format()} bron avansiga qaytdi: kassadan pul chiqmadi.',
+          'account' =>
+            'Mijoz qarzi ${refund.amount.format()} ga kamaydi: kassadan pul chiqmadi.',
+          'voucher' =>
+            '${refund.amount.format()} sertifikatga qaytdi: kassadan pul chiqmadi.',
+          'cash' =>
+            "${refund.amount.format()} mijozga qaytarildi (kassadan). Qaytarish cheki chiqmaydi: schyot "
+                "to'lanmagan edi.",
+          _ =>
+            "${refund.amount.format()} qaytarildi. Qaytarish cheki chiqmaydi: schyot to'lanmagan edi.",
+        });
+        Navigator.pop(context, refund);
+        return;
+      }
       final PosFiscalReceiptDetail? detail = await receiptOf(
         scope.data,
         refund.fiscal,
@@ -203,6 +248,12 @@ class _RefundDialogState extends State<_RefundDialog> {
         setState(() {
           _busy = false;
           _unknown = e is PosConflict && e.reason == 'qr_refund_unknown';
+          // Wave X: the server tells what is left of the payment (`reversal_must_be_full`, `left`): the dialog
+          // takes that amount, the cashier confirms once more
+          if (e is PosRejected && e.reason == 'reversal_must_be_full') {
+            final PosMoney? left = PosMoney.tryParse(e.data['left']);
+            if (left != null) _amount.text = moneyText(left);
+          }
           // Kept in the dialog: the cashier reads why (reverse_exceeds_*...) and picks another amount
           // P6-41: a QR payment is reversed by the provider (whole only; a refusal keeps it blocked, never cash)
           _error = switch (e) {
@@ -222,7 +273,7 @@ class _RefundDialogState extends State<_RefundDialog> {
   Widget build(BuildContext context) {
     final RzColors c = context.rz;
     return AlertDialog(
-      title: const Text('Pulni qaytarish'),
+      title: Text(widget.reversal ? "To'lovni qaytarish" : 'Pulni qaytarish'),
       content: SizedBox(
         width: 460,
         child: SingleChildScrollView(
@@ -231,8 +282,13 @@ class _RefundDialogState extends State<_RefundDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Text(
-                "Faqat shu smenada olingan to'lov qaytariladi: naqd, karta, QR, bron avansi yoki nasiya. Qaytarish "
-                "cheki asl sotuv chekiga bog'lanadi.",
+                widget.reversal
+                    ? "Schyot hali to'liq to'lanmagan: undagi to'lov faqat to'liq qaytariladi. Qaytarish cheki "
+                          "chiqmaydi (sotuv cheki hali yo'q). To'lovsiz qolgan schyot bekor bo'ladi va buyurtmani "
+                          "qayta hisoblash, o'zgartirish yoki bekor qilish mumkin."
+                    : "Faqat shu smenada olingan to'lov qaytariladi: naqd, karta, QR, bron avansi yoki nasiya. "
+                          "Qaytarish cheki asl sotuv chekiga bog'lanadi.",
+                key: const ValueKey<String>('refund-intro'),
                 style: RzType.body.copyWith(color: c.fgMuted),
               ),
               const SizedBox(height: 12),
@@ -266,7 +322,15 @@ class _RefundDialogState extends State<_RefundDialog> {
                 ),
               ],
               const SizedBox(height: 12),
-              MoneyField(controller: _amount, label: 'Qaytariladigan summa'),
+              if (widget.reversal)
+                AmountRow(
+                  key: const ValueKey<String>('reversal-amount'),
+                  label: "Qaytariladi (to'liq)",
+                  amount: _payment == null ? PosMoney.zero : _left(_payment!),
+                  bold: true,
+                )
+              else
+                MoneyField(controller: _amount, label: 'Qaytariladigan summa'),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,

@@ -150,6 +150,10 @@ class _OrderPageState extends State<OrderPage> {
 
   void _showNotice(OrderNotice n) {
     if (!mounted) return;
+    if (n.unavailableItem != null) {
+      unawaited(_unavailable(n.unavailableItem!, n.message));
+      return;
+    }
     final RzColors c = context.rz;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -164,6 +168,62 @@ class _OrderPageState extends State<OrderPage> {
 
   Future<T> _approve<T>(Future<T> Function(String? token) action) =>
       withApproval<T>(context, action);
+
+  /// Wave X: the kitchen will not get this pre-ordered line (422 `item_unavailable`): the cashier removes it, or
+  /// removes it and picks another dish from the menu.
+  Future<void> _unavailable(PosOrderItem item, String reason) async {
+    final OrderController ctl = _ctl!;
+    final String? choice = await showDialog<String>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        key: const ValueKey<String>('item-unavailable-dialog'),
+        title: Text('${item.displayName}: mavjud emas'),
+        content: SizedBox(
+          width: 440,
+          child: Text(
+            "$reason\n\nHech narsa oshxonaga yuborilmadi. Bu taomni olib tashlang yoki boshqasiga almashtiring, "
+            "keyin qayta yuboring.",
+          ),
+        ),
+        actions: <Widget>[
+          RzButton(
+            label: 'Yopish',
+            variant: RzButtonVariant.ghost,
+            onPressed: () => Navigator.pop(context),
+          ),
+          RzButton(
+            key: const ValueKey<String>('unavailable-replace'),
+            label: 'Almashtirish',
+            variant: RzButtonVariant.secondary,
+            onPressed: () => Navigator.pop(context, 'replace'),
+          ),
+          RzButton(
+            key: const ValueKey<String>('unavailable-remove'),
+            label: 'Olib tashlash',
+            variant: RzButtonVariant.danger,
+            onPressed: () => Navigator.pop(context, 'remove'),
+          ),
+        ],
+      ),
+    );
+    if (choice == null || !mounted) return;
+    // The line was never sent: no kitchen mark; the reason is the server's own
+    final bool ok = await ctl.voidItem(
+      item,
+      reason: 'Mavjud emas',
+      approve: _approve,
+    );
+    if (!ok || !mounted || choice != 'replace') return;
+    _searchFocus.requestFocus();
+    // After the controller's own "Taom o'chirildi" (its notices arrive asynchronously): this one stays on top
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted) return;
+    _showNotice(
+      const OrderNotice(
+        "Olib tashlandi. O'rniga menyudan boshqa taom tanlang.",
+      ),
+    );
+  }
 
   // --- menyu ---------------------------------------------------------------------------------------------------------
 

@@ -575,11 +575,210 @@ class _PaymentPageState extends State<PaymentPage> {
         _tipApproval = null;
         _tipApprovalFor = null;
       }
-      if (mounted) _refused(e, tenders);
+      if (e is PosRejected && e.reason == 'nothing_to_pay') {
+        // Wave X: the server's bill has nothing to pay (a 100% discount given meanwhile): no money is taken; the
+        // bill is read again and the page offers to close it without a payment
+        await _reloadBill(e.message);
+      } else if (mounted) {
+        _refused(e, tenders);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  // --- to'lovsiz yopish (100% chegirma) ------------------------------------------------------------------------------
+
+  /// Wave X: nothing is owed on this bill and nothing was paid into it (a 100% discount): it is closed with one
+  /// button and no tender (`tenders: []`).
+  bool get _nothingToPay =>
+      !_bill.total.isPositive &&
+      !_bill.isPaid &&
+      _bill.status != 'void' &&
+      !_bill.isTaken;
+
+  /// The bill as the server has it now (after `nothing_to_pay`); the tenders entered so far are dropped: none of
+  /// them was taken.
+  Future<void> _reloadBill(String message) async {
+    final PosScope scope = _scope;
+    PosBill? fresh;
+    try {
+      final PosBilling billing = await scope.data.billing.bills(
+        _bill.orderUuid,
+      );
+      for (final PosBill b in billing.bills) {
+        if (b.uuid == _bill.uuid) fresh = b;
+      }
+    } on PosException {
+      fresh = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      if (fresh != null) _bill = fresh;
+      _parts.clear();
+      _formError = null;
+    });
+    showPosMessage(context, message);
+  }
+
+  Future<void> _closeFree() async {
+    if (_busy) return;
+    if (limitedMode(context)) {
+      showPosMessage(context, _freeNeedsInternet);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _blocking = null;
+    });
+    try {
+      // The same lost-request memory as a payment of this bill: an answer that never came is asked again with the
+      // same key, so the bill is never closed twice
+      final PosBillResult r = await _lost.run<PosBillResult>(
+        context,
+        'complimentary',
+        (String? token, String? key) => _scope.data.billing.pay(
+          _bill.uuid,
+          tenders: const <PosTenderInput>[],
+          shiftUuid: _scope.session.shift?.uuid,
+          approvalToken: token,
+          idempotencyKey: key,
+        ),
+      );
+      if (!mounted) return;
+      _bill = r.bill;
+      await _afterPayment(r, openDrawer: false);
+    } on PosOfflineUnavailable catch (e) {
+      if (mounted) showPosMessage(context, e.message);
+    } on PosNetworkException {
+      if (mounted) {
+        showPosMessage(
+          context,
+          "Aloqa yo'q: schyot yopilgani noma'lum. Buyurtma saqlanib turibdi: internet tiklangach shu tugmani qayta "
+          "bosing — ikki marta yopilmaydi.",
+        );
+      }
+    } on PosConflict catch (e) {
+      if (e.reason == 'shift_not_open' || e.reason == PosReasons.shiftClosed) {
+        if (e.reason == PosReasons.shiftClosed) unawaited(reloadShift(_scope));
+        if (mounted) setState(() => _blocking = e);
+      } else if (mounted) {
+        showPosError(context, e);
+      }
+    } on PosApprovalCancelled {
+      // The manager's PIN was not given: nothing happened
+    } on PosRejected catch (e) {
+      if (e.reason == 'tenders_required') {
+        // The bill has something to pay after all (the discount was changed meanwhile): the usual form
+        await _reloadBill(
+          "Schyot o'zgargan: endi to'lanadigan summa bor. To'lov turini tanlang.",
+        );
+      } else if (mounted) {
+        showPosError(context, e);
+      }
+    } on Object catch (e) {
+      if (mounted) showPosError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  static const String _freeNeedsInternet =
+      "To'lovsiz yopish uchun internet kerak. Buyurtma saqlanib turibdi: internet tiklangach shu tugmani bosing.";
+
+  Widget _freeClose(RzColors c) {
+    final bool limited = limitedMode(context);
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.all(16),
+          children: <Widget>[
+            PosCard(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Icon(Icons.redeem_rounded, size: 56, color: c.fgMuted),
+                  const SizedBox(height: 12),
+                  Text(
+                    "To'lanadigan summa yo'q",
+                    key: const ValueKey<String>('payment-free-title'),
+                    textAlign: TextAlign.center,
+                    style: RzType.title.copyWith(color: c.fg),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    "Bu schyotga 100% chegirma berilgan. Pul olinmaydi va fiskal chek chiqmaydi: schyot to'lovsiz "
+                    "yopiladi va smena hisobotida alohida ko'rinadi.",
+                    textAlign: TextAlign.center,
+                    style: RzType.body.copyWith(color: c.fgMuted),
+                  ),
+                  const SizedBox(height: 12),
+                  AmountRow(
+                    label: 'Taomlar',
+                    amount: _bill.subtotal,
+                    muted: true,
+                  ),
+                  if (!_bill.discount.isZero)
+                    AmountRow(
+                      label: 'Chegirma',
+                      amount: _bill.discount.abs(),
+                      negative: true,
+                    ),
+                  AmountRow(
+                    label: "To'lanadi",
+                    amount: _bill.total,
+                    bold: true,
+                  ),
+                  if (limited) ...<Widget>[
+                    const SizedBox(height: 12),
+                    const NoticeBanner(
+                      key: ValueKey<String>('payment-free-offline'),
+                      message: _freeNeedsInternet,
+                      icon: Icons.wifi_off_rounded,
+                    ),
+                  ],
+                  if (_blocking != null) ...<Widget>[
+                    const SizedBox(height: 12),
+                    _shiftBanner(),
+                  ],
+                  const SizedBox(height: 16),
+                  // Never focused, as "To'lash": a plain Enter cannot close a bill; Ctrl+Enter does
+                  ExcludeFocus(
+                    child: RzButton(
+                      key: const ValueKey<String>('payment-close-free'),
+                      label: "Yopish, to'lov yo'q",
+                      icon: Icons.check_rounded,
+                      size: RzButtonSize.lg,
+                      fullWidth: true,
+                      loading: _busy,
+                      onPressed: _busy || limited ? null : _closeFree,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _shiftBanner() => NoticeBanner(
+    message: _blocking!.message,
+    tone: StatusTone.danger,
+    action: RzButton(
+      label: 'Smenani ochish',
+      variant: RzButtonVariant.secondary,
+      onPressed: () {
+        final PosScope scope = _scope;
+        Navigator.of(context).popUntil((Route<Object?> r) => r.isFirst);
+        scope.go(CashierDestination.shift);
+      },
+    ),
+  );
 
   /// To'lov rad etildi: korxona limiti, sertifikat qoldig'i va boshqalar oddiy matn bilan (naqd/karta taklifi); ochiq
   /// formadagi xodim yoki sertifikat qayta o'qiladi (qoldiq o'zgargan bo'lishi mumkin).
@@ -643,6 +842,15 @@ class _PaymentPageState extends State<PaymentPage> {
       // Rebuilt: the back arrow is held too while the receipt is read ([_settling])
       setState(() => _finished = true);
       await printSale(context, r.bill, widget.order, openDrawer: openDrawer);
+      if (!mounted) return;
+      _close(PaymentOutcome(bill: r.bill, orderClosed: r.order.isClosed));
+      return;
+    }
+    if (r.bill.fiscal.status == 'not_required') {
+      // Wave X: a bill a 100% discount took whole: paid with no payment, no fiscal receipt is due or awaited. The
+      // guest's slip says so; the drawer stays shut
+      setState(() => _finished = true);
+      await printSale(context, r.bill, widget.order);
       if (!mounted) return;
       _close(PaymentOutcome(bill: r.bill, orderClosed: r.order.isClosed));
       return;
@@ -770,8 +978,8 @@ class _PaymentPageState extends State<PaymentPage> {
       enabled: () => !_busy && _pending == null,
     ),
     PosConfirmPaymentIntent: PosShortcutAction<PosConfirmPaymentIntent>(
-      (_) => unawaited(_submit()),
-      enabled: () => _pending == null && _canSubmit,
+      (_) => unawaited(_nothingToPay ? _closeFree() : _submit()),
+      enabled: () => _pending == null && (_nothingToPay ? !_busy : _canSubmit),
     ),
     PosBackIntent: PosShortcutAction<PosBackIntent>(
       (_) => unawaited(_escape()),
@@ -806,8 +1014,9 @@ class _PaymentPageState extends State<PaymentPage> {
       ),
       // Review P6 wave 4 (C3): the page follows the till going offline and back (the QR panel's state)
       body: OfflineStatusBuilder(
-        builder: (BuildContext context, _) =>
-            _pending != null ? _fiscalWaiting(c) : _form(c),
+        builder: (BuildContext context, _) => _pending != null
+            ? _fiscalWaiting(c)
+            : (_nothingToPay ? _freeClose(c) : _form(c)),
       ),
     );
   }
@@ -971,19 +1180,7 @@ class _PaymentPageState extends State<PaymentPage> {
         ),
         const SizedBox(height: 12),
         if (_blocking != null) ...<Widget>[
-          NoticeBanner(
-            message: _blocking!.message,
-            tone: StatusTone.danger,
-            action: RzButton(
-              label: 'Smenani ochish',
-              variant: RzButtonVariant.secondary,
-              onPressed: () {
-                final PosScope scope = _scope;
-                Navigator.of(context).popUntil((Route<Object?> r) => r.isFirst);
-                scope.go(CashierDestination.shift);
-              },
-            ),
-          ),
+          _shiftBanner(),
           const SizedBox(height: 12),
         ],
         // Never focused: a plain Enter (a person's or a scanner's) cannot take money; Ctrl+Enter does

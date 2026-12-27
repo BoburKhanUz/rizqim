@@ -213,7 +213,9 @@ class BillingRepository {
     );
   }
 
-  /// `POST /pos/bills/{uuid}/payments`: bir yoki bir nechta to'lov turi. Jami qoldiqdan oshsa [PosRejected]
+  /// `POST /pos/bills/{uuid}/payments`: bir yoki bir nechta to'lov turi. Wave X: an empty [tenders] settles a bill
+  /// whose total is 0 (a 100% discount) with no payment and no receipt (`fiscal.status` = `not_required`); online
+  /// only. A tender on such a bill: [PosRejected] `nothing_to_pay`. Jami qoldiqdan oshsa [PosRejected]
   /// `overpayment` (`data.due`); ochiq smena bo'lmasa [PosConflict] `shift_not_open`. Choy puli buyurtma
   /// ofitsiantidan boshqa xodimga ([tipStaffId]) — filialning choy puli lavozimidan va `tips.manage` yoki menejer
   /// tasdig'i ([tipApprovalToken]) bilan; internetsiz tasdiq yo'q: server uni ofitsiantga yozadi.
@@ -230,6 +232,14 @@ class BillingRepository {
     _notOnLan(_tillOnly);
     final PosOffline? o = offline;
     if (o != null && o.active) {
+      if (tenders.isEmpty) {
+        // Wave X: a zero-total bill (a 100% discount) is closed by the server alone (no payment, no receipt, the
+        // manager's discount checked online). Nothing is queued and the order stays as it is on the till.
+        throw const PosOfflineUnavailable(
+          "To'lovsiz yopish (100% chegirma) uchun internet kerak. Buyurtma saqlanib turibdi: internet tiklangach "
+          "shu tugmani qayta bosing.",
+        );
+      }
       return o.pay(
         billUuid,
         tenders: tenders,

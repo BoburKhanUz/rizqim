@@ -831,7 +831,11 @@ class FakePosState {
     }
     // As the server's IdempotencyService: the same key (per actor and route) with the same body gets the first
     // successful answer again, with another body a 409
-    final String scope = '$token $method $path $idempotencyKey';
+    // (IdempotencyService::actorOf: the user, else the terminal. The same person signed in again resends under the
+    // same actor; another person's session is another actor, for whom the key is new)
+    final int? user = _staffTokens[token];
+    final String actor = user != null ? 'user:$user' : 'device:$token';
+    final String scope = '$actor $method $path $idempotencyKey';
     final String hash = _canonical(_decode(body));
     final (String, FakeResponse)? seen = _replays[scope];
     if (seen != null) {
@@ -1771,6 +1775,7 @@ class FakePosState {
       'voided_at': null,
       'voided_by': null,
       'void_reason': null,
+      'unavailable_reason': null,
     });
     return null;
   }
@@ -1990,6 +1995,10 @@ class FakePosState {
     return _ok(order, status: 201, message: 'Buyurtma ochildi.');
   }
 
+  /// Order item ids whose dish is back (stop-list lifted, a new batch): sending such a line flagged
+  /// `unavailable_reason` goes through and clears the flag. Any other flagged line answers 422 `item_unavailable`.
+  final Set<int> availableAgain = <int>{};
+
   List<int> _sendLines(Map<String, Object?> order, List<int>? ids) {
     final List<int> sent = <int>[];
     for (final Map<String, Object?> i in _items(order)) {
@@ -2049,6 +2058,18 @@ class FakePosState {
         "Buyurtma yopilgan yoki bekor qilingan: uni o'zgartirib bo'lmaydi.",
       );
     }
+    if (action.startsWith('items/') &&
+        action.endsWith('/void') &&
+        order['status'] == 'ready' &&
+        order['channel'] == 'pos_hall') {
+      // PosOrderService::void: a `ready` order takes a void only when it is a counter order
+      // (isReadyUnpaidCounterOrder); a ready hall order is no longer open
+      return _fail(
+        422,
+        'order_closed',
+        "Buyurtma yopilgan yoki bekor qilingan: uni o'zgartirib bo'lmaydi.",
+      );
+    }
     final FakeResponse? manage = _authorize(member, 'orders.manage', null);
     if (manage != null && action != 'cancel') return manage;
     if (action == 'request-bill') return _requestBill(order, data, member);
@@ -2095,6 +2116,31 @@ class FakePosState {
         if (sent.isNotEmpty) _itemsChanged(order, 'sent', sent);
         return _ok(order, message: "Taomlar qo'shildi.");
       case <String>['send']:
+        // PosOrderService::send (audit au3 H3): a pre-order line flagged unavailable at "Keldi" is checked again;
+        // still unavailable: 422 `item_unavailable` with the line, nothing sent
+        final List<int>? wanted = (data['item_ids'] as List<Object?>?)
+            ?.cast<int>();
+        for (final Map<String, Object?> i in _items(order)) {
+          if (i['kitchen_status'] != 'pending' ||
+              i['unavailable_reason'] == null) {
+            continue;
+          }
+          final bool chosen = wanted == null
+              ? i['fire_mode'] != 'hold'
+              : wanted.contains(i['id']);
+          if (!chosen) continue;
+          if (!availableAgain.contains(i['id'])) {
+            return FakeResponse(422, <String, Object?>{
+              'success': false,
+              'message': i['unavailable_reason'],
+              'data': <String, Object?>{
+                'reason': 'item_unavailable',
+                'item_id': i['id'],
+              },
+            });
+          }
+          i['unavailable_reason'] = null;
+        }
         final List<int> sent = _sendLines(
           order,
           (data['item_ids'] as List<Object?>?)?.cast<int>(),

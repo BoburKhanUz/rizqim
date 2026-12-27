@@ -4,6 +4,7 @@ import 'package:pos_data/pos_data.dart';
 import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
+import '../../shell/destinations.dart';
 import '../../shell/pos_scope.dart';
 import '../billing/cashier_ui.dart';
 import '../billing/receipts.dart';
@@ -36,6 +37,9 @@ class _RepaymentDialogState extends State<_RepaymentDialog> {
   /// Javob kelmagan to'lov: o'sha kalit bilan qayta yuboriladi.
   String? _key;
 
+  /// 409 `repayment_needs_shift`: the server's message (a cash repayment with no open shift).
+  String? _needsShift;
+
   Future<void> _submit() async {
     final String? error = _draft.validate(
       max: widget.account.balance,
@@ -43,7 +47,10 @@ class _RepaymentDialogState extends State<_RepaymentDialog> {
     );
     setState(() => _error = error);
     if (error != null) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _needsShift = null;
+    });
     final PosScope scope = PosScope.of(context);
     try {
       final PosAccountWithEntries r = await scope.data.accounts.repay(
@@ -89,12 +96,27 @@ class _RepaymentDialogState extends State<_RepaymentDialog> {
           _error = "Aloqa yo'q: to'lov holati noma'lum. Qayta yuborish xavfsiz — ikki marta yozilmaydi.";
         });
       }
+    } on PosConflict catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        // Wave X (audit au1 F1): cash is taken into an open shift's drawer: the server's own words stay in the
+        // dialog, with the way to the shift page. A card repayment needs no shift
+        if (e.reason == 'repayment_needs_shift') _needsShift = e.message;
+      });
+      if (e.reason != 'repayment_needs_shift') showPosError(context, e);
     } on Object catch (e) {
       if (mounted) {
         setState(() => _busy = false);
         showPosError(context, e);
       }
     }
+  }
+
+  void _openShift() {
+    final PosScope scope = PosScope.of(context);
+    Navigator.of(context).popUntil((Route<Object?> r) => r.isFirst);
+    scope.go(CashierDestination.shift);
   }
 
   @override
@@ -124,8 +146,25 @@ class _RepaymentDialogState extends State<_RepaymentDialog> {
                 draft: _draft,
                 amountLabel: "To'lanadigan summa",
                 error: _error,
-                onChanged: () => setState(() => _error = null),
+                onChanged: () => setState(() {
+                  _error = null;
+                  _needsShift = null;
+                }),
               ),
+              if (_needsShift != null) ...<Widget>[
+                const SizedBox(height: 12),
+                NoticeBanner(
+                  key: const ValueKey<String>('repay-needs-shift'),
+                  message: _needsShift!,
+                  tone: StatusTone.danger,
+                  action: RzButton(
+                    key: const ValueKey<String>('repay-open-shift'),
+                    label: 'Smenani ochish',
+                    variant: RzButtonVariant.secondary,
+                    onPressed: _openShift,
+                  ),
+                ),
+              ],
             ],
           ),
         ),

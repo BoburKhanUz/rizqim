@@ -241,6 +241,33 @@ extension PosShiftReportContinued on PosShiftReport {
   PosReportTotal get continued => PosReportTotal.of(PosJson(raw), 'continued');
 }
 
+/// Wave X: optional parts of the X/Z a server before the audit fixes (or a Z kept before them) does not send. A
+/// missing key reads as an empty total ([PosReportTotal.count] == 0), so nothing is shown.
+extension PosShiftReportAuditLines on PosShiftReport {
+  PosJson get _raw => PosJson(raw);
+
+  /// `refunds.late`: refunds of an earlier (closed) shift's payments, recorded on this shift.
+  PosReportTotal get lateRefunds => _part('refunds', 'late');
+
+  /// `refunds.pending_qr`: QR refunds asked on this shift the provider has not answered yet. A warning before the Z,
+  /// never a refusal.
+  PosReportTotal get pendingQrRefunds => _part('refunds', 'pending_qr');
+
+  /// `discounts.complimentary`: bills a 100% discount took whole (closed with no payment and no receipt).
+  PosReportTotal get complimentary => _part('discounts', 'complimentary');
+
+  /// `late_payments`: money the till took offline that reached the server after its shift had closed. Its own
+  /// line: not in `sales`, `by_tender` or the expected cash of this shift.
+  PosReportTotal get latePayments => PosReportTotal.of(_raw, 'late_payments');
+
+  PosReportTotal _part(String section, String key) {
+    final PosJson? parent = _raw.objOrNull(section);
+    return parent == null
+        ? const PosReportTotal()
+        : PosReportTotal.of(parent, key);
+  }
+}
+
 /// Hisobotdagi soni va summasi (ba'zida naqd qismi bilan).
 class PosReportTotal {
   const PosReportTotal({

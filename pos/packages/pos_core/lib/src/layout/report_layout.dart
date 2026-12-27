@@ -71,6 +71,17 @@ PrintLayout layoutShiftReport(ShiftReport r, PaperWidth paper) {
     amount("To'lovlar", continued.amount, count: continued.count);
   }
 
+  if (r.extras.isNotEmpty || r.warnings.isNotEmpty) {
+    // Wave X: apart from the sales and the drawer above
+    section('ALOHIDA QAYDLAR');
+    for (final ReportAmount t in r.extras) {
+      amount(t.label, t.amount, count: t.count);
+    }
+    for (final String note in r.warnings) {
+      w.text(note);
+    }
+  }
+
   if (r.vouchers.isNotEmpty) {
     // P6-43: a certificate sold is an advance (not a sale); redeemed is the prepaid part of the sale receipts
     section('SERTIFIKATLAR');
