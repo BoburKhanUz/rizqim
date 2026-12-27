@@ -57,11 +57,8 @@ class PhoneLoginController extends Controller
         // Audit S3: no SMS to a phone that holds no account (anybody could make the platform text any +998 number,
         // on its budget). The answer is the same either way, so it does not tell who is registered. A customer app
         // that signs new people up by phone needs auth.phone_login.sms_to_unknown_phones
-        if (!config('auth.phone_login.sms_to_unknown_phones') && !$this->holdsAnAccount($request->phone)) {
-            return $this->success(['code' => null], 'Tasdiqlash kodi yuborildi.');
-        }
-
-        $sent = $this->otp->send($request->phone);
+        $known = config('auth.phone_login.sms_to_unknown_phones') || $this->holdsAnAccount($request->phone);
+        $sent = $known ? $this->otp->send($request->phone) : ['sent' => true, 'rate_limited' => false, 'code' => ''];
 
         // Review 17 M3: the gateway's own limit answers like ours (429, "Juda ko'p urinish...")
         if ($sent['rate_limited']) {

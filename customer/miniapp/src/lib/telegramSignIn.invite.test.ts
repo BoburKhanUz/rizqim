@@ -48,7 +48,8 @@ describe('sign-in with a refused staff invite', () => {
     expect((post.mock.calls[0][1] as Record<string, unknown>).skip_invite).toBeUndefined();
     expect(post.mock.calls[1][1]).toMatchObject({ initData: 'initData', start_param: 'invite_emp_abc', skip_invite: true });
     expect(useAuthStore.getState().token).toBe('tok');
-    expect(useDialogQueue.getState().queue.map((request) => request.message)).toEqual([REFUSAL]);
+    // The dialogs are loaded on demand
+    await vi.waitFor(() => expect(useDialogQueue.getState().queue.map((request) => request.message)).toEqual([REFUSAL]));
   });
 
   it('asks once more only: a second refusal is the failure', async () => {

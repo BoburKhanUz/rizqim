@@ -1,6 +1,5 @@
 import { isAxiosError } from 'axios';
 import { logApiError } from './apiError';
-import { showAlert } from './dialogs';
 import { useLaunchStart, type LaunchStart } from './launchStart';
 import { isLaunchRefused, noteLaunchRefused } from './launch';
 import { isCurrentTelegramUser, LAUNCH_EXPIRED_ERROR, useSessionStatus } from './session';
@@ -99,7 +98,8 @@ async function postSignIn(initData: string, startParam: string | null, skipInvit
     const refusal = skipInvite ? null : inviteRefusal(err);
     if (refusal !== null) {
       const outcome = await postSignIn(initData, startParam, true);
-      if (outcome.ok) void showAlert(refusal);
+      // Loaded when needed: a static import would pull the Telegram bridge in with every API client
+      if (outcome.ok) void import('./dialogs').then(({ showAlert }) => showAlert(refusal));
       return outcome;
     }
     const axiosError = isAxiosError<{ message?: string }>(err) ? err : null;
