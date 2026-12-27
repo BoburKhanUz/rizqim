@@ -57,6 +57,26 @@ return [
     'page_size' => 20,
     'page_size_max' => 50,
 
+    /*
+    | Wave X7: a pin no store delivers to (docs/API.md "Yetkazilmaydigan manzil").
+    | - GET /stores?fulfilment=pickup: the nearest open stores that take pickup orders, within `pickup.radius_km` of
+    |   the pin (a client may ask for less, never for more than `pickup.radius_max_km`), `pickup.limit` of them.
+    | - area_demand: "Do'kon ochilsa xabar bering". AREA_DEMAND_ENABLED=false stops new requests (the button is not
+    |   shown, POST answers 503); stored ones are still answered, cancelled and pruned. Each request keeps the pin
+    |   rounded to about 100 m; a closed one is deleted after `keep_days`.
+    */
+    'pickup' => [
+        'radius_km' => 50,
+        'radius_max_km' => 100,
+        'limit' => 5,
+        'limit_max' => 20,
+    ],
+    'area_demand' => [
+        'enabled' => (bool) env('AREA_DEMAND_ENABLED', true),
+        'max_open_per_user' => 5,
+        'keep_days' => 90,
+    ],
+
     // How long one request may hold the rebuild lock of a document, and how long others wait for it on a cold start
     // before building it themselves.
     'lock_seconds' => 10,

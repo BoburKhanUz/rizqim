@@ -156,7 +156,7 @@ class PosCorporateReviewFixesTest extends TestCase
         $uuid = $this->company();
         $aziz = $this->member($uuid, ['daily_limit' => '100000']);
         $lunch = $this->charge($uuid, '30000', $aziz['code']);
-        $this->api($this->cashier, 'POST', "/api/v1/pos/customer-accounts/{$uuid}/repayments", ['amount' => '30000', 'tender' => 'cash'], ['Idempotency-Key' => 'repay-1'])->assertCreated();
+        $this->api($this->cashier, 'POST', "/api/v1/pos/customer-accounts/{$uuid}/repayments", ['amount' => '30000', 'tender' => 'card'], ['Idempotency-Key' => 'repay-1'])->assertCreated();
 
         // C7: never refused; the company is owed 30 000 (Ortiqcha to'lov)
         app(CustomerAccountLedger::class)->reverse($uuid, Money::of('30000'), $lunch, 'refund-1', (int) $this->manager->id);
@@ -177,7 +177,7 @@ class PosCorporateReviewFixesTest extends TestCase
         $nasiya = (string) $this->api($this->manager, 'POST', '/api/v1/pos/customer-accounts', ['name' => 'Akmal aka'], ['Idempotency-Key' => (string) Str::uuid()])->assertCreated()->json('data.uuid');
         $bill = (string) Str::uuid();
         app(CustomerAccountLedger::class)->charge($nasiya, Money::of('40000'), $bill, (int) $this->manager->id);
-        $this->api($this->cashier, 'POST', "/api/v1/pos/customer-accounts/{$nasiya}/repayments", ['amount' => '40000', 'tender' => 'cash'], ['Idempotency-Key' => 'repay-2'])->assertCreated();
+        $this->api($this->cashier, 'POST', "/api/v1/pos/customer-accounts/{$nasiya}/repayments", ['amount' => '40000', 'tender' => 'card'], ['Idempotency-Key' => 'repay-2'])->assertCreated();
         app(CustomerAccountLedger::class)->reverse($nasiya, Money::of('15000'), $bill, 'refund-2', (int) $this->manager->id);
         $this->assertSame('-15000.00', (string) CustomerAccount::where('uuid', $nasiya)->value('balance'));
     }

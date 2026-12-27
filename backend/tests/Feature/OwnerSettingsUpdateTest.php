@@ -123,4 +123,49 @@ class OwnerSettingsUpdateTest extends TestCase
 
         $this->assertEqualsWithDelta(41.311081, (float) Branch::find($this->otherBranch->id)->latitude, 0.000001);
     }
+
+    /**
+     * Audit S7: the logo and banner are shown to every customer (the marketplace list, the store page). Only what
+     * POST /owner/settings/upload returned is accepted (its `path`, or its `url` on our own host), or an https URL on
+     * a host the platform lists (filesystems.store_image_hosts, STORE_IMAGE_HOSTS): never any URL the owner types (a tracker, a huge or
+     * changing image, http).
+     */
+    public function test_the_logo_and_banner_accept_only_our_own_uploads_or_an_allowlisted_https_host(): void
+    {
+        config(['filesystems.disks.public.url' => 'https://api.rizqim.test/storage', 'filesystems.store_image_hosts' => ['cdn.rizqim.test']]);
+        \Illuminate\Support\Facades\Storage::forgetDisk('public');
+
+        foreach ([
+            'https://evil.example/pixel.gif',
+            'http://cdn.rizqim.test/logo.webp',
+            'https://cdn.rizqim.test.evil.example/logo.webp',
+            'https://api.rizqim.test/storage/products/other.webp',
+            'https://api.rizqim.test/storage/store_assets/../../.env',
+            'store_assets/../secrets.txt',
+            '/etc/passwd',
+            'javascript:alert(1)',
+            '//evil.example/x.png',
+        ] as $refused) {
+            $this->save([], ['logo' => $refused])->assertStatus(422)->assertJsonValidationErrors('logo');
+            $this->save([], ['banner' => $refused])->assertStatus(422)->assertJsonValidationErrors('banner');
+        }
+        $this->assertNull($this->store->fresh()->logo);
+
+        foreach ([
+            'store_assets/abcDEF123.webp',
+            'https://api.rizqim.test/storage/store_assets/abcDEF123.webp',
+            'https://cdn.rizqim.test/stores/7/logo.webp',
+        ] as $accepted) {
+            $this->save([], ['logo' => $accepted, 'banner' => $accepted])->assertOk();
+            $this->assertSame([$accepted, $accepted], [$this->store->fresh()->logo, $this->store->fresh()->banner]);
+        }
+
+        // A value stored before the rule, sent back unchanged by the form, never blocks a save; changing it is judged
+        $this->store->forceFill(['logo' => 'https://old.example/legacy-logo.png'])->save();
+        $this->owner->unsetRelation('store'); // as a new request reads it
+        $this->save([], ['logo' => 'https://old.example/legacy-logo.png'])->assertOk();
+        $this->save([], ['logo' => 'https://old.example/another.png'])->assertStatus(422);
+        $this->save([], ['logo' => null])->assertOk();
+        $this->assertNull($this->store->fresh()->logo);
+    }
 }

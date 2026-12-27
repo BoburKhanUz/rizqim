@@ -70,7 +70,46 @@ class CreateOrderAction
             \App\Services\Order\PaymentLinkService::assertCheckoutConfigured($checkoutStore, $method);
         }
 
-        return DB::transaction(function () use ($user, $items, $payload) {
+        $order = $this->checkout($user, $items, $payload, false);
+        if (!$order instanceof Order) {
+            throw new \LogicException('Checkout did not place an order.');
+        }
+
+        return $order;
+    }
+
+    /**
+     * What the order would cost, without placing it (audit au4 F1, POST /orders/preview): the same checks and pricing as
+     * execute() up to the total (store, branch routing, menu lines, stock, delivery fee, promo code, packaging lines,
+     * pickup time), then it stops: no row is written, no stock or promo use is taken and no row lock is held. The
+     * payment method is not part of it (it never changes the total). An order below the minimum is still priced and
+     * reported (`meets_min_order` false) so the cart can show what is missing; every other refusal is thrown as
+     * execute() throws it.
+     *
+     * @param \App\Models\User $user
+     * @param array $items Array of ['variant_id' => uuid, 'quantity' => int]
+     * @param array $payload store_id, type, branch_id / latitude and longitude, promo_code, pickup_at, channel
+     * @return array{subtotal: Money, discount: Money, delivery_price: Money, packaging_amount: Money, packaging_lines: list<array<string, mixed>>, total: Money, branch_id: int, min_order_amount: Money, meets_min_order: bool}
+     */
+    public function preview($user, array $items, array $payload): array
+    {
+        $preview = $this->checkout($user, $items, $payload, true);
+        if (!is_array($preview)) {
+            throw new \LogicException('A checkout preview placed an order.');
+        }
+
+        return $preview;
+    }
+
+    /**
+     * The checkout itself: with $preview it returns the figures right after the total is known, before anything is
+     * written (see preview()); without, it places the order.
+     *
+     * @return Order|array{subtotal: Money, discount: Money, delivery_price: Money, packaging_amount: Money, packaging_lines: list<array<string, mixed>>, total: Money, branch_id: int, min_order_amount: Money, meets_min_order: bool}
+     */
+    private function checkout($user, array $items, array $payload, bool $preview): Order|array
+    {
+        return DB::transaction(function () use ($user, $items, $payload, $preview) {
             
             $storeId = $payload['store_id'];
             $store = \App\Models\Store::findOrFail($storeId);
@@ -101,8 +140,8 @@ class CreateOrderAction
             // Wave M2 (OFF by default): a store whose paired terminals are all silent takes no marketplace orders
             app(\App\Domain\Marketplace\StoreReachability::class)->assertAcceptsOrders($store);
 
-            // Payment Method Toggles
-            $paymentMethod = $payload['payment_method'] ?? 'cash';
+            // Payment Method Toggles (a preview has no payment method: none of the checks below applies to it)
+            $paymentMethod = $preview ? null : ($payload['payment_method'] ?? 'cash');
             $settings = $store->payment_settings ?? [];
             $acceptCash = (bool) ($settings['cash']['enabled'] ?? ($settings['cash'] ?? true));
             $acceptClick = (bool) ($settings['click']['enabled'] ?? ($settings['click'] ?? false));
@@ -206,6 +245,13 @@ class CreateOrderAction
                 $branch = $closestBranch;
             }
 
+            // Audit au4 F3: the apartment and floor of a delivery, as their own fields and at the end of the address line,
+            // so every screen, ticket and message that shows the address (staff, courier, kitchen) shows them
+            $addressDetails = $payload['type'] === 'delivery' ? self::addressDetails($payload) : [];
+            if ($addressDetails !== []) {
+                $customerAddress = self::addressWithDetails((string) $customerAddress, $addressDetails);
+            }
+
             // P1-34: every line is checked against a branch's stop-list and batches; an order no branch was resolved for
             // (a hall order, which is the staff/POS path's) would skip both, so it is never placed
             if ($branch === null) {
@@ -232,7 +278,10 @@ class CreateOrderAction
 
             // Review M2 (40P01): every variant the order may touch (its combos' part variants too: their kitchen lines'
             // foreign keys share-lock them) and then its open batches, each table in one statement in id order (StockLocks)
-            app(\App\Services\Catalog\StockLocks::class)->lock((int) $branch->id, array_keys($requestedQuantities));
+            // (a preview writes nothing, so it locks nothing: it reads the rows as they are)
+            if (!$preview) {
+                app(\App\Services\Catalog\StockLocks::class)->lock((int) $branch->id, array_keys($requestedQuantities));
+            }
 
             // Fetch variants securely by uuid for the active store, locked in id order so concurrent orders can't oversell or deadlock
             $variants = ProductVariant::with('product')
@@ -242,7 +291,7 @@ class CreateOrderAction
                     $q->where('store_id', $storeId)->where('status', 'active');
                 })
                 ->orderBy('id')
-                ->lock(\App\Services\Catalog\StockLocks::mode())
+                ->when(!$preview, fn ($query) => $query->lock(\App\Services\Catalog\StockLocks::mode()))
                 ->get()
                 ->keyBy(fn ($variant) => strtolower($variant->uuid));
 
@@ -277,7 +326,7 @@ class CreateOrderAction
             }
 
             // Batch / kazan stock: the open batch of each line's product on the branch, locked in id order after the variants
-            $batchNeeds = $this->batchNeeds($lines, $variants, $branch);
+            $batchNeeds = $this->batchNeeds($lines, $variants, $branch, !$preview);
 
             $modifierRules = $this->lines->modifierRules($variants->map(fn ($variant) => (int) $variant->product_id)->unique()->values()->all());
             $comboBlocked = null;
@@ -335,15 +384,24 @@ class CreateOrderAction
             }
 
             // 4. Minimum Order Validation
+            // (a preview is priced all the same, and says the minimum is not met)
             $minOrderAmount = Money::of($store->min_order_amount);
+            $meetsMinOrder = true;
             if ($deliveryQuote !== null) {
                 // The zone's minimum replaces the store's; the same zone instance, so fee, minimum and snapshot agree
                 $deliveryQuote = $this->deliveryQuoter->reprice($deliveryQuote, $totalAmount);
+                $minOrderAmount = $deliveryQuote->minOrderAmount;
                 if ($deliveryQuote->meetsMinOrder === false) {
-                    throw DeliveryUnavailableException::belowMinOrder($deliveryQuote->minOrderAmount, $totalAmount);
+                    if (!$preview) {
+                        throw DeliveryUnavailableException::belowMinOrder($deliveryQuote->minOrderAmount, $totalAmount);
+                    }
+                    $meetsMinOrder = false;
                 }
             } elseif ($minOrderAmount->isPositive() && $totalAmount->isLessThan($minOrderAmount)) {
-                throw new Exception("Eng kam buyurtma summasi: " . number_format($minOrderAmount->toFloat(), 0, '.', ' ') . " UZS.");
+                if (!$preview) {
+                    throw new Exception("Eng kam buyurtma summasi: " . number_format($minOrderAmount->toFloat(), 0, '.', ' ') . " UZS.");
+                }
+                $meetsMinOrder = false;
             }
 
             // 5. Radius validation is now handled during Branch Routing Engine (above)
@@ -358,13 +416,14 @@ class CreateOrderAction
             }
 
             // 2. Create Order
-            $shortCode = 'ORD-' . strtoupper(\Illuminate\Support\Str::random(6));
+            // Wave X (au1 F2): drawn again while another order holds it (the unique index spans every store)
+            $shortCode = Order::drawShortCode('ORD-');
             
             // Determine payment owner: PLATFORM or STORE
             $paymentOwner = 'STORE';
             if ($paymentMethod === 'keshbek') {
                 $paymentOwner = 'PLATFORM';
-            } elseif ($paymentMethod !== 'cash' && !$store->collectsOwnPayments($paymentMethod)) {
+            } elseif ($paymentMethod !== null && $paymentMethod !== 'cash' && !$store->collectsOwnPayments($paymentMethod)) {
                 // Platform accounts, and own accounts without complete merchant credentials for this provider, are paid to
                 // the platform (URL + webhook key) and settled to the store's wallet, so the store never loses the money.
                 $paymentOwner = 'PLATFORM';
@@ -372,7 +431,7 @@ class CreateOrderAction
 
             // Wave F: who issues the order's fiscal receipt, fixed here like the payment owner (RIZQIM's own OFD
             // receipt, or the payment provider's as before); every later step reads it from the order
-            $fiscalRoute = app(\App\Domain\Fiscal\Ofd\MarketplaceFiscalRoute::class)->decide($store, (string) $paymentMethod, $paymentOwner, $channel);
+            $fiscalRoute = $preview ? null : app(\App\Domain\Fiscal\Ofd\MarketplaceFiscalRoute::class)->decide($store, (string) $paymentMethod, $paymentOwner, $channel);
 
             // Discount is computed only on the server, from a promo code locked for the rest of the transaction
             $discount = Money::zero();
@@ -380,7 +439,7 @@ class CreateOrderAction
             $promoCode = trim((string) ($payload['promo_code'] ?? ''));
             if ($promoCode !== '') {
                 try {
-                    $promo = $this->promoCodes->find($promoCode, true);
+                    $promo = $this->promoCodes->find($promoCode, !$preview);
                     $discount = $this->promoCodes->discountFor($promo, (int) $storeId, $totalAmount, $user->id);
                 } catch (InvalidPromoCodeException $e) {
                     throw ValidationException::withMessages(['promo_code' => $e->getMessage()]);
@@ -401,6 +460,29 @@ class CreateOrderAction
                 ->plus($diningFees['service_charge'])
                 ->plus($diningFees['place_fee'])
                 ->plus($packaging['amount']);
+
+            // Audit au4 F1: the preview ends here, with the figures the order below would be stored with
+            if ($preview) {
+                return [
+                    'subtotal' => $totalAmount,
+                    'discount' => $discount,
+                    'delivery_price' => $deliveryFee,
+                    'packaging_amount' => $packaging['amount'],
+                    'packaging_lines' => $packaging['lines'],
+                    'total' => $totalPrice,
+                    'branch_id' => (int) $branch->id,
+                    'min_order_amount' => $minOrderAmount,
+                    'meets_min_order' => $meetsMinOrder,
+                ];
+            }
+
+            // Audit au4 F5: the total the customer confirmed (the preview's). A different one (a price, the packaging, a
+            // promo or the delivery fee changed since) places nothing: the app shows the new total and asks again. The
+            // amount charged is always the server's own, never this value
+            $expectedTotal = $payload['expected_total'] ?? null;
+            if (is_numeric($expectedTotal) && !Money::of((string) $expectedTotal)->equals($totalPrice)) {
+                throw new \App\Services\Order\OrderTotalChangedException($totalPrice);
+            }
 
             // Same base and rounding the ledger settles on, so the stored snapshot is exactly what gets charged.
             // P4-21: the rate of the order's channel (courier, own delivery, pickup; docs/BILLING.md "Komissiya"),
@@ -452,7 +534,7 @@ class CreateOrderAction
                     'address' => $customerAddress,
                     'latitude' => $payload['type'] === 'pickup' ? ($branch->latitude ?? null) : ($payload['latitude'] ?? null),
                     'longitude' => $payload['type'] === 'pickup' ? ($branch->longitude ?? null) : ($payload['longitude'] ?? null),
-                ],
+                ] + $addressDetails,
                 'notes' => $payload['notes'] ?? null,
                 // P1-21: channel and the POS hall's fee lines (zero for the Mini App)
                 'channel' => $channel->value,
@@ -569,6 +651,43 @@ class CreateOrderAction
     }
 
     /**
+     * The apartment and floor sent with a delivery address (audit au4 F3), trimmed; only the ones given.
+     *
+     * @return array{apartment?: string, floor?: string}
+     */
+    private static function addressDetails(array $payload): array
+    {
+        $details = [];
+        foreach (['apartment', 'floor'] as $field) {
+            $value = $payload[$field] ?? null;
+            $value = is_scalar($value) ? trim((string) preg_replace('/\s+/u', ' ', (string) $value)) : '';
+            if ($value !== '') {
+                $details[$field] = mb_substr($value, 0, 20);
+            }
+        }
+
+        return $details;
+    }
+
+    /**
+     * "Chilonzor 12, 45-xonadon, 3-qavat": the address line with the apartment and floor after it.
+     *
+     * @param  array{apartment?: string, floor?: string}  $details
+     */
+    private static function addressWithDetails(string $address, array $details): string
+    {
+        $parts = [rtrim(trim($address), ',')];
+        if (isset($details['apartment'])) {
+            $parts[] = $details['apartment'] . '-xonadon';
+        }
+        if (isset($details['floor'])) {
+            $parts[] = $details['floor'] . '-qavat';
+        }
+
+        return implode(', ', array_filter($parts, fn (string $part) => $part !== ''));
+    }
+
+    /**
      * Zone delivery (P1-32): the zone covering the point and the branch that cooks it, through the same DeliveryQuoter
      * as GET /delivery/quote. Without branch_id the quoter picks (the zone's branch, else the nearest open one); with
      * it, that branch must serve a zone covering the point. Unpriced here: the cart is priced after the branch is known.
@@ -641,7 +760,7 @@ class CreateOrderAction
      * @param  Collection<string, ProductVariant>  $variants
      * @return array{line_batches: array<int, MenuBatch>, batches: list<array{batch: MenuBatch, quantity: Quantity, variants: Collection<int, ProductVariant>}>}
      */
-    private function batchNeeds(array $lines, Collection $variants, ?Branch $branch): array
+    private function batchNeeds(array $lines, Collection $variants, ?Branch $branch, bool $lock = true): array
     {
         $none = ['line_batches' => [], 'batches' => []];
         $productIds = $variants->map(fn (ProductVariant $variant) => (int) $variant->product_id)->unique()->values()->all();
@@ -665,7 +784,7 @@ class CreateOrderAction
             ->whereIn('product_id', $productIds)
             ->open()
             ->orderBy('id')
-            ->lock(\App\Services\Catalog\StockLocks::mode())
+            ->when($lock, fn ($query) => $query->lock(\App\Services\Catalog\StockLocks::mode()))
             ->get();
 
         $lineBatches = [];

@@ -180,6 +180,10 @@ Tarmoq uzilib, ilova bir so'rovni qayta yuborsa ikkinchi buyurtma yaratilmasligi
 - Boshqa endpointga ulash (backend): `->middleware(EnsureIdempotency::class . ':scope')`. POS'ning barcha o'zgartiruvchi
   so'rovlari shunday bo'ladi ([POS_SPEC.md](POS_SPEC.md)).
 - Qo'shimcha himoya: `orders.external_id` do'kon va kanal ichida yagona (agregator yoki POS'ning o'z raqami).
+- **Pul yechish so'rovi (au4).** `POST /owner/payouts` ham `Idempotency-Key` ni qabul qiladi (doira
+  `owner.payouts.store`, ixtiyoriy): shu kalit va shu tana bilan qayta yuborilgan so'rov birinchi javobni qaytaradi va
+  ikkinchi pul yechish so'rovi yaratilmaydi. Ilova (`@rizqim/staff` `useRequestPayout`) har bir forma urinishiga bitta
+  kalit beradi: javob noma'lum qolsa (tarmoq, 5xx, 409) o'sha kalit saqlanadi, javob kelsa yoki forma o'zgarsa — yangisi.
 - **OpenAPI (P3-26).** `EnsureIdempotency` ortidagi har bir endpointda `Idempotency-Key` sarlavhasi spetsifikatsiyada
   bor (`App\OpenApi\IdempotencyKeyHeader`), shuning uchun TypeScript va Dart klientlari uni beradi. `pos.*` doirali
   endpointlarda u **majburiy** (yo'q bo'lsa 428 `idempotency_key_required`), `EnsureIdempotency:pos.x,optional` bo'lsa
@@ -206,6 +210,19 @@ Hozir uchta usul bor (endpointga qarab):
 Yangi ro'yxat endpointlari uchun tavsiya: o'sib boradigan ro'yxatda kursor (`meta.next_cursor`), kichik ro'yxatda
 sahifasiz.
 
+**Kuryer nimani ko'radi (X to'lqini, X8).** Kuryer tokeni bilan `GET /orders` (barcha scope'lar),
+`POST /orders/{uuid}/status` va `POST /orders/{uuid}/complete` javobidagi buyurtma to'liq `Order` emas, faqat yetkazish
+ekraniga kerakli maydonlar (nomlari o'zgarmagan): `id`, `uuid`, `short_code`, `status`, `payment_status`,
+`payment_method`, `order_type`, `type`, `currency`, `total_price`, `delivery_price`, `notes`, `address`,
+`shipping_address` (`address`, `latitude`, `longitude`, `apartment`, `floor`), `branch_id`, `courier_id`, `created_at`,
+`updated_at`, `items` (`id`, `product_name`, `variant_name`, `quantity`, `unit`; kassada bekor qilingan qatorlar
+yo'q), `user` (faqat `name`, `phone`) va `branch` (`id`, `name`, `address`, `phone`, `latitude`, `longitude` — olib
+ketish joyi). Komissiya, hisob-kitob (settlement), chegirma, promokod, mijozning Telegram ma'lumotlari, keshbek balansi
+va boshqa ichki maydonlar kuryerga berilmaydi. Buyurtma yakunlangach (`delivered`, `canceled`, `rejected`, `refunded`)
+`user.phone`, `address`, `shipping_address` va `notes` — `null` (imtiyoz muddati yo'q: "topshirildi" javobining o'zi
+shunday keladi; topshirilgandan keyingi savol do'kon orqali hal qilinadi). Ism, kod, vaqtlar va summalar qoladi —
+"bugun topshirilganlar" ro'yxati va jami uchun. Ega, menejer va mijoz javoblari o'zgarmagan.
+
 ## 7. So'rovlar cheklovi (rate limit)
 
 Umumiy: kirgan foydalanuvchiga daqiqasiga 300 ta (`api`). Oshsa 429 va `Retry-After`. Maxsus cheklovlar:
@@ -221,6 +238,8 @@ Umumiy: kirgan foydalanuvchiga daqiqasiga 300 ta (`api`). Oshsa 429 va `Retry-Af
 | Terminal endpointlari | terminal bo'yicha 120/daq |
 | PIN bilan kirish | terminal bo'yicha 10/daq, IP bo'yicha 60/daq, ustiga PIN bloklash ([AUTH.md](AUTH.md), 5-bo'lim) |
 | `POST /orders` | 10/daq |
+| `POST /orders/preview` (savat jami, au4) | foydalanuvchi bo'yicha 60/daq |
+| `POST /orders/{uuid}/payment-link` (au4) | foydalanuvchi bo'yicha 20/daq |
 | Buyurtmani bekor qilish (mijoz) | 5/daq |
 | Promo-kod | 20/daq |
 | Shikoyat | 5/daq; baho — 10/daq |
@@ -599,7 +618,7 @@ satr (`"12000.00"`), sanalar do'kon vaqt mintaqasida (`stores.timezone`, standar
 | Analitika / Mini App analitika | qisqa ko'rsatkichlar | `GET /owner/analytics` | `reports.view` | bor |
 | Analitika | davr bo'yicha savdo, kanal, filial, to'lov usuli, kunlik/haftalik/oylik qator | `GET /owner/reports/sales` | `reports.view` | yangi |
 | Analitika | eng ko'p sotilgan taomlar | `GET /owner/reports/top-products` | `reports.view` | yangi |
-| Mini App hisobotlar | CSV Telegram'ga | `POST /reports/export` | ega, menejer | bor |
+| Mini App hisobotlar | CSV Telegram'ga | `POST /reports/export` | ega, menejer + `reports.view` (audit S5) | bor |
 | — | CSV yuklab olish (buyurtmalar, savdo, taomlar) | `GET /owner/reports/export` | `reports.view` | yangi |
 | To'lovlar | mijozlarning onlayn to'lovlari | `GET /owner/payments` | `finance.view` | yangi |
 | Moliya / Mini App to'lovlar | balans, oxirgi 20 ta yozuv | `GET /owner/finance` | `finance.view` (P2-30 gacha — ega roli) | bor; pul yechish so'rovlari va izohlardagi karta niqoblangan |
@@ -607,7 +626,7 @@ satr (`"12000.00"`), sanalar do'kon vaqt mintaqasida (`stores.timezone`, standar
 | Moliya | pul yechish so'rovlari tarixi | `GET /owner/payouts` | `finance.view` | yangi |
 | Moliya | pul yechish, balansni to'ldirish | `POST /owner/payouts`, `POST /owner/finance/top-up` | ega | bor; `POST /owner/payouts` javobi — `GET /owner/payouts` shakli, karta niqoblangan (P2-30) |
 | Tarif va hisob-fakturalar | tarif, hisob-fakturalar | `GET /owner/subscription`, `GET /owner/invoices` | `finance.view` | bor |
-| Sozlamalar / Mini App sozlamalar | logo, banner, tavsif, manzil, telefon, ochiq/yopiq, minimal summa, ish vaqti, to'lov usullari, yetkazish/olib ketish | `GET/POST /owner/settings`, `POST /owner/settings/upload` | ega | bor; do'kon nomi (`name`) va vaqt mintaqasi (`timezone`) — yangi |
+| Sozlamalar / Mini App sozlamalar | logo, banner, tavsif, manzil, telefon, ochiq/yopiq, minimal summa, ish vaqti, to'lov usullari, yetkazish/olib ketish | `GET/POST /owner/settings`, `POST /owner/settings/upload` | ega | bor; do'kon nomi (`name`) va vaqt mintaqasi (`timezone`) — yangi. `logo` / `banner` — faqat `upload` qaytargan `path` (`store_assets/<fayl>`) yoki uning shu serverdagi `url`i, yoki `STORE_IMAGE_HOSTS` dagi xostda https havola; boshqa havola 422 (audit S7; saqlangan qiymat o'zgarmay qaytsa to'sqinlik qilmaydi) |
 | Sozlamalar | xizmat haqi va joy narxi | `GET/PUT /owner/service-fees` | `settings.manage` | bor |
 
 ### Hamkor paneliga chiqmaganlar va sababi
@@ -949,7 +968,8 @@ Hammasi qo'shimcha (mavjud maydonlar o'chirilmagan, turi o'zgarmagan): yuqoridag
 karta raqami hech qaysi moliya javobida yo'q; menyu, kuryerlar va `GET /owner/finance` ruxsat bo'yicha; xodim
 ro'yxatida `login_phone_proof`; buyurtma ro'yxatida `waiting_seconds`; `/me/permissions` da `timezone`;
 `GET /owner/products` da `modifier_group_links` (va bog'lash ro'yxatini qoidalarsiz saqlash ularni o'chirmaydi);
-`/owner/branch-variants` da `batch_tracked`; stop-listda `created_by_name` (`stoplist.manage` bilan);
+`/owner/branch-variants` da `batch_tracked` (audit S5: o'qish `menu.view` / `stoplist.manage` / `menu.manage`, yozish
+`stoplist.manage` yoki `menu.manage`; filialsiz menejer egasi kabi `branch_id` yuboradi, filial menejeri doim o'z filialida); stop-listda `created_by_name` (`stoplist.manage` bilan);
 `DELETE /owner/products/{id}/image`; xodim holat endpointida `on_the_way`; tayyor buyurtmadan taomni qaytarish;
 `/terminal/staff?role=`, `GET /terminal` da `branches`; yangi variant `stock`i; validatsiya xabarlari o'zbekcha;
 OpenAPI'dagi xatolar tuzatildi (`/owner/employees`, `/superadmin/*`, `/owner/settings`, `toggle_active`, payout
@@ -4983,6 +5003,10 @@ yordam xizmati** (`support_status`): `new` (Yangi) → `in_progress` (Ko'rib chi
 - `PATCH .../{uuid} {support_status?, assigned_to?}` — holat (`resolved` emas: 422 `use_resolve`) va mas'ul (`support.view`
   li faol jamoa a'zosi yoki `null`; 422 `assignee_invalid`). Mas'ulsiz `in_progress` ga o'tkazgan xodimga biriktiriladi;
   hal qilinganini qaytarish — qayta ochish (ovqatxona tomoni `in_review` ga qaytadi).
+- Ovqatxona javobi (`POST /complaints/{id}/reply`, `orders.manage`) faqat `pending` (birinchi javob) yoki
+  `owner_replied` (javobni tuzatish) holatida, qator qulfi ostida saqlanadi. Mijoz RIZQIMga yuborgan (`in_review`) yoki
+  yopilgan shikoyatda javob o'zgartirilmaydi va holat orqaga qaytmaydi: 409, `data.reason = complaint_not_open`,
+  `data.status` (audit S4). Do'kon ro'yxati (`GET /complaints`) ega/menejer uchun `orders.view` talab qiladi (audit S5).
 - Mijoz ovqatxona javobidan keyin shikoyatni RIZQIMga yuborsa (`POST /complaints/{id}/escalate`, `in_review`) va yordam
   tomonida u `answered` yoki `resolved` bo'lsa, u yana ochiladi: mas'ul bo'lsa `in_progress`, bo'lmasa `new`
   (`support_status_changed_at` yangilanadi, `resolved_at` tozalanadi). Allaqachon ochiq bo'lsa, o'zgarmaydi.
@@ -6910,3 +6934,108 @@ A2 dagidek (faqat veb panel yoki Mini App tokeni, bitta filial, boshqa filial 40
   (har birida ko'pi bilan 200 ta qator, `part` / `parts`; `changed` — chaqiruvdagi jami son).
 - `GET /owner/stock/movements`: `kind` ga `adjust` va `waste`, `source_type` ga `count` va `writeoff` qo'shildi.
 - Kassa (Flutter) va Mini App o'zgarmaydi.
+
+## Checkout: jami summa, to'lov havolasi, xonadon va qavat (au4)
+
+Mini App savati jami summani **o'zi hisoblamaydi**: uni server beradi, buyurtmani joylaydigan kod bilan
+(`CreateOrderAction`: narxlar, promo-kod va uning chegarasi, yetkazib berish haqi, qadoq qoidalari).
+
+### `POST /orders/preview` — savat jami (hech narsa yozilmaydi)
+
+- Kim: tizimga kirgan mijoz (`auth:sanctum`), `throttle:order-preview` (60/daq).
+- So'rov: `POST /orders` dagi maydonlar, **`payment_method` siz**: `store_id`, `items[]` (`variant_id`, `quantity`,
+  `modifiers`, `combo`), `type` (`delivery` | `pickup`; `dine_in` — 422), `branch_id`, `latitude`, `longitude`,
+  `promo_code`, `pickup_at`.
+- Javob `data`: `subtotal`, `discount`, `delivery_price`, `packaging_amount`, `total` (o'nlik satrlar),
+  `packaging_lines[] {name, quantity, unit, unit_price, amount}`, `branch_id` (buyurtma tushadigan filial),
+  `min_order_amount`, `meets_min_order` (bool; eng kam summaga yetmagan savat ham narxlanadi, buyurtmaning o'zi rad etiladi).
+- Rad etishlar `POST /orders` niki bilan bir xil shaklda (422 `errors.*`, 422 `data.reason` — hudud sabablari, 400 —
+  do'kon yopiq va h.k.): savat buyurtma berilmasidan oldin sababini ko'rsatadi. Zaxira band qilinmaydi, promo-kod
+  sarflanmaydi, to'lov usuli tekshirilmaydi.
+- Mini App: javob kelmaguncha yoki xato bo'lsa «Buyurtma berish» o'chiq, «Qayta urinish» bor. Keshbek balansi shu
+  `total` bilan solishtiriladi.
+
+### `POST /orders` — yangi maydonlar
+
+- `apartment`, `floor` (ixtiyoriy, satr, ko'pi bilan 20 belgi; faqat `delivery`): manzil satriga qo'shiladi
+  (`"Chilonzor 12, 45-xonadon, 3-qavat"` — xodim va kuryer manzil ko'rinadigan hamma joyda ko'radi) va
+  `shipping_address.apartment` / `.floor` da alohida saqlanadi. Migratsiya yo'q.
+- `expected_total` (ixtiyoriy, o'nlik): mijoz tasdiqlagan jami. Server hisoblagan summa boshqa bo'lsa — 422,
+  `code: "total_changed"`, `data: {reason: "total_changed", total: "<yangi jami>"}`; buyurtma yaratilmaydi, ilova
+  jami summani qayta so'raydi. To'lov summasi har doim serverniki.
+- Javobga `payment_expires_at` qo'shildi (ISO 8601 yoki `null`): onlayn to'lov shu vaqtgacha kutiladi, keyin buyurtma
+  o'zi bekor bo'ladi (`orders.unpaid_online_ttl_minutes`, `CancelUnpaidOnlineOrdersJob`).
+
+### `POST /orders/{uuid}/payment-link` — to'lanmagan onlayn buyurtma uchun yangi havola
+
+- Kim: faqat buyurtmaning mijozi (boshqanikiga 404), `throttle:order-payment-link` (20/daq). Tana yo'q.
+- Javob `data`: `payment_url`, `payment_method` (`click` | `payme` | `paylov`), `expires_at`. Hech narsa yozilmaydi,
+  qayta chaqirish xavfsiz (havola `POST /orders` dagi kod bilan tuziladi: `PaymentLinkService`).
+- 422, `code` va `data.reason`: `not_online_payment`, `already_paid`, `order_closed` (bekor qilingan, rad etilgan,
+  tugagan), `payment_expired` (kutish muddati o'tgan), `payment_in_progress` (Paylov to'lovi tasdiqlanmoqda),
+  `payment_unavailable` (do'kon bu usulni o'chirgan).
+- Mini App: «Buyurtmalarim» kartasida va buyurtma berilgandan keyingi ekranda «To'lash» tugmasi; to'lanmagan onlayn
+  buyurtmada «Buyurtma qabul qilindi!» o'rniga «To'lov kutilmoqda» chiqadi. Buyurtma bekor bo'lgach tugma yo'qoladi.
+
+## Yetkazilmaydigan manzil (X7)
+
+Mijoz tanlagan nuqtaga hech bir do'kon yetkazmasa (`GET /stores?lat=&lng=` bo'sh), Mini App uch narsa ko'rsatadi:
+xabar va "Manzilni o'zgartirish" tugmasi, olib ketish mumkin bo'lgan eng yaqin do'konlar, va "Do'kon ochilsa xabar
+bering" tugmasi (`customer/miniapp/src/features/address/OutOfAreaState.tsx`).
+
+### `GET /stores?fulfilment=pickup&lat=&lng=` — olib ketish uchun eng yaqin do'konlar
+
+Yetkazish hududi filtri yo'q. Ro'yxatga faqat shular tushadi: do'kon ro'yxatda ko'rinadigan (`is_active`, holati
+`payment_required` emas), hozir buyurtma qabul qilayotgan (`accepting_orders`: ochiq, qarz bloki yo'q, aloqada),
+olib ketishni yoqqan (`payment_settings.pickup_enabled`, kalit yo'q bo'lsa yoqilgan — `CreateOrderAction` qoidasi)
+va radius ichida ishlab turgan filiali (`is_active`, `status = active`, koordinatasi bor) bo'lgan do'kon.
+
+| Parametr | Izoh |
+|---|---|
+| `fulfilment=pickup` | shu rejimni yoqadi; `lat`, `lng` majburiy (bo'lmasa 422) |
+| `radius_km` | qancha uzoqqacha qidirish; standart 50, ko'pi bilan 100 (`marketplace.pickup`) |
+| `limit` | nechta do'kon; standart 5, ko'pi bilan 20 |
+
+Javob oddiy do'kon ro'yxati bilan bir xil (`{success, data: [karta, ...]}`), eng yaqini birinchi. Har kartada
+qo'shimcha: `min_distance` (km, eng yaqin ishlab turgan filialgacha, 2 xona) va `pickup_branch_id` (o'sha filial).
+`meta`, sahifalash va ETag yo'q. Nomzodlar nuqta atrofidagi ~1 km katak bo'yicha keshlanadi (do'kon yoki filial
+o'zgarsa keyingi so'rovda yangilanadi, aks holda `ttl.area`); "hozir ochiq" va masofa har so'rovda hisoblanadi
+(`App\Domain\Marketplace\PickupDirectory`).
+
+### `/area-demand` — "Do'kon ochilsa xabar bering"
+
+`auth:sanctum`, faqat mijoz (`role = customer`, boshqalarga 403); tenant emas; daqiqasiga 30 so'rov.
+
+| So'rov | Izoh |
+|---|---|
+| `GET /area-demand?lat=&lng=` | shu nuqta uchun mijozning ochiq so'rovi bormi |
+| `POST /area-demand` `{lat, lng, region?, district?}` | so'rov yaratadi; takrori o'sha so'rovni qaytaradi (birinchi marta 201, keyin 200) |
+| `DELETE /area-demand?lat=&lng=` | so'rovni bekor qiladi; bekor qiladigan narsa bo'lmasa ham 200 |
+
+Uchala javob bir xil: `{success, message, data: {available, requested, lat, lng, created_at}}`. `available=false` —
+yangi so'rov qabul qilinmaydi (`AREA_DEMAND_ENABLED=false`), tugma ko'rsatilmaydi. `lat`/`lng` — saqlanadigan nuqta:
+0,001 gradusgacha yaxlitlangan (taxminan 100 m), satr ko'rinishida. `region`, `district` — geokoder bergan nomlar
+(`GET /geocode/reverse`); joy nomiga o'xshamagan matn saqlanmaydi.
+
+Xatolar: 409 `area_covered` (bu nuqtaga yetkazadigan do'kon bor), 503 `area_demand_disabled`, 422 (koordinata xato).
+Bir mijozda ko'pi bilan 5 ta ochiq so'rov: oltinchisi eng eskisini yopadi.
+
+**Xabar.** Do'konning yetkazish hududi so'rov nuqtasini qoplay boshlasa (filial yaratildi, ko'chdi, radiusi
+kengaydi, qayta yoqildi; hudud chizildi yoki o'zgardi; do'kon faollashdi), `NotifyAreaDemand` navbat ishi mijozga
+Telegram orqali bir marta yozadi: "Hududingizda yangi do'kon ochildi: {do'kon}. Buyurtma berish uchun bosing."
+(do'kon sahifasini ochadigan Mini App tugmasi bilan) va so'rovni `fulfilled` qiladi. "Qoplaydi" — do'konlar
+ro'yxatining o'z qoidasi (ro'yxatdagi do'kon, filial radiusi nuqtaga yetadi), hududlari (zonalari) bor do'kon uchun
+esa nuqta faol hudud ichida ham bo'lishi kerak. Xabar `NotificationRouter` orqali "Buyurtma holati" turi bilan
+ketadi: bloklangan, Telegram'i yo'q yoki shu xabarlarni o'chirgan mijozga yozilmaydi (so'rov baribir yopiladi). Bot
+sozlanmagan bo'lsa so'rov kutadi. Har kecha 03:40 da (`area-demand:sweep`) barcha ochiq so'rovlar qayta tekshiriladi.
+
+**Maxfiylik.** Faqat yaxlitlangan nuqta, joy nomlari, mijoz va vaqt saqlanadi (`area_demand_requests`, platforma
+jadvali, `store_id` yo'q). Yopilgan (bajarilgan yoki bekor qilingan) so'rov 90 kundan keyin kundalik `model:prune`
+bilan o'chadi; hisob o'chsa so'rovlari ham o'chadi. Bu analitika emas, mijozning o'z iltimosi: `ANALYTICS_ENABLED`
+ga bog'liq emas, o'z kaliti bor (`AREA_DEMAND_ENABLED`, standart yoqilgan).
+
+### `GET /admin/store-demand` — talab ro'yxati (Boshqaruv markazi)
+
+`admin.stores.view`. Ochiq so'rovlar viloyat va tuman bo'yicha, kattasi birinchi (200 qatorgacha):
+`{total, last_30_days, rows: [{region, district, open, last_30_days}]}`. Nomi yo'q nuqtalar `null` ostida sanaladi.
+Faqat sonlar: mijoz ham, nuqta ham javobda yo'q. Sahifa: Ovqatxonalar → Talab (`platform/admin`, `/stores/demand`).

@@ -398,6 +398,6 @@ class PosSyncOfflineDiscountTest extends TestCase
         $this->sync($pay($c, '40000'))->assertOk()->assertJsonPath('data.results.1.status', 'applied');
 
         $report = $this->tillAs('GET', "/pos/shifts/{$this->shift->uuid}/x-report")->assertOk()->json('data.report');
-        $this->assertSame(['count' => 2, 'amount' => '5100.00', 'offline' => ['count' => 1, 'amount' => '4100.00']], $report['discounts']);
+        $this->assertSame(['count' => 2, 'amount' => '5100.00', 'offline' => ['count' => 1, 'amount' => '4100.00'], 'complimentary' => ['count' => 0, 'amount' => '0.00']], $report['discounts']);
     }
 }

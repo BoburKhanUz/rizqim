@@ -5,6 +5,8 @@ return [
     App\Domain\Realtime\RealtimeServiceProvider::class,
     // M2: marketplace read model: the area/global documents' write hooks (App\Domain\Marketplace)
     App\Domain\Marketplace\MarketplaceServiceProvider::class,
+    // Wave X7: "Do'kon ochilsa xabar bering": branch and store hooks that queue NotifyAreaDemand, the nightly sweep
+    App\Domain\AreaDemand\AreaDemandServiceProvider::class,
     App\Providers\AppServiceProvider::class,
     // P1-12: device guard, permissions Gate, audit observers, auth/device rate limits
     App\Providers\AccessServiceProvider::class,

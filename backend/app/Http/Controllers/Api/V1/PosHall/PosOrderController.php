@@ -52,7 +52,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 #[Group('POS: orders', "Kassa va ofitsiant: zal buyurtmasi, bosqichlar, oshxonaga yuborish, o'chirish, ko'chirish, birlashtirish, xona puli va xizmat haqi (P3-12).")]
 class PosOrderController extends PosHallController
 {
-    public const ITEM = 'array{id: int, round_no: int|null, product_variant_id: int|null, product_name: string, variant_name: string|null, quantity: int|float, unit: string, quantity_label: string, unit_price: string, modifiers: list<array{id: int, name: string, group_name: string|null, quantity: int, price_delta: string}>, modifiers_total: string, total_price: string, note: string|null, seat_no: int|null, fire_mode: string|null, due_at: string|null, kitchen_status: string, station_id: int|null, sent_at: string|null, ready_at: string|null, added_by: array{id: int, name: string|null}|null, added_at: string|null, voided_at: string|null, voided_by: array{id: int, name: string|null}|null, void_reason: string|null, course_no: int|null, weight_status: string|null, weight_basis: string|null, weighed_by: array{id: int, name: string|null}|null, weighed_at: string|null}';
+    public const ITEM = 'array{id: int, round_no: int|null, product_variant_id: int|null, product_name: string, variant_name: string|null, quantity: int|float, unit: string, quantity_label: string, unit_price: string, modifiers: list<array{id: int, name: string, group_name: string|null, quantity: int, price_delta: string}>, modifiers_total: string, total_price: string, note: string|null, seat_no: int|null, fire_mode: string|null, due_at: string|null, kitchen_status: string, station_id: int|null, sent_at: string|null, ready_at: string|null, added_by: array{id: int, name: string|null}|null, added_at: string|null, voided_at: string|null, voided_by: array{id: int, name: string|null}|null, void_reason: string|null, unavailable_reason: string|null, course_no: int|null, weight_status: string|null, weight_basis: string|null, weighed_by: array{id: int, name: string|null}|null, weighed_at: string|null}';
 
     public const CHARGES = 'array{items_subtotal: string, discount: string, service_charge_percent: string, service_charge_amount: string, place_fee_amount: string, room_fee_amount: string, room_tariff_id: int|null, business_date: string|null, day_type: string|null, min_spend: string, min_spend_topup_amount: string, waived: list<string>, total: string, service_charge_rule: string, place_fee_kind: string, service_charge_notice: string|null, packaging_amount: string, packaging_lines: list<' . \App\Domain\Pos\Takeaway\PackagingRules::LINE . '>, waivers: list<array{charge: string, reason: string, waived_by: int|null, approved_by: int|null, waived_at: string|null}>}';
 
@@ -231,6 +231,10 @@ class PosOrderController extends PosHallController
      * Without `item_ids`: every line not sent yet whose `fire_mode` is `now`. With them: exactly those (held lines
      * included). Each gets its kitchen station and `sent_at`; the first send starts the order (preparing). 422
      * `nothing_to_send` when there is nothing new. Needs orders.manage.
+     *
+     * A booking's pre-order line that could not be taken at "Keldi" (`unavailable_reason` set: held, nothing taken
+     * from the stock or the qozon) is checked now, as any new line: available — it takes its portion at today's price
+     * and the reason is cleared; still not — 422 `item_unavailable` (`item_id`, the reason as the message), nothing sent.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::ORDER . '}')]
     #[HeaderParameter('Idempotency-Key', description: 'Required: a new UUID per action, the same one when retrying it (428 without).', type: 'string')]

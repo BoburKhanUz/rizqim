@@ -729,7 +729,7 @@ final class PosSyncApplier
         // Review M2 (40P01): the round added below locks in the same order as the open (StockLocks); lines that cannot
         // be read are refused by that round, as before
         try {
-            $options['also_lock'] = array_map(fn (array $line) => (string) $line['variant_uuid'], $this->lineInputs($payload['items'] ?? []));
+            $options['also_lock'] = array_map(fn (array $line) => (string) $line['variant_uuid'], $this->lineInputs($payload['items'] ?? [], self::roundFire($payload)));
         } catch (ValidationException) {
         }
 
@@ -765,7 +765,7 @@ final class PosSyncApplier
             'synced_at' => now(),
         ])->save();
 
-        $items = $this->lineInputs($payload['items'] ?? []);
+        $items = $this->lineInputs($payload['items'] ?? [], self::roundFire($payload));
         $roundFlags = [];
         $sent = [];
         if ($items !== []) {
@@ -788,7 +788,7 @@ final class PosSyncApplier
     private function round(Device $device, User $staff, array $payload): array
     {
         $order = $this->openOrder($device, $payload);
-        $items = $this->lineInputs($payload['items'] ?? []);
+        $items = $this->lineInputs($payload['items'] ?? [], self::roundFire($payload));
         if ($items === []) {
             throw new PosSyncException('items_required', "Bosqichda taom yo'q.");
         }
@@ -1231,6 +1231,10 @@ final class PosSyncApplier
      * flagged for the manager (`refund_needed` on a cancelled order, else `payment_unallocated`). Rejected only when
      * there is no order to put it on.
      *
+     * Wave X (au3 H1): the manager settles it from the sync errors (UnallocatedPayments: onto a bill, or back to the
+     * guest). With no open shift on the till (closed while the queue was still on the till) the payment is kept
+     * without a shift, flagged `late_sync` too, and joins the till's next shift as it opens.
+     *
      * Wave M5 S1: `$unverified` — the staff check failed (staffUnverified()): the flag is `staff_unverified` (with
      * `refund_needed` beside it on a cancelled order), `$staff` is the attributable() person or nobody, the audit's
      * actor is the device with the claimed staff id in its payload.
@@ -1289,6 +1293,12 @@ final class PosSyncApplier
                     'card_last4' => $tender['card_last4'] ?? null,
                     'offline_paid_at' => $occurredAt ?? now(),
                     'synced_at' => now(),
+                    // Wave X (au3 H1): no shift of the till is open (it was closed while the queue was still on the
+                    // till): marked, and the till's next shift takes it as it opens (UnallocatedPayments::adoptLate)
+                    'payload' => $shift === null ? [UnallocatedPayments::LATE => array_filter([
+                        'pending' => true,
+                        'closed_shift' => is_string($payload['shift_uuid'] ?? null) && Str::isUuid($payload['shift_uuid']) ? strtolower($payload['shift_uuid']) : null,
+                    ], fn ($value) => $value !== null)] : null,
                 ]);
                 if ($shift !== null && $tender['tender'] === PosTender::CASH->value) {
                     // The drawer's count needs a person: nobody named (staff_unverified) leaves the shift's opener
@@ -1307,6 +1317,9 @@ final class PosSyncApplier
             $flags = [['flag' => $flag, 'amount' => $amount->toString(), 'reason' => $reason, 'message' => $message]];
             if ($staffUnverified && $canceled) {
                 $flags[] = ['flag' => 'refund_needed', 'amount' => $amount->toString(), 'reason' => 'order_closed', 'message' => 'Buyurtma serverda bekor qilingan.'];
+            }
+            if ($shift === null) {
+                $flags[] = ['flag' => UnallocatedPayments::LATE, 'amount' => $amount->toString(), 'message' => "Kassada ochiq smena yo'q (smena yopilgandan keyin keldi): pul kassaning keyingi smenasiga yoziladi."];
             }
             // Wave M5 S6-a: the report's `continued` counts it (see staffUnverified())
             $continued = ContinuedStaff::flag($order, $payload, $staff?->id, array_map(fn (Payment $payment) => (string) $payment->uuid, $created));
@@ -1612,7 +1625,7 @@ final class PosSyncApplier
      *
      * @param  array<string, mixed>  $payload
      */
-    private function posOrder(Device $device, array $payload): Order
+    private function posOrder(Device $device, array $payload, bool $lock = false): Order
     {
         $ref = $this->uuidOf($payload['order'] ?? null, 'order');
         $order = Order::query()
@@ -1620,6 +1633,7 @@ final class PosSyncApplier
             ->when($device->branch_id !== null, fn ($query) => $query->where('branch_id', $device->branch_id))
             ->whereIn('channel', array_map(fn (OrderChannel $channel) => $channel->value, OrderStamp::CHANNELS))
             ->where(fn ($query) => $query->where('external_id', $ref)->orWhere('uuid', $ref))
+            ->when($lock, fn ($query) => $query->lockForUpdate())
             ->first();
         if ($order === null) {
             throw new PosSyncException('order_not_found', "Buyurtma serverda topilmadi (ochilishi rad etilgan bo'lishi mumkin).");
@@ -1634,11 +1648,19 @@ final class PosSyncApplier
      * the online void has (PosOrderService::isReadyUnpaidCounterOrder); it is checked again under the order's row lock
      * by PosOrderService::void. $ready (a bill): any `ready` order not closed yet, as BillService::lockOpenOrder takes.
      *
+     * Wave X (au3 H2): read under the order's row lock, held to the end of the operation's transaction (apply()).
+     * The callers pass the version they read here to the domain services (send, void, serve, the course, the weight,
+     * the bill), which lock the row and compare: read without the lock, a change another device committed in between
+     * rejected the offline operation for good (`version_conflict`), and a bill.create lost that way left its payment
+     * unallocated. Lock order: this is the first lock of those operations and every service they call takes the order
+     * first too (then its lines, bills, stock), so nothing is taken before it; none of them takes a shift's row
+     * (shift → order → bill is the money path's order: bill.pay reads the order unlocked and PaymentService locks).
+     *
      * @param  array<string, mixed>  $payload
      */
     private function openOrder(Device $device, array $payload, bool $readyCounter = false, bool $ready = false): Order
     {
-        $order = $this->posOrder($device, $payload);
+        $order = $this->posOrder($device, $payload, lock: true);
         $open = in_array($order->status, PosOrderService::OPEN_STATUSES, true)
             || ($readyCounter && $this->orders->isReadyUnpaidCounterOrder($order))
             || ($ready && $order->status === OrderStatus::READY && $order->closed_at === null);
@@ -1784,17 +1806,30 @@ final class PosSyncApplier
     }
 
     /**
-     * The offline lines of a round: PosLineBuilder::parse() plus the device's line id and prices.
+     * Wave X (au5 F1): the round's own `fire_mode` (order.round and order.open: "Keyinroq" for the whole round, as
+     * POST /pos/orders/{uuid}/rounds takes it), the default of its lines that name none. It was not read: a round
+     * held offline went to the kitchen at sync. Absent or unknown: `now`.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private static function roundFire(array $payload): FireMode
+    {
+        return (is_string($payload['fire_mode'] ?? null) ? FireMode::tryFrom($payload['fire_mode']) : null) ?? FireMode::NOW;
+    }
+
+    /**
+     * The offline lines of a round: PosLineBuilder::parse() plus the device's line id and prices. $defaultFire: the
+     * round's mode (roundFire()), for the lines that carry none.
      *
      * @return list<array<string, mixed>>
      */
-    private function lineInputs(mixed $items): array
+    private function lineInputs(mixed $items, FireMode $defaultFire = FireMode::NOW): array
     {
         if (!is_array($items) || $items === []) {
             return [];
         }
         $items = array_values($items);
-        $parsed = $this->lines->parse($items, FireMode::NOW);
+        $parsed = $this->lines->parse($items, $defaultFire);
 
         $lines = [];
         foreach ($parsed as $line) {

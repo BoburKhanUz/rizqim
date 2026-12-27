@@ -316,6 +316,9 @@ class CustomerAccountController extends MenuStaffController
      *
      * `amount` (at most the debt), `tender` cash|card|qr (`card_type`, `transaction_id`), `note`. Issues a CREDIT
      * receipt (`fiscal_receipt_uuid`); the owner is told on Telegram. The `Idempotency-Key` header is required.
+     *
+     * A `cash` repayment goes into a drawer: it is taken on a terminal whose shift is open and belongs to that shift
+     * (its X/Z counts it); otherwise 409 `repayment_needs_shift`. Card and QR repayments need no shift.
      */
     #[ApiDocResponse(201, type: 'array{success: true, message: string, data: array{account: ' . self::ACCOUNT . ', entry: ' . self::ENTRY . ', fiscal: ' . PosFiscalReceipt::FISCAL . '}}')]
     public function repay(Request $request, string $uuid): JsonResponse

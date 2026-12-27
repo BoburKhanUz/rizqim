@@ -88,11 +88,8 @@ class ComplaintEscalationTest extends TestCase
         foreach ($internal as $field) {
             $this->assertArrayNotHasKey($field, $mine);
         }
-        $escalated = $this->postJson("/api/v1/complaints/{$complaint->id}/escalate")->assertOk()->json('data');
-        foreach ($internal as $field) {
-            $this->assertArrayNotHasKey($field, $escalated);
-        }
 
+        // The store corrects its answer while the complaint is still its own (owner_replied)
         Sanctum::actingAs($this->owner->fresh(), ['*']);
         $theirs = $this->getJson('/api/v1/complaints')->assertOk()->json('data.0');
         foreach ($internal as $field) {
@@ -102,6 +99,18 @@ class ComplaintEscalationTest extends TestCase
         foreach ($internal as $field) {
             $this->assertArrayNotHasKey($field, $replied);
         }
+
+        Sanctum::actingAs($this->customer->fresh(), ['*']);
+        $escalated = $this->postJson("/api/v1/complaints/{$complaint->id}/escalate")->assertOk()->json('data');
+        foreach ($internal as $field) {
+            $this->assertArrayNotHasKey($field, $escalated);
+        }
+
+        // Audit S4: once it is with RIZQIM the store's answer is not rewritten and the status is not pulled back
+        Sanctum::actingAs($this->owner->fresh(), ['*']);
+        $refused = $this->postJson("/api/v1/complaints/{$complaint->id}/reply", ['reply' => 'Qayta yozildi'])->assertStatus(409)->json('data');
+        $this->assertSame(['reason' => 'complaint_not_open', 'status' => 'in_review'], $refused);
+        $this->assertSame(['in_review', 'Yana uzr'], [$complaint->fresh()->status, $complaint->fresh()->reply]);
     }
 
     public function test_support_replies_are_throttled_per_member(): void

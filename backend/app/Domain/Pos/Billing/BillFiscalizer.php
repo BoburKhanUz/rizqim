@@ -44,13 +44,21 @@ use Throwable;
  *    "fiskal kutmoqda" (retry: POST /pos/bills/{uuid}/fiscal-retry, which sends a failed receipt again — review
  *    P3-35, FiscalIssuer::reissue; a receipt the provider confirms later finishes the bill through the
  *    fiscal.receipt_updated event);
- *  - a refund gets a REFUND receipt naming the bill's sale receipt, its lines the refunded share of the bill's.
+ *  - a refund gets a REFUND receipt naming the bill's sale receipt, its lines the refunded share of the bill's;
+ *  - audit au3 M2: a bill whose total is 0 (a 100% discount) gets NO receipt (`fiscal_status` = `not_required`):
+ *    the cashier settles it with no tender and it is paid at once.
  *
  * Receipts are asked for outside any transaction (so the sandbox or a provider answers at once) and under a stable
  * idempotency key, so asking again returns the same receipt.
  */
 final class BillFiscalizer
 {
+    /**
+     * `fiscal_status` of a bill or refund that is due no receipt (audit au3): a zero bill settled as complimentary
+     * (M2: a sale receipt of 0 is not a valid fiscal document), a payment reversed on an unpaid bill (M1).
+     */
+    public const NO_RECEIPT = 'not_required';
+
     public function __construct(
         private readonly FiscalIssuer $issuer,
         private readonly FiscalLineBuilder $builder,
@@ -83,6 +91,12 @@ final class BillFiscalizer
         $payments = Payment::where('bill_id', $bill->id)->where('status', 'paid')->orderBy('id')->get();
         if (Money::sum(...$payments->pluck('amount')->all())->isLessThan($bill->total)) {
             return $bill;
+        }
+        // Audit au3 M2: a zero bill (a 100% discount) has nothing to receipt: a sale receipt of 0 is refused by every
+        // provider and by FiscalDocumentValidator. Once the cashier settled it (PaymentService::complimentary marks
+        // it `pending`, as a covered bill is) it is paid without a receipt; one nobody settled is left alone
+        if (!Money::of($bill->total)->isPositive()) {
+            return $bill->getAttribute('fiscal_status') === 'pending' ? $this->apply($bill, null, self::NO_RECEIPT, null, $actor) : $bill;
         }
 
         try {
@@ -130,16 +144,18 @@ final class BillFiscalizer
             $bill->forceFill([
                 'fiscal_receipt_uuid' => $receiptUuid ?? $bill->getAttribute('fiscal_receipt_uuid'),
                 'fiscal_status' => $status,
-                'fiscal_error' => $status === 'issued' ? null : ($error !== null ? mb_substr($error, 0, 500) : null),
+                'fiscal_error' => in_array($status, ['issued', self::NO_RECEIPT], true) ? null : ($error !== null ? mb_substr($error, 0, 500) : null),
             ]);
-            if ($status === 'issued') {
+            // `not_required` (a zero bill, issue()) settles the bill as an issued receipt does
+            $settled = $status === 'issued' || ($status === self::NO_RECEIPT && !Money::of($bill->total)->isPositive());
+            if ($settled) {
                 // The waiter at payment time: PaymentService stamps it when the payments cover the bill; a bill paid
                 // without one (nothing to pay) takes the order's waiter now
                 $bill->forceFill(['status' => BillStatus::PAID->value, 'paid_at' => now(), 'waiter_id' => $bill->getAttribute('waiter_id') ?? $order->waiter_id]);
             }
             $bill->save();
 
-            if ($status === 'issued') {
+            if ($settled) {
                 $this->closer->closeIfSettled($order, $actor);
             }
 
@@ -162,7 +178,8 @@ final class BillFiscalizer
     public function issueRefund(PosRefund $refund): PosRefund
     {
         $refund = $refund->fresh() ?? $refund;
-        if ($refund->getAttribute('fiscal_status') === 'issued') {
+        // Audit au3 M1: a payment reversed on an unpaid bill has no sale receipt: no REFUND receipt is ever asked for
+        if (in_array($refund->getAttribute('fiscal_status'), ['issued', self::NO_RECEIPT], true)) {
             return $refund;
         }
 

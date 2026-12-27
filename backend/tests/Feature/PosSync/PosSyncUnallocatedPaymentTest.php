@@ -1,0 +1,257 @@
+<?php
+
+namespace Tests\Feature\PosSync;
+
+use App\Domain\Pos\Shifts\ShiftService;
+use App\Enums\OrderStatus;
+use App\Models\AuditLog;
+use App\Models\CashMovement;
+use App\Models\Order;
+use App\Models\OrderBill;
+use App\Models\Payment;
+use App\Models\PosRefund;
+use App\Models\PosSyncOperation;
+use App\Support\Money;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+/**
+ * Wave X (au3 H1): money a till took offline that could not go onto its bill (`payment_unallocated`) no longer leaves
+ * the order open for good: a manager puts it onto a bill of the order (receipt and close follow) or gives it back, and
+ * an order whose only money was given back can be cancelled. Money that reaches the server after its shift was closed
+ * lands in the till's next shift.
+ */
+class PosSyncUnallocatedPaymentTest extends TestCase
+{
+    use PosSyncFixtures;
+    use RefreshDatabase;
+
+    private string $managerToken;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpPosSync();
+        // The manager's own PIN session, on the branch's second till (one staff session per till)
+        $this->managerToken = $this->pinSession($this->pairTerminal($this->owner, $this->branch), $this->manager, self::MANAGER_PIN);
+    }
+
+    /**
+     * An offline sale whose bill.create never reached the server: the order is open, its cash unallocated.
+     *
+     * @return array{order: Order, payment: Payment, op: string}
+     */
+    private function unallocatedSale(string $cash = '41000'): array
+    {
+        $sale = $this->walkInSale('K1-001', $cash);
+        $this->sync([$sale['ops'][0]])->assertOk()->assertJsonPath('data.results.0.status', 'applied');
+        $this->sync([$sale['ops'][2]])->assertOk()->assertJsonPath('data.results.0.status', 'conflict')->assertJsonPath('data.results.0.reason', 'payment_unallocated');
+        $order = Order::where('external_id', $sale['order'])->firstOrFail();
+
+        return ['order' => $order, 'payment' => Payment::where('order_id', $order->id)->sole(), 'op' => (string) $sale['ops'][2]['op_id']];
+    }
+
+    private function manager(string $uri, array $data = [], ?string $key = null): TestResponse
+    {
+        $this->withBearer($this->managerToken)->withHeader('Idempotency-Key', $key ?? (string) Str::uuid());
+
+        return $this->json('POST', '/api/v1' . $uri, $data);
+    }
+
+    public function test_a_manager_attaches_the_payment_to_a_bill_and_the_order_closes(): void
+    {
+        ['order' => $order, 'payment' => $payment, 'op' => $op] = $this->unallocatedSale();
+        $this->assertNull($payment->bill_id);
+
+        $this->tillAs('GET', '/pos/sync/errors')->assertOk()
+            ->assertJsonPath('data.errors.0.unallocated_payments.0.uuid', $payment->uuid)
+            ->assertJsonPath('data.errors.0.unallocated_payments.0.allocated', false)
+            ->assertJsonPath('data.errors.0.unallocated_payments.0.amount', '41000.00');
+
+        $key = (string) Str::uuid();
+        $first = $this->manager("/pos/sync/payments/{$payment->uuid}/attach", [], $key)->assertOk()
+            ->assertJsonPath('data.payment.allocated', true)
+            ->assertJsonPath('data.bill.status', 'paid')
+            ->assertJsonPath('data.order.status', 'delivered')
+            ->assertJsonPath('data.remainder', null);
+
+        $bill = OrderBill::where('order_id', $order->id)->sole();
+        $this->assertSame($bill->id, $payment->refresh()->bill_id);
+        $this->assertSame('paid', $bill->status->value);
+        $this->assertNotNull($bill->getAttribute('fiscal_receipt_uuid'));
+        $this->assertSame($this->shift->id, $bill->shift_id);
+        $this->assertNotNull($order->refresh()->closed_at);
+        $this->assertSame(OrderStatus::DELIVERED, $order->status);
+        // The drawer already held the cash: nothing is counted twice
+        $this->assertSame(1, CashMovement::where('payment_id', $payment->id)->count());
+        // The sync error is settled with it, and the action audited
+        $this->assertSame('resolved', PosSyncOperation::where('op_id', $op)->sole()->resolution);
+        $this->assertSame(1, AuditLog::where('action', 'pos.unallocated_payment_attached')->count());
+
+        // The same key replays; another request for a payment already on its bill changes nothing
+        $this->manager("/pos/sync/payments/{$payment->uuid}/attach", [], $key)->assertOk()->assertJsonPath('data.bill.uuid', $first->json('data.bill.uuid'));
+        $this->manager("/pos/sync/payments/{$payment->uuid}/attach")->assertOk()->assertJsonPath('data.bill.uuid', $first->json('data.bill.uuid'));
+        $this->assertSame(1, AuditLog::where('action', 'pos.unallocated_payment_attached')->count());
+        $this->assertSame(1, Payment::where('order_id', $order->id)->count());
+    }
+
+    public function test_a_smaller_payment_leaves_the_bill_open_for_the_rest(): void
+    {
+        ['order' => $order, 'payment' => $payment] = $this->unallocatedSale('30000');
+
+        $this->manager("/pos/sync/payments/{$payment->uuid}/attach")->assertOk()
+            ->assertJsonPath('data.bill.status', 'open')
+            ->assertJsonPath('data.bill.due', '11000.00');
+
+        $bill = OrderBill::where('order_id', $order->id)->sole();
+        $this->tillAs('POST', "/pos/bills/{$bill->uuid}/payments", ['tenders' => [['tender' => 'cash', 'amount' => '11000']]])->assertSuccessful();
+        $this->assertSame('paid', $bill->refresh()->status->value);
+        $this->assertNotNull($order->refresh()->closed_at);
+    }
+
+    public function test_a_larger_payment_is_split_and_the_rest_stays_to_be_given_back(): void
+    {
+        ['order' => $order, 'payment' => $payment] = $this->unallocatedSale('50000');
+
+        $response = $this->manager("/pos/sync/payments/{$payment->uuid}/attach")->assertOk()
+            ->assertJsonPath('data.payment.amount', '41000.00')
+            ->assertJsonPath('data.bill.status', 'paid')
+            ->assertJsonPath('data.remainder.amount', '9000.00')
+            ->assertJsonPath('data.remainder.allocated', false);
+
+        $rest = Payment::where('uuid', $response->json('data.remainder.uuid'))->sole();
+        $this->assertNull($rest->bill_id);
+        $this->assertSame($this->shift->id, $rest->shift_id);
+        // The drawer's cash is the same 50 000, now in two rows
+        $this->assertSame('50000.00', Money::sum(...CashMovement::whereIn('payment_id', [$payment->id, $rest->id])->pluck('amount')->all())->toString());
+        $this->assertNotNull($order->refresh()->closed_at);
+
+        // ...and the rest goes back to the guest from the drawer
+        $this->manager("/pos/sync/payments/{$rest->uuid}/refund", ['reason' => 'Ortiqcha olingan'])->assertCreated()->assertJsonPath('data.refund.amount', '9000.00');
+        $this->assertSame('refunded', $rest->refresh()->status->value);
+    }
+
+    public function test_a_manager_gives_the_money_back_and_the_order_can_be_cancelled(): void
+    {
+        ['order' => $order, 'payment' => $payment, 'op' => $op] = $this->unallocatedSale();
+        $before = app(\App\Domain\Pos\Shifts\ShiftReport::class)->expectedCash($this->shift);
+
+        $key = (string) Str::uuid();
+        $first = $this->manager("/pos/sync/payments/{$payment->uuid}/refund", ['reason' => 'Mijoz ketdi'], $key)->assertCreated()
+            ->assertJsonPath('data.refund.amount', '41000.00')
+            ->assertJsonPath('data.refund.method', 'cash')
+            ->assertJsonPath('data.payment.status', 'refunded');
+
+        $refund = PosRefund::where('payment_id', $payment->id)->sole();
+        $this->assertNull($refund->bill_id);
+        $this->assertSame($this->shift->id, $refund->shift_id);
+        $this->assertSame('refunded', $payment->refresh()->status->value);
+        $this->assertSame(1, CashMovement::where('payment_id', $payment->id)->where('type', 'refund')->count());
+        $this->assertSame('resolved', PosSyncOperation::where('op_id', $op)->sole()->resolution);
+        $this->assertSame(1, AuditLog::where('action', 'pos.unallocated_payment_refunded')->count());
+        $this->assertSame($before->minus('41000')->toString(), app(\App\Domain\Pos\Shifts\ShiftReport::class)->expectedCash($this->shift)->toString());
+
+        // Asked again: the same refund, nothing leaves the drawer twice
+        $this->manager("/pos/sync/payments/{$payment->uuid}/refund", ['reason' => 'Mijoz ketdi'], $key)->assertCreated();
+        $this->manager("/pos/sync/payments/{$payment->uuid}/refund", ['reason' => 'Mijoz ketdi'])->assertCreated()->assertJsonPath('data.refund.uuid', $first->json('data.refund.uuid'));
+        $this->assertSame(1, PosRefund::where('payment_id', $payment->id)->count());
+
+        $approval = (string) $this->tillAs('POST', '/pos/approvals', ['permission' => 'orders.cancel', 'user_id' => $this->manager->id, 'pin' => self::MANAGER_PIN])->assertCreated()->json('data.token');
+        $this->tillAs('POST', "/pos/orders/{$order->uuid}/cancel", ['version' => $order->refresh()->version, 'reason' => 'Mijoz ketdi', 'approval_token' => $approval])->assertOk();
+        $this->assertSame(OrderStatus::CANCELED, $order->refresh()->status);
+    }
+
+    public function test_money_synced_after_its_shift_was_closed_lands_in_the_tills_next_shift(): void
+    {
+        $sale = $this->walkInSale();
+        // The manager force-closes the shift while the till's queue is still on the till
+        app(ShiftService::class)->close($this->manager, $this->shift, [], true, "Internet yo'q, kun tugadi", null, $this->till['device']);
+
+        $results = $this->sync($sale['ops'])->assertOk()->json('data.results');
+        $this->assertSame('conflict', $results[2]['status']);
+        $this->assertContains('late_sync', array_column($results[2]['refs']['flags'], 'flag'));
+        $order = Order::where('external_id', $sale['order'])->firstOrFail();
+        $payment = Payment::where('order_id', $order->id)->sole();
+        $this->assertSame('41000.00', (string) $payment->amount);
+        $this->assertNull($payment->shift_id);
+        $this->assertTrue((bool) ($payment->payload['late_sync']['pending'] ?? false));
+
+        // The next shift of that till takes it: its payment and its cash, marked
+        $next = app(ShiftService::class)->open($this->cashier, $this->till['device'], Money::of('100000'));
+        $this->assertSame($next->id, $payment->refresh()->shift_id);
+        $this->assertFalse((bool) $payment->payload['late_sync']['pending']);
+        $movement = CashMovement::where('payment_id', $payment->id)->sole();
+        $this->assertSame($next->id, $movement->shift_id);
+        $this->assertSame('sale', $movement->type->value);
+        $this->assertStringContainsString('Kechikkan sinxron', (string) $movement->note);
+        $report = app(\App\Domain\Pos\Shifts\ShiftReport::class)->build($next);
+        $this->assertSame('41000.00', $report['cash']['sales']);
+        $this->assertSame('141000.00', $report['cash']['expected']);
+        $this->assertSame('41000.00', collect($report['by_tender'])->firstWhere('tender', 'cash')['amount']);
+        // Another till's shift takes nothing of it
+        $this->assertSame(1, CashMovement::where('type', 'sale')->count());
+
+        // ...and the manager puts it onto the order's bill: receipt, close, the bill in that shift's sales
+        $this->manager("/pos/sync/payments/{$payment->uuid}/attach")->assertOk()->assertJsonPath('data.bill.status', 'paid');
+        $this->assertSame($next->id, OrderBill::where('order_id', $order->id)->where('status', 'paid')->sole()->shift_id);
+        $this->assertNotNull($order->refresh()->closed_at);
+    }
+
+    public function test_a_bill_paid_before_the_next_shift_opened_joins_that_shift(): void
+    {
+        $sale = $this->walkInSale();
+        app(ShiftService::class)->close($this->manager, $this->shift, [], true, "Internet yo'q, kun tugadi", null, $this->till['device']);
+        $this->sync($sale['ops'])->assertOk();
+        $order = Order::where('external_id', $sale['order'])->firstOrFail();
+        $payment = Payment::where('order_id', $order->id)->sole();
+
+        $this->manager("/pos/sync/payments/{$payment->uuid}/attach")->assertOk()->assertJsonPath('data.bill.status', 'paid');
+        $bill = OrderBill::where('order_id', $order->id)->where('status', 'paid')->sole();
+        $this->assertNull($bill->shift_id);
+        $this->assertNotNull($order->refresh()->closed_at);
+
+        $next = app(ShiftService::class)->open($this->cashier, $this->till['device'], Money::of('0'));
+        $this->assertSame($next->id, $payment->refresh()->shift_id);
+        $this->assertSame($next->id, $bill->refresh()->shift_id);
+    }
+
+    public function test_only_a_manager_of_the_store_and_only_with_a_key(): void
+    {
+        ['payment' => $payment] = $this->unallocatedSale();
+
+        // A cashier's session
+        $this->tillAs('POST', "/pos/sync/payments/{$payment->uuid}/attach")->assertForbidden();
+        $this->tillAs('POST', "/pos/sync/payments/{$payment->uuid}/refund", ['reason' => 'Mijoz ketdi'])->assertForbidden();
+        // No Idempotency-Key
+        $this->withBearer($this->managerToken)->json('POST', "/api/v1/pos/sync/payments/{$payment->uuid}/attach")->assertStatus(428);
+        $this->withBearer($this->managerToken)->json('POST', "/api/v1/pos/sync/payments/{$payment->uuid}/refund", ['reason' => 'Mijoz ketdi'])->assertStatus(428);
+        // Another store's owner
+        $store = $this->makeStore('Boshqa choyxona');
+        $this->makeBranch($store, 'Asosiy');
+        $other = $this->makeStaff(\App\Enums\UserRole::OWNER, null, $store);
+        $this->app['auth']->forgetGuards();
+        $this->flushHeaders();
+        $this->actingAs($other, 'sanctum')->withHeader('Idempotency-Key', (string) Str::uuid())->postJson("/api/v1/pos/sync/payments/{$payment->uuid}/attach")->assertNotFound();
+        $this->actingAs($other, 'sanctum')->withHeader('Idempotency-Key', (string) Str::uuid())->postJson("/api/v1/pos/sync/payments/{$payment->uuid}/refund", ['reason' => 'Mijoz ketdi'])->assertNotFound();
+        $this->assertNull($payment->refresh()->bill_id);
+        $this->assertSame('paid', $payment->status->value);
+        $this->assertSame(0, PosRefund::count());
+    }
+
+    public function test_a_payment_on_a_bill_is_refunded_the_usual_way_and_a_cancelled_orders_money_only_goes_back(): void
+    {
+        // A cancelled order: nothing to bill, the money goes back
+        ['order' => $order, 'payment' => $payment] = $this->unallocatedSale();
+        Order::whereKey($order->id)->update(['status' => OrderStatus::CANCELED->value]);
+        $this->manager("/pos/sync/payments/{$payment->uuid}/attach")->assertStatus(409)->assertJsonPath('data.reason', 'order_closed');
+        $this->manager("/pos/sync/payments/{$payment->uuid}/refund", ['reason' => 'Bekor qilingan buyurtma'])->assertCreated();
+
+        // A payment that is on a bill is not this endpoint's
+        $sale = $this->walkInSale('K1-002');
+        $this->sync($sale['ops'])->assertOk();
+        $paid = Payment::where('order_id', Order::where('external_id', $sale['order'])->value('id'))->sole();
+        $this->manager("/pos/sync/payments/{$paid->uuid}/refund", ['reason' => 'Xato'])->assertStatus(422)->assertJsonPath('data.reason', 'payment_allocated');
+    }
+}

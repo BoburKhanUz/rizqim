@@ -188,7 +188,30 @@ class NominatimGeocoder implements GeocoderInterface
             return null;
         }
 
-        return new GeocodedPlace($this->address($name, $row['address'] ?? null), $lat, $lng);
+        $details = $row['address'] ?? null;
+
+        return new GeocodedPlace(
+            $this->address($name, $details),
+            $lat,
+            $lng,
+            // A rural district is `county`, a district of a city `city_district`; a city of regional rank has neither
+            $this->firstName($details, ['county', 'city_district', 'city']),
+            $this->firstName($details, ['state']),
+        );
+    }
+
+    /**
+     * @param  list<string>  $fields  in order of preference
+     */
+    private function firstName(mixed $details, array $fields): ?string
+    {
+        foreach ($fields as $field) {
+            if (is_array($details) && is_string($details[$field] ?? null) && trim($details[$field]) !== '') {
+                return trim($details[$field]);
+            }
+        }
+
+        return null;
     }
 
     /**

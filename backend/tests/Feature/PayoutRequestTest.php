@@ -57,6 +57,30 @@ class PayoutRequestTest extends TestCase
         ]);
     }
 
+    /**
+     * Audit au4 F6: the same form attempt sent twice (a double tap, a retry after a lost answer) is one payout request.
+     */
+    public function test_a_repeated_request_with_the_same_idempotency_key_creates_one_payout(): void
+    {
+        $send = fn (string $key, float $amount = 50000) => $this->actingAs($this->owner)
+            ->withHeaders(['Idempotency-Key' => $key])
+            ->postJson('/api/v1/owner/payouts', ['amount' => $amount, 'card_number' => '8600123456789012']);
+
+        $first = $send('payout-attempt-1')->assertOk();
+        $second = $send('payout-attempt-1')->assertOk()->assertHeader('Idempotent-Replayed', 'true');
+        $this->assertSame($first->json('data.id'), $second->json('data.id'));
+        $this->assertSame(1, PayoutRequest::where('store_id', $this->store->id)->count());
+
+        // The same key for another amount is refused; a new attempt (a new key) is a new request
+        $send('payout-attempt-1', 60000)->assertStatus(409);
+        $send('payout-attempt-2')->assertOk();
+        $this->assertSame(2, PayoutRequest::where('store_id', $this->store->id)->count());
+
+        // A refused request frees its key: the corrected retry of that attempt runs
+        $send('payout-attempt-3', 900000)->assertStatus(422);
+        $this->assertSame(2, PayoutRequest::where('store_id', $this->store->id)->count());
+    }
+
     public function test_pending_payouts_count_against_the_available_balance(): void
     {
         // wallet 300k - reserve 100k = 200k withdrawable in total

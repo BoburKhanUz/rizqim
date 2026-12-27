@@ -112,7 +112,7 @@ class GeocodeApiTest extends TestCase
             ->assertJsonPath('data.address', '12, Amir Temur ko‘chasi, Mirzo Ulug‘bek tumani, Toshkent')
             ->assertJsonPath('data.lat', 41.2995123)
             ->assertJsonPath('data.lng', 69.2401456)
-            ->assertJsonCount(3, 'data');
+            ->assertJsonCount(5, 'data');
     }
 
     public function test_reverse_identifies_the_app_and_asks_for_house_level_addresses_in_uzbek_then_russian(): void
@@ -413,7 +413,7 @@ class GeocodeApiTest extends TestCase
 
         $this->reverse(['lat' => 41.5, 'lng' => 69.5])
             ->assertOk()
-            ->assertJsonPath('data', ['address' => 'Fake street 1', 'lat' => 41.5, 'lng' => 69.5]);
+            ->assertJsonPath('data', ['address' => 'Fake street 1', 'lat' => 41.5, 'lng' => 69.5, 'district' => null, 'region' => null]);
         $this->search('Chilonzor')->assertOk()->assertJsonPath('data.0.address', 'Found: Chilonzor');
 
         $this->assertSame(2, $provider->calls);
@@ -477,4 +477,26 @@ class GeocodeApiTest extends TestCase
 
         $this->assertSame([[41.29951, 69.24015]], $spy->points);
     }
+
+    public function test_a_place_names_its_district_and_region(): void
+    {
+        Http::fake([self::NOMINATIM . '/reverse*' => Http::response($this->nominatimPlace([
+            'display_name' => 'D136, Kuyganyor, Andijon tumani, Andijon viloyati, Oʻzbekiston',
+            'address' => ['road' => 'D136', 'village' => 'Kuyganyor', 'county' => 'Andijon tumani', 'state' => 'Andijon viloyati', 'country' => 'Oʻzbekiston'],
+        ]))]);
+
+        $this->reverse()->assertOk()
+            ->assertJsonPath('data.district', 'Andijon tumani')
+            ->assertJsonPath('data.region', 'Andijon viloyati');
+    }
+
+    public function test_a_city_district_is_the_district_of_a_city(): void
+    {
+        Http::fake([self::NOMINATIM . '/reverse*' => Http::response($this->nominatimPlace())]);
+
+        $this->reverse()->assertOk()
+            ->assertJsonPath('data.district', 'Mirzo Ulug‘bek tumani')
+            ->assertJsonPath('data.region', null);
+    }
+
 }

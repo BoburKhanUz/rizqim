@@ -1,0 +1,311 @@
+<?php
+
+namespace Tests\Feature\PosAuditX4;
+
+use Tests\Feature\MenuFixtures;
+use Tests\Feature\StaffOrderFixtures;
+
+use App\Domain\Fiscal\FiscalIssuer;
+use App\Domain\Fiscal\FiscalLineBuilder;
+use App\Domain\Fiscal\FiscalReceiptStatus;
+use App\Domain\Fiscal\FiscalReceiptType;
+use App\Domain\Fiscal\FiscalService;
+use App\Domain\Fiscal\MenuFiscalLineBuilder;
+use App\Domain\Pos\Billing\ManagerApprovalService;
+use App\Domain\Pos\Booking\BookingAdvanceLedger;
+use App\Domain\Pos\Accounts\CustomerAccountService;
+use App\Domain\Pos\Contracts\AdvanceLedger;
+use App\Domain\Pos\Contracts\CustomerAccountLedger;
+use App\Domain\Pos\Contracts\KitchenStationResolver;
+use App\Domain\Pos\Contracts\ManagerApprovals;
+use App\Domain\Pos\Contracts\PosOrderOpener;
+use App\Domain\Pos\Orders\PosOrderService;
+use App\Domain\Pos\Setup\KitchenStationRouter;
+use App\Enums\OrderStatus;
+use App\Enums\UserRole;
+use App\Models\AutoGuestItem;
+use App\Models\Booking;
+use App\Models\DiningTable;
+use App\Models\FiscalReceipt;
+use App\Models\Hall;
+use App\Models\KitchenStation;
+use App\Models\KitchenStationRoute;
+use App\Models\MenuBatch;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\ProductVariant;
+use App\Models\RoomTariff;
+use App\Models\ServiceFeeSetting;
+use App\Models\User;
+use App\Services\Telegram\TelegramMessenger;
+use App\Support\Money;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Tests\Feature\PosBooking\FakeTelegramMessenger;
+use Tests\TestCase;
+
+/**
+ * Audit au3 H3: "Keldi" always opens the order (POS_SPEC 6.4). A pre-ordered line whose dish cannot be taken when the
+ * guests arrive (qozon short or closed, stop list, out of stock) is added held with nothing taken and its reason shown;
+ * sending it checks again, as for any line. Real implementations of every POS contract, as the choyxona evening test.
+ */
+class KeldiLenientTest extends TestCase
+{
+    use MenuFixtures;
+    use RefreshDatabase;
+    use StaffOrderFixtures;
+
+    private const MANAGER_PIN = '5926';
+
+    private User $cashier;
+
+    private string $cashierToken;
+
+    private Hall $hall;
+
+    private DiningTable $room;
+
+    private DiningTable $vipRoom;
+
+    private ProductVariant $tea;
+
+    private ProductVariant $bread;
+
+    private ProductVariant $plov;
+
+    private ProductVariant $shashlik;
+
+    private MenuBatch $kazan;
+
+    private KitchenStation $oshStation;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Thursday 22.10.2026, 18:00 in Tashkent: a weekday
+        Carbon::setTestNow(Carbon::parse('2026-10-22 13:00:00', 'UTC'));
+        $this->app->instance(TelegramMessenger::class, new FakeTelegramMessenger());
+
+        $this->setUpLifecycleStore();
+        $this->cashier = $this->makeStaff(UserRole::CASHIER, $this->branch);
+        $this->givePin($this->manager, self::MANAGER_PIN);
+
+        $this->hall = Hall::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'name' => 'Asosiy zal', 'sort_order' => 1]);
+        $this->room = DiningTable::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'hall_id' => $this->hall->id, 'name' => '1-xona', 'kind' => 'room', 'seats' => 10]);
+        $this->vipRoom = DiningTable::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'hall_id' => $this->hall->id, 'name' => 'VIP', 'kind' => 'room', 'seats' => 20]);
+        RoomTariff::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'table_kind' => 'room', 'day_type' => 'weekday', 'price' => '300000']);
+        RoomTariff::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'table_kind' => 'room', 'day_type' => 'weekend', 'price' => '400000']);
+        ServiceFeeSetting::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'hall_id' => $this->hall->id, 'service_charge_percent' => '10', 'place_fee_amount' => '0', 'place_fee_mode' => 'per_person']);
+
+        $this->tea = $this->makeVariant($this->makeProduct('Choy', ['mxik_code' => '10202001005000001']), '5000', ['name' => 'Choynak', 'stock' => 1000]);
+        $this->bread = $this->makeVariant($this->makeProduct('Non', ['mxik_code' => '10202001006000001']), '4000', ['name' => 'Dona', 'stock' => 1000]);
+        $this->plov = $this->makeVariant($this->makeProduct('Osh', ['batch_tracked' => true, 'mxik_code' => '10202001001000001']), '120000', [
+            'name' => 'Choyxona oshi', 'unit' => 'kg', 'unit_label' => 'kg (guruch)', 'quantity_step' => '0.5', 'min_quantity' => '0.5', 'stock' => 1000,
+        ]);
+        $this->shashlik = $this->makeVariant($this->makeProduct('Shashlik', ['mxik_code' => '10202001007000001']), '18000', ['name' => 'Six', 'stock' => 1000]);
+        foreach ([[$this->tea, '0.5'], [$this->bread, '1']] as [$variant, $perGuest]) {
+            AutoGuestItem::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'product_variant_id' => $variant->id, 'quantity_per_guest' => $perGuest]);
+        }
+        $this->kazan = MenuBatch::create([
+            'store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'product_id' => $this->plov->product_id,
+            'quantity_produced' => '10', 'quantity_left' => '10', 'started_at' => now(),
+        ]);
+        $this->oshStation = KitchenStation::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'name' => 'Osh', 'kind' => 'kitchen']);
+        KitchenStationRoute::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'station_id' => $this->oshStation->id, 'product_id' => $this->plov->product_id]);
+
+        $till = $this->pairTerminal($this->owner, $this->branch);
+        $this->cashierToken = $this->pinSession($till, $this->cashier);
+
+        // No fakes: every contract is its real implementation
+        foreach ([
+            FiscalIssuer::class => FiscalService::class,
+            FiscalLineBuilder::class => MenuFiscalLineBuilder::class,
+            KitchenStationResolver::class => KitchenStationRouter::class,
+            PosOrderOpener::class => PosOrderService::class,
+            AdvanceLedger::class => BookingAdvanceLedger::class,
+            CustomerAccountLedger::class => CustomerAccountService::class,
+            ManagerApprovals::class => ManagerApprovalService::class,
+        ] as $contract => $implementation) {
+            $this->assertInstanceOf($implementation, app($contract), $contract);
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
+    }
+
+    private function fiscalStore(): void
+    {
+        $this->store->forceFill([
+            'tin' => '301234567',
+            'tax_regime' => 'vat',
+            'fiscal_settings' => [
+                'enabled' => true,
+                'driver' => 'sandbox',
+                'charges' => ['room_fee' => ['mxik' => '10202002001000001'], 'service_charge' => ['mxik' => '10202002005000001']],
+            ],
+        ])->save();
+    }
+
+    private function nonFiscalStore(): void
+    {
+        $this->store->forceFill(['tin' => null, 'tax_regime' => null, 'fiscal_settings' => ['enabled' => false]])->save();
+        \App\Models\Product::where('store_id', $this->store->id)->update(['mxik_code' => null]);
+        // Not even the deposit and credit lines have a code
+        config(['fiscal.charges.deposit.mxik' => null, 'fiscal.charges.credit.mxik' => null, 'fiscal.charges.booking_fee.mxik' => null]);
+    }
+
+    /**
+     * A request from the till: the cashier's PIN session, an Idempotency-Key on every change.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function till(string $method, string $uri, array $data = []): TestResponse
+    {
+        $this->withBearer($this->cashierToken);
+        if ($method !== 'GET') {
+            $this->withHeader('Idempotency-Key', (string) Str::uuid());
+        }
+
+        return $this->json($method, '/api/v1' . $uri, $data);
+    }
+
+    /**
+     * The manager types their PIN on the till: a one-time approval for $permission.
+     */
+    private function managerApproves(string $permission): string
+    {
+        return (string) $this->till('POST', '/pos/approvals', ['permission' => $permission, 'user_id' => $this->manager->id, 'pin' => self::MANAGER_PIN])
+            ->assertCreated()->json('data.token');
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function asOwner(string $method, string $uri, array $data = []): TestResponse
+    {
+        $this->withBearer(null);
+
+        return $this->actingAs($this->owner, 'sanctum')->withHeader('Idempotency-Key', (string) Str::uuid())->json($method, '/api/v1' . $uri, $data);
+    }
+
+    private function sum(iterable $amounts): string
+    {
+        $sum = Money::zero();
+        foreach ($amounts as $amount) {
+            $sum = $sum->plus((string) $amount);
+        }
+
+        return $sum->toString();
+    }
+
+    /**
+     * A booking for room 1 with 2 kg of plov and 3 shashlik pre-ordered.
+     */
+    private function bookingWithPreOrder(): string
+    {
+        $this->fiscalStore();
+        $this->till('POST', '/pos/shifts', ['opening_cash' => '500000'])->assertCreated();
+        $booking = (string) $this->till('POST', '/pos/bookings', [
+            'dining_table_id' => $this->room->id, 'starts_at' => '2026-10-22T19:00:00+05:00', 'guests_planned' => 4,
+            'contact_name' => 'Jamshid aka', 'contact_phone' => '+998901112233', 'confirm' => true,
+        ])->assertCreated()->json('data.uuid');
+        $this->till('POST', "/pos/bookings/{$booking}/items", ['product_variant_id' => $this->plov->id, 'quantity' => '2', 'due_at' => '2026-10-22T19:30:00+05:00'])->assertCreated();
+        $this->till('POST', "/pos/bookings/{$booking}/items", ['product_variant_id' => $this->shashlik->id, 'quantity' => '3'])->assertCreated();
+        Carbon::setTestNow(now()->addMinutes(65));
+
+        return $booking;
+    }
+
+    /**
+     * @return array<string, mixed>  the order "Keldi" opened
+     */
+    private function arrive(string $booking): array
+    {
+        $orderUuid = $this->till('POST', "/pos/bookings/{$booking}/arrive", ['guests' => 4])
+            ->assertOk()->assertJsonPath('data.booking.status', 'arrived')->json('data.booking.order_uuid');
+        $this->assertNotNull($orderUuid);
+
+        return $this->till('GET', "/pos/orders/{$orderUuid}")->assertOk()->json('data');
+    }
+
+    public function test_keldi_opens_the_order_when_the_kazan_is_short_and_the_line_is_flagged_with_nothing_taken(): void
+    {
+        $booking = $this->bookingWithPreOrder();
+        // 1 kg left in the qozon, 2 kg pre-ordered
+        $this->kazan->forceFill(['quantity_left' => '1'])->save();
+
+        $order = $this->arrive($booking);
+        $lines = collect($order['items'])->keyBy('product_variant_id');
+        $plov = $lines[$this->plov->id];
+        $this->assertSame('hold', $plov['fire_mode']);
+        $this->assertNull($plov['sent_at']);
+        $this->assertStringContainsString('qozonda yetarli emas', (string) $plov['unavailable_reason']);
+        // The line is on the bill at the menu price, as any held line
+        $this->assertSame('240000.00', $plov['total_price']);
+        // The dish that could be taken is an ordinary held line
+        $this->assertNull($lines[$this->shashlik->id]['unavailable_reason']);
+        $this->assertSame('997', (string) $this->shashlik->refresh()->stock);
+
+        // Nothing taken for the flagged line: the qozon and the stock are as they were
+        $this->assertSame('1.000', $this->kazan->refresh()->quantity_left);
+        $this->assertSame('1000', (string) $this->plov->refresh()->stock);
+        $item = OrderItem::findOrFail($plov['id']);
+        $this->assertNull($item->batch_id);
+        $this->assertNull($item->stock_taken);
+
+        // Sending it checks again: still short, refused, nothing taken, the line stays held and flagged
+        $this->till('POST', "/pos/orders/{$order['uuid']}/send", ['version' => $order['version'], 'item_ids' => [$plov['id']]])
+            ->assertStatus(422)->assertJsonPath('data.reason', 'item_unavailable');
+        $this->assertSame('1.000', $this->kazan->refresh()->quantity_left);
+        $this->assertNull(OrderItem::findOrFail($plov['id'])->sent_at);
+
+        // The cook opens a new qozon: the send takes the portion and clears the flag
+        $this->kazan->forceFill(['quantity_left' => '10'])->save();
+        $order = $this->till('POST', "/pos/orders/{$order['uuid']}/send", ['version' => $order['version'], 'item_ids' => [$plov['id']]])->assertOk()->json('data');
+        $plov = collect($order['items'])->firstWhere('id', $plov['id']);
+        $this->assertNull($plov['unavailable_reason']);
+        $this->assertNotNull($plov['sent_at']);
+        $this->assertSame('8.000', $this->kazan->refresh()->quantity_left);
+        $this->assertSame('998', (string) $this->plov->refresh()->stock);
+        $item = OrderItem::findOrFail($plov['id']);
+        $this->assertSame((int) $this->kazan->id, (int) $item->batch_id);
+        $this->assertSame('2.000', \App\Support\Quantity::of($item->stock_taken)->toString());
+    }
+
+    public function test_keldi_opens_the_order_with_no_open_kazan_a_stop_listed_dish_and_an_empty_stock(): void
+    {
+        $booking = $this->bookingWithPreOrder();
+        $this->kazan->forceFill(['closed_at' => now()])->save();
+        $this->shashlik->forceFill(['stock' => 2])->save();
+
+        $order = $this->arrive($booking);
+        $lines = collect($order['items'])->keyBy('product_variant_id');
+        $this->assertStringContainsString('tugadi', (string) $lines[$this->plov->id]['unavailable_reason']);
+        $this->assertStringContainsString('yetarli emas', (string) $lines[$this->shashlik->id]['unavailable_reason']);
+        $this->assertSame('2', (string) $this->shashlik->refresh()->stock);
+        $this->assertSame('10.000', $this->kazan->refresh()->quantity_left);
+        // The guests' tea and bread are there as always
+        $this->assertSame(['2', '4'], [(string) $lines[$this->tea->id]['quantity'], (string) $lines[$this->bread->id]['quantity']]);
+
+        // A flagged line that is voided gives nothing back (it took nothing)
+        $this->till('POST', "/pos/orders/{$order['uuid']}/items/{$lines[$this->shashlik->id]['id']}/void", ['version' => $order['version'], 'reason' => 'Tugagan'])->assertOk();
+        $this->assertSame('2', (string) $this->shashlik->refresh()->stock);
+    }
+
+    public function test_keldi_with_everything_available_is_unchanged(): void
+    {
+        $booking = $this->bookingWithPreOrder();
+
+        $order = $this->arrive($booking);
+        $this->assertSame([null], collect($order['items'])->pluck('unavailable_reason')->unique()->values()->all());
+        $this->assertSame('8.000', $this->kazan->refresh()->quantity_left);
+        $this->assertSame('998', (string) $this->plov->refresh()->stock);
+    }
+}

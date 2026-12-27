@@ -131,6 +131,23 @@ texnik qaror, egasi uchun farqi yo'q.
   farq yoziladi. Ochiq buyurtma (xona, stol) qolsa smena yopilmaydi; menejer ularni boshqa smenaga o'tkazishi yoki
   majburan yopishi mumkin (sabab bilan). **Fiskal kutayotgan chek** (4.5) yoki offline'da kutib turgan amallar bo'lsa
   ham yopilmaydi (5-bo'lim).
+- **Naqd nasiya to'lovi faqat ochiq smenada** (X to'lqini, audit F1): naqd pul kassa qutisiga tushadi, shuning
+  uchun mijoz qarzini **naqd** to'lasa, to'lov smenasi ochiq kassa terminalida qabul qilinadi va o'sha smenaga
+  yoziladi (`customer_account_entries.shift_id`; smena qatori pul amali uchun qulflanadi, Z uni o'tkazib yubormaydi).
+  Ochiq smena bo'lmasa (yoki oddiy kirishda, terminalsiz) — 409 `repayment_needs_shift` "Naqd qarz to'lovini kassada
+  oling: naqd pul ochiq smenali kassada qabul qilinadi". Karta va QR bilan to'lash avvalgidek (smena shart emas). Bu
+  sotuv to'lovi emas: mehmonning schyoti hech qachon shu sababli to'xtamaydi. X/Z nasiya to'lovlarini smena bo'yicha
+  sanaydi (eski yozuvlar va karta/QR — terminal va vaqt bo'yicha, avvalgidek).
+- **Smena yopilgandan keyin tasdiqlangan QR qaytarish** (X to'lqini, audit F3). Provayder javob bermagan QR
+  qaytarishni (2.10) har daqiqalik ish smena yopilgandan keyin tasdiqlasa, yopilgan smenaning Z-hisoboti
+  **o'zgarmaydi**: qaytarish o'sha kassaning hozir ochiq smenasiga yoziladi (`pos_refunds.shift_id`), qaysi smenadan
+  kelgani saqlanadi (`origin_shift_id`); ochiq smena bo'lmasa qaytarish smenasiz, "kechikkan" deb yoziladi va kassa
+  keyingi smenasini ochganda o'sha smenaga o'tadi. X/Z uni `refunds.late` (soni, summasi) da alohida ko'rsatadi;
+  kun hisoboti, buxgalter fayli, soatlik sotuv va ish haqi hisobi — hammasi qaytarishni bir marta, bitta smenada
+  ko'radi. Naqd emas: kassa qutisiga ta'sir qilmaydi.
+- **Javobsiz QR qaytarish haqida ogohlantirish.** X va Z da `refunds.pending_qr` (soni, summasi): shu smenada
+  so'ralgan, provayder hali javob bermagan QR qaytarishlar. Bu **ogohlantirish**, smenani yopishga to'sqinlik
+  qilmaydi (pul qaytgan bo'lsa qaytarish keyin o'zi yoziladi, yuqoridagi qoida bo'yicha).
 - **Biznes kun** — kalendar kunidan alohida (standart 05:00 dan 05:00 gacha, `branches.business_day_starts_at`),
   yarim tundan o'tadigan smenalar uchun. Hisobotlar va navbat raqami biznes kun bo'yicha.
 - Z-hisobot egaga Telegram'ga (va push'ga) qisqa xulosa bilan yuboriladi.
@@ -148,6 +165,8 @@ texnik qaror, egasi uchun farqi yo'q.
   mumkin.
 - Stolda bir yoki bir nechta ochiq buyurtma bo'lishi mumkin. Stolni yoki xonani **ko'chirish** va **birlashtirish**
   (`tables.manage`); stolni boshqa ofitsiantga o'tkazish — menejer. Bronda bir nechta xona banket uchun birlashtiriladi.
+  Birlashtirishda qo'shilib ketgan buyurtmaning hali chop etilmagan ochiq schyotlari bekor bo'ladi (`void`; X to'lqini,
+  audit): qatorlari endi qabul qiluvchi buyurtmada va o'sha yerda hisoblanadi.
 - Zal yoki zona xizmat haqi va joy narxini o'zgartira oladi (masalan, VIP yoki kabinkada boshqa foiz, o'z-o'ziga xizmat
   zonasida 0%; `service_fee_settings.hall_id`).
 - Stolsiz rejim (choyxonaning bronsiz kassasi, osh markazi, fast food) uchun zal ishlatilmaydi, buyurtma "olib ketish"
@@ -210,6 +229,9 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
   PIN'i bilan.
 - **Choy-non kishi boshiga.** Filial sozlasa, mehmon soniga qarab avtomatik qator (`auto_guest_items`): masalan, har
   mehmonga choy va non. Mehmon soni o'zgarsa qator ham o'zgaradi.
+  Mehmon soni o'zgarganda faqat **yetishmayotgani** qo'shiladi (X to'lqini, audit): buyurtmadagi avtomatik choy-non
+  qatorlari (o'chirilganlari ham — mehmon bir marta rad etgan) hisobga olinadi, shuning uchun 4 → 2 → 4 mehmon
+  ikkinchi marta choy-non qo'shmaydi; 4 → 2 → 6 faqat ikki kishilikni qo'shadi. Mehmon kamaysa hech narsa olinmaydi.
 - **Oldindan e'lon qilinadi.** Xizmat haqi, xona puli va minimal summa menyuda, e'londa va **bron tasdig'i matnida**
   aniq summasi yoki foizi bilan aytiladi (Raqobat qo'mitasi talabi: oldindan e'lon qilish, majburlamaslik, ko'rsatilmagan
   xizmat uchun pul olmaslik).
@@ -363,6 +385,8 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
 | Provayder tasdiqlagan QR to'lovni qaytarish (P6-41) | smena ichida, sabab; pul **provayder orqali** qaytadi (Click — to'lovni bekor qilish (reversal), Payme — `receipts.cancel`, UzQR — shlyuz); Click va Payme faqat **to'liq** (422 `qr_partial_refund_unsupported`); provayder rad etsa qaytarish **qilinmaydi** (409 `qr_refund_failed`, oddiy xabar) — QR to'lovi hech qachon jimgina naqd qaytarilmaydi; javob bermasa (timeout) — 409 `qr_refund_unknown` "To'lov tizimi javob bermadi — holat tekshirilmoqda": urinish yozilgan, qayta urinish va har daqiqalik ish provayder holatini so'raydi, qaytarilgan bo'lsa qaytarish o'zi yoziladi; provayder so'ralayotganda smena qulflanmaydi (to'lovlar, Z kutmaydi; review P6W4 C2); qaytarish cheki avvalgidek. Statik (qo'lda tasdiqlangan) QR — avvalgidek | `pos.refund` |
 | Schyotning avans yoki nasiya qismini qaytarish (P3-35) | sabab; kassadan pul chiqmaydi: avans qismi bron avansiga qaytadi (keyin qaytariladi yoki ushlab qolinadi), nasiya qismi mijoz qarzidan ayiriladi (qarz to'langan bo'lsa — menejer qo'lda); **qaytarish cheki** asl sotuv chekiga bog'lanadi (4.4) | `pos.refund` |
 | To'lovi olingan schyotga tegadigan o'zgarish (qatorni o'chirish, mehmon soni, ko'chirish, xizmat haqini olib tashlash) | rad etiladi (409 `paid_bill_affected`): avval to'lovni qaytarish (P3-35) | — |
+| **To'liq to'lanmagan schyotdagi to'lovni qaytarish** (X to'lqini, audit M1: mijoz qisman to'lab ketdi yoki xato to'lov turi) | o'sha so'rov (`POST /pos/refunds`), smena ichida, sabab; faqat to'lovning **hammasi** (422 `reversal_must_be_full`); pul to'lov turi bo'yicha qaytadi (naqd — kassadan, karta va QR — provayder orqali, avans / nasiya / sertifikat — o'z joyiga); **fiskal qaytarish cheki chiqmaydi** (sotuv cheki hali yo'q; `fiscal.status` = `not_required`); jurnalda `pos.payment_reversed`. To'lovsiz qolgan schyot bekor bo'ladi (`void`), buyurtma yana "to'lanmagan": uni qayta hisoblash, o'zgartirish yoki bekor qilish odatdagidek ishlaydi. To'liq to'langan, cheki kutilayotgan schyot ("fiskal kutmoqda") — avvalgidek 409 `bill_not_fiscalized` (chek provayderda bo'lishi mumkin) | `pos.refund` (yo'q bo'lsa menejer PIN) |
+| **100% chegirmali (nol summali) schyotni yopish** (X to'lqini, audit M2) | schyot summasi 0 bo'lsa kassir uni **to'lovsiz** yopadi (`POST /pos/bills/{uuid}/payments`, `tenders: []`): to'lov yozilmaydi, **fiskal chek chiqmaydi** (4.5), schyot `paid`, buyurtma yopiladi; ochiq smena kerak (X/Z da chegirma sifatida, `discounts.complimentary`); jurnalda `pos.bill_complimentary`. Nol schyotga to'lov turi yuborilsa 422 `nothing_to_pay`; summasi bor schyotga `tenders: []` — 422 `tenders_required` | `pos.take_payment` (chegirmaning o'zi — `orders.discount`) |
 | To'langan buyurtmani bekor qilish | faqat qaytarish cheki bilan: avval har bir to'lov to'liq qaytariladi, keyin yopilgan buyurtma bekor qilinadi (P3-37: holati `canceled`, `closed_at` qoladi, yangi chek chiqmaydi); qisman qaytarilgan yoki qaytarilmagan yopiq buyurtma — 422 `order_closed` | `orders.cancel` (yo'q bo'lsa menejer PIN) + `pos.refund` |
 | Bron avansini qaytarish (bron bekor) | sabab; hujjatlar: ariza, shaxsni tasdiqlovchi hujjat nusxasi, qaytarish dalolatnomasi, naqd bo'lsa chiqim orderi, asl bo'nak cheki. Chek chiqmaydi (4.4) | `bookings.manage` |
 | Bron avansini ushlab qolish (mehmon kelmadi yoki kech bekor qildi) | sabab; menejer tasdig'i; chek turi buxgalter bilan tekshiriladi (T3) | `bookings.manage` + menejer tasdig'i |
@@ -874,6 +898,13 @@ bilan aniqlanadi.
   qo'lda qayta yuborish boshqa urinish ketayotgan chekni ikkinchi marta yubormaydi, kech kelgan "rad etildi" javobi
   chiqqan chekni buzmaydi.
 - Chek chiqmaguncha buyurtma yopilmaydi: kassada **"fiskal kutmoqda"** ro'yxati ko'rinadi.
+- **Nol summali sotuv cheki chiqarilmaydi** (X to'lqini, audit M2). Summasi 0 bo'lgan chek fiskal hujjat sifatida
+  yaroqsiz ("Chek summasi noldan katta bo'lishi kerak", `FiscalDocumentValidator`; provayderlar ham rad etadi),
+  shuning uchun 100% chegirmali schyot **cheksiz** yopiladi: `fiscal_status` = `not_required`, "fiskal kutmoqda"
+  ro'yxatiga tushmaydi, smenani yopishga to'sqinlik qilmaydi. Sotuv bo'lmagani uchun aylanma va QQSga ham kirmaydi;
+  chegirma X/Z da ko'rinadi (`discounts.complimentary`). Xuddi shunday, sotuv cheki hali chiqmagan (to'liq
+  to'lanmagan) schyotdagi to'lov qaytarilganda **qaytarish cheki chiqmaydi** (`not_required`, 2.10): bog'lanadigan
+  sotuv cheki yo'q.
 - Kutayotgan chek bor bo'lsa **smena yopilmaydi** (`FiscalIssuer::hasPending`).
 - Xato chek (MXIK, birlik, miqdor, summa yoki QQS) tuzatish cheki bilan to'g'rilanadi — nomuvofiqlik topilgan oy uchun
   soliq hisoboti muddatigacha. Uni qanday chiqarish provayder tanlangach aniqlanadi.
@@ -1052,7 +1083,52 @@ Asosiy qoida: **server haqiqat manbai, lekin bo'lib o'tgan sotuv va olingan pul 
 | Bir buyurtmani ikki qurilma o'zgartirdi | Onlayn rejimda buyurtma versiyasi (`version`) tekshiriladi: eskisi 409 oladi, ilova qayta yuklab qayta qo'llaydi. Offline'da faqat buyurtmani ochgan qurilma uni o'zgartiradi |
 | Qurilma soati noto'g'ri | Server o'z vaqtini (`synced_at`) ham yozadi va paketning `sent_at` idan farqni hisoblaydi; 5 daqiqadan katta bo'lsa ogohlantirish. P3-35: amal vaqti shu farq bilan tuzatiladi va 48 soatdan eski yoki kelajakdagi vaqt chegaraga suriladi (to'lov — smena ochilgandan oldin emas), `device_time_clamped` belgisi; chekning sotuv vaqti shu |
 | Amalning o'z ma'lumoti saqlanmaydi (ustunga sig'maydigan qiymat, noto'g'ri sana) | P3-35: amal "Sinxronlash xatolari"ga `invalid_payload` bilan tushadi (pul amali — taqsimlanmagan to'lov sifatida yoziladi), navbat to'xtamaydi. Navbat faqat bazaning vaqtinchalik xatosida to'xtaydi |
+| Buyurtma kodi (`short_code`) boshqa buyurtmanikiga to'g'ri keldi (X to'lqini, audit au1 F2) | Kod (`POS` + 6 belgi, market buyurtmasida `ORD-` + 6 belgi) band bo'lsa qayta tanlanadi (10 urinishdan keyin 8 belgi). Ikki buyurtma bir lahzada bir xil kod tanlab, noyob indeksga urilsa, bu amalning mazmuni emas: vaqtinchalik xato deb olinadi, amal navbatda qoladi va keyingi urinishda boshqa kod bilan o'tadi. Ilgari `order.open` `invalid_payload` bilan butunlay rad etilar va butun offlayn savdo (pul bilan) yo'qolar edi |
+| Amal qo'llanayotgan lahzada buyurtmani boshqa qurilma o'zgartirdi (X to'lqini, audit au3 H2) | Sinxron buyurtmani **qator qulfi bilan** o'qiydi va shu versiyani xizmatlarga beradi, shuning uchun orada boshqa o'zgarish sig'maydi. Ilgari versiya qulfsiz o'qilar, orada kelgan o'zgarish amalni `version_conflict` bilan butunlay rad ettirar, rad etilgan `bill.create` esa to'lovni "taqsimlanmagan" qilib qo'yar edi. Qulf tartibi: bu amallarda buyurtma birinchi qulf (keyin qatorlar, schyotlar, qoldiq); pul yo'lida smena → buyurtma → schyot (`bill.pay` buyurtmani qulfsiz o'qiydi, qulfni `PaymentService` oladi) |
+| Bosqich "Keyinroq" (`hold`) bilan qo'shilgan (X to'lqini, audit au5 F1) | `order.round` va `order.open` dagi bosqich darajasidagi `fire_mode` — o'z rejimi yozilmagan qatorlar uchun standart (onlayndagi `POST /pos/orders/{uuid}/rounds` kabi). Ilgari o'qilmas va ushlab turilgan bosqich sinxronda oshxonaga ketib qolar edi |
+| "Taqsimlanmagan to'lov" (schyotga tushmagan offlayn pul) | Pul yozilgan, lekin hech bir schyotda emas — buyurtma shu sabab yopilmaydi. Menejer "Sinxronlash xatolari"dan hal qiladi (quyida "Taqsimlanmagan to'lovni hal qilish") |
+| Offlayn to'lov smenasi yopilgandan keyin keldi (navbat hali kassada ekan, smena majburan yopilgan) | Pul baribir yoziladi; kassada ochiq smena bo'lmasa to'lov smenasiz, `late_sync` belgisi bilan turadi va **shu kassaning keyingi smenasi ochilganda o'sha smenaga o'tadi** (to'lov — X/Z ning to'lov turlari va savdosida; naqd bo'lsa kassa harakatlarida "Kechikkan sinxron" izohli `sale` qatori). Quyida batafsil |
 | Javob yo'qoldi (paket serverga yetdi, javob qaytmadi) | Qayta yuborilgan amallar saqlangan natija bilan qaytadi (`duplicate`). Uzilishdan oldingi onlayn so'rov qayta navbatga tushgan bo'lsa — `Idempotency-Key` bo'yicha bir marta |
+
+#### Taqsimlanmagan to'lovni hal qilish (X to'lqini, audit au3 H1)
+
+Schyotga tushmagan offlayn to'lov (`payments.bill_id` bo'sh; xato sababi `payment_unallocated`, `staff_unverified`,
+`payment_unverified` yoki `refund_needed`) ilgari boshi berk ko'cha edi: uni qaytarib bo'lmasdi (`POST /pos/refunds`
+faqat schyot to'lovini oladi), buyurtmani bekor qilib bo'lmasdi (409 `has_payments`), hech bir schyot uni bilmasdi —
+buyurtma abadiy ochiq qolardi. Endi menejer ikki yo'ldan birini tanlaydi (`GET /pos/sync/errors` har bir xatoda
+`unallocated_payments` ro'yxatini beradi: to'lov `uuid`, turi, summasi, holati, schyotdami, `late_sync`):
+
+- **Schyotga qo'yish** — `POST /pos/sync/payments/{uuid}/attach` (`orders.cancel`; `Idempotency-Key` majburiy;
+  ixtiyoriy `bill_uuid`). To'lov buyurtmaning schyotiga qo'yiladi: ko'rsatilgan ochiq schyot, bo'lmasa yagona ochiq
+  schyot, u ham bo'lmasa yangi bitta schyot ochiladi (kassadagi "Hisob" kabi; hech kim to'lamagan eskirgan schyot
+  qayta tuziladi). Schyot qoplansa fiskal chek chiqadi va buyurtma odatdagi yo'l bilan yopiladi; to'lov kam bo'lsa
+  qoldig'i kassada to'lanadi; ko'p bo'lsa to'lov ikkiga bo'linadi — schyot qismi schyotda, ortig'i yangi
+  taqsimlanmagan to'lov (`remainder`) bo'lib qoladi va mijozga qaytariladi. Kassa naqdi qimirlamaydi (pul to'lov
+  yozilganda sanalgan; bo'linganda kassa qatorlari ham shu nisbatda bo'linadi, jami o'zgarmaydi). Bir nechta ochiq
+  schyot bo'lsa 422 `bill_required` (`bills` bilan); buyurtma yopilgan yoki bekor qilingan bo'lsa 409 `order_closed`
+  (faqat qaytarish).
+- **Mijozga qaytarish** — `POST /pos/sync/payments/{uuid}/refund` (`pos.refund`; `Idempotency-Key` majburiy;
+  `reason`, ixtiyoriy `shift_uuid`). To'lov to'liq qaytadi: naqd — ochiq smena kassasidan (`shift_uuid`, bo'lmasa
+  menejer kassasining smenasi, bo'lmasa pulni olgan kassaning smenasi; kassa harakatlarida `refund` qatori; ochiq smena
+  yo'q — 409 `shift_not_open`, naqd yetmasa 409 `not_enough_cash`), karta — bank terminalida. Fiskal qaytarish cheki
+  chiqmaydi: bu pul uchun sotuv cheki chiqmagan. To'lov `refunded` bo'ladi; boshqa to'lovi qolmagan buyurtmani
+  odatdagidek **bekor qilish mumkin** (`POST /pos/orders/{uuid}/cancel`).
+
+Ikkalasi ham pul yo'lining qulf tartibida ishlaydi (smena → buyurtma → schyot → to'lov), takrorlansa hech narsa
+o'zgarmaydi (schyotdagi to'lov — o'sha schyot, qaytarilgan to'lov — o'sha qaytarish), auditga yoziladi
+(`pos.unallocated_payment_attached`, `pos.unallocated_payment_refunded`) va shu to'lovni yozgan sinxron xatosini
+"hal qilindi" deb belgilaydi (bo'lingan to'lovning ortig'i hal bo'lmaguncha xato ochiq turadi).
+
+**Smena yopilgandan keyin kelgan pul.** Kassa navbati hali kassada ekan smena majburan yopilsa, undagi offlayn
+to'lovlar sinxronda ochiq smena topmaydi. Ular rad etilmaydi: smenasiz yoziladi (`payments.payload.late_sync.pending`,
+xatoda `late_sync` belgisi), va **shu kassaning keyingi smenasi ochilgan zahoti o'sha smenaga o'tadi** (smena ochish
+tranzaksiyasi ichida; xato bo'lsa smena baribir ochiladi, to'lovlar keyingisini kutadi): to'lov o'sha smenaning X/Z
+hisobotida (to'lov turlari, kanal, ofitsiant), naqd bo'lsa kassa harakatlarida "Kechikkan sinxron" izohli `sale`
+qatori, to'lov qoplagan schyot ham o'sha smenaning savdosida; audit `pos.late_sync_payments_adopted`. Yopilgan
+smenaning Z hisoboti o'zgarmaydi. **Kassa naqdi haqida:** bu naqd yangi smenaning kutilgan naqdiga qo'shiladi, ya'ni
+yangi smena **boshlang'ich naqdi shu pulsiz** kiritilishi kerak (pul oldingi kuni inkassatsiya qilingan bo'lsa yoki
+boshlang'ich summaga qo'shib sanalgan bo'lsa, Z shu summaga kamomad ko'rsatadi va uning sababi "Kechikkan sinxron"
+qatorlarida ko'rinadi).
 
 ### 5.4. Chegaralar
 
@@ -1252,6 +1328,15 @@ tasdig'i matnida xona puli, minimal summa va xizmat haqi foizi aytiladi (2.7).
 - **Oldindan buyurtma vaqti:** qator "pishib bo'lish vaqti" (`due_at`) bilan saqlanadi. Oshxona uni darhol emas,
   muddatidan oldin (masalan, osh uchun 2 soat oldin) KDS'dagi vaqt navbatida ko'radi. "Keldi" bosilganda qatorlar
   ushlab turilgan holda xona hisobiga o'tadi.
+- **"Keldi" hech qachon rad etilmaydi** (X to'lqini, audit H3). Oldindan buyurtma qilingan taomni mehmon kelgan
+  paytda olib bo'lmasa (qozonda yetmaydi yoki qozon yopilgan, stop-list, qoldiq yo'q, filialda yashirilgan, fiskal
+  rejimda MXIK yo'q) — hisob baribir ochiladi: bunday qator ham **ushlab turilgan** holda, bugungi narxda qo'shiladi,
+  lekin qoldiq va qozondan **hech narsa ayirilmaydi** va qatorda sabab turadi (`unavailable_reason`, masalan
+  "'Osh' qozonda yetarli emas (qoldi: 1 kg)"): xodim uni ko'radi. Olib bo'ladigan qatorlar odatdagidek qo'shiladi
+  (qoldiq va qozon ayiriladi). Belgilangan qator **yuborilganda** har qanday qator kabi qayta tekshiriladi: mavjud
+  bo'lsa narxi, qoldig'i va qozon ulushi o'sha paytda olinadi va belgi o'chadi; hali ham mavjud bo'lmasa yuborish
+  422 `item_unavailable` (sabab bilan), hech narsa ayirilmaydi — xodim qatorni o'chiradi yoki almashtiradi.
+  Belgilangan qator o'chirilsa qoldiqqa hech narsa qaytmaydi (u hech narsa olmagan).
 
 ### 6.5. Profil
 

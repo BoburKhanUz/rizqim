@@ -8,6 +8,7 @@ use App\Domain\Analytics\StartParam;
 use App\Models\User;
 use App\Models\Store;
 use App\Enums\UserRole;
+use App\Services\Auth\InviteRefusedException;
 use App\Services\Auth\PlatformAccountSignInException;
 use App\Services\Auth\ReferralService;
 
@@ -22,7 +23,8 @@ class AuthenticateTelegramUserAction
      * store); null on the global marketplace bot without one. It never attaches the customer to a store.
      *
      * $botStore: the store whose OWN bot token signed the initData. Its owner holds that token and can sign any
-     * Telegram id, so such logins are limited to customers and that store's staff (null = refused).
+     * Telegram id, so such logins are limited to that store's own staff (audit S2: never a global customer account,
+     * existing or new); anybody else gets null = refused.
      *
      * P4-25: a superadmin / platform account never signs in here. When the Telegram id also holds a customer or store
      * account, that one signs in; when only the platform account holds it, nothing is created and the call throws.
@@ -32,15 +34,19 @@ class AuthenticateTelegramUserAction
      * never for an invite, a referral or the store context: those keep $startParam. An invite returns before it, an
      * existing account never reaches it, and a store's own bot ($botStore) is not trusted with it at all.
      *
+     * $skipInvite: an invite in $startParam is left alone (the Mini App's second call after an InviteRefusedException).
+     *
      * @throws PlatformAccountSignInException
      * @throws \App\Services\Auth\AccountBlockedException an invite claimed by someone blocked in that store
+     * @throws InviteRefusedException an invite claimed by staff of another store, or by the store's own owner (409)
      */
-    public function execute(array $telegramUser, ?Store $store, ?string $startParam = null, ?Store $botStore = null, ?StartParam $signedStart = null): ?User
+    public function execute(array $telegramUser, ?Store $store, ?string $startParam = null, ?Store $botStore = null, ?StartParam $signedStart = null, bool $skipInvite = false): ?User
     {
         $telegramId = (string) $telegramUser['id'];
 
         // 1. Check if user is clicking an Invite Link (start_param = telegram_invite_token)
-        if ($startParam) {
+        // ($skipInvite: the launch's invite was refused, the person signs in as who they are)
+        if ($startParam && !$skipInvite) {
             $tokenWithoutPrefix = str_replace('invite_', '', $startParam);
             // Storeless invites would match the person's global account via "store_id IS NULL" below
             $invitedEmployee = User::where(function ($q) use ($startParam, $tokenWithoutPrefix) {
@@ -65,13 +71,10 @@ class AuthenticateTelegramUserAction
                     throw new \App\Services\Auth\AccountBlockedException();
                 }
 
-                // Unlink this telegram_id from any other user in other stores globally first to prevent conflicts
-                // (never through a store's own bot: it must not touch other stores' accounts)
-                if (!$botStore) {
-                    User::where('telegram_id', $telegramId)
-                        ->where('id', '!=', $invitedEmployee->id)
-                        ->where('store_id', '!=', $invitedEmployee->store_id)
-                        ->update(['telegram_id' => null]);
+                // Audit S1: an invite never takes this Telegram id away from an account in another store (it used to
+                // unlink it: one tap on a foreign link locked an owner out) and never changes an owner's role: 409
+                if ($refusal = InviteRefusedException::for($invitedEmployee, $telegramId)) {
+                    throw $refusal;
                 }
 
                 // Check if this telegram_id is already bound to this store
@@ -109,10 +112,9 @@ class AuthenticateTelegramUserAction
         $user = User::where('telegram_id', $telegramId)
             ->whereNull('platform_role')
             ->whereNotIn('role', [UserRole::SUPER_ADMIN->value, UserRole::PLATFORM->value])
-            ->when($botStore, fn ($query) => $query->where(function ($q) use ($botStore) {
-                $q->where('store_id', $botStore->id)
-                    ->orWhere(fn ($q) => $q->whereNull('store_id')->where('role', UserRole::CUSTOMER->value));
-            }))
+            // Audit S2: the store's owner holds its bot token and can sign ANY Telegram id, so such a sign-in only ever
+            // returns that store's own staff: never a global (customer) account, whose token would open every store
+            ->when($botStore, fn ($query) => $query->where('store_id', $botStore->id)->where('role', '!=', UserRole::CUSTOMER->value))
             ->orderByRaw("CASE
                 WHEN role = 'owner' THEN 2
                 WHEN role = 'manager' THEN 3
@@ -122,12 +124,13 @@ class AuthenticateTelegramUserAction
             ->first();
 
         if (!$user) {
-            $holders = User::where('telegram_id', $telegramId)->get(['id', 'role', 'platform_role', 'platform_roles']);
-
-            // Other stores' staff exist for this id (a store's own bot): refuse instead of creating a shadow account
-            if ($botStore && $holders->contains(fn (User $holder) => !$holder->isPlatformAccount())) {
+            // A store's own bot signs in nobody but its staff: no customer account is returned or created through it,
+            // and the answer does not tell what else holds this id (403 in the controller)
+            if ($botStore) {
                 return null;
             }
+
+            $holders = User::where('telegram_id', $telegramId)->get(['id', 'role', 'platform_role', 'platform_roles']);
 
             // Only a superadmin / platform account holds this id: they use the control center, no token and no new account
             if ($holders->isNotEmpty() && $holders->every(fn (User $holder) => $holder->isPlatformAccount())) {
@@ -158,10 +161,8 @@ class AuthenticateTelegramUserAction
 
             // T3 step 4: the new customer's first touch (campaign, store link, friend). Does nothing while
             // analytics.attribution.enabled is off, and never fails the sign-in (its own savepoint, rescued).
-            // A store's own bot can sign any Telegram id: no attribution through it (design 2, rule 9)
-            if ($botStore === null) {
-                app(AttributionRecorder::class)->forNewUser($user, $telegramId, $signedStart, AttributionSource::MINIAPP);
-            }
+            // (a store's own bot never gets here: it creates no account)
+            app(AttributionRecorder::class)->forNewUser($user, $telegramId, $signedStart, AttributionSource::MINIAPP);
         }
 
         return $user;

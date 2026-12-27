@@ -11,6 +11,10 @@ final readonly class GeocodedPlace
         public string $address,
         public float $lat,
         public float $lng,
+        // The administrative names the provider gives for the point, null when it names none. The Mini App matches them
+        // against GET /locations, so an address is only tagged with a district its pin is really in.
+        public ?string $district = null,
+        public ?string $region = null,
     ) {}
 
     /**
@@ -22,14 +26,20 @@ final readonly class GeocodedPlace
             return null;
         }
 
-        return new self($data['address'], (float) $data['lat'], (float) $data['lng']);
+        return new self(
+            $data['address'],
+            (float) $data['lat'],
+            (float) $data['lng'],
+            is_string($data['district'] ?? null) ? $data['district'] : null,
+            is_string($data['region'] ?? null) ? $data['region'] : null,
+        );
     }
 
     /**
-     * @return array{address: string, lat: float, lng: float}
+     * @return array{address: string, lat: float, lng: float, district: string|null, region: string|null}
      */
     public function toArray(): array
     {
-        return ['address' => $this->address, 'lat' => $this->lat, 'lng' => $this->lng];
+        return ['address' => $this->address, 'lat' => $this->lat, 'lng' => $this->lng, 'district' => $this->district, 'region' => $this->region];
     }
 }

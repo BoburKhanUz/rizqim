@@ -28,6 +28,20 @@ return [
     |
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | Store logo and banner hosts (audit S7)
+    |--------------------------------------------------------------------------
+    |
+    | POST /owner/settings takes a logo / banner that POST /owner/settings/upload
+    | stored (its path or its URL on this server). An https URL elsewhere is
+    | accepted only on one of these hosts (a CDN of ours), comma separated in
+    | STORE_IMAGE_HOSTS. Empty: own uploads only.
+    |
+    */
+
+    'store_image_hosts' => array_values(array_filter(array_map('trim', explode(',', (string) env('STORE_IMAGE_HOSTS', ''))))),
+
     'disks' => [
 
         'local' => [

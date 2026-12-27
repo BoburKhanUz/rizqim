@@ -261,17 +261,25 @@ class AuthTelegramLoginTest extends TestCase
             'telegram_invite_token' => 'emp_invitetoken123',
         ]);
 
+        // Audit S1: a staff seat in another store is never released by an invite (it used to be: one tap on a foreign
+        // link locked an owner out of their store). The invite is refused and nothing changes
+        $this->login($this->signedInitData(['id' => 8080808, 'first_name' => 'Ali']), 'invite_emp_invitetoken123')
+            ->assertStatus(409)
+            ->assertJsonPath('data.reason', 'invite_account_in_another_store');
+        $this->assertSame('8080808', $otherStoreCourier->fresh()->telegram_id);
+        $this->assertSame('emp_invitetoken123', $invite->fresh()->telegram_invite_token);
+
+        // Once the other store's owner took them off the staff list, the invite works
+        $otherStoreCourier->delete();
         $this->login($this->signedInitData(['id' => 8080808, 'first_name' => 'Ali']), 'invite_emp_invitetoken123')
             ->assertOk()
             ->assertJsonPath('data.user.id', $invite->id)
             ->assertJsonPath('data.user.role', UserRole::MANAGER->value);
 
-        // store_id IS NULL never satisfies "store_id != X" in SQL, so the global customer account stays linked
+        // The global customer account stays linked
         $this->assertSame('8080808', $customer->fresh()->telegram_id);
         $this->assertSame('8080808', $invite->fresh()->telegram_id);
         $this->assertNull($invite->fresh()->telegram_invite_token);
-        // Documented behaviour: a staff seat in another store is released
-        $this->assertNull($otherStoreCourier->fresh()->telegram_id);
     }
 
     /**

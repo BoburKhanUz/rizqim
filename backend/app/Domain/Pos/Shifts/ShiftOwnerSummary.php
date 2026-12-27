@@ -105,10 +105,22 @@ final class ShiftOwnerSummary
             }
         }
         $lines[] = 'Qaytarish: ' . $uzs($report['refunds']['amount'] ?? 0);
+        // Wave X (audit au1 F3): refunds of an earlier shift's payments recorded on this one, and QR refunds the
+        // provider has not answered yet (a warning: the Z is never held up for them)
+        if ((int) ($report['refunds']['late']['count'] ?? 0) > 0) {
+            $lines[] = '  Oldingi smenadan kechikkan qaytarish: ' . (int) $report['refunds']['late']['count'] . ' ta, ' . $uzs($report['refunds']['late']['amount'] ?? 0);
+        }
+        if ((int) ($report['refunds']['pending_qr']['count'] ?? 0) > 0) {
+            $lines[] = '  ⚠️ Javobsiz QR qaytarish: ' . (int) $report['refunds']['pending_qr']['count'] . ' ta, ' . $uzs($report['refunds']['pending_qr']['amount'] ?? 0) . ' (holat tekshirilmoqda)';
+        }
         $lines[] = 'Chegirma: ' . $uzs($report['discounts']['amount'] ?? 0);
         // Wave M5 S2: the discounts given without internet, on their own line
         if ((int) ($report['discounts']['offline']['count'] ?? 0) > 0) {
             $lines[] = '  Internetsiz chegirma: ' . (int) $report['discounts']['offline']['count'] . ' ta, ' . $uzs($report['discounts']['offline']['amount'] ?? 0);
+        }
+        // Wave X (audit au3 M2): bills closed on a 100% discount (no payment, no receipt)
+        if ((int) ($report['discounts']['complimentary']['count'] ?? 0) > 0) {
+            $lines[] = '  100% chegirma (bepul): ' . (int) $report['discounts']['complimentary']['count'] . ' ta, ' . $uzs($report['discounts']['complimentary']['amount'] ?? 0);
         }
         $lines[] = "O'chirilgan taomlar: " . (int) ($report['voids']['count'] ?? 0) . ' ta, ' . $uzs($report['voids']['amount'] ?? 0);
         $lines[] = 'Kassadan chiqim: ' . $uzs(Money::sum(

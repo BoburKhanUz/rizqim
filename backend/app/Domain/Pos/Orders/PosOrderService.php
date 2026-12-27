@@ -157,7 +157,8 @@ class PosOrderService implements PosOrderOpener
                 'branch_id' => $branch->id,
                 // The staff member who opened it: a POS order has no customer account
                 'user_id' => $actor->id,
-                'short_code' => 'POS' . strtoupper(Str::random(6)),
+                // Wave X (au1 F2): drawn again while another order holds it (the unique index spans every store)
+                'short_code' => Order::drawShortCode('POS'),
                 'status' => OrderStatus::ACCEPTED,
                 'order_type' => $channel === OrderChannel::POS_HALL ? OrderType::DINE_IN->value : OrderType::PICKUP->value,
                 'payment_method' => 'cash',
@@ -203,7 +204,10 @@ class PosOrderService implements PosOrderOpener
                 ...array_map(fn (array $line) => (string) $line['variant_uuid'], [...$first, ...$guestLines]),
                 ...array_map('strval', $options['also_lock'] ?? []),
             ]);
-            $added = $this->lines->add($order, $branch, $first, 1, $actor);
+            // Audit au3 H3 (POS_SPEC 6.4): "Keldi" always opens the order: a pre-ordered line that cannot be taken now
+            // is still added held, flagged, with nothing taken (addHeld); the first lines are strict as ever
+            $added = $this->lines->addHeld($order, $branch, $options['held'] ?? [], 1, $actor)
+                ->merge($this->lines->add($order, $branch, $options['items'] ?? [], 1, $actor));
             $auto = $this->lines->add($order, $branch, $guestLines, 1, $actor, true);
 
             $this->charges->recalculate($order);
@@ -433,7 +437,8 @@ class PosOrderService implements PosOrderOpener
 
     /**
      * Changes the number of guests: the per-guest charges follow, and guests who joined get the "choy-non" items
-     * (AutoGuestItem) as a new round. Guests leaving take nothing off (it was served; void a line instead).
+     * (AutoGuestItem) as a new round. Guests leaving take nothing off (it was served; void a line instead), and
+     * guests coming back get only what the order's automatic lines do not hold yet (autoGuestLines).
      */
     public function setGuests(Order $order, int $version, User $actor, int $guests, ?string $approvalToken = null): Order
     {
@@ -530,6 +535,11 @@ class PosOrderService implements PosOrderOpener
                 if (Payment::where('order_id', $source->id)->where('status', PaymentStatus::PAID->value)->exists()) {
                     throw new PosOrderException("To'lovi bor buyurtmani birlashtirib bo'lmaydi.", 422, 'has_payments');
                 }
+                // Audit au3: the source's bills not handed out yet (open; a printed one refused the merge above) are
+                // voided with it: its lines are the target's now and are billed there
+                OrderBill::where('order_id', $source->id)
+                    ->whereIn('status', [BillStatus::OPEN->value, BillStatus::PRINTED->value])
+                    ->update(['status' => BillStatus::VOID->value, 'voided_at' => now(), 'updated_at' => now()]);
 
                 // Review P3-35: a booking's order merged into another keeps its booking and deposits with the guests
                 $sourceBooking = $source->getAttribute('booking_id') !== null ? (int) $source->getAttribute('booking_id') : null;
@@ -1361,6 +1371,25 @@ class PosOrderService implements PosOrderOpener
             return [];
         }
 
+        // Audit au3 H3: a pre-order line flagged at "Keldi" took nothing then: its availability is checked now, as for
+        // any line; still unavailable: 422 with the reason, nothing sent
+        $claimed = false;
+        foreach ($items as $item) {
+            if ($item->unavailable_reason !== null) {
+                /** @var Branch $branch */
+                $branch = $order->branch;
+                try {
+                    $this->lines->claim($item, $order, $branch, $actor);
+                } catch (ValidationException|\App\Domain\Fiscal\FiscalException $e) {
+                    throw new PosOrderException($this->lines->reasonOf($e), 422, 'item_unavailable', ['item_id' => (int) $item->id]);
+                }
+                $claimed = true;
+            }
+        }
+        if ($claimed) {
+            $this->charges->recalculate($order);
+        }
+
         $resolver = app()->bound(KitchenStationResolver::class) ? app(KitchenStationResolver::class) : null;
         $now = now();
         foreach ($items as $item) {
@@ -1511,12 +1540,25 @@ class PosOrderService implements PosOrderOpener
             ->filter(fn (AutoGuestItem $rule) => $rule->is_active && $rule->variant !== null && !$rule->variant->trashed())
             ->sortBy(fn (AutoGuestItem $rule) => sprintf('%010d%020d', $rule->sort_order, $rule->id));
 
+        // Audit au3: what the guests already got (the order's automatic lines, voided ones too: they said no once), so
+        // guests who left and came back (4 -> 2 -> 4) get no second choy-non. Lines from before `auto_guest` are not
+        // marked: for an order without marked lines of an item the change of the count decides, as before
+        $present = [];
+        foreach (OrderItem::where('order_id', $order->id)->where('auto_guest', true)->get(['product_variant_id', 'quantity']) as $line) {
+            $id = (int) $line->product_variant_id;
+            $present[$id] = ($present[$id] ?? Quantity::zero())->plus(Quantity::of($line->getRawOriginal('quantity') ?? 0));
+        }
+
         $lines = [];
         foreach ($rules->values() as $index => $rule) {
             /** @var ProductVariant $variant */
             $variant = $rule->variant;
             $count = fn (int $guests) => $this->guestQuantity(Quantity::of($rule->quantity_per_guest), $guests, $variant->unit->isMeasured());
             $delta = $count($to)->minus($count($from));
+            if (isset($present[(int) $variant->id])) {
+                $missing = $count($to)->minus($present[(int) $variant->id]);
+                $delta = $missing->isLessThan($delta) ? $missing : $delta;
+            }
             if (!$delta->isPositive()) {
                 continue;
             }
@@ -1530,6 +1572,7 @@ class PosOrderService implements PosOrderOpener
                 'seat_no' => null,
                 'fire_mode' => FireMode::NOW,
                 'due_at' => null,
+                'auto_guest' => true,
             ];
         }
 

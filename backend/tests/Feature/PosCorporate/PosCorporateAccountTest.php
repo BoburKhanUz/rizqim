@@ -357,7 +357,7 @@ class PosCorporateAccountTest extends TestCase
         $this->charge($uuid, '77000', $aziz['code']);
         // A repayment in November
         $this->at('2026-11-20 07:00:00');
-        $this->api($this->cashier, 'POST', "/api/v1/pos/customer-accounts/{$uuid}/repayments", ['amount' => '50000', 'tender' => 'cash'], ['Idempotency-Key' => 'repay-1'])->assertCreated();
+        $this->api($this->cashier, 'POST', "/api/v1/pos/customer-accounts/{$uuid}/repayments", ['amount' => '50000', 'tender' => 'card'], ['Idempotency-Key' => 'repay-1'])->assertCreated();
 
         $statement = $this->api($this->manager, 'GET', "/api/v1/pos/customer-accounts/{$uuid}/corporate-statement?month=2026-11")->assertOk()->json('data');
         $this->assertSame(['2026-11-01', '2026-11-30', 30], [$statement['from'], $statement['to'], count($statement['days'])]);

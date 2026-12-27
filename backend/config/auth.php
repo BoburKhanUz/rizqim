@@ -159,6 +159,13 @@ return [
         'global_per_day' => (int) env('SMS_OTP_GLOBAL_PER_DAY', 1000),
     ],
 
+    // Audit S3: POST /auth/phone/send-code texts only phones that hold an account (staff login phones, customers'
+    // verified phones); for any other phone it answers the same and sends nothing. Turn this on when a customer app
+    // signs NEW people up by phone (POST /auth/phone/verify creates the customer): then every +998 number gets a code
+    'phone_login' => [
+        'sms_to_unknown_phones' => filter_var(env('PHONE_LOGIN_SMS_TO_UNKNOWN_PHONES', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Device sessions, terminals and staff PINs (docs/AUTH.md)
@@ -196,6 +203,9 @@ return [
         'max_attempts' => (int) env('AUTH_PIN_MAX_ATTEMPTS', 5),
         'lockout_seconds' => (int) env('AUTH_PIN_LOCKOUT_SECONDS', 60),
         'max_lockout_seconds' => 3600,
+        // Audit S7: how long a wrong PIN counts. A success does not clear the count (it is of everybody's attempts on
+        // that person's PIN), so a failure leaves it only by getting this old
+        'failure_window_seconds' => (int) env('AUTH_PIN_FAILURE_WINDOW_SECONDS', 3600),
         // Failures of one person on all terminals of the store before a lockout (moving terminals does not reset it)
         'max_attempts_per_user' => (int) env('AUTH_PIN_MAX_ATTEMPTS_PER_USER', 10),
         // How long a PIN attempt waits for the same person's attempt in progress elsewhere

@@ -200,6 +200,11 @@ class PosBillController extends PosBillingController
      * `tip_from_change_invalid`, `tip_staff_not_found`. A receipt not issued yet leaves the bill
      * "fiskal kutmoqda" (`fiscal.status` pending or failed): retry with `.../fiscal-retry`. A line without MXIK: 422
      * `mxik_missing` before any money is taken. Optional `version`. Needs pos.take_payment.
+     *
+     * A bill whose `total` is 0 (a 100% discount) is settled with `tenders: []`: no payment and no fiscal receipt
+     * (`fiscal.status` = `not_required`), the bill is `paid`, the order closes, the shift's X/Z shows it under
+     * `discounts.complimentary`. `tenders: []` on a bill with something to pay: 422 `tenders_required`; a tender on a zero
+     * bill: 422 `nothing_to_pay`.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{bill: ' . BillPresenter::BILL . ', order: ' . BillPresenter::ORDER . '}}')]
     public function pay(Request $request, PaymentService $payments, BillPresenter $presenter, string $uuid): JsonResponse
@@ -207,7 +212,8 @@ class PosBillController extends PosBillingController
         $user = $this->staff($request);
         $this->requireIdempotencyKey($request);
         $data = $request->validate([
-            'tenders' => 'required|array|min:1|max:10',
+            // Present, and empty only for a bill with nothing to pay (a 100% discount: settled as complimentary)
+            'tenders' => 'present|array|max:10',
             'tenders.*.tender' => ['required', 'string', Rule::in(array_map(fn (PosTender $tender) => $tender->value, PosTender::cases()))],
             'tenders.*.amount' => ['required', 'numeric', 'gt:0', 'max:9999999999', 'regex:/^\d+(\.\d{1,2})?$/'],
             'tenders.*.tendered_amount' => ['nullable', 'numeric', 'gt:0', 'max:9999999999', 'regex:/^\d+(\.\d{1,2})?$/'],
@@ -235,7 +241,7 @@ class PosBillController extends PosBillingController
         $bill = $payments->pay(
             $user,
             $bill,
-            array_map(fn (array $tender) => array_map(fn ($value) => is_scalar($value) ? (string) $value : null, $tender), $data['tenders']),
+            array_map(fn (array $tender) => array_map(fn ($value) => is_scalar($value) ? (string) $value : null, $tender), $data['tenders'] ?? []),
             $data['approval_token'] ?? null,
             $data['shift_uuid'] ?? null,
             isset($data['version']) ? (int) $data['version'] : null,

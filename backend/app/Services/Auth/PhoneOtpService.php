@@ -27,14 +27,21 @@ class PhoneOtpService
     public const CODE_TTL_SECONDS = 300;
 
     /**
-     * `rate_limited`: not sent because the SMS gateway's own limit refused it (429); the endpoints answer it like
-     * their own throttle.
+     * `rate_limited`: not sent because the platform-wide budget is used up, or because the SMS gateway's own limit
+     * refused it (429); the endpoints answer it like their own throttle.
      *
      * @return array{sent: bool, code: string, rate_limited: bool}
      */
     public function send(string $phone): array
     {
         $code = (string) random_int(100000, 999999);
+
+        // Review 17 M3 / audit S3: the platform-wide budget (the gateway takes 60 requests a minute per key and its
+        // SIMs have monthly packages). Counted here, for a code about to be handed to the gateway, and nowhere else:
+        // a request the validation or another limit refused, or one that sends nothing, cannot use it up
+        if (!$this->withinGlobalBudget()) {
+            return ['sent' => false, 'code' => $code, 'rate_limited' => true];
+        }
 
         // Older codes go, except the newest still-live one: it stays usable next to the new code until it expires
         $previous = $this->liveCodes($phone)->value('id');
@@ -55,6 +62,19 @@ class PhoneOtpService
         $sent = $this->sms->send($phone, "RIZQIM tasdiqlash kodi: {$code}", self::CODE_TTL_SECONDS);
 
         return ['sent' => $sent, 'code' => $code, 'rate_limited' => !$sent && $failures->last() === SmsFailures::RATE_LIMITED];
+    }
+
+    /**
+     * Takes one SMS out of the platform-wide budget (every caller and phone together), a minute and a day. Counted
+     * first (an atomic increment), so parallel requests cannot go past it.
+     */
+    private function withinGlobalBudget(): bool
+    {
+        $perMinute = max(1, (int) config('auth.phone_verification.global_per_minute', 40));
+        $perDay = max(1, (int) config('auth.phone_verification.global_per_day', 1000));
+
+        return RateLimiter::hit('otp-global:minute', 60) <= $perMinute
+            && RateLimiter::hit('otp-global:day', 86400) <= $perDay;
     }
 
     /**

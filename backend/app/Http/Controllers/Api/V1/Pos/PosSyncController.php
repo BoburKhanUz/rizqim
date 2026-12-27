@@ -7,6 +7,7 @@ use App\Domain\Pos\Sync\PosSyncException;
 use App\Domain\Pos\Sync\PosSyncOperationType;
 use App\Domain\Pos\Sync\PosSyncPresenter;
 use App\Domain\Pos\Sync\PosSyncService;
+use App\Domain\Pos\Sync\UnallocatedPayments;
 use App\Enums\DeviceType;
 use App\Enums\Permission;
 use App\Http\Controllers\Controller;
@@ -273,6 +274,92 @@ class PosSyncController extends Controller
         $op = $this->syncErrors()->resolve($op, $user, (string) $data['resolution'], $data['note'] ?? null);
 
         return $this->success(PosSyncPresenter::operation($op->fresh() ?? $op), $data['resolution'] === 'resolved' ? 'Hal qilindi deb belgilandi.' : 'Yopildi.');
+    }
+
+    /**
+     * Attach an unallocated payment to a bill
+     *
+     * Money a till took offline that could not go onto its bill at sync (a sync error `payment_unallocated`,
+     * `staff_unverified`, `payment_unverified`; its payments are in `unallocated_payments` of GET /pos/sync/errors) is
+     * put onto a bill of its order: `bill_uuid` (an open bill of the order), else the order's one open bill, else a
+     * new single bill. A covered bill gets its receipt and the order closes as after any payment; a smaller payment
+     * leaves `bill.due` to be paid at the till; a larger one is split and the rest comes back as `remainder`, still
+     * unallocated (give it back with POST /pos/sync/payments/{uuid}/refund). The drawer's cash does not move: it was
+     * counted when the payment was recorded. Repeating it changes nothing. 409 `order_closed` (closed or cancelled:
+     * refund it instead), 422 `bill_required` with `bills` (several open bills: name one), 409 `payment_refunded`.
+     * Needs orders.cancel (owner, manager).
+     */
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{payment: ' . UnallocatedPayments::PAYMENT . ', bill: ' . UnallocatedPayments::BILL . ', order: ' . UnallocatedPayments::ORDER . ', remainder: ' . UnallocatedPayments::PAYMENT . '|null}}')]
+    #[HeaderParameter('Idempotency-Key', description: 'Required: a new UUID per action, the same one when retrying it (428 without).', type: 'string')]
+    public function attachPayment(Request $request, string $payment): JsonResponse
+    {
+        $this->requireKey($request);
+        $user = $this->staff($request);
+        $data = $request->validate(['bill_uuid' => 'nullable|uuid']);
+        $row = $this->unallocatedPayment($user, $payment, Permission::ORDERS_CANCEL);
+
+        $result = app(UnallocatedPayments::class)->attach($user, $row, $data['bill_uuid'] ?? null, $this->permissions()->terminalOf($user));
+
+        return $this->success([
+            'payment' => UnallocatedPayments::present($result['payment']),
+            'bill' => UnallocatedPayments::presentBill($result['bill']),
+            'order' => UnallocatedPayments::presentOrder($result['order']),
+            'remainder' => $result['remainder'] !== null ? UnallocatedPayments::present($result['remainder']) : null,
+        ], "To'lov schyotga qo'yildi.");
+    }
+
+    /**
+     * Refund an unallocated payment
+     *
+     * The whole unallocated payment goes back to the guest as it came: cash from an open shift's drawer (`shift_uuid`,
+     * else the caller's till's shift, else the shift of the till that took it; 409 `shift_not_open` when none is
+     * open, 409 `not_enough_cash`), a card payment reversed on the bank terminal. No fiscal refund receipt: no sale
+     * receipt was issued for money that is on no bill. The payment becomes `refunded`; an order with no other payment
+     * can then be cancelled. Repeating it answers the same refund. 422 `payment_allocated`: a payment on a bill is
+     * refunded with POST /pos/refunds. Needs pos.refund (owner, manager).
+     */
+    #[ApiDocResponse(201, type: 'array{success: true, message: string, data: array{payment: ' . UnallocatedPayments::PAYMENT . ', refund: ' . UnallocatedPayments::REFUND . ', order: ' . UnallocatedPayments::ORDER . '}}')]
+    #[HeaderParameter('Idempotency-Key', description: 'Required: a new UUID per refund, the same one when retrying it (428 without).', type: 'string')]
+    public function refundPayment(Request $request, string $payment): JsonResponse
+    {
+        $this->requireKey($request);
+        $user = $this->staff($request);
+        $data = $request->validate([
+            'reason' => 'required|string|max:500',
+            'shift_uuid' => 'nullable|uuid',
+        ]);
+        $row = $this->unallocatedPayment($user, $payment, Permission::POS_REFUND);
+
+        $refund = app(UnallocatedPayments::class)->refund($user, $row, (string) $data['reason'], $data['shift_uuid'] ?? null, $this->permissions()->terminalOf($user));
+
+        return $this->success([
+            'payment' => UnallocatedPayments::present($row->refresh()),
+            'refund' => UnallocatedPayments::presentRefund($refund),
+            'order' => UnallocatedPayments::presentOrder(\App\Models\Order::findOrFail($row->order_id)),
+        ], "To'lov mijozga qaytarildi.", 201);
+    }
+
+    /**
+     * A POS order's payment of the caller's store, in a branch they hold $permission in (else 404).
+     */
+    private function unallocatedPayment(User $user, string $uuid, Permission $permission): \App\Models\Payment
+    {
+        $payment = Str::isUuid($uuid) ? \App\Models\Payment::where('store_id', $user->store_id)->where('uuid', strtolower($uuid))->first() : null;
+        $order = $payment !== null ? \App\Models\Order::where('store_id', $user->store_id)->find($payment->order_id) : null;
+        if ($payment === null || $order === null || !$order->channel->isPos()
+            || ($order->branch_id !== null && $this->branchId($user, (int) $order->branch_id, $permission) !== (int) $order->branch_id)) {
+            throw new HttpResponseException($this->error("To'lov topilmadi.", [], 404));
+        }
+
+        return $payment;
+    }
+
+    private function requireKey(Request $request): void
+    {
+        $key = $request->headers->get('Idempotency-Key');
+        if ($key === null || trim($key) === '') {
+            throw new HttpResponseException($this->error("Idempotency-Key sarlavhasi majburiy: pul bilan bog'liq so'rov qayta yuborilganda ikki marta yozilmasligi uchun.", ['reason' => 'idempotency_key_required'], 428));
+        }
     }
 
     /**

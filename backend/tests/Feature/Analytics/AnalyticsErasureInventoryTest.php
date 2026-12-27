@@ -50,6 +50,7 @@ class AnalyticsErasureInventoryTest extends TestCase
         'users' => 'the account itself (telegram_id, phone): closed by account deletion, not by a statistics request',
         'addresses' => "the customer's saved delivery addresses: account data they manage themselves",
         'notification_preferences' => "the user's own notification settings",
+        'area_demand_requests' => "the customer's own 'tell me when a store opens here' request (wave X7): account data they make and cancel themselves, deleted with the account, closed rows pruned after 90 days",
         'phone_verifications' => 'one-time phone confirmation codes: security, short-lived',
         'refresh_tokens' => 'login tokens of the user: security',
         'sessions' => 'web sessions (Laravel): security, expire by themselves',

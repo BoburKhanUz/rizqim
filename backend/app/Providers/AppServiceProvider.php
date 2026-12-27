@@ -75,19 +75,19 @@ class AppServiceProvider extends ServiceProvider
             return $limits;
         });
 
-        RateLimiter::for('otp-send', function (Request $request) use ($byUser) {
-            $user = $byUser($request);
-            $phone = 'phone:' . (string) $request->input('phone');
+        RateLimiter::for('otp-send', function (Request $request) {
+            // Audit S3: an anonymous IPv6 caller is its /64 network (a subscriber owns the whole /64, so one address a
+            // request would be a new bucket each time); the key is an HMAC, as the error-report limits'
+            $user = $request->user() ? 'user:' . $request->user()->id : \App\Domain\ClientErrors\ClientErrorLimits::ipKey((string) $request->ip());
+            $phone = 'phone:' . (is_scalar($request->input('phone')) ? (string) $request->input('phone') : '');
 
+            // The platform-wide SMS budget is not here: PhoneOtpService::send counts it, for the codes really handed
+            // to the gateway (a junk request refused by validation used to spend it)
             return [
                 Limit::perMinute(1)->by('cooldown:' . $user),
                 Limit::perMinute(1)->by('cooldown:' . $phone),
                 Limit::perHour(5)->by('hourly:' . $user),
                 Limit::perHour(5)->by('hourly:' . $phone),
-                // Review 17 M3: a platform-wide budget (the gateway takes 60 requests a minute per key and its SIMs
-                // have monthly packages), counted last so a request the limits above refuse does not spend it
-                Limit::perMinute(max(1, (int) config('auth.phone_verification.global_per_minute', 40)))->by('global:minute'),
-                Limit::perDay(max(1, (int) config('auth.phone_verification.global_per_day', 1000)))->by('global:day'),
             ];
         });
 
@@ -96,6 +96,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('orders', fn (Request $request) => Limit::perMinute(10)->by($byUser($request)));
 
         RateLimiter::for('promo', fn (Request $request) => Limit::perMinute(20)->by($byUser($request)));
+
+        // Audit au4: the cart's total preview (asked again after each settled change of the cart) and the payment link of
+        // an unpaid order
+        RateLimiter::for('order-preview', fn (Request $request) => Limit::perMinute(60)->by($byUser($request)));
+        RateLimiter::for('order-payment-link', fn (Request $request) => Limit::perMinute(20)->by($byUser($request)));
 
         RateLimiter::for('store-ratings', fn (Request $request) => Limit::perMinute(10)->by($byUser($request)));
 

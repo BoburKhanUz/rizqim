@@ -110,6 +110,18 @@ class PosLineBuilder
         // P6-34: an order for a later pickup holds its lines until its kitchen time (ScheduledPickup)
         $lines = \App\Domain\Pos\Takeaway\ScheduledPickup::prepare($order, $lines);
 
+        return $this->take($order, $branch, $lines, $roundNo, $actor, $lenient, null);
+    }
+
+    /**
+     * The checks, prices and takes of add(). With $into (one line, strict): nothing is created, the line $into (a
+     * flagged held pre-order, addHeld) gets the price, the stock and the kazan portion instead (claim()).
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @return Collection<int, OrderItem>
+     */
+    private function take(Order $order, Branch $branch, array $lines, int $roundNo, User $actor, bool $lenient, ?OrderItem $into): Collection
+    {
         /** @var Store $store */
         $store = $order->store;
         $channelMenu = ChannelMenu::for((int) $order->store_id, $order->channel);
@@ -205,12 +217,9 @@ class PosLineBuilder
             $variant = $line['variant'];
             $batch = $line['batch'];
 
-            $created->push($this->createLine($order, [
-                'order_id' => $order->id,
-                'product_variant_id' => $variant->id,
+            $sold = [
                 'product_name' => $variant->product->name,
                 'variant_name' => $variant->name,
-                'quantity' => $line['quantity']->toString(),
                 'unit' => $variant->unit->value,
                 'unit_price' => $line['price']->toString(),
                 'modifiers' => $line['modifiers_snapshot'] ?: null,
@@ -222,14 +231,27 @@ class PosLineBuilder
                 'stock_taken' => $variant->stock !== null ? $line['quantity']->toString() : null,
                 'set_parts' => app(\App\Domain\Pos\Menu\MealSets::class)->partsFor($variant), // P6-15: a kompleks keeps its parts
                 'combo_parts' => $line['combo_parts'], // P6-31: a combo keeps its parts as sold
-                'kitchen_status' => KitchenItemStatus::PENDING->value,
-                'round_no' => $roundNo,
-                'fire_mode' => $line['fire_mode']->value,
-                'due_at' => $line['due_at'],
-                'note' => $line['note'],
-                'seat_no' => $line['seat_no'],
-                'added_by' => $actor->id,
-            ] + OrderItem::fiscalSnapshot($variant->product) + $this->restaurantFields($line)));
+            ] + OrderItem::fiscalSnapshot($variant->product);
+            if ($into !== null) {
+                // Audit au3 H3: the flagged held line itself takes what a new line would
+                $into->forceFill($sold + ['unavailable_reason' => null])->save();
+                $created->push($into);
+            } else {
+                $created->push($this->createLine($order, $sold + [
+                    'order_id' => $order->id,
+                    'product_variant_id' => $variant->id,
+                    'quantity' => $line['quantity']->toString(),
+                    'kitchen_status' => KitchenItemStatus::PENDING->value,
+                    'round_no' => $roundNo,
+                    'fire_mode' => $line['fire_mode']->value,
+                    'due_at' => $line['due_at'],
+                    'note' => $line['note'],
+                    'seat_no' => $line['seat_no'],
+                    'added_by' => $actor->id,
+                    // The guests' automatic choy-non (PosOrderService::autoGuestLines)
+                    'auto_guest' => !empty($line['auto_guest']) ? true : null,
+                ] + $this->restaurantFields($line)));
+            }
             $this->comboParts($created->last(), $line['combo_parts']);
 
             // Conditional, as checkout: never below zero even if the row changed after it was read. Tracked rows only
@@ -250,6 +272,154 @@ class PosLineBuilder
         }
 
         return $created;
+    }
+
+    /**
+     * Audit au3 H3 (docs/POS_SPEC.md §6.4): the pre-ordered lines of a booking whose guests arrived ("Keldi"). The
+     * order always opens: each line is added as add() adds it when its dish can be taken; a line that cannot be (the
+     * kazan is short or closed, the stop list, no stock, a hidden dish, no MXIK code in fiscal mode) is still added,
+     * held, at today's price, with NOTHING taken from the stock or the kazan and the reason on it
+     * (`unavailable_reason`), so the staff see it. Sending such a line checks it again (claim()). Only a dish that is
+     * not this store's at all is left out.
+     *
+     * Each line is tried under a savepoint of its own: a refused line leaves no half-taken stock behind.
+     *
+     * @param  list<array{index: int, variant_uuid: string, quantity: Quantity, modifiers: array<string, int>, note: ?string, seat_no: ?int, fire_mode: FireMode, due_at: ?Carbon, course_no?: ?int, awaiting_weight?: ?bool}>  $lines
+     * @return Collection<int, OrderItem>
+     */
+    public function addHeld(Order $order, Branch $branch, array $lines, int $roundNo, User $actor): Collection
+    {
+        $created = collect();
+        foreach ($lines as $line) {
+            try {
+                $created = $created->merge(\Illuminate\Support\Facades\DB::transaction(fn () => $this->add($order, $branch, [$line], $roundNo, $actor)));
+            } catch (ValidationException|FiscalException $e) {
+                $flagged = $this->flaggedLine($order, $line, $roundNo, $actor, $this->reasonOf($e));
+                if ($flagged !== null) {
+                    $created->push($flagged);
+                }
+            }
+        }
+
+        return $created;
+    }
+
+    /**
+     * Audit au3 H3: a flagged held line (addHeld) is being sent: the checks of add() for it, now. Passed: the line gets
+     * today's price, its stock and kazan portion are taken and the flag is cleared. Not passed: ValidationException /
+     * FiscalException with the reason, nothing taken, the line as it was.
+     */
+    public function claim(OrderItem $item, Order $order, Branch $branch, User $actor): void
+    {
+        $modifiers = [];
+        foreach ($item->modifiers ?? [] as $modifier) {
+            $uuid = strtolower((string) ($modifier['uuid'] ?? ''));
+            $modifiers[$uuid] = ($modifiers[$uuid] ?? 0) + (int) ($modifier['quantity'] ?? 1);
+        }
+        $variant = $item->product_variant_id !== null ? ProductVariant::withTrashed()->find($item->product_variant_id) : null;
+
+        \Illuminate\Support\Facades\DB::transaction(fn () => $this->take($order, $branch, [[
+            'index' => 0,
+            'variant_uuid' => strtolower((string) $variant?->uuid),
+            'quantity' => Quantity::of($item->getRawOriginal('quantity') ?? 0),
+            'modifiers' => $modifiers,
+            'note' => $item->note,
+            'seat_no' => $item->seat_no,
+            'fire_mode' => $item->fire_mode ?? FireMode::HOLD,
+            'due_at' => $item->due_at,
+            'course_no' => $item->course_no,
+            'awaiting_weight' => null,
+        ]], (int) $item->round_no, $actor, false, $item));
+    }
+
+    /**
+     * A pre-ordered line that could not be taken: stored held with its reason, at today's price, nothing taken. Null
+     * when the dish is not this store's (deleted for good or another store's).
+     *
+     * @param  array<string, mixed>  $line
+     */
+    private function flaggedLine(Order $order, array $line, int $roundNo, User $actor, string $reason): ?OrderItem
+    {
+        $variant = ProductVariant::withTrashed()
+            ->with(['product' => fn ($query) => $query->withTrashed()])
+            ->where('uuid', $line['variant_uuid'])
+            ->whereHas('product', fn ($query) => $query->withTrashed()->where('store_id', $order->store_id))
+            ->first();
+        if ($variant === null || $variant->product === null) {
+            return null;
+        }
+
+        // The chosen modifiers at today's price deltas, whatever the stop list says (the send checks them)
+        $snapshot = [];
+        $modifiersTotal = \App\Support\Money::zero();
+        $rows = $line['modifiers'] === [] ? collect() : \App\Models\Modifier::withTrashed()
+            ->with(['group' => fn ($query) => $query->withTrashed()])
+            ->whereIn('uuid', array_keys($line['modifiers']))
+            ->whereHas('group', fn ($query) => $query->withTrashed()->where('store_id', $order->store_id))
+            ->get()
+            ->keyBy(fn ($modifier) => strtolower((string) $modifier->uuid));
+        foreach ($line['modifiers'] as $uuid => $count) {
+            $row = $rows->get(strtolower((string) $uuid));
+            if ($row === null) {
+                continue;
+            }
+            $delta = \App\Support\Money::of($row->price_delta);
+            $total = $delta->times($count);
+            $modifiersTotal = $modifiersTotal->plus($total);
+            $snapshot[] = [
+                'id' => (int) $row->id,
+                'uuid' => $row->uuid,
+                'group_id' => (int) $row->modifier_group_id,
+                'group_name' => $row->group?->name,
+                'name' => $row->name,
+                'price_delta' => $delta->toString(),
+                'quantity' => $count,
+                'total' => $total->toString(),
+            ];
+        }
+
+        $price = ChannelMenu::for((int) $order->store_id, $order->channel)->priceOf($variant);
+
+        return $this->createLine($order, [
+            'order_id' => $order->id,
+            'product_variant_id' => $variant->id,
+            'product_name' => $variant->product->name,
+            'variant_name' => $variant->name,
+            'quantity' => $line['quantity']->toString(),
+            'unit' => $variant->unit->value,
+            'unit_price' => $price->toString(),
+            'modifiers' => $snapshot ?: null,
+            'modifiers_total' => $modifiersTotal->toString(),
+            'total_price' => $this->lines->lineTotal($price, $line['quantity'], $modifiersTotal, $variant->unit)->toString(),
+            // Nothing taken: no kazan, no stock (release() gives nothing back for it)
+            'batch_id' => null,
+            'batch_quantity' => null,
+            'stock_taken' => null,
+            'kitchen_status' => KitchenItemStatus::PENDING->value,
+            'round_no' => $roundNo,
+            'fire_mode' => FireMode::HOLD->value,
+            'due_at' => $line['due_at'],
+            'note' => $line['note'],
+            'seat_no' => $line['seat_no'],
+            'added_by' => $actor->id,
+            'unavailable_reason' => mb_substr($reason, 0, 500),
+        ] + OrderItem::fiscalSnapshot($variant->product));
+    }
+
+    /**
+     * The first message of a refused line.
+     */
+    public function reasonOf(ValidationException|FiscalException $e): string
+    {
+        if ($e instanceof ValidationException) {
+            foreach ($e->errors() as $messages) {
+                foreach ($messages as $message) {
+                    return (string) $message;
+                }
+            }
+        }
+
+        return $e->getMessage() !== '' ? $e->getMessage() : 'Hozir mavjud emas.';
     }
 
     /**

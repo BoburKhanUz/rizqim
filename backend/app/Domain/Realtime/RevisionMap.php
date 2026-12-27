@@ -280,6 +280,8 @@ final class RevisionMap
         'campaigns' => [[self::NONE, 'admin and owner marketing screens, read when opened, not polled']],
         'user_attributions' => [[self::NONE, 'first touch of a customer account, written once at registration; read by marketing counts only']],
         'pending_attributions' => [[self::NONE, 'bot /start links parked until the person registers; no screen shows them']],
+        // Wave X7: "Do'kon ochilsa xabar bering" requests (platform table, no store)
+        'area_demand_requests' => [[self::NONE, "a customer's own request for a pin nobody delivers to: the Mini App reads it when the out-of-area screen opens, the control centre's demand list when opened; neither is polled or revision-scoped"]],
         // Wave P step 6 (docs/ANALYTICS_PLAN.md A.2): the apps' own error reports; only the RIZQIM team's Monitoring reads them
         'client_error_groups' => [[self::NONE, 'RIZQIM team monitoring: app error groups (admin screens are not revision-scoped)']],
         'client_error_reports' => [[self::NONE, 'RIZQIM team monitoring: stored samples of app error reports']],

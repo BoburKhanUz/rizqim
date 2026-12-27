@@ -8,6 +8,7 @@ use App\Domain\Analytics\StartParam;
 use App\Enums\UserRole;
 use App\Models\Store;
 use App\Models\User;
+use App\Services\Auth\InviteRefusedException;
 use App\Services\Auth\ReferralService;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -201,10 +202,20 @@ class TelegramMessageHandler
 
     protected function linkEmployee(User $employee, array $message, int|string $chatId): string
     {
+        // Audit S6: the invite binds the PERSON who sent /start (message.from.id), in their private chat with the bot.
+        // In a group or channel the chat id is not a person: nothing is bound and the invite stays
+        $senderId = isset($message['from']['id']) ? (string) $message['from']['id'] : null;
+        $chatType = $message['chat']['type'] ?? null;
+        if ($senderId === null || ($chatType !== null ? $chatType !== 'private' : (string) $chatId !== $senderId)) {
+            $this->telegram->sendMessage($chatId, "ℹ️ Taklif havolasini bot bilan shaxsiy chatda oching.");
+
+            return 'employee_link_private_only';
+        }
+
         // Review W3 S#2: someone blocked in this store gets neither a fresh account nor a new role through an invite
         // (the invite is left as it is for the person it was meant for)
         $blockedHere = User::where('store_id', $employee->store_id)
-            ->where('telegram_id', $chatId)
+            ->where('telegram_id', $senderId)
             ->where('id', '!=', $employee->id)
             ->whereNotNull('blocked_at')
             ->exists();
@@ -214,15 +225,17 @@ class TelegramMessageHandler
             return 'employee_link_blocked';
         }
 
-        // Unlink this telegram_id from any other user in other stores globally first to prevent conflicts
-        User::where('telegram_id', $chatId)
-            ->where('id', '!=', $employee->id)
-            ->where('store_id', '!=', $employee->store_id)
-            ->update(['telegram_id' => null]);
+        // Audit S1: an invite never takes this Telegram id away from an account in another store (it used to unlink
+        // it, an owner included) and never changes an owner's role; the invite stays as it is
+        if ($refusal = InviteRefusedException::for($employee, $senderId)) {
+            $this->telegram->sendMessage($chatId, '⛔ ' . $refusal->getMessage());
+
+            return 'employee_link_refused';
+        }
 
         // Check if this telegram_id is already bound to this store
         $alreadyExists = User::where('store_id', $employee->store_id)
-            ->where('telegram_id', $chatId)
+            ->where('telegram_id', $senderId)
             ->where('id', '!=', $employee->id)
             ->first();
 
@@ -245,7 +258,7 @@ class TelegramMessageHandler
         }
 
         $employee->update([
-            'telegram_id' => $chatId,
+            'telegram_id' => $senderId,
             'telegram_username' => $message['from']['username'] ?? null,
             'telegram_invite_token' => null,
         ]);

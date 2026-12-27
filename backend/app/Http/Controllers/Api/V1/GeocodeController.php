@@ -28,7 +28,7 @@ class GeocodeController extends Controller
     /**
      * Address of a map point
      *
-     * GET /geocode/reverse?lat=&lng=  ->  {success, data: {address, lat, lng}}. 404 when the point has no address,
+     * GET /geocode/reverse?lat=&lng=  ->  {success, data: {address, lat, lng, district, region}} (district/region: the provider's names, or null). 404 when the point has no address,
      * 503 (maybe with Retry-After) when the geocoding provider does not answer: let the customer type the address.
      */
     public function reverse(Request $request): JsonResponse
@@ -54,10 +54,10 @@ class GeocodeController extends Controller
     /**
      * Search addresses
      *
-     * GET /geocode/search?q=  ->  {success, data: [{address, lat, lng}, ...]}  (best match first, empty when nothing matches)
+     * GET /geocode/search?q=  ->  {success, data: [{address, lat, lng, district, region}, ...]}  (best match first, empty when nothing matches)
      * 503 (maybe with Retry-After) when the geocoding provider does not answer.
      */
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: list<array{address: string, lat: float, lng: float}>}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: list<array{address: string, lat: float, lng: float, district: string|null, region: string|null}>}')]
     public function search(Request $request): JsonResponse
     {
         $input = $request->validate([

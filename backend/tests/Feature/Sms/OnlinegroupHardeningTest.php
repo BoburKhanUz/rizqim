@@ -37,6 +37,9 @@ class OnlinegroupHardeningTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // These flows ask for a sign-in code for phones that hold no account yet (audit S3: off by default, no SMS then;
+        // tests/Feature/SecurityAudit/OtpBudgetAndSmsAbuseTest.php covers the default)
+        config(['auth.phone_login.sms_to_unknown_phones' => true]);
         $this->apiKey = 'sk_' . bin2hex(random_bytes(16));
         config([
             'settings.sms_driver' => null,

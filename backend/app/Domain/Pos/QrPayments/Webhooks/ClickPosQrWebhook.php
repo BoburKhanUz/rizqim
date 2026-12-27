@@ -61,7 +61,9 @@ final class ClickPosQrWebhook
 
             return $this->error(-9, 'Transaction error');
         }
-        if (!is_numeric($amount) || !Money::of($amount)->equals($qr->amount)) {
+        // Audit au1: a fraction of a tiyin is no amount (Money would round it onto the bill's), as the order-side Click
+        // webhook refuses it (ClickWebhookController::hasSubTiyin)
+        if (!is_numeric($amount) || self::hasSubTiyin((string) $amount) || !Money::of($amount)->equals($qr->amount)) {
             return $this->error(-2, 'Incorrect amount');
         }
 
@@ -110,5 +112,17 @@ final class ClickPosQrWebhook
     private function error(int $code, string $note): JsonResponse
     {
         return response()->json(['error' => $code, 'error_note' => $note]);
+    }
+
+    /**
+     * Whether a numeric amount has a non-zero digit past the second decimal (a fraction of a tiyin).
+     */
+    private static function hasSubTiyin(string $amount): bool
+    {
+        try {
+            return \Brick\Math\BigDecimal::of(trim($amount))->multipliedBy(100)->hasNonZeroFractionalPart();
+        } catch (\Throwable) {
+            return true;
+        }
     }
 }

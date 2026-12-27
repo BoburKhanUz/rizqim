@@ -179,6 +179,26 @@ class Order extends Model
     }
 
     /**
+     * Wave X (au1 F2): an unused order code of a prefixed family — `POS` + 6 (a till's order, PosOrderService) or
+     * `ORD-` + 6 (the marketplace checkout, CreateOrderAction) uppercase letters and digits, as before — drawn again
+     * while another order of any store holds it (the unique index spans every store: a collision failed the insert,
+     * and with it a whole offline sale at sync). After 10 taken draws it draws 8 characters; after 30 it throws.
+     * Two orders drawing the same code at the same moment still meet on the unique index: the offline queue sends
+     * that operation again (TransientDatabaseError).
+     */
+    public static function drawShortCode(string $prefix): string
+    {
+        for ($draw = 1; $draw <= static::SHORT_CODE_MAX_DRAWS; $draw++) {
+            $code = $prefix . strtoupper(\Illuminate\Support\Str::random($draw <= static::SHORT_CODE_NARROW_DRAWS ? 6 : 8));
+            if (! static::shortCodeTaken($code)) {
+                return $code;
+            }
+        }
+
+        throw new \RuntimeException('Could not draw a free order short_code in ' . static::SHORT_CODE_MAX_DRAWS . ' attempts; the code space is exhausted.');
+    }
+
+    /**
      * Whether any order of any store, soft-deleted ones too, has this short code: the unique index spans every store.
      *
      * As the login role (TenantRls::asApp): under the tenant role, which every order a till opens is created as (and,

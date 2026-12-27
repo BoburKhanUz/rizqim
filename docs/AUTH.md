@@ -22,6 +22,28 @@ ham kiradi (`store: null`: faol do'kon yo'q yoki `store_<uuid>` faol emas/noma'l
 qiladi (404). Faol bo'lmagan do'kon xodimi Telegram orqali har qanday bot va havoladan 404 oladi (kirish qaytaradigan
 hisob bo'yicha); SMS kod, refresh token va kassa bunga bog'liq emas (P4-22: kassa to'xtamaydi). Batafsil: [API.md](API.md) 2-bo'lim.
 
+**Xodim taklifi boshqa hisobni hech qachon uzmaydi (audit S1).** Taklif havolasi (`invite_<token>`: Mini App
+`start_param` yoki botda `/start invite_…`) avval shu Telegram hisobini boshqa do'kondagi hisobdan o'zi uzib qo'yardi:
+begona havolaga bir marta bosgan ega o'z do'konidan chiqib qolardi. Endi:
+- Telegram hisobi **boshqa do'konda** ega, menejer yoki boshqa xodim bo'lsa, taklif qabul qilinmaydi:
+  `POST /auth/telegram` — 409, `data.reason = invite_account_in_another_store`; botda shu matnli xabar
+  (`employee_link_refused`). Hech narsa o'zgarmaydi, taklif egasini kutib turadi. Avval o'sha do'kon egasi xodimni
+  ro'yxatdan chiqaradi (`DELETE /owner/employees/{id}`), keyin havola ishlaydi. «Kuryer o'zi boshqa do'konga o'tadi»
+  holati ataylab olib tashlandi: tasdiqlash tugmasi ham aldangan egani himoya qilmaydi.
+- Shu do'konning **egasi** o'z do'koni taklifini ochsa, roli o'zgarmaydi: 409 `invite_owner_account` (egalik
+  `POST /owner/employees/transfer` bilan o'tadi).
+- Mijoz hisobi (do'konsiz) bo'lgan odam taklifni avvalgidek qabul qiladi; mijoz hisobi o'ziniki bo'lib qoladi.
+- Havola shu ishga tushirishning imzolangan ma'lumotida qoladi, shuning uchun Mini App 409 dan keyin so'rovni
+  `skip_invite: true` bilan takrorlaydi: odam bor hisobi bilan kiradi va serverning xabarini ko'radi. `skip_invite`
+  faqat taklifni chetlab o'tadi (hech qanday huquq bermaydi).
+- Botda taklif `/start` yuborgan **odamga** (`message.from.id`) va faqat shaxsiy chatda bog'lanadi; guruhda —
+  `employee_link_private_only`, hech kim bog'lanmaydi (audit S6).
+
+**Do'konning o'z boti (audit S2).** Do'kon o'z bot tokenini ushlab turadi va istalgan Telegram id uchun `initData`
+imzolay oladi. Shuning uchun bunday bot orqali (`stores.telegram_bot_token` global tokendan farq qilsa) faqat **shu
+do'konning xodimlari** kiradi. Mijoz hisobi (global, hamma do'konda ishlaydigan token) qaytarilmaydi ham, yaratilmaydi
+ham: 403 «Bu bot orqali tizimga kirib bo'lmaydi». Mijozlar asosiy bot orqali kiradi.
+
 **`start_param`: imzolangan va tanadagi (T3, 4-qadam).** Javobga `start: {kind, store_uuid}` qo'shildi (`kind`: `none`,
 `campaign`, `referral`, `store`, `invite`, `unknown`). Ikki qiymat hech qachon aralashtirilmaydi:
 - **imzolangan** — Telegram `initData` ichida imzolagan `start_param` (`ValidateTelegramInitDataAction::verified`).
@@ -62,6 +84,11 @@ qurilma yaratiladi.
 
 **SMS kod bilan kirish (Telegramsiz ilovalar uchun).**
 1. `POST /auth/phone/send-code {phone}` — kod yuboriladi. Javob raqam ro'yxatdan o'tgan-o'tmaganidan qat'i nazar bir xil.
+   Audit S3: SMS faqat **hisobi bor** raqamga ketadi (xodimning kirish raqami yoki mijozning tasdiqlangan raqami);
+   boshqa raqamga javob aynan shunday («Tasdiqlash kodi yuborildi»), lekin SMS yuborilmaydi — begona odam platforma
+   hisobidan istalgan +998 raqamga SMS jo'nata olmaydi. Yangi mijozlarni telefon orqali ro'yxatdan o'tkazadigan ilova
+   chiqqanda `PHONE_LOGIN_SMS_TO_UNKNOWN_PHONES=true` qo'yiladi (shunda har qanday raqamga kod ketadi). Kirgan
+   foydalanuvchining `POST /phone/send-code` so'rovi avvalgidek har qanday raqamga yuboradi.
 2. `POST /auth/phone/verify {phone, code, device?}` — Telegram javobi bilan bir xil shakl, qo'shimcha `is_new_user`.
 
 Kod 5 daqiqa amal qiladi, 5 marta tekshirish mumkin, daqiqasiga 1 ta va soatiga 5 ta yuboriladi. Yangi kod so'ralsa,
@@ -262,7 +289,10 @@ tushirmang** — u barcha terminallarni uzib qo'yadi.
 - **Bloklash:** bitta terminalda bitta xodim uchun `AUTH_PIN_MAX_ATTEMPTS` (5) noto'g'ri urinishdan keyin, yoki
   do'konning barcha terminallarida jami `AUTH_PIN_MAX_ATTEMPTS_PER_USER` (10) noto'g'ri urinishdan keyin (terminal
   almashtirish hisobni nolga tushirmaydi) `AUTH_PIN_LOCKOUT_SECONDS` (60 soniya) bloklanadi, keyingi har bir xatoda vaqt
-  ikki baravar oshadi (eng ko'pi 1 soat). Hisob faqat to'g'ri PIN bilan nolga tushadi. Javob 429 va `Retry-After`.
+  ikki baravar oshadi (eng ko'pi 1 soat). Javob 429 va `Retry-After`. **To'g'ri PIN hisobni nolga tushirmaydi**
+  (audit S7): hisob shu xodimning PIN'iga qilingan hamma urinishlarniki, shuning uchun egasi har kirganida uni tozalash
+  PIN'ni taxmin qilayotgan odamga yangi urinishlar berardi. Xato urinish faqat eskirib chiqadi:
+  `AUTH_PIN_FAILURE_WINDOW_SECONDS` (1 soat) dan keyin hisoblanmaydi; bloklash o'z vaqtini o'taydi.
   Bitta xodim uchun urinishlar navbat bilan (cache lock ostida) tekshiriladi: bir vaqtda yuborilgan so'rovlar ham
   bittadan hisoblanadi, chegaraga yetgach qolganlari PIN tekshirilmasdan 429 bilan rad etiladi. Qo'shimcha: terminal bo'yicha
   daqiqasiga 10 ta, bir IP'dan 60 ta urinish.
@@ -454,3 +484,5 @@ yozgan formatda: P4-33 dan oldin 2FA o'rnatgan a'zolar qayta o'rnatmaydi (`App\M
 | `AUTH_PIN_MAX_ATTEMPTS` | 5 | bloklashgacha noto'g'ri PIN soni |
 | `AUTH_PIN_MAX_ATTEMPTS_PER_USER` | 10 | bitta xodim uchun barcha terminallarda jami noto'g'ri PIN soni |
 | `AUTH_PIN_LOCKOUT_SECONDS` | 60 | birinchi bloklash, soniya (keyin ikki baravar) |
+| `AUTH_PIN_FAILURE_WINDOW_SECONDS` | 3600 | noto'g'ri PIN qancha vaqt hisobda turadi (to'g'ri PIN uni o'chirmaydi) |
+| `PHONE_LOGIN_SMS_TO_UNKNOWN_PHONES` | false | `POST /auth/phone/send-code` hisobi yo'q raqamga ham SMS yuboradimi (mijoz ilovasi telefon orqali ro'yxatdan o'tkazsa `true`) |

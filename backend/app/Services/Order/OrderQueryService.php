@@ -182,7 +182,8 @@ class OrderQueryService
             // Unassigned orders carry customer contact details and couriers can't claim them
             UserRole::COURIER => Order::where('store_id', $user->store_id)
                 ->where('courier_id', $user->id)
-                ->with(['items.variant.product', 'user', 'branch']),
+                // Wave X (X8): only what CourierOrderPresenter shows (the controller shapes a courier's orders with it)
+                ->with(CourierOrderPresenter::RELATIONS),
             // P2-33: the branch they act in (a branch manager's own; a PIN session's terminal branch, NO_BRANCH: none)
             UserRole::OWNER, UserRole::MANAGER => Order::where('store_id', $user->store_id)
                 ->when($acting !== null, fn ($q) => $q->where('branch_id', $acting))

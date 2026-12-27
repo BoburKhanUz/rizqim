@@ -173,10 +173,45 @@ class StaffPinSessionTest extends TestCase
         $this->travel(61)->seconds();
         $this->signIn($terminal, ['user_id' => $this->cashier->id, 'pin' => '0004'])->assertStatus(429)->assertHeader('Retry-After', '120');
 
-        // A success clears the counter
+        // A success does not clear the count (audit S7): the next failure doubles again
         $this->travel(121)->seconds();
         $this->signIn($terminal, ['user_id' => $this->cashier->id, 'pin' => '4831'])->assertOk();
+        $this->signIn($terminal, ['user_id' => $this->cashier->id, 'pin' => '0005'])->assertStatus(429)->assertHeader('Retry-After', '240');
+
+        // An hour later the failures are forgotten
+        $this->travel(3601)->seconds();
+        $this->signIn($terminal, ['user_id' => $this->cashier->id, 'pin' => '0006'])->assertStatus(422);
+    }
+
+    /**
+     * Audit S7: a success used to clear the count, so whoever guesses a colleague's PIN got a fresh set of tries every
+     * time that colleague signed in or approved something (4 guesses between two successes, for ever). Now a failure
+     * leaves the count only by getting old (auth.pin.failure_window_seconds).
+     */
+    public function test_a_success_never_clears_the_failures_made_on_that_pin(): void
+    {
+        config(['auth.pin.max_attempts' => 3, 'auth.pin.lockout_seconds' => 60, 'auth.pin.failure_window_seconds' => 3600]);
+        $this->givePin($this->cashier, '4831');
+        $terminal = $this->pairTerminal($this->owner, $this->branch);
+
+        // Somebody guesses twice (under the limit: no lockout, nobody notices), then the PIN's owner signs in
+        $this->signIn($terminal, ['user_id' => $this->cashier->id, 'pin' => '0001'])->assertStatus(422);
+        $this->signIn($terminal, ['user_id' => $this->cashier->id, 'pin' => '0002'])->assertStatus(422);
+        $this->signIn($terminal, ['user_id' => $this->cashier->id, 'pin' => '4831'])->assertOk();
+
+        // The third guess is still the third: locked
+        $this->signIn($terminal, ['user_id' => $this->cashier->id, 'pin' => '0003'])
+            ->assertStatus(429)->assertHeader('Retry-After', '60')->assertJsonPath('data.reason', 'pin_locked');
+
+        // After the wait the owner of the PIN signs in as usual
+        $this->travel(61)->seconds();
+        $this->signIn($terminal, ['user_id' => $this->cashier->id, 'pin' => '4831'])->assertOk();
+
+        // An hour after the guesses they are forgotten: a slip is a plain wrong PIN again, twice
+        $this->travel(3600)->seconds();
+        $this->signIn($terminal, ['user_id' => $this->cashier->id, 'pin' => '0004'])->assertStatus(422);
         $this->signIn($terminal, ['user_id' => $this->cashier->id, 'pin' => '0005'])->assertStatus(422);
+        $this->signIn($terminal, ['user_id' => $this->cashier->id, 'pin' => '4831'])->assertOk();
     }
 
     public function test_failures_on_all_terminals_add_up_per_person(): void
@@ -196,13 +231,16 @@ class StaffPinSessionTest extends TestCase
         $this->signIn($a, ['user_id' => $this->cashier->id, 'pin' => '4831'])->assertStatus(429);
         $this->signIn($b, ['user_id' => $this->waiter->id, 'pin' => '5926'])->assertOk();
 
-        // After the wait the right PIN works and clears the person's count and that terminal's (not another
-        // terminal's, where somebody else may have been guessing)
+        // After the wait the right PIN works, and clears nothing (audit S7): the person's next failure, on any
+        // terminal, is the sixth and doubles the wait
         $this->travel(61)->seconds();
         $this->signIn($c, ['user_id' => $this->cashier->id, 'pin' => '4831'])->assertOk();
-        $this->signIn($c, ['user_id' => $this->cashier->id, 'pin' => '0010'])->assertStatus(422);
+        $this->signIn($b, ['user_id' => $this->cashier->id, 'pin' => '0010'])->assertStatus(429)->assertHeader('Retry-After', '120');
+
+        // An hour after the failures the count is empty again
+        $this->travel(3601)->seconds();
         $this->signIn($c, ['user_id' => $this->cashier->id, 'pin' => '0011'])->assertStatus(422);
-        $this->signIn($a, ['user_id' => $this->cashier->id, 'pin' => '0012'])->assertStatus(429);
+        $this->signIn($a, ['user_id' => $this->cashier->id, 'pin' => '4831'])->assertOk();
     }
 
     public function test_attempts_for_one_person_run_one_at_a_time(): void

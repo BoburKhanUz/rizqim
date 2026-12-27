@@ -62,8 +62,9 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/addresses', [\App\Http\Controllers\Api\V1\User\AddressController::class, 'index']);
         Route::post('/addresses', [\App\Http\Controllers\Api\V1\User\AddressController::class, 'store']);
-        Route::put('/addresses/{id}', [\App\Http\Controllers\Api\V1\User\AddressController::class, 'update']);
-        Route::delete('/addresses/{id}', [\App\Http\Controllers\Api\V1\User\AddressController::class, 'destroy']);
+        // Audit S7: a numeric id only (anything else is no route: 404, never an out-of-range literal in a query)
+        Route::put('/addresses/{id}', [\App\Http\Controllers\Api\V1\User\AddressController::class, 'update'])->where('id', \App\Support\RowId::ROUTE_PATTERN);
+        Route::delete('/addresses/{id}', [\App\Http\Controllers\Api\V1\User\AddressController::class, 'destroy'])->where('id', \App\Support\RowId::ROUTE_PATTERN);
         Route::get('/locations', [\App\Http\Controllers\Api\V1\LocationController::class, 'index']);
 
         // Server-side proxy to the geocoding provider (the Mini App must not call Nominatim itself)
@@ -79,6 +80,10 @@ Route::prefix('v1')->group(function () {
         Route::post('/notifications/read', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'markNotificationsRead']);
         // P1-21: an Idempotency-Key header makes a retried checkout return the first order instead of placing another
         Route::post('/orders', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'store'])->middleware(['throttle:orders', \App\Http\Middleware\EnsureIdempotency::class . ':orders.store']);
+        // Audit au4 F1: what POST /orders would charge (packaging, promo, delivery fee), priced by the same code; writes nothing
+        Route::post('/orders/preview', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'preview'])->middleware('throttle:order-preview');
+        // Audit au4 F2: the checkout link of the caller's own unpaid online order, again (not bound to a tenant, like cancel)
+        Route::post('/orders/{uuid}/payment-link', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'paymentLink'])->middleware('throttle:order-payment-link');
         Route::post('/orders/{uuid}/complete', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'complete'])->middleware('tenant');
         // Not bound to a tenant (M4 stage 2): the caller's own order as a customer (user_id), whichever store it is at
         Route::post('/orders/{uuid}/cancel', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'cancel'])->middleware('throttle:order-cancel');
@@ -86,15 +91,18 @@ Route::prefix('v1')->group(function () {
         Route::post('/orders/{uuid}/assign-courier', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'assignCourier'])->middleware(['tenant', 'permission:orders.assign_courier']);
         // [P2-30] orders.assign_courier (owner, manager by default; the store may grant it) instead of the owner/manager roles
         Route::get('/couriers', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'couriers'])->middleware(['tenant', 'permission:orders.assign_courier']);
-        Route::post('/reports/export', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'exportReport'])->middleware(['tenant', 'throttle:report-export']);
+        // Audit S5: reports.view (an owner may take it from the manager role), next to the owner/manager role check inside
+        Route::post('/reports/export', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'exportReport'])->middleware(['tenant', 'permission:reports.view', 'throttle:report-export']);
         Route::post('/promo/validate', [\App\Http\Controllers\Api\V1\PromoCodeController::class, 'validateCode'])->middleware('throttle:promo');
 
         // Complaints Routes
         // GET is the store's list for staff (tenant) and the customer's own list (no store: not bound)
+        // Audit S5: the store's list is orders.view, checked in the controller (the route is the customer's too)
         Route::get('/complaints', [\App\Http\Controllers\Api\V1\Order\ComplaintController::class, 'index'])->middleware('tenant');
         Route::post('/complaints', [\App\Http\Controllers\Api\V1\Order\ComplaintController::class, 'store'])->middleware('throttle:complaints');
-        Route::post('/complaints/{id}/reply', [\App\Http\Controllers\Api\V1\Order\ComplaintController::class, 'reply'])->middleware('tenant');
-        Route::post('/complaints/{id}/escalate', [\App\Http\Controllers\Api\V1\Order\ComplaintController::class, 'escalate']);
+        // Audit S5: answering for the store is orders.manage (owner, manager by default)
+        Route::post('/complaints/{id}/reply', [\App\Http\Controllers\Api\V1\Order\ComplaintController::class, 'reply'])->middleware(['tenant', 'permission:orders.manage'])->where('id', \App\Support\RowId::ROUTE_PATTERN);
+        Route::post('/complaints/{id}/escalate', [\App\Http\Controllers\Api\V1\Order\ComplaintController::class, 'escalate'])->where('id', \App\Support\RowId::ROUTE_PATTERN);
 
         // The store's catalog, staff, money and settings: a tenant route group (M4 stage 2: TenantContext bound to the
         // caller's store; /stores and /catalog above stay unbound: an owner's token sees every store there)
@@ -117,8 +125,9 @@ Route::prefix('v1')->group(function () {
 
             // Managers toggle availability for their own branch (enforced in the controller)
             Route::middleware('role:owner,manager')->group(function () {
-                Route::get('/owner/branch-variants', [\App\Http\Controllers\Api\V1\Catalog\BranchProductVariantController::class, 'index']);
-                Route::post('/owner/branch-variants', [\App\Http\Controllers\Api\V1\Catalog\BranchProductVariantController::class, 'update']);
+                // Audit S5: by permission too, as the panel's stop-list screen (stoplist.manage; menu.manage for the owner's menu editor)
+                Route::get('/owner/branch-variants', [\App\Http\Controllers\Api\V1\Catalog\BranchProductVariantController::class, 'index'])->middleware('permission:menu.view,stoplist.manage,menu.manage');
+                Route::post('/owner/branch-variants', [\App\Http\Controllers\Api\V1\Catalog\BranchProductVariantController::class, 'update'])->middleware('permission:stoplist.manage,menu.manage');
             });
 
             // [P1-14] Server-side sales aggregates for the Mini App's analytics screen (a branch manager sees their branch only)
@@ -133,7 +142,8 @@ Route::prefix('v1')->group(function () {
                 Route::delete('/owner/employees/{id}', [\App\Http\Controllers\Api\V1\Store\OwnerEmployeeController::class, 'destroy']);
 
                 // Owner Finance Routes (P2-30: GET /owner/finance is finance.view, below; payouts and top-up stay the owner's)
-                Route::post('/owner/payouts', [\App\Http\Controllers\Api\V1\Store\OwnerFinanceController::class, 'requestPayout']);
+                // Audit au4 F6: an Idempotency-Key per form attempt makes a double tap or a retry one payout request
+                Route::post('/owner/payouts', [\App\Http\Controllers\Api\V1\Store\OwnerFinanceController::class, 'requestPayout'])->middleware(\App\Http\Middleware\EnsureIdempotency::class . ':owner.payouts.store');
                 Route::post('/owner/finance/top-up', [\App\Http\Controllers\Api\V1\Store\OwnerFinanceController::class, 'initiateTopup']);
 
                 // Owner Settings Routes
@@ -155,6 +165,9 @@ Route::prefix('v1')->group(function () {
     // tenant route, and outside the `api` group's shared limit: its own limiter, so analytics never spends the budget
     // of an order or payment call (and an analytics 429 never reaches them)
     Route::post('/analytics/events', [\App\Http\Controllers\Api\V1\Analytics\EventController::class, 'store'])->middleware(['auth:sanctum', 'throttle:analytics-events']);
+
+    // Wave X7: "Do'kon ochilsa xabar bering": the customer's own requests for a pin nobody delivers to (no tenant)
+    require __DIR__ . '/api_area_demand.php';
 
     // Wave P step 5 (docs/ANALYTICS_PLAN.md 4.2, A.4): the rizqim.uz page-visit beacon. No token, not a tenant route, outside the
     // `api` group's shared limit (its own limiter, 30 a minute per address); always 204, stores nothing while

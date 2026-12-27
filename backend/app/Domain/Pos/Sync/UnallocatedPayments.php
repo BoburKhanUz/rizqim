@@ -1,0 +1,546 @@
+<?php
+
+namespace App\Domain\Pos\Sync;
+
+use App\Domain\Pos\Billing\BillableOrder;
+use App\Domain\Pos\Billing\BillFiscalizer;
+use App\Domain\Pos\Billing\BillService;
+use App\Domain\Pos\Billing\BillStatus;
+use App\Domain\Pos\Billing\OrderCloser;
+use App\Domain\Pos\Billing\PosActionException;
+use App\Domain\Pos\Contracts\PosTender;
+use App\Domain\Pos\Shifts\CashMovementType;
+use App\Domain\Pos\Shifts\OrderStamp;
+use App\Domain\Pos\Shifts\ShiftOwnerSummary;
+use App\Domain\Pos\Shifts\ShiftReport;
+use App\Domain\Pos\Shifts\ShiftService;
+use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
+use App\Events\Broadcast\BillChangedBroadcast;
+use App\Models\CashMovement;
+use App\Models\Device;
+use App\Models\Order;
+use App\Models\OrderBill;
+use App\Models\Payment;
+use App\Models\PosRefund;
+use App\Models\PosShift;
+use App\Models\PosSyncOperation;
+use App\Models\User;
+use App\Services\Audit\AuditLogger;
+use App\Support\Money;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Throwable;
+
+/**
+ * Wave X (audit au3 H1): the way out for money a till took offline that could not go onto its bill at sync
+ * (PosSyncApplier::unallocated(): `payments.bill_id` null, the order flagged `payment_unallocated`, `staff_unverified`,
+ * `payment_unverified` or `refund_needed`). Such a payment could be neither refunded (POST /pos/refunds takes a bill's
+ * payment) nor left behind by a cancel (409 `has_payments`), and no bill of the order knew of it, so the order stayed
+ * open for good. A manager now settles it, from the sync errors screen:
+ *
+ *  - attach(): the payment goes onto a bill of the order — the one named, else the order's one unpaid bill, else a
+ *    new single bill (BillService::create, as "Hisob" at the till makes it). The bill's receipt and the order's close
+ *    then follow the usual path (BillFiscalizer::issue; a payment smaller than the bill leaves the rest to be paid at
+ *    the till). A payment larger than what the bill still owes is split: the bill's part stays on this payment, the
+ *    rest becomes a second unallocated payment of the same shift (the drawer's cash rows are split the same way, their
+ *    sum unchanged), to be given back with refund().
+ *  - refund(): the money goes back to the guest as it came — cash from an open shift's drawer (a cash-out row of that
+ *    shift), a card payment reversed on the bank terminal. No fiscal refund: no sale receipt was ever issued for it.
+ *    The payment becomes `refunded`; an order whose every payment is refunded can be cancelled the usual way.
+ *
+ * Both lock in the money path's order (the shift's row, the order, the bill, the payment), are safe to repeat (a
+ * payment already on a bill, or already refunded, answers what was done), are audited
+ * (`pos.unallocated_payment_attached` / `pos.unallocated_payment_refunded`) and settle the sync errors that recorded
+ * the payment (PosSyncErrors::resolve). Neither ever refuses to keep money that was recorded.
+ *
+ * The closed-shift route (adoptLate()): a payment that reached the server when its till had no open shift (the shift
+ * was force-closed while the queue was still on the till) is recorded with no shift, marked `late_sync` in its
+ * payload; the till's next shift takes it when it opens — its payment (so it is in that shift's X/Z, by tender and in
+ * the Z's sales) and, for cash, a `sale` row of the drawer noted "Kechikkan sinxron".
+ */
+final class UnallocatedPayments
+{
+    /** One payment as the sync errors list and these actions show it. */
+    public const PAYMENT = 'array{uuid: string, tender: string, amount: string, status: string, allocated: bool, bill_uuid: string|null, shift_uuid: string|null, late_sync: bool, order_uuid: string|null, order_status: string|null, order_closed: bool}';
+
+    /** The bill a payment was put on. */
+    public const BILL = 'array{uuid: string, number: int, status: string, total: string, paid: string, due: string, fiscal_status: string|null, fiscal_receipt_uuid: string|null}';
+
+    public const ORDER = 'array{uuid: string, status: string, version: int, closed_at: string|null}';
+
+    public const REFUND = 'array{uuid: string, amount: string, method: string, reason: string, shift_uuid: string|null, created_at: string|null}';
+
+    /** payments.payload key of money that came after its shift was closed. */
+    public const LATE = 'late_sync';
+
+    public function __construct(
+        private readonly BillService $bills,
+        private readonly BillFiscalizer $fiscalizer,
+        private readonly ShiftService $shifts,
+        private readonly ShiftReport $report,
+        private readonly PosSyncErrors $errors,
+        private readonly AuditLogger $audit,
+        private readonly ShiftOwnerSummary $owner,
+    ) {}
+
+    /**
+     * Puts the unallocated payment onto a bill of its order.
+     *
+     * @return array{payment: Payment, bill: OrderBill, order: Order, remainder: Payment|null}
+     *
+     * @throws PosActionException
+     */
+    public function attach(User $manager, Payment $payment, ?string $billUuid, ?Device $device): array
+    {
+        [$bill, $remainder, $attached] = DB::transaction(function () use ($manager, $payment, $billUuid, $device) {
+            // The money path's lock order: the shift the money is in, the order, the bill, the payment
+            $shift = $payment->shift_id !== null ? PosShift::lockForMoney((int) $payment->shift_id) : null;
+            $order = Order::whereKey($payment->order_id)->lockForUpdate()->firstOrFail();
+            $current = Payment::whereKey($payment->id)->firstOrFail();
+            if ($current->bill_id !== null) {
+                // Done already (a repeated request): what it is on now
+                return [OrderBill::whereKey($current->bill_id)->firstOrFail(), null, false];
+            }
+            if (!in_array($order->channel, OrderStamp::CHANNELS, true)) {
+                throw PosActionException::conflict('not_pos_order', "Bu buyurtma kassada hisob-kitob qilinmaydi (POS buyurtmasi emas).");
+            }
+            if ($order->closed_at !== null || !in_array($order->status, [OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::READY], true)) {
+                throw PosActionException::conflict('order_closed', "Buyurtma yopilgan yoki bekor qilingan: bu pulni schyotga qo'yib bo'lmaydi, mijozga qaytaring.", ['order_status' => $order->status->value]);
+            }
+
+            $bill = $this->billFor($manager, $order, $billUuid, $device);
+            $payment = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            if ($payment->status !== PaymentStatus::PAID || PosRefund::where('payment_id', $payment->id)->exists()) {
+                throw PosActionException::conflict('payment_refunded', "Bu to'lov mijozga qaytarilgan.");
+            }
+
+            $total = Money::of($bill->total);
+            $paid = Money::sum(...Payment::where('bill_id', $bill->id)->where('status', 'paid')->pluck('amount')->all());
+            $due = $total->minus($paid);
+            if (!$due->isPositive()) {
+                throw PosActionException::conflict('bill_awaiting_fiscal', "Schyot to'liq to'langan, fiskal chek kutilmoqda: bu pulni mijozga qaytaring.");
+            }
+
+            $amount = Money::of($payment->amount);
+            $remainder = $amount->isGreaterThan($due) ? $this->split($payment, $due, $amount->minus($due)) : null;
+            $payment->forceFill(['bill_id' => $bill->id])->save();
+
+            $covered = !Money::of($payment->amount)->isLessThan($due);
+            if ($covered) {
+                // As PaymentService stamps a bill its payments cover: the shift it is the sales of, the waiter at payment
+                $bill->forceFill(['shift_id' => $shift?->id, 'fiscal_status' => 'pending', 'waiter_id' => $order->waiter_id])->save();
+            }
+            if ($order->getAttribute('shift_id') === null && $shift !== null) {
+                $order->forceFill(['shift_id' => $shift->id]);
+            }
+            OrderCloser::bumpVersion($order);
+            $order->save();
+
+            $this->audit->record('pos.unallocated_payment_attached', $order, [], [], array_filter([
+                'payment' => $payment->uuid,
+                'bill' => $bill->uuid,
+                'tender' => $payment->provider,
+                'amount' => Money::of($payment->amount)->toString(),
+                'covered' => $covered,
+                'remainder' => $remainder?->uuid,
+                'remainder_amount' => $remainder !== null ? Money::of($remainder->amount)->toString() : null,
+            ], fn ($value) => $value !== null), ['actor' => $manager, 'device' => $device]);
+            $this->settle($payment, $manager, "To'lov schyotga qo'yildi.");
+
+            return [$bill, $remainder, true];
+        });
+
+        if ($attached) {
+            event(new BillChangedBroadcast(Order::findOrFail($bill->order_id), $bill, 'payment'));
+        }
+        // The usual path from here: the receipt of a covered bill, which pays the bill and closes the order (a receipt
+        // the provider does not give now stays "fiskal kutmoqda" and is retried). Asked again by a repeated request too
+        $bill = $this->fiscalizer->issue($bill, $manager);
+
+        return ['payment' => $payment->refresh(), 'bill' => $bill->refresh(), 'order' => Order::findOrFail($payment->order_id), 'remainder' => $remainder];
+    }
+
+    /**
+     * Gives the unallocated payment back to the guest, whole (what is left of it).
+     *
+     * @throws PosActionException
+     */
+    public function refund(User $manager, Payment $payment, string $reason, ?string $shiftUuid, ?Device $device): PosRefund
+    {
+        $reason = mb_substr(trim($reason), 0, 500);
+        $tender = PosTender::tryFrom((string) $payment->provider);
+        if ($payment->bill_id !== null) {
+            throw PosActionException::invalid('payment_allocated', "Bu to'lov schyotga tegishli: uni odatdagi qaytarish (qaytarish cheki bilan) orqali qaytaring.");
+        }
+        if (!in_array($tender, [PosTender::CASH, PosTender::CARD], true)) {
+            throw PosActionException::invalid('refund_tender_invalid', "Bu to'lovni kassada qaytarib bo'lmaydi (naqd yoki karta to'lovi emas).");
+        }
+        $order = Order::findOrFail($payment->order_id);
+        $shift = $this->refundShift($manager, $payment, $order, $shiftUuid, $device);
+        if ($shift === null && $tender === PosTender::CASH && $payment->status === PaymentStatus::PAID) {
+            // Cash leaves a drawer: a shift has to be open to count it
+            throw PosActionException::conflict('shift_not_open', "Ochiq smena yo'q: naqd pul qaysi kassadan qaytarilishini bilish uchun avval smenani oching.");
+        }
+
+        return DB::transaction(function () use ($manager, $payment, $order, $tender, $reason, $shift, $device) {
+            $shift = $shift !== null ? PosShift::lockForMoney((int) $shift->id) : null;
+            $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $payment = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            if ($payment->bill_id !== null) {
+                throw PosActionException::invalid('payment_allocated', "Bu to'lov schyotga tegishli: uni odatdagi qaytarish (qaytarish cheki bilan) orqali qaytaring.");
+            }
+            $done = PosRefund::where('payment_id', $payment->id)->orderBy('id')->first();
+            if ($done !== null || $payment->status !== PaymentStatus::PAID) {
+                if ($done === null) {
+                    throw PosActionException::conflict('payment_refunded', "Bu to'lov qaytarilgan.");
+                }
+
+                // Given back already (a repeated request): that refund
+                return $done;
+            }
+            $amount = Money::of($payment->amount);
+            // The drawer the cash leaves (a shift closed meanwhile gives none)
+            $drawer = null;
+            if ($tender === PosTender::CASH) {
+                if ($shift === null || !$shift->isOpen()) {
+                    throw PosActionException::conflict('shift_closed', 'Smena yopilgan.');
+                }
+                if ($amount->isGreaterThan($this->report->expectedCash($shift))) {
+                    throw PosActionException::conflict('not_enough_cash', "Kassada buncha naqd pul yo'q.");
+                }
+                $drawer = $shift;
+            } elseif ($shift !== null && !$shift->isOpen()) {
+                $shift = null;
+            }
+
+            $refund = PosRefund::create(array_filter([
+                'store_id' => $order->store_id,
+                'branch_id' => $order->branch_id,
+                'order_id' => $order->id,
+                'payment_id' => $payment->id,
+                'shift_id' => $shift?->id,
+                'amount' => $amount->toString(),
+                'method' => $tender->value,
+                'reason' => $reason,
+                'user_id' => $manager->id,
+                'approved_by' => $manager->id,
+                'device_id' => $device?->id,
+            ], fn ($value) => $value !== null));
+            if ($drawer !== null) {
+                $this->shifts->recordRefund($drawer, $refund, $manager, $device, (int) $manager->id);
+            }
+
+            $payment->forceFill(['status' => PaymentStatus::REFUNDED->value])->save();
+            $open = Payment::where('order_id', $order->id)->where('status', PaymentStatus::PAID->value)
+                ->whereIn('provider', array_map(fn (PosTender $t) => $t->value, PosTender::cases()))->exists();
+            if (!$open && $order->closed_at === null) {
+                // Nothing of the order is paid any more: it may be cancelled (PosOrderService::cancel)
+                Order::whereKey($order->id)->update(['payment_status' => $order->status === OrderStatus::CANCELED ? PaymentStatus::REFUNDED->value : PaymentStatus::PENDING->value]);
+            }
+
+            $this->audit->record('pos.unallocated_payment_refunded', $order, [], [], [
+                'refund' => $refund->uuid,
+                'payment' => $payment->uuid,
+                'amount' => $amount->toString(),
+                'method' => $tender->value,
+                'reason' => $reason,
+            ], ['actor' => $manager, 'device' => $device]);
+            $this->settle($payment, $manager, "To'lov mijozga qaytarildi: {$reason}");
+            $this->owner->refund($refund, $manager, (int) $manager->id);
+
+            return $refund;
+        });
+    }
+
+    /**
+     * The closed-shift route: what reached the server while this shift's till had no open shift joins the shift as it
+     * opens (PosShift::created, PosSyncServiceProvider) — the payments, a `sale` row of the drawer for each cash one,
+     * and the bills those payments already cover. Returns how many payments it took.
+     */
+    public function adoptLate(PosShift $shift): int
+    {
+        $payments = Payment::query()
+            ->where('store_id', $shift->store_id)
+            ->where('device_id', $shift->device_id)
+            ->whereNull('shift_id')
+            ->whereNotNull('offline_paid_at')
+            ->whereIn('status', [PaymentStatus::PAID->value, PaymentStatus::REFUNDED->value])
+            ->where('payload->' . self::LATE . '->pending', true)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+        if ($payments->isEmpty()) {
+            return 0;
+        }
+
+        $device = Device::find($shift->device_id);
+        foreach ($payments as $payment) {
+            $late = ['pending' => false, 'shift' => (string) $shift->uuid, 'adopted_at' => now()->toJSON()] + (array) (($payment->payload ?? [])[self::LATE] ?? []);
+            $payment->forceFill(['shift_id' => $shift->id, 'payload' => [self::LATE => $late] + (array) ($payment->payload ?? [])])->save();
+            if ($payment->provider === PosTender::CASH->value) {
+                $user = User::find($payment->received_by) ?? User::find($shift->opened_by);
+                if ($user !== null) {
+                    $this->shifts->recordSale($shift, $payment, $user, $device)
+                        ->forceFill(['note' => 'Kechikkan sinxron: oldingi smena yopilgandan keyin kelgan offlayn naqd savdo.'])->save();
+                }
+            }
+            if ($payment->bill_id !== null) {
+                OrderBill::whereKey($payment->bill_id)->whereNull('shift_id')->update(['shift_id' => $shift->id]);
+            }
+            Order::whereKey($payment->order_id)->whereNull('shift_id')->update(['shift_id' => $shift->id]);
+        }
+
+        $this->audit->record('pos.late_sync_payments_adopted', $shift, [], [], [
+            'payments' => $payments->map(fn (Payment $payment) => (string) $payment->uuid)->all(),
+            'amount' => Money::sum(...$payments->pluck('amount')->all())->toString(),
+            'cash' => Money::sum(...$payments->where('provider', PosTender::CASH->value)->pluck('amount')->all())->toString(),
+        ], ['actor' => null, 'device' => $device]);
+
+        return $payments->count();
+    }
+
+    /**
+     * adoptLate() for a shift being opened, never in its way: a failure is reported and leaves the shift to open (the
+     * payments stay marked and join the next one).
+     */
+    public static function adoptInto(PosShift $shift): void
+    {
+        try {
+            DB::transaction(fn () => app(self::class)->adoptLate($shift));
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
+     * The payments an offline operation recorded (its result's `payments`) that were unallocated when recorded, as
+     * they are now: for the sync errors list (which action is left to offer).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function ofOperation(PosSyncOperation $op): array
+    {
+        $uuids = array_values(array_filter((array) (((array) ($op->result ?? []))['payments'] ?? []), 'is_string'));
+        if ($uuids === [] || !in_array($op->reason, ['payment_unallocated', 'refund_needed', 'staff_unverified', SignaturePolicy::REASON_PAYMENT], true)) {
+            return [];
+        }
+
+        return Payment::where('store_id', $op->store_id)->whereIn('uuid', $uuids)->orderBy('id')->get()
+            ->map(fn (Payment $payment) => self::present($payment))->all();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function present(Payment $payment): array
+    {
+        $order = Order::find($payment->order_id);
+
+        return [
+            'uuid' => (string) $payment->uuid,
+            'tender' => (string) $payment->provider,
+            'amount' => Money::of($payment->amount)->toString(),
+            'status' => $payment->status->value,
+            'allocated' => $payment->bill_id !== null,
+            'bill_uuid' => $payment->bill_id !== null ? OrderBill::whereKey($payment->bill_id)->value('uuid') : null,
+            'shift_uuid' => $payment->shift_id !== null ? PosShift::whereKey($payment->shift_id)->value('uuid') : null,
+            // Came after its shift was closed and waits for the till's next shift
+            'late_sync' => (bool) ((($payment->payload ?? [])[self::LATE] ?? [])['pending'] ?? false),
+            'order_uuid' => $order?->uuid,
+            'order_status' => $order?->status->value,
+            'order_closed' => $order !== null && ($order->closed_at !== null || $order->status === OrderStatus::CANCELED),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function presentBill(OrderBill $bill): array
+    {
+        $total = Money::of($bill->total);
+        $paid = Money::sum(...Payment::where('bill_id', $bill->id)->where('status', 'paid')->pluck('amount')->all());
+
+        return [
+            'uuid' => (string) $bill->uuid,
+            'number' => (int) $bill->number,
+            'status' => $bill->status->value,
+            'total' => $total->toString(),
+            'paid' => $paid->toString(),
+            'due' => ($paid->isGreaterThan($total) ? Money::zero() : $total->minus($paid))->toString(),
+            'fiscal_status' => $bill->getAttribute('fiscal_status'),
+            'fiscal_receipt_uuid' => $bill->getAttribute('fiscal_receipt_uuid'),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function presentOrder(Order $order): array
+    {
+        return ['uuid' => (string) $order->uuid, 'status' => $order->status->value, 'version' => (int) $order->version, 'closed_at' => $order->closed_at?->toJSON()];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function presentRefund(PosRefund $refund): array
+    {
+        return [
+            'uuid' => (string) $refund->uuid,
+            'amount' => Money::of($refund->amount)->toString(),
+            'method' => (string) $refund->method,
+            'reason' => (string) $refund->reason,
+            'shift_uuid' => $refund->shift_id !== null ? PosShift::whereKey($refund->shift_id)->value('uuid') : null,
+            'created_at' => $refund->created_at?->toJSON(),
+        ];
+    }
+
+    /**
+     * The bill the payment goes onto (the order locked): the named one, else the order's one unpaid bill, else a new
+     * single bill. A bill nobody paid into yet that the order outgrew is made again, as the till would.
+     *
+     * @throws PosActionException
+     */
+    private function billFor(User $manager, Order $order, ?string $billUuid, ?Device $device): OrderBill
+    {
+        $payable = [BillStatus::OPEN->value, BillStatus::PRINTED->value];
+        if ($billUuid !== null && $billUuid !== '') {
+            $bill = OrderBill::where('order_id', $order->id)->where('uuid', $billUuid)->lockForUpdate()->first();
+            if ($bill === null) {
+                throw PosActionException::invalid('bill_not_found', 'Schyot topilmadi.');
+            }
+            if (!$bill->status->isPayable()) {
+                throw PosActionException::conflict($bill->status === BillStatus::PAID ? 'bill_paid' : 'bill_void', $bill->status === BillStatus::PAID ? "Schyot to'langan." : "Bu schyot bekor qilingan: buyurtmaning joriy schyotini oling.");
+            }
+            if ($this->stale($bill, $order)) {
+                throw BillService::orderChanged();
+            }
+
+            return $bill;
+        }
+
+        $bills = OrderBill::where('order_id', $order->id)->whereIn('status', $payable)->orderBy('number')->lockForUpdate()->get();
+        if ($bills->count() > 1) {
+            throw PosActionException::invalid('bill_required', "Buyurtmada bir nechta ochiq schyot bor: to'lov qaysi biriga qo'yilishini tanlang.", [
+                'bills' => $bills->map(fn (OrderBill $bill) => ['uuid' => (string) $bill->uuid, 'number' => (int) $bill->number, 'total' => Money::of($bill->total)->toString()])->all(),
+            ]);
+        }
+        $bill = $bills->first();
+        if ($bill !== null && !$this->stale($bill, $order)) {
+            return $bill;
+        }
+
+        // No bill (its bill.create was lost or rejected), or one the order outgrew: billed as the till's "Hisob" does
+        // (an unpaid stale bill is voided by it)
+        $made = $this->bills->create($manager, $order, 'single', 1, [], (int) $order->version, $device);
+        $order->refresh();
+
+        return OrderBill::whereKey($made[0]->id)->lockForUpdate()->firstOrFail();
+    }
+
+    /** A bill nobody paid into yet whose order changed since it was made (PaymentService refuses it: order_changed). */
+    private function stale(OrderBill $bill, Order $order): bool
+    {
+        return !Payment::where('bill_id', $bill->id)->where('status', 'paid')->exists() && $bill->basis !== BillableOrder::fingerprint($order);
+    }
+
+    /**
+     * The payment keeps $keep (the bill's part); the rest becomes a new unallocated payment beside it, and the
+     * drawer's `sale` row of a cash payment is split the same way (the shift's cash total does not move).
+     */
+    private function split(Payment $payment, Money $keep, Money $rest): Payment
+    {
+        $remainder = Payment::create([
+            'order_id' => $payment->order_id,
+            'store_id' => $payment->store_id,
+            'bill_id' => null,
+            'shift_id' => $payment->shift_id,
+            'device_id' => $payment->getAttribute('device_id'),
+            'received_by' => $payment->getAttribute('received_by'),
+            'provider' => $payment->provider,
+            'amount' => $rest->toString(),
+            'status' => PaymentStatus::PAID->value,
+            'paid_at' => $payment->paid_at,
+            'card_type' => $payment->getAttribute('card_type'),
+            'transaction_id' => $payment->getAttribute('transaction_id'),
+            'card_last4' => $payment->getAttribute('card_last4'),
+            'offline_paid_at' => $payment->getAttribute('offline_paid_at'),
+            'synced_at' => $payment->getAttribute('synced_at'),
+            'payload' => ['split_from' => (string) $payment->uuid] + array_intersect_key((array) ($payment->payload ?? []), [self::LATE => true]),
+        ]);
+        $payment->forceFill(['amount' => $keep->toString()])->save();
+
+        $movement = CashMovement::where('payment_id', $payment->id)->where('type', CashMovementType::SALE->value)->lockForUpdate()->first();
+        if ($movement !== null) {
+            $movement->forceFill(['amount' => $keep->toString()])->save();
+            CashMovement::create([
+                'store_id' => $movement->store_id,
+                'branch_id' => $movement->branch_id,
+                'shift_id' => $movement->shift_id,
+                'type' => CashMovementType::SALE->value,
+                'amount' => $rest->toString(),
+                'note' => $movement->note,
+                'payment_id' => $remainder->id,
+                'user_id' => $movement->user_id,
+                'device_id' => $movement->device_id,
+                'created_at' => $movement->created_at,
+            ]);
+        }
+
+        return $remainder;
+    }
+
+    /**
+     * The open shift a refund leaves from: the named one, else the manager's till's, else the till's that took the
+     * money, else the payment's own shift while it is open. None: null (cash is then refused, a card reversal is not).
+     *
+     * @throws PosActionException
+     */
+    private function refundShift(User $manager, Payment $payment, Order $order, ?string $shiftUuid, ?Device $device): ?PosShift
+    {
+        if ($shiftUuid !== null && $shiftUuid !== '') {
+            return $this->shifts->forAction($manager, $shiftUuid, (int) $order->branch_id);
+        }
+        $candidates = [
+            $device !== null ? $this->shifts->current($device) : null,
+            ($taker = $payment->getAttribute('device_id')) !== null && ($till = Device::find($taker)) !== null ? $this->shifts->current($till) : null,
+            $payment->shift_id !== null ? PosShift::find($payment->shift_id) : null,
+        ];
+        foreach ($candidates as $shift) {
+            if ($shift !== null && $shift->isOpen() && (int) $shift->branch_id === (int) $order->branch_id) {
+                return $shift;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The sync errors that recorded this payment are settled with it, once none of their payments is left unallocated.
+     */
+    private function settle(Payment $payment, User $manager, string $note): void
+    {
+        /** @var Collection<int, PosSyncOperation> $ops */
+        $ops = PosSyncOperation::where('store_id', $payment->store_id)
+            ->where('order_id', $payment->order_id)
+            ->where('status', '!=', PosSyncStatus::APPLIED->value)
+            ->whereNull('resolved_at')
+            ->get();
+        $origin = (string) (((array) ($payment->payload ?? []))['split_from'] ?? '');
+        foreach ($ops as $op) {
+            $uuids = array_values(array_filter((array) (((array) ($op->result ?? []))['payments'] ?? []), 'is_string'));
+            if (!in_array((string) $payment->uuid, $uuids, true) && ($origin === '' || !in_array($origin, $uuids, true))) {
+                continue;
+            }
+            // The operation's payments and what was split off them
+            $left = Payment::where('order_id', $payment->order_id)->where('status', PaymentStatus::PAID->value)->whereNull('bill_id')
+                ->where(fn ($query) => $query->whereIn('uuid', $uuids)->orWhereIn('payload->split_from', $uuids))
+                ->where('id', '!=', $payment->id)
+                ->exists();
+            if (!$left) {
+                $this->errors->resolve($op, $manager, 'resolved', $note);
+            }
+        }
+    }
+}

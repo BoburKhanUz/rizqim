@@ -44,7 +44,7 @@ class PosCustomerAccountTest extends TestCase
         app(CustomerAccountLedger::class)->charge($uuid, Money::of($amount), $bill ?? (string) Str::uuid(), $approver ?? (int) $this->manager->id);
     }
 
-    private function repay(string $uuid, string $amount, string $tender = 'cash', ?string $key = null, $as = null): \Illuminate\Testing\TestResponse
+    private function repay(string $uuid, string $amount, string $tender = 'card', ?string $key = null, $as = null): \Illuminate\Testing\TestResponse
     {
         return $this->api($as ?? $this->cashier, 'POST', "/api/v1/pos/customer-accounts/{$uuid}/repayments", ['amount' => $amount, 'tender' => $tender], ['Idempotency-Key' => $key ?? Str::random(12)]);
     }
@@ -130,7 +130,7 @@ class PosCustomerAccountTest extends TestCase
 
         $this->repay($uuid, '100000')->assertCreated();
         $this->assertCount(2, $this->telegram->sent);
-        $this->assertStringContainsString("Nasiya to'landi: 100 000 so'm (cash)", $this->telegram->sent[1]['text']);
+        $this->assertStringContainsString("Nasiya to'landi: 100 000 so'm (card)", $this->telegram->sent[1]['text']);
     }
 
     public function test_a_repayment_issues_a_credit_receipt_and_is_idempotent(): void
@@ -160,7 +160,7 @@ class PosCustomerAccountTest extends TestCase
 
         // Never more than the debt; never without an Idempotency-Key
         $this->repay($uuid, '500000.01')->assertStatus(422)->assertJsonPath('data.reason', 'more_than_debt');
-        $this->api($this->cashier, 'POST', "/api/v1/pos/customer-accounts/{$uuid}/repayments", ['amount' => '1', 'tender' => 'cash'])->assertStatus(400);
+        $this->api($this->cashier, 'POST', "/api/v1/pos/customer-accounts/{$uuid}/repayments", ['amount' => '1', 'tender' => 'card'])->assertStatus(400);
         $this->repay($uuid, '100', 'account')->assertStatus(422);
 
         // A blocked account still takes repayments

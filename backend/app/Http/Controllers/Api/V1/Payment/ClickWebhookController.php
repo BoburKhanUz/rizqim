@@ -40,8 +40,6 @@ class ClickWebhookController extends Controller
         $action = (string) $request->input('action');
         $error = (int) $request->input('error');
 
-        Log::info("Click Webhook Received", $request->all());
-
         // SHOP API errors: -8 "Error in request from click" when a required parameter is absent (Complete also needs
         // merchant_prepare_id). An empty value is still checked as usual (an empty sign_string is a -1).
         $required = ['click_trans_id', 'service_id', 'merchant_trans_id', 'amount', 'action', 'sign_time', 'sign_string'];
@@ -114,6 +112,16 @@ class ClickWebhookController extends Controller
                 'error_note' => 'Signature verification failed'
             ]);
         }
+
+        // Audit S7: logged only once the signature holds (the URL is public: an unsigned request wrote whatever it
+        // posted into the log), and the payment's identifiers only, never the whole body
+        Log::info('Click Webhook Received', [
+            'click_trans_id' => $clickTransId,
+            'merchant_trans_id' => $merchantTransId,
+            'amount' => $amount,
+            'action' => $action,
+            'error' => $error,
+        ]);
 
         // 3. Verify Error Status
         if ($error < 0) {
