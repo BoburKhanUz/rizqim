@@ -43,13 +43,13 @@ class SignInStepsController extends Controller
      *
      * Ends the approval at once and signs in to a new, empty account of this phone (the sign-in answer,
      * `is_new_user: true`). 410 as POST /auth/phone/approval. 429 `new_account_limit`: too many new accounts were
-     * opened on this phone lately, the message says in how many days it works again.
+     * opened on this phone lately; `retry_after_days` (and the message) says in how many days it works again.
      *
      * @unauthenticated
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{token: string, token_expires_at: string, refresh_token: string, refresh_token_expires_at: string, user: User, store: null, sms_verification_required: bool, is_new_user: bool, device: array{uuid: string, type: string, name: string, platform: string|null, app_version: string|null, store_id: int|null, branch_id: int|null, user: null, has_push_token: bool, last_seen_at: string|null, revoked_at: string|null, created_at: string|null}, deletion: array{state: string, execute_after?: string, held_reason?: string}|null}}')]
     #[ApiDocResponse(410, 'approval_denied, approval_expired', type: 'array{success: false, message: string, data: array{reason: string}}')]
-    #[ApiDocResponse(429, 'new_account_limit, or too many requests', type: 'array{success: false, message: string, data: array{reason?: string}}')]
+    #[ApiDocResponse(429, 'new_account_limit (with retry_after_days and the Retry-After header), or too many requests', type: 'array{success: false, message: string, data: array{reason?: string, retry_after_days?: int}}')]
     public function decline(ApprovalRequest $request): JsonResponse
     {
         return $this->signIn->decline((string) $request->validated('approval_token'));
@@ -66,7 +66,7 @@ class SignInStepsController extends Controller
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{token: string, token_expires_at: string, refresh_token: string, refresh_token_expires_at: string, user: User, store: null, sms_verification_required: bool, is_new_user: bool, device: array{uuid: string, type: string, name: string, platform: string|null, app_version: string|null, store_id: int|null, branch_id: int|null, user: null, has_push_token: bool, last_seen_at: string|null, revoked_at: string|null, created_at: string|null}, deletion: array{state: string, execute_after?: string, held_reason?: string}|null}}')]
     #[ApiDocResponse(410, 'claim_expired', type: 'array{success: false, message: string, data: array{reason: string}}')]
-    #[ApiDocResponse(429, 'new_account_limit, or too many requests', type: 'array{success: false, message: string, data: array{reason?: string}}')]
+    #[ApiDocResponse(429, 'new_account_limit (with retry_after_days and the Retry-After header), or too many requests', type: 'array{success: false, message: string, data: array{reason?: string, retry_after_days?: int}}')]
     public function claim(ClaimRequest $request): JsonResponse
     {
         return $this->signIn->claim((string) $request->validated('claim_token'), (string) $request->validated('answer'));

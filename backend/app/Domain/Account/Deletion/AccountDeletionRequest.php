@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property \Illuminate\Support\Carbon|null $reminded_at
  * @property \Illuminate\Support\Carbon|null $postponed_from the day a held erasure was first due
  * @property \Illuminate\Support\Carbon|null $final_notice_at when the real day of a held erasure was fixed and announced
+ * @property string|null $phone_hmac while pending: the marker's key of the phone the account has or had the proof of (AccountDeletion::keepPhoneKey)
  * @property string|null $keshbek_forfeited filled at the execution (the sum of this request's forfeit records)
  */
 class AccountDeletionRequest extends Model
@@ -36,7 +37,7 @@ class AccountDeletionRequest extends Model
 
     public const VIA_ADMIN = 'admin';
 
-    protected $fillable = ['user_id', 'via', 'state', 'requested_at', 'execute_after', 'canceled_at', 'done_at', 'reminded_at', 'postponed_from', 'final_notice_at', 'keshbek_forfeited'];
+    protected $fillable = ['user_id', 'via', 'state', 'requested_at', 'execute_after', 'canceled_at', 'done_at', 'reminded_at', 'postponed_from', 'final_notice_at', 'phone_hmac', 'keshbek_forfeited'];
 
     protected $casts = [
         'requested_at' => 'datetime',

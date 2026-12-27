@@ -94,10 +94,10 @@ class PhoneLoginController extends Controller
         // the store reviewers' phone is never texted
         $withinShare = $app && app(UnknownPhoneSms::class)->countAddress($request);
         $sent = match (true) {
-            $app && app(ReviewAccount::class)->appliesTo($request->phone) => $this->otp->answerWithoutSms(),
+            $app && app(ReviewAccount::class)->appliesTo($request->phone) => $this->otp->answerWithoutSms($request->phone),
             $this->holdsAnAccount($request->phone, $app) => $this->otp->sendAfterResponse($request->phone),
             $app && app(UnknownPhoneSms::class)->take($withinShare) => $this->otp->sendAfterResponse($request->phone),
-            default => $this->otp->answerWithoutSms(),
+            default => $this->otp->answerWithoutSms($request->phone),
         };
 
         if ($sent['rate_limited']) {
@@ -137,7 +137,9 @@ class PhoneLoginController extends Controller
      * `customer_app_off`; the code is not spent by either). The answer is the session (200), or 202
      * `approval_required` / `existing_account` when an account already holds the phone and this install is new to it
      * (the app goes on with POST /auth/phone/approval or /auth/phone/claim), or 409 `account_selection_required`
-     * with `accounts` of `ref` and `opened_month` (POST /auth/phone/select-account with `ref`).
+     * with `accounts` of `ref` and `opened_month` (POST /auth/phone/select-account with `ref`). A refused code is 422
+     * with `reason`: `code_invalid`, or `code_expired` when it can fit no more (ask for a new one); the message is the
+     * same. With `account: staff` that 422 carries no reason.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{token: string, user: User, store: Store|null, sms_verification_required: bool, is_new_user: bool, token_expires_at?: string, refresh_token?: string, refresh_token_expires_at?: string, device?: array{uuid: string, type: string, name: string, platform: string|null, app_version: string|null, store_id: int|null, branch_id: int|null, user: array{id: int, name: string, role: string}|null, has_push_token: bool, last_seen_at: string|null, revoked_at: string|null, created_at: string|null}, deletion?: array{state: string, execute_after?: string, held_reason?: string}|null}}')]
     #[ApiDocResponse(202, 'Customer app: the sign-in goes on (reason: approval_required with approval_token and match_code, or existing_account with claim_token and opened_month)', type: 'array{success: true, message: string, data: array{reason: string, approval_token?: string, match_code?: string, claim_token?: string, opened_month?: string, expires_in: int}}')]
@@ -193,19 +195,30 @@ class PhoneLoginController extends Controller
             if ($review->appliesTo($phone)) {
                 $account = $review->signIn($phone, (string) $request->code);
 
-                return $account
-                    ? $signIn->enterReview($account['user'], $phone, $device, $account['created'])
-                    : $this->error(PhoneOtpService::SIGN_IN_REFUSAL, [], 422);
+                if ($account) {
+                    return $signIn->enterReview($account['user'], $phone, $device, $account['created']);
+                }
+                $this->otp->countRefusal($phone);
+
+                return $this->codeRefused($phone);
             }
 
             if ($this->otp->verify($phone, (string) $request->code) !== null) {
-                return $this->error(PhoneOtpService::SIGN_IN_REFUSAL, [], 422);
+                return $this->codeRefused($phone);
             }
 
             return $signIn->signIn($phone, $device);
         } catch (PlatformAccountSignInException $e) {
             return $this->error($e->getMessage(), ['reason' => PlatformAccountSignInException::REASON], 403);
         }
+    }
+
+    /**
+     * The one refusal text of a code, with the reason the app's screen goes by (PhoneOtpService::refusalReason).
+     */
+    private function codeRefused(string $phone): JsonResponse
+    {
+        return $this->error(PhoneOtpService::SIGN_IN_REFUSAL, ['reason' => $this->otp->refusalReason($phone)], 422);
     }
 
     /**

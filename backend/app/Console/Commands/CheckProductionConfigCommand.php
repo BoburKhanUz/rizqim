@@ -368,11 +368,17 @@ class CheckProductionConfigCommand extends Command
      * that has not switched it on has no request to carry out and needs no key: its deploy is not stopped. A key
      * that IS set is checked whatever the switch says (a short one is worth hearing about before the first marker).
      *
+     * The customer app uses the key too (third review, M1): "not mine" leaves the old account's cash ban and promo
+     * uses under it. Without the key the app works and that is not remembered: said, not refused.
+     *
      * @return list<string>
      */
     private function accountDeletionProblems(): array
     {
         $markers = app(\App\Domain\Account\Deletion\ErasedAccountMarkers::class);
+        if (config('customer_app.enabled') === true && !$markers->keyConfigured()) {
+            $this->warn("OGOHLANTIRISH: CUSTOMER_APP_ENABLED=true, lekin ACCOUNT_DELETION_MARKER_KEY bo'sh: mijoz ilovada «Bu hisob meniki emas» deb yangi hisob ochsa, naqd taqiqi va bir martalik promokodlar unga o'tmaydi. Kalitni yozing: openssl rand -base64 48 (docs/OPERATIONS.md, 47.1).");
+        }
 
         return \App\Domain\Account\Deletion\Http\EnsureAccountDeletionEnabled::enabled() || $markers->keyConfigured()
             ? $markers->productionProblems()

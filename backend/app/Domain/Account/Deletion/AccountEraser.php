@@ -331,7 +331,7 @@ final class AccountEraser
         $keepName = $this->indexedStaffHistory($userId)
             || ($history['stamp'] === self::staffStamp($userId) ? $history['worked'] : $this->unindexedStaffHistory($userId));
 
-        $this->markers->leaveFor($user);
+        $this->markers->leaveFor($user, $request->phone_hmac);
         $forfeited = $this->forfeit($userId);
 
         app(AnalyticsErasure::class)->forget($userId);
@@ -344,7 +344,7 @@ final class AccountEraser
         $this->unlinkOthers($userId);
         $this->blankUser($userId, $keepName);
 
-        $request->forceFill(['state' => AccountDeletionRequest::DONE, 'done_at' => $now, 'keshbek_forfeited' => $forfeited->toString()])->save();
+        $request->forceFill(['state' => AccountDeletionRequest::DONE, 'done_at' => $now, 'phone_hmac' => null, 'keshbek_forfeited' => $forfeited->toString()])->save();
         // open_at_erasure: what was still open when the limit ran out (ids only), for whoever handles it afterwards
         $meta = ['request_id' => $requestId, 'via' => $request->via, 'name_kept' => $keepName] + ($open !== [] ? ['open_at_erasure' => $open] : []);
         app(AuditLogger::class)->record('account.erased', $user, [], [], $meta, ['actor' => null, 'device' => null, 'store_id' => null, 'branch_id' => null, 'ip' => null]);

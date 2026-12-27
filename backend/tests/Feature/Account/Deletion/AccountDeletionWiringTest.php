@@ -142,8 +142,8 @@ class AccountDeletionWiringTest extends TestCase
         config(['app.env' => 'production', 'app.debug' => false, 'telegram.allow_mock_auth' => false, 'services.telegram.webhook_secret' => 'valid_secret-1',
             'services.telegram.webapp_url' => 'https://rizqim.example/', 'app.key' => 'base64:' . base64_encode(str_repeat('k', 32))]);
 
-        // The owner has not set the key and has not switched deletion on: the deploy goes through
-        config(['account_deletion.enabled' => false, 'account_deletion.marker_key' => null]);
+        // The owner has not set the key and has not switched deletion on, nor the customer app: the deploy goes through
+        config(['customer_app.enabled' => false, 'account_deletion.enabled' => false, 'account_deletion.marker_key' => null]);
         $this->artisan('app:check-production')->doesntExpectOutputToContain('ACCOUNT_DELETION_MARKER_KEY')->assertSuccessful();
         config(['account_deletion.marker_key' => '']);
         $this->artisan('app:check-production')->doesntExpectOutputToContain('ACCOUNT_DELETION_MARKER_KEY')->assertSuccessful();
@@ -159,6 +159,10 @@ class AccountDeletionWiringTest extends TestCase
         // A key that is set is checked even while the switch is off: a short one must not key the first markers
         config(['account_deletion.enabled' => false, 'account_deletion.marker_key' => Str::random(12)]);
         $this->artisan('app:check-production')->expectsOutputToContain('ACCOUNT_DELETION_MARKER_KEY')->assertFailed();
+
+        // Third review, M1: the customer app works without it, only "not mine" then remembers no ban: said, not refused
+        config(['customer_app.enabled' => true, 'account_deletion.marker_key' => null]);
+        $this->artisan('app:check-production')->expectsOutputToContain('ACCOUNT_DELETION_MARKER_KEY')->assertSuccessful();
     }
 
     // ---- a waiting account ----

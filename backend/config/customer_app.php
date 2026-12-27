@@ -7,8 +7,12 @@
 */
 
 return [
-    // Off: every new customer app route answers 403 customer_app_off (GET /app/config still answers and says so),
-    // and sign-in by phone behaves as before the app for the Mini App, the partner panel, the courier and the till
+    // Off: every new customer app route answers 403 customer_app_off (GET /app/config still answers and says so).
+    // POST /auth/phone/verify is closed for customers too: with a customer_mobile device 403 customer_app_off,
+    // without one 422 device_required, so no customer signs in by phone while the app is off (before the app that was
+    // possible; the Mini App signs in with Telegram). Unchanged: `account: staff` (the partner panel, the courier) and
+    // the till's PIN. An account without Telegram cannot sign in at all then, so it cannot take a deletion request
+    // back either: docs/OPERATIONS.md 47.6 before switching off
     'enabled' => (bool) env('CUSTOMER_APP_ENABLED', false),
 
     // The release gate of GET /app/config: an app below min_version is `outdated` (no new order); 0.0.0: nobody is.

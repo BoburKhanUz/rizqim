@@ -2,6 +2,8 @@
 
 namespace App\Services\Auth;
 
+use App\Domain\Account\Deletion\AccountDeletion;
+use App\Domain\Account\Deletion\ErasedAccountMarkers;
 use App\Domain\CustomerApp\CustomerAppServiceProvider;
 use App\Domain\CustomerApp\Identity\KnownDevices;
 use App\Domain\CustomerApp\Identity\PhoneProofReturn;
@@ -86,6 +88,10 @@ class AccountLinkingService
      * account that held it. $previous keeps everything but the proof (the phone stays as a contact number), and a
      * new, empty customer account holds the proof from now on. Call it inside withPhoneLock().
      *
+     * The new account is empty but not clean (third review, M1): the previous one's running cash ban and promo uses
+     * are left under the phone's hash, and ErasedAccountMarkers::applyTo() binds them to the account that has just
+     * proved the phone. Its debt stays with it. When it waits for its erasure, its request keeps the phone's hash.
+     *
      * Null, and nothing written, when $previous no longer holds the proof (it moved since the question was asked:
      * somebody else answered first): the proof has one new holder at most.
      *
@@ -99,7 +105,9 @@ class AccountLinkingService
                 return null;
             }
 
+            app(AccountDeletion::class)->keepPhoneKey($held, $phone);
             $held->forceFill(['phone_verified_at' => null])->save();
+            app(ErasedAccountMarkers::class)->leaveForMovedProof($held, $phone);
 
             return $this->newCustomer($phone);
         });

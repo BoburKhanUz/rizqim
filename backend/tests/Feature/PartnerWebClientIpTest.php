@@ -37,10 +37,11 @@ class PartnerWebClientIpTest extends TestCase
             'device_uuid' => '9b2f7a4e-1d3c-4b5a-8e6f-0a1b2c3d4e5f',
         ]);
 
-        for ($i = 0; $i < 30; $i++) {
+        // Phase 9: 600 an address (a mobile operator puts many phones behind one), ten a token (AuthRateLimitTest)
+        for ($i = 0; $i < 600; $i++) {
             $this->assertNotSame(429, $refresh('198.51.100.7', $i)->status());
         }
-        $this->assertSame(429, $refresh('198.51.100.7', 30)->status());
-        $this->assertNotSame(429, $refresh('198.51.100.8', 31)->status());
+        $this->assertSame(429, $refresh('198.51.100.7', 600)->status());
+        $this->assertNotSame(429, $refresh('198.51.100.8', 601)->status());
     }
 }

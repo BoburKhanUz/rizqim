@@ -117,12 +117,13 @@ class AppConfigTest extends TestCase
         $this->assertArrayNotHasKey('links', $config, 'the links are computed, not configured');
     }
 
-    public function test_it_takes_no_token_and_is_limited_to_60_a_minute(): void
+    /** By address alone, and a mobile operator puts many phones behind one: a wide ceiling, in a bucket of its own */
+    public function test_it_takes_no_token_and_is_limited_to_600_a_minute_an_address(): void
     {
         $route = Route::getRoutes()->match(request()->create('/api/v1/app/config'));
 
-        $this->assertSame(['api', 'throttle:60,1'], array_values($route->gatherMiddleware()));
+        $this->assertSame(['api', 'throttle:customer-app-config'], array_values($route->gatherMiddleware()));
 
-        $this->getJson('/api/v1/app/config')->assertOk()->assertHeader('X-RateLimit-Limit', '60');
+        $this->getJson('/api/v1/app/config')->assertOk()->assertHeader('X-RateLimit-Limit', '600');
     }
 }

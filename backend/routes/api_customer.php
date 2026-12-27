@@ -21,7 +21,7 @@ use App\Domain\CustomerApp\Identity\Http\SignInStepsController;
 use Illuminate\Support\Facades\Route;
 
 // 1. The app's first request: no token, answered while the app is switched off too (it says `enabled: false`)
-Route::get('/app/config', [AppConfigController::class, 'show'])->middleware('throttle:60,1');
+Route::get('/app/config', [AppConfigController::class, 'show'])->middleware('throttle:' . CustomerAppServiceProvider::CONFIG_LIMIT);
 
 // Everything else is closed (403 customer_app_off) until CUSTOMER_APP_ENABLED: `customer-app` comes first, so a closed
 // route checks no token and counts no limit

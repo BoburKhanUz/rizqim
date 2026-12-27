@@ -2,9 +2,11 @@
 
 namespace App\Services\Auth;
 
+use App\Domain\ClientErrors\ClientErrorLimits;
 use App\Models\PhoneVerification;
 use App\Services\Sms\SmsFailures;
 use App\Services\Sms\SmsServiceInterface;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -28,6 +30,14 @@ class PhoneOtpService
      * an account: a wrong code, a used-up one and a code that was never sent read the same.
      */
     public const SIGN_IN_REFUSAL = "Tasdiqlash kodi noto'g'ri yoki muddati tugagan. Tekshirib qayta kiriting yoki yangi kod so'rang.";
+
+    /** The customer app's `data.reason` of a refused code (refusalReason): try again, or ask for a new code */
+    public const CODE_INVALID = 'code_invalid';
+
+    public const CODE_EXPIRED = 'code_expired';
+
+    /** How long an asker is told that the code is over rather than wrong, in seconds */
+    private const ASK_MEMORY_SECONDS = 3600;
 
     /** A code's lifetime, in seconds: also how long it may wait in an SMS gateway's queue */
     public const CODE_TTL_SECONDS = 300;
@@ -82,16 +92,17 @@ class PhoneOtpService
      *
      * @return array{code: string, rate_limited: bool}
      */
-    public function answerWithoutSms(): array
+    public function answerWithoutSms(string $phone): array
     {
         Hash::make((string) random_int(100000, 999999));
 
         [$perMinute, $perDay] = $this->globalBudget();
+        $limited = RateLimiter::attempts('otp-global:minute') >= $perMinute || RateLimiter::attempts('otp-global:day') >= $perDay;
+        if (!$limited) {
+            $this->rememberAsk($phone);
+        }
 
-        return [
-            'code' => '',
-            'rate_limited' => RateLimiter::attempts('otp-global:minute') >= $perMinute || RateLimiter::attempts('otp-global:day') >= $perDay,
-        ];
+        return ['code' => '', 'rate_limited' => $limited];
     }
 
     /**
@@ -123,6 +134,7 @@ class PhoneOtpService
             'expires_at' => now()->addSeconds(self::CODE_TTL_SECONDS),
             'attempts' => 0,
         ]);
+        $this->rememberAsk($phone);
 
         return ['code' => $code, 'rate_limited' => false];
     }
@@ -177,6 +189,68 @@ class PhoneOtpService
      * Uzbek reason.
      */
     public function verify(string $phone, string $code): ?string
+    {
+        $refused = $this->check($phone, $code);
+        if ($refused === null) {
+            Cache::forget(self::askKey($phone));
+        } else {
+            $this->countRefusal($phone);
+        }
+
+        return $refused;
+    }
+
+    /**
+     * Phase 9: why the customer app's code was refused, for its screen: `code_expired` when it can fit no more
+     * (5 minutes over, or its tries used up: ask for a new one), else `code_invalid`.
+     *
+     * Said only from what the caller did, never from what is in the database (R4): the same for a phone that was
+     * texted, for one that holds no account and was not, and for the reviewers'. And only to the address that asked
+     * for the code: to any other it is always `code_invalid`, or a stranger could learn that somebody signs in with
+     * this phone. (An address that changed in between is told `code_invalid`; the message names both causes.)
+     */
+    public function refusalReason(string $phone): string
+    {
+        $askedAt = Cache::get(self::askKey($phone));
+        if (!is_int($askedAt)) {
+            return self::CODE_INVALID;
+        }
+
+        $usedUp = (int) Cache::get(self::refusalsKey($phone), 0) >= (int) config('auth.phone_verification.max_attempts', 5);
+
+        return $usedUp || now()->getTimestamp() - $askedAt >= self::CODE_TTL_SECONDS ? self::CODE_EXPIRED : self::CODE_INVALID;
+    }
+
+    /**
+     * One more refused code since the last ask. verify() counts its own; the reviewers' sign-in, which has its own
+     * code, calls it so that its answers are the same.
+     */
+    public function countRefusal(string $phone): void
+    {
+        Cache::add(self::refusalsKey($phone), 0, self::ASK_MEMORY_SECONDS);
+        Cache::increment(self::refusalsKey($phone));
+    }
+
+    /**
+     * A code was asked for from this address, whether an SMS goes out or not.
+     */
+    private function rememberAsk(string $phone): void
+    {
+        Cache::put(self::askKey($phone), now()->getTimestamp(), self::ASK_MEMORY_SECONDS);
+        Cache::put(self::refusalsKey($phone), 0, self::ASK_MEMORY_SECONDS);
+    }
+
+    private static function askKey(string $phone): string
+    {
+        return 'otp-asked:' . self::phoneKey($phone) . ':' . ClientErrorLimits::ipKey((string) request()->ip());
+    }
+
+    private static function refusalsKey(string $phone): string
+    {
+        return 'otp-refused:' . self::phoneKey($phone);
+    }
+
+    private function check(string $phone, string $code): ?string
     {
         $live = $this->liveCodes($phone)->limit(2)->get();
 

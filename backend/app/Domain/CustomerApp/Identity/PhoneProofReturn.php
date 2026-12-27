@@ -96,10 +96,11 @@ class PhoneProofReturn
         }
 
         $oldest = $chain->sortByDesc('id')->take(self::limit())->last();
-        $days = max(1, (int) ceil(now()->diffInSeconds($oldest->created_at->copy()->addDays(self::WINDOW_DAYS), false) / 86400));
+        $wait = max(1, (int) ceil(now()->diffInSeconds($oldest->created_at->copy()->addDays(self::WINDOW_DAYS), false)));
+        $days = IdentityRefusal::days($wait);
 
         throw new IdentityRefusal('new_account_limit', 429, "Bu raqam uchun yaqinda bir necha marta yangi hisob ochilgan. {$days} kundan keyin qayta urinib ko'ring"
-            . " yoki qo'llab-quvvatlash xizmatiga murojaat qiling.");
+            . " yoki qo'llab-quvvatlash xizmatiga murojaat qiling.", $wait);
     }
 
     /**

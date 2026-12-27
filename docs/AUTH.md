@@ -541,7 +541,15 @@ yozgan formatda: P4-33 dan oldin 2FA o'rnatgan a'zolar qayta o'rnatmaydi (`App\M
   yoki Telegram ID isbotlangan har bir joyda yangi hisobga qaytadi (`ErasedAccountMarkers::applyTo`): mijoz ilovasida
   SMS bilan kirish va «meniki»; Mini App'da `POST /auth/telegram` (do'kon boti emas) va `POST /phone/verify-code`;
   botda o'z kontaktini ulashish; ilovada raqam almashtirish; `customer:change-phone`. Kalit o'rnatilmagan bo'lsa bu
-  chaqiruvlar hech narsa qilmaydi.
+  chaqiruvlar hech narsa qilmaydi. Qator qulf ostida qayta o'qiladi: shu lahzada o'chirilgan hisobga hech narsa yozilmaydi.
+- **«Meniki emas» / «Telegram'ga kira olmayman»** ham belgi qoldiradi (`leaveForMovedProof`): eski hisobning amaldagi
+  naqd taqiqi va promokod ishlatishlari raqam xeshi ostida yangi hisobga o'tadi, qarz esa eski, tirik hisobda qoladi.
+  Eski hisob o'chirilishini kutayotgan bo'lsa, raqam xeshi so'rovda saqlanadi (`account_deletion_requests.phone_hmac`,
+  so'rov tugaganda tozalanadi) va belgi o'chirish kunida shu kalit bilan yoziladi (PHASE9_PLAN.md, 3.1).
+- **Kirish paytida hisob o'chib qolsa** (`CustomerSignIn::enter` qatorni qulf ostida qayta o'qiydi): `claim` 410
+  `claim_expired`, `select-account` 422 `selection_invalid`; tanish qurilmadan `verify` — yangi bo'sh hisob.
+- **Yangilash tokeni muddati tugab, ilova ikki marta so'rasa** qurilma «tanish» bo'lib qoladi; faqat takror ishlatilgan
+  yoki muddatidan oldin bekor qilingan token qurilmani unuttiradi (`TokenController::refresh`).
 - `POST /auth/logout` endi `auth:sanctum` guruhidan tashqarida (`AuthenticateOrRefreshToken`): access token bilan
   chaqirgan mavjud mijozlar uchun javob o'zgarmagan (`SignInAnswersUnchangedTest`: Mini App, hamkor veb, kuryer,
   hamkor ilova, kassa PIN sessiyasi; tokensiz 401).

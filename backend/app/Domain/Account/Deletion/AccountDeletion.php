@@ -168,11 +168,16 @@ final class AccountDeletion
     }
 
     /**
-     * POST /me/deletion. $token is the token the request came with (null: none to look at, e.g. the control centre).
+     * POST /me/deletion. $token is the token the request came with (null: none to look at).
+     *
+     * With $via = VIA_ADMIN support asks on the person's behalf (account-deletion:request): no code, everything else
+     * the same. $behalf then goes to the audit entry (who asked and why), which names no actor.
+     *
+     * @param  array<string, mixed>  $behalf
      *
      * @throws AccountDeletionException
      */
-    public function request(User $user, ?string $code, bool $forfeitKeshbek, ?PersonalAccessToken $token, ?string $via = null): AccountDeletionRequest
+    public function request(User $user, ?string $code, bool $forfeitKeshbek, ?PersonalAccessToken $token, ?string $via = null, array $behalf = []): AccountDeletionRequest
     {
         $userId = (int) $user->getKey();
         if (($pending = $this->standing($user)) !== null) {
@@ -187,7 +192,7 @@ final class AccountDeletion
         }
 
         try {
-            return DB::transaction(function () use ($userId, $forfeitKeshbek, $via) {
+            return DB::transaction(function () use ($userId, $forfeitKeshbek, $via, $behalf) {
                 // The account's lock: a second request, a cancellation and the daily job all wait here
                 $locked = User::query()->whereKey($userId)->lockForUpdate()->firstOrFail();
                 if (($pending = $this->standing($locked)) !== null) {
@@ -201,12 +206,15 @@ final class AccountDeletion
                     'user_id' => $userId, 'via' => $via, 'state' => AccountDeletionRequest::PENDING,
                     'requested_at' => $now, 'execute_after' => $now->copy()->addDays($this->waitDays()),
                 ]);
+                if (self::hasProvedPhone($locked)) {
+                    $this->keepPhoneKey($locked, (string) $locked->phone);
+                }
                 DB::table('users')->where('id', $userId)->update(['deletion_requested_at' => $now]);
                 app(TokenService::class)->revokeAllForUser($locked);
                 // C0-I1: every install of the customer app is new to the account again: signing in during the wait
                 // goes through the confirmation steps, never straight in on a device somebody else may hold
                 app(\App\Domain\CustomerApp\Identity\KnownDevices::class)->forgetAll($locked);
-                $this->audit('account.deletion_requested', $locked, ['via' => $via, 'execute_after' => $request->executeAfterIso()]);
+                $this->audit('account.deletion_requested', $locked, ['via' => $via, 'execute_after' => $request->executeAfterIso()] + $behalf, $via !== AccountDeletionRequest::VIA_ADMIN);
                 // Review M5: the person hears of it in Telegram (queued, sent after the commit): a request made from
                 // a session somebody else holds must not pass unnoticed for 14 days
                 app(DeletionNotices::class)->requested($locked, $request);
@@ -244,9 +252,26 @@ final class AccountDeletion
      */
     public function close(AccountDeletionRequest $request, User $locked, string $action, array $meta): void
     {
-        $request->forceFill(['state' => AccountDeletionRequest::CANCELED, 'canceled_at' => now()])->save();
+        $request->forceFill(['state' => AccountDeletionRequest::CANCELED, 'canceled_at' => now(), 'phone_hmac' => null])->save();
         DB::table('users')->where('id', $locked->getKey())->update(['deletion_requested_at' => null]);
         $this->audit($action, $locked, $meta);
+    }
+
+    /**
+     * The marker of a waiting account is written on the day of its erasure, under the phone it then proves. During
+     * the wait that proof can go to somebody else ("not mine", or a proof too old to count), and the debt, the ban and
+     * the promo uses would be left with no key to find them by. So the pending request keeps the phone's keyed hash:
+     * from the request itself, and again when the proof moves (a phone proved during the wait). It is cleared when
+     * the request ends. Nothing without a pending request, and nothing without the marker key: such an account
+     * leaves a marker under its Telegram id only, or none. The caller holds the account's lock.
+     */
+    public function keepPhoneKey(User $locked, string $phone): void
+    {
+        $markers = app(ErasedAccountMarkers::class);
+        if ($markers->keyConfigured()) {
+            AccountDeletionRequest::query()->where('user_id', $locked->getKey())->where('state', AccountDeletionRequest::PENDING)
+                ->update(['phone_hmac' => $markers->hmac($phone)]);
+        }
     }
 
     /**
@@ -409,8 +434,8 @@ final class AccountDeletion
      *
      * @param  array<string, mixed>  $meta
      */
-    private function audit(string $action, User $user, array $meta): void
+    private function audit(string $action, User $user, array $meta, bool $byThemselves = true): void
     {
-        app(AuditLogger::class)->record($action, $user, [], [], $meta, ['actor' => $user, 'device' => null, 'store_id' => null, 'branch_id' => null, 'ip' => null]);
+        app(AuditLogger::class)->record($action, $user, [], [], $meta, ['actor' => $byThemselves ? $user : null, 'device' => null, 'store_id' => null, 'branch_id' => null, 'ip' => null]);
     }
 }

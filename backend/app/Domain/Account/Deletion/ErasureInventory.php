@@ -199,7 +199,7 @@ final class ErasureInventory
         'user_attributions.referrer_user_id' => "the id of the erased row in a FRIEND's first-touch row: the friend's record, an id that names nobody",
         'client_error_reports.stack' => 'error text scrubbed of personal data before it was stored (ClientErrorScrubber); untied from the account',
         'client_error_reports.context' => 'error context scrubbed before it was stored (ClientErrorScrubber); untied from the account',
-        'account_deletion_requests.user_id' => "the request's own record: the id of the nameless row, the dates and the forfeited amount",
+        'account_deletion_requests.user_id' => "the request's own record: the id of the nameless row, the dates and the forfeited amount (its phone_hmac, a keyed hash, is cleared when the request ends)",
         'erased_account_markers.promo_ids' => 'ids of promo codes limited per customer and how often the erased account used them: numbers only, kept until the marker expires (owner decision; LAWYER: the period)',
         'erased_account_markers.debt_user_id' => 'the erased row that still carries the debt, until the number is proved again or the marker expires (owner decision; LAWYER: the period)',
         'devices.sync_key' => "a till's sync key: POS terminals only, never a customer's device",

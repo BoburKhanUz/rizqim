@@ -44,12 +44,14 @@ class TokenController extends Controller
             $issued = $this->tokens->refresh($request->string('refresh_token')->toString(), $request->string('device_uuid')->toString());
         } catch (AuthTokenException $e) {
             // Phase 9 (C0-S1): a session ended for anything but running out (a reused or foreign token: the family was
-            // revoked) leaves no known install of the customer app behind, also once its refresh rows are pruned
-            if ($e->reason !== 'refresh_expired') {
-                $deviceId = RefreshToken::where('token_hash', TokenService::hash($request->string('refresh_token')->toString()))->value('device_id');
-                if ($deviceId !== null && ($device = Device::find($deviceId))) {
-                    app(KnownDevices::class)->forgetDevice($device);
-                }
+            // revoked) leaves no known install of the customer app behind, also once its refresh rows are pruned.
+            // A token that ran out is marked revoked when it is first presented, no earlier than its own time, and an
+            // app that asks with it again is no thief: the rule of logoutByRefreshToken, revoked BEFORE its time
+            $presented = RefreshToken::where('token_hash', TokenService::hash($request->string('refresh_token')->toString()))->first();
+            $ended = $presented !== null && ($presented->used_at !== null
+                || ($presented->revoked_at !== null && $presented->revoked_at->lessThan($presented->expires_at)));
+            if ($ended && $presented->device) {
+                app(KnownDevices::class)->forgetDevice($presented->device);
             }
 
             return $this->error($e->getMessage(), $e->data(), $e->status);

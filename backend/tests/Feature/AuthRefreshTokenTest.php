@@ -257,7 +257,8 @@ class AuthRefreshTokenTest extends TestCase
 
     public function test_refresh_is_rate_limited(): void
     {
-        for ($i = 0; $i < 30; $i++) {
+        // One token: ten a minute (Phase 9; the address has a wide ceiling of its own, AuthRateLimitTest)
+        for ($i = 0; $i < 10; $i++) {
             $this->refresh('rt_nope', '7c7d0b5e-1b7e-4a51-9d9c-2f3b9d2c1a11')->assertUnauthorized();
         }
 

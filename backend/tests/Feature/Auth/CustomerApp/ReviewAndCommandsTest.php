@@ -38,7 +38,7 @@ class ReviewAndCommandsTest extends TestCase
     {
         config(['customer_app.review.enabled' => false]);
 
-        $this->verify(self::REVIEW_PHONE, code: self::REVIEW_CODE)->assertStatus(422)->assertJsonPath('data', []);
+        $this->verify(self::REVIEW_PHONE, code: self::REVIEW_CODE)->assertStatus(422)->assertJsonPath('data', ['reason' => 'code_invalid']);
         $this->assertSame(0, User::where('phone', self::REVIEW_PHONE)->count());
 
         // The phone is like every other: a real code signs a real new customer in
@@ -70,7 +70,7 @@ class ReviewAndCommandsTest extends TestCase
         $this->assertSame(0, SignInNotice::count());
 
         // A wrong code for the review phone
-        $this->verify(self::REVIEW_PHONE, code: '424243')->assertStatus(422)->assertJsonPath('data', []);
+        $this->verify(self::REVIEW_PHONE, code: '424243')->assertStatus(422)->assertJsonPath('data', ['reason' => 'code_invalid']);
         // The app session works
         $this->as($again->json('data.token'), 'GET', '/me/sign-in-notice')->assertOk();
     }
@@ -93,7 +93,7 @@ class ReviewAndCommandsTest extends TestCase
         $real = $this->customer(self::REVIEW_PHONE);
         Log::spy();
 
-        $this->verify(self::REVIEW_PHONE, code: self::REVIEW_CODE)->assertStatus(422)->assertJsonPath('data', []);
+        $this->verify(self::REVIEW_PHONE, code: self::REVIEW_CODE)->assertStatus(422)->assertJsonPath('data', ['reason' => 'code_invalid']);
 
         Log::shouldHaveReceived('warning')->withArgs(fn (string $message) => str_contains($message, 'customer_app.review') && !str_contains($message, self::REVIEW_PHONE));
         $this->assertSame(1, User::where('phone', self::REVIEW_PHONE)->count());

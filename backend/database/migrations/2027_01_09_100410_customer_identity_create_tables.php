@@ -44,6 +44,8 @@ return new class extends Migration
                     $table->timestamp('last_seen_at');
                     $table->timestamp('revoked_at')->nullable();
                     $table->unique(['user_id', 'device_uuid_hash']);
+                    // A session that ends forgets its install by the devices row; deleting a devices row looks for it here
+                    $table->index('device_id');
                 });
             });
         }
@@ -62,6 +64,8 @@ return new class extends Migration
                     $table->timestamp('answered_at')->nullable();
                     $table->string('answer', 8)->nullable();
                     $table->index(['user_id', 'answered_at']);
+                    // Deleting a devices row (ON DELETE SET NULL) looks for it here
+                    $table->index('device_id');
                 });
             });
         }

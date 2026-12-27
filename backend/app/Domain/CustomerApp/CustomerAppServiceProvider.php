@@ -2,6 +2,7 @@
 
 namespace App\Domain\CustomerApp;
 
+use App\Domain\ClientErrors\ClientErrorLimits;
 use App\Domain\CustomerApp\Http\EnsureCustomerAppEnabled;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Http\Kernel;
@@ -26,8 +27,17 @@ class CustomerAppServiceProvider extends ServiceProvider
      */
     public const PHONE_CHANGE_LIMIT = 'customer-phone-change';
 
+    /**
+     * The limit of GET /app/config, the app's first request at every start, with no token to count by: 600 a minute
+     * an address. A mobile operator puts many phones behind one address, and an install that is refused here does not
+     * start; the answer reads no table.
+     */
+    public const CONFIG_LIMIT = 'customer-app-config';
+
     public function boot(): void
     {
+        RateLimiter::for(self::CONFIG_LIMIT, fn (Request $request) => Limit::perMinute(600)->by(ClientErrorLimits::ipKey((string) $request->ip())));
+
         $this->app['router']->aliasMiddleware(self::MIDDLEWARE, EnsureCustomerAppEnabled::class);
         // First wherever a route lists it, ahead of the token check and the limits Laravel sorts to the front: a closed
         // route answers its 403 and does nothing else. Only routes that list the middleware are reordered by this.

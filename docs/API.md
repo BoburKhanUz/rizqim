@@ -65,6 +65,10 @@ Muhim qoidalar:
   Mini App: manzil tanlangan va unga xizmat qiladigan do'kon yo'q bo'lsa "Bu manzilga hozircha yetkazib beradigan
   oshxona yo'q" va "Manzilni o'zgartirish"; manzil yo'q va ro'yxat bo'sh bo'lsa "Hozircha oshxonalar yo'q".
 - **Chiqish:** `POST /auth/logout` (joriy sessiya), `POST /auth/logout-all` (hamma qurilmalar).
+- **Mijozning telefon orqali kirishi mijoz ilovasi bilan birga yopiladi.** `CUSTOMER_APP_ENABLED=false` (standart)
+  bo'lsa `POST /auth/phone/verify` ning mijoz tarmog'i (`account=staff` siz) yopiq: `customer_mobile` qurilmasi bilan 403
+  `customer_app_off`, qurilmasiz 422 `device_required`; hech bir mijoz telefon orqali kirmaydi. Mini App (Telegram),
+  `account=staff` va kassa PIN kodi o'zgarmaydi.
 - **Xodimlar (P1-36):** `POST /auth/phone/verify` da `account=staff` faqat tasdiqlangan login telefoni bor xodim
   hisoblarini topadi; bir odam bir nechta do'konda bo'lsa `POST /auth/phone/select-account` bilan tanlaydi.
   Batafsil: [AUTH.md](AUTH.md).
@@ -144,6 +148,8 @@ ga aylantiradi; boshqa klientlar (Dart) ham shunday qilishi kerak.
 | `refresh_reused` | 401 | `/auth/refresh` | sarflangan refresh token qayta keldi, hamma sessiyalar bekor — qaytadan kirish |
 | `refresh_invalid` | 401 | `/auth/refresh` | token noma'lum, chiqishda bekor qilingan yoki boshqa qurilma uuid'i bilan keldi (oxirgi holatda butun oila ham bekor) |
 | `refresh_expired` | 401 | `/auth/refresh` | muddati tugagan |
+| `code_invalid`, `code_expired` | 422 | `/auth/phone/verify` (faqat mijoz ilovasi) | kod mos emas; kod endi yaramaydi (5 daqiqa o'tgan yoki urinishlari tugagan) — yangi kod so'rash kerak. `account: staff` da sabab yo'q |
+| `new_account_limit` | 429 | `/auth/phone/approval/decline`, `/auth/phone/claim` | bu raqamda yaqinda ko'p yangi hisob ochilgan; necha kundan keyin — `data.retry_after_days` (butun son) va `Retry-After` (soniya) |
 | `pairing_invalid` | 422 | `/devices/pair` | kod noto'g'ri, ishlatilgan yoki eskirgan (hammasiga bir xil javob) |
 | `pairing_limit` | 429 | `/owner/devices/pairing-codes` | bir vaqtdagi faol kodlar chegarasi (do'konda 5 ta) |
 | `pin_invalid` | 422 | `staff-session` | xodim yoki PIN noto'g'ri (kim borligi oshkor qilinmaydi) |
@@ -266,8 +272,9 @@ Umumiy: kirgan foydalanuvchiga daqiqasiga 300 ta (`api`). Oshsa 429 va `Retry-Af
 |---|---|
 | `POST /auth/telegram` | IP bo'yicha 300/daq, Telegram foydalanuvchi + IP bo'yicha 10/daq |
 | SMS kod yuborish | raqam va foydalanuvchi bo'yicha 1/daq va 5/soat |
-| SMS kodni tekshirish | 10/daq; bitta raqamga sutkasiga 30 urinish |
-| `POST /auth/refresh` | IP bo'yicha 30/daq |
+| SMS kodni tekshirish | 10/daq (foydalanuvchi, tokensiz — IP bo'yicha); mijoz ilovasi bilan kirishda (`/auth/phone/verify`, `ref` li `select-account`) raqam yoki tanlash tokeni bo'yicha 10/daq, IP bo'yicha 60/daq; bitta raqamga sutkasiga 30 urinish |
+| `POST /auth/refresh`; access tokensiz `POST /auth/logout` | refresh token bo'yicha 10/daq, IP bo'yicha 600/daq (operator NAT ortida ko'p telefon; IPv6 — /64) |
+| `GET /app/config` | IP bo'yicha 600/daq |
 | `POST /devices/pair` | IP bo'yicha 10/daq, tarmoq (/24, /64) bo'yicha 30/daq |
 | Ulash kodi yaratish | 5/daq, 30/soat |
 | Terminal endpointlari | terminal bo'yicha 120/daq |
@@ -7224,9 +7231,11 @@ javob namunalari: `packages/api-spec/fixtures/customer/deletion.*.json`, `write.
 | `POST /me/deletion/cancel` | `{state: "none"}` | 409 `not_requested` |
 
 - **Kalit o'chiq** (`account_deletion.enabled = false`): faqat `POST /me/deletion` va `POST /me/deletion/code` 403
-  `account_deletion_off` qaytaradi (SMS ketmaydi, hech narsa yozilmaydi). `GET /me/deletion` va `…/cancel` har doim
+  `account_deletion_off` qaytaradi (SMS ketmaydi, hech narsa yozilmaydi; qo'llab-quvvatlash buyrug'i
+  `account-deletion:request` ishlayveradi). `GET /me/deletion` va `…/cancel` har doim
   ishlaydi (so'rov yo'q bo'lsa `none` / 409 `not_requested`), kunlik ish va yozishni rad etish ham kalitga qaramaydi:
-  kalit o'chirilsa ham kutayotgan hisob o'z holatini ko'radi va bekor qila oladi.
+  kalit o'chirilsa ham kutayotgan hisob o'z holatini ko'radi va bekor qila oladi. Lekin `customer_app.enabled`
+  o'chirilsa Telegram'siz hisob kira olmaydi, demak bekor ham qila olmaydi (OPERATIONS.md, 47.6).
 - **`held`**: muddat o'tgan, lekin o'chirish to'xtab turibdi. `execute_after` yo'q (o'tib ketgan sana ko'rsatilmaydi),
   `held_reason` umumiy sababni aytadi: `refund_due` (mijozga qaytarilishi kerak pul bor), `open_order` (tugamagan
   buyurtma), `open_complaint` (yopilmagan shikoyat), `new_date_pending` (to'siq qolmadi: yangi kun tungi ishda

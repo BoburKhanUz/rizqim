@@ -39,7 +39,7 @@ class PhoneVerificationController extends Controller
         // number is not theirs to receive at); the answer is that of a sent code
         $caller = $request->user();
         $sent = $caller instanceof \App\Models\User && $caller->is_app_review
-            ? $this->otp->answerWithoutSms() + ['sent' => true]
+            ? $this->otp->answerWithoutSms((string) $request->phone) + ['sent' => true]
             : $this->otp->send($request->phone);
 
         // Review 17 M3: the gateway's own limit answers like ours (429, "Juda ko'p urinish...")

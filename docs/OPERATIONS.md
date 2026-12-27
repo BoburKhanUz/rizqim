@@ -3167,6 +3167,15 @@ yoqilgan bo'lsa talab qiladi: kalit yo'q va o'chirish o'chiq — deploy o'tadi; 
 32 belgidan qisqa — deploy to'xtaydi va nima yozish kerakligini aytadi. Kalit yozilgan bo'lsa, u kalit o'chiq
 turganda ham tekshiriladi (qisqa kalit bilan birinchi belgilar yozilib qolmasin).
 
+**Kalit mijoz ilovasiga ham kerak** (`CUSTOMER_APP_ENABLED=true` dan oldin yozing). Ilovada «Bu hisob meniki emas» yoki
+«Telegram'ga kira olmayman» deb yangi hisob ochilganda eski hisobning amaldagi naqd taqiqi va ishlatilgan
+promokodlari shu kalit bilan xeshlangan raqam ostida yangi hisobga o'tadi (qarz o'tmaydi: u eski hisobda qoladi).
+Kalit yo'q bo'lsa hech narsa buzilmaydi: yangi hisob ochiladi, lekin bu belgi yozilmaydi, ya'ni taqiq va promokod
+chegarasini shu yo'l bilan aylanib o'tsa bo'ladi. Kutayotgan o'chirish so'rovi ham raqam xeshini eslab qolmaydi: kalit
+keyin yozilsa va shu orada raqam isboti boshqa hisobga o'tgan bo'lsa, eski hisob o'chirilganda belgi faqat Telegram
+ID bo'yicha topiladi (Telegram ham yo'q bo'lsa umuman yozilmaydi). `app:check-production` bu holatda deployni
+to'xtatmaydi, faqat ogohlantiradi.
+
 **Kalitni yo'qotish yoki almashtirish nimaga olib keladi.** Belgi jadvalida (`erased_account_markers`) telefon ham,
 Telegram ID ham ochiq turmaydi: faqat shu kalit bilan hisoblangan HMAC. Kalit o'zgarsa yoki yo'qolsa, eski belgilar
 hech kimga mos kelmaydi: hisobini o'chirib qayta kelgan mijozning **qarzi, naqd olib ketish taqiqi va ishlatilgan bir
@@ -3202,9 +3211,26 @@ docker compose exec -u www-data scheduler php artisan customer:change-phone <use
 # yangi egasiga begona qarz yoki taqiq tushmasin). --reason va --by shart, audit jurnaliga yoziladi
 docker compose exec -u www-data scheduler php artisan account-deletion:clear-marker --phone=+998901234567 --reason="..." --by="..."
 docker compose exec -u www-data scheduler php artisan account-deletion:clear-marker --telegram=123456789 --reason="..." --by="..."
+
+# Mijoz nomidan hisobini o'chirishni so'rash (ilovaga ham, Mini App'ga ham kira olmaydi yoki ariza yozgan).
+# Terminalda ishlating (-it): buyruq kimning hisobi ekanini ko'rsatib, tasdiq so'raydi
+docker compose exec -it -u www-data scheduler php artisan account-deletion:request <users.id> --reason="..." --by="operator, murojaat raqami"
 ```
 
-Audit jurnalidagi amallar: `account.deletion_requested`, `account.deletion_canceled` (mijoz o'zi, bloklangani yoki xodim
+**`account-deletion:request` dan oldin odamni tekshiring**: buyruq buni o'zi qila olmaydi. Murojaat hisobdagi raqamdan
+yoki o'sha Telegram'dan kelgan bo'lsin, yoki odam ism, raqam oxiri va hisob ochilgan oyni aytib bersin; shubha bo'lsa
+so'ramang. Buyruq niqoblangan ism va raqamni, Telegram bor-yo'qligini, ochilgan oyni, yo'qoladigan keshbekni yoki
+qarzni ko'rsatadi va «ha» ni kutadi (javobsiz yoki `--no-interaction` bilan — yo'q). Keyin hammasi odatdagi so'rovdek:
+hamma seans yopiladi, Telegram'ga xabar ketadi, o'sha 14 kun va o'sha to'siqlar, hisob egasi kirib bekor qila oladi.
+Farqi: SMS kod so'ralmaydi va `ACCOUNT_DELETION_ENABLED` o'chiq bo'lsa ham ishlaydi (u kalit mijozning o'zi
+so'rashi uchun). Rad etiladi: xodim, do'kon egasi, kuryer, RIZQIM va do'kon tekshiruvchisi (app review) hisoblari,
+bloklangan yoki o'chirilgan hisob, tugamagan buyurtma yoki qaytarilmagan pul, `ACCOUNT_DELETION_MARKER_KEY` yo'q.
+Tasdiqdan keyin keshbek paydo bo'lib qolsa, hech narsa yozilmaydi: qayta ishga tushiring.
+
+**Raqam yangi egasiga o'tgan va u ilovada «meniki emas» degan bo'lsa**, unga eski egasining naqd taqiqi va promokod
+belgisi tushadi (qarzi emas). U murojaat qilsa: `account-deletion:clear-marker --phone=…` uni bo'shatadi.
+
+Audit jurnalidagi amallar: `account.deletion_requested` (`via`: `app`, `miniapp` yoki `admin`; `admin` da kim va nega), `account.deletion_canceled` (mijoz o'zi, bloklangani yoki xodim
 bo'lgani uchun), `account.erased`, `account.marker_cleared`, `account.marker_clear_not_found`; raqam almashsa
 `customer.phone_changed`.
 
@@ -3213,7 +3239,8 @@ bo'lgani uchun), `account.erased`, `account.marker_cleared`, `account.marker_cle
 Ikkala kalit ham o'chiq turganda (`CUSTOMER_APP_ENABLED`, `ACCOUNT_DELETION_ENABLED`) yangi ochiladigan yo'llar:
 `GET /me/deletion` (hamma uchun `{state: "none"}`) va `POST /me/deletion/cancel` (409 `not_requested`); ikkalasi ham
 faqat chaqiruvchining o'z hisobini o'qiydi. `POST /me/deletion`, `…/code` — 403 `account_deletion_off`; mijoz
-ilovasining yo'llari — 403 `customer_app_off` (`GET /app/config` dan tashqari: u hech narsani rad etmaydi).
+ilovasining yo'llari — 403 `customer_app_off` (`GET /app/config` dan tashqari: u hech narsani rad etmaydi). Mijozning
+telefon orqali kirishi (`POST /auth/phone/verify`, `account: staff` siz) ham yopiq.
 
 ### 47.5. Kod orqaga qaytarilsa
 
@@ -3225,3 +3252,38 @@ tasdiq qaytadi):
 ```sql
 UPDATE users SET phone_verified_at = NULL WHERE phone_verified_via = 'telegram';
 ```
+
+### 47.6. Mijoz ilovasini o'chirishdan oldin: kutayotgan o'chirish so'rovlari
+
+`CUSTOMER_APP_ENABLED=false` bo'lsa ilovaga kirib bo'lmaydi (403 `customer_app_off`), so'rov paytida esa hisobning
+hamma seansi yopilgan. Demak **Telegram'i yo'q** hisob o'z so'rovini bekor qila olmay qoladi, kunlik ish esa uni
+baribir o'chiradi. Telegram'i bor hisob Mini App orqali kirib bekor qila oladi, unga hech narsa qilish shart emas.
+
+Kimlar kutayotganini ko'rish (shaxsiy ma'lumotsiz):
+
+```sql
+SELECT r.id, r.user_id, r.execute_after
+FROM account_deletion_requests r JOIN users u ON u.id = r.user_id
+WHERE r.state = 'pending' AND COALESCE(u.telegram_id, '') = ''
+ORDER BY r.execute_after;
+```
+
+1. **Shoshilinch bo'lmasa**: `ACCOUNT_DELETION_ENABLED=false` qiling (yangi so'rov kelmaydi, bekor qilish ishlayveradi),
+   yuqoridagi ro'yxat bo'shaguncha kuting (odatda 14 kun, to'siq bo'lsa ko'proq), keyin `CUSTOMER_APP_ENABLED=false`.
+2. **Hozir o'chirish kerak bo'lsa**: ilovani o'chiring va o'sha kuni, 04:10 dagi ishdan oldin, shu hisoblarning kunini
+   ilova qaytadigan kundan keyinga suring (bu yerda 30 kun; muddatni qisqartirmang: odamga aytilgan kun bor):
+
+   ```sql
+   UPDATE account_deletion_requests r SET execute_after = r.execute_after + INTERVAL '30 days', reminded_at = NULL
+   FROM users u WHERE u.id = r.user_id AND r.state = 'pending' AND COALESCE(u.telegram_id, '') = '';
+   ```
+
+   Ilova qaytmasa, surilgan kun kelganda hisoblar o'chiriladi: bu odamning o'z so'rovi, uni butunlay to'xtatib qo'ymang.
+3. **Odam qo'llab-quvvatlashga yozib bekor qilishni so'rasa** (kimligini tekshirib):
+
+   ```bash
+   docker compose exec -u www-data scheduler php artisan tinker --execute='app(App\Domain\Account\Deletion\AccountDeletion::class)->cancel(App\Models\User::findOrFail(<users.id>));'
+   ```
+
+   Audit jurnaliga `account.deletion_canceled` yoziladi (bajaruvchi sifatida hisob egasi ko'rinadi: murojaat raqamini
+   qo'llab-quvvatlash tizimida qoldiring).

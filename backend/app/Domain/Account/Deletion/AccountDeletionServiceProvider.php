@@ -27,8 +27,9 @@ class AccountDeletionServiceProvider extends ServiceProvider
         $this->app->singleton(ErasedAccountMarkers::class);
         $this->app->singleton(DeletionNotices::class);
 
-        // Support's command (clears a key of an erased account's marker, with an audit entry)
-        $this->commands([Console\ClearErasedAccountMarker::class]);
+        // Support's commands, each with an audit entry: a deletion asked for on somebody's behalf, and a key taken off
+        // an erased account's marker
+        $this->commands([Console\RequestAccountDeletion::class, Console\ClearErasedAccountMarker::class]);
 
         // Operations: deletions held back too long by money owed to the customer ("Bugun → Diqqat talab qiladi")
         $this->app->tag([HeldDeletionsSource::class], \App\Services\Admin\Attention\AttentionSource::TAG);

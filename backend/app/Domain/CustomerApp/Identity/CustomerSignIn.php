@@ -12,6 +12,7 @@ use App\Services\Auth\TokenService;
 use App\Services\Sms\SmsDriver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Phase 9, C0-S1 (PHASE9 plan 3.1, 6.1): signing a customer in to the mobile app by phone, after the SMS code was
@@ -25,6 +26,9 @@ use Illuminate\Support\Facades\Cache;
  * - one does and the install is new: "an account opened in <month> holds this phone: mine / not mine" (H2d, 202
  *   existing_account). "Mine" signs in and tells the account's Telegram and other installs; "not mine" (and
  *   "I cannot reach Telegram") opens a new, empty account that takes the phone's proof, leaving the old one as it was;
+ * That new account is empty but not clean: the running cash ban and the promo uses of the one before it come along
+ * under the phone's hash; the debt stays with the old account (AccountLinkingService::startAfresh, ErasedAccountMarkers).
+ *
  * - several do: the app lists them by the month they were opened and the chosen one goes through the same (H2e, 409).
  *
  * Until a session is given the answers carry nothing of the account but that month. Staff and platform rows are
@@ -65,7 +69,13 @@ class CustomerSignIn
                 return $this->offerSelection($candidates->all(), $phone, $device);
             }
 
-            return $this->proceed($candidates->first(), $phone, $device);
+            try {
+                return $this->proceed($candidates->first(), $phone, $device);
+            } catch (AccountErasedMeanwhile) {
+                // The night's job erased the only candidate between the read and the lock: nobody holds the phone's
+                // proof now, as if the code had come a moment later (H2a)
+                return $this->enter($this->linking->newCustomer($phone), $phone, $device, true);
+            }
         });
     }
 
@@ -95,7 +105,11 @@ class CustomerSignIn
                 throw new IdentityRefusal('selection_invalid', 422);
             }
 
-            return $this->proceed($user, $phone, $device);
+            try {
+                return $this->proceed($user, $phone, $device);
+            } catch (AccountErasedMeanwhile) {
+                throw new IdentityRefusal('selection_invalid', 422);
+            }
         });
     }
 
@@ -263,8 +277,48 @@ class CustomerSignIn
     /**
      * Gives the session: the proof is renewed (H5: an SMS code was just checked), the install is registered and
      * becomes known, and the sign-in answer of every other login is returned, plus `deletion`.
+     *
+     * One transaction, under the account's lock (the first lock of the eraser, a deletion request and the markers
+     * too): the row is read again, and an account erased since it was found gets nothing written to it, no phone, no
+     * device and no session.
+     *
+     * @throws AccountErasedMeanwhile
      */
     private function enter(User $user, string $phone, DeviceInfo $device, bool $created, bool $notify = false, bool $review = false, bool $approved = false): JsonResponse
+    {
+        [$user, $issued] = DB::transaction(function () use ($user, $phone, $device, $created, $notify, $review, $approved) {
+            $locked = User::whereKey($user->id)->lockForUpdate()->first();
+            if (!$locked || $locked->getAttribute('erased_at') !== null) {
+                throw new AccountErasedMeanwhile();
+            }
+            // A row created in this request goes on as it was written (the answer below)
+            $account = $created ? $user : $locked;
+
+            return [$account, $this->open($account, $phone, $device, $created, $notify, $review, $approved)];
+        });
+
+        return self::answer([
+            'token' => $issued['token'],
+            'token_expires_at' => $issued['token_expires_at'],
+            'refresh_token' => $issued['refresh_token'],
+            'refresh_token_expires_at' => $issued['refresh_token_expires_at'],
+            // A row created in this request carries what was written; a row read from the table carries it all
+            'user' => $created ? $user : $user->fresh(),
+            'store' => null,
+            'sms_verification_required' => SmsDriver::verificationRequired(),
+            'is_new_user' => $created,
+            'device' => $issued['device'],
+            // Null, or the state of the account's pending deletion (contract 6.1)
+            'deletion' => app(\App\Domain\Account\Deletion\AccountDeletion::class)->signInState($user),
+        ], self::SIGNED_IN);
+    }
+
+    /**
+     * What enter() writes, inside its transaction.
+     *
+     * @return array<string, mixed>
+     */
+    private function open(User $user, string $phone, DeviceInfo $device, bool $created, bool $notify, bool $review, bool $approved): array
     {
         AccountBlockedException::guard($user);
 
@@ -297,22 +351,7 @@ class CustomerSignIn
             $this->notices->record($user, $row, $device, $approved);
         }
 
-        $issued = $tokens->toArray();
-
-        return self::answer([
-            'token' => $issued['token'],
-            'token_expires_at' => $issued['token_expires_at'],
-            'refresh_token' => $issued['refresh_token'],
-            'refresh_token_expires_at' => $issued['refresh_token_expires_at'],
-            // A row created in this request carries what was written; a row read from the table carries it all
-            'user' => $created ? $user : $user->fresh(),
-            'store' => null,
-            'sms_verification_required' => SmsDriver::verificationRequired(),
-            'is_new_user' => $created,
-            'device' => $issued['device'],
-            // Null, or the state of the account's pending deletion (contract 6.1)
-            'deletion' => app(\App\Domain\Account\Deletion\AccountDeletion::class)->signInState($user),
-        ], self::SIGNED_IN);
+        return $tokens->toArray();
     }
 
     private static function selectionKey(string $token): string

@@ -20,14 +20,14 @@ return new class extends Migration
      * row-level security (TenantRlsInventoryTest lists only tables with a store_id); RevisionMap: NONE.
      *
      * account_deletion_requests — one row per request, kept for good, without personal data: who (the users row's
-     * id, which stays after the erasure), through what (`app`, `miniapp`, `admin`), when, and how it ended: `pending`
+     * id, which stays after the erasure; phone_hmac, a keyed hash, only while it is pending), through what (`app`, `miniapp`, `admin`), when, and how it ended: `pending`
      * → `canceled` (taken back, or the person became staff) or `done` (erased at done_at). keshbek_forfeited is
      * filled at the execution: the sum of the forfeit records (keshbek_transfers, reason `forfeit`) of this request,
      * later ones included (keshbek that reached the erased row afterwards). One pending row per account (the partial
      * unique index): two requests at once cannot both be stored.
      *
      * erased_account_markers — what must outlive an erased account so that deleting and signing up again does not
-     * wash it out (owner decision): a debt (a negative keshbek balance), a ban from paying cash and the uses of
+     * wash it out (owner decision; "not mine" in the customer app leaves one too, without the debt): a debt (a negative keshbek balance), a ban from paying cash and the uses of
      * promo codes limited per customer. Found by either of two keyed hashes (HMAC-SHA256 under a key kept outside
      * the database, ACCOUNT_DELETION_MARKER_KEY): phone_hmac — of the phone the account had PROVED, telegram_hmac —
      * of its Telegram id. Each is nullable and unique, and a row has a key or is bound to an account (the CHECK); neither the number nor
@@ -65,6 +65,9 @@ return new class extends Migration
                     // When the real day of a held erasure was fixed (execute_after) and announced to the person,
                     // two days ahead; cleared when it is held again
                     $table->timestamp('final_notice_at')->nullable();
+                    // While pending: the marker's key (HMAC) of the phone the account proved, kept because the proof
+                    // may move to another account during the wait; cleared when the request ends
+                    $table->char('phone_hmac', 64)->nullable();
                     $table->decimal('keshbek_forfeited', 12, 2)->nullable();
                     $table->timestamps();
 

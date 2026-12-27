@@ -34,8 +34,9 @@ class CustomerContractTest extends TestCase
         'verify.409.account_selection_required.json' => [409, 'account_selection_required'],
         'verify.422.device_required.json' => [422, 'device_required'],
         'verify.403.customer_app_off.json' => [403, 'customer_app_off'],
-        // The one refusal of a wrong, used or expired code: no reason (the existing answer)
-        'verify.422.code.json' => [422, null],
+        // A code that does not fit; and one that can fit no more (5 minutes over, or its tries used up): ask for a new one
+        'verify.422.code.json' => [422, 'code_invalid'],
+        'verify.422.code_expired.json' => [422, 'code_expired'],
         'verify.403.platform_account.json' => [403, 'platform_account'],
         'select-account.422.selection_invalid.json' => [422, 'selection_invalid'],
         'approval.200.pending.json' => [200, null],
@@ -313,7 +314,7 @@ class CustomerContractTest extends TestCase
         // C0-I1: a phone change is a write an account waiting for its deletion may not make (REPORT_C0S3 5.4)
         $whilePending = \App\Domain\Account\Deletion\Http\RefuseWhilePendingDeletion::class;
         $expected = [
-            'GET api/v1/app/config' => ['api', 'throttle:60,1'],
+            'GET api/v1/app/config' => ['api', 'throttle:customer-app-config'],
             'POST api/v1/auth/phone/approval' => ['api', 'customer-app', \App\Domain\CustomerApp\Identity\Http\LimitSignInSteps::class . ':poll'],
             'POST api/v1/auth/phone/approval/decline' => ['api', 'customer-app', \App\Domain\CustomerApp\Identity\Http\LimitSignInSteps::class . ':step'],
             'POST api/v1/auth/phone/claim' => ['api', 'customer-app', \App\Domain\CustomerApp\Identity\Http\LimitSignInSteps::class . ':step'],

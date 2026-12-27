@@ -26,6 +26,9 @@ use Illuminate\Support\Facades\DB;
  * names one marker.
  *
  * - leaveFor(): at the erasure, inside its transaction, before the phone and the Telegram id are cleared.
+ * - leaveForMovedProof(): "not mine" / "I cannot reach Telegram" in the customer app: the account that held the phone
+ *   lives on without its proof, and the new account on that phone must not be a clean one. Its running ban and its
+ *   promo uses are left under the phone's hash, its debt is not: that stays on the living account.
  * - applyTo(): the one lookup, by a phone, a Telegram id or both, when a customer account has just proved them (the
  *   integrator calls it from the Telegram sign-in and from every phone proof: SMS code, shared contact, phone
  *   change). What happens to each marker a key finds (apply()):
@@ -42,10 +45,12 @@ use Illuminate\Support\Facades\DB;
  * - cashBanApplies() / promoUses(): what the checkout asks next to Order::cashPickupBanApplies and the promo code's
  *   own per-customer count (the integrator's two lines).
  *
- * Promo uses (third review) are remembered BY THE ERASED ACCOUNT THAT MADE THEM: promo_ids is
- * {"u<users.id of the erased row>": {"<promo code id>": uses}}. A marker is split, copied, folded into the marker of
- * the next erasure and found again by the other key; whatever road a use took to an account, and however many rows
- * tell of it, it is the use of one erased account and is counted once (the largest count told of that account).
+ * Promo uses (third review) are remembered BY THE ACCOUNT THAT MADE THEM: promo_ids is
+ * {"u<users.id of that row>": {"<promo code id>": uses}}. That account is erased, or lives on without the phone's
+ * proof (leaveForMovedProof); a marker that comes back to it says nothing new of its own uses (promoUses()). A marker
+ * is split, copied, folded into the marker of the next erasure and found again by the other key; whatever road a use
+ * took to an account, and however many rows tell of it, it is the use of one account and is counted once (the largest
+ * count told of that account).
  *
  * - purgeExpired(): the daily job. A marker that holds only a ban ends with the ban; one with a debt or promo uses
  *   after account_deletion.marker_months (12 for both keys, owner decision; the lawyer confirms). A debt nobody came
@@ -117,44 +122,39 @@ final class ErasedAccountMarkers
      * markers applied to this account still carried (a ban, promo uses from an earlier deletion) is carried on in
      * the new one.
      *
+     * $keptPhoneHash: the hash of the phone whose proof the account had when it asked for its deletion, or lost
+     * during the wait (account_deletion_requests.phone_hmac). It stands in when the row proves no phone now, so that
+     * "not mine" answered during the wait does not cost the marker its key. Whoever holds that key meanwhile keeps
+     * its own row and gives the key up, as with any key that moves (apply), and gets the debt at its next proof.
+     *
      * @throws MarkerKeyMissing when something must be carried and the key is not set
      */
-    public function leaveFor(User $locked): void
+    public function leaveFor(User $locked, ?string $keptPhoneHash = null): void
     {
         $userId = (int) $locked->getKey();
         $now = now();
         $phone = AccountDeletion::hasProvedPhone($locked) ? (string) $locked->phone : '';
         $telegramId = trim((string) $locked->telegram_id);
+        $hasPhoneKey = $phone !== '' || $keptPhoneHash !== null;
+        $phoneHash = $telegramHash = null;
         if ($this->keyConfigured()) {
             // The earlier markers of this account's keys come to it first, exactly as applyTo() would have brought
             // them (it may never have been called: no key that day, a session that outlived the proof). They are
             // then bound to this account and folded into its own marker below, which takes the keys
-            $this->apply($userId, $phone !== '' ? $this->hmac($phone) : null, $telegramId !== '' ? $this->telegramHmac($telegramId) : null);
+            $phoneHash = $phone !== '' ? $this->hmac($phone) : $keptPhoneHash;
+            $telegramHash = $telegramId !== '' ? $this->telegramHmac($telegramId) : null;
+            $this->freeExpired($phoneHash, $telegramHash);
+            $this->apply($userId, $phoneHash, $telegramHash);
         }
         $carried = DB::table(self::TABLE)->where('applied_user_id', $userId)->orderBy('id')->lockForUpdate()->get();
 
         $balance = Money::of((string) DB::table('users')->where('id', $userId)->value('balance'));
         $debt = $balance->isNegative() ? $balance->abs() : Money::zero();
-        $banUntil = $this->banUntil($userId, $now);
-        // The uses of this account are its own; what the markers bound to it tell of earlier erased accounts stays
-        // theirs (third review: one real use is one use however many rows tell of it)
-        $own = $this->ownPromoUses($userId);
-        $promos = $own === [] ? [] : ["u{$userId}" => $own];
-        foreach ($carried as $marker) {
-            if (Carbon::parse($marker->expires_at)->lessThanOrEqualTo($now)) {
-                continue;
-            }
-            $markerBan = $marker->cash_ban_until !== null ? Carbon::parse($marker->cash_ban_until) : null;
-            if ($markerBan !== null && $markerBan->greaterThan($now) && ($banUntil === null || $markerBan->greaterThan($banUntil))) {
-                $banUntil = $markerBan;
-            }
-            $promos = self::merged($promos, self::decode($marker->promo_ids));
-        }
-        ksort($promos);
+        [$banUntil, $promos] = $this->memory($userId, $carried, $now);
 
         $nothing = $debt->isZero() && $banUntil === null && $promos === [];
         $ids = $carried->pluck('id')->all();
-        if ($nothing || ($phone === '' && $telegramId === '')) {
+        if ($nothing || (!$hasPhoneKey && $telegramId === '')) {
             // Nothing to carry: the markers bound to this account have no use left. No key to find a new marker by:
             // those that have a key of their own keep what they hold and wait under it, unbound, for it to come
             // back; a row with no key (its keys went on to other accounts, which have their copies) could never be
@@ -170,14 +170,18 @@ final class ErasedAccountMarkers
             return;
         }
 
+        if (!$this->keyConfigured()) {
+            throw new MarkerKeyMissing();
+        }
+
         // What the markers bound to this account held is in the new one (their debts were moved when they were
         // applied); they go first: one of them may hold a key the new one takes
         if ($ids !== []) {
             DB::table(self::TABLE)->whereIn('id', $ids)->delete();
         }
         DB::table(self::TABLE)->insert([
-            'phone_hmac' => $phone !== '' ? $this->hmac($phone) : null,
-            'telegram_hmac' => $telegramId !== '' ? $this->telegramHmac($telegramId) : null,
+            'phone_hmac' => $phoneHash,
+            'telegram_hmac' => $telegramHash,
             'debt' => $debt->toString(),
             // The erased row keeps the debt (the reconciliation counts it there) until one of the keys comes back
             'debt_user_id' => $debt->isZero() ? null : $userId,
@@ -190,6 +194,75 @@ final class ErasedAccountMarkers
     }
 
     /**
+     * $locked (its row read under its lock, inside the caller's transaction) has just given the proof of $phone up to
+     * a new, empty account: somebody proved the phone by SMS and answered "not mine", or could not reach the
+     * account's Telegram. The account lives on, so everything of its own stays with it, its debt too: a number the
+     * operator gave to somebody else must not hand them a stranger's debt. What must not be shed by one tap is left
+     * under the phone's hash for whoever proves the phone next (applyTo() binds it to the new account): the cash ban
+     * that runs now, to its own end, and the uses of promo codes limited per customer. What earlier markers under
+     * that phone held comes to this account first, as at an erasure (leaveFor): it was the holder of the proof.
+     *
+     * A stranger who is wrongly refused by it is support's case, as after an erasure: account-deletion:clear-marker.
+     * Without the key nothing is left, and the new account is a clean one, as before this rule.
+     */
+    public function leaveForMovedProof(User $locked, string $phone): void
+    {
+        if (!$this->keyConfigured() || preg_match('/\d/', $phone) !== 1) {
+            return;
+        }
+        $userId = (int) $locked->getKey();
+        $now = now();
+        $hash = $this->hmac($phone);
+        $this->freeExpired($hash, null);
+        $this->apply($userId, $hash, null);
+        [$banUntil, $promos] = $this->memory($userId, DB::table(self::TABLE)->where('applied_user_id', $userId)->orderBy('id')->lockForUpdate()->get(), $now);
+        if ($banUntil === null && $promos === []) {
+            return;
+        }
+
+        // The account keeps its rows; the one that had the phone's key gives it up, for a key names one marker. The
+        // new row is an origin of its own: it holds more than the row it takes the key from
+        DB::table(self::TABLE)->where('phone_hmac', $hash)->update(['phone_hmac' => null, 'updated_at' => $now]);
+        DB::table(self::TABLE)->insert([
+            'phone_hmac' => $hash,
+            'debt' => '0.00',
+            'cash_ban_until' => $banUntil,
+            'promo_ids' => self::encode($promos),
+            'expires_at' => $promos === [] ? $banUntil : $now->copy()->addMonths($this->months()),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+    }
+
+    /**
+     * What the account must not shed: until when it is banned from paying cash, and the uses of promo codes limited
+     * per customer, by the account that made them. Its own are its own; what the live markers bound to it ($carried)
+     * tell of earlier accounts stays theirs (third review: one real use is one use however many rows tell of it).
+     *
+     * @param  \Illuminate\Support\Collection<int, \stdClass>  $carried
+     * @return array{0: Carbon|null, 1: array<string, array<int, int>>}
+     */
+    private function memory(int $userId, \Illuminate\Support\Collection $carried, Carbon $now): array
+    {
+        $banUntil = $this->banUntil($userId, $now);
+        $own = $this->ownPromoUses($userId);
+        $promos = $own === [] ? [] : ["u{$userId}" => $own];
+        foreach ($carried as $marker) {
+            if (Carbon::parse($marker->expires_at)->lessThanOrEqualTo($now)) {
+                continue;
+            }
+            $markerBan = $marker->cash_ban_until !== null ? Carbon::parse($marker->cash_ban_until) : null;
+            if ($markerBan !== null && $markerBan->greaterThan($now) && ($banUntil === null || $markerBan->greaterThan($banUntil))) {
+                $banUntil = $markerBan;
+            }
+            $promos = self::merged($promos, self::decode($marker->promo_ids));
+        }
+        ksort($promos);
+
+        return [$banUntil, $promos];
+    }
+
+    /**
      * The one lookup. $account has just proved $phone (an SMS code, a contact shared in Telegram, a phone change)
      * and/or signed in as the Telegram account $telegramId (verified initData): what the markers of that phone or
      * that Telegram account hold returns to it (the class comment says how). Pass what was proved in THIS request,
@@ -198,6 +271,9 @@ final class ErasedAccountMarkers
      * Safe to call on every sign-in and twice in one: one indexed read when there is nothing to do, and a second
      * call finds everything already this account's. A staff account is not a customer and gets nothing (it applies
      * once the person is a customer again, at their next sign-in); without the key nothing is looked up.
+     *
+     * The row is read again once it is locked: an account erased since $account was read holds nobody, and a debt or
+     * a key bound to it would be lost to the person who comes back.
      */
     public function applyTo(User $account, ?string $phone = null, int|string|null $telegramId = null): void
     {
@@ -220,7 +296,10 @@ final class ErasedAccountMarkers
         }
 
         DB::transaction(function () use ($accountId, $phoneHash, $telegramHash) {
-            DB::table('users')->where('id', $accountId)->lockForUpdate()->first();
+            $locked = User::query()->whereKey($accountId)->lockForUpdate()->first();
+            if ($locked === null || $locked->getAttribute('erased_at') !== null || AccountDeletion::isStaffAccount($locked)) {
+                return;
+            }
             $this->apply($accountId, $phoneHash, $telegramHash);
         });
     }
@@ -514,14 +593,18 @@ final class ErasedAccountMarkers
         return DB::table(self::TABLE)->where('applied_user_id', $userId)->where('cash_ban_until', '>', now())->where('expires_at', '>', now())->exists();
     }
 
-    /** How many times an erased account of the same person had used the promo code (added to the account's own count) */
+    /**
+     * How many times an earlier account of the same person had used the promo code (added to the account's own count).
+     * What a marker tells of this account itself (it lost the phone's proof and took it back, H9) is in that count.
+     */
     public function promoUses(int $userId, int $promoCodeId): int
     {
-        // A use belongs to the erased account that made it: counted once, however many rows tell of it
+        // A use belongs to the account that made it: counted once, however many rows tell of it
         $told = [];
         foreach (DB::table(self::TABLE)->where('applied_user_id', $userId)->where('expires_at', '>', now())->whereNotNull('promo_ids')->pluck('promo_ids') as $json) {
             $told = self::merged($told, self::decode($json));
         }
+        unset($told["u{$userId}"]);
 
         return (int) array_sum(array_map(fn (array $uses) => $uses[$promoCodeId] ?? 0, $told));
     }
@@ -537,22 +620,37 @@ final class ErasedAccountMarkers
     {
         $done = ['purged' => 0, 'debts_written_off' => 0];
         foreach (DB::table(self::TABLE)->where('expires_at', '<=', now())->orderBy('id')->pluck('id') as $id) {
-            $done = DB::transaction(function () use ($id, $done) {
-                $marker = DB::table(self::TABLE)->where('id', $id)->where('expires_at', '<=', now())->lockForUpdate()->first();
-                if ($marker === null) {
-                    return $done;
-                }
-                if ($marker->debt_user_id !== null && $this->writeOff((int) $marker->debt_user_id)->isPositive()) {
-                    $done['debts_written_off']++;
-                }
-                DB::table(self::TABLE)->where('id', $id)->delete();
-                $done['purged']++;
-
-                return $done;
-            });
+            $writtenOff = $this->purge((int) $id);
+            $done['purged'] += $writtenOff !== null ? 1 : 0;
+            $done['debts_written_off'] += $writtenOff?->isPositive() ? 1 : 0;
         }
 
         return $done;
+    }
+
+    /** One marker past its time; the debt written off with it, or null when the marker is gone or not past its time */
+    private function purge(int $id): ?Money
+    {
+        return DB::transaction(function () use ($id) {
+            $marker = DB::table(self::TABLE)->where('id', $id)->where('expires_at', '<=', now())->lockForUpdate()->first();
+            if ($marker === null) {
+                return null;
+            }
+            $writtenOff = $marker->debt_user_id !== null ? $this->writeOff((int) $marker->debt_user_id) : Money::zero();
+            DB::table(self::TABLE)->where('id', $id)->delete();
+
+            return $writtenOff;
+        });
+    }
+
+    /** A key about to be written may still be on a marker past its time that the night's purge has not reached */
+    private function freeExpired(?string $phoneHash, ?string $telegramHash): void
+    {
+        foreach (array_filter(['phone_hmac' => $phoneHash, 'telegram_hmac' => $telegramHash]) as $column => $hash) {
+            foreach (DB::table(self::TABLE)->where($column, $hash)->where('expires_at', '<=', now())->pluck('id') as $id) {
+                $this->purge((int) $id);
+            }
+        }
     }
 
     /**

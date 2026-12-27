@@ -205,6 +205,19 @@ ogohlantirish "Yangi bo'sh hisob ochiladi. Eski buyurtmalar va keshbek unda bo'l
 - eski hisob **o'chmaydi va o'zgarmaydi**, faqat isbot undan olinadi (raqam aloqa raqami bo'lib qoladi); Telegram'i
   bo'lsa xabar: "Raqamingiz (…12 34) ilovada boshqa hisobga ulandi. Raqam sizniki bo'lsa, 30 kun ichida Mini App
   profilida SMS bilan qayta tasdiqlang.";
+- **yangi hisob bo'sh, lekin toza emas** (uchinchi tekshiruv, M1): eski hisobning **amaldagi naqd taqiqi** (o'z muddati
+  bilan) va **mijozga cheklangan promokodlarni ishlatgani** raqamning kalitli xeshi ostida belgi bo'lib qoladi va shu
+  zahoti yangi hisobga bog'lanadi, aks holda bitta tugma ikkalasini ham nolga tushirardi. **Qarz o'tmaydi, bu qaror**:
+  u eski, tirik hisobda qoladi. Operator raqamni boshqa odamga bergan bo'lishi mumkin va "meniki emas" degan yangi egasi
+  begonaning qarzini olmasligi kerak (taqiq yoki promokod noto'g'ri tushsa: `account-deletion:clear-marker`);
+- eski hisob **o'chirilishini kutayotgan** bo'lsa, raqam egasi rad etilmaydi. So'rov raqamning xeshini saqlaydi
+  (`account_deletion_requests.phone_hmac`), shunda o'chirish kunidagi belgi kalitini topadi: qarz, taqiq va promokodlar
+  yo'qolmaydi, bitta ishlatish ikki marta sanalmaydi. Bu qarz raqam keyingi safar isbotlanganda o'tadi (o'chirilgan
+  hisobning mavjud qoidasi);
+- belgi kaliti (`ACCOUNT_DELETION_MARKER_KEY`) yo'q bo'lsa yuqoridagi ikki band ishlamaydi, qolgani o'zgarmaydi (yangi
+  hisob toza bo'ladi). Qabul qilingan qoldiqlar: Telegram'siz va isboti 180 kundan eski hisob (H5) haqida savol
+  berilmaydi va belgi ham qolmaydi; eski hisobdagi buyurtma keyin bekor bo'lib promokod qaytsa, yangi hisobdagi belgi
+  muddati tugaguncha qoladi;
 - **30 kun ichida** eski egasi o'z sessiyasidan SMS bilan qayta tasdiqlasa: isbot unga qaytadi, yangi hisob o'zgarmaydi
   (H9). 30 kundan keyin: yangi hisob **bo'sh va Telegram'siz** bo'lsa isbot qaytib oladi (yangi hisob isbotsiz qoladi,
   uning ilova sessiyalari yopiladi, qurilmalari unutiladi), aks holda 409 (mavjud);
@@ -260,7 +273,7 @@ Tekshiruv hisobi buyurtma bera olmaydi (C0-S2: 409
 | Sessiyasi yopilgani aniqlangan (qayta ishlatilgan token), jamoaga qo'shilgan yoki do'kondan chiqarilgan hisobning qurilmasi tozalashdan keyin "muddati tugagan"dek ko'rinishi (7/n2) | Bu yo'llar bog'lanishni o'sha zahoti yopadi (`TokenController::refresh`, `PlatformTeamService::endSessions`, `User::retireFromStore`) | — |
 | Kirish tokeni tugagan ilovaning chiqa olmasligi: qurilma "tanish" bo'lib qoladi (7/n1) | `POST /auth/logout` tanasida `refresh_token` ni qabul qiladi (pastda, C1-W2) | Yangilash tokeni ham tozalangan bo'lsa (muddatidan 24 soat keyin) server sessiyani topa olmaydi: qurilma H4 xabari bilan kiradi |
 | Qurilma nomi orqali bot yoki push matniga havola, raqam yoki soxta ko'rsatma tiqish (6/m8) | Nom: faqat harf, raqam, bo'shliq va `' ( ) -`; ikki harf orasida ko'pi bilan 4 raqam; 30 belgi; platforma faqat `android` / `ios` | Oddiy so'zlar bilan aldash (masalan "Sizning telefoningiz" degan nom): H3 dagi son tanlash bilan kamaytirilgan |
-| Bir manzil ortidagi (operator NAT'i) telefonlarning bir-birini to'xtatishi yoki bitta tokenni ko'p manzildan urish (6/m10) | 2–4-yo'llar **token bo'yicha** cheklanadi (so'rov: 40/daqiqa; qadam: 10/daqiqa), manzilga keng shift (600 va 120/daqiqa) | `select-account` va `verify` hali manzil bo'yicha (`otp-verify`, `routes/api_access.php`): keyingi bosqichda |
+| Bir manzil ortidagi (operator NAT'i) telefonlarning bir-birini to'xtatishi yoki bitta tokenni ko'p manzildan urish (6/m10) | 2–4-yo'llar **token bo'yicha** cheklanadi (so'rov: 40/daqiqa; qadam: 10/daqiqa), manzilga keng shift (600 va 120/daqiqa) Mijoz ilovasining `verify` va `select-account` i ham: raqam yoki tanlash tokeni bo'yicha 10/daqiqa, manzilga 60/daqiqa; `/auth/refresh` va token bilan `/auth/logout`: refresh token bo'yicha 10/daqiqa, manzilga 600/daqiqa; `/app/config`: manzilga 600/daqiqa. | `POST /auth/phone/send-code` hali bir manzildan 1/daqiqa va 5/soat (`otp-send`; bir operator manzili ortidagi oltinchi mijoz 429 oladi) va notanish raqamlarga 10/kun: ikkalasi SMS byudjetini himoya qiladi, ilova ochilishidan oldin ega qaror qiladi |
 | Kesh, cheklagich yoki qulf kalitlarini o'qigan kishi raqamlarni bilib olishi (6/m13, 7/n6) | Raqamli kalitlar kalitli xesh (`PhoneOtpService::phoneKey`); qadam yozuvlarida (tasdiq, da'vo, tanlov, raqam almashtirish) raqam ilova kaliti bilan shifrlangan, push tokeni yo'q | `otp-send` va raqam almashtirish cheklagichlarining kalitlari freymvorkning oddiy md5 xeshi (`AppServiceProvider`, `CustomerAppServiceProvider`): keyingi bosqichda |
 | "Bu men emas", raqam almashtirish yoki chiqishdan keyin tajovuzkorning **ochiq turgan veb-soketi** shaxsiy kanalini (`private-user.{id}`) eshitishda davom etishi (7/m11) | Tokenlar va yangilash tokenlari o'sha zahoti bekor bo'ladi: yangi ulanish va yangi kanal obunasi ruxsat olmaydi (`CachedChannelAuth` ruxsatni faqat obuna paytida tekshiradi; mavjud xulq, Mini App va xodim ilovalarida ham shunday) | Ochiq ulanish yopilguncha (tarmoq uzilishi, ilova yopilishi; Reverb ulanishni o'zi uzmaydi) o'sha kanalga keladigan xabarlar (buyurtma holati, bildirishnoma matni) ko'rinadi. Yozish yoki pul amali mumkin emas. Qabul qilingan; kuchaytirish (sessiya yopilganda ulanishni serverdan uzish) alohida ish |
 | Telegram'siz hisob: eski raqamning SMS'ini ushlagan o'g'ri (SIM almashtirish, qayta sotilgan raqam) yangi qurilmadan kirib, **darhol** raqamni o'zinikiga almashtirishi; yangi qurilmadan kirish va raqam almashtirish orasida kutish yo'q (7/m12) | Telegram'li hisobda ikkala qadam ham botdagi tasdiqni talab qiladi (H1, H7). Telegram'siz hisobda: yangi qurilmadan kirish egasining boshqa sessiyalariga xabar beradi (H4), almashtirish hamma sessiyani yopadi va eski raqamga SMS yuboradi; isboti 180 kundan eski hisob umuman nomzod emas (H5); qo'llab-quvvatlash `customer:change-phone` bilan qaytaradi (audit bilan) | Telegram ulanmagan va SMS'i ushlangan hisob shu yo'l bilan olinadi: SMS bunday hisobning yagona omili. Qabul qilingan (1-to'lqin); kuchaytirish: yangi qurilmadan keyin raqam almashtirishga 24 soat kutish yoki Telegram ulashni tavsiya qilish (C1 ekranida) |
@@ -279,6 +292,9 @@ xavfsizlik, firibgarlikning oldini olish yoki qonun talabi uchun saqlanadigan ma
 - **Bajarish (14-kun)**: kunlik ish. **Keshbekdan voz kechish yozuvi aynan shu paytda** daftarga tushadi (so'rov
   paytida emas), shunda kutish davrida qaytgan odam hech narsa yo'qotmaydi.
 - To'sadi: yakunlanmagan buyurtma (409 `active_orders`); xodim hisobi (409 `staff_account`).
+- **Mijoz nomidan** (ilovaga ham, Mini App'ga ham kira olmasa): qo'llab-quvvatlash `account-deletion:request` bilan
+  so'raydi (`via = admin`): kimning hisobi ekani niqoblangan holda ko'rsatiladi va tasdiqlanadi, muddat va to'siqlar
+  o'sha, audit yozuvi bilan (OPERATIONS.md, 47.3).
 - Balans > 0: "N so'm keshbek 14 kundan keyin yo'qoladi" ogohlantirishi va aniq tasdiq (`forfeit_keshbek: true`).
 - **Qarz va naqd taqiqi yo'qolmaydi** (o'chirib qayta ro'yxatdan o'tish ularni nolga tushirmasin): bajarish paytida
   `erased_account_markers` ga raqamning va **Telegram id'sining kalitli xeshi** (HMAC, kalit alohida sir; ikkalasidan bori), qarz summasi, naqd taqiqi tugash
@@ -665,11 +681,11 @@ jadvallar platforma darajasida (do'konsiz): `TenantRlsInventoryTest` da "tenant 
 | Nima (qator) | Ustunlar | Saqlash |
 |---|---|---|
 | `users` (C0-S1) | `phone_verified_via` ga yangi qiymat `telegram` (ustun `string(16)`, cheklovsiz **[T]**: migratsiya kerak emas); yangi `is_app_review` boolean, standart `false`, `$hidden` da | — |
-| `device_account_links` (C0-S1) | `id`; `user_id` FK `users`; `device_id` FK `devices`, bo'sh, `nullOnDelete` (shu o'rnatishning qurilma qatori); `device_uuid_hash` char(64) (sha256, faqat ilova yuborgan qiymat); `first_seen_at` (uzilishsiz tanish bo'lgan vaqtdan); `last_seen_at`; `revoked_at` bo'sh; unikal `(user_id, device_uuid_hash)` | hisob bilan; hisob o'chirilsa qatorlar o'chadi (C0-I1 `ErasureInventory` ga `ERASED` deb yozadi) |
-| `sign_in_notices` (C0-S1) | `id`; `public_id` char(22) unikal; `user_id` FK `users`; `device_id` FK `devices`, bo'sh, `nullOnDelete`; `device_name` string(100) bo'sh; `platform` string(32) bo'sh; `telegram_message_id` bigint bo'sh; `created_at`; `answered_at` bo'sh; `answer` string(8) bo'sh (`me`, `not_me`); indeks `(user_id, answered_at)` | 30 kun, kunlik tozalash (`customer-app:prune`; jadvalga C0-I1 ulaydi); hisob o'chirilsa o'chadi |
+| `device_account_links` (C0-S1) | `id`; `user_id` FK `users`; `device_id` FK `devices`, bo'sh, `nullOnDelete` (shu o'rnatishning qurilma qatori); `device_uuid_hash` char(64) (sha256, faqat ilova yuborgan qiymat); `first_seen_at` (uzilishsiz tanish bo'lgan vaqtdan); `last_seen_at`; `revoked_at` bo'sh; unikal `(user_id, device_uuid_hash)`; indeks `(device_id)` | hisob bilan; hisob o'chirilsa qatorlar o'chadi (C0-I1 `ErasureInventory` ga `ERASED` deb yozadi) |
+| `sign_in_notices` (C0-S1) | `id`; `public_id` char(22) unikal; `user_id` FK `users`; `device_id` FK `devices`, bo'sh, `nullOnDelete`; `device_name` string(100) bo'sh; `platform` string(32) bo'sh; `telegram_message_id` bigint bo'sh; `created_at`; `answered_at` bo'sh; `answer` string(8) bo'sh (`me`, `not_me`); indekslar `(user_id, answered_at)`, `(device_id)` | 30 kun, kunlik tozalash (`customer-app:prune`; jadvalga C0-I1 ulaydi); hisob o'chirilsa o'chadi |
 | `phone_proof_handovers` (C0-S1, H9) | `id`; `user_id` FK `users` (isbotini yo'qotgan), `taken_by_user_id` FK `users` (yangi hisob), ikkalasi `cascadeOnDelete`; `created_at`; `returned_at` bo'sh; indekslar `(user_id, created_at)`, `(taken_by_user_id)`. Raqam saqlanmaydi | 30 kun (`customer_app.proof_return_days`), `customer-app:prune`; hisob o'chirilsa o'chadi |
 | `users` (C0-S3) | `deletion_requested_at`, `erased_at` (bo'sh) — bor **[T]** (ishchi daraxt) | — |
-| `account_deletion_requests` (C0-S3) | bor **[T]** (ishchi daraxtdagi migratsiya) | doimiy, shaxsiy ma'lumotsiz |
+| `account_deletion_requests` (C0-S3) | bor **[T]** (ishchi daraxtdagi migratsiya); `phone_hmac` char(64) bo'sh: faqat so'rov kutayotganda, raqamning kalitli xeshi | doimiy, shaxsiy ma'lumotsiz (`phone_hmac` so'rov tugashi bilan tozalanadi) |
 | `erased_account_markers` (C0-S3) | bor **[T]**: `phone_hmac` char(64) unikal, `debt`, `debt_user_id`, `cash_ban_until`, `promo_ids`, `applied_user_id`, `applied_at`, `expires_at`. **Qo'shiladi (tekshiruv 5)**: `telegram_hmac` char(64) bo'sh, unikal; `phone_hmac` bo'sh bo'lishi mumkin (kamida bittasi to'ldirilgan) | naqd taqiqi: o'z muddati; qarz va promo: 12 oy (taklif) **[Y]** |
 | Keshbek daftari (C0-S3) | `forfeit`, `debt_carried` yozuv turlari | doimiy |
 | `idempotency_keys` (C0-S2) | `resource_id` bigint, bo'sh (3.3) | kalit bilan (24 soat) |
@@ -729,7 +745,7 @@ So'rash `ACCOUNT_DELETION_ENABLED` ortida: o'chiq bo'lsa `POST /me/deletion` va 
 | Yo'l | So'rov | Javob | Xato |
 |---|---|---|---|
 | `POST /auth/phone/send-code` (tokensiz, `throttle:otp-send`) | `{phone: "+998#########", client?: "customer_mobile"}` | 200 `{code: null}` har doim (mahalliy muhitda kod ko'rinadi, mavjud). `client` yo'q yoki sozlama o'chiq: bugungi xatti-harakat. `client = customer_mobile` va sozlama yoqiq: isbotli raqam → kod, SMS javobdan keyin (`sendAfterResponse`); notanish raqam → notanish chelaklar (kun, daqiqa, manzil) dan o'tsa o'sha yo'l bilan, o'tmasa **jim** (`answerWithoutSms`); tekshiruv raqami → jim | 429 faqat `throttle:otp-send` va platforma umumiy byudjeti (ikkala turga bir xil); 422 validatsiya |
-| `POST /auth/phone/verify` (tokensiz, `throttle:otp-verify`), mijoz tarmog'i (`account` yo'q yoki `customer`) | `{phone, code (6), device {type: "customer_mobile", uuid (majburiy), name?, platform?, app_version?, push_token?}}` | **200** KJ (H2a, H2b, tekshiruv hisobi). **202** `{reason: "approval_required", approval_token, match_code: "47", expires_in: 600}` (H2c). **202** `{reason: "existing_account", claim_token, opened_month: "2026-03", expires_in: 600}` (H2d) | tartib bilan: 422 `device_required` (qurilma yo'q yoki turi boshqa); 403 `customer_app_off`; 422 kod xato (`reason` siz, mavjud bitta matn `SIGN_IN_REFUSAL`); 403 `platform_account` (mavjud); 409 `account_selection_required` `{selection_token, selection_expires_in: 300, accounts: [{ref, opened_month}]}` (H2e) |
+| `POST /auth/phone/verify` (tokensiz, `throttle:otp-verify`), mijoz tarmog'i (`account` yo'q yoki `customer`) | `{phone, code (6), device {type: "customer_mobile", uuid (majburiy), name?, platform?, app_version?, push_token?}}` | **200** KJ (H2a, H2b, tekshiruv hisobi). **202** `{reason: "approval_required", approval_token, match_code: "47", expires_in: 600}` (H2c). **202** `{reason: "existing_account", claim_token, opened_month: "2026-03", expires_in: 600}` (H2d) | tartib bilan: 422 `device_required` (qurilma yo'q yoki turi boshqa); 403 `customer_app_off`; 422 `code_invalid` yoki `code_expired` (5 daqiqa o'tgan yoki urinishlari tugagan: yangi kod so'raladi; matn bitta — `SIGN_IN_REFUSAL`; sabab faqat shu manzildan kod so'ralganiga qaraydi, raqamda hisob bor-yo'qligini aytmaydi); 403 `platform_account` (mavjud); 409 `account_selection_required` `{selection_token, selection_expires_in: 300, accounts: [{ref, opened_month}]}` (H2e) |
 | `POST /auth/phone/select-account` (tokensiz, `throttle:otp-verify`), mijoz tarmog'i (`ref` bor) | `{selection_token, ref}` | `verify` dagidek 200 yoki 202 | 422 `selection_invalid` (mavjud) |
 | `POST /phone/verify-code` (token bilan, mavjud) | o'zgarmaydi | o'zgarmaydi; yangi: muvaffaqiyatdan keyin hisobning **boshqa** ilova sessiyalari yopiladi (raqam o'zgargan bo'lsa); boshqa mijozda isbot bo'lib, u **bo'sh va Telegram'siz** bo'lsa isbot chaqiruvchiga o'tadi | yangi: 403 `use_phone_change` (sessiya `customer_mobile` qurilmasiniki va raqam hisobning isbotli raqamidan boshqa) |
 
@@ -739,7 +755,7 @@ So'rash `ACCOUNT_DELETION_ENABLED` ortida: o'chiq bo'lsa `POST /me/deletion` va 
 
 | # | Yo'l, himoya | So'rov | Javob | Xato |
 |---|---|---|---|---|
-| 1 | `GET /app/config` — tokensiz, `throttle:60,1`; sozlama o'chiq bo'lsa ham ishlaydi | sarlavha `X-Rizqim-App-Version: 1.4.0` (ixtiyoriy) | 200 `{enabled, release {state: "ok"\|"outdated", min_version, latest, url}, links {terms, privacy, delete_account, support}}`; `outdated` — sarlavha to'g'ri semver va `min_version` dan kichik bo'lsa, aks holda `ok` | — |
+| 1 | `GET /app/config` — tokensiz, manzil bo'yicha 600/daqiqa (`customer-app-config`); sozlama o'chiq bo'lsa ham ishlaydi | sarlavha `X-Rizqim-App-Version: 1.4.0` (ixtiyoriy) | 200 `{enabled, release {state: "ok"\|"outdated", min_version, latest, url}, links {terms, privacy, delete_account, support}}`; `outdated` — sarlavha to'g'ri semver va `min_version` dan kichik bo'lsa, aks holda `ok` | — |
 | 2 | `POST /auth/phone/approval` — tokensiz, `LimitSignInSteps:poll` (token: 40/daqiqa; manzil: 600/daqiqa) | `{approval_token}` | 200 `{state: "pending"}` yoki 200 `{state: "approved", claim_token, opened_month, expires_in: 600}` (bir marta; keyingi so'rov 410) | 410 `approval_denied`; 410 `approval_expired` (muddati o'tgan, noma'lum, ishlatilgan) |
 | 3 | `POST /auth/phone/approval/decline` — tokensiz, `LimitSignInSteps:step` (token: 10/daqiqa; manzil: 120/daqiqa) | `{approval_token}` | 200 KJ: yangi bo'sh hisob, `is_new_user: true` | 410 yuqoridagidek |
 | 4 | `POST /auth/phone/claim` — tokensiz, `LimitSignInSteps:step` | `{claim_token, answer: "mine"\|"not_mine"}` | 200 KJ (`mine`: mavjud hisob, `is_new_user: false`; `not_mine`: yangi bo'sh hisob, `is_new_user: true`) | 410 `claim_expired` (muddati o'tgan, noma'lum, ishlatilgan) |
@@ -776,7 +792,7 @@ So'rash `ACCOUNT_DELETION_ENABLED` ortida: o'chiq bo'lsa `POST /me/deletion` va 
 | `not_app_session` | "Bu amal faqat ilovada ishlaydi." |
 | `same_phone` | "Bu raqam allaqachon hisobingizda." |
 | `not_proved` | "Avval hisob sizniki ekanini tasdiqlang." |
-| `code_invalid` | mavjud `SIGN_IN_REFUSAL` |
+| `code_invalid`, `code_expired` | mavjud `SIGN_IN_REFUSAL` |
 | `change_denied` | "O'zgartirish rad etildi." |
 | `phone_taken` | "Bu raqam boshqa hisobga ulangan." |
 | `already_answered` | "Bu xabarga javob berilgan." |
@@ -786,7 +802,7 @@ So'rash `ACCOUNT_DELETION_ENABLED` ortida: o'chiq bo'lsa `POST /me/deletion` va 
 | Bot, H4 | "Hisobingizga yangi qurilmadan kirildi: {name}, {platform}, {HH:MM}. Bu siz bo'lmasangiz, «Bu men emas» ni bosing — hamma qurilmalar hisobdan chiqariladi." Tugma: "Bu men emas". Bosilgach: "Hamma qurilmalar hisobdan chiqarildi. Qayta kirish uchun SMS kod kerak bo'ladi." |
 | Bot, isbot ko'chdi | "Raqamingiz ({…12 34}) ilovada boshqa hisobga ulandi. Raqam sizniki bo'lsa, 30 kun ichida Mini App profilida SMS bilan qayta tasdiqlang." |
 | Bot, kontakt yozilmadi (qatorning SMS bilan isbotlangan boshqa raqami bor) | "Raqamingiz o'zgartirilmadi: hisobingizdagi raqam SMS orqali tasdiqlangan." |
-| 429 `new_account_limit` (H9 chegarasi) | "Bu raqam uchun yaqinda bir necha marta yangi hisob ochilgan. {N} kundan keyin qayta urinib ko'ring yoki qo'llab-quvvatlash xizmatiga murojaat qiling." |
+| 429 `new_account_limit` (H9 chegarasi) | "Bu raqam uchun yaqinda bir necha marta yangi hisob ochilgan. {N} kundan keyin qayta urinib ko'ring yoki qo'llab-quvvatlash xizmatiga murojaat qiling." Kun soni `data.retry_after_days` da ham (butun son), soniyasi `Retry-After` sarlavhasida |
 | 409 `review_account` (tekshiruv hisobida raqam almashtirish) | "Tekshiruv hisobida bu amal ishlamaydi." |
 | Push, H9 (`data.type = phone_proof_shared`) | sarlavha "Raqamingiz haqida", matn "Bu raqamni oldingi hisob egasi ham qayta tasdiqladi. Hisobingiz va ma'lumotlaringiz joyida." |
 | Bot, raqam o'zgardi | "Hisobingiz raqami {…12 34} ga o'zgartirildi." |
@@ -961,7 +977,7 @@ access token `customer_mobile` turidagi qurilmaga bog'langan (`personal_access_t
 **C0-F fiksturalari** (`packages/api-spec/fixtures/customer/`; har fayl bitta to'liq javob tanasi):
 `app-config.ok.json`, `app-config.outdated.json`; `send-code.200.json`; `verify.200.new.json`, `verify.200.known.json`,
 `verify.202.approval_required.json`, `verify.202.existing_account.json`, `verify.409.account_selection_required.json`,
-`verify.422.device_required.json`, `verify.403.customer_app_off.json`, `verify.422.code.json`,
+`verify.422.device_required.json`, `verify.403.customer_app_off.json`, `verify.422.code.json`, `verify.422.code_expired.json`,
 `verify.403.platform_account.json`; `select-account.422.selection_invalid.json`; `approval.200.pending.json`,
 `approval.200.approved.json`, `approval.410.denied.json`, `approval.410.expired.json`; `decline.200.json`;
 `claim.200.mine.json`, `claim.200.not_mine.json`, `claim.410.expired.json`; `sign-in-notice.200.none.json`,

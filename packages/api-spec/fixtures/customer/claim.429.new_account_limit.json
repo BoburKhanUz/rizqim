@@ -2,6 +2,7 @@
   "success": false,
   "message": "Bu raqam uchun yaqinda bir necha marta yangi hisob ochilgan. 28 kundan keyin qayta urinib ko'ring yoki qo'llab-quvvatlash xizmatiga murojaat qiling.",
   "data": {
-    "reason": "new_account_limit"
+    "reason": "new_account_limit",
+    "retry_after_days": 28
   }
 }

@@ -276,6 +276,11 @@ class SecondReviewTest extends TestCase
         // The fourth, whichever account of the chain the question was about
         $refused = $this->notMine($uuid(4))->assertStatus(429)->assertJsonPath('data.reason', 'new_account_limit');
         $this->assertStringContainsString('28 kundan keyin', (string) $refused->json('message'));
+        // The same wait for the app to show in its own words, and to the second for a client that waits
+        $this->assertSame(28, $refused->json('data.retry_after_days'));
+        $seconds = (int) $refused->headers->get('Retry-After');
+        $this->assertGreaterThan(27 * 86400, $seconds);
+        $this->assertLessThanOrEqual(28 * 86400, $seconds);
         $this->assertMatchesFixture('claim.429.new_account_limit.json', $refused);
         $this->assertSame(4, User::where('phone', self::PHONE)->count());
         $this->assertSame(0, PersonalAccessToken::where('tokenable_id', '>', User::max('id'))->count());
