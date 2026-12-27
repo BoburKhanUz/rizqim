@@ -147,6 +147,7 @@ describe('an existing product', () => {
         product_id: 7,
         channels: ['telegram', 'mobile', 'pos_hall'],
         prices: [
+          { channel: 'mobile', product_variant_id: null, price: null, is_hidden: true },
           { channel: 'mobile', product_variant_id: 11, price: '37000.00', is_hidden: false },
           { channel: 'pos_hall', product_variant_id: 11, price: '33000.00', is_hidden: false },
         ],
@@ -264,20 +265,23 @@ describe('an existing product', () => {
     renderPage(<ProductEditor id="7" />);
     const user = userEvent.setup();
 
-    const mobile = await screen.findByRole('textbox', { name: 'Kanal narxi: 1 porsiya (Mobil ilova)' });
-    expect(mobile).toHaveValue('37000');
-    await user.type(screen.getByRole('textbox', { name: 'Kanal narxi: 1 porsiya (Telegram)' }), '36000');
-    await user.click(screen.getByRole('switch', { name: 'Yashirilgan: 1 porsiya (Mobil ilova)' }));
+    // The app sells by the Telegram prices: nothing of its own to set, and the rows stored for it are kept as they are
+    await user.type(await screen.findByRole('textbox', { name: 'Kanal narxi: 1 porsiya (Telegram)' }), '36000');
+    expect(screen.queryByRole('group', { name: 'Mobil ilova' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /Mobil ilova/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: /Mobil ilova/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/Telegram narxlari mijozlarning mobil ilovasida ham amal qiladi/)).toBeInTheDocument();
     await user.click(screen.getByRole('switch', { name: 'Taomni butunlay yashirish (Telegram)' }));
     await user.click(screen.getByRole('button', { name: 'Kanal narxlarini saqlash' }));
 
     await waitFor(() => expect(calls.some((call) => call.method === 'PUT' && call.url.includes('channel-prices'))).toBe(true));
     const body = (await calls.find((call) => call.method === 'PUT')!.json()) as { prices: unknown[] };
     expect(body.prices).toEqual([
+      { channel: 'mobile', product_variant_id: null, price: null, is_hidden: true },
+      { channel: 'mobile', product_variant_id: 11, price: 37000, is_hidden: false },
       { channel: 'pos_hall', product_variant_id: 11, price: 33000, is_hidden: false },
       { channel: 'telegram', product_variant_id: null, is_hidden: true },
       { channel: 'telegram', product_variant_id: 11, price: 36000, is_hidden: false },
-      { channel: 'mobile', product_variant_id: 11, price: 37000, is_hidden: true },
     ]);
   });
 

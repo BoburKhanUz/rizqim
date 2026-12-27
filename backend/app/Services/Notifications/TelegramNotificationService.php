@@ -39,7 +39,8 @@ class TelegramNotificationService
         // The store's order chat, and the managers who may act on the order (else its owners), so no button answers
         // "ruxsat yo'q"
         foreach ($this->orderCardChatIds($order) as $chatId) {
-            $this->sendMessage($chatId, $message, $keyboard);
+            // One chat that fails does not take the card from the next
+            rescue(fn () => $this->sendMessage($chatId, $message, $keyboard));
         }
     }
 

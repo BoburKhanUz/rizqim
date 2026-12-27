@@ -12,7 +12,7 @@ use Illuminate\Support\ServiceProvider;
 
 /**
  * Phase 9, C0-F (PHASE9 plan 6.1): the customer mobile app. Names the `customer-app` middleware of its routes
- * (routes/api_customer.php) and the limit of POST /me/phone-change, and reads the `customer_app` configuration for
+ * (routes/api_customer.php) and the limits of three of them, and reads the `customer_app` configuration for
  * them (config/customer_app.php, which Laravel loads with the rest of config/).
  */
 class CustomerAppServiceProvider extends ServiceProvider
@@ -34,8 +34,15 @@ class CustomerAppServiceProvider extends ServiceProvider
      */
     public const CONFIG_LIMIT = 'customer-app-config';
 
+    /**
+     * The limit of GET /checkout/attempts/{key}: 60 a minute a person, in a counter of its own (`throttle:60,1` has
+     * one for all the routes of a person that use it, so a busy screen could keep them from hearing of their order).
+     */
+    public const ATTEMPTS_LIMIT = 'checkout-attempts';
+
     public function boot(): void
     {
+        RateLimiter::for(self::ATTEMPTS_LIMIT, fn (Request $request) => Limit::perMinute(60)->by('user:' . $request->user()?->getAuthIdentifier()));
         RateLimiter::for(self::CONFIG_LIMIT, fn (Request $request) => Limit::perMinute(600)->by(ClientErrorLimits::ipKey((string) $request->ip())));
 
         $this->app['router']->aliasMiddleware(self::MIDDLEWARE, EnsureCustomerAppEnabled::class);

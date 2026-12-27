@@ -195,7 +195,7 @@ class CreateOrderAction
                 throw new Exception("Restoran Paylov orqali to'lov qabul qilmaydi.");
             }
             // Phase 9 (C0-S2): keshbek waits 24 hours on a new install of the customer app (`device`: OrderController)
-            if ($paymentMethod === 'keshbek' && ($payload['device'] ?? null) !== null && app(KeshbekHold::class)->applies($user, $payload['device'])) {
+            if ($paymentMethod === 'keshbek' && ($payload['device'] ?? null) !== null && app(KeshbekHold::class)->until($user, $payload['device']) !== null) {
                 throw CheckoutRefusal::newDeviceHold();
             }
 
@@ -628,10 +628,11 @@ class CreateOrderAction
             ]);
             
             // After commit: a rolled-back order is never announced, nor its Telegram cards built under the row locks
+            // Each announcement on its own: one that fails is reported, and silences neither the next nor the order
             DB::afterCommit(function () use ($order) {
-                event(new \App\Events\OrderCreated($order));
+                rescue(fn () => event(new \App\Events\OrderCreated($order)));
                 // Real-time hint for the store's staff (Reverb; queued, ids and status only)
-                event(new \App\Events\Broadcast\OrderCreatedBroadcast($order));
+                rescue(fn () => event(new \App\Events\Broadcast\OrderCreatedBroadcast($order)));
             });
 
             // Create notification logs for the customer

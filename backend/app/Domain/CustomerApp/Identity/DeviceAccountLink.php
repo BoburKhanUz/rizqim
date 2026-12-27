@@ -13,15 +13,16 @@ use Illuminate\Database\Eloquent\Model;
  * @property \Illuminate\Support\Carbon $first_seen_at
  * @property \Illuminate\Support\Carbon $last_seen_at
  * @property \Illuminate\Support\Carbon|null $revoked_at
+ * @property bool $vouched the account was opened on the install, or its holder approved the sign-in in Telegram
  */
 class DeviceAccountLink extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['user_id', 'device_uuid_hash', 'device_id', 'first_seen_at', 'last_seen_at', 'revoked_at'];
+    protected $fillable = ['user_id', 'device_uuid_hash', 'device_id', 'first_seen_at', 'last_seen_at', 'revoked_at', 'vouched'];
 
     protected function casts(): array
     {
-        return ['first_seen_at' => 'datetime', 'last_seen_at' => 'datetime', 'revoked_at' => 'datetime'];
+        return ['first_seen_at' => 'datetime', 'last_seen_at' => 'datetime', 'revoked_at' => 'datetime', 'vouched' => 'boolean'];
     }
 }

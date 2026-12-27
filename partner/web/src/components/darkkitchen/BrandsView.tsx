@@ -8,7 +8,7 @@ import { useI18n } from '../I18nProvider';
 import { useMenuAccess } from '../menu/access';
 import { describeError } from '../menu/serverError';
 import { DataTable, Td, Th } from '../reports/ui';
-import { CHANNELS, type Brand, type Channel } from './api';
+import { CHANNELS, hasBrandRules, type Brand, type Channel } from './api';
 import { BrandBadge, channelLabel } from './BrandBadge';
 import { useAssignBrand, useBrands, useDeleteBrand, useSaveBrand, useSaveBrandBranches, useSaveBrandChannels, useToggleBrand } from './hooks';
 
@@ -151,8 +151,9 @@ export function BrandsView() {
 }
 
 function summary(brand: Brand, t: ReturnType<typeof useI18n>['t']): string {
-  const hidden = brand.channels.filter((rule) => rule.is_hidden).map((rule) => channelLabel(rule.channel, t));
-  const priced = brand.channels.filter((rule) => !rule.is_hidden && rule.price_percent !== null).map((rule) => `${channelLabel(rule.channel, t)} ${Number(rule.price_percent) > 0 ? '+' : ''}${Number(rule.price_percent)}%`);
+  const rules = brand.channels.filter((rule) => hasBrandRules(rule.channel));
+  const hidden = rules.filter((rule) => rule.is_hidden).map((rule) => channelLabel(rule.channel, t));
+  const priced = rules.filter((rule) => !rule.is_hidden && rule.price_percent !== null).map((rule) => `${channelLabel(rule.channel, t)} ${Number(rule.price_percent) > 0 ? '+' : ''}${Number(rule.price_percent)}%`);
   const parts = [hidden.length > 0 ? t('dk_hiddenOn', { list: hidden.join(', ') }) : t('dk_allChannels'), ...(priced.length > 0 ? [t('dk_pricedOn', { list: priced.join(', ') })] : [])];
   if (brand.off_branch_ids.length > 0) parts.push(t('dk_offBranches', { n: brand.off_branch_ids.length }));
   return parts.join(' · ');
@@ -219,8 +220,10 @@ function ChannelsDialog({ brand, onClose, onSaved }: { brand: Brand; onClose: ()
   const { t } = useI18n();
   const initial = useMemo(() => new Map(brand.channels.map((rule) => [rule.channel, rule])), [brand.channels]);
   const [rows, setRows] = useState(() =>
-    CHANNELS.map((channel) => ({ channel, sold: !(initial.get(channel)?.is_hidden ?? false), percent: initial.get(channel)?.price_percent ? String(Number(initial.get(channel)?.price_percent)) : '' })),
+    CHANNELS.filter(hasBrandRules).map((channel) => ({ channel, sold: !(initial.get(channel)?.is_hidden ?? false), percent: initial.get(channel)?.price_percent ? String(Number(initial.get(channel)?.price_percent)) : '' })),
   );
+  // The save replaces every rule of the brand: one stored for a channel that is not shown goes back as it was read
+  const kept = brand.channels.filter((rule) => !hasBrandRules(rule.channel)).map((rule) => ({ channel: rule.channel, is_hidden: rule.is_hidden, price_percent: rule.price_percent }));
   const save = useSaveBrandChannels(onSaved);
   const invalid = rows.some((row) => row.percent.trim() !== '' && (Number.isNaN(Number(row.percent.replace(',', '.'))) || Number(row.percent.replace(',', '.')) < -90 || Number(row.percent.replace(',', '.')) > 300));
   const update = (channel: Channel, patch: Partial<{ sold: boolean; percent: string }>) => setRows((list) => list.map((row) => (row.channel === channel ? { ...row, ...patch } : row)));
@@ -244,7 +247,7 @@ function ChannelsDialog({ brand, onClose, onSaved }: { brand: Brand; onClose: ()
             onClick={() =>
               save.mutate({
                 id: brand.id,
-                channels: rows.map((row) => ({ channel: row.channel, is_hidden: !row.sold, price_percent: row.sold && row.percent.trim() !== '' ? row.percent.replace(',', '.').trim() : null })),
+                channels: [...rows.map((row) => ({ channel: row.channel, is_hidden: !row.sold, price_percent: row.sold && row.percent.trim() !== '' ? row.percent.replace(',', '.').trim() : null })), ...kept],
               })
             }
           >

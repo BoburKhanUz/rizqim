@@ -314,6 +314,14 @@ class TokenService
     }
 
     /**
+     * Whether a session can still go on on the device: a refresh token that is neither spent, revoked nor run out.
+     */
+    public static function hasLiveSession(Device $device): bool
+    {
+        return RefreshToken::where('device_id', $device->id)->whereNull('used_at')->whereNull('revoked_at')->where('expires_at', '>', now())->exists();
+    }
+
+    /**
      * Revoke the live ones of $tokens; returns how many. Again until none is left: an UPDATE that waited for a refresh
      * in progress does not see the token that refresh has just added.
      *

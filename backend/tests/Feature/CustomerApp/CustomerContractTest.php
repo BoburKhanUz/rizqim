@@ -390,7 +390,7 @@ class CustomerContractTest extends TestCase
             'POST api/v1/me/phone-change/prove' => ['api', 'customer-app', ...$session, $whilePending, 'throttle:otp-verify'],
             'POST api/v1/me/phone-change/finish' => ['api', 'customer-app', ...$session, $whilePending, 'throttle:otp-verify'],
             // C0-S2: open to the Mini App while the app is switched off: no `customer-app`
-            'GET api/v1/checkout/attempts/{key}' => ['api', ...$session, 'throttle:60,1'],
+            'GET api/v1/checkout/attempts/{key}' => ['api', ...$session, 'throttle:checkout-attempts'],
         ];
 
         $found = [];

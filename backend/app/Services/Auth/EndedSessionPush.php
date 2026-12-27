@@ -3,7 +3,6 @@
 namespace App\Services\Auth;
 
 use App\Models\Device;
-use App\Models\RefreshToken;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -26,8 +25,7 @@ final class EndedSessionPush
 
         DB::transaction(function () use ($device) {
             $row = Device::whereKey($device->id)->lock('for no key update')->first();
-            $alive = RefreshToken::where('device_id', $device->id)->whereNull('used_at')->whereNull('revoked_at')->where('expires_at', '>', now())->exists();
-            if ($row !== null && !$alive) {
+            if ($row !== null && !TokenService::hasLiveSession($device)) {
                 $row->forceFill(['push_token' => null])->save();
             }
         });

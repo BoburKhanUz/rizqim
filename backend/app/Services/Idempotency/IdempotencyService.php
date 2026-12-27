@@ -42,6 +42,13 @@ class IdempotencyService
      */
     private const ABANDONED = '0000000000000000000000000000000000000000000000000000000000000000';
 
+    /**
+     * How many keys nobody has sent a request with one person makes dead in 24 hours (attemptOf). Each is a lost answer
+     * of theirs whose request never came through, a few on a very bad day; without an end every question about a made-up
+     * key would leave a row for a day.
+     */
+    public const ABANDONED_A_DAY = 50;
+
     /** The request attribute holding this run's claim: {id, locked_until} (the raw column value it owns). */
     public const CLAIM_ATTRIBUTE = 'idempotency.claim';
 
@@ -244,6 +251,9 @@ class IdempotencyService
      * a queue or be very slow. So the key is made dead in the same step (abandon), in a row of this user and endpoint
      * alone, and lives as long as any key. The unique index and the row's own state decide between this and a request
      * that comes at the same moment (claim, takeOverStale, markApplied): one of the two wins, and both see which.
+     *
+     * Past ABANDONED_A_DAY a key without a row is not made dead, so nothing is promised about it either: it reads "at
+     * work", and a request with it is carried out as any other.
      */
     public function attemptOf(User $user, string $scope, string $key): ?IdempotencyKey
     {
@@ -259,13 +269,27 @@ class IdempotencyService
             if ($found !== null && ($found->response_status !== null || $found->locked_until === null || $found->locked_until->isFuture())) {
                 return $found;
             }
+            if ($found === null && $this->abandonedToday($scope, $actor) >= self::ABANDONED_A_DAY) {
+                break;
+            }
             if ($this->abandon($scope, $actor, $key, $found)) {
                 return null;
             }
         }
 
-        // Still changing: nothing is known yet, and nothing was promised (a row without a result reads "at work")
+        // Still changing, or past the limit: nothing is known yet, and nothing was promised (a row without a result reads "at work")
         return $found ?? new IdempotencyKey();
+    }
+
+    /**
+     * The dead keys the person has now (a key lives a day).
+     *
+     * @param  array{type: string, id: int}  $actor
+     */
+    private function abandonedToday(string $scope, array $actor): int
+    {
+        return IdempotencyKey::where(['scope' => $scope, 'actor_type' => $actor['type'], 'actor_id' => $actor['id'], 'request_hash' => self::ABANDONED])
+            ->where('expires_at', '>', now())->count();
     }
 
     /**

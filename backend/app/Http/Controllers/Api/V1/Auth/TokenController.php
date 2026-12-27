@@ -52,7 +52,8 @@ class TokenController extends Controller
             $ended = $presented !== null && ($presented->used_at !== null
                 || ($presented->revoked_at !== null && $presented->revoked_at->lessThan($presented->expires_at)));
             if ($ended && $presented->device) {
-                app(KnownDevices::class)->forgetDevice($presented->device);
+                // (unless a later session lives on the device: a token of before says nothing about it)
+                app(KnownDevices::class)->forgetEndedDevice($presented->device);
             }
             // C0-S2: no session is left on the device (also one that ran out): no more pushes to it
             if ($presented?->device) {
@@ -106,8 +107,8 @@ class TokenController extends Controller
      * it is, the caller hears the same answer.
      *
      * - a live one, or one that ran out: the session on its device ends and the install is forgotten;
-     * - one that was spent already (rotated): a copy, as on POST /auth/refresh: its whole family ends (C0-S2: and the
-     *   pushes to the device, unless a later session lives on it);
+     * - one that was spent already (rotated): a copy, as on POST /auth/refresh: its whole family ends (and, unless a
+     *   later session lives on the device, the install is forgotten and gets no more pushes);
      * - unknown, or revoked before its time (signed out, family revoked): nothing.
      */
     private function logoutByRefreshToken(string $refreshToken): void
@@ -126,14 +127,11 @@ class TokenController extends Controller
                 $this->tokens->revokeUserDevice($owner, $device);
             }
 
-            if ($device) {
-                app(KnownDevices::class)->forgetDevice($device);
-            }
-
             return $device;
-        });
+        }, 3); // a sign-in on the same install takes the device first: one of the two may be a deadlock's victim
 
         if ($device) {
+            app(KnownDevices::class)->forgetEndedDevice($device);
             EndedSessionPush::clear($device);
         }
     }

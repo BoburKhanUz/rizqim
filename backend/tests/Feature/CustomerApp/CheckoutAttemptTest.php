@@ -14,8 +14,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\AsSchemaOwner;
 use Tests\Feature\Auth\CustomerApp\CustomerAppFlow;
 use Tests\Feature\OrderLifecycleFixtures;
 use Tests\TestCase;
@@ -262,9 +264,152 @@ class CheckoutAttemptTest extends TestCase
         IdempotencyKey::query()->update(['resource_id' => null]);
         $this->attempt($token, self::KEY)->assertOk()->assertJsonPath('data.state', 'placed')->assertJsonPath('data.order_uuid', $placed);
 
-        // Without an answer nobody knows which order it was; "not placed" would be wrong
+        // Without an answer: the only order the person placed between the key's claim and its mark is the key's own
         $this->loseTheAnswer();
-        $this->attempt($token, self::KEY)->assertOk()->assertExactJson(['success' => true, 'message' => '', 'data' => ['state' => 'in_progress']]);
+        $this->attempt($token, self::KEY)->assertOk()->assertJsonPath('data.state', 'placed')->assertJsonPath('data.order_uuid', $placed);
+    }
+
+    /**
+     * Review m3: a key of the release before resource_id whose answer was never stored. Its own order is between the
+     * two times of its row, so one order there is certain; anything else is not, and "not placed" would be wrong.
+     */
+    public function test_an_order_of_the_release_before_is_not_guessed(): void
+    {
+        $token = $this->miniAppToken($this->customer);
+        $unknown = fn () => $this->assertMatchesFixture('attempts.200.in_progress.json', $this->attempt($token, self::KEY));
+        $this->travelTo(now()->startOfSecond());
+        $mine = $this->place($token, self::KEY)->assertCreated()->json('data.order_uuid');
+        IdempotencyKey::query()->update(['resource_id' => null]);
+        $this->loseTheAnswer();
+        // It took three seconds
+        IdempotencyKey::query()->toBase()->update(['updated_at' => now()->addSeconds(3)]);
+        $order = Order::sole();
+        // Somebody else's order of that moment, and the person's own just before and just after it, change nothing
+        foreach ([[$this->makeCustomer(), 1], [$this->customer, -1], [$this->customer, 4]] as [$who, $seconds]) {
+            $this->makeOrder(OrderStatus::NEW, ['user_id' => $who->id])->forceFill(['created_at' => $order->created_at->copy()->addSeconds($seconds)])->save();
+        }
+        $this->attempt($token, self::KEY)->assertOk()->assertJsonPath('data.order_uuid', $mine);
+
+        // A second order of the person's in that time
+        $second = $this->makeOrder(OrderStatus::NEW, ['user_id' => $this->customer->id]);
+        foreach ([0, 3] as $seconds) {
+            $second->forceFill(['created_at' => $order->created_at->copy()->addSeconds($seconds)])->save();
+            $unknown();
+        }
+        // Also when one of the two is in the archive
+        $second->delete();
+        $unknown();
+        $second->forceDelete();
+        $this->attempt($token, self::KEY)->assertOk()->assertJsonPath('data.order_uuid', $mine);
+
+        // The only order there belongs to another key of theirs: by its id, or by its answer
+        $other = IdempotencyKey::sole()->replicate()->fill(['key' => (string) Str::uuid(), 'resource_id' => $order->id]);
+        $other->save();
+        $unknown();
+        $other->fill(['resource_id' => null, 'response_status' => 201, 'response_body' => json_encode(['data' => ['order_uuid' => $mine]])])->save();
+        $unknown();
+        $other->delete();
+
+        // None at all: the order is with another account now
+        $order->forceFill(['user_id' => $this->makeCustomer()->id])->save();
+        $unknown();
+    }
+
+    /** Review m2: 404 not_found is a promise, and this key did place an order */
+    public function test_a_key_whose_order_is_no_longer_the_callers_is_never_said_to_have_placed_nothing(): void
+    {
+        $token = $this->miniAppToken($this->customer);
+        $this->place($token, self::KEY, ['payment_method' => 'click'])->assertCreated();
+        $placed = ['success' => true, 'message' => '', 'data' => ['state' => 'placed']];
+
+        // Moved to another account (two accounts of one person joined): placed, and nothing about the order itself
+        Order::sole()->forceFill(['user_id' => $this->makeCustomer()->id])->save();
+        $this->attempt($token, self::KEY)->assertOk()->assertExactJson($placed);
+        // By the stored answer of the release before too
+        $id = IdempotencyKey::sole()->resource_id;
+        IdempotencyKey::query()->update(['resource_id' => null]);
+        $this->attempt($token, self::KEY)->assertOk()->assertExactJson($placed);
+        IdempotencyKey::query()->update(['resource_id' => $id + 1000]);
+        $this->attempt($token, self::KEY)->assertOk()->assertExactJson($placed);
+
+        // The key still replays its first answer, it was never made dead
+        $this->place($token, self::KEY, ['payment_method' => 'click'])->assertCreated()->assertHeader('Idempotent-Replayed', 'true');
+        $this->assertSame(1, Order::count());
+    }
+
+    /** Review M1: taken back or run again under the running code, which writes resource_id with every keyed order */
+    #[AsSchemaOwner]
+    public function test_the_migration_taken_back_or_run_again_stops_no_order(): void
+    {
+        $token = $this->miniAppToken($this->customer);
+        $migration = require database_path('migrations/2027_01_10_100200_add_resource_id_to_idempotency_keys_table.php');
+
+        foreach (['down', 'up', 'up', 'down'] as $step) {
+            $migration->{$step}();
+            $placed = $this->place($token, $key = (string) Str::uuid())->assertCreated()->json('data.order_uuid');
+            $this->loseTheAnswer($key);
+            $this->attempt($token, $key)->assertOk()->assertJsonPath('data.order_uuid', $placed);
+        }
+        $this->assertSame(4, Order::count());
+    }
+
+    /** Review m9: one time in one format, whoever says it */
+    public function test_the_time_to_pay_is_written_as_the_order_and_its_payment_link_write_it(): void
+    {
+        $token = $this->appToken($this->customer);
+        $placed = $this->place($token, self::KEY, ['payment_method' => 'click'])->assertCreated()->json('data');
+        $this->loseTheAnswer();
+
+        $this->assertMatchesRegularExpression('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00$/', $placed['payment_expires_at']);
+        $this->assertSame($placed['payment_expires_at'], $this->attempt($token, self::KEY)->json('data.payment_expires_at'));
+        $this->assertSame($placed['payment_expires_at'], $this->with($token, 'POST', "/orders/{$placed['order_uuid']}/payment-link")->assertOk()->json('data.expires_at'));
+        $this->assertSame(1, preg_match('/\+00:00$/', CustomerContractTest::fixture('attempts.200.placed.json')['data']['payment_expires_at']));
+    }
+
+    /**
+     * Review m8: asking about keys nobody sent writes a row each (the key is made dead). A person needs a few a day;
+     * past the limit the answer promises nothing, so nothing is written.
+     */
+    public function test_a_person_makes_so_many_keys_dead_a_day_and_then_nothing_is_promised(): void
+    {
+        $token = $this->miniAppToken($this->customer);
+        $ask = fn () => $this->attempt($token, (string) Str::uuid());
+        for ($i = 1; $i < IdempotencyService::ABANDONED_A_DAY; $i++) {
+            $ask()->assertNotFound();
+        }
+        $this->attempt($token, self::KEY)->assertNotFound();
+
+        $this->assertMatchesFixture('attempts.200.in_progress.json', $this->attempt($token, $unsent = (string) Str::uuid()));
+        $this->assertSame(IdempotencyService::ABANDONED_A_DAY, IdempotencyKey::count());
+        // No promise was made of that key: an order sent with it is placed, and found
+        $this->place($token, $unsent)->assertCreated();
+        $this->attempt($token, $unsent)->assertOk()->assertJsonPath('data.state', 'placed');
+        // One that was promised stays dead
+        $this->assertMatchesFixture('attempts.404.json', $this->attempt($token, self::KEY));
+        $this->place($token, self::KEY)->assertStatus(409);
+        // A request that died has its row already: its key is made dead as ever
+        IdempotencyKey::where('key', $unsent)->update(['response_status' => null, 'response_body' => null, 'resource_id' => null, 'locked_until' => now()->subSecond()]);
+        $this->assertMatchesFixture('attempts.404.json', $this->attempt($token, $unsent));
+
+        // Somebody else has their own number, and tomorrow is another day
+        $this->attempt($this->miniAppToken($this->makeCustomer()), (string) Str::uuid())->assertNotFound();
+        $this->travel(24 * 60 + 1)->minutes();
+        $ask()->assertNotFound();
+    }
+
+    public function test_the_limit_of_questions_is_counted_apart_from_every_other(): void
+    {
+        $this->withMiddleware(ThrottleRequests::class);
+        $token = $this->miniAppToken($this->customer);
+        $this->place($token, self::KEY)->assertCreated();
+        // Another route of 60 a minute, used up by the same person
+        Route::middleware(['api', 'auth:sanctum', 'throttle:60,1'])->get('/api/v1/test-other-route', fn () => 'ok');
+        for ($i = 0; $i < 60; $i++) {
+            $this->with($token, 'GET', '/test-other-route')->assertOk();
+        }
+        $this->with($token, 'GET', '/test-other-route')->assertStatus(429);
+
+        $this->attempt($token, self::KEY)->assertOk()->assertHeader('X-RateLimit-Limit', 60)->assertHeader('X-RateLimit-Remaining', 59);
     }
 
     public function test_an_order_stays_placed_when_announcing_it_fails(): void

@@ -3130,6 +3130,13 @@ qulf va tinch soat kerak-kerakmasligi. Umumiy qoidalar (hammasiga tegishli):
 | `2027_01_09_100410_customer_identity_create_tables` | `device_account_links`, `sign_in_notices` | yangi | `users` va `devices` da qisqa `SHARE ROW EXCLUSIVE`, `locked()` | yo'q |
 | `2027_01_09_100420_customer_identity_create_phone_proof_handovers` | `phone_proof_handovers` | yangi | `users` da qisqa `SHARE ROW EXCLUSIVE`, `locked()` | yo'q |
 
+**9-bosqich: buyurtma serveri (2027_01_10)**
+
+| Migratsiya | Nima qiladi | Jadval hajmi | Qulf | Tinch soat |
+|---|---|---|---|---|
+| `2027_01_10_100200_add_resource_id_to_idempotency_keys_table` | `idempotency_keys.resource_id` (nullable, to'ldirilmaydi) | o'rta (24 soatlik qatorlar) | faqat metama'lumot: `ACCESS EXCLUSIVE` bir lahza, `locked()` | yo'q. `down()` ustunni **qoldiradi**: ishlab turgan kod uni kalitli har buyurtmada yozadi |
+| `2027_01_10_100300_add_vouched_to_device_account_links_table` | `device_account_links.vouched` (standart `false`) | kichik | faqat metama'lumot (doimiy standart), `locked()` | yo'q. `down()` ustunni **qoldiradi**: ishlab turgan kod uni ilovadagi har kirishda yozadi |
+
 Hech biri `orders` ga tegmaydi. Tekshirilgan (C0-I1): `users` ga yozuvchi ochiq tranzaksiya 7 soniya turganda
 migratsiya 5 soniya qayta urinib kutdi, shu vaqt ichida `users` ga boshqa yozuvlar ko'pi bilan 0,3 s kutdi.
 
@@ -3329,6 +3336,33 @@ APK: `VITE_API_URL=https://api.<domen>/api/v1 customer/mobile/scripts/build.sh r
 production uchun alohida yig'iladi). `android/key.properties` bo'lmasa debug kaliti bilan imzolanadi: keyin haqiqiy
 kalitli versiya uning ustiga o'rnatilmaydi, sinovchi eskisini o'chiradi. Birinchi kirgan odam bilan telefon ro'yxatidan
 o'ting: `customer/mobile/NOTES.md`, "What only a phone can show". Haqiqiy kalitli fayllar GitHub'da yig'iladi: [CUSTOMER_APP.md](CUSTOMER_APP.md).
+
+**10-qadamdan oldin: ilova uchun alohida yozilgan narx va yashirishlar.** Ilova Telegram menyusi bilan sotadi: `mobile`
+kanaliga yozilgan narx, yashirilgan taom va brend qoidasi **o'qilmaydi**, hamkor paneli ularni endi ko'rsatmaydi (qatorlar
+o'chirilmaydi, saqlashda o'zgarmay qoladi). Qaysi do'konda bunday qator borligini ko'ring (faqat o'qiydi; `POSTGRES_USER`
+bilan, uni do'kon himoyasi, ya'ni RLS, cheklamaydi):
+
+```bash
+docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+SELECT s.id, s.name, r.narx, r.yashirin, r.brend_foiz, r.brend_yashirin
+FROM (
+    SELECT store_id, sum(narx) AS narx, sum(yashirin) AS yashirin, sum(brend_foiz) AS brend_foiz, sum(brend_yashirin) AS brend_yashirin
+    FROM (
+        SELECT c.store_id, (NOT c.is_hidden AND c.price IS NOT NULL)::int AS narx, c.is_hidden::int AS yashirin, 0 AS brend_foiz, 0 AS brend_yashirin
+        FROM channel_prices c JOIN products p ON p.id = c.product_id AND p.deleted_at IS NULL
+        WHERE c.channel = 'mobile'
+        UNION ALL
+        SELECT store_id, 0, 0, (NOT is_hidden)::int, is_hidden::int FROM brand_channels WHERE channel = 'mobile'
+    ) q
+    GROUP BY store_id
+) r
+JOIN stores s ON s.id = r.store_id
+ORDER BY s.id;
+SQL
+```
+
+Bo'sh javob: hech narsa qilinmaydi. Qator chiqsa, o'sha do'konga yozing: ilovada narxlar Telegram'dagidek bo'ladi; ilovada
+yashirilgan taom yoki brend sotilmasligi kerak bo'lsa, uni Telegram'da ham yashirsin (yoki stopga qo'ysin).
 
 ### 48.2. O'chirish tartibi
 

@@ -48,4 +48,4 @@ Route::middleware(CustomerAppServiceProvider::MIDDLEWARE)->group(function () {
 // 10. What became of the caller's POST /orders whose answer was lost, by its Idempotency-Key: a UUID (anything else is
 // no route: 404). Not behind `customer-app`: the Mini App asks it too, while the app is switched off (C0-S2)
 Route::get('/checkout/attempts/{key}', [CheckoutAttemptController::class, 'show'])->whereUuid('key')
-    ->middleware(['auth:sanctum', 'not-staff-session', 'throttle:60,1']);
+    ->middleware(['auth:sanctum', 'not-staff-session', 'throttle:' . CustomerAppServiceProvider::ATTEMPTS_LIMIT]);

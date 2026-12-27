@@ -63,6 +63,18 @@ class DeviceService
     }
 
     /**
+     * A sign-in with a device: the install and its session in one transaction, so a session that could not be issued
+     * leaves no devices row, takes no push token and signs no older install out. Nothing in it leaves the server.
+     * Tried again on a deadlock: a sign-out of the same install takes the refresh tokens first and the device after.
+     *
+     * @param  array{type: string, uuid?: ?string, name?: ?string, platform?: ?string, app_version?: ?string, push_token?: ?string}  $data
+     */
+    public function signIn(User $user, array $data): IssuedTokens
+    {
+        return DB::transaction(fn () => $this->tokens->issuePair($user, $this->register($user, $data)), 3);
+    }
+
+    /**
      * Register the app install the user is signing in from, or update it when `uuid` names one of their live devices
      * (an unknown or foreign uuid simply registers a new device). The oldest devices beyond the per-user cap are
      * revoked, so a login loop cannot grow the table without bound.

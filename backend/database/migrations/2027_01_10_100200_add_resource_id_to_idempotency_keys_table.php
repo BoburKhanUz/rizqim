@@ -37,16 +37,12 @@ return new class extends Migration
         $this->locked(fn () => DB::statement('ALTER TABLE idempotency_keys ADD COLUMN IF NOT EXISTS resource_id bigint'));
     }
 
-    public function down(): void
-    {
-        if (DB::getDriverName() !== 'pgsql') {
-            Schema::table('idempotency_keys', fn (Blueprint $table) => $table->dropColumn('resource_id'));
-
-            return;
-        }
-
-        $this->locked(fn () => DB::statement('ALTER TABLE idempotency_keys DROP COLUMN IF EXISTS resource_id'));
-    }
+    /**
+     * The column stays: the running code writes it in the transaction of every order that has a key, so without it
+     * all of those would fail until the code is replaced too. Code of before does not know it (a nullable column no
+     * insert has to name), and up() finds it and does nothing.
+     */
+    public function down(): void {}
 
     /**
      * One step under a short lock_timeout, tried again on a lock timeout (55P03) for up to a minute in all, as

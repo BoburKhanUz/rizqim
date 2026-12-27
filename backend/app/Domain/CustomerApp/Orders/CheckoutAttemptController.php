@@ -37,7 +37,8 @@ class CheckoutAttemptController extends Controller
      *
      * What became of the caller's POST /orders with this Idempotency-Key (asked after a lost answer or a return from
      * the payment page): `state` `placed` with `order_uuid`, `order_number`, `status` (of now) and, for an online
-     * order that can still be paid, `payment_url` and `payment_expires_at`; or `in_progress`: ask again shortly.
+     * order that can still be paid, `payment_url` and `payment_expires_at` (`placed` alone: the order was placed and is
+     * with another account now); or `in_progress`: nothing is known yet, ask again shortly.
      * 404 `not_found`: nothing was placed with this key by this caller, and nothing will be: from this answer on
      * POST /orders with the key is a 409 `attempt_abandoned`, also one that was sent before and comes late. The order
      * is sent again with a new key. Keys are known for 24 hours. Works for the Mini App too, whether or not the customer app is switched on.
@@ -53,16 +54,18 @@ class CheckoutAttemptController extends Controller
             return $this->notFound();
         }
 
-        $placed = $this->placedBy($attempt);
+        $placed = $this->placedBy($user, $attempt);
         if ($placed === null) {
-            // At work. (Or the release before resource_id placed the order and died before it stored the answer: which
-            // one it was is not known, but "nothing was placed" would be wrong)
+            // At work, or past the limit of questions (IdempotencyService::attemptOf). (Or the release before
+            // resource_id placed an order nobody can name: "nothing was placed" would be wrong)
             return $this->success(['state' => 'in_progress']);
         }
 
         $order = Order::withTrashed()->where('user_id', $user->id)->where($placed)->first();
         if ($order === null) {
-            return $this->notFound();
+            // Placed, and not this account's any more (joined to another one): 404 would promise that nothing was
+            // placed, and the person would order it a second time. The order itself is not theirs to read
+            return $this->success(['state' => 'placed']);
         }
 
         return $this->success([
@@ -74,11 +77,12 @@ class CheckoutAttemptController extends Controller
     }
 
     /**
-     * The order the attempt placed: by the id kept with its key, else (a key of the release before) by its answer.
+     * The order the attempt placed: by the id kept with its key, else (a key of the release before) by its answer or
+     * its time. Null: not known.
      *
      * @return array<string, int|string>|null
      */
-    private function placedBy(IdempotencyKey $attempt): ?array
+    private function placedBy(User $user, IdempotencyKey $attempt): ?array
     {
         if ($attempt->resource_id !== null) {
             return ['id' => $attempt->resource_id];
@@ -86,7 +90,38 @@ class CheckoutAttemptController extends Controller
 
         $uuid = data_get(json_decode((string) $attempt->response_body, true), 'data.order_uuid');
 
-        return is_string($uuid) ? ['uuid' => $uuid] : null;
+        if (is_string($uuid)) {
+            return ['uuid' => $uuid];
+        }
+
+        $id = $this->onlyOrderOfItsTime($user, $attempt);
+
+        return $id === null ? null : ['id' => $id];
+    }
+
+    /**
+     * A key the release before resource_id marked used (no lock, no answer): its order was created after the key's
+     * claim and before that mark, the two times of the row. The order is certain only when the person has no other one
+     * between them, and that one is no other key's. (Such keys are gone a day after the column came.)
+     */
+    private function onlyOrderOfItsTime(User $user, IdempotencyKey $attempt): ?int
+    {
+        if (!$attempt->exists || $attempt->locked_until !== null || $attempt->response_status !== null) {
+            return null;
+        }
+
+        $orders = Order::withTrashed()->where('user_id', $user->id)
+            ->whereBetween('created_at', [$attempt->created_at, $attempt->updated_at])->limit(2)->get(['id', 'uuid']);
+        if ($orders->count() !== 1) {
+            return null;
+        }
+
+        $order = $orders->sole();
+        $anothers = IdempotencyKey::where('scope', $attempt->scope)->where('actor_type', $attempt->actor_type)->where('actor_id', $attempt->actor_id)
+            ->whereKeyNot($attempt->id)
+            ->where(fn ($query) => $query->where('resource_id', $order->id)->orWhereLike('response_body', "%{$order->uuid}%"))->exists();
+
+        return $anothers ? null : (int) $order->id;
     }
 
     /**
@@ -101,7 +136,8 @@ class CheckoutAttemptController extends Controller
             return [];
         }
 
-        $expiresAt = $link['expires_at']?->copy()->utc()->format('Y-m-d\TH:i:s\Z');
+        // Written as POST /orders and the payment link write it
+        $expiresAt = $link['expires_at']?->toIso8601String();
 
         return ['payment_url' => $link['payment_url']] + ($expiresAt === null ? [] : ['payment_expires_at' => $expiresAt]);
     }

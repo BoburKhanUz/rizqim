@@ -8,6 +8,7 @@ use Illuminate\Http\JsonResponse;
 use App\Traits\ApiResponse;
 use App\Actions\Order\CreateOrderAction;
 use App\Domain\CustomerApp\Orders\CheckoutRefusal;
+use App\Domain\CustomerApp\Orders\KeshbekHold;
 use App\Domain\Delivery\DeliveryUnavailableException;
 use App\Enums\CancelReason;
 use App\Enums\DeviceType;
@@ -69,7 +70,7 @@ class OrderController extends Controller
     {
         // A TransientToken (session, tests) has no device
         $deviceId = data_get($request->user()?->currentAccessToken(), 'device_id');
-        $device = $deviceId ? Device::whereKey($deviceId)->whereNull('revoked_at')->first(['id', 'type']) : null;
+        $device = $deviceId ? Device::whereKey($deviceId)->whereNull('revoked_at')->first(['id', 'type', 'created_at']) : null;
 
         return $device?->type === DeviceType::CUSTOMER_MOBILE ? ['channel' => OrderChannel::MOBILE, 'device' => $device] : ['channel' => OrderChannel::TELEGRAM];
     }
@@ -360,7 +361,8 @@ class OrderController extends Controller
 
             $order = $this->place($request, $payload);
 
-            $this->alerts->newOrder($order);
+            // The order is placed, whatever becomes of telling the managers
+            rescue(fn () => $this->alerts->newOrder($order));
 
             return $this->success([
                 'order_uuid' => $order->uuid,
@@ -456,8 +458,10 @@ class OrderController extends Controller
      * other refusal is the one `POST /orders` would give: 422 with `errors` (a dish sold out or stopped, a broken
      * modifier rule, `errors.promo_code` for a code that no longer applies), 422 with `data.reason` for a delivery
      * zone refusal, 400 with the reason otherwise (store closed, branch not found...). Money is decimal strings.
+     * `keshbek_held_until` (ISO 8601) only in the customer app and only while it is so: keshbek does not pay from this
+     * new device until then (`POST /orders` answers 400 `new_device_hold`).
      */
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{subtotal: string, discount: string, delivery_price: string, packaging_amount: string, packaging_lines: list<array{name: string, quantity: int, unit: string|null, unit_price: string, amount: string}>, total: string, branch_id: int, min_order_amount: string, meets_min_order: bool}}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{subtotal: string, discount: string, delivery_price: string, packaging_amount: string, packaging_lines: list<array{name: string, quantity: int, unit: string|null, unit_price: string, amount: string}>, total: string, branch_id: int, min_order_amount: string, meets_min_order: bool, keshbek_held_until?: string}}')]
     #[ApiDocResponse(422, type: 'array{success: false, message: string, data: array{reason: string, min_order_amount?: string, subtotal?: string}}', description: "Yetkazib berish hududi: manzilga yetkazib bo'lmaydi")]
     public function preview(Request $request): JsonResponse
     {
@@ -487,9 +491,12 @@ class OrderController extends Controller
 
         try {
             $payload = $request->only(['store_id', 'type', 'latitude', 'longitude', 'branch_id', 'promo_code', 'pickup_at']);
-            $payload['channel'] = $this->channelOf($request)['channel'];
+            $origin = $this->channelOf($request);
+            $payload['channel'] = $origin['channel'];
 
             $preview = $this->createOrderAction->preview($request->user(), $request->items, $payload);
+            // Phase 9 (C0-S2): said before the customer picks keshbek, not only as the refusal new_device_hold
+            $heldUntil = isset($origin['device']) ? app(KeshbekHold::class)->until($request->user(), $origin['device']) : null;
 
             return $this->success([
                 'subtotal' => $preview['subtotal']->toString(),
@@ -508,7 +515,7 @@ class OrderController extends Controller
                 'branch_id' => $preview['branch_id'],
                 'min_order_amount' => $preview['min_order_amount']->toString(),
                 'meets_min_order' => $preview['meets_min_order'],
-            ]);
+            ] + ($heldUntil === null ? [] : ['keshbek_held_until' => $heldUntil->toIso8601String()]));
         } catch (ValidationException $e) {
             throw $e;
         } catch (DeliveryUnavailableException $e) {

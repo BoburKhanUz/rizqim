@@ -6,6 +6,8 @@ use App\Enums\DeviceType;
 use App\Models\Device;
 use App\Models\RefreshToken;
 use App\Models\User;
+use App\Services\Auth\TokenService;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Phase 9, C0-S1 (plan 3.1, "tanish qurilma"): the app installs an account has signed in from, by the SHA-256 of
@@ -56,8 +58,11 @@ class KnownDevices
 
     /**
      * The install signed in to the account just now, on $device.
+     *
+     * @param  bool  $vouched  the account's holder stands behind this very sign-in: they opened the account with it, or
+     *                         approved it in their Telegram (KeshbekHold). An SMS code and "mine" say nothing of the kind
      */
-    public function remember(User $user, Device $device, string $uuidHash): void
+    public function remember(User $user, Device $device, string $uuidHash, bool $vouched = false): void
     {
         if ($uuidHash === '') {
             return;
@@ -66,12 +71,13 @@ class KnownDevices
         // The unique key (user_id, device_uuid_hash) makes two sign-ins at once one row
         $link = DeviceAccountLink::firstOrCreate(
             ['user_id' => $user->id, 'device_uuid_hash' => $uuidHash],
-            ['device_id' => $device->id, 'first_seen_at' => now(), 'last_seen_at' => now()],
+            ['device_id' => $device->id, 'first_seen_at' => now(), 'last_seen_at' => now(), 'vouched' => $vouched],
         );
         if (!$link->wasRecentlyCreated) {
-            // A link that was closed starts anew: the install is as old as this sign-in (SignInNotices)
+            // A link that was closed starts anew: the install is as old as this sign-in (SignInNotices), and what was
+            // vouched for before is over
             $link->forceFill(['device_id' => $device->id, 'last_seen_at' => now(), 'revoked_at' => null]
-                + ($link->revoked_at !== null ? ['first_seen_at' => now()] : []))->save();
+                + ($link->revoked_at !== null ? ['first_seen_at' => now(), 'vouched' => $vouched] : ['vouched' => $vouched || $link->vouched]))->save();
         }
     }
 
@@ -82,6 +88,23 @@ class KnownDevices
     {
         return DeviceAccountLink::where('user_id', $user->id)->where('device_id', $device->id)->whereNull('revoked_at')
             ->orderByDesc('first_seen_at')->first()?->first_seen_at;
+    }
+
+    /**
+     * Since when the account has to do with the install of a session that is alive, for KeshbekHold: null when its
+     * holder vouched for it. A link that was closed while the session went on (nothing ended it on purpose: that ends
+     * the session too) counts from its closing, and an install without any from its devices row, so there always is a
+     * moment, and nobody waits for ever.
+     */
+    public function onProbationSince(User $user, Device $device): ?\Illuminate\Support\Carbon
+    {
+        $links = DeviceAccountLink::where('user_id', $user->id)->where('device_id', $device->id)->orderByDesc('first_seen_at')->get();
+        $live = $links->firstWhere('revoked_at', null);
+        if ($live !== null) {
+            return $live->vouched ? null : $live->first_seen_at;
+        }
+
+        return $links->max('revoked_at') ?? $device->created_at ?? now();
     }
 
     /**
@@ -102,5 +125,21 @@ class KnownDevices
     public function forgetDevice(Device $device): void
     {
         DeviceAccountLink::where('device_id', $device->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+    }
+
+    /**
+     * A session of the install ended by one of its refresh tokens (a copy of a spent one, a sign-out): forgotten,
+     * unless another session lives on it, which has nothing to do with that token. The devices row is locked as a
+     * sign-in locks it, so one that is just being opened is seen. Not inside a transaction that holds refresh tokens:
+     * a sign-in takes the devices row first.
+     */
+    public function forgetEndedDevice(Device $device): void
+    {
+        DB::transaction(function () use ($device) {
+            Device::whereKey($device->id)->lock('for no key update')->first();
+            if (!TokenService::hasLiveSession($device)) {
+                $this->forgetDevice($device);
+            }
+        });
     }
 }

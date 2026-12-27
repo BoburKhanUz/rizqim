@@ -180,6 +180,15 @@ Tarmoq uzilib, ilova bir so'rovni qayta yuborsa ikkinchi buyurtma yaratilmasligi
   o'sha kalitning natijasini aytadi: `placed`, `in_progress` yoki 404 `not_found`; 404 dan keyin kalit o'ladi, kech kelgan
   `POST /orders` 409 `attempt_abandoned` oladi. Har bir checkout urinishi
   uchun yangi UUID yarating va qayta yuborishda **o'shasini** ishlating.
+  - 404 faqat va'da: "bu kalit bilan buyurtma yo'q va bo'lmaydi". Kalit buyurtma joylagan, lekin buyurtma endi bu odamda
+    topilmasa (hisoblar birlashgan, buyurtma o'chirilgan), javob `{state: "placed"}` **yolg'iz**: `order_uuid`,
+    `order_number`, `status` siz. Ilova urinishni yopadi va buyurtma raqamisiz "qabul qilindi" ni ko'rsatadi.
+  - Avvalgi reliz yozgan, buyurtmaga ishorasi yo'q qator: faqat aniq bo'lsa `placed` (odamning o'sha qator ochiq turgan
+    paytdagi yagona buyurtmasi va u boshqa kalitniki emas), aks holda `in_progress`.
+  - Bir odam 24 soatda ko'pi bilan **50** ta kalitni o'ldiradi (`IdempotencyService::ABANDONED_A_DAY`). Undan keyin hech
+    narsa joylamagan kalit ham `in_progress` oladi: qator yozilmaydi va hech narsa va'da qilinmaydi.
+  - Chegara: odamga daqiqada 60, o'z hisoblagichi (`throttle:checkout-attempts`), boshqa yo'llar uni kamaytirmaydi.
+  - `payment_expires_at` shakli `POST /orders` va `payment-link` niki bilan bir xil: `2027-01-15T10:15:00+00:00`.
 - Bir foydalanuvchi (yoki terminal) shu kalit va shu tana bilan 24 soat ichida qayta yuborsa — birinchi javob aynan
   qaytadi, sarlavha `Idempotent-Replayed: true`.
 - Shu kalit **boshqa tana** bilan — 409. Bir vaqtda kelgan dublikat birinchisini kutadi (10 soniyadan oshsa 409).
@@ -7096,6 +7105,10 @@ Mini App savati jami summani **o'zi hisoblamaydi**: uni server beradi, buyurtman
 - Rad etishlar `POST /orders` niki bilan bir xil shaklda (422 `errors.*`, 422 `data.reason` — hudud sabablari, 400 —
   do'kon yopiq va h.k.): savat buyurtma berilmasidan oldin sababini ko'rsatadi. Zaxira band qilinmaydi, promo-kod
   sarflanmaydi, to'lov usuli tekshirilmaydi.
+- `keshbek_held_until` (ISO 8601): faqat mijoz ilovasida va faqat keshbek shu yangi qurilmada hali to'lov uchun ochilmagan
+  bo'lsa keladi (qachongacha); boshqa paytda maydonning o'zi yo'q. Shu vaqtgacha `POST /orders` keshbek bilan 400
+  `data.reason = new_device_hold` beradi. Hisob shu qurilmada ochilgan yoki kirishni egasi Telegram'da tasdiqlagan bo'lsa
+  kutish yo'q. Eski ilovalar maydonni e'tiborsiz qoldiradi.
 - Mini App: javob kelmaguncha yoki xato bo'lsa «Buyurtma berish» o'chiq, «Qayta urinish» bor. Keshbek balansi shu
   `total` bilan solishtiriladi.
 
