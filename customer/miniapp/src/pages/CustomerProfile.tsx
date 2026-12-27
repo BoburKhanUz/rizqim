@@ -31,6 +31,7 @@ const COMPLETED_ORDERS_PAGE_SIZE = 50; // the most the backend serves per page
 interface Region {
   id: number;
   name: string;
+  name_ru?: string | null;
   is_active: boolean;
 }
 
@@ -38,6 +39,7 @@ interface District {
   id: number;
   region_id: number;
   name: string;
+  name_ru?: string | null;
   is_active: boolean;
 }
 

@@ -32,17 +32,24 @@ class LocationSeeder extends Seeder
         // renames a row (branches and addresses point at them; the old TRUNCATE ... CASCADE emptied those tables too).
         // Only rows it creates get the launch defaults (Andijon viloyati / Asaka tumani active), so whatever was switched
         // on or off in the control center (Tizim → Viloyatlar va tumanlar) stays as it is.
-        DB::transaction(function () use ($regions) {
+        // Russian names for the geocoder's spellings; like the other defaults they only reach rows created here (rows that
+        // were there before got theirs from a migration)
+        $russian = require database_path('data/reference_names_ru.php');
+
+        DB::transaction(function () use ($regions, $russian) {
             foreach ($regions as $regionName => $districts) {
                 $region = Region::firstOrCreate(
                     ['name_uz' => $regionName],
-                    ['is_active' => $regionName === 'Andijon viloyati']
+                    ['is_active' => $regionName === 'Andijon viloyati', 'name_ru' => $russian[$regionName]['name_ru'] ?? null]
                 );
 
                 foreach ($districts as $districtName) {
                     District::firstOrCreate(
                         ['region_id' => $region->id, 'name_uz' => $districtName],
-                        ['is_active' => $regionName === 'Andijon viloyati' && $districtName === 'Asaka tumani']
+                        [
+                            'is_active' => $regionName === 'Andijon viloyati' && $districtName === 'Asaka tumani',
+                            'name_ru' => $russian[$regionName]['districts'][$districtName] ?? null,
+                        ]
                     );
                 }
             }

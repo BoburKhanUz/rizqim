@@ -78,6 +78,7 @@ export async function cancelAreaDemand(lat: number, lng: number): Promise<AreaDe
 interface ListedPlace {
   id: number;
   name: string;
+  name_ru?: string | null;
 }
 
 function parseListed<T extends ListedPlace>(rows: unknown, extra: (row: Record<string, unknown>) => Omit<T, keyof ListedPlace> | null): T[] {
@@ -86,7 +87,7 @@ function parseListed<T extends ListedPlace>(rows: unknown, extra: (row: Record<s
     if (typeof raw !== 'object' || raw === null) return [];
     const row = raw as Record<string, unknown>;
     const rest = extra(row);
-    return typeof row.id === 'number' && typeof row.name === 'string' && row.name !== '' && rest !== null ? [{ id: row.id, name: row.name, ...rest } as T] : [];
+    return typeof row.id === 'number' && typeof row.name === 'string' && row.name !== '' && rest !== null ? [{ id: row.id, name: row.name, name_ru: typeof row.name_ru === 'string' ? row.name_ru : null, ...rest } as T] : [];
   });
 }
 

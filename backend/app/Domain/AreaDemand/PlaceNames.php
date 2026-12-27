@@ -16,7 +16,9 @@ use App\Models\Region;
  *
  * The matching is the Mini App's (features/address/placeNames.ts): Latin or Cyrillic, any apostrophe, any case,
  * "tuman" / "tumani" / "rayon"; "Andijon tumani" and "Andijon shahri" are different places, and a name without its
- * kind is a city's ("Toshkent" is "Toshkent shahri").
+ * kind is a city's ("Toshkent" is "Toshkent shahri"). A row is known by its Uzbek and its Russian name (the geocoder
+ * uses Russian where OpenStreetMap has no Uzbek), and an office names its place ("Nukus shahri hokimiyati"). Names
+ * are compared whole, never by stem or likeness. Both matchers run tests/Fixtures/place_name_cases.json.
  */
 final class PlaceNames
 {
@@ -40,6 +42,8 @@ final class PlaceNames
         'viloyati' => self::REGION, 'viloyat' => self::REGION, 'oblast' => self::REGION, 'respublikasi' => self::REGION,
     ];
 
+    private const OFFICE_WORDS = ['hokimiyati', 'hokimiyat', 'hokimligi', 'hokimlik', 'xokimiyati', 'xokimiyat', 'xokimligi', 'xokimlik'];
+
     /** Longer than any real name: such a text is not looked at */
     private const MAX_LENGTH = 80;
 
@@ -57,9 +61,10 @@ final class PlaceNames
             return ['region' => null, 'district' => null];
         }
 
-        $regions = Region::query()->orderBy('id')->get(['id', 'name_uz']);
+        // Every column, not a list with name_ru: an earlier data migration calls this before that column exists
+        $regions = Region::query()->orderBy('id')->get();
         $foundRegion = $regionName === null ? null : self::only($regions->filter(
-            fn (Region $row) => self::same($regionName, (string) $row->getAttribute('name_uz'))
+            fn (Region $row) => self::isRow($regionName, $row)
         )->values()->all());
 
         $foundDistrict = null;
@@ -67,8 +72,8 @@ final class PlaceNames
             $foundDistrict = self::only(District::query()
                 ->when($foundRegion !== null, fn ($query) => $query->where('region_id', $foundRegion->getKey()))
                 ->orderBy('id')
-                ->get(['id', 'region_id', 'name_uz'])
-                ->filter(fn (District $row) => self::same($districtName, (string) $row->getAttribute('name_uz')))
+                ->get()
+                ->filter(fn (District $row) => self::isRow($districtName, $row))
                 ->values()
                 ->all());
             $foundRegion ??= $foundDistrict === null ? null : $regions->firstWhere('id', $foundDistrict->getAttribute('region_id'));
@@ -78,6 +83,24 @@ final class PlaceNames
             'region' => $foundRegion === null ? null : (string) $foundRegion->getAttribute('name_uz'),
             'district' => $foundDistrict === null || $foundRegion === null ? null : (string) $foundDistrict->getAttribute('name_uz'),
         ];
+    }
+
+    /**
+     * Whether two spellings are the same name of the same place.
+     */
+    public static function samePlace(string $one, string $other): bool
+    {
+        $named = self::parse($one);
+
+        return $named !== null && self::same($named, $other);
+    }
+
+    /**
+     * @param  array{base: string, kind: string|null}  $named
+     */
+    private static function isRow(array $named, Region|District $row): bool
+    {
+        return self::same($named, (string) $row->getAttribute('name_uz')) || self::same($named, (string) $row->getAttribute('name_ru'));
     }
 
     /**
@@ -117,7 +140,7 @@ final class PlaceNames
         foreach (preg_split('/[^a-z0-9]+/', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
             if (isset(self::KINDS[$word])) {
                 $kind = self::KINDS[$word];
-            } else {
+            } elseif (!in_array($word, self::OFFICE_WORDS, true)) {
                 $base[] = $word;
             }
         }

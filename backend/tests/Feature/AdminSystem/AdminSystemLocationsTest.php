@@ -157,4 +157,26 @@ class AdminSystemLocationsTest extends TestCase
         $this->adminJson('PATCH', "/system/districts/{$this->chilonzor->id}", $token, ['is_active' => false, 'reason' => "Vaqtincha yo'q"])->assertOk()->assertJsonPath('data.is_active', false);
         $this->adminJson('PATCH', "/system/districts/{$this->yunusobod->id}", $token, ['region_id' => 999999, 'reason' => 'Yo\'q viloyat'])->assertStatus(422)->assertJsonPath('code', 'region_not_found');
     }
+
+    public function test_renaming_to_another_place_drops_the_russian_name_and_the_mini_app_reads_it(): void
+    {
+        $token = $this->superToken();
+        $this->chilonzor->forceFill(['name_ru' => 'Чиланзарский район'])->save();
+        $this->andijon->forceFill(['name_ru' => 'Андижанская область'])->save();
+
+        // Only the writing changes: the same place keeps its Russian name
+        $this->adminJson('PATCH', "/system/districts/{$this->chilonzor->id}", $token, ['name' => 'CHILONZOR tumani', 'reason' => 'Yozilishi'])->assertOk();
+        $this->assertSame('Чиланзарский район', $this->chilonzor->refresh()->name_ru);
+
+        $this->app['auth']->forgetGuards();
+        $this->flushHeaders();
+        $districts = $this->actingAs(User::where('phone', '+998901234567')->sole(), 'sanctum')->getJson('/api/v1/locations')->assertOk()->json('data.districts');
+        $this->assertSame(['CHILONZOR tumani' => 'Чиланзарский район', 'Yunusobod tumani' => null], array_column($districts, 'name_ru', 'name'));
+
+        $this->app['auth']->forgetGuards();
+        $this->adminJson('PATCH', "/system/districts/{$this->chilonzor->id}", $token, ['name' => 'Yangihayot tumani', 'reason' => 'Boshqa tuman'])->assertOk();
+        $this->adminJson('PATCH', "/system/regions/{$this->andijon->id}", $token, ['name' => 'Namangan viloyati', 'reason' => 'Boshqa viloyat'])->assertOk();
+        $this->assertNull($this->chilonzor->refresh()->name_ru);
+        $this->assertNull($this->andijon->refresh()->name_ru);
+    }
 }

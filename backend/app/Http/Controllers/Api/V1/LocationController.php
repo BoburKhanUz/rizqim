@@ -19,12 +19,13 @@ class LocationController extends Controller
     /**
      * Regions and districts
      */
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{regions: list<array{id: int, name: string, is_active: bool}>, districts: list<array{id: int, region_id: int, name: string, is_active: bool}>}}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{regions: list<array{id: int, name: string, name_ru: string|null, is_active: bool}>, districts: list<array{id: int, region_id: int, name: string, name_ru: string|null, is_active: bool}>}}')]
     public function index(): JsonResponse
     {
-        // Every region and district in the order the team set (P4-31, Tizim → Viloyatlar va tumanlar), then by name
-        $regions = Region::orderBy('sort_order')->orderBy('name_uz')->get(['id', 'name_uz as name', 'is_active']);
-        $districts = District::orderBy('sort_order')->orderBy('name_uz')->get(['id', 'region_id', 'name_uz as name', 'is_active']);
+        // Every region and district in the order the team set (P4-31, Tizim → Viloyatlar va tumanlar), then by name.
+        // name_ru lets the Mini App recognise a place the geocoder names in Russian; it is not shown
+        $regions = Region::orderBy('sort_order')->orderBy('name_uz')->get(['id', 'name_uz as name', 'name_ru', 'is_active']);
+        $districts = District::orderBy('sort_order')->orderBy('name_uz')->get(['id', 'region_id', 'name_uz as name', 'name_ru', 'is_active']);
 
         return $this->success([
             'regions' => $regions,
