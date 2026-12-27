@@ -5581,7 +5581,8 @@ export interface paths {
          * Checkout attempt
          * @description What became of the caller's POST /orders with this Idempotency-Key (asked after a lost answer or a return from
          *     the payment page): `state` `placed` with `order_uuid`, `order_number`, `status` (of now) and, for an online
-         *     order that can still be paid, `payment_url` and `payment_expires_at`; or `in_progress`: ask again shortly.
+         *     order that can still be paid, `payment_url` and `payment_expires_at` (`placed` alone: the order was placed and is
+         *     with another account now); or `in_progress`: nothing is known yet, ask again shortly.
          *     404 `not_found`: nothing was placed with this key by this caller, and nothing will be: from this answer on
          *     POST /orders with the key is a 409 `attempt_abandoned`, also one that was sent before and comes late. The order
          *     is sent again with a new key. Keys are known for 24 hours. Works for the Mini App too, whether or not the customer app is switched on.
@@ -6350,6 +6351,8 @@ export interface paths {
          *     other refusal is the one `POST /orders` would give: 422 with `errors` (a dish sold out or stopped, a broken
          *     modifier rule, `errors.promo_code` for a code that no longer applies), 422 with `data.reason` for a delivery
          *     zone refusal, 400 with the reason otherwise (store closed, branch not found...). Money is decimal strings.
+         *     `keshbek_held_until` (ISO 8601) only in the customer app and only while it is so: keshbek does not pay from this
+         *     new device until then (`POST /orders` answers 400 `new_device_hold`).
          */
         post: operations["order.preview"];
         delete?: never;
@@ -36606,6 +36609,7 @@ export interface operations {
                             branch_id: number;
                             min_order_amount: string;
                             meets_min_order: boolean;
+                            keshbek_held_until?: string;
                         };
                     };
                 };

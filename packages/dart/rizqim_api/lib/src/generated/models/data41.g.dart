@@ -18,6 +18,7 @@ Data41 _$Data41FromJson(Map<String, dynamic> json) => Data41(
   branchId: (json['branch_id'] as num).toInt(),
   minOrderAmount: json['min_order_amount'] as String,
   meetsMinOrder: json['meets_min_order'] as bool,
+  keshbekHeldUntil: json['keshbek_held_until'] as String?,
 );
 
 Map<String, dynamic> _$Data41ToJson(Data41 instance) => <String, dynamic>{
@@ -30,4 +31,5 @@ Map<String, dynamic> _$Data41ToJson(Data41 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
   'min_order_amount': instance.minOrderAmount,
   'meets_min_order': instance.meetsMinOrder,
+  'keshbek_held_until': instance.keshbekHeldUntil,
 };

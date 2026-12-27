@@ -50951,7 +50951,7 @@
         "/v1/checkout/attempts/{key}": {
             "get": {
                 "operationId": "checkoutAttempt.show",
-                "description": "What became of the caller's POST /orders with this Idempotency-Key (asked after a lost answer or a return from\nthe payment page): `state` `placed` with `order_uuid`, `order_number`, `status` (of now) and, for an online\norder that can still be paid, `payment_url` and `payment_expires_at`; or `in_progress`: ask again shortly.\n404 `not_found`: nothing was placed with this key by this caller, and nothing will be: from this answer on\nPOST /orders with the key is a 409 `attempt_abandoned`, also one that was sent before and comes late. The order\nis sent again with a new key. Keys are known for 24 hours. Works for the Mini App too, whether or not the customer app is switched on.",
+                "description": "What became of the caller's POST /orders with this Idempotency-Key (asked after a lost answer or a return from\nthe payment page): `state` `placed` with `order_uuid`, `order_number`, `status` (of now) and, for an online\norder that can still be paid, `payment_url` and `payment_expires_at` (`placed` alone: the order was placed and is\nwith another account now); or `in_progress`: nothing is known yet, ask again shortly.\n404 `not_found`: nothing was placed with this key by this caller, and nothing will be: from this answer on\nPOST /orders with the key is a 409 `attempt_abandoned`, also one that was sent before and comes late. The order\nis sent again with a new key. Keys are known for 24 hours. Works for the Mini App too, whether or not the customer app is switched on.",
                 "summary": "Checkout attempt",
                 "tags": [
                     "Customer app"
@@ -55171,7 +55171,7 @@
         "/v1/orders/preview": {
             "post": {
                 "operationId": "order.preview",
-                "description": "Audit au4: what `POST /orders` would charge for this cart, priced by the same code, without placing anything:\nthe items subtotal at the menu's current prices, the promo code's discount (with its cap and minimum), the\ndelivery fee (the zone's or the store's), the branch's packaging lines (module packaging, never discounted) and\nthe total. The cart shows this total and sends it back as `expected_total`. No payment method is needed. An order\nbelow the minimum is still priced (`meets_min_order` false, `min_order_amount` the zone's or the store's); every\nother refusal is the one `POST /orders` would give: 422 with `errors` (a dish sold out or stopped, a broken\nmodifier rule, `errors.promo_code` for a code that no longer applies), 422 with `data.reason` for a delivery\nzone refusal, 400 with the reason otherwise (store closed, branch not found...). Money is decimal strings.",
+                "description": "Audit au4: what `POST /orders` would charge for this cart, priced by the same code, without placing anything:\nthe items subtotal at the menu's current prices, the promo code's discount (with its cap and minimum), the\ndelivery fee (the zone's or the store's), the branch's packaging lines (module packaging, never discounted) and\nthe total. The cart shows this total and sends it back as `expected_total`. No payment method is needed. An order\nbelow the minimum is still priced (`meets_min_order` false, `min_order_amount` the zone's or the store's); every\nother refusal is the one `POST /orders` would give: 422 with `errors` (a dish sold out or stopped, a broken\nmodifier rule, `errors.promo_code` for a code that no longer applies), 422 with `data.reason` for a delivery\nzone refusal, 400 with the reason otherwise (store closed, branch not found...). Money is decimal strings.\n`keshbek_held_until` (ISO 8601) only in the customer app and only while it is so: keshbek does not pay from this\nnew device until then (`POST /orders` answers 400 `new_device_hold`).",
                 "summary": "Preview an order's total (checkout)",
                 "tags": [
                     "Orders"
@@ -55409,6 +55409,9 @@
                                                 },
                                                 "meets_min_order": {
                                                     "type": "boolean"
+                                                },
+                                                "keshbek_held_until": {
+                                                    "type": "string"
                                                 }
                                             },
                                             "required": [

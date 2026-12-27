@@ -20,6 +20,7 @@ class Data41 {
     required this.branchId,
     required this.minOrderAmount,
     required this.meetsMinOrder,
+    this.keshbekHeldUntil,
   });
 
   factory Data41.fromJson(Map<String, Object?> json) => _$Data41FromJson(json);
@@ -39,6 +40,8 @@ class Data41 {
   final String minOrderAmount;
   @JsonKey(name: 'meets_min_order')
   final bool meetsMinOrder;
+  @JsonKey(name: 'keshbek_held_until')
+  final String? keshbekHeldUntil;
 
   Map<String, Object?> toJson() => _$Data41ToJson(this);
 }

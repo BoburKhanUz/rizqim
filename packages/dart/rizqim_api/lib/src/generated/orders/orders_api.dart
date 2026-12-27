@@ -136,6 +136,8 @@ abstract class OrdersApi {
   /// other refusal is the one `POST /orders` would give: 422 with `errors` (a dish sold out or stopped, a broken.
   /// modifier rule, `errors.promo_code` for a code that no longer applies), 422 with `data.reason` for a delivery.
   /// zone refusal, 400 with the reason otherwise (store closed, branch not found...). Money is decimal strings.
+  /// `keshbek_held_until` (ISO 8601) only in the customer app and only while it is so: keshbek does not pay from this.
+  /// new device until then (`POST /orders` answers 400 `new_device_hold`).
   @POST('/v1/orders/preview')
   Future<PostV1OrdersPreviewResponse> orderPreview({
     @Body() required V1OrdersPreviewRequestBody body,
