@@ -478,6 +478,30 @@ services:
       retries: 3
       start_period: 10s
 
+  # links.rizqim.uz: mijoz ilovasining havolalari (infra/links, statik nginx, 8080): /.well-known/assetlinks.json va
+  # to'lovdan qaytish sahifasi /p/<buyurtma uuid>. ODATDA O'CHIQ: faqat `links` profili bilan yig'iladi va ishga tushadi
+  # (`docker compose --profile links up -d links` yoki .env da COMPOSE_PROFILES=links); profilsiz `docker compose up`,
+  # `build`, `pull` uni ko'rmaydi. Yig'ish ANDROID_CERT_SHA256 (imzo sertifikati barmoq izi) siz to'xtaydi
+  # (LINKS_TEST_MODE=1: sinov yig'ilishi, hech narsani bog'lamaydi). So'rov jurnali yozilmaydi (yo'lda buyurtma uuid bor).
+  links:
+    profiles: ["links"]
+    build:
+      context: ./infra/links
+      args:
+        ANDROID_CERT_SHA256: ${ANDROID_CERT_SHA256:-}
+        ANDROID_PACKAGE: ${ANDROID_PACKAGE:-}
+        MINIAPP_URL: ${LINKS_MINIAPP_URL:-}
+        LINKS_TEST_MODE: ${LINKS_TEST_MODE:-}
+    restart: unless-stopped
+    ports:
+      - "${LINKS_BIND:-127.0.0.1}:${LINKS_PORT:-8093}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
   # Hamkor veb-panel (partner/web, Next.js; restoran egasi va xodimlari, SMS kod bilan kiradi). Tashqi TLS proksi uni
   # alohida hostda beradi: panel.<domen> -> PARTNER_WEB_PORT (Mini App FRONTEND_PORT da bo'lgani kabi). Sozlamalar
   # runtime'da o'qiladi (image har muhitda bir xil): Next serveri backend'ga compose tarmog'i ichida (API_BASE_URL),

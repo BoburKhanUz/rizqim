@@ -46,6 +46,12 @@ services:
   pos-site:
     image: ${IMAGE_PREFIX:-rizqim-local}/pos-site:${IMAGE_TAG:-latest}
     build: !reset null
+  # Faqat `links` profili bilan (docker-compose.yml): profilsiz `config --images`, `pull` va deploy.sh kutishi uni
+  # ko'rmaydi. Image'ni deploy.yml HALI YIG'MAYDI: matritsaga qo'shilmaguncha serverning .env iga COMPOSE_PROFILES=links
+  # yozilmaydi (aks holda `pull` yiqiladi va deploy to'xtaydi)
+  links:
+    image: ${IMAGE_PREFIX:-rizqim-local}/links:${IMAGE_TAG:-latest}
+    build: !reset null
   postgres:
     image: ${IMAGE_PREFIX:-rizqim-local}/postgres:${IMAGE_TAG_POSTGRES:-${IMAGE_TAG:-latest}}
     build: !reset null

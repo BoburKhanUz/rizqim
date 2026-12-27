@@ -842,6 +842,18 @@ jobs:
       - name: Landing static checks
         run: node infra/landing/tests/check.mjs
 
+      # links.rizqim.uz (off by default: the compose profile `links`)
+      - uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: infra/links/Dockerfile
+          failure-threshold: error
+
+      - name: Links page static checks
+        run: node infra/links/tests/check.mjs
+
+      - name: Links image builds (test mode)
+        run: docker build --build-arg LINKS_TEST_MODE=1 -t rizqim-links:ci infra/links
+
       # The build itself fails if redis/uv do not load (backend/Dockerfile); then check Reverb really gets the libuv loop
       - name: Backend image has ext-uv and Reverb uses it
         run: |
