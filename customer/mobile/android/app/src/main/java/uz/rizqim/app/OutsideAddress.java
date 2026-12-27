@@ -14,12 +14,19 @@ final class OutsideAddress {
 
     private OutsideAddress() {}
 
+    /** The address with its scheme in small letters: Android looks for who opens it by the exact letters. */
+    static String normal(String url) {
+        int colon = url == null ? -1 : url.indexOf(':');
+        return colon < 0 ? url : url.substring(0, colon).toLowerCase(Locale.ROOT) + url.substring(colon);
+    }
+
     /** Never intent:, file:, content: or another app's own scheme: a link in a store's text must not reach into the phone. */
-    static boolean isAllowed(String url) {
-        if (url == null) return false;
+    static boolean isAllowed(String address) {
+        if (address == null) return false;
+        String url = normal(address);
         int colon = url.indexOf(':');
-        if (colon < 0 || !SCHEMES.contains(url.substring(0, colon).toLowerCase(Locale.ROOT))) return false;
-        return !url.regionMatches(true, 0, "https:", 0, 6) || isWebPage(url);
+        if (colon < 0 || !SCHEMES.contains(url.substring(0, colon))) return false;
+        return !url.startsWith("https:") || isWebPage(url);
     }
 
     static boolean isWebPage(String url) {
@@ -27,8 +34,9 @@ final class OutsideAddress {
     }
 
     /** Where the page may go by itself (a link, a script, a redirect). `app`: the app's own address, without a path. */
-    static Way wayOf(String url, String app) {
-        if (url == null) return Way.NOWHERE;
+    static Way wayOf(String address, String app) {
+        if (address == null) return Way.NOWHERE;
+        String url = normal(address);
         if (url.equals(app) || url.startsWith(app + "/") || url.startsWith(app + "?") || url.startsWith(app + "#")) return Way.HERE;
         return isAllowed(url) ? Way.OUT : Way.NOWHERE;
     }

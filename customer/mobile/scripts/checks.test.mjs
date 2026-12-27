@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -95,19 +95,110 @@ test('build.sh refuses a release without an https server address, before anythin
 })
 
 const RELEASE = {
-  VITE_API_URL: 'https://api.example.uz/api/v1',
+  VITE_API_URL: 'https://api.rizqim.uz/api/v1',
   FIREBASE_APP_ID: 'x', FIREBASE_API_KEY: 'x', FIREBASE_SENDER_ID: 'x', FIREBASE_PROJECT_ID: 'x',
 }
 
+// The scripts in a repository of their own, with the version that goes out
+function releaseFolder(t) {
+  const repo = repository(t)
+  const mobile = join(repo.root, 'customer/mobile')
+  mkdirSync(join(mobile, 'scripts'))
+  for (const name of ['release.sh', 'build.sh', 'check-release.sh', 'check-versions.sh', 'check-versions.mjs']) cpSync(script(name), join(mobile, 'scripts', name))
+  cpSync(script('../servers.txt'), join(mobile, 'servers.txt'))
+  return { ...repo, mobile }
+}
+
+const cleanEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(?:FIREBASE_|VITE_)/.test(name)))
+
+test('the servers of a release are the ones the server settings name', () => {
+  const listed = readFileSync(script('../servers.txt'), 'utf8').split('\n').filter((line) => line && !line.startsWith('#'))
+  const hosts = ['production', 'staging'].map((name) => /^APP_URL=(\S+)$/m.exec(readFileSync(script(`../../../backend/.env.${name}.example`), 'utf8'))[1])
+  assert.deepEqual(listed, hosts.map((host) => `${host}/api/v1`))
+})
+
+test('check-release: a listed server and a version that never went out', (t) => {
+  const repo = releaseFolder(t)
+  const check = (url = RELEASE.VITE_API_URL) => spawnSync('bash', [join(repo.mobile, 'scripts/check-release.sh')], { encoding: 'utf8', env: { ...cleanEnv, VITE_API_URL: url } })
+  assert.equal(check().stdout, 'api.rizqim.uz\n')
+  assert.equal(check('https://api.stg.rizqim.uz/api/v1').stdout, 'api.stg.rizqim.uz\n')
+  assert.equal(check('https://api.example.uz/api/v1').status, 1)
+  repo.release('customer-app-v1.0.0')
+  // On the very commit of the tag: a check of it passes, a second release of it does not
+  assert.equal(run('check-versions.sh', repo.root).status, 0)
+  assert.match(check().stderr, /versionCode 1 is not above 1/)
+  repo.version(2, '1.0.0')
+  assert.match(check().stderr, /versionName 1\.0\.0 has gone out already/)
+  repo.version(2, '1.0.1')
+  assert.equal(check().status, 0)
+})
+
+test('build.sh: a clean bundle folder, no debug panel, no fake phone, whatever this machine is set to', (t) => {
+  const { mobile, root } = releaseFolder(t)
+  const bin = join(root, 'bin')
+  mkdirSync(bin)
+  // In place of vite: writes down what it was given and stops the build there
+  writeFileSync(join(bin, 'npx'), '#!/usr/bin/env bash\nenv | grep "^VITE_" | sort > "$SEEN"\nls -d dist-app* >> "$SEEN" 2>/dev/null\nexit 9\n', { mode: 0o755 })
+  const seen = join(root, 'seen')
+  const build = (kind, env) => {
+    for (const name of ['dist-app', 'dist-app-demo']) {
+      mkdirSync(join(root, 'customer/miniapp', name), { recursive: true })
+      writeFileSync(join(root, 'customer/miniapp', name, 'old.js'), '')
+    }
+    rmSync(seen, { force: true })
+    const result = spawnSync('bash', [join(mobile, 'scripts/build.sh'), kind], { encoding: 'utf8', env: { ...cleanEnv, PATH: `${bin}:${process.env.PATH}`, SEEN: seen, ...env } })
+    return { ...result, given: existsSync(seen) ? readFileSync(seen, 'utf8').trim().split('\n') : null }
+  }
+  const release = build('release', { VITE_API_URL: RELEASE.VITE_API_URL, VITE_FAKE_NATIVE: 'true', VITE_DEMO: 'true' })
+  assert.deepEqual(release.given, ['VITE_API_URL=https://api.rizqim.uz/api/v1', 'VITE_APP_DEBUG=', 'VITE_DEMO=', 'VITE_FAKE_NATIVE=', 'dist-app-demo'])
+  const demo = build('demo', { VITE_API_URL: RELEASE.VITE_API_URL, VITE_FAKE_NATIVE: 'true' })
+  assert.deepEqual(demo.given, ['VITE_API_URL=', 'VITE_APP_DEBUG=', 'VITE_DEMO=true', 'VITE_FAKE_NATIVE=', 'dist-app'])
+  for (const kind of ['release', 'demo']) {
+    const refused = build(kind, { VITE_API_URL: RELEASE.VITE_API_URL, VITE_APP_DEBUG: 'true' })
+    assert.equal(refused.status, 1)
+    assert.match(refused.stderr, /VITE_APP_DEBUG/)
+    assert.equal(refused.given, null)
+  }
+})
+
+test('write-key-properties: Gradle reads back the very password', (t) => {
+  const dir = folder(t)
+  const file = join(dir, 'key.properties')
+  // As android/app/build.gradle reads it
+  writeFileSync(join(dir, 'Read.java'), `class Read { public static void main(String[] a) throws Exception {
+    var keys = new java.util.Properties();
+    try (var in = java.nio.file.Files.newBufferedReader(java.nio.file.Path.of(a[0]))) { keys.load(in); }
+    var out = new StringBuilder();
+    for (var name : new String[] { "storeFile", "storePassword", "keyAlias", "keyPassword" }) out.append(keys.getProperty(name)).append('\\n');
+    System.out.write(out.toString().getBytes("UTF-8")); System.out.flush(); } }`)
+  const java = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin/java') : 'java'
+  const secrets = { KEYSTORE_PASSWORD: 'a\\b\\\\n\\u0041', KEY_ALIAS: ' two=words: #!', KEY_PASSWORD: "\\tail's $HOME `x` ü\\" }
+  const written = spawnSync('bash', [script('write-key-properties.sh'), file], { encoding: 'utf8', env: { ...process.env, ...secrets } })
+  assert.equal(written.status, 0, written.stderr)
+  assert.equal(statSync(file).mode & 0o777, 0o600)
+  const read = spawnSync(java, [join(dir, 'Read.java'), file], { encoding: 'utf8' })
+  assert.equal(read.stdout, `release.keystore\n${Object.values(secrets).join('\n')}\n`, read.stderr)
+})
+
+test('check-ran: skipped, failed or missing tests are no success', (t) => {
+  const file = join(folder(t), 'TEST-x.xml')
+  const suite = (tests, skipped, failures = 0) => writeFileSync(file, `<?xml version="1.0"?>\n<testsuite name="x" tests="${tests}" skipped="${skipped}" failures="${failures}" errors="0" timestamp="t">\n</testsuite>\n`)
+  assert.equal(run('check-ran.sh', file, '3').status, 1)
+  suite(3, 0)
+  assert.equal(run('check-ran.sh', file, '3').status, 0)
+  for (const [tests, skipped, failures] of [[3, 3], [3, 1], [0, 0], [2, 0], [3, 0, 1]]) {
+    suite(tests, skipped, failures)
+    assert.equal(run('check-ran.sh', file, '3').status, 1, `${tests} ${skipped}`)
+  }
+  writeFileSync(file, '')
+  assert.equal(run('check-ran.sh', file, '3').status, 1)
+})
+
 test('release.sh refuses before anything is built: no key, no Firebase, no server', (t) => {
   // A copy of the scripts beside an android folder of its own: what is missing is missing whatever this machine has
-  const dir = folder(t)
-  mkdirSync(join(dir, 'android'))
-  mkdirSync(join(dir, 'scripts'))
-  for (const name of ['release.sh', 'build.sh']) cpSync(script(name), join(dir, 'scripts', name))
+  const dir = releaseFolder(t).mobile
   const release = (env) => {
-    const clean = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(?:FIREBASE_|VITE_)/.test(name)))
-    const result = spawnSync('bash', [join(dir, 'scripts/release.sh'), join(dir, 'out')], { encoding: 'utf8', env: { ...clean, ...env } })
+    const result = spawnSync('bash', [join(dir, 'scripts/release.sh'), join(dir, 'out')], { encoding: 'utf8', env: { ...cleanEnv, ...env } })
     assert.equal(result.status, 1, result.stderr)
     return result.stderr
   }
@@ -115,7 +206,7 @@ test('release.sh refuses before anything is built: no key, no Firebase, no serve
 
   writeFileSync(join(dir, 'android/key.properties'), 'storeFile=release.keystore\n')
   for (const name of Object.keys(RELEASE).filter((name) => name.startsWith('FIREBASE_'))) assert.match(release({ ...RELEASE, [name]: '' }), new RegExp(name))
-  for (const url of ['', 'http://api.example.uz/api/v1', 'https://api.example.uz', 'https://localhost/api/v1', 'https://10.0.0.5/api/v1']) {
+  for (const url of ['', 'http://api.example.uz/api/v1', 'https://api.example.uz', 'https://localhost/api/v1', 'https://10.0.0.5/api/v1', 'https://api.example.uz/api/v1', 'https://api.rizqim.uz.evil.example/api/v1', 'https://api.rizqim.uz/api/v1/', '# The servers']) {
     assert.match(release({ ...RELEASE, VITE_API_URL: url }), /VITE_API_URL/, url)
   }
   // What the store's Data safety answers say is not sent

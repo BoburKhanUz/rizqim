@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RefreshOutcome, SessionBridge } from './SessionBridge';
 
 // The installed app's session. The unit tests are built for Telegram (#platform-impl): here the app's own modules stand
@@ -174,6 +174,14 @@ describe('renewing', () => {
     expect(app.useSession.getState()).toMatchObject({ phase: 'signedOut', farewell: 'ended' });
   });
 
+  it('an erased account leaves nothing with the plugin either: the open attempt has the phone and the address', async () => {
+    const { bridge, app } = await signedIn({ refresh: vi.fn((): Promise<RefreshOutcome> => Promise.resolve({ state: 'ended', reason: 'account_erased' })) });
+    bridge.values.set('checkout-attempt:7', '{"key":"k","fingerprint":"the phone and the address"}');
+    expect(await app.renewSession()).toBeNull();
+    expect(app.useSession.getState()).toMatchObject({ phase: 'signedOut', farewell: 'erased' });
+    expect([...bridge.values.keys()]).toEqual([]);
+  });
+
   it('a renewal that comes back after a sign-out changes nothing', async () => {
     let answer: (outcome: RefreshOutcome) => void = () => {};
     const { app } = await signedIn({ refresh: vi.fn(() => new Promise<RefreshOutcome>((resolve) => (answer = resolve))) });
@@ -191,6 +199,47 @@ describe('renewing', () => {
     expect(bridge.refresh).not.toHaveBeenCalled();
     await app.beginSession(signInData(7, { token_expires_at: new Date(Date.now() + 20_000).toISOString() }));
     expect(await app.freshToken()).toBe('access-new');
+  });
+});
+
+describe('a phone whose clock is wrong', () => {
+  const MINUTE = 60_000;
+  // What the server says, by its own right clock
+  const serverSays = () => new Date(Date.now() - ahead + 15 * MINUTE).toISOString();
+  let ahead = 0;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([['14 minutes ahead', 14 * MINUTE], ['a year ahead', 365 * 24 * 60 * MINUTE], ['a year behind', -365 * 24 * 60 * MINUTE], ['right', 0]])('%s: renews once in fifteen minutes, not with every look', async (_, off) => {
+    ahead = off;
+    const refresh = vi.fn((): Promise<RefreshOutcome> => Promise.resolve({ state: 'renewed', session: { accessToken: 'access-new', accessTokenExpiresAt: serverSays() } }));
+    fakeBridge({ refresh });
+    const app = await load();
+    await app.startSession();
+    await app.beginSession(signInData(7, { token_expires_at: serverSays() }));
+    // As gate/account.ts looks: every 30 seconds, for an hour
+    for (let looks = 0; looks < 120; looks++) {
+      vi.setSystemTime(Date.now() + 30_000);
+      await app.freshToken();
+    }
+    expect(refresh.mock.calls.length).toBeGreaterThanOrEqual(4);
+    expect(refresh.mock.calls.length).toBeLessThanOrEqual(6);
+  });
+
+  it('a clock that was set back meanwhile makes the token old, not young', async () => {
+    ahead = 60 * MINUTE;
+    const bridge = fakeBridge();
+    const app = await load();
+    await app.startSession();
+    await app.beginSession(signInData(7, { token_expires_at: new Date(Date.now() + 15 * MINUTE).toISOString() }));
+    vi.setSystemTime(Date.now() - 60 * MINUTE);
+    await app.freshToken();
+    expect(bridge.refresh).toHaveBeenCalledTimes(1);
   });
 });
 

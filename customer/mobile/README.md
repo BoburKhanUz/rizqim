@@ -23,14 +23,18 @@ APK: `android/app/build/outputs/apk/{demo,prod}/release/`. `build.sh` hajm (25 M
 
 Namuna ma'lumoti haqiqiy ilovaga tushib qolmaydi: Vite, Gradle va `check-manifest.sh` har biri alohida to'xtatadi.
 
-* **Versiya:** `android/version.properties`. Har relizda `versionCode` oshadi (`scripts/check-versions.sh`, teg `customer-app-v*`).
+* **Versiya:** `android/version.properties`. Har relizda `versionCode` oshadi (`scripts/check-versions.sh`, teg `customer-app-v*`; `--release`: teg
+  qo'yilgan commit'ning o'zida ham).
+* **Server manzili:** relizda faqat `servers.txt` dagilar (`scripts/check-release.sh`); ro'yxat `backend/.env.*.example` dagi
+  `APP_URL` bilan bir xil bo'lishini test tekshiradi.
 * **Imzo:** `android/key.properties` (git'da yo'q). Bo'lmasa debug kaliti bilan imzolanadi, bu faqat sinash uchun.
+  Faylni `scripts/write-key-properties.sh` yozadi: paroldagi `\` ni qo'lda yozganda ikki marta yozish kerak.
   `./gradlew -PrequireReleaseSigning` kalitsiz yig'ishni to'xtatadi.
 * **Push:** `FIREBASE_APP_ID`, `FIREBASE_API_KEY`, `FIREBASE_SENDER_ID`, `FIREBASE_PROJECT_ID` muhit o'zgaruvchilari. Bo'lmasa
   push o'chiq, ilova qolgan hamma narsada ishlaydi.
 * **Capacitor versiyasi** shu papkada va `customer/miniapp` da bir xil bo'lishi shart.
 * **CI** (`.github/workflows/ci.yml`): `customer-app` (skriptlar, Java testlari, ikkala APK), `customer-app-web` (faqat shu papka
   o'zgarganda: platforma chegarasi, to'plamlar, sahifa brauzerda), `customer-app-server` (`check-server.sh`).
-* **Reliz:** `.github/workflows/release-customer.yml` (qo'lda ishga tushiriladi) `scripts/release.sh` bilan imzolangan AAB va APK
+* **Reliz:** `.github/workflows/release-customer.yml` (qo'lda, faqat `main` dan ishga tushiriladi) `scripts/release.sh` bilan imzolangan AAB va APK
   yig'adi, hech qayerga chiqarmaydi. Egasi nima tayyorlaydi va qadamlar: docs/CUSTOMER_APP.md.
 * **Serverda yoqish va o'chirish:** docs/OPERATIONS.md, 48.

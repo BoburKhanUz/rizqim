@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const root = process.argv[2]
+const [root, kind] = process.argv.slice(2)
 const VERSION_FILE = 'customer/mobile/android/version.properties'
 const problems = []
 
@@ -19,10 +19,11 @@ if (!/^\d+\.\d+\.\d+$/.test(now.name)) problems.push(`${VERSION_FILE}: versionNa
 const [lastTag] = git('tag', '--list', 'customer-app-v*', '--sort=-version:refname').split('\n').filter(Boolean)
 if (lastTag) {
   const last = readVersion(git('show', `${lastTag}:${VERSION_FILE}`))
-  // The tag of this very commit is this version, not the one before
-  const same = git('rev-list', '-n1', lastTag) === git('rev-parse', 'HEAD') && last.code === now.code
+  // The tag of this very commit is this version, not the one before: a check of that commit passes, a second release does not
+  const same = kind !== 'release' && git('rev-list', '-n1', lastTag) === git('rev-parse', 'HEAD') && last.code === now.code
   if (!same && !(now.code > last.code)) problems.push(`versionCode ${now.code} is not above ${last.code} of ${lastTag}: a phone would refuse the update`)
 }
+if (kind === 'release' && git('tag', '--list', `customer-app-v${now.name}`)) problems.push(`versionName ${now.name} has gone out already: the tag customer-app-v${now.name} is there`)
 
 const json = (path) => JSON.parse(readFileSync(join(root, path), 'utf8'))
 const versions = {}

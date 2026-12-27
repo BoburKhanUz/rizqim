@@ -38,7 +38,9 @@ final class HttpWire implements Wire {
             connection.setInstanceFollowRedirects(false);
             connection.setUseCaches(false);
             connection.setDoOutput(true);
-            connection.setFixedLengthStreamingMode(bytes.length);
+            // Not streamed: Java's own HTTP client gives no body of a 401 then, and the server's reason is in it.
+            // A connection of its own for each request: only one used before is given up and the request sent again unasked
+            connection.setRequestProperty("Connection", "close");
             connection.setRequestProperty("Content-Type", "application/json");
             connection.setRequestProperty("Accept", "application/json");
             if (bearer != null) connection.setRequestProperty("Authorization", "Bearer " + bearer);

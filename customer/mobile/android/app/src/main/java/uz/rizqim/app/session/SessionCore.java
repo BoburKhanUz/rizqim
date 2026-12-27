@@ -33,6 +33,9 @@ class SessionCore {
     private static final long[] REPEAT_AFTER_MS = { 0, 1_000 };
     private static final long REPEAT_WITHIN_MS = 15_000;
 
+    /** The message of the server's 401 (packages/api-spec/fixtures/customer/error.401.json). */
+    private static final String UNAUTHENTICATED = "Unauthenticated.";
+
     // Names in the vault. '/' is not allowed in a store key, so the page's keys can never name one that is not its own.
     private static final String ACCESS = "session/access";
     private static final String ACCESS_EXPIRES = "session/access_expires";
@@ -69,7 +72,7 @@ class SessionCore {
         try {
             install = install();
         } catch (Vault.Unreadable e) {
-            return map("status", 503, "data", null, "message", "", "retryAfter", null); // a new id would be another phone
+            return notNow(); // a new id would be another phone
         }
         return step("/auth/phone/verify", map("phone", phone, "code", code, "device",
             map("type", "customer_mobile", "uuid", install, "name", deviceName, "platform", "android", "app_version", appVersion)));
@@ -95,6 +98,9 @@ class SessionCore {
         resendSignOuts();
         changing.lock();
         try {
+            // A sign-out the phone could not finish: the next session would take the place of the token it still has to send
+            if (leaving()) finishSignOut();
+            if (leaving()) return notNow();
             Wire.Reply reply = wire.post(path, body, null);
             if (reply.status == 200 && hasPair(reply)) signIn(reply);
             return map("status", reply.status, "data", withoutNativeFields(dataOf(reply)), "message", messageOf(reply), "retryAfter", retryAfterOf(reply));
@@ -103,10 +109,15 @@ class SessionCore {
         }
     }
 
+    private static Map<String, Object> notNow() {
+        return map("status", 503, "data", null, "message", "", "retryAfter", null);
+    }
+
     // --- the session
 
     /** What the page may know of the stored session; null: signed out. {@link Vault.Unreadable}: nobody can say now. */
     Map<String, Object> current() {
+        if (leaving()) return null;
         String access = vault.read(ACCESS);
         if (access == null || vault.read(REFRESH) == null) return null;
         String expires = vault.read(ACCESS_EXPIRES);
@@ -149,6 +160,7 @@ class SessionCore {
     private Map<String, Object> spendRefreshToken() {
         changing.lock();
         try {
+            if (leaving()) return map("state", "ended", "reason", null);
             String refresh = vault.read(REFRESH);
             String device = vault.read(DEVICE);
             if (refresh == null || device == null) {
@@ -158,14 +170,17 @@ class SessionCore {
             Map<String, Object> body = map("refresh_token", refresh, "device_uuid", device);
             Wire.Reply reply = postUntilHeard(body);
             if (reply.status == 200 && hasPair(reply)) {
+                // Written also when the person signed out meanwhile: then it is the pair to revoke, and nobody's session
                 vault.write(pairOf(reply));
-                return map("state", "renewed", "session", current());
+                Map<String, Object> session = current();
+                return session == null ? map("state", "ended", "reason", null) : map("state", "renewed", "session", session);
             }
-            Map<String, Object> data = dataOf(reply);
-            Object reason = data == null ? null : data.get("reason");
-            if (reply.status == 401 || (reply.status == 403 && reason instanceof String)) {
-                forgetSession();
-                return map("state", "ended", "reason", reason instanceof String ? reason : null);
+            // Only the server's own refusal, which always says why, ends a session: a bare 401 or 403 can be anybody's on the way
+            String reason = reasonOf(reply);
+            if ((reply.status == 401 || reply.status == 403) && reason != null) {
+                if (reason.equals("account_erased")) wipe();
+                else forgetSession();
+                return map("state", "ended", "reason", reason);
             }
             return map("state", "unavailable", "status", reply.status);
         } catch (Vault.Unreadable e) {
@@ -182,7 +197,7 @@ class SessionCore {
         int status = reply.status;
         for (long after : REPEAT_AFTER_MS) {
             // Somebody waiting (a sign-out) needs no new pair
-            if (!isLost(reply) || changing.hasQueuedThreads()) break;
+            if (!isLost(reply) || changing.hasQueuedThreads() || leaving()) break;
             if (after > 0) pause(after);
             if (now() - begun > REPEAT_WITHIN_MS) break;
             reply = wire.post("/auth/refresh", body, null);
@@ -207,36 +222,68 @@ class SessionCore {
         return System.nanoTime() / 1_000_000;
     }
 
+    /**
+     * The mark goes to the disk first: a refresh that hangs holds the lock for up to 20 s, and whenever the process dies from
+     * here on, the next start finds the person signed out and finishes the rest ({@link #resendSignOuts}).
+     */
     Map<String, Object> signOut() {
+        Map<String, String> mark = ofThePerson();
+        mark.put(Vault.SIGNING_OUT, "1");
+        vault.write(mark);
         changing.lock();
         try {
-            String refresh;
-            String access;
-            try {
-                refresh = vault.read(REFRESH);
-                access = vault.read(ACCESS);
-            } catch (Vault.Unreadable e) {
-                wipe(null); // signed out here whatever the phone can read
-                return map("told", false);
-            }
-            if (refresh == null) {
-                wipe(null);
-                return map("told", true);
-            }
-            // The device is signed out before the server is asked: a process killed meanwhile must not open signed in
-            wipe(refresh);
-            boolean told = heard(wire.post("/auth/logout", map("refresh_token", refresh), access));
-            if (told) forgetUnheard(refresh);
-            return map("told", told);
+            // Without the mark somebody else has finished it meanwhile: whoever is signed in now is not the one who left
+            return map("told", leaving() ? finishSignOut() : !hasUnheard());
         } finally {
             changing.unlock();
         }
     }
 
+    /** Somebody signed out, and that is not finished. */
+    private boolean leaving() {
+        return vault.read(Vault.SIGNING_OUT) != null;
+    }
+
+    /** Under the lock. Whether the server heard of it; the mark stays only while the token cannot be read or put aside. */
+    private boolean finishSignOut() {
+        String refresh;
+        String access = null;
+        try {
+            refresh = vault.read(REFRESH);
+        } catch (Vault.Unreadable e) {
+            keepOnlyTheToken();
+            return false;
+        }
+        if (refresh == null) {
+            wipe();
+            return !hasUnheard();
+        }
+        try {
+            access = vault.read(ACCESS);
+        } catch (Vault.Unreadable e) {
+            // the refresh token alone will do
+        }
+        boolean aside = putAside(refresh);
+        if (!aside) keepOnlyTheToken();
+        boolean told = heard(wire.post("/auth/logout", map("refresh_token", refresh), access));
+        if (told && aside) forgetUnheard(refresh);
+        else if (told) wipe();
+        return told;
+    }
+
     /** The sign-outs the server never heard of: when the app comes to the front, and before every step of a sign-in. */
     void resendSignOuts() {
+        vault.settle();
         if (!resending.tryLock()) return;
         try {
+            if (leaving()) {
+                changing.lock();
+                try {
+                    if (leaving() && !finishSignOut()) return;
+                } finally {
+                    changing.unlock();
+                }
+            }
             for (String refresh : unheard()) {
                 if (!heard(wire.post("/auth/logout", map("refresh_token", refresh), null))) return;
                 changing.lock();
@@ -253,8 +300,9 @@ class SessionCore {
         }
     }
 
+    /** 200, or the server's own 401: it knows of no such session. Anything else may never have reached the server. */
     private static boolean heard(Wire.Reply reply) {
-        return reply.status >= 200 && reply.status < 500 && reply.status != 408 && reply.status != 429;
+        return reply.status == 200 || (reply.status == 401 && (reasonOf(reply) != null || messageOf(reply).equals(UNAUTHENTICATED)));
     }
 
     // --- the device and the page's own small values
@@ -263,7 +311,7 @@ class SessionCore {
     Map<String, Object> device() {
         String device;
         try {
-            device = vault.read(DEVICE);
+            device = leaving() ? null : vault.read(DEVICE);
         } catch (Vault.Unreadable e) {
             device = null;
         }
@@ -350,23 +398,53 @@ class SessionCore {
         return gone;
     }
 
-    /** Everything of the person; `unheard`: the refresh token whose sign-out is about to be sent. */
-    private void wipe(String unheard) {
-        Map<String, String> changes = namesFrom("session/");
-        changes.putAll(namesFrom(PAGE));
-        changes.put(ACCOUNT, null);
-        if (unheard != null) {
-            List<String> waiting;
-            try {
-                waiting = unheard();
-            } catch (Vault.Unreadable e) {
-                waiting = new ArrayList<>();
-            }
-            waiting.add(unheard);
-            while (waiting.size() > MOST_UNHEARD) waiting.remove(0);
-            changes.put(UNHEARD, String.join("\n", waiting));
+    /** What the phone keeps of the person beside the session. */
+    private Map<String, String> ofThePerson() {
+        Map<String, String> gone = namesFrom(PAGE);
+        gone.put(ACCOUNT, null);
+        return gone;
+    }
+
+    private Map<String, String> everything() {
+        Map<String, String> gone = ofThePerson();
+        gone.putAll(namesFrom("session/"));
+        gone.put(Vault.SIGNING_OUT, null);
+        return gone;
+    }
+
+    private void wipe() {
+        vault.write(everything());
+    }
+
+    /** Behind the mark, sealed as it lies: sent when the phone can read it again. */
+    private void keepOnlyTheToken() {
+        Map<String, String> gone = everything();
+        gone.remove(REFRESH);
+        gone.remove(Vault.SIGNING_OUT);
+        vault.write(gone);
+    }
+
+    /** Wipes everything and puts the token among the unheard sign-outs, in one step; false: the phone cannot do that now. */
+    private boolean putAside(String refresh) {
+        List<String> waiting;
+        try {
+            waiting = unheard();
+        } catch (Vault.Unreadable e) {
+            return false;
         }
-        vault.write(changes);
+        waiting.add(refresh);
+        while (waiting.size() > MOST_UNHEARD) waiting.remove(0);
+        Map<String, String> changes = everything();
+        changes.put(UNHEARD, String.join("\n", waiting));
+        return vault.writeIfSealed(changes);
+    }
+
+    private boolean hasUnheard() {
+        try {
+            return !unheard().isEmpty();
+        } catch (Vault.Unreadable e) {
+            return true;
+        }
     }
 
     private List<String> unheard() {
@@ -384,6 +462,13 @@ class SessionCore {
     private static Map<String, Object> dataOf(Wire.Reply reply) {
         Object data = reply.body == null ? null : reply.body.get("data");
         return data instanceof Map ? (Map<String, Object>) data : null;
+    }
+
+    /** The server's word for why it refused; null: it gave none, or the answer is not the server's. */
+    private static String reasonOf(Wire.Reply reply) {
+        Map<String, Object> data = dataOf(reply);
+        Object reason = data == null ? null : data.get("reason");
+        return reason instanceof String ? (String) reason : null;
     }
 
     private static String messageOf(Wire.Reply reply) {

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import requests from '../../../../../../packages/api-spec/fixtures/customer-requests.json';
+import { isSending, sendOrder } from '../../../lib/checkoutAttempt';
 import { queryClient } from '../../../lib/queryClient';
 import { currentTelegramId } from '../../../lib/session';
 import api from '../../../services/api';
@@ -42,6 +43,21 @@ describe('what the phone’s events do in the app', () => {
     const pages = window.history.length;
     openPath('/orders');
     expect(window.history.length).toBe(pages);
+  });
+
+  it('leaves the page where it is while an order is being sent', async () => {
+    window.history.replaceState({ idx: 2 }, '', '/cart');
+    let answer: (body: { success: boolean }) => void = () => {};
+    const sent = sendOrder({ body: { items: [] }, post: () => new Promise((resolve) => (answer = resolve)), mayStartNew: () => Promise.resolve(false), onWaiting: () => {} });
+    openPath('/orders');
+    expect(window.location.pathname).toBe('/cart');
+    await vi.waitFor(() => {
+      answer({ success: true });
+      expect(isSending()).toBe(false);
+    });
+    expect((await sent).kind).toBe('placed');
+    openPath('/orders');
+    expect(window.location.pathname).toBe('/orders');
   });
 
   it('reads again what is on the screen, and joins a read that runs', () => {

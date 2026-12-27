@@ -6,10 +6,15 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import android.content.SharedPreferences;
+import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.security.GeneralSecurityException;
 import java.security.InvalidKeyException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -17,26 +22,39 @@ import org.junit.Test;
 
 public class SealedVaultTest {
 
-    private static final class Disk implements SealedVault.Shelf {
+    /** The private file as Android keeps it: what the process sees (`values`) and what a killed process leaves (`landed`). */
+    static final class Disk implements SealedVault.Shelf {
 
         final Map<String, String> values = new HashMap<>();
+        /** The disk after every change that reached it, oldest first. */
+        final List<Map<String, String>> landed = new ArrayList<>();
+        volatile boolean full;
+
+        /** What a new process finds when the last one died with `left` on the disk. */
+        static Disk of(Map<String, String> left) {
+            Disk disk = new Disk();
+            disk.values.putAll(left);
+            return disk;
+        }
 
         @Override
-        public Map<String, String> all() {
+        public synchronized Map<String, String> all() {
             return new HashMap<>(values);
         }
 
         @Override
-        public void change(Map<String, String> changes) {
+        public synchronized void change(Map<String, String> changes) throws IOException {
             for (Map.Entry<String, String> change : changes.entrySet()) {
                 if (change.getValue() == null) values.remove(change.getKey());
                 else values.put(change.getKey(), change.getValue());
             }
+            if (full) throw new IOException("full");
+            landed.add(new HashMap<>(values));
         }
     }
 
     /** The phone's Keystore, with everything that goes wrong in it. */
-    private static final class PhoneKey implements SealedVault.Key {
+    static final class PhoneKey implements SealedVault.Key {
 
         int made;
         SecretKey key;
@@ -182,7 +200,108 @@ public class SealedVaultTest {
         key.failures = 1000;
         put(vault, "session/refresh", "r2");
         key.failures = 0;
-        assertEquals("r2", vault.read("session/refresh"));
         assertNull(start().read("session/refresh"));
+        assertEquals("r2", vault.read("session/refresh"));
+    }
+
+    @Test
+    public void aPairThatCouldNotBeSealedIsTriedAgainByTheNextReadWriteOrResume() {
+        Runnable[] next = new Runnable[3];
+        for (int way = 0; way < next.length; way++) {
+            SealedVault vault = start();
+            next[0] = () -> vault.read("install");
+            next[1] = () -> put(vault, "page/a", "x");
+            next[2] = vault::settle;
+            put(vault, "session/refresh", "r1");
+            key.failures = 1000;
+            put(vault, "session/refresh", "r2");
+            next[way].run(); // still not
+            assertFalse(disk.values.containsKey("session/refresh"));
+            assertEquals("r2", vault.read("session/refresh"));
+            key.failures = 0;
+            next[way].run();
+            assertEquals("r2", start().read("session/refresh"));
+        }
+    }
+
+    @Test
+    public void whatWasRemovedMeanwhileIsNotBroughtBack() {
+        SealedVault vault = start();
+        key.failures = 1000;
+        put(vault, "session/refresh", "r1");
+        put(vault, "session/refresh", null);
+        key.failures = 0;
+        vault.settle();
+        assertNull(vault.read("session/refresh"));
+        assertEquals("[]", start().names().toString());
+    }
+
+    @Test
+    public void aFullDiskIsAFailedWriteAndIsTriedAgain() {
+        SealedVault vault = start();
+        put(vault, "session/refresh", "r1");
+        disk.full = true;
+        put(vault, "session/refresh", "r2");
+        assertEquals("r2", vault.read("session/refresh"));
+        // What a process killed now leaves is the old pair: the server takes its token again while nothing of r2 was used
+        assertEquals("r1", new SealedVault(Disk.of(disk.landed.get(disk.landed.size() - 1)), key).read("session/refresh"));
+        disk.full = false;
+        vault.settle();
+        assertEquals("r2", new SealedVault(Disk.of(disk.landed.get(disk.landed.size() - 1)), key).read("session/refresh"));
+        assertEquals("a full disk says nothing about the key", 1, key.made);
+        assertFalse(disk.values.containsKey(SealedVault.FAILED_STARTS));
+    }
+
+    @Test
+    public void valuesThatCannotBeSealedNowChangeNothingWhenAskedSo() {
+        SealedVault vault = start();
+        put(vault, "a", "x");
+        key.failures = 1000;
+        Map<String, String> changes = new HashMap<>();
+        changes.put("a", null);
+        changes.put("b", "y");
+        assertFalse(vault.writeIfSealed(changes));
+        key.failures = 0;
+        assertEquals("x", vault.read("a"));
+        assertNull(start().read("b"));
+        assertTrue(vault.writeIfSealed(changes));
+        assertEquals("[b]", start().names().toString());
+    }
+
+    @Test
+    public void theMarkOfASignOutNeedsNoKeyAndOutlivesIt() {
+        SealedVault vault = start();
+        key.failures = 1000;
+        put(vault, Vault.SIGNING_OUT, "1");
+        assertEquals("1", start().read(Vault.SIGNING_OUT));
+        key.failures = 0;
+        put(vault, "a", "x");
+        key.gone = true;
+        assertNull(start().read("a"));
+        assertEquals("1", start().read(Vault.SIGNING_OUT));
+        put(start(), Vault.SIGNING_OUT, null);
+        assertNull(start().read(Vault.SIGNING_OUT));
+    }
+
+    /** The phone's own file: `commit()` answers whether the disk took it. */
+    @Test
+    public void aCommitThatAnswersFalseIsAFailedWrite() throws Exception {
+        for (boolean took : new boolean[] { true, false }) {
+            List<String> calls = new ArrayList<>();
+            Object[] edit = new Object[1];
+            edit[0] = Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { SharedPreferences.Editor.class }, (self, method, args) -> {
+                calls.add(method.getName());
+                return method.getName().equals("commit") ? (Object) took : edit[0];
+            });
+            SharedPreferences file = (SharedPreferences) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { SharedPreferences.class }, (self, method, args) -> edit[0]);
+            boolean failed = false;
+            try {
+                new KeystoreVault.Preferences(file).change(Collections.singletonMap("a", "x"));
+            } catch (IOException e) {
+                failed = true;
+            }
+            assertEquals(!took, failed);
+            assertEquals("[putString, commit]", calls.toString());
+        }
     }
 }

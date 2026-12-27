@@ -29,7 +29,7 @@ public class ShellPlugin extends Plugin {
 
     @PluginMethod
     public void openExternal(PluginCall call) {
-        String url = call.getString("url");
+        String url = OutsideAddress.normal(call.getString("url"));
         if (!OutsideAddress.isAllowed(url)) call.reject("address");
         else if (open(Uri.parse(url))) call.resolve();
         else call.reject("nothing opens it");
@@ -43,7 +43,7 @@ public class ShellPlugin extends Plugin {
     public Boolean shouldOverrideLoad(Uri url) {
         String app = getBridge().getScheme() + "://" + getBridge().getHost();
         OutsideAddress.Way way = OutsideAddress.wayOf(url.toString(), app);
-        if (way == OutsideAddress.Way.OUT) open(url);
+        if (way == OutsideAddress.Way.OUT) open(Uri.parse(OutsideAddress.normal(url.toString())));
         return way != OutsideAddress.Way.HERE;
     }
 

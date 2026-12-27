@@ -9,7 +9,7 @@ rootProject.file('version.properties').withInputStream { versions.load(it) }
 def keyFile = rootProject.file('key.properties')
 def keys = new Properties()
 if (keyFile.exists()) {
-    keyFile.withInputStream { keys.load(it) }
+    keyFile.withReader('UTF-8') { keys.load(it) }
 } else if (project.hasProperty('requireReleaseSigning')) {
     throw new GradleException("imzo kaliti hali yo'q: android/key.properties topilmadi")
 }

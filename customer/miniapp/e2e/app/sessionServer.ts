@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Page } from '@playwright/test'
 import { makeUser } from '../../src/test/factories'
+import { isSessionRefused, isSignOutHeard } from '../../src/platform/app/session/SessionBridge'
 import type { ApiUser } from '../../src/types'
 import type { FakeApi } from '../fakeApi'
 import { FAKE_NATIVE_KEY, installFakeNative } from './fakeNative'
@@ -205,9 +206,11 @@ export class SessionServer {
           this.keep(reply.body.data as Json)
           return { state: 'renewed', session: { accessToken: this.held.access, accessTokenExpiresAt: this.held.expiresAt } }
         }
-        if (reply?.status === 401) {
-          this.held = null
-          return { state: 'ended', reason: (reply.body.data as Json | null)?.reason ?? null }
+        const reason = (reply?.body.data as Json | null)?.reason
+        if (reply && isSessionRefused(reply.status, reason)) {
+          if (reason === 'account_erased') this.wipe()
+          else this.held = null
+          return { state: 'ended', reason }
         }
         return { state: 'unavailable', status: reply?.status ?? 0 }
       }
@@ -215,7 +218,8 @@ export class SessionServer {
         const ending = this.held
         this.wipe()
         if (!ending) return { told: true }
-        return { told: (await this.post('/auth/logout', { refresh_token: ending.refresh })) !== null }
+        const reply = await this.post('/auth/logout', { refresh_token: ending.refresh })
+        return { told: reply !== null && isSignOutHeard(reply.status, (reply.body.data as Json | null)?.reason, reply.body.message) }
       }
       case 'device':
         return { sessionDevice: this.held?.device ?? null, platform: 'android', appVersion: '1.0.0' }

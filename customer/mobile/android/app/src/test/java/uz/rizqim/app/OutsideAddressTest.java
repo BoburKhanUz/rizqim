@@ -2,6 +2,7 @@ package uz.rizqim.app;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -40,5 +41,16 @@ public class OutsideAddressTest {
     public void thePaymentTabTakesWebPagesOnly() {
         assertTrue(OutsideAddress.isWebPage("https://pay.example.uz/1?x=2"));
         for (String url : new String[] { null, "", "http://pay.example.uz", "tel:1", "intent://x", "https:///x" }) assertFalse(String.valueOf(url), OutsideAddress.isWebPage(url));
+    }
+
+    /** Android compares schemes letter by letter: "HTTPS://" would open nothing. */
+    @Test
+    public void theSchemeGoesOutInSmallLetters() {
+        assertEquals("https://Rizqim.uz/Osh?A=B", OutsideAddress.normal("HTTPS://Rizqim.uz/Osh?A=B"));
+        assertEquals("tel:+998901234567", OutsideAddress.normal("Tel:+998901234567"));
+        for (String same : new String[] { "", "/Orders", "https://t.me/x", "Osh" }) assertEquals(same, OutsideAddress.normal(same));
+        assertNull(OutsideAddress.normal(null));
+        assertEquals(OutsideAddress.Way.HERE, OutsideAddress.wayOf("HTTPS://localhost/orders", "https://localhost"));
+        assertEquals(OutsideAddress.Way.NOWHERE, OutsideAddress.wayOf("INTENT://x#Intent;end", "https://localhost"));
     }
 }

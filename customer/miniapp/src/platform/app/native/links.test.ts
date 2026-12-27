@@ -41,7 +41,7 @@ describe('a tapped notification', () => {
     expect(pathOfPush({ type: 'phone_proof_shared' })).toBe('/profile');
   });
 
-  it.each([{}, { type: 'staff_new_order', order_uuid: ORDER }, { type: 'promotions', url: 'https://evil.example' }, { type: '/cart' }, { type: 'constructor' }])('of an unknown type opens the home page: %o', (data) => {
-    expect(pathOfPush(data as Record<string, string>)).toBe('/');
+  it.each([{}, { type: 'staff_new_order', order_uuid: ORDER }, { type: 'promotions', url: 'https://evil.example' }, { type: '/cart' }, { type: 'constructor' }])('of an unknown type opens nothing, any app can send one: %o', (data) => {
+    expect(pathOfPush(data as Record<string, string>)).toBeNull();
   });
 });

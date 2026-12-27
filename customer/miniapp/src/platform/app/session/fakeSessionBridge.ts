@@ -1,7 +1,7 @@
 // A stand-in for the native session plugin in a plain browser: the unit tests and the web demo of the app build. It talks to
 // the API with fetch and, like the plugin, hands out answers without the refresh token. It is in JavaScript, so it protects
 // nothing: a release build never holds it (./bridge.ts). The e2e's fake keeps its half outside the page (e2e/app/sessionServer.ts).
-import { NATIVE_ONLY_FIELDS, SESSION_PATHS, type HeldSession, type RefreshOutcome, type SessionAnswer, type SessionBridge, type SessionDevice } from './SessionBridge';
+import { isSessionRefused, isSignOutHeard, NATIVE_ONLY_FIELDS, SESSION_PATHS, type HeldSession, type RefreshOutcome, type SessionAnswer, type SessionBridge, type SessionDevice } from './SessionBridge';
 
 interface FakeOptions {
   baseUrl?: string;
@@ -30,6 +30,8 @@ export function createFakeSessionBridge(options: FakeOptions = {}): SessionBridg
   const values = new Map<string, string>();
   let held: (HeldSession & { refreshToken: string; device: string }) | null = null;
   let account: unknown = null;
+  // Somebody signs out and waits for a running renewal
+  let leaving = false;
   let refreshing: Promise<RefreshOutcome> | null = null;
 
   const post = async (path: string, body: Body, bearer?: string): Promise<{ answer: SessionAnswer; data: Body | null }> => {
@@ -82,10 +84,13 @@ export function createFakeSessionBridge(options: FakeOptions = {}): SessionBridg
     if (!held) return { state: 'ended', reason: null };
     const { answer, data } = await post(SESSION_PATHS.refresh, { refresh_token: held.refreshToken, device_uuid: held.device });
     const session = answer.status === 200 ? keep(data) : null;
+    // The new pair is the one to revoke
+    if (leaving) return { state: 'ended', reason: null };
     if (session) return { state: 'renewed', session };
-    const reason = typeof answer.data?.reason === 'string' ? answer.data.reason : null;
-    if (answer.status === 401 || (answer.status === 403 && reason !== null)) {
-      held = null;
+    const reason = answer.data?.reason;
+    if (isSessionRefused(answer.status, reason)) {
+      if (reason === 'account_erased') wipe();
+      else held = null;
       return { state: 'ended', reason };
     }
     return { state: 'unavailable', status: answer.status };
@@ -98,17 +103,21 @@ export function createFakeSessionBridge(options: FakeOptions = {}): SessionBridg
     approval: (input) => step(SESSION_PATHS.approval, { ...input }),
     decline: (input) => step(SESSION_PATHS.decline, { ...input }),
     claim: (input) => step(SESSION_PATHS.claim, { ...input }),
-    current: () => Promise.resolve(held && { accessToken: held.accessToken, accessTokenExpiresAt: held.accessTokenExpiresAt }),
+    current: () => Promise.resolve(!leaving && held ? { accessToken: held.accessToken, accessTokenExpiresAt: held.accessTokenExpiresAt } : null),
     refresh: () => (refreshing ??= runRefresh().finally(() => (refreshing = null))),
     signOut: async () => {
+      leaving = true;
+      account = null;
+      values.clear();
       await refreshing;
       const ending = held;
       wipe();
+      leaving = false;
       if (!ending) return { told: true };
       const { answer } = await post(SESSION_PATHS.signOut, { refresh_token: ending.refreshToken }, ending.accessToken);
-      return { told: answer.status === 200 };
+      return { told: isSignOutHeard(answer.status, answer.data?.reason, answer.message) };
     },
-    device: () => Promise.resolve({ ...device, sessionDevice: held?.device ?? null }),
+    device: () => Promise.resolve({ ...device, sessionDevice: leaving ? null : (held?.device ?? null) }),
     store: {
       get: (key) => Promise.resolve(values.get(key) ?? null),
       set: (key, value) => Promise.resolve(void values.set(key, value)),

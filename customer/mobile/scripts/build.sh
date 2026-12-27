@@ -8,11 +8,17 @@ cd "$(dirname "$0")/.."
 kind="${1:-}"
 miniapp=../miniapp
 
+if [ -n "${VITE_APP_DEBUG:-}" ]; then
+  echo "VITE_APP_DEBUG opens the debug panel: it never goes into a package, unset it" >&2
+  exit 1
+fi
+# Empty, not unset: a developer's customer/miniapp/.env cannot turn them on either
+export VITE_APP_DEBUG='' VITE_FAKE_NATIVE='' VITE_DEMO=''
+
 case "$kind" in
   demo)
     bundle="$miniapp/dist-app-demo"; variant=Demo; flavor=demo
-    unset VITE_API_URL
-    (cd "$miniapp" && VITE_DEMO=true npx vite build --mode app)
+    export VITE_DEMO=true VITE_API_URL=''
     ;;
   release)
     bundle="$miniapp/dist-app"; variant=Prod; flavor=prod
@@ -21,8 +27,6 @@ case "$kind" in
       exit 1
     fi
     export VITE_API_URL
-    unset VITE_DEMO VITE_FAKE_NATIVE
-    (cd "$miniapp" && npx vite build --mode app)
     ;;
   *)
     echo "usage: scripts/build.sh demo|release" >&2
@@ -30,7 +34,9 @@ case "$kind" in
     ;;
 esac
 
-rm -rf web
+# Never a file of an earlier build, nor a whole earlier build when this one names another folder
+rm -rf "$bundle" web
+(cd "$miniapp" && npx vite build --mode app)
 mkdir web
 cp -R "$bundle/." web/
 cp www/old-webview.html web/

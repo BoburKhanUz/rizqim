@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import unauthenticated from '../../../../../../packages/api-spec/fixtures/customer/error.401.json';
 import known from '../../../../../../packages/api-spec/fixtures/customer/verify.200.known.json';
 import { createFakeSessionBridge } from './fakeSessionBridge';
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers });
 const pair = (n: number) => ({ ...known, data: { ...known.data, token: `access-${n}`, refresh_token: `kept-${n}` } });
 
-function setUp(...answers: Array<Response | Error>) {
+function setUp(...answers: Array<Response | Promise<Response> | Error>) {
   const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
   const send = (url: string, init: RequestInit) => {
     calls.push({ url, body: JSON.parse(String(init.body)) as Record<string, unknown> });
     const next = answers.shift();
-    return next instanceof Response ? Promise.resolve(next) : Promise.reject(next ?? new Error('no answer left'));
+    return next === undefined || next instanceof Error ? Promise.reject(next ?? new Error('no answer left')) : Promise.resolve(next);
   };
   const bridge = createFakeSessionBridge({ baseUrl: 'https://api.test', send: send as unknown as typeof fetch });
   return { bridge, bodies: () => calls };
@@ -54,7 +55,7 @@ describe('the stand-in for the session plugin', () => {
 
   it('empties the store for another person, and at a sign-out', async () => {
     const other = { ...pair(2), data: { ...pair(2).data, user: { ...known.data.user, id: 2000 } } };
-    const { bridge } = setUp(json(200, pair(1)), json(401, {}), json(200, pair(1)), json(200, other), json(200, {}));
+    const { bridge } = setUp(json(200, pair(1)), json(401, { data: { reason: 'refresh_invalid' } }), json(200, pair(1)), json(200, other), json(200, {}));
     await bridge.verify({ phone: 'p', code: 'c' });
     await bridge.store.set('a', '1');
     await bridge.refresh();
@@ -83,6 +84,51 @@ describe('the stand-in for the session plugin', () => {
     await bridge.verify({ phone: 'p', code: 'c' });
     expect(await bridge.signOut()).toEqual({ told: false });
     expect(await bridge.current()).toBeNull();
+  });
+
+  it('a 401 or 403 without the server’s reason does not end the session', async () => {
+    const { bridge } = setUp(json(200, pair(1)), json(401, {}), json(401, { message: 'Unauthenticated.' }), json(403, {}));
+    await bridge.verify({ phone: 'p', code: 'c' });
+    for (const status of [401, 401, 403]) expect(await bridge.refresh()).toEqual({ state: 'unavailable', status });
+    expect(await bridge.current()).not.toBeNull();
+  });
+
+  it('an erased account leaves nothing', async () => {
+    const { bridge } = setUp(json(200, pair(1)), json(401, { data: { reason: 'account_erased' } }));
+    await bridge.verify({ phone: 'p', code: 'c' });
+    await bridge.store.set('checkout-attempt:7', '{}');
+    expect(await bridge.refresh()).toEqual({ state: 'ended', reason: 'account_erased' });
+    expect(await bridge.store.get('checkout-attempt:7')).toBeNull();
+  });
+
+  it.each([
+    [200, {}, true],
+    [401, unauthenticated, true],
+    [401, { data: { reason: 'refresh_invalid' } }, true],
+    [401, {}, false],
+    [401, { message: 'Login to the network' }, false],
+    [404, {}, false],
+    [503, {}, false],
+  ])('a sign-out answered with %s %o was heard: %s', async (status, body, told) => {
+    const { bridge } = setUp(json(200, pair(1)), json(status, body));
+    await bridge.verify({ phone: 'p', code: 'c' });
+    expect(await bridge.signOut()).toEqual({ told });
+  });
+
+  it('is signed out while a renewal still hangs, and nobody gets the new token', async () => {
+    let answer: (response: Response) => void = () => {};
+    const { bridge, bodies } = setUp(json(200, pair(1)), new Promise<Response>((resolve) => (answer = resolve)), json(200, {}));
+    await bridge.verify({ phone: 'p', code: 'c' });
+    await bridge.store.set('a', '1');
+    const renewing = bridge.refresh();
+    const leaving = bridge.signOut();
+    expect(await bridge.current()).toBeNull();
+    expect((await bridge.device()).sessionDevice).toBeNull();
+    expect(await bridge.store.get('a')).toBeNull();
+    answer(json(200, pair(2)));
+    expect(await renewing).toEqual({ state: 'ended', reason: null });
+    expect(await leaving).toEqual({ told: true });
+    expect(bodies()[2].body).toEqual({ refresh_token: 'kept-2' });
   });
 
   it('says how long to wait', async () => {

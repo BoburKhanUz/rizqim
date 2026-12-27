@@ -40,16 +40,29 @@ access). The sample build therefore keeps the permission; that it sends nothing 
 * **One session core and vault per process,** whatever happens to the activity or the page.
 * **A session the server ended keeps the cart** and the open checkout attempt for the same person; another person's sign-in
   removes them, a sign-out removes everything.
+* **Whoever signed out stays signed out, whenever the process dies.** `signOut` first writes `signing_out` to the disk (unsealed: it is
+  no secret and must not need the key) and only then waits for a refresh that may hang for 20 s. While the name is there `current()`
+  is null, a refresh sends nothing, and the pair a running one brings is written down only to be revoked. The next start,
+  resume or sign-in step finishes the rest. `SignOutTest` starts a new process after every single write.
 * **A sign-out the server did not hear is sent again** whenever the app comes to the front and before every step of a sign-in,
-  with the refresh token it belongs to.
+  with the refresh token it belongs to. Heard is 200 or the server's own 401 (its `reason`, or "Unauthenticated."); a captive
+  portal's answer is not. If the phone cannot read or seal at that moment, the sealed token stays where it lies behind
+  `signing_out`, without anything of the person, and nobody can sign in (503) until it can. Only when the key is
+  gone for good is there nothing left to send: the token then ends by its age at the server, or from another phone.
+* **A refresh ends the session only with the server's `reason`.** A bare 401 or 403 is "unavailable". So the body of a 401 has to
+  arrive: `HttpWire` does not stream its requests (Java's own client drops that body then) and uses each connection once (one
+  used before is retried by the system itself, and a refresh or a code would be sent twice).
 * **A key that does not work now is not a lost key.** `SealedVault` tries three times, then says "unreadable": the page offers to
   try again, nobody is signed out and the install id stays. A key the phone calls gone, or one that failed at five starts in
-  a row, is deleted and made anew; what only it could open is dropped.
+  a row, is deleted and made anew; what only it could open is dropped. A value that could not be sealed, or that the disk did
+  not take (`commit()` false), lives in the process and is tried again by the next read, write and resume.
 * **Nothing opens an address outside the list** (`OutsideAddress`): not `openExternal`, not the page leaving by itself
   (`ShellPlugin.shouldOverrideLoad`; Capacitor alone would hand over any address), not the payment tab (`PaymentTabPlugin`, https only).
 * **Push is off unless the package has Firebase's four values and the phone has Google's services.** `register()` crashes
   without them (`FirebaseMessaging.getInstance()`), so the page never calls it then.
 * **A link carries nothing.** The return from the payment page only makes the app ask the server; anything else is ignored.
+* **A tapped notification proves nothing:** any app can start the launcher activity with the extras of one. It opens one of two
+  fixed pages or nothing, and nothing at all while an order is being sent.
 * **The payment tab** is a Custom Tab in the app's own task; `MainActivity` is `singleTask`, so the return link closes it.
 * **The code from the SMS is not read by the app.** The SMS User Consent API needs one more Google library; the keyboard's own
   suggestion (`autocomplete="one-time-code"`) fills the field in version 1. `SessionBridge.listenForCode` stays absent.

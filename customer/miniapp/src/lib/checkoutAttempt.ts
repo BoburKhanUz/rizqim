@@ -292,6 +292,8 @@ async function underLock<T>(run: (held: boolean) => Promise<T>): Promise<T> {
 
 // A press is at work in this window
 let pressing = false;
+/** An order is being sent from this window, or asked about after a press. */
+export const isSending = (): boolean => pressing;
 // A look is closing the attempt in this window
 let closing: Promise<unknown> | undefined;
 

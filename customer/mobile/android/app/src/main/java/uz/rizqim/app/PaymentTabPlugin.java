@@ -12,7 +12,12 @@ public class PaymentTabPlugin extends BrowserPlugin {
     @Override
     @PluginMethod
     public void open(PluginCall call) {
-        if (OutsideAddress.isWebPage(call.getString("url"))) super.open(call);
-        else call.reject("address");
+        String url = call.getString("url");
+        if (!OutsideAddress.isWebPage(url)) {
+            call.reject("address");
+            return;
+        }
+        call.getData().put("url", OutsideAddress.normal(url));
+        super.open(call);
     }
 }

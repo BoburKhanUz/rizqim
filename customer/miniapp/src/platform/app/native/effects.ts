@@ -1,4 +1,5 @@
 // What the phone's events do in the app (./bridge.ts, Effects)
+import { isSending } from '../../../lib/checkoutAttempt';
 import { queryClient } from '../../../lib/queryClient';
 import api from '../../../services/api';
 import { useAuthStore } from '../../../store/authStore';
@@ -33,6 +34,8 @@ export function reread(): void {
 // The router keeps its place in history.state.idx (react-router's browser history) and follows `popstate`. Before it is
 // there (the start, the sign-in screens) the address alone is set: it opens at it.
 export function openPath(path: string): void {
+  // Never away from an order that is being sent: its page is the one that tells what became of it
+  if (isSending()) return;
   if (window.location.pathname === path) return;
   const index: unknown = (window.history.state as { idx?: unknown } | null)?.idx;
   if (typeof index !== 'number') {

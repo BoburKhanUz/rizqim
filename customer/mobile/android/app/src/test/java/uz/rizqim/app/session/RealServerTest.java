@@ -28,6 +28,11 @@ public class RealServerTest {
 
     private static final String SERVER = System.getenv("RIZQIM_SERVER");
 
+    static {
+        // The JVM alone repeats a POST by itself when the answer is lost; here SessionCore has to do it, as on a phone
+        System.setProperty("sun.net.http.retryPost", "false");
+    }
+
     private final HttpWire wire = new HttpWire(SERVER);
     private final SessionCoreTest.MemoryVault vault = new SessionCoreTest.MemoryVault();
     private final SessionCore core = new SessionCore(wire, vault, "Pixel 8", "1.4.0");
@@ -143,12 +148,34 @@ public class RealServerTest {
         say("a sign-out the server did not hear was sent again; the refresh token is refused");
     }
 
+    /**
+     * Killed in the middle of a sign-out: the server gave the refresh its new pair, the phone wrote down only that the person
+     * left. The next start has the spent token alone, and the pair nobody received is refused all the same.
+     */
+    @Test
+    public void aSignOutCutOffAfterARefreshEndsThePairThePhoneNeverSaw() throws Exception {
+        signIn("+998900000004");
+        String device = (String) core.device().get("sessionDevice");
+        Wire.Reply answer = wire.post("/auth/refresh", map("refresh_token", vault.read("session/refresh"), "device_uuid", device), null);
+        assertEquals(200, answer.status);
+        String lost = (String) ((Map<?, ?>) answer.body.get("data")).get("refresh_token");
+        assertNotNull(lost);
+        vault.write(java.util.Collections.singletonMap(Vault.SIGNING_OUT, "1"));
+
+        SessionCore next = new SessionCore(wire, vault, "Pixel 8", "1.4.0");
+        assertNull(next.current());
+        next.resendSignOuts();
+        assertEquals("[install]", vault.names().toString());
+        assertEquals(401, refusalOf(lost, device));
+        say("killed in the middle of a sign-out: finished at the next start, the lost pair is refused");
+    }
+
     /** What the app did before: it is the reason why SessionCore keeps the server's device. */
     @Test
     public void theInstallIdInPlaceOfTheDeviceEndsTheWholeSession() throws Exception {
         signIn("+998900000003");
         assertEquals(401, refusalOf(vault.read("session/refresh"), vault.read("install")));
-        assertEquals("ended", core.refresh().get("state"));
+        assertEquals(map("state", "ended", "reason", "refresh_invalid"), core.refresh());
         say("the install id as device_uuid: 401, and the session is gone");
     }
 

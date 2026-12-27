@@ -76,8 +76,9 @@ Rasmlar API hostida emas, S3 yoki CDN'da bo'lsa, `CUSTOMER_APP_IMAGE_ORIGINS` = 
 1. 1-bo'limdagi 1–5 tayyor, 4-bo'limdagi qiymatlar kiritilgan.
 2. Server: OPERATIONS 48.1 (avval `stg`, keyin production).
 3. `customer/mobile/android/version.properties`: har yangi fayl uchun `versionCode` oshadi, `versionName` odam o'qiydigan raqam. Birinchi reliz: `1`, `1.0.0`.
-4. GitHub → Actions → **Release customer app** → Run workflow. Server manzili faylda qotib qoladi; Play'ga faqat production manzilli fayl yuklanadi.
-   Natija: `rizqim-customer-<versiya>` arxivi, 14 kun turadi. Ichida `.aab` (Play uchun), `.apk` (qo'lda o'rnatish uchun), `.sha256` fayllari va yuklash
+4. GitHub → Actions → **Release customer app** → Run workflow, branch: `main` (boshqasidan yig'ilmaydi). Server manzili faylda qotib qoladi, shuning uchun
+   faqat `customer/mobile/servers.txt` dagi manzillar qabul qilinadi; Play'ga faqat production manzilli fayl yuklanadi (server nomi arxiv va fayl nomida turadi).
+   Natija: `rizqim-customer-<versiya>-<server>` arxivi, 14 kun turadi. Ichida `.aab` (Play uchun), `.apk` (qo'lda o'rnatish uchun), `.sha256` fayllari va yuklash
    kalitining barmoq izi. Qiymat yetishmasa ish darhol to'xtaydi va nomini aytadi.
    Tekshirish: `sha256sum -c *.sha256`.
 5. Play Console: ilova yarating, **Test and release → Testing → Internal testing** da `.aab` ni yuklang, Play App Signing shartini qabul qiling. Paket nomi
@@ -86,7 +87,8 @@ Rasmlar API hostida emas, S3 yoki CDN'da bo'lsa, `CUSTOMER_APP_IMAGE_ORIGINS` = 
    vergul bilan `ANDROID_CERT_SHA256` ga, keyin `links` xizmati yoqiladi (ildiz `.env.example` dagi `links` izohi). Telefon havolani o'rnatish paytida tekshiradi, shuning uchun bu qadam o'rnatishdan **oldin**.
 7. Ichki sinov: Testers bo'limiga e-pochta ro'yxati (100 kishigacha), havolani yuboring. 8-bo'limdagi ro'yxatdan o'ting.
    Ichki sinov ilova sozlamalari to'liq bo'lmasa ham boshlanadi va Data safety shakli unga [shart emas](https://support.google.com/googleplay/android-developer/answer/9845334).
-8. Reliz commitiga teg: `customer-app-v1.0.0`. Keyingi reliz `versionCode` ni shu teg bilan solishtiradi.
+8. Reliz commitiga teg: `customer-app-v1.0.0`. Tayyor buyruq ish natijasi sahifasida (Summary) turadi. Keyingi reliz `versionCode` ni shu teg bilan
+   solishtiradi: teg qo'yilgach o'sha raqam bilan qayta yig'ib bo'lmaydi, teg qo'yilmasa xato ham sezilmaydi.
 9. Play Console → App content: 6 va 7-bo'limdagi javoblar.
 10. Yopiq sinov (o'nlab haqiqiy mijoz), keyin production, avval foydalanuvchilarning kichik ulushiga.
 11. `CUSTOMER_APP_STORE_URL` va `CUSTOMER_APP_LATEST_VERSION` ni serverda yangilang.

@@ -21,6 +21,9 @@
 //   the "try again" text, and never takes it for "signed out").
 // - Calls that write the session (the sign-in steps, `refresh`, `signOut`) run one after another inside the plugin: a
 //   sign-out waits for a running refresh and then ends the session with the NEWEST refresh token.
+// - A sign-out holds from the moment it is asked for: before it waits, the plugin writes to the disk that the person left.
+//   From then on `current` is null, the refresh that still runs answers "ended", and a process that dies meanwhile finishes
+//   the rest at its next start.
 // - A refresh whose answer got lost is repeated at once, twice at most, while the server still takes the spent token.
 // - One plugin state per process: a page or an activity that starts again finds the same session.
 // - Nothing of a request or an answer goes to the system log.
@@ -35,6 +38,16 @@ export const SESSION_PATHS = {
   refresh: '/auth/refresh',
   signOut: '/auth/logout',
 } as const;
+
+/** What the server says of a token it does not know (error.401.json of the API's fixtures). */
+const UNAUTHENTICATED = 'Unauthenticated.';
+
+/** Whether an answer to `signOut` counts as heard: 200, or the server's own 401. The plugin and both its stand-ins do the same. */
+export const isSignOutHeard = (status: number, reason: unknown, message: unknown): boolean =>
+  status === 200 || (status === 401 && (typeof reason === 'string' || message === UNAUTHENTICATED));
+
+/** Whether an answer to `refresh` ends the session: the server always says why, a bare 401 or 403 can be anybody's on the way. */
+export const isSessionRefused = (status: number, reason: unknown): reason is string => (status === 401 || status === 403) && typeof reason === 'string';
 
 /** Never in anything handed to the page, at any depth. */
 export const NATIVE_ONLY_FIELDS = ['refresh_token', 'refresh_token_expires_at'] as const;
@@ -62,11 +75,12 @@ export type RefreshOutcome =
   /** A new pair was stored; this is its access token. */
   | { state: 'renewed'; session: HeldSession }
   /**
-   * The server refused the refresh token (401, or 403 with a reason), or there is none: the plugin wiped the session. What
-   * the page put into `store` is still there, for the same person's next sign-in.
+   * The server refused the refresh token (401 or 403 with its `reason`), or there is none, or the person signed out
+   * meanwhile: the plugin wiped the session. What the page put into `store` is still there, for the same person's next
+   * sign-in, but for `account_erased`: then it is gone too.
    */
   | { state: 'ended'; reason: string | null }
-  /** No answer, 429 or 5xx: the session is untouched and may be tried again. */
+  /** No answer, 429, 5xx, or a 401 without the server's `reason`: the session is untouched and may be tried again. */
   | { state: 'unavailable'; status: number };
 
 export interface SessionDevice {
@@ -97,9 +111,10 @@ export interface SessionBridge {
 
   /**
    * Ends the session: POST /auth/logout, ALWAYS with `refresh_token` in the body (and the access token as the bearer when
-   * there is one), then wipes the session and `store` whatever the server said. With no answer (`told: false`) the plugin
+   * there is one), and wipes the session and `store` whatever the server said. Not heard (`told: false`, isSignOutHeard), the plugin
    * keeps that refresh token in a slot of its own, used for nothing but sending this sign-out again: whenever the app comes
-   * to the front, and before every step of a sign-in.
+   * to the front, and before every step of a sign-in. When the phone cannot open its store just then, the sealed token stays
+   * where it lies and is sent once it can; until then a sign-in answers 503.
    */
   signOut(): Promise<{ told: boolean }>;
 

@@ -73,17 +73,27 @@ export function readDeletion(value: unknown): PendingDeletion | null {
 
 // Counts sign-ins and sign-outs: an answer that belongs to an earlier one changes nothing
 let epoch = 0;
+/** By this phone's clock, which may be wrong by any amount: a token is never older or younger than its arrival makes it. */
 let expiresAt = 0;
+let arrivedAt = 0;
 let starting: Promise<void> | null = null;
 let renewing: Promise<string | null> | null = null;
 let changing = false;
 
-const isStale = () => Date.now() > expiresAt - RENEW_AHEAD_MS;
+/** The server's AUTH_ACCESS_TOKEN_TTL. With a shorter one the first 401 renews the token (services/api.ts). */
+const TOKEN_LIFE_MS = 15 * 60_000;
 
-function noteExpiry(iso: unknown): void {
+// "Before it came": the clock was set back meanwhile, and nobody knows the token's age
+const isStale = () => Date.now() > expiresAt - RENEW_AHEAD_MS || Date.now() < arrivedAt;
+
+/**
+ * `iso`: the server's word for a token that may be older than its arrival here (kept by the plugin), read by this phone's
+ * clock. Left out for one that comes straight from a renewal: with the clock ahead, its date would say "renew" for ever.
+ */
+function noteExpiry(iso?: unknown): void {
+  arrivedAt = Date.now();
   const at = typeof iso === 'string' ? Date.parse(iso) : NaN;
-  // Not said: the server's 15 minutes
-  expiresAt = Number.isNaN(at) ? Date.now() + 15 * 60_000 : at;
+  expiresAt = Math.min(Number.isNaN(at) ? Infinity : at, arrivedAt + TOKEN_LIFE_MS);
 }
 
 /** Keeps who the person is with the plugin, so that the next start needs no network. */
@@ -164,15 +174,20 @@ async function runRenewal(): Promise<string | null> {
   const outcome = await sessionBridge().refresh().catch(() => ({ state: 'unavailable', status: 0 }) as const);
   if (mine !== epoch) return useAuthStore.getState().token;
   if (outcome.state === 'renewed') {
-    noteExpiry(outcome.session.accessTokenExpiresAt);
+    noteExpiry();
     // While starting nobody is in the store yet: the caller takes the token
     if (useAuthStore.getState().user) useAuthStore.setState({ token: outcome.session.accessToken });
     return outcome.session.accessToken;
   }
   if (outcome.state === 'unavailable') throw unanswered();
+  if (outcome.reason === 'account_erased') {
+    // Nobody comes back to that account: what the plugin keeps for it goes too (the open attempt has the phone, the address)
+    await endSession('erased');
+    return null;
+  }
   // The plugin has wiped the session; who the person was is the page's own to forget
   forget(PERSON_KEY);
-  leave(outcome.reason === 'account_erased' ? 'erased' : 'ended');
+  leave('ended');
   return null;
 }
 

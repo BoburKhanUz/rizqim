@@ -9,14 +9,14 @@ export function readLink(url: string): 'payReturn' | null {
   return PAY_RETURN.test(url) ? 'payReturn' : null;
 }
 
-// docs/PUSH.md, section 5. null: no page of its own; coming to the front asks for the notice (../gate/account.ts)
-const PAGES = new Map<string, string | null>([
+// docs/PUSH.md, section 5
+const PAGES = new Map<string, string>([
   ['order_updates', '/orders'],
-  ['new_device_sign_in', null],
   ['phone_proof_shared', '/profile'],
 ]);
 
-export function pathOfPush(data: Record<string, string>): string | null {
-  const path = PAGES.get(data.type);
-  return path === undefined ? '/' : path;
-}
+/**
+ * null: opens no page. The notice of a new sign-in comes over the page that is there (../gate/account.ts); and any app on
+ * the phone can hand over a "tapped notification", so what is not known moves nobody.
+ */
+export const pathOfPush = (data: Record<string, string>): string | null => PAGES.get(data.type) ?? null;

@@ -172,14 +172,14 @@ describe('notifications', () => {
     expect(open).toHaveBeenCalledExactlyOnceWith({ type: 'order_updates', order_uuid: ORDER });
   });
 
-  it('a sign-in notice opens no page, an unknown type the home page', async () => {
+  it('a sign-in notice and an unknown type open no page', async () => {
     const { emit, effects } = await start();
     emit('push.pushNotificationActionPerformed', tap('m1', { type: 'new_device_sign_in', notice_id: '7' }));
     await settle();
     expect(effects.openPath).not.toHaveBeenCalled();
     emit('push.pushNotificationActionPerformed', tap('m2', { type: 'something_new' }));
     await settle();
-    expect(effects.openPath).toHaveBeenCalledExactlyOnceWith('/');
+    expect(effects.openPath).not.toHaveBeenCalled();
   });
 
   it('the same tap handed over again (the app opened from the recents after it was closed) opens nothing', async () => {

@@ -27,7 +27,7 @@ final class KeystoreVault {
         return new SealedVault(new Preferences(context.getSharedPreferences(FILE, Context.MODE_PRIVATE)), new PhoneKey());
     }
 
-    private static final class Preferences implements SealedVault.Shelf {
+    static final class Preferences implements SealedVault.Shelf {
 
         private final SharedPreferences file;
 
@@ -43,10 +43,11 @@ final class KeystoreVault {
         }
 
         @Override
-        public void change(Map<String, String> changes) {
+        public void change(Map<String, String> changes) throws IOException {
             SharedPreferences.Editor edit = file.edit();
             for (Map.Entry<String, String> change : changes.entrySet()) edit.putString(change.getKey(), change.getValue()); // null removes
-            edit.commit();
+            // The process already sees the change; the next commit writes the whole file again
+            if (!edit.commit()) throw new IOException("not on the disk");
         }
     }
 

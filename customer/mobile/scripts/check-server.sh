@@ -68,11 +68,19 @@ done
 curl -fsS -o /dev/null --noproxy '*' --cacert "$run/tls.crt" "https://localhost:$tls/api/v1/health" || { tail -20 "$run/server.log" "$run/proxy.log" >&2; exit 1; }
 
 export RIZQIM_SERVER="https://localhost:$tls/api/v1" RIZQIM_SERVER_LOG="$run/server.log" RIZQIM_SERVER_TRUST="$run/trust.jks"
+report="$mobile/android/app/build/test-results/testProdDebugUnitTest/TEST-uz.rizqim.app.session.RealServerTest.xml"
+rm -f "$report" # never the one of an earlier run
 result=0
 (cd "$mobile/android" && ./gradlew --no-daemon :app:testProdDebugUnitTest --tests '*RealServerTest') || result=$?
+if [ "$result" = 0 ]; then scripts/check-ran.sh "$report" 3 || result=$?; fi
 if [ "$result" != 0 ]; then echo 'the server said:' >&2; tail -40 "$run/server.log" >&2; fi
 
-# What it left at the server: a phone is one row a person, never a second one made by the push token
-echo "devices, with a push token, refresh tokens still good:"
-psql -d "$database" -Atc "select count(*), count(push_token), (select count(*) from refresh_tokens where revoked_at is null and used_at is null) from devices" || true
+# What it left at the server. Four people signed in on this phone: one row each, never a second one made by the push token.
+# All of them signed out or were refused: no phone gets their notifications, no refresh token is good
+left="$(psql -d "$database" -Atc "select count(*), count(push_token), (select count(*) from refresh_tokens where revoked_at is null and used_at is null) from devices")"
+echo "devices|with a push token|refresh tokens still good: $left"
+if [ "$left" != '4|0|0' ]; then
+  echo 'expected 4|0|0' >&2
+  result=1
+fi
 exit "$result"

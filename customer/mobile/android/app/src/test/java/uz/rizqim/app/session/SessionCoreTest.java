@@ -70,7 +70,7 @@ public class SessionCoreTest {
 
         @Override
         public synchronized String read(String name) {
-            if (unreadable && values.containsKey(name)) throw new Unreadable();
+            if (unreadable && values.containsKey(name) && !name.equals(SIGNING_OUT)) throw new Unreadable();
             return values.get(name);
         }
 
@@ -87,6 +87,15 @@ public class SessionCoreTest {
                 else values.put(change.getKey(), change.getValue());
             }
         }
+
+        @Override
+        public boolean writeIfSealed(Map<String, String> changes) {
+            write(changes);
+            return true;
+        }
+
+        @Override
+        public void settle() {}
     }
 
     private final FakeWire wire = new FakeWire();
@@ -127,13 +136,13 @@ public class SessionCoreTest {
     }
 
     /** The server's own name of this device: another one than the install id the app sends in. */
-    private static final String DEVICE = "0190a3b0-0000-7000-8000-0000000000d1";
+    static final String DEVICE = "0190a3b0-0000-7000-8000-0000000000d1";
 
-    private static Map<String, Object> pair(String access, String refresh) {
+    static Map<String, Object> pair(String access, String refresh) {
         return pair(access, refresh, 7);
     }
 
-    private static Map<String, Object> pair(String access, String refresh, int person) {
+    static Map<String, Object> pair(String access, String refresh, int person) {
         return map("success", true, "message", "", "data", map("token", access, "token_expires_at", "2027-01-15T10:15:00+00:00", "refresh_token", refresh,
             "user", map("id", person), "device", map("uuid", DEVICE)));
     }
@@ -410,6 +419,27 @@ public class SessionCoreTest {
     }
 
     @Test
+    public void a401WithoutTheServersReasonIsNotTheEndOfTheSession() throws Exception {
+        signIn("a1", "r1");
+        for (Map<String, Object> body : java.util.Arrays.asList(null, map("message", "Login to the network"), map("data", map("reason", 7)), fixture("error.401.json"))) {
+            wire.replies.add(new Wire.Reply(401, body, null));
+            assertEquals(map("state", "unavailable", "status", 401), core.refresh());
+            assertEquals("a1", core.current().get("accessToken"));
+            assertEquals("r1", vault.read("session/refresh"));
+        }
+    }
+
+    /** Nobody comes back to an erased account: the checkout attempt kept for it has the phone and the address. */
+    @Test
+    public void anErasedAccountLeavesNothingOfThePerson() throws Exception {
+        signIn("a1", "r1");
+        core.storeSet("checkout-attempt:7", "phone and address");
+        wire.replies.add(new Wire.Reply(401, fixture("write.401.account_erased.json"), null));
+        assertEquals(map("state", "ended", "reason", "account_erased"), core.refresh());
+        assertEquals("[install]", vault.names().toString());
+    }
+
+    @Test
     public void aBlockedAccountEndsTheSessionButABare403DoesNot() {
         signIn("a1", "r1");
         wire.replies.add(new Wire.Reply(403, null, null));
@@ -466,11 +496,12 @@ public class SessionCoreTest {
     // --- sign-out
 
     @Test
-    public void signOutAlwaysSendsTheRefreshTokenAndWipesWhateverTheServerSays() {
+    public void signOutAlwaysSendsTheRefreshTokenAndWipesWhateverTheServerSays() throws Exception {
         for (int status : new int[] { 200, 401 }) {
             signIn("a1", "r1");
             core.storeSet("person", "Aziz");
-            wire.replies.add(new Wire.Reply(status, null, null));
+            // The 401 is the server's own: it says so
+            wire.replies.add(new Wire.Reply(status, status == 401 ? fixture("error.401.json") : null, null));
             assertEquals(map("told", true), core.signOut());
             assertEquals("/auth/logout", wire.sent.get(0).path);
             assertEquals(map("refresh_token", "r1"), wire.sent.get(0).body);
@@ -483,6 +514,27 @@ public class SessionCoreTest {
         }
         assertEquals(map("told", true), core.signOut());
         assertTrue(wire.sent.isEmpty());
+    }
+
+    /** A captive portal, a proxy, a server in trouble: the server may know nothing of the sign-out. */
+    @Test
+    public void onlyTheServersOwnWordCountsAsHeard() {
+        Map<String, Object> strange = map("message", "Login to the network");
+        Wire.Reply[] unheard = {
+            new Wire.Reply(401, null, null), new Wire.Reply(401, strange, null), new Wire.Reply(403, strange, null), new Wire.Reply(404, null, null), new Wire.Reply(302, null, null),
+            new Wire.Reply(204, null, null), new Wire.Reply(422, null, null), new Wire.Reply(429, null, null), new Wire.Reply(503, null, null),
+        };
+        for (Wire.Reply reply : unheard) {
+            signIn("a1", "r1");
+            wire.replies.add(reply);
+            assertEquals("" + reply.status, map("told", false), core.signOut());
+            wire.replies.add(reply);
+            core.resendSignOuts();
+            assertEquals("r1", vault.read("unheard_sign_outs"));
+            wire.replies.add(new Wire.Reply(401, map("data", map("reason", "refresh_invalid")), null));
+            core.resendSignOuts();
+            assertNull(vault.read("unheard_sign_outs"));
+        }
     }
 
     @Test
@@ -585,7 +637,7 @@ public class SessionCoreTest {
         Future<Map<String, Object>> out = pool.submit(core::signOut);
         Thread.sleep(50);
         wire.hold.countDown();
-        assertEquals("renewed", refresh.get(5, TimeUnit.SECONDS).get("state"));
+        assertEquals("ended", refresh.get(5, TimeUnit.SECONDS).get("state"));
         assertEquals(map("told", true), out.get(5, TimeUnit.SECONDS));
         pool.shutdown();
         assertEquals("r2", wire.sent.get(1).body.get("refresh_token"));

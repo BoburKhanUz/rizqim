@@ -3,7 +3,7 @@
 # takes, the APK is for a phone in the hand (a tester, a shop's own link). Nothing is published from here.
 #   scripts/release.sh <empty output folder>
 # Needs what scripts/build.sh needs, and:
-#   VITE_API_URL              the server's address, https://<host>/api/v1: it stays in the files for good
+#   VITE_API_URL              the server's address, one of servers.txt: it stays in the files for good
 #   FIREBASE_APP_ID, FIREBASE_API_KEY, FIREBASE_SENDER_ID, FIREBASE_PROJECT_ID
 #   android/key.properties    the upload key (never in git); the debug key is refused
 # Used by .github/workflows/release-customer.yml; docs/CUSTOMER_APP.md.
@@ -16,8 +16,7 @@ refuse() { echo "release.sh: $1" >&2; exit 1; }
 for name in FIREBASE_APP_ID FIREBASE_API_KEY FIREBASE_SENDER_ID FIREBASE_PROJECT_ID; do
   [ -n "${!name:-}" ] || refuse "$name yo'q: Firebase qiymatlarisiz bildirishnomalar ishlamaydi"
 done
-host="$(sed -nE 's#^https://([a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,})/api/v1$#\1#p' <<< "${VITE_API_URL:-}")"
-[ -n "$host" ] || refuse "VITE_API_URL https://<server>/api/v1 ko'rinishida bo'lsin (hozir: ${VITE_API_URL:-})"
+host="$(scripts/check-release.sh)" || refuse "server manzili yoki versiya mos emas (yuqorida)"
 # Play's Data safety answers (docs/CUSTOMER_APP.md) say that neither statistics nor crash reports leave the phone
 for name in VITE_ANALYTICS_ENABLED VITE_SENTRY_DSN; do
   [ -z "${!name:-}" ] || refuse "$name relizda bo'sh bo'lsin: Play'dagi \"Data safety\" javoblari usiz yozilgan"
@@ -42,10 +41,11 @@ cp android/app/build/outputs/bundle/prodRelease/app-prod-release.aab "$out/$name
 apksigner="$(find "${ANDROID_HOME:?}/build-tools" -name apksigner | sort -V | tail -n 1)"
 apk_cert="$("$apksigner" verify --print-certs "$out/$name.apk")"
 aab_cert="$(keytool -printcert -jarfile "$out/$name.aab")"
-jarsigner -verify "$out/$name.aab" | grep -q '^jar verified' || refuse "$name.aab imzolanmagan"
+aab_signed="$(jarsigner -verify "$out/$name.aab")"
+grep -q '^jar verified' <<< "$aab_signed" || refuse "$name.aab imzolanmagan"
 if grep -qi 'Android Debug' <<< "$apk_cert$aab_cert"; then refuse "debug kalit bilan imzolangan"; fi
-apk_print="$(sed -nE 's/^.*certificate SHA-256 digest: ([0-9a-f]{64})$/\1/p' <<< "$apk_cert" | head -n 1)"
-aab_print="$(sed -nE 's/^[[:space:]]*SHA256: ([0-9A-F:]{95})$/\1/p' <<< "$aab_cert" | head -n 1)"
+apk_print="$(sed -nE '/^.*certificate SHA-256 digest: ([0-9a-f]{64})$/{s//\1/p;q}' <<< "$apk_cert")"
+aab_print="$(sed -nE '/^[[:space:]]*SHA256: ([0-9A-F:]{95})$/{s//\1/p;q}' <<< "$aab_cert")"
 if [ -z "$apk_print" ] || [ "$apk_print" != "$(tr -d ':' <<< "$aab_print" | tr '[:upper:]' '[:lower:]')" ]; then refuse "APK va AAB imzosi bir xil emas"; fi
 # One web bundle in both: index.html names every other file by its content
 page="$(unzip -p "$out/$name.apk" assets/public/index.html)"

@@ -1,7 +1,9 @@
 # The customer app (customer/mobile, Android) for a release, started by hand: Actions > "Release customer app" > Run workflow.
-# The result is one artifact, "rizqim-customer-<version>": the App Bundle (.aab) for Google Play, the same build as an APK for
+# The result is one artifact, "rizqim-customer-<version>-<server>": the App Bundle (.aab) for Google Play, the same build as an APK for
 # a phone in the hand, a .sha256 next to each, and the upload key's fingerprint. Nothing is published: the owner uploads
-# the bundle in Play Console (docs/CUSTOMER_APP.md).
+# the bundle in Play Console (docs/CUSTOMER_APP.md), and tags the commit with the command the summary shows.
+#
+# From main only: what goes to people has passed its checks there.
 #
 # Repository secrets (Settings > Secrets and variables > Actions):
 #   CUSTOMER_ANDROID_KEYSTORE_BASE64, CUSTOMER_ANDROID_KEYSTORE_PASSWORD, CUSTOMER_ANDROID_KEY_ALIAS, CUSTOMER_ANDROID_KEY_PASSWORD
@@ -16,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       api_url:
-        description: 'Server manzili (fayl ichida qotib qoladi). Sinov: https://api.stg.rizqim.uz/api/v1'
+        description: 'Server manzili (fayl ichida qotib qoladi), customer/mobile/servers.txt dagilardan biri. Sinov: https://api.stg.rizqim.uz/api/v1'
         required: true
         default: https://api.rizqim.uz/api/v1
 
@@ -39,7 +41,17 @@ jobs:
       run:
         working-directory: customer/mobile
     steps:
-      # First: no point in checking out and building when something is missing
+      - name: Only from main
+        working-directory: .
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$REF" != refs/heads/main ]; then
+            echo "::error::Reliz faqat main branch'dan yig'iladi (tanlangan: $REF). 'Run workflow' da 'Use workflow from: main' ni tanlang."
+            exit 1
+          fi
+
+      # No point in checking out and building when something is missing
       - name: The signing key and Firebase exist
         working-directory: .
         env:
@@ -76,6 +88,16 @@ jobs:
           cache-dependency-path: |
             customer/mobile/package-lock.json
             customer/miniapp/package-lock.json
+
+      # release.sh asks the same: here before the half hour of building
+      - name: The server is a listed one, the version a new one
+        id: server
+        env:
+          VITE_API_URL: ${{ inputs.api_url }}
+        run: |
+          set -euo pipefail
+          host="$(scripts/check-release.sh)"
+          echo "host=$host" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v4
         with:
@@ -118,18 +140,12 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.CUSTOMER_ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.CUSTOMER_ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.CUSTOMER_ANDROID_KEY_PASSWORD }}
-        working-directory: customer/mobile/android
         run: |
           set -euo pipefail
           umask 077
           # release.keystore and key.properties are git-ignored
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > release.keystore
-          {
-            echo "storeFile=release.keystore"
-            echo "storePassword=$KEYSTORE_PASSWORD"
-            echo "keyAlias=$KEY_ALIAS"
-            echo "keyPassword=$KEY_PASSWORD"
-          } > key.properties
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/release.keystore
+          scripts/write-key-properties.sh android/key.properties
 
       # build.sh with its size and manifest gates, then the bundle; both signatures are checked again
       - name: Build, sign, check, write the checksums
@@ -171,11 +187,17 @@ jobs:
             cat "$RUNNER_TEMP"/release/*.sha256
             echo "Yuklash kaliti (SHA-256): $(cat "$RUNNER_TEMP/release/upload-key-sha256.txt")"
             echo '```'
+            echo
+            echo "Fayl Play Console'ga yuklangach shu commit'ga teg qo'yiladi (keyingi reliz raqamni shu teg bilan solishtiradi):"
+            echo
+            echo '```'
+            echo "git tag customer-app-v$version $GITHUB_SHA && git push origin customer-app-v$version"
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: rizqim-customer-${{ steps.built.outputs.version }}
+          name: rizqim-customer-${{ steps.built.outputs.version }}-${{ steps.server.outputs.host }}
           path: ${{ runner.temp }}/release
           if-no-files-found: error
           retention-days: 14
