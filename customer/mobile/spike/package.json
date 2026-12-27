@@ -15,7 +15,8 @@
   },
   "devDependencies": {
     "@capacitor/cli": "9.2.1",
-    "@playwright/test": "1.63.0"
+    "@playwright/test": "1.63.0",
+    "typescript": "6.0.2"
   },
   "engines": {
     "node": ">=24"
