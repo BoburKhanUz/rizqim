@@ -23,6 +23,12 @@ class PhoneOtpService
         protected SmsServiceInterface $sms,
     ) {}
 
+    /**
+     * Round 2 (R4): the one refusal of POST /auth/phone/verify while the sign-in route texts only phones that hold
+     * an account: a wrong code, a used-up one and a code that was never sent read the same.
+     */
+    public const SIGN_IN_REFUSAL = "Tasdiqlash kodi noto'g'ri yoki muddati tugagan. Tekshirib qayta kiriting yoki yangi kod so'rang.";
+
     /** A code's lifetime, in seconds: also how long it may wait in an SMS gateway's queue */
     public const CODE_TTL_SECONDS = 300;
 
@@ -34,13 +40,74 @@ class PhoneOtpService
      */
     public function send(string $phone): array
     {
+        $prepared = $this->prepare($phone);
+        if ($prepared['rate_limited']) {
+            return ['sent' => false, 'code' => $prepared['code'], 'rate_limited' => true];
+        }
+
+        return ['code' => $prepared['code']] + $this->deliver($phone, $prepared['code']);
+    }
+
+    /**
+     * Wave X round 2 (R4), the sign-in route while it texts only phones that hold an account: the code is made and
+     * kept now, the SMS is handed to the gateway once the response has gone out. The answer then says nothing about
+     * the gateway (its latency, its limit, a failure), so it cannot differ from the answer for a phone that gets no
+     * SMS (answerWithoutSms). A send that fails is counted by SmsFailures (the `sms_failures` alert) as always; the
+     * caller asks for a new code after the cooldown.
+     *
+     * @return array{code: string, rate_limited: bool} rate_limited: the platform-wide budget is used up, nothing is sent
+     */
+    public function sendAfterResponse(string $phone): array
+    {
+        $prepared = $this->prepare($phone);
+        if (!$prepared['rate_limited']) {
+            $code = $prepared['code'];
+            \Illuminate\Support\defer(function () use ($phone, $code): void {
+                try {
+                    $this->deliver($phone, $code);
+                } catch (\Throwable $e) {
+                    // The response is gone: nothing to answer. No phone and no code in the log
+                    \Illuminate\Support\Facades\Log::error('A sign-in code could not be handed to the SMS gateway: ' . $e::class);
+                }
+            })->always();
+        }
+
+        return $prepared;
+    }
+
+    /**
+     * Round 2 (R4): what the sign-in route answers for a phone it sends nothing to, shaped and timed like a real
+     * send: refused while the platform-wide budget is used up (read, never spent: a request that sends nothing must
+     * not use it up), and one throwaway hash, as a real code costs.
+     *
+     * @return array{code: string, rate_limited: bool}
+     */
+    public function answerWithoutSms(): array
+    {
+        Hash::make((string) random_int(100000, 999999));
+
+        [$perMinute, $perDay] = $this->globalBudget();
+
+        return [
+            'code' => '',
+            'rate_limited' => RateLimiter::attempts('otp-global:minute') >= $perMinute || RateLimiter::attempts('otp-global:day') >= $perDay,
+        ];
+    }
+
+    /**
+     * Takes the code out of the platform-wide budget and keeps it (hashed) for the phone.
+     *
+     * @return array{code: string, rate_limited: bool}
+     */
+    private function prepare(string $phone): array
+    {
         $code = (string) random_int(100000, 999999);
 
         // Review 17 M3 / audit S3: the platform-wide budget (the gateway takes 60 requests a minute per key and its
         // SIMs have monthly packages). Counted here, for a code about to be handed to the gateway, and nowhere else:
         // a request the validation or another limit refused, or one that sends nothing, cannot use it up
         if (!$this->withinGlobalBudget()) {
-            return ['sent' => false, 'code' => $code, 'rate_limited' => true];
+            return ['code' => $code, 'rate_limited' => true];
         }
 
         // Older codes go, except the newest still-live one: it stays usable next to the new code until it expires
@@ -57,11 +124,21 @@ class PhoneOtpService
             'attempts' => 0,
         ]);
 
+        return ['code' => $code, 'rate_limited' => false];
+    }
+
+    /**
+     * Hands the code to the SMS gateway.
+     *
+     * @return array{sent: bool, rate_limited: bool}
+     */
+    private function deliver(string $phone, string $code): array
+    {
         $failures = app(SmsFailures::class);
         $failures->clearLast();
         $sent = $this->sms->send($phone, "RIZQIM tasdiqlash kodi: {$code}", self::CODE_TTL_SECONDS);
 
-        return ['sent' => $sent, 'code' => $code, 'rate_limited' => !$sent && $failures->last() === SmsFailures::RATE_LIMITED];
+        return ['sent' => $sent, 'rate_limited' => !$sent && $failures->last() === SmsFailures::RATE_LIMITED];
     }
 
     /**
@@ -70,11 +147,21 @@ class PhoneOtpService
      */
     private function withinGlobalBudget(): bool
     {
-        $perMinute = max(1, (int) config('auth.phone_verification.global_per_minute', 40));
-        $perDay = max(1, (int) config('auth.phone_verification.global_per_day', 1000));
+        [$perMinute, $perDay] = $this->globalBudget();
 
         return RateLimiter::hit('otp-global:minute', 60) <= $perMinute
             && RateLimiter::hit('otp-global:day', 86400) <= $perDay;
+    }
+
+    /**
+     * @return array{0: int, 1: int} SMS a minute and a day, platform-wide
+     */
+    private function globalBudget(): array
+    {
+        return [
+            max(1, (int) config('auth.phone_verification.global_per_minute', 40)),
+            max(1, (int) config('auth.phone_verification.global_per_day', 1000)),
+        ];
     }
 
     /**
@@ -94,6 +181,9 @@ class PhoneOtpService
         $live = $this->liveCodes($phone)->limit(2)->get();
 
         if ($live->isEmpty()) {
+            // Round 2 (R4): as long as checking a real code takes, so the time does not say whether one was sent
+            Hash::make($code);
+
             return 'Tasdiqlash kodi muddati tugagan yoki noto\'g\'ri.';
         }
 

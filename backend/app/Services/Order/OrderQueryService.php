@@ -15,6 +15,22 @@ use Illuminate\Support\Str;
 class OrderQueryService
 {
     /** Orders that are finished for the dashboards: they only show up in the paginated history. */
+    /**
+     * Wave X round 2 (R4): the people on an order as the store's owner and manager read them: the customer and the
+     * courier by name and phone, the manager by name. Never a whole users row (Telegram id and handle, balance, e-mail,
+     * staff code, referrer): the staff screens show a name and call a number.
+     */
+    public const STAFF_PEOPLE = ['user:id,name,phone', 'courier:id,name,phone', 'manager:id,name'];
+
+    /**
+     * The answer of a staff action on an order (status, assign-courier, complete): the order with its lines and people
+     * and nothing a listener of the transition happened to load on the model (a whole user, the store).
+     */
+    public static function staffAnswer(Order $order): Order
+    {
+        return $order->withoutRelations()->load(['items.variant.product', ...self::STAFF_PEOPLE]);
+    }
+
     public const TERMINAL_STATUSES = [
         OrderStatus::DELIVERED,
         OrderStatus::CANCELED,
@@ -187,9 +203,11 @@ class OrderQueryService
             // P2-33: the branch they act in (a branch manager's own; a PIN session's terminal branch, NO_BRANCH: none)
             UserRole::OWNER, UserRole::MANAGER => Order::where('store_id', $user->store_id)
                 ->when($acting !== null, fn ($q) => $q->where('branch_id', $acting))
-                ->with(['items.variant.product.category', 'user', 'courier', 'manager', 'branch', 'statusHistories']),
+                ->with(['items.variant.product.category', ...self::STAFF_PEOPLE, 'branch', 'statusHistories']),
+            // Wave X round 2 (R4): a buyer's own orders are shaped by CustomerOrderResource (the lines' snapshots, no
+            // menu rows); floor staff list the till orders they rang up, as before
             default => $user->orders()->getQuery()
-                ->with(['items.variant.product']),
+                ->with($this->listsOwnOrders($user) ? \App\Http\Resources\CustomerOrderResource::RELATIONS : ['items.variant.product']),
         };
     }
 }

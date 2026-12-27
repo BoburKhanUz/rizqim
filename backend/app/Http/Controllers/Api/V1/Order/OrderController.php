@@ -21,6 +21,7 @@ use App\Models\Order;
 use App\Services\Notifications\NotificationFeedService;
 use App\Services\Notifications\OrderAlertService;
 use App\Services\Order\CourierListService;
+use App\Http\Resources\CustomerOrderResource;
 use App\Services\Order\CourierOrderPresenter;
 use App\Services\Order\OrderQueryService;
 use App\Services\Order\OrderReportService;
@@ -92,6 +93,12 @@ class OrderController extends Controller
      * `user` ({name, phone}) and `branch` ({id, name, address, phone, latitude, longitude}). Once the order is
      * finished (delivered, canceled, rejected, refunded) `user.phone`, `address`, `shipping_address` and `notes` are
      * null. The same shape answers a courier's POST /orders/{uuid}/status and /complete.
+     *
+     * Wave X round 2 (R4): with a customer's token every order is the `CustomerOrderResource` schema (the answer of
+     * POST /orders/{uuid}/cancel): what the order screens show, with `seller`, `receipts` and `refund`; no commission,
+     * settlement, staff or till columns and no menu rows behind the lines (`items.*.variant`). With an owner's or a
+     * manager's token `user` and `courier` are {id, name, phone} and `manager` is {id, name}, never a whole users row.
+     * The documented item type stays `Order` (the owner's and manager's shape): the three role shapes share one route.
      */
     #[QueryParameter('scope', description: 'Omit for the full legacy list.', type: "'active'|'history'")]
     #[QueryParameter('per_page', description: 'Only with `scope=history`: page size, 1-50 (larger values are capped at 50).', type: 'int', default: OrderQueryService::HISTORY_DEFAULT_PER_PAGE)]
@@ -181,6 +188,14 @@ class OrderController extends Controller
      */
     private function forRole(\App\Models\User $user, \Illuminate\Support\Collection $orders): \Illuminate\Support\Collection
     {
+        // Round 2 (R4): a buyer's own orders are the customer shape (CustomerOrderResource)
+        if ($this->orders->listsOwnOrders($user)) {
+            /** @var \Illuminate\Support\Collection<int, Order> $shaped */
+            $shaped = CustomerOrderResource::list($orders);
+
+            return $shaped;
+        }
+
         if (!CourierOrderPresenter::appliesTo($user)) {
             return $orders;
         }
@@ -223,14 +238,10 @@ class OrderController extends Controller
             return $this->error($e->getMessage(), [], $e->status);
         }
 
-        if ($result->changed) {
-            // Still in the response, as when the delivered alert (now the listener's) was sent from here and loaded it
-            $result->order->loadMissing('user');
-        }
-
-        // Wave X (X8): the courier's answer is the final shape at once (no phone, address or comment any more)
+        // Wave X (X8): the courier's answer is the final shape at once (no phone, address or comment any more).
+        // Round 2 (R4): staff standing in get the order with its people as {id, name, phone} (OrderQueryService)
         return $this->success(
-            CourierOrderPresenter::appliesTo($user) ? app(CourierOrderPresenter::class)->present($result->order) : $result->order,
+            CourierOrderPresenter::appliesTo($user) ? app(CourierOrderPresenter::class)->present($result->order) : OrderQueryService::staffAnswer($result->order),
             'Order delivered successfully.'
         );
     }
@@ -514,7 +525,8 @@ class OrderController extends Controller
      *
      * Only the transitions the order's state machine allows; cancelling or rejecting needs a `reason`. Answers 200
      * with the unchanged order when it is already in that status; 403/422 when the transition is not allowed.
-     * A courier's answer is the courier shape of GET /orders (wave X, X8).
+     * A courier's answer is the courier shape of GET /orders (wave X, X8). For staff `user` and `courier` are
+     * {id, name, phone} (round 2).
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: Order}')]
     public function updateStatus(Request $request, string $uuid): JsonResponse
@@ -574,7 +586,7 @@ class OrderController extends Controller
             // Wave X (X8): a courier's answer is shaped like their list (CourierOrderPresenter)
             CourierOrderPresenter::appliesTo($user)
                 ? app(CourierOrderPresenter::class)->present($result->order)
-                : $result->order->load(['items.variant.product', 'user', 'courier']),
+                : OrderQueryService::staffAnswer($result->order),
             $result->changed ? 'Order status updated successfully.' : 'Buyurtma allaqachon shu holatda.'
         );
     }
@@ -584,9 +596,10 @@ class OrderController extends Controller
      *
      * The customer cancels their own order: only while it is new and unpaid (Order::isCancellableByCustomer), always
      * with the reason customer_request. Stock, promo use and the like come back as with any cancellation; a payment
-     * arriving afterwards is refused by the payment webhooks. Returns the order as GET /orders lists it.
+     * arriving afterwards is refused by the payment webhooks. Returns the order as GET /orders lists it for its
+     * customer (wave X round 2: the allowlist `CustomerOrderResource`, with `seller`, `receipts` and `refund`).
      */
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: Order}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: CustomerOrderResource}')]
     public function cancel(Request $request, string $uuid, TelegramNotificationService $telegram): JsonResponse
     {
         $user = $request->user();
@@ -627,7 +640,12 @@ class OrderController extends Controller
             $telegram->sendCustomerCancelled($result->order);
         }
 
-        return $this->success($result->order->load(['items.variant.product']), 'Buyurtma bekor qilindi.');
+        // Round 2 (R4): the buyer's shape of GET /orders, with the same `seller`, `receipts` and `refund`
+        $own = collect([$result->order]);
+        app(\App\Domain\Receipts\CustomerOrderReceipts::class)->attach($own);
+        \App\Services\Payment\StoreOwnRefund::attachForCustomer($own);
+
+        return $this->success(new CustomerOrderResource($result->order), 'Buyurtma bekor qilindi.');
     }
 
     /**
@@ -657,7 +675,8 @@ class OrderController extends Controller
      * Assign a courier to an order (orders.assign_courier)
      *
      * 403/422 when the order's status does not allow it or the courier is not the store's. P2-30: by permission
-     * (orders.assign_courier with orders.manage on this order: OrderPolicy::assignCourier), not by role.
+     * (orders.assign_courier with orders.manage on this order: OrderPolicy::assignCourier), not by role. `user` and
+     * `courier` in the answer are {id, name, phone} (wave X round 2).
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: Order}')]
     public function assignCourier(Request $request, string $uuid): JsonResponse
@@ -691,7 +710,8 @@ class OrderController extends Controller
         }
 
         // The courier hears about it from the SendCourierAssignedAlert listener, as with every other way of assigning one
-        return $this->success($result->order->load(['items.variant.product', 'user', 'courier']), 'Courier assigned successfully.');
+        // Round 2 (R4): the customer and the courier as {id, name, phone}, never a whole users row
+        return $this->success(OrderQueryService::staffAnswer($result->order), 'Courier assigned successfully.');
     }
 
     /**

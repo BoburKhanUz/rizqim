@@ -30,6 +30,16 @@ begona havolaga bir marta bosgan ega o'z do'konidan chiqib qolardi. Endi:
   (`employee_link_refused`). Hech narsa o'zgarmaydi, taklif egasini kutib turadi. Avval o'sha do'kon egasi xodimni
   ro'yxatdan chiqaradi (`DELETE /owner/employees/{id}`), keyin havola ishlaydi. «Kuryer o'zi boshqa do'konga o'tadi»
   holati ataylab olib tashlandi: tasdiqlash tugmasi ham aldangan egani himoya qilmaydi.
+  Faqat **amaldagi o'rin** rad etadi: do'kon ishlab turibdi (`stores.is_active`, o'chirilmagan — Telegram orqali kirish
+  ham shu qoidaga qaraydi) va odam o'sha o'rinda bloklanmagan; qarzdor do'kon (`payment_required`, `finance_hold`)
+  ishlab turgan hisoblanadi. O'chirilgan yoki to'xtatilgan do'kondagi o'rin, yoki odam bloklangan o'rin taklifga
+  to'sqinlik qilmaydi (aks holda bunday odam hech qachon taklif qabul qila olmasdi) va taklif qo'llanganda, o'sha
+  tranzaksiyada, **bo'shatiladi**: xodimni o'chirishdagi yo'l bilan (`User::retireFromStore`: mijoz roli; do'kon,
+  filial, xodim kodi, PIN va sessiyalar yo'q), eski do'kon jurnaliga `staff.seat_released` yoziladi
+  (`reason`: `store_inactive` | `blocked`). `users` qatori qoladi — unga bog'langan tarix (buyurtmalar, smenalar,
+  to'lovlar, jurnal) o'z nomini saqlaydi; blok (`blocked_at`) o'sha qatorda qoladi, taklif uni yechmaydi. **Ega o'rni
+  hech qachon bo'shatilmaydi**: do'koni o'chirilgan bo'lsa ham ega boshqa do'kon taklifini qabul qila olmaydi
+  (`App\Services\Auth\InviteSeats`).
 - Shu do'konning **egasi** o'z do'koni taklifini ochsa, roli o'zgarmaydi: 409 `invite_owner_account` (egalik
   `POST /owner/employees/transfer` bilan o'tadi).
 - Mijoz hisobi (do'konsiz) bo'lgan odam taklifni avvalgidek qabul qiladi; mijoz hisobi o'ziniki bo'lib qoladi.
@@ -42,7 +52,11 @@ begona havolaga bir marta bosgan ega o'z do'konidan chiqib qolardi. Endi:
 **Do'konning o'z boti (audit S2).** Do'kon o'z bot tokenini ushlab turadi va istalgan Telegram id uchun `initData`
 imzolay oladi. Shuning uchun bunday bot orqali (`stores.telegram_bot_token` global tokendan farq qilsa) faqat **shu
 do'konning xodimlari** kiradi. Mijoz hisobi (global, hamma do'konda ishlaydigan token) qaytarilmaydi ham, yaratilmaydi
-ham: 403 «Bu bot orqali tizimga kirib bo'lmaydi». Mijozlar asosiy bot orqali kiradi.
+ham: 403 «Bu bot orqali tizimga kirib bo'lmaydi». Mijozlar asosiy bot orqali kiradi. Xuddi shu sababdan bunday
+bot orqali **taklif ham qo'llanmaydi** (o'z do'konining taklifi bo'lsa ham): token egasi havolani ochmagan odamni
+bog'lab, uning boshqa do'kondagi eskirgan o'rinlarini bo'shatib yuborishi mumkin edi. Taklif asosiy botda qabul
+qilinadi (`/start invite_…` yoki asosiy bot Mini App'i), shuning uchun har qanday do'konning taklif havolasi asosiy
+botga olib boradi (`POST /owner/employees/invite`, `POST /owner/staff`).
 
 **`start_param`: imzolangan va tanadagi (T3, 4-qadam).** Javobga `start: {kind, store_uuid}` qo'shildi (`kind`: `none`,
 `campaign`, `referral`, `store`, `invite`, `unknown`). Ikki qiymat hech qachon aralashtirilmaydi:
@@ -89,7 +103,16 @@ qurilma yaratiladi.
    hisobidan istalgan +998 raqamga SMS jo'nata olmaydi. Yangi mijozlarni telefon orqali ro'yxatdan o'tkazadigan ilova
    chiqqanda `PHONE_LOGIN_SMS_TO_UNKNOWN_PHONES=true` qo'yiladi (shunda har qanday raqamga kod ketadi). Kirgan
    foydalanuvchining `POST /phone/send-code` so'rovi avvalgidek har qanday raqamga yuboradi.
+   X to'lqini 2-bosqich (R4): shu rejimda javob SMS shlyuzini kutmaydi — kod saqlanadi, SMS javob ketgandan keyin
+   shlyuzga beriladi, shuning uchun shlyuzning sekinligi, o'z limiti (429) yoki nosozligi javobda ko'rinmaydi (har doim
+   200; nosozlik `sms_failures` ogohlantirishida ko'rinadi, foydalanuvchi bir daqiqadan keyin kodni qayta so'raydi).
+   Platformaning umumiy SMS byudjeti tugaganda hisobi bor va yo'q raqam bir xil 429 oladi (hisobi yo'q raqam byudjetni
+   sarflamaydi). `PHONE_LOGIN_SMS_TO_UNKNOWN_PHONES=true` bo'lsa avvalgidek: SMS javobdan oldin yuboriladi, shlyuz
+   limiti 429, nosozligi 500.
 2. `POST /auth/phone/verify {phone, code, device?}` — Telegram javobi bilan bir xil shakl, qo'shimcha `is_new_user`.
+   R4: SMS faqat hisobi bor raqamga ketadigan rejimda noto'g'ri kod, urinishlari tugagan kod va umuman yuborilmagan
+   kod bir xil 422 matnini oladi («Tasdiqlash kodi noto'g'ri yoki muddati tugagan...») — matn raqamda hisob
+   bor-yo'qligini bildirmaydi.
 
 Kod 5 daqiqa amal qiladi, 5 marta tekshirish mumkin, daqiqasiga 1 ta va soatiga 5 ta yuboriladi. Yangi kod so'ralsa,
 oldingisi o'chmaydi: muddati tugaguncha oxirgi **ikkita** kod qabul qilinadi (har birining o'z 5 ta urinishi bor), biri
@@ -292,7 +315,10 @@ tushirmang** — u barcha terminallarni uzib qo'yadi.
   ikki baravar oshadi (eng ko'pi 1 soat). Javob 429 va `Retry-After`. **To'g'ri PIN hisobni nolga tushirmaydi**
   (audit S7): hisob shu xodimning PIN'iga qilingan hamma urinishlarniki, shuning uchun egasi har kirganida uni tozalash
   PIN'ni taxmin qilayotgan odamga yangi urinishlar berardi. Xato urinish faqat eskirib chiqadi:
-  `AUTH_PIN_FAILURE_WINDOW_SECONDS` (1 soat) dan keyin hisoblanmaydi; bloklash o'z vaqtini o'taydi.
+  `AUTH_PIN_FAILURE_WINDOW_SECONDS` (1 soat) dan keyin hisoblanmaydi; bloklash o'z vaqtini o'taydi. Hisob aynan
+  **shu PIN**niki (kalitda PIN avlodi, `users.pin_set_at`): ega yoki menejer PIN'ni yangilasa yoki tiklab qayta qo'ysa,
+  hisob toza boshlanadi — begona urinishlar sabab bloklangan xodim yangi PIN bilan darhol kiradi. Taxmin qilayotgan
+  odam avlodni o'zgartira olmaydi: uni faqat PIN o'rnatish (boshqaruvchining o'z kirishi bilan) o'zgartiradi.
   Bitta xodim uchun urinishlar navbat bilan (cache lock ostida) tekshiriladi: bir vaqtda yuborilgan so'rovlar ham
   bittadan hisoblanadi, chegaraga yetgach qolganlari PIN tekshirilmasdan 429 bilan rad etiladi. Qo'shimcha: terminal bo'yicha
   daqiqasiga 10 ta, bir IP'dan 60 ta urinish.

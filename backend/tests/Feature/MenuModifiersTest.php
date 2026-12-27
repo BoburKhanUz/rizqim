@@ -188,8 +188,9 @@ class MenuModifiersTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.items.0.modifiers.0.name', 'Pishloqli')
             ->assertJsonPath('data.0.items.0.unit', 'piece')
-            ->assertJsonPath('data.0.items.0.quantity', 1)
-            ->assertJsonPath('data.0.channel', 'telegram');
+            ->assertJsonPath('data.0.items.0.quantity', 1);
+        // Wave X round 2 (R4): the channel is the store's bookkeeping, not in the buyer's order (CustomerOrderResource)
+        $this->assertSame('telegram', $order->fresh()->channel->value);
     }
 
     public function test_the_catalog_shows_each_products_groups_with_effective_rules(): void

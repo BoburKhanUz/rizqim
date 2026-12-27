@@ -73,7 +73,12 @@ class ApiDocsSpecTest extends TestCase
         $operation = $this->doc['paths']['/v1/orders/{uuid}/cancel']['post'];
 
         $this->assertSame('uuid', $operation['parameters'][0]['name']);
-        $this->assertSame('#/components/schemas/Order', $operation['responses']['200']['content']['application/json']['schema']['properties']['data']['$ref']);
+        // Wave X round 2 (R4): the buyer's own schema, an allowlist instead of the whole Order
+        $this->assertSame('#/components/schemas/CustomerOrderResource', $operation['responses']['200']['content']['application/json']['schema']['properties']['data']['$ref']);
+        $customerOrder = $this->doc['components']['schemas']['CustomerOrderResource']['properties'];
+        $this->assertArrayHasKey('receipts', $customerOrder);
+        $this->assertSame([], array_values(array_intersect(['commission_amount', 'settlement_error', 'payment_owner', 'manager_id', 'sync_flags', 'user_id'], array_keys($customerOrder))));
+        $this->assertArrayNotHasKey('variant', $customerOrder['items']['items']['properties']);
         $this->assertArrayNotHasKey('const', $operation['responses']['200']['content']['application/json']['schema']['properties']['message']);
         $this->assertSame('#/components/schemas/ErrorResponse', $operation['responses']['404']['content']['application/json']['schema']['$ref']);
         $this->assertSame(['success', 'message'], $this->doc['components']['schemas']['ErrorResponse']['required']);

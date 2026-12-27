@@ -13,7 +13,8 @@ use Tests\TestCase;
  * Wave X (X8): what a courier's token reads about an order. Only what the delivery screen shows: no commission,
  * settlement or other internal columns, of the customer only the name and (while the delivery is open) the phone,
  * and once the order is final (delivered, canceled, rejected, refunded) no phone, address, coordinates, apartment or
- * comment any more. Owner, manager and customer responses are as they were.
+ * comment any more. Owner and manager responses keep the order's own columns (their people are reduced by round 2,
+ * StaffOrderRelationExposureTest); a customer's are CustomerOrderExposureTest's.
  */
 class CourierOrderExposureTest extends TestCase
 {
@@ -199,7 +200,7 @@ class CourierOrderExposureTest extends TestCase
         $this->assertSame(['Cheeseburger'], array_column($items, 'product_name'));
     }
 
-    public function test_owner_manager_and_customer_responses_are_unchanged(): void
+    public function test_owner_manager_and_customer_responses_keep_what_their_screens_read(): void
     {
         $this->delivery(OrderStatus::ON_THE_WAY);
         $this->delivery(OrderStatus::DELIVERED);
@@ -219,6 +220,8 @@ class CourierOrderExposureTest extends TestCase
         $this->assertSame(self::SHIPPING['address'], $own['address']);
         $this->assertSame('Domofon 45, it bor', $own['notes']);
         $this->assertArrayHasKey('seller', $own);
-        $this->assertArrayHasKey('variant', $own['items'][0]);
+        // Round 2 (R4): the buyer's own shape (CustomerOrderExposureTest): the line's snapshot, no menu row behind it
+        $this->assertSame('Cheeseburger', $own['items'][0]['product_name']);
+        $this->assertArrayNotHasKey('variant', $own['items'][0]);
     }
 }

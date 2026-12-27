@@ -156,7 +156,8 @@ class TelegramCallbackHandler
         }
 
         // Update the Telegram message visually
-        $this->telegramService->updateOrderTelegramMessage($result->order, $actorName, $messageId, $chatId);
+        // Wave X round 2 (R4): in a courier's own chat a finished delivery keeps no customer details
+        $this->telegramService->updateOrderTelegramMessage($result->order, $actorName, $messageId, $chatId, $actor->role === \App\Enums\UserRole::COURIER);
 
         // Answer callback query with success banner
         $statusLabel = $newStatus->label();

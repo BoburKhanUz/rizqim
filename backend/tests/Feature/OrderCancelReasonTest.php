@@ -71,7 +71,9 @@ class OrderCancelReasonTest extends TestCase
             ->assertJsonPath('data.cancel_reason', 'customer_request')
             ->assertJsonPath('data.cancel_note', "Rejam o'zgardi")
             ->assertJsonPath('data.items.0.quantity', 3);
-        $this->assertArrayHasKey('product', $response->json('data.items.0.variant'));
+        // Wave X round 2 (R4): the buyer's shape of GET /orders: the line's snapshot, no menu row behind it
+        $this->assertSame($this->product->name, $response->json('data.items.0.product_name'));
+        $this->assertArrayNotHasKey('variant', $response->json('data.items.0'));
 
         $order->refresh();
         $this->assertSame(OrderStatus::CANCELED, $order->status);
