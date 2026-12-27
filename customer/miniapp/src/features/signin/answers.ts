@@ -17,6 +17,7 @@ export type FailureCode =
   | 'phoneInvalid'
   | 'smsFailed'
   | 'codeWrong'
+  | 'codeExpired'
   | 'approvalDenied'
   | 'approvalExpired'
   | 'claimExpired'
@@ -74,6 +75,7 @@ const BY_REASON: Record<string, FailureCode> = {
   account_deletion_off: 'deletionOff',
   sms_failed: 'smsFailed',
   code_invalid: 'codeWrong',
+  code_expired: 'codeExpired',
 };
 
 const CLOSED: readonly string[] = ['customer_app_off', 'platform_account', 'account_blocked'] satisfies ClosedReason[];
@@ -84,9 +86,8 @@ export function readFailure(answer: ServerAnswer, what: 'send' | 'code' | 'name'
   if (answer.status === 0) return { code: 'offline' };
   const reason = text(answer.data?.reason);
   if (reason === 'new_account_limit') {
-    // The days are in the sentence only ("28 kundan keyin"): the contract has no field for them
-    const days = Number(/(\d+)\s+kun/.exec(answer.message)?.[1] ?? NaN);
-    return Number.isFinite(days) ? { code: 'newAccountLimit', days } : { code: 'newAccountLimit' };
+    const days = answer.data?.retry_after_days;
+    return typeof days === 'number' && days > 0 ? { code: 'newAccountLimit', days: Math.ceil(days) } : { code: 'newAccountLimit' };
   }
   if (BY_REASON[reason]) return { code: BY_REASON[reason] };
   if (answer.status === 429) return { code: 'tooMany', waitSeconds: seconds(answer.retryAfter, 60) };

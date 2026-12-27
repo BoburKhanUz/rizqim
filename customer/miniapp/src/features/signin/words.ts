@@ -11,6 +11,7 @@ const TEXT: Record<Exclude<FailureCode, 'tooMany' | 'newAccountLimit'>, SigninTe
   phoneInvalid: 'errorPhoneInvalid',
   smsFailed: 'errorSmsFailed',
   codeWrong: 'errorCodeWrong',
+  codeExpired: 'errorCodeExpired',
   approvalDenied: 'errorApprovalDenied',
   approvalExpired: 'errorApprovalExpired',
   claimExpired: 'errorClaimExpired',

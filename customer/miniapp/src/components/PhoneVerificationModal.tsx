@@ -23,6 +23,7 @@ interface PhoneVerificationModalProps {
 // The phone number dialog: the phone step, then the SMS code step. Without onClose (first sign-in) it cannot be dismissed.
 export default function PhoneVerificationModal({ onVerified, onClose, initialPhone, saveWithoutVerification }: PhoneVerificationModalProps) {
   const { language } = useLanguageStore();
+  const say = (uz: string, ru: string, en: string) => ({ uz, ru, en })[language];
   const [phone, setPhone] = useState(() => getUzPhoneDigits(initialPhone) ?? '');
   const [code, setCode] = useState('');
   const [step, setStep] = useState<'phone' | 'code'>('phone');
@@ -43,7 +44,7 @@ export default function PhoneVerificationModal({ onVerified, onClose, initialPho
     e.preventDefault();
     const cleanPhone = phone.replace(/\D/g, '');
     if (cleanPhone.length !== 9) {
-      void showAlert(language === 'uz' ? 'Iltimos, 9 xonali telefon raqamingizni kiriting!' : 'Пожалуйста, введите 9-значный номер телефона!');
+      void showAlert(say('Iltimos, 9 xonali telefon raqamingizni kiriting!', 'Пожалуйста, введите 9-значный номер телефона!', 'Enter the 9 digits of your phone number.'));
       return;
     }
 
@@ -63,7 +64,7 @@ export default function PhoneVerificationModal({ onVerified, onClose, initialPho
           setStep('code');
           setCountdown(60);
         } else {
-          void showAlert(response.data?.message || 'Xatolik yuz berdi.');
+          void showAlert(response.data?.message || say('Xatolik yuz berdi.', 'Произошла ошибка.', 'Something went wrong.'));
         }
       } else {
         // Direct save without SMS if not required
@@ -71,7 +72,7 @@ export default function PhoneVerificationModal({ onVerified, onClose, initialPho
       }
     } catch (err) {
       logApiError('Failed to send code or save phone number:', err);
-      void showAlert(getApiFieldError(err, 'phone') || getApiErrorMessage(err) || (language === 'uz' ? 'Xatolik yuz berdi. Iltimos qaytadan urining.' : 'Произошла ошибка. Пожалуйста, попробуйте еще раз.'));
+      void showAlert(getApiFieldError(err, 'phone') || getApiErrorMessage(err) || say('Xatolik yuz berdi. Iltimos qaytadan urining.', 'Произошла ошибка. Пожалуйста, попробуйте еще раз.', 'Something went wrong. Please try again.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -80,7 +81,7 @@ export default function PhoneVerificationModal({ onVerified, onClose, initialPho
   const handleVerifyCode = async (e: FormEvent) => {
     e.preventDefault();
     if (code.length !== 6) {
-      void showAlert(language === 'uz' ? 'Iltimos, 6 xonali kodni kiriting!' : 'Пожалуйста, введите 6-значный код!');
+      void showAlert(say('Iltimos, 6 xonali kodni kiriting!', 'Пожалуйста, введите 6-значный код!', 'Enter the 6-digit code.'));
       return;
     }
 
@@ -98,11 +99,11 @@ export default function PhoneVerificationModal({ onVerified, onClose, initialPho
       if (response.data?.success) {
         onVerified(fullPhone);
       } else {
-        void showAlert(response.data?.message || 'Kod noto\'g\'ri.');
+        void showAlert(response.data?.message || say('Kod noto\'g\'ri.', 'Код неверный.', 'The code is wrong.'));
       }
     } catch (err) {
       logApiError('Failed to verify code:', err);
-      void showAlert(getApiErrorMessage(err) || (language === 'uz' ? 'Kod noto\'g\'ri yoki muddati tugagan.' : 'Код неверный или срок его действия истек.'));
+      void showAlert(getApiErrorMessage(err) || say('Kod noto\'g\'ri yoki muddati tugagan.', 'Код неверный или срок его действия истек.', 'The code is wrong or has expired.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -123,25 +124,19 @@ export default function PhoneVerificationModal({ onVerified, onClose, initialPho
         setCountdown(60);
       }
     } catch (err) {
-      void showAlert(getApiFieldError(err, 'phone') || getApiErrorMessage(err) || 'Kodni qayta yuborishda xatolik.');
+      void showAlert(getApiFieldError(err, 'phone') || getApiErrorMessage(err) || say('Kodni qayta yuborishda xatolik.', 'Не удалось отправить код снова.', 'The code could not be sent again.'));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const phoneTitle = isChange
-    ? (language === 'uz' ? 'Yangi telefon raqam' : 'Новый номер телефона')
-    : (language === 'uz' ? 'Telefon raqamingiz' : 'Номер телефона');
+    ? say('Yangi telefon raqam', 'Новый номер телефона', 'New phone number')
+    : say('Telefon raqamingiz', 'Номер телефона', 'Phone number');
   const phoneText = isChange
-    ? (language === 'uz'
-      ? 'Telefon raqamini o\'zgartirish uchun yangi raqamingizga SMS orqali tasdiqlash kodi yuboriladi:'
-      : 'Для смены номера на новый номер будет отправлен SMS-код подтверждения:')
-    : (language === 'uz'
-      ? 'Buyurtmalaringizni tez va to\'g\'ri yetkazib berish uchun iltimos telefon raqamingizni kiriting:'
-      : 'Для быстрой доставки ваших заказов введите ваш номер телефона:');
-  const codeText = language === 'uz'
-    ? `+998 ${phone.substring(0,2)} ${phone.substring(2,5)} ${phone.substring(5,7)} ${phone.substring(7,9)} raqamiga SMS kod yuborildi:`
-    : `SMS код был отправлен на номер +998 ${phone}:`;
+    ? say('Telefon raqamini o\'zgartirish uchun yangi raqamingizga SMS orqali tasdiqlash kodi yuboriladi:', 'Для смены номера на новый номер будет отправлен SMS-код подтверждения:', 'To change the number, we will send a code to the new one by SMS:')
+    : say('Buyurtmalaringizni tez va to\'g\'ri yetkazib berish uchun iltimos telefon raqamingizni kiriting:', 'Для быстрой доставки ваших заказов введите ваш номер телефона:', 'Enter your phone number so that your orders reach you quickly:');
+  const codeText = say(`+998 ${phone.substring(0,2)} ${phone.substring(2,5)} ${phone.substring(5,7)} ${phone.substring(7,9)} raqamiga SMS kod yuborildi:`, `SMS код был отправлен на номер +998 ${phone}:`, `We sent a code by SMS to +998 ${phone}:`);
 
   return (
     <Dialog
@@ -154,7 +149,7 @@ export default function PhoneVerificationModal({ onVerified, onClose, initialPho
         hapticFeedback('light');
         onClose?.();
       }}
-      title={step === 'phone' ? phoneTitle : (language === 'uz' ? 'Tasdiqlash kodi' : 'Код подтверждения')}
+      title={step === 'phone' ? phoneTitle : say('Tasdiqlash kodi', 'Код подтверждения', 'Confirmation code')}
       description={step === 'phone' ? phoneText : codeText}
     >
       {step === 'phone' ? (
@@ -166,7 +161,7 @@ export default function PhoneVerificationModal({ onVerified, onClose, initialPho
               inputMode="numeric"
               autoComplete="tel-national"
               placeholder="90 123 45 67"
-              aria-label={language === 'uz' ? 'Telefon raqam' : 'Номер телефона'}
+              aria-label={say('Telefon raqam', 'Номер телефона', 'Phone number')}
               maxLength={9}
               value={phone}
               onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
@@ -177,7 +172,7 @@ export default function PhoneVerificationModal({ onVerified, onClose, initialPho
           </div>
 
           <Button type="submit" size="lg" fullWidth loading={isSubmitting} disabled={phone.length !== 9}>
-            {language === 'uz' ? 'Tasdiqlash' : 'Подтвердить'}
+            {say('Tasdiqlash', 'Подтвердить', 'Confirm')}
           </Button>
         </form>
       ) : (
@@ -187,7 +182,7 @@ export default function PhoneVerificationModal({ onVerified, onClose, initialPho
             inputMode="numeric"
             autoComplete="one-time-code"
             placeholder="123456"
-            aria-label={language === 'uz' ? 'SMS kod' : 'SMS-код'}
+            aria-label={say('SMS kod', 'SMS-код', 'SMS code')}
             maxLength={6}
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
@@ -198,22 +193,22 @@ export default function PhoneVerificationModal({ onVerified, onClose, initialPho
           />
 
           <Button type="submit" size="lg" fullWidth loading={isSubmitting} disabled={code.length !== 6}>
-            {language === 'uz' ? 'Kodni tasdiqlash' : 'Подтвердить код'}
+            {say('Kodni tasdiqlash', 'Подтвердить код', 'Confirm the code')}
           </Button>
 
           <div className="flex flex-col items-center">
             {countdown > 0 ? (
               <span className="flex min-h-11 items-center text-footnote text-fg-muted">
-                {language === 'uz' ? `Kodni qayta yuborish (${countdown}s)` : `Повторная отправка через (${countdown}с)`}
+                {say(`Kodni qayta yuborish (${countdown}s)`, `Повторная отправка через (${countdown}с)`, `Send again in ${countdown} s`)}
               </span>
             ) : (
               <Button variant="ghost" onClick={handleResendCode} disabled={isSubmitting}>
-                {language === 'uz' ? 'Kodni qayta yuborish' : 'Отправить код еще раз'}
+                {say('Kodni qayta yuborish', 'Отправить код еще раз', 'Send the code again')}
               </Button>
             )}
 
             <Button variant="ghost" onClick={() => setStep('phone')} disabled={isSubmitting} className="text-fg-muted">
-              {language === 'uz' ? 'Raqamni o\'zgartirish' : 'Изменить номер'}
+              {say('Raqamni o\'zgartirish', 'Изменить номер', 'Change the number')}
             </Button>
           </div>
         </form>

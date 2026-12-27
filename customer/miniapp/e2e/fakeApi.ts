@@ -442,6 +442,9 @@ export class FakeApi {
     const token = authorization?.replace(/^Bearer /, '') ?? ''
     if (!this.validTokens.has(token)) return fail(401, 'Unauthenticated.')
 
+    // C1-W5: the installed app is off (no sign-in by phone to offer)
+    if (method === 'GET' && path === '/app/config') return ok({ enabled: false })
+
     if (method === 'GET' && path === '/user') {
       return ok({ user: this.user, store: this.userStore(), sms_verification_required: false })
     }

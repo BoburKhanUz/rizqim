@@ -9,6 +9,9 @@ import { selectionChanged } from '../lib/twa';
 import { ArrowDownUp, ChevronRight, Crown, ExternalLink, FileText, LifeBuoy, MapPin, Pencil, Plus, Share2, Trash2, UserRound, X } from 'lucide-react';
 import api from '../services/api';
 import PhoneVerificationModal from '../components/PhoneVerificationModal';
+import { AccountSection } from '../features/account/AccountSection';
+import { PushRow } from '../features/account/PushRow';
+import { checkoutTexts } from '../i18n/extra/checkout';
 import AddressLocationField from '../features/address/AddressLocationField';
 import { toLatLng } from '../features/address/coordinates';
 import type { AddressLocationValue } from '../features/address/types';
@@ -132,6 +135,9 @@ export default function CustomerProfile() {
   }, [updateUser, setSmsVerificationRequired]);
 
   const { offline } = useOffline();
+  const tx = checkoutTexts.use();
+  // The installed app signs in with the number: it changes in steps of its own (features/account), not in this form
+  const phoneInForm = !platform.features.signOut;
   const username = user?.telegram_username ? `@${user.telegram_username}` : "";
   const userFullName = user?.name || t('profileGuest');
 
@@ -169,6 +175,11 @@ export default function CustomerProfile() {
 
     hapticFeedback('medium');
     setPhoneError("");
+
+    if (!phoneInForm) {
+      await saveProfile(null);
+      return;
+    }
 
     // SMS verification is off: save everything directly, as before
     if (!smsVerificationRequired) {
@@ -304,12 +315,15 @@ export default function CustomerProfile() {
                 type="text"
                 required
                 autoComplete="name"
+                autoCapitalize="words"
+                enterKeyHint="done"
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
                 className={fieldClass}
               />
             </div>
-            <div className="flex flex-col gap-1.5">
+            {!phoneInForm && <p className="text-footnote text-fg-muted">{tx('changePhoneNote')}</p>}
+            {phoneInForm && <div className="flex flex-col gap-1.5">
               <label htmlFor={phoneFieldId} className="text-footnote font-bold text-fg-muted">
                 {t('profilePhone')}
               </label>
@@ -333,7 +347,7 @@ export default function CustomerProfile() {
               ) : (
                 smsVerificationRequired && <p className="text-footnote text-fg-muted">{t('profilePhoneHint')}</p>
               )}
-            </div>
+            </div>}
             <div className="flex gap-2 pt-1 [&>*]:flex-1">
               <Button
                 variant="secondary"
@@ -581,6 +595,8 @@ export default function CustomerProfile() {
         </button>
       </Card>
 
+      <PushRow />
+
       {/* The legal documents, always one tap away (the first-launch notice is shown once): opened through Telegram */}
       <Section title={t('legalDocsTitle')}>
         <Card padded={false} className="flex flex-col divide-y divide-line">
@@ -600,6 +616,8 @@ export default function CustomerProfile() {
           ))}
         </Card>
       </Section>
+
+      <AccountSection />
     </div>
   );
 }

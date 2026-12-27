@@ -1,7 +1,7 @@
 import { hapticFeedback } from '../../lib/telegram';
 import { trackAddToCart } from '../../hooks/useAnalytics';
+import { checkoutTexts } from '../../i18n/extra/checkout';
 import { useCartStore, type PendingCartItem } from '../../store/cartStore';
-import { useLanguageStore } from '../../store/languageStore';
 import { Button, Dialog } from '../ui';
 
 interface ReplaceCartDialogProps {
@@ -13,9 +13,8 @@ interface ReplaceCartDialogProps {
 // "The cart has food of another restaurant: empty it and add this one?" The one place that asks it (home, store and
 // category pages).
 export function ReplaceCartDialog({ pending, onClose }: ReplaceCartDialogProps) {
-  const { language } = useLanguageStore();
+  const t = checkoutTexts.use();
   const forceClearAndAdd = useCartStore((state) => state.forceClearAndAdd);
-  const uz = language === 'uz';
 
   return (
     <Dialog
@@ -24,12 +23,8 @@ export function ReplaceCartDialog({ pending, onClose }: ReplaceCartDialogProps) 
       role="alertdialog"
       hideClose
       onClose={onClose}
-      title={uz ? 'Boshqa oshxona' : 'Другой ресторан'}
-      description={
-        uz
-          ? "Savatda boshqa oshxonaning taomlari bor. Savatni tozalab, shu taomni qo'shishni xohlaysizmi?"
-          : 'В корзине есть блюда другого ресторана. Очистить корзину и добавить это блюдо?'
-      }
+      title={t('replaceTitle')}
+      description={t('replaceText')}
       footer={
         <>
           <Button
@@ -39,7 +34,7 @@ export function ReplaceCartDialog({ pending, onClose }: ReplaceCartDialogProps) 
               onClose();
             }}
           >
-            {uz ? "Yo'q, qaytish" : 'Нет, вернуться'}
+            {t('replaceNo')}
           </Button>
           <Button
             data-autofocus
@@ -52,7 +47,7 @@ export function ReplaceCartDialog({ pending, onClose }: ReplaceCartDialogProps) 
               onClose();
             }}
           >
-            {uz ? 'Ha, tozalash' : 'Да, очистить'}
+            {t('replaceYes')}
           </Button>
         </>
       }

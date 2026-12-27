@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom';
+import { checkoutTexts } from '../../i18n/extra/checkout';
 import { useCartStore } from '../../store/cartStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { selectionChanged } from '../../lib/twa';
@@ -20,7 +21,7 @@ export function BottomNav({ items }: { items: NavItem[] }) {
 
   return (
     <nav
-      aria-label="Asosiy navigatsiya"
+      aria-label={checkoutTexts.get('mainNav')}
       className={cx(
         'flex items-stretch justify-around border-t border-line pb-[var(--rz-inset-bottom)]',
         // Blurring what scrolls under it costs a cheap phone its frames: the installed app draws it solid
