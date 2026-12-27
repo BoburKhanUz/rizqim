@@ -191,7 +191,34 @@ class TillClock {
     final DateTime out = d.add(_offset);
     final DateTime? seen = _seen;
     if (seen == null || out.isAfter(seen)) _seen = out;
+    // The last time goes to disk now and then while somebody reads the clock (the app in front), so a till that
+    // stood a day without writing anything still knows how late it was when it is reopened with the clock set back
+    final DateTime? kept = _seenKept;
+    if (kept == null) {
+      _seenKept = out;
+    } else if (out.difference(kept) >= keepSeenEvery) {
+      onChanged?.call();
+    }
     return out;
+  }
+
+  /// The last time this clock gave is written with the state at most this often when nothing else changes it.
+  static const Duration keepSeenEvery = Duration(minutes: 15);
+
+  // [_seen] as of the last write of the state ([toJson]).
+  DateTime? _seenKept;
+
+  // The store's last `seq` when the state on disk was written, when that state has the last time in it (`null`: a
+  // state of the version before, or none).
+  int? _seenSeq;
+
+  /// Whether the time of the operation [seq] is already in the last time the state on disk carried ([restore]): it
+  /// was stamped before that state was written, and a time of a wrong stretch that was put right since is not in it
+  /// any more. `false` for a state without it (the version before): there the operations themselves are the only
+  /// word about the time.
+  bool keptCovers(int seq) {
+    final int? at = _seenSeq;
+    return at != null && seq <= at;
   }
 
   // The highest time this clock gave or was told ([raiseFloor]); kept with the state on disk, so a device clock set
@@ -459,9 +486,16 @@ class TillClock {
         _gaps[i] = (afterSeq: _gaps[i].afterSeq + delta, by: _gaps[i].by);
       }
     }
+    final int? seenSeq = _seenSeq;
+    if (seenSeq != null && seenSeq >= firstSeq - 1) _seenSeq = seenSeq + delta;
   }
 
-  Map<String, Object?> toJson() => <String, Object?>{
+  Map<String, Object?> toJson() {
+    _seenKept = _seen;
+    return _json();
+  }
+
+  Map<String, Object?> _json() => <String, Object?>{
     'offset_ms': _offset.inMilliseconds,
     'correction_ms': _correction.inMilliseconds,
     'confirmed_ms': _confirmed.inMilliseconds,
@@ -472,6 +506,8 @@ class TillClock {
     'server_at_ms': _serverAt?.millisecondsSinceEpoch,
     // (as of this write: the state is written when it changes and never for the time alone)
     'seen_ms': _seen?.millisecondsSinceEpoch,
+    // (the operations up to this `seq` were stamped before this write: [keptCovers])
+    'seen_seq': _seen == null ? null : lastSeq(),
     'gaps': <Object?>[
       for (final ({int afterSeq, Duration by}) g in _gaps)
         <String, Object?>{
@@ -488,47 +524,76 @@ class TillClock {
     ],
   };
 
-  /// The state kept on disk (an unreadable one is as good as none).
+  // The most a difference or a correction can be (a state on disk with more is not one this clock wrote).
+  static const int _maxDurationMs = 100 * 366 * 24 * 3600 * 1000;
+
+  // The latest moment a state on disk can name (the year 5138).
+  static const int _maxMomentMs = 100000000000000;
+
+  /// The state kept on disk. Any part that cannot be read (a wrong type, a number no clock gives) is as good as
+  /// absent, and without a readable difference the whole state is: this never throws, the till opens whatever the
+  /// file says.
   void restore(Map<String, Object?>? json) {
     if (json == null) return;
-    int? n(Object? v) => v is num ? v.toInt() : null;
-    final int? offset = n(json['offset_ms']);
+    int? whole(Object? v, int limit) {
+      if (v is! num || !v.isFinite || v.abs() > limit) return null;
+      return v.toInt();
+    }
+
+    Duration? span(Object? v) {
+      final int? ms = whole(v, _maxDurationMs);
+      return ms == null ? null : Duration(milliseconds: ms);
+    }
+
+    DateTime? moment(Object? v) {
+      final int? ms = whole(v, _maxMomentMs);
+      return ms == null || ms < 0
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+    }
+
+    Iterable<Map<Object?, Object?>> rows(Object? v) =>
+        v is List ? v.whereType<Map<Object?, Object?>>() : const [];
+
+    final Duration? offset = span(json['offset_ms']);
     if (offset == null) return;
-    _offset = Duration(milliseconds: offset);
-    _correction = Duration(milliseconds: n(json['correction_ms']) ?? 0);
-    _confirmed = Duration(milliseconds: n(json['confirmed_ms']) ?? 0);
+    _offset = offset;
+    _correction = span(json['correction_ms']) ?? Duration.zero;
+    _confirmed = span(json['confirmed_ms']) ?? Duration.zero;
     _learned = json['learned'] == true;
-    _first = Duration(milliseconds: n(json['first_ms']) ?? 0);
+    _first = span(json['first_ms']) ?? Duration.zero;
     _event = TillClockIssue.values.firstWhere(
       (TillClockIssue i) => i.name == json['event'],
       orElse: () => TillClockIssue.none,
     );
-    final int? by = n(json['event_ms']);
-    _eventBy = by == null ? null : Duration(milliseconds: by);
+    _eventBy = span(json['event_ms']);
     _epochs.clear();
-    for (final Object? e
-        in (json['epochs'] as List<Object?>?) ?? const <Object?>[]) {
-      if (e is! Map) continue;
-      final int? after = n(e['after_seq']), ms = n(e['correction_ms']);
-      if (after == null || ms == null) continue;
-      _epochs.add((afterSeq: after, offset: Duration(milliseconds: ms)));
+    for (final Map<Object?, Object?> e in rows(json['epochs'])) {
+      final int? after = whole(e['after_seq'], _maxMomentMs);
+      final Duration? by = span(e['correction_ms']);
+      if (after == null || by == null) continue;
+      _epochs.add((afterSeq: after, offset: by));
     }
-    final int? serverAt = n(json['server_at_ms']);
-    _serverAt = serverAt == null
-        ? null
-        : DateTime.fromMillisecondsSinceEpoch(serverAt, isUtc: true);
+    _epochs.sort(
+      (
+        ({int afterSeq, Duration offset}) a,
+        ({int afterSeq, Duration offset}) b,
+      ) => a.afterSeq.compareTo(b.afterSeq),
+    );
+    _serverAt = moment(json['server_at_ms']);
     _gaps.clear();
-    for (final Object? g
-        in (json['gaps'] as List<Object?>?) ?? const <Object?>[]) {
-      if (g is! Map) continue;
-      final int? after = n(g['after_seq']), ms = n(g['by_ms']);
-      if (after == null || ms == null) continue;
-      _gaps.add((afterSeq: after, by: Duration(milliseconds: ms)));
+    for (final Map<Object?, Object?> g in rows(json['gaps'])) {
+      final int? after = whole(g['after_seq'], _maxMomentMs);
+      final Duration? by = span(g['by_ms']);
+      if (after == null || by == null) continue;
+      _gaps.add((afterSeq: after, by: by));
     }
-    final int? seen = n(json['seen_ms']);
+    final DateTime? seen = moment(json['seen_ms']);
     if (seen != null) {
-      raiseFloor(DateTime.fromMillisecondsSinceEpoch(seen, isUtc: true));
+      raiseFloor(seen);
+      _seenSeq = whole(json['seen_seq'], _maxMomentMs);
     }
+    _seenKept = _seen;
     _anchorDevice = device();
     _anchorElapsed = _elapsed();
     _serverElapsed = _anchorElapsed;
