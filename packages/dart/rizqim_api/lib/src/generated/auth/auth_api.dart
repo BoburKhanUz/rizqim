@@ -75,7 +75,9 @@ abstract class AuthApi {
   /// `customer_app_off`; the code is not spent by either). The answer is the session (200), or 202.
   /// `approval_required` / `existing_account` when an account already holds the phone and this install is new to it.
   /// (the app goes on with POST /auth/phone/approval or /auth/phone/claim), or 409 `account_selection_required`.
-  /// with `accounts` of `ref` and `opened_month` (POST /auth/phone/select-account with `ref`).
+  /// with `accounts` of `ref` and `opened_month` (POST /auth/phone/select-account with `ref`). A refused code is 422.
+  /// with `reason`: `code_invalid`, or `code_expired` when it can fit no more (ask for a new one); the message is the.
+  /// same. With `account: staff` that 422 carries no reason.
   @POST('/v1/auth/phone/verify')
   Future<PostV1AuthPhoneVerifyResponse> phoneLoginVerify({
     @Body() required V1AuthPhoneVerifyRequestBody body,

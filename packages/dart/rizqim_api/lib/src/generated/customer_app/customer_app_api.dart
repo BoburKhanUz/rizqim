@@ -54,7 +54,7 @@ abstract class CustomerAppApi {
   ///
   /// Ends the approval at once and signs in to a new, empty account of this phone (the sign-in answer,.
   /// `is_new_user: true`). 410 as POST /auth/phone/approval. 429 `new_account_limit`: too many new accounts were.
-  /// opened on this phone lately, the message says in how many days it works again.
+  /// opened on this phone lately; `retry_after_days` (and the message) says in how many days it works again.
   @POST('/v1/auth/phone/approval/decline')
   Future<PostV1AuthPhoneApprovalDeclineResponse> signInStepsDecline({
     @Body() required ApprovalRequest body,

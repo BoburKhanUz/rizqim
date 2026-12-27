@@ -5358,7 +5358,7 @@ export interface paths {
          * Sign-in approval: "I cannot reach Telegram"
          * @description Ends the approval at once and signs in to a new, empty account of this phone (the sign-in answer,
          *     `is_new_user: true`). 410 as POST /auth/phone/approval. 429 `new_account_limit`: too many new accounts were
-         *     opened on this phone lately, the message says in how many days it works again.
+         *     opened on this phone lately; `retry_after_days` (and the message) says in how many days it works again.
          */
         post: operations["signInSteps.decline"];
         delete?: never;
@@ -5458,7 +5458,9 @@ export interface paths {
          *     `customer_app_off`; the code is not spent by either). The answer is the session (200), or 202
          *     `approval_required` / `existing_account` when an account already holds the phone and this install is new to it
          *     (the app goes on with POST /auth/phone/approval or /auth/phone/claim), or 409 `account_selection_required`
-         *     with `accounts` of `ref` and `opened_month` (POST /auth/phone/select-account with `ref`).
+         *     with `accounts` of `ref` and `opened_month` (POST /auth/phone/select-account with `ref`). A refused code is 422
+         *     with `reason`: `code_invalid`, or `code_expired` when it can fit no more (ask for a new one); the message is the
+         *     same. With `account: staff` that 422 carries no reason.
          */
         post: operations["phoneLogin.verify"];
         delete?: never;
@@ -34042,7 +34044,7 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description new_account_limit, or too many requests */
+            /** @description new_account_limit (with retry_after_days and the Retry-After header), or too many requests */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -34116,7 +34118,7 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description new_account_limit, or too many requests */
+            /** @description new_account_limit (with retry_after_days and the Retry-After header), or too many requests */
             429: {
                 headers: {
                     [name: string]: unknown;
