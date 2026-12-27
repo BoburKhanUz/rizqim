@@ -55,7 +55,7 @@ class _ConfirmPageState extends State<ConfirmPage> {
       context,
       (CourierStore s) => s.delivered(
         d.uuid,
-        cashCollected: d.payment.isCash,
+        cashCollected: d.payment.collectsCash,
         code: code.isEmpty ? null : code,
       ),
     );

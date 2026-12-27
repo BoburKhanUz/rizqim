@@ -148,9 +148,9 @@ class _HistoryPageState extends State<HistoryPage> {
                     ),
                   if (delivered)
                     Text(
-                      d.payment.isCash
+                      d.payment.collectsCash
                           ? tr.t('orders.history.cash', <String, Object?>{
-                              'sum': moneyText(tr, d.payment.total),
+                              'sum': moneyText(tr, d.payment.cashToCollect),
                             })
                           : tr.t('orders.money.paid'),
                       style: RzType.body,

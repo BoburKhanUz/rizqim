@@ -88,7 +88,26 @@ void main() {
       expect(byKey('orders-tile-${d.uuid}'), findsNothing);
       await tapKey(tester, 'orders-history');
       expect(byKey('history-${d.uuid}'), findsOneWidget);
+      expect(find.textContaining('Naqd: 85'), findsOneWidget);
       expect(find.textContaining('Dilnoza'), findsNothing);
+      await closeApp(tester, w);
+    });
+
+    testWidgets('a cash order paid at the store: no cash was taken', (
+      WidgetTester tester,
+    ) async {
+      final PhoneWorld w = phone();
+      final FakeDelivery d = w.server.addDelivery(
+        state: 'at_customer',
+        paid: true,
+      );
+      await openFromList(tester, w, d);
+      await tapKey(tester, 'detail-main');
+      await tapKey(tester, 'confirm-yes');
+      await tapKey(tester, 'detail-main');
+      await tapKey(tester, 'orders-history');
+      expect(byKey('history-${d.uuid}'), findsOneWidget);
+      expect(find.textContaining('Naqd: '), findsNothing);
       await closeApp(tester, w);
     });
 

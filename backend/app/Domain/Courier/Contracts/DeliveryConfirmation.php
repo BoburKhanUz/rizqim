@@ -17,12 +17,20 @@ use App\Models\Order;
  */
 interface DeliveryConfirmation
 {
-    /** What a delivery picked up now in this store will ask for (courier_settings.confirmation). */
+    /** What this store asks for (courier_settings.confirmation). A delivery takes its own mode from modeFor(). */
     public function mode(int $storeId): ConfirmationMode;
 
     /**
+     * What a new delivery of the order will ask for: the store's mode, but a code only of a customer who can read one
+     * (`delivery_code` of their own orders in the Mini App or the app): placed there, on a customer's account that can be
+     * signed in to. An order the staff wrote down for somebody (by phone, at the till) or an aggregator's has nobody
+     * who sees a code, and where the only manager is the courier nobody could confirm it for them.
+     */
+    public function modeFor(Order $order): ConfirmationMode;
+
+    /**
      * The code the customer is shown (`delivery_code` of their order while it is on the way), zero-padded; null
-     * unless the order's delivery is in code mode (deliveries.confirm_mode, copied from the store's setting when the
+     * unless the order's delivery is in code mode (deliveries.confirm_mode, taken from modeFor() when the
      * delivery was created) and not final.
      */
     public function codeFor(Order $order): ?string;

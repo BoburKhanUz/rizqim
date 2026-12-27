@@ -1,0 +1,44 @@
+# Kuryer ilovasi: qisqa yo'l-yo'riq
+
+Dasturchi va jamoa uchun. Yoqish, kundalik ish, o'chirish — [OPERATIONS.md](OPERATIONS.md), 49. Yo'llar — [API.md](API.md),
+"Kuryer ilovasi". Qarorlar va sabablari — [PHASE7_PLAN.md](PHASE7_PLAN.md). Yig'ish — [courier/README.md](../courier/README.md).
+Telefon sinovi — [COURIER_FIELD_TEST.md](COURIER_FIELD_TEST.md).
+
+## Qismlar
+
+| Qism | Joy |
+|---|---|
+| Server | `backend/app/Domain/Courier`, yo'llar `routes/api_courier.php` (kuryer), `routes/api_dispatch.php` (xodim) |
+| Ilova | `courier/`; ma'lumot qatlami `courier/packages/courier_data` (Flutter'siz) |
+| Xodim ekranlari | `partner/web` «Kuryerlar», Mini App `StaffOrderDetail` va `CourierDashboard`; umumiy kod `packages/ts/staff` |
+| Shartnoma | `packages/api-spec/fixtures/courier/*.json`: server testlari ham, ilovaning soxta serveri ham shundan o'qiydi |
+
+## Yodda tutiladigan qoidalar
+
+- **Buyurtma birinchi.** `deliveries` qatori `OrderStatusService` ga ergashadi, o'zi buyurtmani haydamaydi. Mini App, kassa va
+  Telegram'dan qilingan o'zgarish ham shu yo'ldan o'tadi.
+- **Ilova amalni avval telefonga yozadi**, keyin `POST /courier/sync` ga yuboradi. Har amal o'z `op_id` si bilan bir marta qo'llanadi.
+- **Jurnal kuryerga bog'liq.** Sessiya tugasa (401) mijoz ma'lumoti o'chadi, yuborilmagan amallar qoladi va faqat o'sha kuryer
+  qayta kirganda ketadi.
+- **Jonli kanal faqat "qayta o'qi" deydi.** Kanal bo'lmasa ham hammasi ishlaydi, faqat 15 soniyagacha kech.
+- **Kod** faqat uni ko'ra oladigan mijozdan so'raladi (`DeliveryConfirmation::modeFor`), saqlanmaydi, kuryerga yuborilmaydi.
+- **Yo'qolgan yangilash javobi**: kuryer telefoni eski refresh tokenni 3 kun ichida, ko'pi bilan 10 marta takrorlay oladi, agar
+  yangi juftlikning hech biri ishlatilmagan bo'lsa ([AUTH.md](AUTH.md)). Soxta server ham shu qoidada.
+- **Hisob o'chirilganda** mijozning joyi, xabari va izohlari yetkazish qatorlaridan ketadi, navbatchilik va pul qatorlari qoladi
+  (`App\Domain\Account\Deletion\ErasureInventory`). Yangi ustun shu ro'yxatga yozilmasa test yiqiladi.
+
+## Tekshiruvlar
+
+| Buyruq | Nima |
+|---|---|
+| `php artisan test tests/Feature/Courier` | server |
+| `(cd courier && flutter test)`, `(cd courier/packages/courier_data && dart test)` | ilova va ma'lumot qatlami |
+| `courier/tool/server-check.sh` | har senariy haqiqiy va soxta serverda: javoblar bir xil bo'lishi shart |
+| `scripts/courier-e2e.sh` | `e2e/courier`: mijoz, do'kon, ilova, Reverb va Mini App bitta kunda |
+
+Server javobi o'zgarsa: fikstura, `FakeCourierServer` va `server_scenarios.dart` birga o'zgaradi.
+
+## O'chirish tartibi
+
+Yangi biriktirishni to'xtatish → yo'ldagilarni tugatish → bayroqni o'chirish → `courier:reconcile` (avval ko'rish, keyin `--apply`).
+To'liq: [OPERATIONS.md](OPERATIONS.md), 49.4.

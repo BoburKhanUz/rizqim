@@ -3051,7 +3051,7 @@ qulf va tinch soat kerak-kerakmasligi. Umumiy qoidalar (hammasiga tegishli):
   migratsiya xato bilan to'xtaydi (kassa emas). Qayta ishga tushirish xavfsiz: bajarilgan qadam o'tkazib yuboriladi.
   `locked()` **yo'q** migratsiyalar: `CONCURRENTLY` indeks quradiganlar (`2026_12_19_100020`, `2026_12_20_100010`,
   `2026_12_22_100000`, `2026_12_31_100120`, `2027_01_02_100200`, `2027_01_02_100210`, `2027_01_03_100300`,
-  `2027_01_04_100100`) — ularda `lock_timeout` ham, 60 s qayta urinish ham yo'q, keyingi band bo'yicha kutadi — va
+  `2027_01_04_100100`, `2027_01_09_100320`, `2027_01_11_100100`) — ularda `lock_timeout` ham, 60 s qayta urinish ham yo'q, keyingi band bo'yicha kutadi — va
   yuqoridagi `2026_12_21_100120`.
 - `CONCURRENTLY` indeks: `SHARE UPDATE EXCLUSIVE` — o'qish ham, yozish ham to'xtamaydi; boshlangan paytda ochiq
   tranzaksiyalar tugashini kutadi. Yarim qolgan (`INVALID`) indeksni migratsiyani qayta ishga tushirish qayta quradi.
@@ -3140,7 +3140,15 @@ qulf va tinch soat kerak-kerakmasligi. Umumiy qoidalar (hammasiga tegishli):
 | `2027_01_10_100200_add_resource_id_to_idempotency_keys_table` | `idempotency_keys.resource_id` (nullable, to'ldirilmaydi) | o'rta (24 soatlik qatorlar) | faqat metama'lumot: `ACCESS EXCLUSIVE` bir lahza, `locked()` | yo'q. `down()` ustunni **qoldiradi**: ishlab turgan kod uni kalitli har buyurtmada yozadi |
 | `2027_01_10_100300_add_vouched_to_device_account_links_table` | `device_account_links.vouched` (standart `false`) | kichik | faqat metama'lumot (doimiy standart), `locked()` | yo'q. `down()` ustunni **qoldiradi**: ishlab turgan kod uni ilovadagi har kirishda yozadi |
 
-Hech biri `orders` ga tegmaydi. Tekshirilgan (C0-I1): `users` ga yozuvchi ochiq tranzaksiya 7 soniya turganda
+**7-bosqich: kuryer ilovasi (2027_01_10–11)**
+
+| Migratsiya | Nima qiladi | Jadval hajmi | Qulf | Tinch soat |
+|---|---|---|---|---|
+| `2027_01_10_100000_add_grace_uses_to_refresh_tokens_table` | `refresh_tokens.grace_uses` (standart 0): yo'qolgan javobni takrorlash hisobi | o'rta | faqat metama'lumot: `ACCESS EXCLUSIVE` bir lahza, `locked()` | yo'q |
+| `2027_01_10_100100_create_courier_wave_k1_tables` | 8 ta yangi jadval: `courier_settings`, `courier_shifts`, `deliveries`, `delivery_events`, `delivery_declines`, `courier_ops`, `courier_sync_issues`, `telegram_order_messages`; hammasi do'kon siyosati (RLS) ostida, tashqi kalitlar `NO ACTION` | yangi (bo'sh) | tashqi kalitlar uchun `stores`, `branches`, `users`, `devices`, `orders` da qisqa `SHARE ROW EXCLUSIVE`, `locked()` | yo'q. `down()` jadvallarni **o'chiradi** (yetkazishlar tarixi bilan): kod qaytarilganda yurgizilmaydi, eski kodga xalaqit bermaydi |
+| `2027_01_11_100100_add_current_index_to_order_assignments` | qisman indeks `order_assignments_current_index (assigned_at, id) WHERE is_current` (har daqiqadagi «qabul qilinmagan biriktirish» tekshiruvi) | o'rta (buyurtmaga 1–2 qator) | `CONCURRENTLY`: yozuv to'xtamaydi | yo'q |
+
+9-bosqich migratsiyalarining hech biri `orders` ga tegmaydi. Tekshirilgan (C0-I1): `users` ga yozuvchi ochiq tranzaksiya 7 soniya turganda
 migratsiya 5 soniya qayta urinib kutdi, shu vaqt ichida `users` ga boshqa yozuvlar ko'pi bilan 0,3 s kutdi.
 
 Yarim qolgan `CONCURRENTLY` qurilishni tekshirish (bo'sh qaytishi kerak):
@@ -3390,3 +3398,90 @@ yashirilgan taom yoki brend sotilmasligi kerak bo'lsa, uni Telegram'da ham yashi
 Ilova va Mini App'ning o'chirish oynasida "14 kun" va "12 oygacha" deb yozilgan
 (`customer/miniapp/src/i18n/extra/accountDeletion.ts`; saytda `infra/landing/site/hisobni-ochirish.html`).
 `ACCOUNT_DELETION_WAIT_DAYS` yoki `ACCOUNT_DELETION_MARKER_MONTHS` o'zgarsa, ikkalasi ham o'zgartiriladi.
+
+---
+
+## 49. Kuryer ilovasini yoqish, kundalik ish va o'chirish (7-bosqich, K1)
+
+Ilova har do'konga alohida yoqiladi: `courier_app` bayrog'i (boshqaruv markazi → Tizim → Funksiyalar). Bayroqsiz do'konda hech
+narsa o'zgarmaydi: kuryer bugungidek Mini App va Telegram'dan ishlaydi. Bayroq yoqilgach ham Mini App ishlayveradi, ikkalasi
+bitta buyurtmani ko'rsatadi. **K1–K2 faqat sinov do'konida yoqiladi**, pilot joylashuv (K3) dan keyin (PHASE7_PLAN.md, K4).
+
+### 49.1. Yoqish tartibi
+
+| # | Nima | Qiymat | Bo'lmasa nima bo'ladi |
+|---|---|---|---|
+| 1 | Migratsiyalar | 46-bo'limdagi "7-bosqich" jadvali; tinch soat kerak emas | — |
+| 2 | `COURIER_CODE_KEY` (`backend/.env`) | bir marta: `openssl rand -base64 32`; `APP_KEY` emas | «Mijozdan kod so'raladi» sozlamasi kuchsiz: yangi buyurtmalar kodsiz topshiriladi |
+| 3 | `REVERB_ALLOWED_ORIGINS` (Docker'da **ildiz** `.env`) | ro'yxatda API hosti bor (`api.<domen>`; `*` bo'lsa shart emas) | jonli yangilanish yo'q, ilova har 15 soniyada so'raydi |
+| 4 | Push: `FIREBASE_CREDENTIALS_JSON` serverda ([PUSH.md](PUSH.md)) | ilova bilan bitta Firebase loyihasi | yopiq ilovaga taklif yetmaydi: ilova ochiq turishi kerak |
+| 5 | SMS provayderi | haqiqiy | kirish kodi kelmaydi. Kuryer do'kon xodimlari ro'yxatida, telefon raqami yozilgan bo'lsin |
+| 6 | APK (pastda) | kuryer telefoniga o'rnatiladi | — |
+| 7 | Bayroq `courier_app`, do'kon bo'yicha | yoqiq, **eng oxirida** | ilova va «Kuryerlar» sahifasi 403 `courier_app_off` |
+| 8 | Hamkor paneli → Kuryerlar → Sozlamalar | taklif yoki darhol biriktirish, kutish vaqti, kod, bir vaqtdagi buyurtmalar soni | standart: taklif, 3 daqiqa, kodsiz, 3 ta |
+
+2–4 dan keyin: `docker compose up -d --force-recreate backend queue scheduler reverb`.
+
+APK (`courier/` ichida; imzo: `android/key.properties`, bo'lmasa debug kaliti bilan chiqadi va haqiqiy kalitli versiya uning
+ustiga o'rnatilmaydi):
+
+```bash
+flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 \
+  --dart-define=RIZQIM_API_URL=https://api.<domen>/api \
+  --dart-define=RIZQIM_REVERB_KEY=<REVERB_APP_KEY> --dart-define=RIZQIM_REVERB_URL=wss://<reverb hosti> \
+  --dart-define=FIREBASE_APP_ID=... --dart-define=FIREBASE_API_KEY=... \
+  --dart-define=FIREBASE_SENDER_ID=... --dart-define=FIREBASE_PROJECT_ID=...
+```
+
+Yangi versiya: boshqaruv markazi → POS va obunalar → Versiyalar, ilova «Kuryer ilovasi». «Majburiy» belgisi eskirgan ilovada **kirish va
+yangi smenani** to'xtatadi (426 `app_outdated`); yo'ldagi buyurtma oxirigacha ishlaydi.
+
+Tekshirish: sinov kuryeri kiradi, smena boshlaydi, bitta buyurtma biriktiriladi, taklif ovoz bilan keladi, topshiriladi.
+
+**Kod kimdan so'raladi.** Faqat uni ko'ra oladigan mijozdan: buyurtmani o'zi (Mini App yoki ilovadan) bergan. Xodim telefon
+orqali yoki kassada yozgan buyurtma kodsiz topshiriladi. Rejim yetkazish yaratilganda qotadi: sozlama faqat yangi buyurtmalarga.
+`COURIER_CODE_KEY` ni yo'lda kodli buyurtma bor paytda **o'zgartirmang va o'chirmang**: almashsa mijoz ekranidagi eski kod o'tmaydi,
+bo'sh bo'lsa kuryer kod bilan topshira olmaydi (xodim paneldan tasdiqlaydi).
+
+### 49.2. Kundalik ish
+
+| Belgi | Qayerda | Nima qilinadi |
+|---|---|---|
+| Hech kim olmadi | xodimga Telegram va push; panelda «Hozir» | kuryerni qo'lda tanlash |
+| Yetkazib bo'lmadi | xodimga Telegram tugmalari, panel, Mini App | qayta urinish, boshqa kuryer yoki bekor qilish |
+| Muammolar | panel → Kuryerlar → Muammolar | ilova internetsiz yozgan, lekin server qabul qilmagan amal: «yetkazilgan» deb belgilash yoki yopish |
+| Smena egasiz qoldi (`needs_reassign`) | xodimga xabar | kuryer chiqib ketgan yoki bloklangan, ovqat unda: boshqasiga berish yoki «ovqat qaytdi» |
+
+Ishlar (`scheduler`): `courier:offers-expire` (har daqiqa), `courier:shifts-sweep` (har 5 daqiqa; 16 soatlik smena),
+`courier:cards-sweep` (har soat; Telegram kartalaridan mijoz ma'lumotini olish), `courier:prune` (kuniga 03:47: jurnal 180 kun,
+koordinata 30 kun). Takliflar o'tmay qolsa, avval `scheduler` ni tekshiring.
+
+Telefon yo'qolsa: boshqaruv markazi → Mijozlar va yordam → Foydalanuvchilar → kuryer → «Barcha sessiyalarni yopish» (kuryer ishdan ketgan bo'lsa ega uni
+xodimlardan chiqaradi). Sessiya shu zahoti 401 bo'ladi, olib ketilmagan buyurtmalar do'konga qaytadi;
+yo'ldagi ovqat uniki bo'lib qoladi. Kuryer yangi telefonda kirib smenani «shu qurilmaga ko'chirish» bilan davom ettiradi.
+Eski telefondagi yuborilmagan amallar o'chmaydi: o'sha kuryer qayta kirsa ketadi.
+
+### 49.3. Joylashdan oldin tekshiruv
+
+```bash
+courier/tool/server-check.sh   # ilova ma'lumot qatlami haqiqiy Laravel va soxta serverda, javoblar bir xil
+scripts/courier-e2e.sh         # bitta kuryer kuni: mijoz, do'kon, ilova, Reverb, Mini App
+```
+
+Ikkalasi o'z bazasini (`rizqim_courier_e2e`) yaratadi va o'chiradi. CI: `courier-stack-e2e`; APK va hajmi: `courier-android`.
+
+### 49.4. O'chirish va kodni qaytarish
+
+1. **Yangi biriktirishni to'xtating**: do'kon kuryerni ilovadan tashqari tanlaydi, kuryerlar smenani tugatadi.
+2. **Yo'ldagilarni tugating.** Bayroq yonida jonli yetkazish va ochiq smena soni turadi: ikkalasi 0 bo'lsin.
+3. **Bayroqni o'chiring.** Ilova 403 `courier_app_off` oladi va buni ekranda aytadi; smenalar tugaydi (yo'lda ovqati bori
+   belgilanib qoladi). Buyurtmalar kuryerida qoladi va Mini App'dan eski usulda tugaydi.
+4. **Tekislang** (2-qadam 0 bo'lmagan bo'lsa shart). Buyurtmaga tegmaydi, bayroq yoqiq bo'lsa rad etadi:
+
+```bash
+docker compose exec backend php artisan courier:reconcile <do'kon id>           # faqat ko'rsatadi
+docker compose exec backend php artisan courier:reconcile <do'kon id> --apply   # yozadi
+```
+
+Eski kodga qaytish: avval hamma do'konda 1–4, keyin kod. **Migratsiyalar qaytarilmaydi** (`down()` jadvallarni tarix bilan
+o'chiradi), `COURIER_CODE_KEY` ham o'chirilmaydi. Qayta yoqish: faqat 7-qadam.

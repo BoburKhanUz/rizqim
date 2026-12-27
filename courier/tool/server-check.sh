@@ -3,6 +3,7 @@
 #
 #   courier/tool/server-check.sh                      # start Laravel on a fresh database, run the check, stop and clean up
 #   courier/tool/server-check.sh -- --name takeover   # arguments after `--` go to `dart test`
+#   courier/tool/server-check.sh --e2e                # Reverb too, and e2e/courier instead (scripts/courier-e2e.sh)
 #
 # What runs: the app's own data layer (CourierStore, CourierApi, RizqimClient; plain Dart, no phone) signs in with a code
 # from the SMS log and drives /courier/* through a courier's day and through what goes wrong in it. Every scenario of
@@ -11,10 +12,10 @@
 # of the server that the app does not know, fails here. The store's side is test_server/staff.php and the staff routes.
 #
 # Needs: PHP with pdo_pgsql and `composer install` done in the backend, the Dart workspace resolved (`flutter pub get` at
-# the repository root), `dart`, `curl` and `psql` on PATH, and a Postgres. No Redis, no Reverb, no queue worker.
+# the repository root), `dart`, `curl` and `psql` on PATH, and a Postgres. No Redis, no queue worker.
 #
 #   COURIER_CHECK_BACKEND   the backend to run               (<repository>/backend)
-#   COURIER_CHECK_PORT      its port                         (the first free one from 18400)
+#   COURIER_CHECK_PORT      its port                         (the first free one from 18400; Reverb: from 18480)
 #   COURIER_CHECK_DB_HOST/PORT/DATABASE/USERNAME/PASSWORD    (127.0.0.1, 5432, rizqim_courier_e2e, rizqim, rizqim)
 #
 # The database is EMPTIED, so its name must contain "e2e" or "testing"; one that was not there before is dropped at the
@@ -31,11 +32,13 @@ DB_NAME="${COURIER_CHECK_DB_DATABASE:-rizqim_courier_e2e}"
 DB_USER="${COURIER_CHECK_DB_USERNAME:-rizqim}"
 DB_PASS="${COURIER_CHECK_DB_PASSWORD:-rizqim}"
 
+E2E=0
 TEST_ARGS=()
 while [ $# -gt 0 ]; do
   case "$1" in
+    --e2e) E2E=1; shift ;;
     --) shift; TEST_ARGS=("$@"); break ;;
-    -h | --help) sed -n '2,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown argument: $1 (see --help)" >&2; exit 2 ;;
   esac
 done
@@ -60,20 +63,23 @@ if [ -z "${COURIER_CHECK_PORT:-}" ]; then
 elif port_in_use "$PORT"; then
   die "port $PORT is in use"
 fi
+REVERB_PORT=18480
+while [ "$REVERB_PORT" = "$PORT" ] || port_in_use "$REVERB_PORT"; do REVERB_PORT=$((REVERB_PORT + 1)); done
 
 RUN="$(mktemp -d "${TMPDIR:-/tmp}/courier-server-check.XXXXXX")"
-SERVER_PID=''
+PIDS=()
 CREATED_DB=0
 export PGPASSWORD="$DB_PASS"
 
 finish() {
   local status=$?
   trap - EXIT INT TERM
-  # Started with setsid: its pid is its process group, which takes the PHP workers down with it
-  if [ -n "$SERVER_PID" ]; then
-    kill -- "-$SERVER_PID" 2> /dev/null || true
-    wait "$SERVER_PID" 2> /dev/null || true
-  fi
+  # Started with setsid: a pid is its process group, which takes the PHP workers down with it
+  local pid
+  for pid in ${PIDS[@]+"${PIDS[@]}"}; do
+    kill -- "-$pid" 2> /dev/null || true
+    wait "$pid" 2> /dev/null || true
+  done
   if [ "$CREATED_DB" = 1 ]; then
     dropdb --if-exists --force -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" "$DB_NAME" || true
   fi
@@ -99,6 +105,14 @@ export CACHE_STORE=database QUEUE_CONNECTION=sync SESSION_DRIVER=array REALTIME_
 export BROADCAST_CONNECTION=null SMS_DRIVER=log LOG_CHANNEL=stderr LOG_LEVEL=info TELEGRAM_ALLOW_MOCK_AUTH=false
 export APP_CONFIG_CACHE="$RUN/config.php" APP_ROUTES_CACHE="$RUN/routes.php" APP_EVENTS_CACHE="$RUN/events.php"
 export BCRYPT_ROUNDS=4
+if [ "$E2E" = 1 ]; then
+  # The live channel, and a bot whose launches of the Mini App the check signs itself; Telegram is never called
+  export BROADCAST_CONNECTION=reverb REVERB_APP_ID=courier-e2e REVERB_APP_KEY=courier-e2e REVERB_APP_SECRET
+  export REVERB_HOST=127.0.0.1 REVERB_PORT REVERB_SCHEME=http REVERB_SERVER_HOST=127.0.0.1 REVERB_SERVER_PORT="$REVERB_PORT"
+  export REVERB_ALLOWED_ORIGINS='*' TELEGRAM_BOT_USERNAME=rizqim_e2e_bot TELEGRAM_BOT_TOKEN
+  REVERB_APP_SECRET="$(random_key)"
+  TELEGRAM_BOT_TOKEN="$(random_key)"
+fi
 # A slow answer holds up nobody else
 export PHP_CLI_SERVER_WORKERS=2
 
@@ -126,17 +140,38 @@ log "starting $BACKEND on :$PORT"
 cd "$BACKEND/public"
 setsid php -d opcache.enable_cli=1 -d opcache.jit=off -S "127.0.0.1:$PORT" \
   "$BACKEND/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php" > "$RUN/server.log" 2>&1 &
-SERVER_PID=$!
-for ((i = 0; ; i++)); do
-  if curl -fsS -o /dev/null "http://127.0.0.1:$PORT/api/v1/health" 2> /dev/null; then break; fi
-  if [ "$i" -ge 120 ] || ! kill -0 "$SERVER_PID" 2> /dev/null; then
-    tail -n 30 "$RUN/server.log" >&2
-    die "the server did not come up"
-  fi
-  sleep 0.5
-done
+PIDS+=("$!")
 
-log "running the check"
-cd "$COURIER/packages/courier_data"
-COURIER_CHECK_API="http://127.0.0.1:$PORT/api" COURIER_CHECK_LOG="$RUN/server.log" COURIER_CHECK_BACKEND="$BACKEND" \
-  dart test --concurrency=1 --reporter=expanded test_server ${TEST_ARGS[@]+"${TEST_ARGS[@]}"}
+wait_for() { # name url pid curl-options...
+  local name="$1" url="$2" pid="$3" i
+  shift 3
+  for ((i = 0; ; i++)); do
+    if curl -sS "$@" -o /dev/null "$url" 2> /dev/null; then return; fi
+    if [ "$i" -ge 120 ] || ! kill -0 "$pid" 2> /dev/null; then
+      tail -n 30 "$RUN/$name.log" >&2
+      die "$name did not come up"
+    fi
+    sleep 0.5
+  done
+}
+wait_for server "http://127.0.0.1:$PORT/api/v1/health" "${PIDS[0]}" -f
+
+export COURIER_CHECK_API="http://127.0.0.1:$PORT/api" COURIER_CHECK_LOG="$RUN/server.log" COURIER_CHECK_BACKEND="$BACKEND"
+export COURIER_CHECK_STAFF="$COURIER/packages/courier_data/test_server/staff.php"
+if [ "$E2E" = 1 ]; then
+  log "starting Reverb on :$REVERB_PORT"
+  cd "$BACKEND"
+  setsid php artisan reverb:start --host=127.0.0.1 --port="$REVERB_PORT" > "$RUN/reverb.log" 2>&1 &
+  PIDS+=("$!")
+  # A plain GET is answered 404: it is up when it answers at all
+  wait_for reverb "http://127.0.0.1:$REVERB_PORT/" "${PIDS[1]}"
+  export COURIER_CHECK_REVERB_URL="ws://127.0.0.1:$REVERB_PORT" COURIER_CHECK_REVERB_KEY="$REVERB_APP_KEY"
+  cd "$ROOT/e2e/courier"
+  SUITE='test'
+else
+  cd "$COURIER/packages/courier_data"
+  SUITE='test_server'
+fi
+
+log "running the check ($SUITE)"
+dart test --concurrency=1 --reporter=expanded "$SUITE" ${TEST_ARGS[@]+"${TEST_ARGS[@]}"}

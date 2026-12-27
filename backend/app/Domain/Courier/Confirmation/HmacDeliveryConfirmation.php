@@ -7,7 +7,10 @@ use App\Domain\Courier\Contracts\DeliveryConfirmation;
 use App\Domain\Courier\Enums\ConfirmationMode;
 use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Courier\Models\Delivery;
+use App\Enums\OrderChannel;
 use App\Models\Order;
+use App\Models\User;
+use App\Services\Order\OrderQueryService;
 use LogicException;
 
 /**
@@ -20,6 +23,26 @@ class HmacDeliveryConfirmation implements DeliveryConfirmation
     public function mode(int $storeId): ConfirmationMode
     {
         return $this->key() === null ? ConfirmationMode::NONE : CourierSettings::forStore($storeId)->confirmation;
+    }
+
+    public function modeFor(Order $order): ConfirmationMode
+    {
+        $mode = $this->mode((int) $order->store_id);
+
+        return $mode === ConfirmationMode::CODE && !self::customerSeesCode($order) ? ConfirmationMode::NONE : $mode;
+    }
+
+    /** Whether somebody reads `delivery_code` of the order: the list of a customer's own orders carries it, no other does. */
+    private static function customerSeesCode(Order $order): bool
+    {
+        if (!in_array($order->channel->value, OrderChannel::customerValues(), true)) {
+            return false;
+        }
+        $customer = User::query()->find($order->user_id);
+
+        return $customer !== null && app(OrderQueryService::class)->listsOwnOrders($customer) && !$customer->isBlocked()
+            // The Mini App knows the account by its Telegram, the app by its proven phone
+            && (filled($customer->telegram_id) || $customer->phone_verified_at !== null);
     }
 
     public function codeFor(Order $order): ?string

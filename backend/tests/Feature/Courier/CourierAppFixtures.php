@@ -33,6 +33,8 @@ trait CourierAppFixtures
     {
         $this->setUpLifecycleStore();
         $this->courierApp(true);
+        // Signed in with their phone: a customer who can read a delivery code (ConfirmationMode)
+        $this->customer->forceFill(['phone_verified_at' => now()])->save();
         $this->branch->update(['address' => 'Chilonzor 9', 'phone' => '+998712000001']);
         if ($settings !== []) {
             $this->settings($settings);

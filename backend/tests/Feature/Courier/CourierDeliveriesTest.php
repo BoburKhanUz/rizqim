@@ -32,7 +32,9 @@ class CourierDeliveriesTest extends TestCase
     {
         parent::setUp();
         $this->setUpCourierApp();
+        // A new number is an unproven one (User): proven again, so that the customer can read a code
         $this->customer->update(['name' => 'Dilnoza Karimova', 'phone' => '+998901234567']);
+        $this->customer->forceFill(['phone_verified_at' => now()])->save();
         $this->colleague = $this->makeStaff(UserRole::COURIER, $this->branch);
         $this->phone = $this->phone($this->courier);
         $this->startShift($this->phone)->assertOk();

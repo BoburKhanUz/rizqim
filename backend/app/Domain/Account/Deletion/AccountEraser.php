@@ -54,6 +54,8 @@ use Illuminate\Support\Str;
  *   not decided, an open complaint. A held erasure is carried out on a new day announced two days ahead (erase());
  * - a row with staff history (a former cashier, waiter or courier, hasStaffHistory) is erased like any other except
  *   users.name: the store's shift, cash and pay records name the row, and "who was at the till" must stay readable;
+ *   the courier app's shifts and deliveries count like the till's (docs/PHASE7_PLAN.md section 6). What of a former
+ *   courier no record needs goes with the account: their Telegram cards, the points they stood at, their own words;
  * - users.referred_by stays on the erased row (an id): a refund of its order still takes the referrer's bonus back;
  * - locks: the account's row and its referred friends' rows in id order, in one statement, as the referral grant
  *   takes a customer and its referrer (LedgerService::lockCustomerAndReferrer): the two cannot deadlock.
@@ -216,7 +218,7 @@ final class AccountEraser
         return $this->indexedStaffHistory($userId) || $this->unindexedStaffHistory($userId);
     }
 
-    /** The four questions with an index: cheap, asked again under the account's row lock */
+    /** The questions with an index: cheap, asked again under the account's row lock */
     private function indexedStaffHistory(int $userId): bool
     {
         $pos = [OrderChannel::POS_HALL->value, OrderChannel::POS_TAKEAWAY->value];
@@ -224,7 +226,14 @@ final class AccountEraser
         return TenantRls::asApp(fn () => DB::table('orders')->where('user_id', $userId)->whereIn('channel', $pos)->exists()
             || DB::table('orders')->where('courier_id', $userId)->exists()
             || DB::table('staff_work_sessions')->where('user_id', $userId)->exists()
-            || DB::table('pos_tips')->where('staff_id', $userId)->exists());
+            || DB::table('pos_tips')->where('staff_id', $userId)->exists()
+            // Phase 7 (K1), the courier app: a shift without a delivery, a delivery that somebody else finished, the food
+            // (and its money) in their hands, an assignment or a decision about money made for the store
+            || DB::table('courier_shifts')->where('courier_id', $userId)->exists()
+            || DB::table('deliveries')->where('courier_id', $userId)->exists()
+            || DB::table('deliveries')->where('cash_held_by', $userId)->exists()
+            || DB::table('deliveries')->where('assigned_by', $userId)->exists()
+            || DB::table('courier_sync_issues')->where('resolved_by', $userId)->exists());
     }
 
     /**
@@ -346,6 +355,7 @@ final class AccountEraser
         $this->deleteOwned($userId, $user);
         $this->eraseDevices($userId);
         $this->stripOrders($userId);
+        $this->stripDeliveries($userId);
         $this->unlinkOthers($userId);
         $this->blankUser($userId, $keepName);
 
@@ -436,6 +446,32 @@ final class AccountEraser
         DB::table('order_status_logs')->whereIn('order_id', $own())->whereNotNull('comment')->update(['comment' => null]);
         DB::table('order_status_histories')->whereIn('order_id', $own())->whereNotNull('notes')->update(['notes' => null]);
         DB::table('orders')->whereIn('id', $own())->update(['shipping_address' => null, 'notes' => null, 'cancel_note' => null, 'address_id' => null]);
+    }
+
+    /**
+     * Phase 7 (K1), the courier app. Two people are in these rows: the customer of the order, and the courier (who may
+     * have left the store and delete the customer account they were left with, or be both). Of either, the points where
+     * the courier stood (the customer's door; pruned after 30 days otherwise) and what was typed about the delivery go;
+     * who carried it, when, how far from the door and for how much is the store's duty and money record and stays.
+     */
+    private function stripDeliveries(int $userId): void
+    {
+        // The cards the bot sent to this person as a courier: their Telegram chat id
+        DB::table('telegram_order_messages')->where('user_id', $userId)->delete();
+
+        $ofOrders = fn () => DB::table('deliveries')->whereIn('order_id', AccountDeletion::ownOrders($userId)->select('id'))->select('id');
+        $points = ['arrived_lat' => null, 'arrived_lng' => null, 'done_lat' => null, 'done_lng' => null, 'fail_note' => null];
+        // After stripOrders(): a courier's action locks the order first and its delivery after it, and so does this
+        DB::table('deliveries')->whereIn('order_id', AccountDeletion::ownOrders($userId)->select('id'))->update($points);
+        DB::table('deliveries')->where('courier_id', $userId)->update($points);
+
+        // Two statements a table, each by its own index (delivery_id; courier_id)
+        foreach ([fn ($query) => $query->whereIn('delivery_id', $ofOrders()), fn ($query) => $query->where('courier_id', $userId)] as $whose) {
+            $whose(DB::table('delivery_declines'))->whereNotNull('note')->update(['note' => null]);
+            // The one key of the payloads that holds words (the rest: states, reasons, counts, ids)
+            $whose(DB::table('delivery_events'))->whereRaw("payload->>'note' IS NOT NULL")->update(['payload' => DB::raw("payload - 'note'")]);
+            $whose(DB::table('courier_sync_issues'))->whereRaw("payload->>'note' IS NOT NULL")->update(['payload' => DB::raw("payload - 'note'")]);
+        }
     }
 
     /** Rows of other tables that pointed at the person */

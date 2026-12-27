@@ -179,10 +179,10 @@ class DeliveryAdoption
         return $by !== null && (int) $by !== $courierId ? (int) $by : null;
     }
 
-    /** An unsaved delivery of the order, with the confirmation the store asks for now. */
+    /** An unsaved delivery of the order, with the confirmation the store asks for now. Every delivery is made here. */
     public function make(Order $order): Delivery
     {
-        $mode = app()->bound(DeliveryConfirmation::class) ? app(DeliveryConfirmation::class)->mode((int) $order->store_id) : ConfirmationMode::NONE;
+        $mode = app()->bound(DeliveryConfirmation::class) ? app(DeliveryConfirmation::class)->modeFor($order) : ConfirmationMode::NONE;
 
         return new Delivery([
             'store_id' => $order->store_id,

@@ -7292,3 +7292,27 @@ yuboradigan tanalar; `CustomerContractTest` ularni haqiqiy yo'llarda, ilova test
 - `/app/config` va `/checkout/attempts` dan boshqa yangi yo'llar `CUSTOMER_APP_ENABLED=false` da 403 `customer_app_off`.
 - Ilovadan kelgan `POST /orders` (`mobile` kanali): `Idempotency-Key` (UUID) va `expected_total` majburiy; menyu va narx Mini App'niki.
 - Ilova sahifasining origin'i `https://localhost`: CORS va Reverb ro'yxati, yoqish va o'chirish tartibi — OPERATIONS.md, 48.
+
+## Kuryer ilovasi (7-bosqich, K1)
+
+Faqat `courier_app` bayrog'i yoqiq do'kon (aks holda 403 `courier_app_off`). To'liq shakl `packages/api-spec/openapi.json` da,
+namunalar va har rad javobi `packages/api-spec/fixtures/courier/*.json` da (shartnoma: README o'sha yerda).
+
+| Yo'l | Nima uchun |
+|---|---|
+| `GET /courier/me` | kuryer, do'kon sozlamalari, smena, versiya darvozasi (426 `app_outdated`); ETag |
+| `POST /courier/shift/start`, `/shift/end` | smena shu qurilmada; `takeover: true` boshqa telefondan ko'chiradi |
+| `GET /courier/deliveries`, `/deliveries/{uuid}` | faqat o'ziniki (boshqaniki 404); ETag |
+| `POST /courier/deliveries/{uuid}/accept`, `/decline` | taklifga javob |
+| `POST /courier/sync` | telefonda yozilgan amallar to'plami (`picked_up`, `arrived`, `delivered`, `failed`, `returned`); har amalga alohida natija, `op_id` bo'yicha bir marta |
+| `GET /dispatch/couriers/live`, `POST /dispatch/couriers/{id}/shift/end` | xodim: kim smenada |
+| `GET /dispatch/deliveries` (`state`, `held=1`, `order_uuid`), `POST …/{uuid}/reassign`, `/pickup`, `/release`, `/override-confirm`, `/returned`, `/resolve-failure` | xodim: yetkazishlar; `version` eskirgan bo'lsa 409 `version_conflict` |
+| `GET /dispatch/issues`, `POST …/{uuid}/resolve` | server qabul qilmagan oflayn amallar |
+| `GET`, `PUT /dispatch/settings` | do'kon sozlamalari (`staff.manage`) |
+
+- `Idempotency-Key` `/courier/sync` dan boshqa har yozuvda majburiy. Rad javobida `data` doim obyekt, sabab `data.reason` da.
+- Mijoz: `GET /orders` da `delivery_code` (4 raqam) faqat buyurtma yo'lda va topshirish kod bilan bo'lsa, aks holda `null`.
+  Mini App kuryeri `POST /orders/{uuid}/complete` ga shu kodni `code` da yuboradi.
+- Kanal `private-courier.{userId}`: `delivery.offered`, `delivery.updated`, `delivery.released`, `courier.shift_changed`; faqat id va
+  versiya, shaxsiy ma'lumotsiz.
+- Yoqish va o'chirish — OPERATIONS.md, 49; umumiy qoidalar — [COURIER.md](COURIER.md).

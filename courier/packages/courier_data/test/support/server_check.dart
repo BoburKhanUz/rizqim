@@ -11,11 +11,12 @@ import 'package:rizqim_api/rizqim_api.dart'
 
 /// A courier of a [CheckServer].
 class CheckCourier {
-  const CheckCourier(this.id, this.store, {this.phone = ''});
+  const CheckCourier(this.id, this.store, {this.phone = '', this.telegram = 0});
 
   final int id;
   final int store;
   final String phone;
+  final int telegram;
 }
 
 /// What a scenario of `server_scenarios.dart` needs of a server besides `/courier/*`: the store's side of the day.
@@ -35,7 +36,13 @@ abstract class CheckServer {
   Future<UserSession> signIn(CheckPhone phone, CheckCourier courier);
 
   /// Staff give a new order to the courier; the delivery's uuid. Offered or, without offers or a shift, assigned.
-  Future<String> give(CheckCourier to, {bool cash = true, bool ready = true});
+  /// [paid]: a cash order that was paid at the store already.
+  Future<String> give(
+    CheckCourier to, {
+    bool cash = true,
+    bool ready = true,
+    bool paid = false,
+  });
 
   /// Staff give the delivery to another courier.
   Future<void> reassign(String delivery, CheckCourier to);
@@ -50,8 +57,8 @@ abstract class CheckServer {
   /// The access token's 15 minutes are over.
   Future<void> expireAccess(CheckCourier courier);
 
-  /// The time in which a spent refresh token still counts as a lost answer is over.
-  Future<void> passRefreshGrace(CheckCourier courier);
+  /// So long ago the courier's phone last refreshed.
+  Future<void> passSinceRefresh(CheckCourier courier, Duration d);
   Future<void> appOn(int store, {required bool on});
 
   /// The oldest version of the app that may start a shift; `null`: any.
@@ -189,8 +196,13 @@ final RegExp _money = RegExp(r'^\d+\.\d\d$');
 
 /// One phone with the app's data layer on it: its installation id, its disk, its clock and its line to the server.
 class CheckPhone {
-  CheckPhone(this.server, this.device, {this.appVersion = '1.0.0+1'})
-    : line = CheckLine(server.adapter());
+  CheckPhone(
+    this.server,
+    this.device, {
+    this.appVersion = '1.0.0+1',
+    this.live,
+    this.plan,
+  }) : line = CheckLine(server.adapter());
 
   final CheckServer server;
 
@@ -198,6 +210,12 @@ class CheckPhone {
   /// know as this courier's is answered with a new one, and the phone keeps that.
   String device;
   final String appVersion;
+
+  /// The live channel, when the server has one (`e2e/courier`).
+  final CourierLiveChannel Function(RizqimClient client)? live;
+
+  /// How often the phone reads by itself; `null`: only when the scenario says so.
+  final RefreshPlan? plan;
   final CheckLine line;
   final MemorySyncStorage disk = MemorySyncStorage();
   final MemoryKeyValueStore secure = MemoryKeyValueStore();
@@ -225,7 +243,9 @@ class CheckPhone {
       storage: disk,
       deviceUuid: () => client.auth.user?.deviceUuid ?? '',
       clock: now,
-      timers: false,
+      live: live?.call(client) ?? const NoCourierLive(),
+      plan: plan ?? const RefreshPlan(),
+      timers: plan != null,
       wait: (Duration _) async {},
     );
   }
@@ -373,6 +393,7 @@ class FakeCheckServer implements CheckServer {
     CheckCourier to, {
     bool cash = true,
     bool ready = true,
+    bool paid = false,
   }) async {
     final Json settings = _settings[to.store]!;
     return fake
@@ -385,6 +406,7 @@ class FakeCheckServer implements CheckServer {
               : 'accepted',
           confirmation: '${settings['confirmation'] ?? 'none'}',
           cash: cash,
+          paid: paid,
           ready: ready,
         )
         .uuid;
@@ -403,8 +425,8 @@ class FakeCheckServer implements CheckServer {
   Future<void> expireAccess(CheckCourier courier) async =>
       fake.expireAccess(courier.id);
   @override
-  Future<void> passRefreshGrace(CheckCourier courier) async =>
-      fake.advance(const Duration(minutes: 2));
+  Future<void> passSinceRefresh(CheckCourier courier, Duration d) async =>
+      fake.passSinceRefresh(courier.id, d);
   @override
   Future<void> appOn(int store, {required bool on}) async {
     for (final FakeCourierAccount a in fake.couriers.values) {

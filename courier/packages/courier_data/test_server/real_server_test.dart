@@ -105,17 +105,26 @@ void main() {
         final CheckRun real = CheckRun(server);
         addTearDown(real.close);
         await s.value(real);
+        await _settle(real);
         // What the fake answers to the same requests
         printOnFailure('the real server did as expected; on the fake one:');
         final CheckRun fake = CheckRun(FakeCheckServer());
         addTearDown(fake.close);
         await s.value(fake);
+        await _settle(fake);
         for (final (int i, CheckPhone p) in real.phones.indexed) {
           _compare(p.line, fake.phones[i].line, 'phone ${i + 1}');
         }
       }, timeout: const Timeout(Duration(minutes: 2)));
     }
   });
+}
+
+/// The reads a scenario did not wait for are answered: they are compared too.
+Future<void> _settle(CheckRun run) async {
+  for (final CheckPhone p in run.phones) {
+    await p.idle();
+  }
 }
 
 /// The two servers gave the same answers to the same requests. Of the requests the courier makes: all of them, in

@@ -15,11 +15,13 @@ Future<FakeDelivery> _atTheDoor(
   PhoneWorld w, {
   String confirmation = 'none',
   bool cash = true,
+  bool paid = false,
 }) async {
   final FakeDelivery d = w.server.addDelivery(
     state: 'at_customer',
     confirmation: confirmation,
     cash: cash,
+    paid: paid,
   );
   await openFromList(tester, w, d);
   await tapKey(tester, 'detail-main');
@@ -74,6 +76,19 @@ void main() {
     expect(byKey('money-paid'), findsOneWidget);
     await tapKey(tester, 'confirm-yes');
     expect(w.server.applied.single.payload['cash_collected'], isFalse);
+    await closeApp(tester, w);
+  });
+
+  testWidgets('a cash order paid at the store: nothing to take, nothing said', (
+    WidgetTester tester,
+  ) async {
+    final PhoneWorld w = phone();
+    final FakeDelivery d = await _atTheDoor(tester, w, paid: true);
+    expect(byKey('money-paid'), findsOneWidget);
+    expect(byKey('money-collect'), findsNothing);
+    await tapKey(tester, 'confirm-yes');
+    expect(w.server.applied.single.payload['cash_collected'], isFalse);
+    expect(d.state, 'delivered');
     await closeApp(tester, w);
   });
 

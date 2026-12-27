@@ -4,8 +4,8 @@ import '../../l10n/l10n.dart';
 /// `reason.<code>`. Every text is written in the three languages (test/l10n_test.dart checks it).
 const L10nTable failedL10n = <String, L10nText>{
   'failed.title': L10nText(
-    uz: "Topshirib bo'lmadi",
-    ru: 'Не удалось вручить',
+    uz: "Yetkazib bo'lmadi",
+    ru: 'Не удалось доставить',
     en: 'Could not deliver',
   ),
   'failed.onTheWay': L10nText(
@@ -29,13 +29,13 @@ const L10nTable failedL10n = <String, L10nText>{
     en: 'Wait {time} more and call the customer',
   ),
   'failed.send': L10nText(
-    uz: "Topshirib bo'lmadi",
-    ru: 'Не удалось вручить',
+    uz: "Yetkazib bo'lmadi",
+    ru: 'Не удалось доставить',
     en: 'Could not deliver',
   ),
   'failed.ask': L10nText(
-    uz: "Rostdan topshirib bo'lmadimi?",
-    ru: 'Точно не удалось вручить?',
+    uz: "Rostdan yetkazib bo'lmadimi?",
+    ru: 'Точно не удалось доставить?',
     en: 'Really not delivered?',
   ),
   'failed.askText': L10nText(

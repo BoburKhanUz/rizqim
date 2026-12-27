@@ -89,6 +89,55 @@ class DispatchCustomerCodeTest extends TestCase
         $this->assertNull($this->read($this->customer, $this->away()->order)['delivery_code']);
     }
 
+    /**
+     * The code is asked for only where the customer can read it: an account of their own that opens the Mini App or the
+     * app. An order taken at the till or by phone has none, and with the manager as the courier nobody could confirm it.
+     */
+    public function test_a_customer_who_cannot_see_a_code_is_not_asked_for_one(): void
+    {
+        $signedUp = ['telegram_id' => null, 'phone_verified_at' => null];
+        $unseen = [
+            'taken at the till' => ['channel' => 'pos_takeaway', 'user_id' => $this->manager->id],
+            'taken at the till, a customer with an account' => ['channel' => 'pos_takeaway'],
+            'of an aggregator' => ['channel' => 'aggregator'],
+            'placed by the staff in the Mini App' => ['user_id' => $this->makeStaff(UserRole::CASHIER, $this->branch, null, ['telegram_id' => '5011'])->id],
+            'an account nobody ever signed in to' => ['user_id' => $this->makeCustomer(0, $signedUp)->id],
+            'a blocked account' => ['user_id' => tap($this->makeCustomer(0, ['telegram_id' => '5012']), fn (User $user) => $user->forceFill(['blocked_at' => now()])->save())->id],
+        ];
+        foreach ($unseen as $case => $attributes) {
+            // The manager carries it, and there is nobody else to hand it over for them. Not over HTTP: a till's order is not
+            // moved from there (posOrder) today
+            $order = $this->deliveryOrder(OrderStatus::READY, $attributes);
+            $this->statuses()->transition($order, OrderStatus::COURIER_ASSIGNED, $this->owner, ['courier_id' => $this->manager->id]);
+            $delivery = $this->deliveryOf($order) ?? $this->fail($case);
+            $this->assertSame('none', $delivery->confirm_mode->value, $case);
+            if ($order->channel->isPos()) {
+                continue;
+            }
+            $this->dispatch($this->manager, 'POST', "deliveries/{$delivery->uuid}/pickup")->assertOk();
+            $this->setStatus($order->refresh(), $this->manager, 'delivered')->assertOk();
+            $this->assertSame(['delivered', 'none'], [$delivery->refresh()->state->value, $delivery->confirm_result->value], $case);
+        }
+
+        foreach (['telegram' => ['telegram_id' => '5013'], 'mobile' => ['phone_verified_at' => now()]] as $channel => $account) {
+            $user = tap($this->makeCustomer(), fn (User $user) => $user->forceFill($account)->save());
+            $this->assertSame('code', $this->assigned(null, ['channel' => $channel, 'user_id' => $user->id])->confirm_mode->value, $channel);
+        }
+    }
+
+    /** An order that already had its courier when the store switched the app on (DeliveryAdoption). */
+    public function test_an_adopted_order_follows_the_same_rule(): void
+    {
+        $this->courierApp(false);
+        $staffs = $this->assign($this->deliveryOrder(OrderStatus::READY, ['user_id' => $this->manager->id]), $this->courier);
+        $app = $this->assign($this->deliveryOrder(OrderStatus::READY), $this->courier);
+        $this->courierApp(true);
+        foreach ([[$staffs, 'none'], [$app, 'code']] as [$order, $mode]) {
+            $this->statuses()->transition($order->refresh(), OrderStatus::ON_THE_WAY, $this->manager);
+            $this->assertSame($mode, $this->deliveryOf($order)?->confirm_mode->value);
+        }
+    }
+
     public function test_the_mini_app_delivers_with_the_customers_code(): void
     {
         $delivery = $this->away();

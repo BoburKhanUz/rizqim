@@ -95,13 +95,14 @@ class FakeCourierAccount {
 }
 
 class _Token {
-  _Token(this.courierId, this.deviceUuid, this.expiresAt);
+  _Token(this.courierId, this.deviceUuid, this.expiresAt, this.issuedWith);
   final int courierId;
   final String deviceUuid;
   final DateTime expiresAt;
+  final _RefreshToken issuedWith;
 }
 
-/// A refresh token: spent once; once more within [FakeCourierServer.refreshGrace] when the pair it gave was never used.
+/// A refresh token: spent once; again within [FakeCourierServer.refreshRepeat] while the pair it gave was never used.
 class _RefreshToken {
   _RefreshToken(this.courierId, this.deviceUuid, this.family);
   final int courierId;
@@ -109,7 +110,10 @@ class _RefreshToken {
   final int family;
   DateTime? spentAt;
   String? successor;
-  bool graceUsed = false;
+  int repeats = 0;
+
+  /// A request came with the access token issued with it: the answer that brought the pair has arrived.
+  bool accessUsed = false;
   bool revoked = false;
 }
 
@@ -313,7 +317,8 @@ class FakeCourierServer {
 
   static const Duration accessTtl = Duration(minutes: 15);
   static const Duration refreshTtl = Duration(days: 30);
-  static const Duration refreshGrace = Duration(seconds: 30);
+  static const Duration refreshRepeat = Duration(days: 3);
+  static const int refreshRepeatMax = 10;
 
   /// A pair of tokens; the device's access token before it stops working.
   UserSession _issue(int courierId, String deviceUuid, int family) {
@@ -323,8 +328,9 @@ class FakeCourierServer {
     final String access = 'access-$courierId-${++_serial}';
     final String refresh = 'refresh-$courierId-$_serial';
     final DateTime expires = _now.add(accessTtl);
-    _tokens[access] = _Token(courierId, deviceUuid, expires);
-    _refreshTokens[refresh] = _RefreshToken(courierId, deviceUuid, family);
+    final _RefreshToken pair = _RefreshToken(courierId, deviceUuid, family);
+    _tokens[access] = _Token(courierId, deviceUuid, expires, pair);
+    _refreshTokens[refresh] = pair;
     return UserSession(
       accessToken: access,
       accessExpiresAt: expires,
@@ -338,6 +344,13 @@ class FakeCourierServer {
   void expireAccess([int? courierId]) => _tokens.removeWhere(
     (_, _Token t) => courierId == null || t.courierId == courierId,
   );
+
+  /// So long ago the courier's phones last refreshed.
+  void passSinceRefresh(int courierId, Duration d) {
+    for (final _RefreshToken t in _refreshTokens.values) {
+      if (t.courierId == courierId) t.spentAt = t.spentAt?.subtract(d);
+    }
+  }
 
   /// The session is dead: the next request is 401 and the refresh answers 401 [reason].
   void killRefresh({String reason = 'refresh_reused'}) {
@@ -425,13 +438,15 @@ class FakeCourierServer {
 
   // --- the store's side (staff, customers, the system) ---------------------------------------------------------
 
-  /// A new delivery for [courierId] in [state] (`offered`, `accepted`, `picked_up`, `at_customer`).
+  /// A new delivery for [courierId] in [state] (`offered`, `accepted`, `picked_up`, `at_customer`). [paid]: a cash
+  /// order that was paid at the store already (any other is).
   FakeDelivery addDelivery({
     int courierId = 41,
     String state = 'accepted',
     String confirmation = 'none',
     String code = '4821',
     bool cash = true,
+    bool paid = false,
     bool ready = true,
     String? uuid,
   }) {
@@ -452,8 +467,8 @@ class FakeCourierServer {
         ? isoUtc(_now.add(const Duration(seconds: 180)))
         : null;
     final Json payment = j['payment']! as Json;
-    if (!cash) {
-      payment['method'] = 'click';
+    if (!cash) payment['method'] = 'click';
+    if (!cash || paid) {
       payment['paid'] = true;
       payment['cash_to_collect'] = '0.00';
     }
@@ -763,6 +778,7 @@ class FakeCourierServer {
     if (token == null || me == null || !token.expiresAt.isAfter(_now)) {
       return _fixture('error.401.unauthenticated');
     }
+    token.issuedWith.accessUsed = true;
     if (!me.appOn) return _fixture('error.403.courier_app_off');
     if (!me.isCourier) return _fixture('error.403.not_courier');
 
@@ -814,7 +830,8 @@ class FakeCourierServer {
   }
 
   /// `TokenService::refresh`: every refresh token works once. Shown again it means a copy: the whole session ends,
-  /// unless its answer was evidently lost ([refreshGrace], and the pair it gave was never used to refresh).
+  /// unless its answer was evidently lost: neither token of the pair it gave was ever used. A phone out of coverage asks
+  /// again hours later ([refreshRepeat], counted from the first time).
   FakeResponse _refresh(Json body) {
     final String? death = refreshDeath;
     final _RefreshToken? t = _refreshTokens[body['refresh_token']];
@@ -822,14 +839,15 @@ class FakeCourierServer {
     final bool lostAnswer =
         t != null &&
         !t.revoked &&
-        !t.graceUsed &&
+        t.repeats < refreshRepeatMax &&
         t.spentAt != null &&
         next != null &&
         next.spentAt == null &&
+        !next.accessUsed &&
         !next.revoked &&
-        !_now.isAfter(t.spentAt!.add(refreshGrace));
+        !_now.isAfter(t.spentAt!.add(refreshRepeat));
     if (lostAnswer) {
-      t.graceUsed = true;
+      t.repeats++;
       next.revoked = true;
     }
     final bool spent = t?.spentAt != null && !lostAnswer;
@@ -1457,8 +1475,11 @@ class FakeCourierServer {
         _changed(d);
         return result('applied');
       case 'delivered':
-        // The cash first: a press without it spends no attempt of the code
-        if ((d.json['payment']! as Json)['method'] == 'cash' &&
+        // The cash first: a press without it spends no attempt of the code. Nothing to take, nothing to confirm
+        // (DeliveryWriter::cashToCollect): an order paid in cash at the store is paid
+        final Json payment = d.json['payment']! as Json;
+        if (payment['method'] == 'cash' &&
+            payment['paid'] != true &&
             payload['cash_collected'] != true) {
           return result('rejected', reason: 'cash_required');
         }

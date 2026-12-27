@@ -22,7 +22,7 @@ class RealCheckServer implements CheckServer {
           '$name is not set: run courier/tool/server-check.sh',
         ));
     final Process staff = await Process.start('php', <String>[
-      'test_server/staff.php',
+      need('COURIER_CHECK_STAFF'),
       need('COURIER_CHECK_BACKEND'),
     ]);
     unawaited(stderr.addStream(staff.stderr));
@@ -43,7 +43,9 @@ class RealCheckServer implements CheckServer {
   final File _log;
   final Process _staff;
   final StreamIterator<String> _answers;
-  final Map<int, String> _managers = <int, String>{};
+
+  /// By id: the store's `branch` and dish (`variant`), and its manager's `token`.
+  final Map<int, Json> stores = <int, Json>{};
   int _phones = 0;
 
   /// One phone, one address, as in life (127.0.0.0/8 is all this machine): the server's limits count by it.
@@ -83,22 +85,47 @@ class RealCheckServer implements CheckServer {
   late final Dio _office = Dio(BaseOptions(baseUrl: baseUrl))
     ..httpClientAdapter = adapter();
 
-  /// A staff route, as the store's manager.
-  Future<void> _manager(int store, String path, Json body) async {
-    final Response<Object?> r = await _office.post<Object?>(
+  /// A request of whoever holds [token], past the courier app: the manager's panel, a Mini App.
+  Future<({int status, Json body})> call(
+    String? token,
+    String method,
+    String path, [
+    Json? body,
+  ]) async {
+    final Response<Object?> r = await _office.request<Object?>(
       path,
       data: body,
       options: Options(
+        method: method,
         headers: <String, Object?>{
-          'Authorization': 'Bearer ${_managers[store]}',
+          'Authorization': ?(token == null ? null : 'Bearer $token'),
           'Accept': 'application/json',
+          if (method != 'GET')
+            'Idempotency-Key': uuidV7(now()).replaceRange(14, 15, '4'),
         },
         validateStatus: (_) => true,
       ),
     );
-    if (r.statusCode != 200) {
-      throw StateError('$path: ${r.statusCode} ${jsonEncode(r.data)}');
+    return (status: r.statusCode!, body: r.data! as Json);
+  }
+
+  /// A staff route, as the store's manager; the answer's `data`.
+  Future<Object?> manager(
+    int store,
+    String method,
+    String path, [
+    Json? body,
+  ]) async {
+    final ({int status, Json body}) r = await call(
+      stores[store]!['token']! as String,
+      method,
+      path,
+      body,
+    );
+    if (r.status != 200) {
+      throw StateError('$path: ${r.status} ${jsonEncode(r.body)}');
     }
+    return r.body['data'];
   }
 
   @override
@@ -107,7 +134,7 @@ class RealCheckServer implements CheckServer {
       'settings': settings,
     });
     final int id = s['id']! as int;
-    _managers[id] = s['token']! as String;
+    stores[id] = s;
     return id;
   }
 
@@ -117,7 +144,12 @@ class RealCheckServer implements CheckServer {
       'store': store,
       'name': name,
     });
-    return CheckCourier(c['id']! as int, store, phone: c['phone']! as String);
+    return CheckCourier(
+      c['id']! as int,
+      store,
+      phone: c['phone']! as String,
+      telegram: c['telegram_id']! as int,
+    );
   }
 
   static PhoneLoginDevice deviceOf(CheckPhone phone) => PhoneLoginDevice(
@@ -183,11 +215,13 @@ class RealCheckServer implements CheckServer {
     CheckCourier to, {
     bool cash = true,
     bool ready = true,
+    bool paid = false,
   }) async {
     final Json order = await staff('order', <String, Object?>{
       'store': to.store,
       'cash': cash,
       'ready': ready,
+      'paid': paid,
     });
     final String uuid = order['uuid']! as String;
     await _assign(uuid, to);
@@ -196,8 +230,9 @@ class RealCheckServer implements CheckServer {
     return d['uuid']! as String;
   }
 
-  Future<void> _assign(String order, CheckCourier to) => _manager(
+  Future<void> _assign(String order, CheckCourier to) => manager(
     to.store,
+    'POST',
     '/v1/orders/$order/assign-courier',
     <String, Object?>{'courier_id': to.id},
   );
@@ -209,8 +244,9 @@ class RealCheckServer implements CheckServer {
   @override
   Future<void> cancel(String delivery) {
     final ({String order, int store}) o = _orders[delivery]!;
-    return _manager(
+    return manager(
       o.store,
+      'POST',
       '/v1/orders/${o.order}/status',
       const <String, Object?>{'status': 'canceled', 'reason': 'other'},
     );
@@ -230,8 +266,10 @@ class RealCheckServer implements CheckServer {
   Future<void> expireAccess(CheckCourier courier) =>
       staff('expire_access', <String, Object?>{'courier': courier.id});
   @override
-  Future<void> passRefreshGrace(CheckCourier courier) =>
-      staff('pass_refresh_grace', <String, Object?>{'courier': courier.id});
+  Future<void> passSinceRefresh(CheckCourier courier, Duration d) => staff(
+    'pass_since_refresh',
+    <String, Object?>{'courier': courier.id, 'seconds': d.inSeconds},
+  );
   @override
   Future<void> appOn(int store, {required bool on}) =>
       staff('app_on', <String, Object?>{'store': store, 'on': on});

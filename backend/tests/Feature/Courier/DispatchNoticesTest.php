@@ -194,6 +194,19 @@ class DispatchNoticesTest extends TestCase
         $this->assertSame('released', $delivery->refresh()->state->value);
     }
 
+    /** C0-S2: every announcement after the commit stands alone; the courier's card rewriting is one of them. */
+    public function test_broken_card_rewriting_breaks_neither_the_move_nor_the_announcements_after_it(): void
+    {
+        $this->customer->update(['telegram_id' => '5009']);
+        $delivery = $this->bring($this->phone, $this->assigned(), 'at_customer');
+        $this->forgetMessages();
+        $this->app->bind(\App\Domain\Courier\Notify\CourierCards::class, fn () => throw new \RuntimeException('no cards'));
+        $this->statuses()->transition($delivery->order->refresh(), OrderStatus::DELIVERED, $this->manager);
+
+        $this->assertSame([OrderStatus::DELIVERED, 'delivered'], [$delivery->order->refresh()->status, $delivery->refresh()->state->value]);
+        $this->assertCount(1, $this->telegram('sendMessage', '5009'));
+    }
+
     public function test_a_push_that_is_over_is_not_sent_and_one_queued_before_the_deploy_is(): void
     {
         $device = $this->phone['device'];

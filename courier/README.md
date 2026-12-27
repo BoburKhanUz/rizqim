@@ -4,7 +4,9 @@ Kuryer ilovasi (Android): smena, push, fon joylashuvi, navigatsiya, topshirishni
 Reja: [docs/PHASE7_PLAN.md](../docs/PHASE7_PLAN.md). Stek: Flutter, umumiy paketlar `packages/dart` dan, ma'lumot qatlami
 `packages/courier_data` da. Paket nomi `rizqim_courier`, Android identifikatori `uz.rizqim.courier`.
 
-Hozir (K0-A to'lqini): karkas, joylashuv servisi va dala sinovi ekrani. Kirish, smena va buyurtmalar K1 dan boshlab.
+Hozir (K1): kirish, smena, buyurtmalar (taklif, qabul, olib ketish, topshirish, yetkazib bo'lmagan holat), joylashuv servisi va
+dala sinovi ekrani. Naqd pul va daromad K2, xaritada ko'rsatish K3. Umumiy qoidalar: [docs/COURIER.md](../docs/COURIER.md),
+do'konga yoqish va o'chirish: [docs/OPERATIONS.md](../docs/OPERATIONS.md), 49.
 
 ## Tuzilishi
 
@@ -73,6 +75,8 @@ Kerak: PHP (`pdo_pgsql`), backendda `composer install`, Dart, `psql`, `curl`, Po
 Sozlamalar fayl boshida (`COURIER_CHECK_*`). Baza **tozalanadi**: nomida `e2e` yoki `testing` bo'lishi shart. Kalitlar
 har safar yangi yasaladi va hech qayerga yozilmaydi. Bitta ssenariy: `tool/server-check.sh -- --name takeover`; ikkala
 serverning javoblarini ko'rish: `COURIER_CHECK_SHOW=1`.
+
+Butun stek (Reverb, do'kon tomoni va Mini App bilan) bitta kuryer kunida: `scripts/courier-e2e.sh`, senariylar `e2e/courier` da.
 
 ## Skrinshot
 

@@ -1,4 +1,5 @@
 import 'package:courier_data/courier_data.dart';
+import 'package:rizqim_api/rizqim_api.dart' show RizqimClient;
 import 'package:test/test.dart';
 
 import 'server_check.dart';
@@ -108,6 +109,22 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
     );
     expect(app.delivery(d), isNull);
   },
+  'a cash order that was paid at the store: nothing is taken at the door':
+      (CheckRun run) async {
+        final CheckCourier sardor = await run.courierWith();
+        final CheckPhone phone = await run.onShift(sardor);
+        final CourierStore app = phone.store;
+        final String d = await run.server.give(sardor, paid: true);
+        await phone.refresh();
+        await app.accept(d);
+        await run.applied(phone, app.pickedUp(d));
+        await run.applied(phone, app.arrived(d));
+        expect(app.delivery(d)!.payment.isCash, isTrue);
+        expect(app.delivery(d)!.payment.paid, isTrue);
+        expect(app.delivery(d)!.payment.collectsCash, isFalse);
+        await run.applied(phone, app.delivered(d, cashCollected: false));
+        expect(app.delivery(d), isNull);
+      },
   'the code is locked after five wrong ones': (CheckRun run) async {
     final CheckCourier sardor = await run.courierWith(const <String, Object?>{
       'confirmation': 'code',
@@ -318,6 +335,29 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
     expect(phone.store.session, CourierSession.active);
     expect(phone.store.refreshError, isNull);
   },
+  'the answer to a refresh is lost and the phone is hours without a network':
+      (CheckRun run) async {
+        final CheckCourier sardor = await run.courierWith();
+        final CheckPhone phone = await run.onShift(sardor);
+        final String d = await run.offered(phone, sardor);
+        await phone.store.accept(d);
+        await phone.idle();
+        await run.server.expireAccess(sardor);
+        phone.line.loses = '/auth/refresh';
+        await phone.refresh();
+        phone.line.cut = true;
+        await phone.store.pickedUp(d);
+        await phone.idle();
+        phone.line.cut = false;
+        await run.server.passSinceRefresh(sardor, const Duration(hours: 5));
+        // No sign-in in the middle of a day's work: the same token asks again, and what waited goes out
+        await phone.refresh();
+        expect(phone.store.session, CourierSession.active);
+        await phone.store.syncNow();
+        await phone.idle();
+        expect(phone.store.pendingActions, isEmpty);
+        expect(phone.store.delivery(d)!.state, DeliveryState.pickedUp);
+      },
   'an old refresh token ends the session, the queue stays':
       (CheckRun run) async {
         final CheckCourier sardor = await run.courierWith();
@@ -331,7 +371,7 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
         await phone.store.pickedUp(d);
         await phone.idle();
         phone.line.cut = false;
-        await run.server.passRefreshGrace(sardor);
+        await run.server.passSinceRefresh(sardor, const Duration(days: 4));
         await phone.refresh();
         expect(phone.store.session, CourierSession.expired);
         expect(phone.client.auth.user, isNull);
@@ -866,10 +906,15 @@ class CheckRun {
   final CheckServer server;
   final List<CheckPhone> phones = <CheckPhone>[];
 
-  Future<CheckPhone> phone() async {
+  Future<CheckPhone> phone({
+    CourierLiveChannel Function(RizqimClient client)? live,
+    RefreshPlan? plan,
+  }) async {
     final CheckPhone p = CheckPhone(
       server,
       uuidV7(DateTime.now()).replaceRange(14, 15, '4'),
+      live: live,
+      plan: plan,
     );
     phones.add(p);
     await p.boot();
@@ -882,8 +927,12 @@ class CheckRun {
   ]) async => server.courier(await server.store(settings), 'Sardor');
 
   /// The courier signed in on a new phone, the shift open there.
-  Future<CheckPhone> onShift(CheckCourier courier) async {
-    final CheckPhone p = await phone();
+  Future<CheckPhone> onShift(
+    CheckCourier courier, {
+    CourierLiveChannel Function(RizqimClient client)? live,
+    RefreshPlan? plan,
+  }) async {
+    final CheckPhone p = await phone(live: live, plan: plan);
     await p.signIn(courier);
     await p.store.startShift(notificationsEnabled: true);
     await p.idle();

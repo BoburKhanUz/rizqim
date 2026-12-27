@@ -32,6 +32,8 @@ workspace:
   # courier/pubspec.yaml once; pubspec.lock is frozen after it (docs/PHASE7_PLAN.md section 4)
   - courier
   - courier/packages/courier_data
+  # K1-I: the courier stack end-to-end test (real Laravel + Reverb through courier_data; scripts/courier-e2e.sh)
+  - e2e/courier
   # Phase 8, step P: the partner app (Android) and its data layer. External packages: only the courier app's set
   # (partner/mobile/test/dependencies_test.dart checks it)
   - partner/mobile

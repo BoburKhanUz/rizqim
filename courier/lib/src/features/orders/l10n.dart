@@ -51,9 +51,9 @@ const L10nTable ordersL10n = <String, L10nText>{
     en: 'At the customer',
   ),
   'orders.state.failed': L10nText(
-    uz: "Topshirib bo'lmadi",
-    ru: 'Не удалось вручить',
-    en: 'Not delivered',
+    uz: "Yetkazib bo'lmadi",
+    ru: 'Не удалось доставить',
+    en: 'Could not deliver',
   ),
   'orders.state.returned': L10nText(
     uz: "Do'kon qarori kutilmoqda",
@@ -61,7 +61,7 @@ const L10nTable ordersL10n = <String, L10nText>{
     en: 'Waiting for the store',
   ),
   'orders.state.delivered': L10nText(
-    uz: 'Topshirildi',
+    uz: 'Yetkazildi',
     ru: 'Доставлен',
     en: 'Delivered',
   ),
@@ -137,9 +137,9 @@ const L10nTable ordersL10n = <String, L10nText>{
     en: 'Nobody there or no answer',
   ),
   'orders.fail.refused': L10nText(
-    uz: 'Mijoz olishdan bosh tortdi',
-    ru: 'Клиент отказался',
-    en: 'The customer refused it',
+    uz: 'Mijoz ovqatni olmadi',
+    ru: 'Клиент не взял заказ',
+    en: 'The customer refused the food',
   ),
   'orders.fail.wrongAddress': L10nText(
     uz: "Manzil noto'g'ri yoki topilmadi",
@@ -167,9 +167,9 @@ const L10nTable ordersL10n = <String, L10nText>{
     en: 'Delivered',
   ),
   'orders.action.failed': L10nText(
-    uz: "Topshirib bo'lmadi",
-    ru: 'Не удалось вручить',
-    en: 'Not delivered',
+    uz: "Yetkazib bo'lmadi",
+    ru: 'Не удалось доставить',
+    en: 'Could not deliver',
   ),
   'orders.action.returned': L10nText(
     uz: 'Ovqat qaytarildi',

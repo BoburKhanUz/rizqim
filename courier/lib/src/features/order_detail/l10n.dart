@@ -40,8 +40,8 @@ const L10nTable orderDetailL10n = <String, L10nText>{
     en: 'Hand over',
   ),
   'orderDetail.fail': L10nText(
-    uz: "Topshirib bo'lmadi",
-    ru: 'Не удалось вручить',
+    uz: "Yetkazib bo'lmadi",
+    ru: 'Не удалось доставить',
     en: 'Could not deliver',
   ),
   'orderDetail.codeHint': L10nText(
@@ -107,9 +107,9 @@ const L10nTable orderDetailL10n = <String, L10nText>{
     en: "The order is that courier's now. Do not go to the customer. They confirm it in their app once they have the food.",
   ),
   'orderDetail.failed': L10nText(
-    uz: "Topshirib bo'lmadi. Do'kon qarorini kuting",
-    ru: 'Не удалось вручить. Ждите решения заведения',
-    en: 'Not delivered. Wait for the store',
+    uz: "Yetkazib bo'lmadi. Do'kon qarorini kuting",
+    ru: 'Не удалось доставить. Ждите решения заведения',
+    en: 'Could not deliver. Wait for the store',
   ),
   'orderDetail.failed.text': L10nText(
     uz: "Do'kon mijoz bilan bog'lanadi. Ovqat sizda tursin.",

@@ -82,7 +82,7 @@ $commands = [
         $manager = $staff($store, UserRole::MANAGER, $branch, 'Manager');
         $category = Category::create(['name' => 'Burgers', 'slug' => 'burgers-' . Str::lower(Str::random(8)), 'is_active' => true]);
         $product = Product::create(['store_id' => $store->id, 'category_id' => $category->id, 'name' => 'Cheeseburger', 'slug' => 'cheeseburger-' . Str::lower(Str::random(8)), 'status' => 'active']);
-        ProductVariant::create(['product_id' => $product->id, 'name' => 'Regular', 'price' => 50000, 'stock' => 1000, 'is_active' => true, 'uuid' => (string) Str::uuid()]);
+        $variant = ProductVariant::create(['product_id' => $product->id, 'name' => 'Regular', 'price' => 50000, 'stock' => 1000, 'is_active' => true, 'uuid' => (string) Str::uuid()]);
         // A kitchen display: only where "ready" is pressed at all can food be not ready yet
         Device::forceCreate(['uuid' => (string) Str::uuid(), 'type' => DeviceType::KDS->value, 'name' => 'Kitchen', 'store_id' => $store->id, 'branch_id' => $branch->id]);
         CourierSettings::forStore((int) $store->id)->fill($c['settings'] ?? [])->save();
@@ -90,7 +90,7 @@ $commands = [
             Feature::for($store)->activate(Features::COURIER_APP);
         }
 
-        return ['id' => $store->id, 'token' => $manager->createToken('server-check')->plainTextToken];
+        return ['id' => $store->id, 'branch' => $branch->id, 'variant' => $variant->refresh()->uuid, 'token' => $manager->createToken('server-check')->plainTextToken];
     },
     'app_on' => function (array $c) {
         $store = Store::findOrFail($c['store']);
@@ -103,19 +103,21 @@ $commands = [
         $courier = $staff($store, UserRole::COURIER, Branch::where('store_id', $store->id)->firstOrFail(), $c['name']);
         $courier->forceFill(['phone_verified_at' => now()])->save();
 
-        return ['id' => $courier->id, 'phone' => $courier->phone];
+        return ['id' => $courier->id, 'phone' => $courier->phone, 'telegram_id' => (int) $courier->telegram_id];
     },
     // A cooked delivery order that nobody carries yet
     'order' => function (array $c) use ($phone) {
         $branch = Branch::where('store_id', $c['store'])->firstOrFail();
         $variant = ProductVariant::whereHas('product', fn ($q) => $q->where('store_id', $c['store']))->firstOrFail();
         $customer = User::create(['name' => 'Malika Karimova', 'phone' => $phone(), 'password' => bcrypt(Str::random(20))]);
+        // Signed in with their phone: only somebody who can open the app is asked for a code
+        $customer->forceFill(['phone_verified_at' => now()])->save();
         $cash = $c['cash'] ?? true;
         $order = Order::create(['store_id' => $c['store'], 'branch_id' => $branch->id, 'user_id' => $customer->id,
             'status' => ($c['ready'] ?? true) ? OrderStatus::READY : OrderStatus::PREPARING, 'order_type' => 'delivery',
             'payment_method' => $cash ? 'cash' : 'click', 'total_price' => 50000, 'commission_amount' => 5000,
             'shipping_address' => ['address' => 'Amir Temur 1', 'entrance' => '2', 'floor' => '3', 'apartment' => '14', 'latitude' => 41.311081, 'longitude' => 69.240562]]);
-        if (!$cash) {
+        if (!$cash || ($c['paid'] ?? false)) {
             $order->forceFill(['payment_status' => 'paid'])->save();
         }
         OrderItem::create(['order_id' => $order->id, 'product_variant_id' => $variant->id, 'product_name' => 'Cheeseburger', 'variant_name' => 'Regular',
@@ -135,6 +137,16 @@ $commands = [
 
         return [];
     },
+    // Telegram's launch of the Mini App by this account, signed with the bot's token
+    'launch' => function (array $c) {
+        $fields = ['auth_date' => (string) time(), 'query_id' => 'E2E' . Str::random(8),
+            'user' => json_encode(['id' => $c['telegram_id'], 'first_name' => $c['name'], 'language_code' => 'uz'])];
+        ksort($fields);
+        $lines = implode("\n", array_map(fn (string $k) => "{$k}={$fields[$k]}", array_keys($fields)));
+        $key = hash_hmac('sha256', (string) config('services.telegram.bot_token'), 'WebAppData', true);
+
+        return ['init_data' => http_build_query($fields + ['hash' => hash_hmac('sha256', $lines, $key)]), 'bot' => config('services.telegram.bot_username')];
+    },
     // What the customer sees on their phone
     'code' => fn (array $c) => ['code' => app(DeliveryConfirmation::class)->codeFor($delivery($c)->order)],
     'pass' => function (array $c) use ($delivery, $age) {
@@ -146,8 +158,8 @@ $commands = [
     },
     // 15 minutes of the access token
     'expire_access' => fn (array $c) => ['tokens' => DB::table('personal_access_tokens')->where('tokenable_id', $c['courier'])->update(['expires_at' => now()->subSecond()])],
-    // The 30 seconds in which a spent refresh token still counts as a lost answer
-    'pass_refresh_grace' => fn (array $c) => ['tokens' => DB::table('refresh_tokens')->where('user_id', $c['courier'])->whereNotNull('used_at')->update(['used_at' => now()->subMinutes(2)])],
+    // How long ago the phone spent a refresh token (3 days: repeating it is no lost answer any more)
+    'pass_since_refresh' => fn (array $c) => ['tokens' => DB::table('refresh_tokens')->where('user_id', $c['courier'])->whereNotNull('used_at')->update(['used_at' => DB::raw("used_at - interval '" . (int) $c['seconds'] . " seconds'")])],
     // A minute of the one-code-a-minute limit
     'pass_code_minute' => function (array $c) {
         RateLimiter::clear(md5('otp-send' . 'cooldown:phone:' . $c['phone']));

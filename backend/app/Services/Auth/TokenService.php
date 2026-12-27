@@ -288,9 +288,9 @@ class TokenService
     {
         self::revokeRefreshTokens(RefreshToken::where('user_id', $user->id));
         $user->tokens()->where('name', self::ACCESS_TOKEN_NAME)->delete();
-        // The apps signed out must not keep receiving the person's pushes (P1-22)
         // Phase 7 (K1): signed out everywhere, a courier's shift ends too, or waits for the staff (food on the way)
         app(\App\Domain\Courier\Shifts\CourierSignOut::class)->account($user);
+        // The apps signed out must not keep receiving the person's pushes (P1-22)
         Device::where('user_id', $user->id)->whereNotNull('push_token')->update(['push_token' => null]);
     }
 
