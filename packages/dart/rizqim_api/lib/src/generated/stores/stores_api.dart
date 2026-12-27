@@ -36,8 +36,9 @@ abstract class StoresApi {
 
   /// Tell me when a store opens here.
   ///
-  /// Stores one open request per customer and point (the pin rounded to about 100 m; the exact pin is not kept) with.
-  /// the geocoder's `region` and `district` names of the place. Idempotent: asking again answers the same request.
+  /// Stores one open request per customer and point (the pin rounded to about 100 m; the exact pin is not kept).
+  /// `region` and `district` are a hint: each is kept only when it names a row of `GET /locations` (any spelling the.
+  /// geocoder uses; switched on or not), as that row's name; any other text is dropped. Idempotent: asking again answers the same request.
   /// (200; the first time 201). When a store's delivery area starts covering the point, the customer gets one.
   /// Telegram message and the request is closed. 409 `area_covered` when a store already delivers there, 503.
   /// `area_demand_disabled` when requests are switched off.

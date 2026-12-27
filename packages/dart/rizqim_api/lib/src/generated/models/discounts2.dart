@@ -5,7 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'offline28.dart';
-import 'complimentary.dart';
+import 'complimentary2.dart';
 
 part 'discounts2.g.dart';
 
@@ -24,7 +24,7 @@ class Discounts2 {
   final int count;
   final String amount;
   final Offline28? offline;
-  final Complimentary? complimentary;
+  final Complimentary2? complimentary;
 
   Map<String, Object?> toJson() => _$Discounts2ToJson(this);
 }

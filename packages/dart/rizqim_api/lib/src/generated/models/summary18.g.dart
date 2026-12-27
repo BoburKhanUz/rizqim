@@ -44,6 +44,9 @@ Summary18 _$Summary18FromJson(Map<String, dynamic> json) => Summary18(
   continued: json['continued'] == null
       ? null
       : Continued4.fromJson(json['continued'] as Map<String, dynamic>),
+  latePayments: json['late_payments'] == null
+      ? null
+      : LatePayments5.fromJson(json['late_payments'] as Map<String, dynamic>),
   openOrders: (json['open_orders'] as List<dynamic>?)
       ?.map((e) => e as String)
       .toList(),
@@ -66,6 +69,7 @@ Map<String, dynamic> _$Summary18ToJson(Summary18 instance) => <String, dynamic>{
   'by_waiter': instance.byWaiter,
   'discounts': instance.discounts,
   'continued': instance.continued,
+  'late_payments': instance.latePayments,
   'voids': instance.voids,
   'batch_writeoffs': instance.batchWriteoffs,
   'refunds': instance.refunds,

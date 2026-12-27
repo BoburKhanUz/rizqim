@@ -14,7 +14,7 @@ Discounts5 _$Discounts5FromJson(Map<String, dynamic> json) => Discounts5(
       : Offline31.fromJson(json['offline'] as Map<String, dynamic>),
   complimentary: json['complimentary'] == null
       ? null
-      : Complimentary4.fromJson(json['complimentary'] as Map<String, dynamic>),
+      : Complimentary5.fromJson(json['complimentary'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Discounts5ToJson(Discounts5 instance) =>

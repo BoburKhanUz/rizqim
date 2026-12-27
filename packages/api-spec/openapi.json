@@ -48162,7 +48162,7 @@
             },
             "post": {
                 "operationId": "areaDemand.store",
-                "description": "Stores one open request per customer and point (the pin rounded to about 100 m; the exact pin is not kept) with\nthe geocoder's `region` and `district` names of the place. Idempotent: asking again answers the same request\n(200; the first time 201). When a store's delivery area starts covering the point, the customer gets one\nTelegram message and the request is closed. 409 `area_covered` when a store already delivers there, 503\n`area_demand_disabled` when requests are switched off.",
+                "description": "Stores one open request per customer and point (the pin rounded to about 100 m; the exact pin is not kept).\n`region` and `district` are a hint: each is kept only when it names a row of `GET /locations` (any spelling the\ngeocoder uses; switched on or not), as that row's name; any other text is dropped. Idempotent: asking again answers the same request\n(200; the first time 201). When a store's delivery area starts covering the point, the customer gets one\nTelegram message and the request is closed. 409 `area_covered` when a store already delivers there, 503\n`area_demand_disabled` when requests are switched off.",
                 "summary": "Tell me when a store opens here",
                 "tags": [
                     "Stores"
@@ -53036,7 +53036,7 @@
         "/v1/orders": {
             "get": {
                 "operationId": "order.index",
-                "description": "The orders the user may see: a customer's own, a courier's deliveries, the store's (owner) or the branch's\n(manager), newest first, with the relations the apps show. Without `scope`: every order, unpaginated (kept for\napp versions from before scopes). `scope=active`: the orders still in progress (at most 200; `meta.truncated`\nsays more exist). `scope=history`: finished orders (delivered, canceled, rejected, refunded), keyset-paginated:\nsend `meta.next_cursor` back as `cursor` until it is null.\n\nWave P (receipts): a customer's own orders (the customer role only) also carry `seller` ({legal_name, tin (a\n9-digit STIR or null), legal_address, phone, complaint_contact}: the seller when the order was placed, or the\nstore's current details for an older order) and `receipts` (list of {uuid, type: sale|refund, status:\nready|pending|unavailable, provider, url, issued_at}; `url` only ever an https ofd.soliq.uz link) and `refund`\n(owner decision 4: {refund_by: store_own_account, returned: bool} when a refund of money paid into the\nrestaurant's own account was recorded — the restaurant gives it back, `returned` once the provider shows it back\nor a RIZQIM team member recorded the restaurant's refund — else null). Staff lists (floor staff's own till orders included) do not.\n\nWave X (X8): with a courier's token every order holds only `id`, `uuid`, `short_code`, `status`,\n`payment_status`, `payment_method`, `order_type`, `type`, `currency`, `total_price`, `delivery_price`, `notes`,\n`address`, `shipping_address` ({address, latitude, longitude, apartment, floor}), `branch_id`, `courier_id`,\n`created_at`, `updated_at`, `items` ({id, product_name, variant_name, quantity, unit}; voided lines left out),\n`user` ({name, phone}) and `branch` ({id, name, address, phone, latitude, longitude}). Once the order is\nfinished (delivered, canceled, rejected, refunded) `user.phone`, `address`, `shipping_address` and `notes` are\nnull. The same shape answers a courier's POST /orders/{uuid}/status and /complete.",
+                "description": "The orders the user may see: a customer's own, a courier's deliveries, the store's (owner) or the branch's\n(manager), newest first, with the relations the apps show. Without `scope`: every order, unpaginated (kept for\napp versions from before scopes). `scope=active`: the orders still in progress (at most 200; `meta.truncated`\nsays more exist). `scope=history`: finished orders (delivered, canceled, rejected, refunded), keyset-paginated:\nsend `meta.next_cursor` back as `cursor` until it is null.\n\nWave P (receipts): a customer's own orders (the customer role only) also carry `seller` ({legal_name, tin (a\n9-digit STIR or null), legal_address, phone, complaint_contact}: the seller when the order was placed, or the\nstore's current details for an older order) and `receipts` (list of {uuid, type: sale|refund, status:\nready|pending|unavailable, provider, url, issued_at}; `url` only ever an https ofd.soliq.uz link) and `refund`\n(owner decision 4: {refund_by: store_own_account, returned: bool} when a refund of money paid into the\nrestaurant's own account was recorded — the restaurant gives it back, `returned` once the provider shows it back\nor a RIZQIM team member recorded the restaurant's refund — else null). Staff lists (floor staff's own till orders included) do not.\n\nWave X (X8): with a courier's token every order holds only `id`, `uuid`, `short_code`, `status`,\n`payment_status`, `payment_method`, `order_type`, `type`, `currency`, `total_price`, `delivery_price`, `notes`,\n`address`, `shipping_address` ({address, latitude, longitude, apartment, floor}), `branch_id`, `courier_id`,\n`created_at`, `updated_at`, `items` ({id, product_name, variant_name, quantity, unit}; voided lines left out),\n`user` ({name, phone}) and `branch` ({id, name, address, phone, latitude, longitude}). Once the order is\nfinished (delivered, canceled, rejected, refunded) `user.phone`, `address`, `shipping_address` and `notes` are\nnull. The same shape answers a courier's POST /orders/{uuid}/status and /complete.\n\nWave X round 2 (R4): with a customer's token every order is the `CustomerOrderResource` schema (the answer of\nPOST /orders/{uuid}/cancel): what the order screens show, with `seller`, `receipts` and `refund`; no commission,\nsettlement, staff or till columns and no menu rows behind the lines (`items.*.variant`). With an owner's or a\nmanager's token `user` and `courier` are {id, name, phone} and `manager` is {id, name}, never a whole users row.\nThe documented item type stays `Order` (the owner's and manager's shape): the three role shapes share one route.",
                 "summary": "List orders",
                 "tags": [
                     "Orders"
@@ -53816,7 +53816,7 @@
         "/v1/orders/{uuid}/assign-courier": {
             "post": {
                 "operationId": "order.assignCourier",
-                "description": "403/422 when the order's status does not allow it or the courier is not the store's. P2-30: by permission\n(orders.assign_courier with orders.manage on this order: OrderPolicy::assignCourier), not by role.",
+                "description": "403/422 when the order's status does not allow it or the courier is not the store's. P2-30: by permission\n(orders.assign_courier with orders.manage on this order: OrderPolicy::assignCourier), not by role. `user` and\n`courier` in the answer are {id, name, phone} (wave X round 2).",
                 "summary": "Assign a courier to an order (orders.assign_courier)",
                 "tags": [
                     "Orders"
@@ -53908,7 +53908,7 @@
         "/v1/orders/{uuid}/cancel": {
             "post": {
                 "operationId": "order.cancel",
-                "description": "The customer cancels their own order: only while it is new and unpaid (Order::isCancellableByCustomer), always\nwith the reason customer_request. Stock, promo use and the like come back as with any cancellation; a payment\narriving afterwards is refused by the payment webhooks. Returns the order as GET /orders lists it.",
+                "description": "The customer cancels their own order: only while it is new and unpaid (Order::isCancellableByCustomer), always\nwith the reason customer_request. Stock, promo use and the like come back as with any cancellation; a payment\narriving afterwards is refused by the payment webhooks. Returns the order as GET /orders lists it for its\ncustomer (wave X round 2: the allowlist `CustomerOrderResource`, with `seller`, `receipts` and `refund`).",
                 "summary": "Cancel own order (customer)",
                 "tags": [
                     "Orders"
@@ -53966,7 +53966,7 @@
                                             "type": "string"
                                         },
                                         "data": {
-                                            "$ref": "#/components/schemas/Order"
+                                            "$ref": "#/components/schemas/CustomerOrderResource"
                                         }
                                     },
                                     "required": [
@@ -54171,7 +54171,7 @@
         "/v1/orders/{uuid}/status": {
             "post": {
                 "operationId": "order.updateStatus",
-                "description": "Only the transitions the order's state machine allows; cancelling or rejecting needs a `reason`. Answers 200\nwith the unchanged order when it is already in that status; 403/422 when the transition is not allowed.\nA courier's answer is the courier shape of GET /orders (wave X, X8).",
+                "description": "Only the transitions the order's state machine allows; cancelling or rejecting needs a `reason`. Answers 200\nwith the unchanged order when it is already in that status; 403/422 when the transition is not allowed.\nA courier's answer is the courier shape of GET /orders (wave X, X8). For staff `user` and `courier` are\n{id, name, phone} (round 2).",
                 "summary": "Change an order's status (owner, manager, courier)",
                 "tags": [
                     "Orders"
@@ -94933,7 +94933,7 @@
         "/v1/owner/reports/day": {
             "get": {
                 "operationId": "report.day",
-                "description": "The till's day as the sum of its shifts' reports (a closed shift's Z, an open shift's X as of now: `final` is\nfalse then), so `sales` equals the day's Z reports to the tiyin; `basis` is `shifts`. `online`: delivered\nonline orders of the day that were not paid at the till; `grand_total` = `sales.received` + `online.revenue`.\n`unassigned_payments`: payments taken on a terminal that belong to no shift (not in the takings).\n`compare.*.percent`: the change of `sales.received` against the day before and a week before, null when that\nday took nothing. `date` is a business day (YYYY-MM-DD, default: today's); `branch_id` narrows to a branch (a\nbranch-bound manager always gets theirs). The result is kept for a minute.",
+                "description": "The till's day as the sum of its shifts' reports (a closed shift's Z, an open shift's X as of now: `final` is\nfalse then), so `sales` equals the day's Z reports to the tiyin; `basis` is `shifts`. `online`: delivered\nonline orders of the day that were not paid at the till; `grand_total` = `sales.received` + `online.revenue` + `late_payments.amount`.\n`late_payments`: money a till took offline that reached the server after its shift was closed, adopted by a\nshift of this day (not in `sales` or `by_tender`; revenue of this day).\n`unassigned_payments`: payments taken on a terminal that belong to no shift (not in the takings).\n`compare.*.percent`: the change of `sales.received` against the day before and a week before, null when that\nday took nothing. `date` is a business day (YYYY-MM-DD, default: today's); `branch_id` narrows to a branch (a\nbranch-bound manager always gets theirs). The result is kept for a minute.",
                 "summary": "One business day (the nightly Telegram report's figures)",
                 "tags": [
                     "Owner: reports"
@@ -95147,12 +95147,28 @@
                                                                 "count",
                                                                 "amount"
                                                             ]
+                                                        },
+                                                        "complimentary": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "amount": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "count",
+                                                                "amount"
+                                                            ]
                                                         }
                                                     },
                                                     "required": [
                                                         "count",
                                                         "amount",
-                                                        "offline"
+                                                        "offline",
+                                                        "complimentary"
                                                     ]
                                                 },
                                                 "voids": {
@@ -95447,6 +95463,25 @@
                                                         "revenue"
                                                     ]
                                                 },
+                                                "late_payments": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "cash": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "count",
+                                                        "amount",
+                                                        "cash"
+                                                    ]
+                                                },
                                                 "grand_total": {
                                                     "type": "string"
                                                 },
@@ -95563,6 +95598,7 @@
                                                 "shifts",
                                                 "branches",
                                                 "online",
+                                                "late_payments",
                                                 "grand_total",
                                                 "unassigned_payments",
                                                 "top_products",
@@ -184808,6 +184844,25 @@
                                                                 "amount"
                                                             ]
                                                         },
+                                                        "late_payments": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "amount": {
+                                                                    "type": "string"
+                                                                },
+                                                                "cash": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "count",
+                                                                "amount",
+                                                                "cash"
+                                                            ]
+                                                        },
                                                         "voids": {
                                                             "type": "object",
                                                             "properties": {
@@ -185875,6 +185930,25 @@
                                                                         "required": [
                                                                             "count",
                                                                             "amount"
+                                                                        ]
+                                                                    },
+                                                                    "late_payments": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "count": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "amount": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "cash": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "count",
+                                                                            "amount",
+                                                                            "cash"
                                                                         ]
                                                                     },
                                                                     "voids": {
@@ -187006,6 +187080,25 @@
                                                             "required": [
                                                                 "count",
                                                                 "amount"
+                                                            ]
+                                                        },
+                                                        "late_payments": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "amount": {
+                                                                    "type": "string"
+                                                                },
+                                                                "cash": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "count",
+                                                                "amount",
+                                                                "cash"
                                                             ]
                                                         },
                                                         "voids": {
@@ -189454,6 +189547,25 @@
                                                                 "amount"
                                                             ]
                                                         },
+                                                        "late_payments": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "amount": {
+                                                                    "type": "string"
+                                                                },
+                                                                "cash": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "count",
+                                                                "amount",
+                                                                "cash"
+                                                            ]
+                                                        },
                                                         "voids": {
                                                             "type": "object",
                                                             "properties": {
@@ -190976,6 +191088,25 @@
                                                             "required": [
                                                                 "count",
                                                                 "amount"
+                                                            ]
+                                                        },
+                                                        "late_payments": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "amount": {
+                                                                    "type": "string"
+                                                                },
+                                                                "cash": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "count",
+                                                                "amount",
+                                                                "cash"
                                                             ]
                                                         },
                                                         "voids": {
@@ -204517,6 +204648,489 @@
                     "corporate"
                 ],
                 "title": "CustomerAccountKind"
+            },
+            "CustomerOrderResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "uuid": {
+                        "type": "string"
+                    },
+                    "short_code": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "store_id": {
+                        "type": "integer",
+                        "description": "The rating form and the complaint form name the store and the order by these"
+                    },
+                    "branch_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/OrderStatus"
+                    },
+                    "payment_status": {
+                        "$ref": "#/components/schemas/PaymentStatus"
+                    },
+                    "payment_method": {
+                        "type": "string"
+                    },
+                    "order_type": {
+                        "$ref": "#/components/schemas/OrderType"
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "subtotal": {
+                        "type": "string",
+                        "description": "What the customer was charged, line by line"
+                    },
+                    "discount": {
+                        "type": "string"
+                    },
+                    "delivery_price": {
+                        "type": "string"
+                    },
+                    "packaging_amount": {
+                        "type": "string"
+                    },
+                    "packaging_lines": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "rule_id": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "quantity": {
+                                    "type": "integer"
+                                },
+                                "unit": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "unit_price": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "amount": {
+                                    "type": "string"
+                                },
+                                "removed": {
+                                    "type": "boolean"
+                                }
+                            },
+                            "required": [
+                                "rule_id",
+                                "name",
+                                "quantity",
+                                "unit",
+                                "unit_price",
+                                "amount",
+                                "removed"
+                            ]
+                        }
+                    },
+                    "total_price": {
+                        "type": "string"
+                    },
+                    "notes": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The customer's own comment and delivery point"
+                    },
+                    "cancel_reason": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/CancelReason"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "cancel_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "address": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "shipping_address": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "address": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "latitude": {
+                                "type": [
+                                    "number",
+                                    "null"
+                                ]
+                            },
+                            "longitude": {
+                                "type": [
+                                    "number",
+                                    "null"
+                                ]
+                            },
+                            "apartment": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "floor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            }
+                        }
+                    },
+                    "queue_number": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "P6-13 / P6-34: the pickup number the counter calls and a pickup for later"
+                    },
+                    "pickup_status": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "pickup_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "product_name": {
+                                    "type": "string"
+                                },
+                                "variant_name": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "quantity": {
+                                    "type": "number"
+                                },
+                                "unit": {
+                                    "$ref": "#/components/schemas/MenuUnit"
+                                },
+                                "unit_price": {
+                                    "type": "string"
+                                },
+                                "modifiers": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "integer"
+                                            },
+                                            "uuid": {
+                                                "type": "string"
+                                            },
+                                            "group_id": {
+                                                "type": [
+                                                    "integer",
+                                                    "null"
+                                                ]
+                                            },
+                                            "group_name": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ]
+                                            },
+                                            "name": {
+                                                "type": "string"
+                                            },
+                                            "price_delta": {
+                                                "type": "string"
+                                            },
+                                            "quantity": {
+                                                "type": "integer"
+                                            },
+                                            "total": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "uuid",
+                                            "group_id",
+                                            "group_name",
+                                            "name",
+                                            "price_delta",
+                                            "quantity",
+                                            "total"
+                                        ]
+                                    }
+                                },
+                                "modifiers_total": {
+                                    "type": "string"
+                                },
+                                "total_price": {
+                                    "type": "string"
+                                },
+                                "combo_parts": {
+                                    "type": [
+                                        "array",
+                                        "null"
+                                    ],
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "slot_name": {
+                                                "type": "string"
+                                            },
+                                            "name": {
+                                                "type": "string"
+                                            },
+                                            "variant_name": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ]
+                                            },
+                                            "quantity": {
+                                                "type": "integer"
+                                            },
+                                            "label": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "required": [
+                                            "slot_name",
+                                            "name",
+                                            "variant_name",
+                                            "quantity",
+                                            "label"
+                                        ]
+                                    }
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "product_name",
+                                "variant_name",
+                                "quantity",
+                                "unit",
+                                "unit_price",
+                                "modifiers",
+                                "modifiers_total",
+                                "total_price",
+                                "combo_parts"
+                            ]
+                        }
+                    },
+                    "seller": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "The seller when the order was placed (App\\Domain\\Receipts\\SellerDetails)",
+                        "properties": {
+                            "legal_name": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "tin": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "legal_address": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "phone": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "complaint_contact": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "legal_name",
+                            "tin",
+                            "legal_address",
+                            "phone",
+                            "complaint_contact"
+                        ]
+                    },
+                    "receipts": {
+                        "type": "array",
+                        "description": "The order's fiscal receipts; `url` is only ever an https ofd.soliq.uz link",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "uuid": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "type": {
+                                    "type": "string"
+                                },
+                                "status": {
+                                    "type": "string"
+                                },
+                                "provider": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "url": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "issued_at": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "uuid",
+                                "type",
+                                "status",
+                                "provider",
+                                "url",
+                                "issued_at"
+                            ]
+                        }
+                    },
+                    "refund": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "A refund the restaurant makes from its own account (owner decision 4), else null",
+                        "properties": {
+                            "refund_by": {
+                                "type": "string"
+                            },
+                            "returned": {
+                                "type": "boolean"
+                            }
+                        },
+                        "required": [
+                            "refund_by",
+                            "returned"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "uuid",
+                    "short_code",
+                    "store_id",
+                    "branch_id",
+                    "status",
+                    "payment_status",
+                    "payment_method",
+                    "order_type",
+                    "type",
+                    "currency",
+                    "subtotal",
+                    "discount",
+                    "delivery_price",
+                    "packaging_amount",
+                    "packaging_lines",
+                    "total_price",
+                    "notes",
+                    "cancel_reason",
+                    "cancel_note",
+                    "address",
+                    "shipping_address",
+                    "queue_number",
+                    "pickup_status",
+                    "pickup_at",
+                    "created_at",
+                    "updated_at",
+                    "items",
+                    "seller",
+                    "receipts",
+                    "refund"
+                ],
+                "title": "CustomerOrderResource"
             },
             "CustomerOrdersBucket": {
                 "type": "string",

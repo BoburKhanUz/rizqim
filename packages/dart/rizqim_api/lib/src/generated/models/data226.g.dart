@@ -34,6 +34,9 @@ Data226 _$Data226FromJson(Map<String, dynamic> json) => Data226(
       .map((e) => Branches5.fromJson(e as Map<String, dynamic>))
       .toList(),
   online: Online.fromJson(json['online'] as Map<String, dynamic>),
+  latePayments: LatePayments.fromJson(
+    json['late_payments'] as Map<String, dynamic>,
+  ),
   grandTotal: json['grand_total'] as String,
   unassignedPayments: UnassignedPayments.fromJson(
     json['unassigned_payments'] as Map<String, dynamic>,
@@ -62,6 +65,7 @@ Map<String, dynamic> _$Data226ToJson(Data226 instance) => <String, dynamic>{
   'shifts': instance.shifts,
   'branches': instance.branches,
   'online': instance.online,
+  'late_payments': instance.latePayments,
   'grand_total': instance.grandTotal,
   'unassigned_payments': instance.unassignedPayments,
   'top_products': instance.topProducts,

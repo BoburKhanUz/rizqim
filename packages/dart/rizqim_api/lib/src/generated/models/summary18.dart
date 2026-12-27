@@ -13,6 +13,7 @@ import 'by_channel6.dart';
 import 'by_waiter5.dart';
 import 'discounts5.dart';
 import 'continued4.dart';
+import 'late_payments5.dart';
 import 'voids5.dart';
 import 'batch_writeoffs5.dart';
 import 'refunds10.dart';
@@ -51,6 +52,7 @@ class Summary18 {
     required this.cash,
     required this.movements,
     this.continued,
+    this.latePayments,
     this.openOrders,
     this.pendingReceipts,
   });
@@ -75,6 +77,8 @@ class Summary18 {
   final List<ByWaiter5> byWaiter;
   final Discounts5 discounts;
   final Continued4? continued;
+  @JsonKey(name: 'late_payments')
+  final LatePayments5? latePayments;
   final Voids5 voids;
   @JsonKey(name: 'batch_writeoffs')
   final BatchWriteoffs5 batchWriteoffs;

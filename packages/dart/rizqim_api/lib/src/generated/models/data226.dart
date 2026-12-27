@@ -16,6 +16,7 @@ import 'batch_writeoffs.dart';
 import 'shifts4.dart';
 import 'branches5.dart';
 import 'online.dart';
+import 'late_payments.dart';
 import 'unassigned_payments.dart';
 import 'top_products2.dart';
 import 'compare.dart';
@@ -42,6 +43,7 @@ class Data226 {
     required this.shifts,
     required this.branches,
     required this.online,
+    required this.latePayments,
     required this.grandTotal,
     required this.unassignedPayments,
     required this.topProducts,
@@ -76,6 +78,8 @@ class Data226 {
   final List<Shifts4> shifts;
   final List<Branches5> branches;
   final Online online;
+  @JsonKey(name: 'late_payments')
+  final LatePayments latePayments;
   @JsonKey(name: 'grand_total')
   final String grandTotal;
   @JsonKey(name: 'unassigned_payments')

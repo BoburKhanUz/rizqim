@@ -5240,8 +5240,9 @@ export interface paths {
         put?: never;
         /**
          * Tell me when a store opens here
-         * @description Stores one open request per customer and point (the pin rounded to about 100 m; the exact pin is not kept) with
-         *     the geocoder's `region` and `district` names of the place. Idempotent: asking again answers the same request
+         * @description Stores one open request per customer and point (the pin rounded to about 100 m; the exact pin is not kept).
+         *     `region` and `district` are a hint: each is kept only when it names a row of `GET /locations` (any spelling the
+         *     geocoder uses; switched on or not), as that row's name; any other text is dropped. Idempotent: asking again answers the same request
          *     (200; the first time 201). When a store's delivery area starts covering the point, the customer gets one
          *     Telegram message and the request is closed. 409 `area_covered` when a store already delivers there, 503
          *     `area_demand_disabled` when requests are switched off.
@@ -5947,6 +5948,12 @@ export interface paths {
          *     `user` ({name, phone}) and `branch` ({id, name, address, phone, latitude, longitude}). Once the order is
          *     finished (delivered, canceled, rejected, refunded) `user.phone`, `address`, `shipping_address` and `notes` are
          *     null. The same shape answers a courier's POST /orders/{uuid}/status and /complete.
+         *
+         *     Wave X round 2 (R4): with a customer's token every order is the `CustomerOrderResource` schema (the answer of
+         *     POST /orders/{uuid}/cancel): what the order screens show, with `seller`, `receipts` and `refund`; no commission,
+         *     settlement, staff or till columns and no menu rows behind the lines (`items.*.variant`). With an owner's or a
+         *     manager's token `user` and `courier` are {id, name, phone} and `manager` is {id, name}, never a whole users row.
+         *     The documented item type stays `Order` (the owner's and manager's shape): the three role shapes share one route.
          */
         get: operations["order.index"];
         put?: never;
@@ -6037,7 +6044,8 @@ export interface paths {
         /**
          * Assign a courier to an order (orders.assign_courier)
          * @description 403/422 when the order's status does not allow it or the courier is not the store's. P2-30: by permission
-         *     (orders.assign_courier with orders.manage on this order: OrderPolicy::assignCourier), not by role.
+         *     (orders.assign_courier with orders.manage on this order: OrderPolicy::assignCourier), not by role. `user` and
+         *     `courier` in the answer are {id, name, phone} (wave X round 2).
          */
         post: operations["order.assignCourier"];
         delete?: never;
@@ -6059,7 +6067,8 @@ export interface paths {
          * Cancel own order (customer)
          * @description The customer cancels their own order: only while it is new and unpaid (Order::isCancellableByCustomer), always
          *     with the reason customer_request. Stock, promo use and the like come back as with any cancellation; a payment
-         *     arriving afterwards is refused by the payment webhooks. Returns the order as GET /orders lists it.
+         *     arriving afterwards is refused by the payment webhooks. Returns the order as GET /orders lists it for its
+         *     customer (wave X round 2: the allowlist `CustomerOrderResource`, with `seller`, `receipts` and `refund`).
          */
         post: operations["order.cancel"];
         delete?: never;
@@ -6128,7 +6137,8 @@ export interface paths {
          * Change an order's status (owner, manager, courier)
          * @description Only the transitions the order's state machine allows; cancelling or rejecting needs a `reason`. Answers 200
          *     with the unchanged order when it is already in that status; 403/422 when the transition is not allowed.
-         *     A courier's answer is the courier shape of GET /orders (wave X, X8).
+         *     A courier's answer is the courier shape of GET /orders (wave X, X8). For staff `user` and `courier` are
+         *     {id, name, phone} (round 2).
          */
         post: operations["order.updateStatus"];
         delete?: never;
@@ -10142,7 +10152,9 @@ export interface paths {
          * One business day (the nightly Telegram report's figures)
          * @description The till's day as the sum of its shifts' reports (a closed shift's Z, an open shift's X as of now: `final` is
          *     false then), so `sales` equals the day's Z reports to the tiyin; `basis` is `shifts`. `online`: delivered
-         *     online orders of the day that were not paid at the till; `grand_total` = `sales.received` + `online.revenue`.
+         *     online orders of the day that were not paid at the till; `grand_total` = `sales.received` + `online.revenue` + `late_payments.amount`.
+         *     `late_payments`: money a till took offline that reached the server after its shift was closed, adopted by a
+         *     shift of this day (not in `sales` or `by_tender`; revenue of this day).
          *     `unassigned_payments`: payments taken on a terminal that belong to no shift (not in the takings).
          *     `compare.*.percent`: the change of `sales.received` against the day before and a week before, null when that
          *     day took nothing. `date` is a business day (YYYY-MM-DD, default: today's); `branch_id` narrows to a branch (a
@@ -16213,6 +16225,103 @@ export interface components {
          * @enum {string}
          */
         CustomerAccountKind: "customer" | "corporate";
+        /** CustomerOrderResource */
+        CustomerOrderResource: {
+            id: number;
+            uuid: string;
+            short_code: string | null;
+            /** @description The rating form and the complaint form name the store and the order by these */
+            store_id: number;
+            branch_id: number | null;
+            status: components["schemas"]["OrderStatus"];
+            payment_status: components["schemas"]["PaymentStatus"];
+            payment_method: string;
+            order_type: components["schemas"]["OrderType"];
+            type: string;
+            currency: string;
+            /** @description What the customer was charged, line by line */
+            subtotal: string;
+            discount: string;
+            delivery_price: string;
+            packaging_amount: string;
+            packaging_lines: {
+                rule_id: number | null;
+                name: string;
+                quantity: number;
+                unit: string | null;
+                unit_price: string | null;
+                amount: string;
+                removed: boolean;
+            }[];
+            total_price: string;
+            /** @description The customer's own comment and delivery point */
+            notes: string | null;
+            cancel_reason: components["schemas"]["CancelReason"] | null;
+            cancel_note: string | null;
+            address: string | null;
+            shipping_address: {
+                address?: string | null;
+                latitude?: number | null;
+                longitude?: number | null;
+                apartment?: string | null;
+                floor?: string | null;
+            } | null;
+            /** @description P6-13 / P6-34: the pickup number the counter calls and a pickup for later */
+            queue_number: number | null;
+            pickup_status: string | null;
+            pickup_at: string | null;
+            created_at: string | null;
+            updated_at: string | null;
+            items: {
+                id: number;
+                product_name: string;
+                variant_name: string | null;
+                quantity: number;
+                unit: components["schemas"]["MenuUnit"];
+                unit_price: string;
+                modifiers: {
+                    id: number;
+                    uuid: string;
+                    group_id: number | null;
+                    group_name: string | null;
+                    name: string;
+                    price_delta: string;
+                    quantity: number;
+                    total: string;
+                }[];
+                modifiers_total: string;
+                total_price: string;
+                combo_parts: {
+                    slot_name: string;
+                    name: string;
+                    variant_name: string | null;
+                    quantity: number;
+                    label: string;
+                }[] | null;
+            }[];
+            /** @description The seller when the order was placed (App\Domain\Receipts\SellerDetails) */
+            seller: {
+                legal_name: string | null;
+                tin: string | null;
+                legal_address: string | null;
+                phone: string | null;
+                complaint_contact: string | null;
+            } | null;
+            /** @description The order's fiscal receipts; `url` is only ever an https ofd.soliq.uz link */
+            receipts: {
+                uuid: string | null;
+                type: string;
+                status: string;
+                provider: string | null;
+                url: string | null;
+                issued_at: string | null;
+            }[];
+            /** @description A refund the restaurant makes from its own account (owner decision 4), else null */
+            refund: {
+                refund_by: string;
+                returned: boolean;
+            } | null;
+        };
         /**
          * CustomerOrdersBucket
          * @description T4 steps 14-15 (T4 design 5): how many delivered orders a customer has — the buckets of the customer histogram, the same for the store's and the platform's report. The case values are the labels the screens show.
@@ -35435,7 +35544,7 @@ export interface operations {
                     "application/json": {
                         success: boolean;
                         message: string;
-                        data: components["schemas"]["Order"];
+                        data: components["schemas"]["CustomerOrderResource"];
                     };
                 };
             };
@@ -48352,6 +48461,10 @@ export interface operations {
                                     count: number;
                                     amount: string;
                                 };
+                                complimentary: {
+                                    count: number;
+                                    amount: string;
+                                };
                             };
                             voids: {
                                 count: number;
@@ -48417,6 +48530,11 @@ export interface operations {
                             online: {
                                 orders: number;
                                 revenue: string;
+                            };
+                            late_payments: {
+                                count: number;
+                                amount: string;
+                                cash: string;
                             };
                             grand_total: string;
                             unassigned_payments: {
@@ -69919,6 +70037,11 @@ export interface operations {
                                     count: number;
                                     amount: string;
                                 };
+                                late_payments?: {
+                                    count: number;
+                                    amount: string;
+                                    cash: string;
+                                };
                                 voids: {
                                     count: number;
                                     amount: string;
@@ -70162,6 +70285,11 @@ export interface operations {
                                     continued?: {
                                         count: number;
                                         amount: string;
+                                    };
+                                    late_payments?: {
+                                        count: number;
+                                        amount: string;
+                                        cash: string;
                                     };
                                     voids: {
                                         count: number;
@@ -70448,6 +70576,11 @@ export interface operations {
                                 continued?: {
                                     count: number;
                                     amount: string;
+                                };
+                                late_payments?: {
+                                    count: number;
+                                    amount: string;
+                                    cash: string;
                                 };
                                 voids: {
                                     count: number;
@@ -71017,6 +71150,11 @@ export interface operations {
                                     count: number;
                                     amount: string;
                                 };
+                                late_payments?: {
+                                    count: number;
+                                    amount: string;
+                                    cash: string;
+                                };
                                 voids: {
                                     count: number;
                                     amount: string;
@@ -71357,6 +71495,11 @@ export interface operations {
                                 continued?: {
                                     count: number;
                                     amount: string;
+                                };
+                                late_payments?: {
+                                    count: number;
+                                    amount: string;
+                                    cash: string;
                                 };
                                 voids: {
                                     count: number;

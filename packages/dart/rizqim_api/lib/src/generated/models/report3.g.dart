@@ -44,6 +44,9 @@ Report3 _$Report3FromJson(Map<String, dynamic> json) => Report3(
   continued: json['continued'] == null
       ? null
       : Continued5.fromJson(json['continued'] as Map<String, dynamic>),
+  latePayments: json['late_payments'] == null
+      ? null
+      : LatePayments6.fromJson(json['late_payments'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Report3ToJson(Report3 instance) => <String, dynamic>{
@@ -58,6 +61,7 @@ Map<String, dynamic> _$Report3ToJson(Report3 instance) => <String, dynamic>{
   'by_waiter': instance.byWaiter,
   'discounts': instance.discounts,
   'continued': instance.continued,
+  'late_payments': instance.latePayments,
   'voids': instance.voids,
   'batch_writeoffs': instance.batchWriteoffs,
   'refunds': instance.refunds,
