@@ -1,13 +1,8 @@
 // Phase 7 (K1): the courier app's side of the Mini App's fake backend: /dispatch/* and /me/permissions for the staff, and the
 // customer's code of POST /orders/{uuid}/complete. The dispatch server is the shared one of @rizqim/staff, held there against
-// the frozen fixtures of the contract. Off, as in every store, until a test switches `on`.
-import { readFileSync } from 'node:fs'
-import type { CourierFixture } from '../../../packages/ts/staff/src/test/courierFixtures'
+// the frozen fixtures of the contract (courierServer.ts reads them). Off, as in every store, until a test switches `on`.
 import { FakeDispatch, type FakeDelivery } from '../../../packages/ts/staff/src/test/fakeDispatch'
 import type { ApiUser, Order } from '../src/types'
-
-const FIXTURES = new URL('../../../packages/api-spec/fixtures/courier/', import.meta.url)
-const courierFixture = (name: string) => JSON.parse(readFileSync(new URL(`${name}.json`, FIXTURES), 'utf8')) as CourierFixture
 
 // What the managers and owners of a new store may do about couriers (App\Services\PermissionService)
 const PERMISSIONS: Record<string, string[]> = {
@@ -26,10 +21,6 @@ export class FakeCouriers extends FakeDispatch {
   // The codes of the orders whose store hands over by code, by order uuid
   readonly codes: Record<string, string> = {}
   private readonly wrong: Record<string, number> = {}
-
-  constructor() {
-    super(courierFixture)
-  }
 
   // An order of the store that is with a courier, among the deliveries
   addFor(order: Order, over: Partial<FakeDelivery> = {}): FakeDelivery {

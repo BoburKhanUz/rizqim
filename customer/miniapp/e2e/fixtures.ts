@@ -2,6 +2,7 @@
 // (fake) Telegram launch, so the app signs in through its normal /auth/telegram flow. A spec that also runs in the `app`
 // project (playwright.config.ts, SHARED) gets the installed app there, with the same customer signed in.
 import { test as base, expect, type Page, type Request } from '@playwright/test'
+import { courierServer } from './courierServer'
 import { CUSTOMER_ID, FakeApi, TELEGRAM_ID } from './fakeApi'
 
 export { expect }
@@ -84,7 +85,7 @@ export const test = base.extend<Fixtures>({
       const { openApp } = await import('./app/sessionServer')
       return openApp(page, new URL(baseURL ?? 'http://127.0.0.1').origin, use)
     }
-    const api = new FakeApi()
+    const api = new FakeApi(courierServer())
     const pageErrors: string[] = []
     page.on('pageerror', (error) => pageErrors.push(error.message))
 
