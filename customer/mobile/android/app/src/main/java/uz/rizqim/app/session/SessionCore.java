@@ -27,8 +27,9 @@ class SessionCore {
     private static final int MOST_KEYS = 32;
     private static final int MOST_UNHEARD = 5;
 
-    // The server takes a spent refresh token once more for 30 s after the first time (auth.tokens.refresh_grace_seconds),
-    // for an answer that got lost on the way. A repeat begun within REPEAT_WITHIN_MS still arrives in that time.
+    // For an answer that got lost on the way the server takes a spent refresh token again: from a phone app for days
+    // (auth.tokens.refresh_repeat_days, docs/AUTH.md 2), as long as nothing of the pair it issued was ever used. So these
+    // limits are not the server's: they are how long one call goes on by itself. The token stays, the next call repeats.
     private static final long[] REPEAT_AFTER_MS = { 0, 1_000 };
     private static final long REPEAT_WITHIN_MS = 15_000;
 

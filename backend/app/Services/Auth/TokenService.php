@@ -37,8 +37,9 @@ class TokenService
     /** A person's own phone app: may repeat a spent refresh token for days (unclaimedSuccessor). Not a web session */
     private const PHONE_APPS = [DeviceType::CUSTOMER_MOBILE, DeviceType::COURIER, DeviceType::PARTNER_MOBILE];
 
-    // refresh() gives way to whoever holds a row it needs this many times, 10-40 ms apart: about 2.5 seconds
-    private const LOCK_ATTEMPTS = 100;
+    // The pause of refresh() after an attempt that met somebody's lock: the first and the longest, in ms (it doubles)
+    private const FIRST_PAUSE = 15;
+    private const LONGEST_PAUSE = 500;
 
     public function issuePair(User $user, Device $device, ?string $familyId = null): IssuedTokens
     {
@@ -78,20 +79,26 @@ class TokenService
      */
     public function refresh(string $refreshToken, string $deviceUuid): IssuedTokens
     {
+        // It gives way to whoever holds a row it needs until this time is over, however long one attempt takes (a
+        // lock_timeout, a slow machine). Every attempt is an ERROR line in PostgreSQL's log: the pauses grow, about 12
+        // attempts in all
+        $giveUpAt = hrtime(true) + 1_000_000 * (int) config('auth.tokens.refresh_lock_wait_ms', 2500);
+
         // The rejection is thrown after the transaction commits, so a family revoked for reuse stays revoked
-        for ($attempt = 1; ; $attempt++) {
+        for ($pause = self::FIRST_PAUSE; ; $pause = min(2 * $pause, self::LONGEST_PAUSE)) {
             try {
                 $result = DB::transaction(fn () => $this->spend($refreshToken, $deviceUuid));
                 break;
             } catch (QueryException $e) {
-                if ((string) $e->getCode() !== '55P03') { // lock_not_available (NOWAIT)
+                if ((string) $e->getCode() !== '55P03') { // lock_not_available (NOWAIT, or a lock_timeout)
                     throw $e;
                 }
-                if ($attempt >= self::LOCK_ATTEMPTS) {
+                $left = intdiv($giveUpAt - hrtime(true), 1000);
+                if ($left <= 0) {
                     // The wording Laravel and App\Support\ConcurrencyFailure know: answered 503 server_busy, nothing spent
                     throw new DeadlockException('Lock wait timeout exceeded; try restarting transaction', 0, $e);
                 }
-                usleep(random_int(10, 40) * 1000);
+                usleep(min($left, 1000 * random_int(intdiv($pause, 2), $pause)));
             }
         }
 
@@ -192,7 +199,7 @@ class TokenService
      *
      * - A person's phone app (PHONE_APPS): use shows whether the answer arrived, not time. A phone repeats when it is
      *   back in coverage or awake, hours later. Neither token of the pair was ever used, $spent was spent in the last
-     *   auth.tokens.refresh_repeat_days (7; 0 = the rule below) and repeated fewer than refresh_repeat_max times, and
+     *   auth.tokens.refresh_repeat_days (3; 0 = the rule below) and repeated fewer than refresh_repeat_max times, and
      *   neither it nor the pair has run out. Use of the access token is its last_used_at: the first request that
      *   authenticates with it writes it at once, before the request is answered or refused (only later writes are
      *   throttled: App\Auth\ThrottlesLastUsedAt). A row that is gone proves nothing, so it counts as used;
@@ -208,7 +215,7 @@ class TokenService
 
         $grace = min(60, (int) config('auth.tokens.refresh_grace_seconds', 30));
         $inGrace = $grace > 0 && $spent->used_at->gte(now()->subSeconds($grace));
-        $days = (int) config('auth.tokens.refresh_repeat_days', 7);
+        $days = (int) config('auth.tokens.refresh_repeat_days', 3);
         // Without Sanctum's record of use (sanctum.last_used_at off) nothing shows whether the pair arrived
         $byUse = $days > 0 && config('sanctum.last_used_at', true) && in_array($device->type, self::PHONE_APPS, true);
 
@@ -307,16 +314,21 @@ class TokenService
     }
 
     /**
-     * Revoke the live ones of $tokens. Again until none is left: an UPDATE that waited for a refresh in progress does
-     * not see the token that refresh has just added.
+     * Revoke the live ones of $tokens; returns how many. Again until none is left: an UPDATE that waited for a refresh
+     * in progress does not see the token that refresh has just added.
+     *
+     * Whatever ends sessions revokes their refresh tokens here, never with an UPDATE or DELETE of its own, and deletes
+     * the access tokens after it: only then can no refresh add another one.
      *
      * @param  Builder<RefreshToken>  $tokens
      */
-    private static function revokeRefreshTokens(Builder $tokens): void
+    public static function revokeRefreshTokens(Builder $tokens): int
     {
-        $tokens->whereNull('revoked_at');
-        while ($tokens->clone()->update(['revoked_at' => now()]) > 0) {
+        $live = $tokens->clone()->whereNull('revoked_at');
+        for ($revoked = 0; ($n = $live->clone()->update(['revoked_at' => now()])) > 0; $revoked += $n) {
         }
+
+        return $revoked;
     }
 
     /**

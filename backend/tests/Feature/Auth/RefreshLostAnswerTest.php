@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Actions\Auth\GenerateAuthTokenAction;
 use App\Domain\Account\Deletion\AccountEraser;
 use App\Enums\DeviceType;
 use App\Enums\UserRole;
@@ -134,14 +135,14 @@ class RefreshLostAnswerTest extends TestCase
         $this->refreshed($next['refresh'], $phone['uuid']);
     }
 
-    public function test_seven_days_after_it_was_spent_it_is_a_replay(): void
+    public function test_three_days_after_it_was_spent_it_is_a_replay(): void
     {
         $early = $this->signIn();
         $late = $this->signIn(DeviceType::COURIER, $this->courier);
         $this->refreshed($early['refresh'], $early['uuid']);
         $this->refreshed($late['refresh'], $late['uuid']);
 
-        $this->travel(7 * 24 * 60 - 1)->minutes();
+        $this->travel(3 * 24 * 60 - 1)->minutes();
         $got = $this->refreshed($early['refresh'], $early['uuid']);
 
         // A repeat does not extend the time: it counts from the moment the token was spent
@@ -258,7 +259,7 @@ class RefreshLostAnswerTest extends TestCase
         $usedPair = $this->refreshed($used['refresh'], $used['uuid']);
         $this->bearerJson('GET', '/api/v1/user', $usedPair['access'])->assertOk();
 
-        foreach (range(1, 6) as $day) {
+        foreach (range(1, 2) as $day) {
             $this->travel(1)->days();
             $this->artisan('auth:prune-tokens', ['--hours' => 24])->assertSuccessful();
         }
@@ -273,6 +274,37 @@ class RefreshLostAnswerTest extends TestCase
         $this->bearerJson('GET', '/api/v1/user', $lostPair['access'])->assertUnauthorized();
         $got = $this->refreshed($lost['refresh'], $lost['uuid']);
         $this->bearerJson('GET', '/api/v1/user', $got['access'])->assertOk();
+    }
+
+    public function test_the_cleaning_by_age_keeps_the_never_used_access_token_too(): void
+    {
+        // SANCTUM_TOKEN_EXPIRATION below the life of a refresh token: the second DELETE of the command is the one that
+        // meets the row (the first goes by the row's own expires_at, here still ahead)
+        config(['sanctum.expiration' => 60, 'auth.tokens.access_ttl' => 7 * 24 * 60]);
+        $lost = $this->signIn();
+        $lostPair = $this->refreshed($lost['refresh'], $lost['uuid']);
+        $used = $this->signIn(DeviceType::COURIER, $this->courier);
+        $this->bearerJson('GET', '/api/v1/user', $used['access'])->assertOk();
+
+        $this->travel(2)->days();
+        $this->artisan('auth:prune-tokens')->expectsOutputToContain('Deleted 0 expired and 1 aged access tokens')->assertSuccessful();
+
+        $this->assertNull(PersonalAccessToken::findToken($used['access']));
+        $this->assertNotNull(PersonalAccessToken::findToken($lostPair['access']));
+        $this->refreshed($lost['refresh'], $lost['uuid']);
+    }
+
+    public function test_a_sign_in_to_the_mini_app_does_not_end_the_rule(): void
+    {
+        $phone = $this->signIn();
+        $lost = $this->refreshed($phone['refresh'], $phone['uuid']);
+
+        // The same person opens the Mini App: it cleans away the account's old tokens, not the phone's proof
+        $this->travel(1)->hours();
+        app(GenerateAuthTokenAction::class)->execute($this->customer);
+
+        $this->assertNotNull(PersonalAccessToken::findToken($lost['access']));
+        $this->refreshed($phone['refresh'], $phone['uuid']);
     }
 
     public function test_the_cleaning_deletes_a_never_used_access_token_once_its_refresh_token_is_over(): void
@@ -417,11 +449,11 @@ class RefreshLostAnswerTest extends TestCase
         $this->assertReplay($phone['refresh'], $phone['uuid']);
 
         // The pair issued for it ran out: received or not, that session would be over
-        config(['auth.tokens.refresh_ttl_days' => 3]);
+        config(['auth.tokens.refresh_ttl_days' => 1]);
         $phone = $this->signIn();
         RefreshToken::where('token_hash', TokenService::hash($phone['refresh']))->update(['expires_at' => now()->addDays(30)]);
         $this->refreshed($phone['refresh'], $phone['uuid']);
-        $this->travel(4)->days();
+        $this->travel(2)->days();
         $this->assertReplay($phone['refresh'], $phone['uuid']);
     }
 

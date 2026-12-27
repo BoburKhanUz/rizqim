@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Domain\Account\Deletion\AccountEraser;
+use App\Domain\CustomerApp\Identity\AppSessions;
 use App\Enums\DeviceType;
 use App\Enums\UserRole;
 use App\Models\Device;
@@ -11,7 +13,10 @@ use App\Services\Admin\Customers\UserBlocking;
 use App\Services\Auth\DeviceService;
 use App\Services\Auth\IssuedTokens;
 use App\Services\Auth\TokenService;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Laravel\Sanctum\PersonalAccessToken;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\PurgesStores;
@@ -20,10 +25,16 @@ use Tests\TestCase;
 /**
  * A phone repeating a spent refresh token (RefreshLostAnswerTest) at the same moment as something else, with real
  * connections (forked children, as in ReferralConcurrencyTest). Fixtures are committed and removed in tearDown.
+ *
+ * Nothing here is timed: the parent goes on when the child is blocked (waiting) or has given way once (hasMet). And
+ * nothing here waits for ever: a lock taken without NOWAIT where spend() must not wait ends as a failure in seconds.
  */
 class RefreshLostAnswerConcurrencyTest extends TestCase
 {
     use PurgesStores;
+
+    /** Seconds one statement may wait for a lock, in the parent and in a child */
+    private const LONGEST_WAIT = 20;
 
     private string $dir;
 
@@ -33,10 +44,16 @@ class RefreshLostAnswerConcurrencyTest extends TestCase
 
     private Device $device;
 
+    /** Another phone of the person, never signed in on */
+    private Device $other;
+
     /** The spent token, and the pair whose answer was lost */
     private string $spent;
 
     private IssuedTokens $lost;
+
+    /** @var array<int, int> children not waited for yet */
+    private array $children = [];
 
     protected function setUp(): void
     {
@@ -51,8 +68,10 @@ class RefreshLostAnswerConcurrencyTest extends TestCase
         $this->person = User::create(['name' => 'Kuryer', 'role' => UserRole::CUSTOMER]);
         $this->member = User::create(['name' => 'Yordam', 'role' => UserRole::CUSTOMER]);
         $this->device = app(DeviceService::class)->register($this->person, ['type' => DeviceType::COURIER->value]);
+        $this->other = app(DeviceService::class)->register($this->person, ['type' => DeviceType::CUSTOMER_MOBILE->value]);
         $this->spent = app(TokenService::class)->issuePair($this->person, $this->device)->refreshToken;
         $this->lost = app(TokenService::class)->refresh($this->spent, $this->device->uuid);
+        DB::statement("SET lock_timeout = '" . self::LONGEST_WAIT . "s'");
     }
 
     protected function tearDown(): void
@@ -60,6 +79,10 @@ class RefreshLostAnswerConcurrencyTest extends TestCase
         if (isset($this->person)) {
             while (DB::transactionLevel() > 0) {
                 DB::rollBack();
+            }
+            foreach ($this->children as $pid) { // of a test that failed half way
+                posix_kill($pid, SIGKILL);
+                pcntl_waitpid($pid, $status);
             }
             $ids = [$this->person->id, $this->member->id];
             DB::table('personal_access_tokens')->whereIn('tokenable_id', $ids)->where('tokenable_type', $this->person->getMorphClass())->delete();
@@ -80,14 +103,16 @@ class RefreshLostAnswerConcurrencyTest extends TestCase
         $pid = pcntl_fork();
         $this->assertNotSame(-1, $pid, 'fork failed');
         if ($pid !== 0) {
-            return $pid;
+            return $this->children[$pid] = $pid;
         }
 
         static $inherited = [];
         try {
             $inherited[] = DB::connection()->getPdo(); // the parent's socket: kept open, never used here
             DB::purge();
-            DB::statement("SET lock_timeout = '60s'"); // a child that waits for its parent fails instead of hanging
+            DB::statement("SET lock_timeout = '" . self::LONGEST_WAIT . "s'");
+            // One byte for every attempt that was rolled back (hasMet, metTimes)
+            Event::listen(TransactionRolledBack::class, fn () => file_put_contents("{$this->dir}/{$name}.met", '.', FILE_APPEND));
             $this->app['auth']->forgetGuards();
             $answer = $work();
         } catch (\Throwable $e) {
@@ -104,36 +129,73 @@ class RefreshLostAnswerConcurrencyTest extends TestCase
      */
     private function answerOf(string $name, int $pid): array
     {
-        pcntl_waitpid($pid, $status);
+        for ($until = hrtime(true) + 3 * self::LONGEST_WAIT * 1_000_000_000; pcntl_waitpid($pid, $status, WNOHANG) === 0; usleep(20_000)) {
+            if (hrtime(true) > $until) {
+                $this->fail("The child '{$name}' does not end");
+            }
+        }
+        unset($this->children[$pid]);
 
         return (array) json_decode((string) @file_get_contents("{$this->dir}/{$name}"), true);
     }
 
-    private function repeat(string $name): int
+    /** $patiently: gives way for longer than a phone's request does, so a busy machine does not end the attempts early */
+    private function repeat(string $name, bool $patiently = true): int
     {
-        return $this->refreshInChild($name, $this->spent);
+        return $this->refreshInChild($name, $this->spent, $patiently);
     }
 
-    private function refreshInChild(string $name, string $token): int
+    private function refreshInChild(string $name, string $token, bool $patiently = true, ?string $lockTimeout = null): int
     {
-        return $this->inChild($name, function () use ($token) {
+        return $this->inChild($name, function () use ($token, $patiently, $lockTimeout) {
+            if ($patiently) {
+                config(['auth.tokens.refresh_lock_wait_ms' => 1000 * self::LONGEST_WAIT]);
+            }
+            if ($lockTimeout !== null) {
+                DB::statement("SET lock_timeout = '{$lockTimeout}'");
+            }
             $response = $this->postJson('/api/v1/auth/refresh', ['refresh_token' => $token, 'device_uuid' => $this->device->uuid]);
 
             return ['status' => $response->status(), 'reason' => $response->json('data.reason'), 'refresh' => $response->json('data.refresh_token'), 'access' => $response->json('data.token')];
         });
     }
 
+    /** Sessions of this database that wait for a lock now; pg_locks is readable by every role */
+    private function blocked(): int
+    {
+        // In a transaction (the parent's) pg_stat_activity is what it was when first read there: a child that connected
+        // since would never be seen
+        DB::select('select pg_stat_clear_snapshot()');
+
+        return (int) DB::selectOne("select count(distinct l.pid) as n from pg_locks l join pg_stat_activity a on a.pid = l.pid where not l.granted and a.datname = current_database()")->n;
+    }
+
     private function waiting(int $sessions): void
     {
-        for ($i = 0; $i < 600; $i++) { // 30 s: a busy machine
-            // Of this database only; pg_locks is readable by every role
-            $n = (int) DB::selectOne("select count(distinct l.pid) as n from pg_locks l join pg_stat_activity a on a.pid = l.pid where not l.granted and a.datname = current_database()")->n;
-            if ($n >= $sessions) {
-                return;
+        $this->until(fn () => $this->blocked() >= $sessions, "{$sessions} session(s) should be waiting for a lock");
+    }
+
+    /**
+     * The refresh in the child has reached the row the parent holds: it was rolled back once and tries again. Or it
+     * waits there, which it must not: the parent goes on into the deadlock and the test fails.
+     */
+    private function hasMet(string $name): void
+    {
+        $this->until(fn () => $this->metTimes($name) > 0 || $this->blocked() > 0, "The child '{$name}' should have met the parent's lock");
+    }
+
+    private function metTimes(string $name): int
+    {
+        return strlen((string) @file_get_contents("{$this->dir}/{$name}.met"));
+    }
+
+    private function until(callable $true, string $message): void
+    {
+        for ($until = hrtime(true) + 30_000_000_000; !$true(); usleep(20_000)) { // 30 s: a busy machine
+            if (hrtime(true) > $until) {
+                $this->fail($message);
             }
-            usleep(50_000);
         }
-        $this->fail("{$sessions} session(s) should be waiting for a lock");
     }
 
     private function live(): int
@@ -181,17 +243,32 @@ class RefreshLostAnswerConcurrencyTest extends TestCase
      */
     public static function endings(): array
     {
-        return ['sign-out' => ['sign-out'], 'sign-out everywhere' => ['everywhere'], 'device revoked' => ['device'], 'account blocked' => ['block'], 'new sign-in' => ['sign-in']];
+        return [
+            'sign-out' => ['sign-out'], 'sign-out with the spent token' => ['spent'], 'sign-out everywhere' => ['everywhere'],
+            'deletion of the account asked for' => ['deletion'], 'tokens of an erased account swept' => ['sweep'],
+            'app sessions ended' => ['app'], 'sessions closed by the support' => ['close'], 'other phones signed out' => ['others'],
+            'device revoked' => ['device'], 'account blocked' => ['block'], 'new sign-in' => ['sign-in'],
+        ];
     }
+
+    /** Called without a transaction in production: every statement commits by itself (TokenController, PhoneVerificationController) */
+    private const BY_STATEMENT = ['sign-out', 'everywhere', 'app', 'sweep'];
 
     private function end(string $how): void
     {
+        $tokens = app(TokenService::class);
         match ($how) {
-            'sign-out' => DB::transaction(fn () => app(TokenService::class)->revokeUserDevice($this->person, $this->device)),
-            'everywhere' => DB::transaction(fn () => app(TokenService::class)->revokeAllForUser($this->person)),
+            'sign-out' => $tokens->revokeUserDevice($this->person, $this->device),
+            'spent' => $this->withoutToken()->postJson('/api/v1/auth/logout', ['refresh_token' => $this->spent])->assertOk(),
+            'everywhere' => $tokens->revokeAllForUser($this->person),
+            'deletion' => DB::transaction(fn () => $tokens->revokeAllForUser($this->person)),
+            'sweep' => app(AccountEraser::class)->sweepTokens([$this->person->id]),
+            'app' => $tokens->revokeAppSessions($this->person),
+            'close' => app(UserBlocking::class)->closeSessions($this->person),
+            'others' => DB::transaction(fn () => AppSessions::closeOthers($this->person, $this->other)),
             'device' => app(DeviceService::class)->revoke($this->device, $this->person),
             'block' => app(UserBlocking::class)->block($this->person, $this->member, 'sinov'),
-            'sign-in' => app(TokenService::class)->issuePair($this->person, $this->device),
+            'sign-in' => $tokens->issuePair($this->person, $this->device),
             default => throw new \LogicException($how),
         };
     }
@@ -206,9 +283,20 @@ class RefreshLostAnswerConcurrencyTest extends TestCase
         DB::beginTransaction();
         RefreshToken::whereKey($this->lost->refreshTokenId)->lockForUpdate()->first();
         $child = $this->repeat('repeat');
-        usleep(700_000);
+        $this->hasMet('repeat');
+        if (in_array($how, self::BY_STATEMENT, true)) {
+            // The transaction opened above stands for the one statement that holds both rows, and ends with it
+            DB::listen(function (QueryExecuted $query) {
+                if (DB::transactionLevel() > 0 && str_starts_with($query->sql, 'update "refresh_tokens"')) {
+                    DB::commit();
+                }
+            });
+        }
         $this->end($how); // a deadlock is an exception here, or an error of the child
-        DB::commit();
+        $this->assertSame(in_array($how, self::BY_STATEMENT, true) ? 0 : 1, DB::transactionLevel());
+        if (DB::transactionLevel() > 0) {
+            DB::commit();
+        }
         $answer = $this->answerOf('repeat', $child);
 
         $this->assertSame(401, $answer['status'] ?? null, json_encode($answer));
@@ -226,8 +314,22 @@ class RefreshLostAnswerConcurrencyTest extends TestCase
     #[DataProvider('endings')]
     public function test_what_ends_the_session_also_ends_the_pair_of_a_repeat_in_progress(string $how): void
     {
+        $this->endDuringRefreshOf($this->spent, $how);
+    }
+
+    /**
+     * The same while the lost pair is used after all: its refresh token is being spent, the older one is free.
+     */
+    #[DataProvider('endings')]
+    public function test_what_ends_the_session_also_ends_the_pair_of_a_refresh_in_progress(string $how): void
+    {
+        $this->endDuringRefreshOf($this->lost->refreshToken, $how);
+    }
+
+    private function endDuringRefreshOf(string $token, string $how): void
+    {
         DB::beginTransaction();
-        $issued = app(TokenService::class)->refresh($this->spent, $this->device->uuid);
+        $issued = app(TokenService::class)->refresh($token, $this->device->uuid);
         $child = $this->inChild('ending', function () use ($how) {
             $this->end($how);
 
@@ -237,7 +339,7 @@ class RefreshLostAnswerConcurrencyTest extends TestCase
         DB::commit();
         $this->assertSame(['done' => true], $this->answerOf('ending', $child));
 
-        $this->assertNotNull(RefreshToken::whereKey($issued->refreshTokenId)->value('revoked_at'), 'the pair of the repeat outlived the ending');
+        $this->assertSame(0, RefreshToken::whereKey($issued->refreshTokenId)->whereNull('revoked_at')->count(), 'the new pair outlived the ending');
         $this->assertNull(PersonalAccessToken::findToken($issued->accessToken));
         if ($how === 'sign-in') {
             $this->assertSame([1, 1], [$this->live(), $this->accessTokens()]);
@@ -252,7 +354,7 @@ class RefreshLostAnswerConcurrencyTest extends TestCase
         DB::beginTransaction();
         $next = app(TokenService::class)->refresh($this->lost->refreshToken, $this->device->uuid);
         $child = $this->repeat('repeat');
-        usleep(500_000);
+        $this->hasMet('repeat');
         DB::commit();
         $answer = $this->answerOf('repeat', $child);
 
@@ -267,7 +369,7 @@ class RefreshLostAnswerConcurrencyTest extends TestCase
         DB::beginTransaction();
         Device::whereKey($this->device->id)->update(['revoked_at' => now()]);
         $child = $this->refreshInChild('refresh', $this->lost->refreshToken);
-        usleep(700_000);
+        $this->hasMet('refresh');
         app(TokenService::class)->revokeDevice($this->device);
         DB::commit();
         $answer = $this->answerOf('refresh', $child);
@@ -285,7 +387,7 @@ class RefreshLostAnswerConcurrencyTest extends TestCase
         DB::beginTransaction();
         RefreshToken::whereKey($this->lost->refreshTokenId)->lockForUpdate()->first();
         $child = $this->repeat('repeat');
-        usleep(700_000);
+        $this->hasMet('repeat');
         app(TokenService::class)->revokeAllForUser($this->person);
         DB::commit();
         $answer = $this->answerOf('repeat', $child);
@@ -313,15 +415,50 @@ class RefreshLostAnswerConcurrencyTest extends TestCase
         $this->assertSame([1, 1], [$this->live(), $this->accessTokens()]);
     }
 
-    public function test_a_row_held_for_long_is_a_retryable_answer_and_nothing_is_spent(): void
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function rowsHeld(): array
+    {
+        return ['the account' => ['users'], 'the device' => ['devices'], 'the refresh token of the pair' => ['refresh_tokens'], 'its access token' => ['personal_access_tokens']];
+    }
+
+    #[DataProvider('rowsHeld')]
+    public function test_a_row_held_for_long_is_a_retryable_answer_and_nothing_is_spent(string $table): void
     {
         DB::beginTransaction();
-        User::whereKey($this->person->id)->lockForUpdate()->first();
-        $answer = $this->answerOf('repeat', $this->repeat('repeat'));
+        DB::table($table)->where('id', match ($table) {
+            'users' => $this->person->id,
+            'devices' => $this->device->id,
+            'refresh_tokens' => $this->lost->refreshTokenId,
+            default => PersonalAccessToken::findToken($this->lost->accessToken)?->id,
+        })->lockForUpdate()->sole();
+        $child = $this->repeat('repeat', false);
+        // It never waits for the row while it holds the spent token's: seen at once, not when the wait times out
+        while (!is_file("{$this->dir}/repeat")) {
+            $this->assertSame(0, $this->blocked(), "waits for {$table} while it holds the spent token");
+            usleep(10_000);
+        }
+        $answer = $this->answerOf('repeat', $child);
         DB::commit();
 
         $this->assertSame([503, 'server_busy'], [$answer['status'] ?? null, $answer['reason'] ?? null], json_encode($answer));
         $this->assertSame([1, 1], [$this->live(), $this->accessTokens()]);
+        // Every attempt is an ERROR line in the log of PostgreSQL
+        $this->assertLessThanOrEqual(16, $this->metTimes('repeat'));
         $this->assertSame(200, $this->answerOf('again', $this->repeat('again'))['status'] ?? null);
+    }
+
+    public function test_a_lock_timeout_does_not_multiply_with_the_attempts(): void
+    {
+        // The spent token's row is the one it does wait for: here one second (lock_timeout) in every attempt
+        DB::beginTransaction();
+        RefreshToken::where('token_hash', TokenService::hash($this->spent))->lockForUpdate()->sole();
+        $answer = $this->answerOf('repeat', $this->refreshInChild('repeat', $this->spent, false, '1s'));
+        DB::commit();
+
+        $this->assertSame([503, 'server_busy'], [$answer['status'] ?? null, $answer['reason'] ?? null], json_encode($answer));
+        $this->assertLessThanOrEqual(3, $this->metTimes('repeat'));
+        $this->assertSame([1, 1], [$this->live(), $this->accessTokens()]);
     }
 }

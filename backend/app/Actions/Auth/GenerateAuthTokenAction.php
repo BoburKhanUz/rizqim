@@ -15,8 +15,11 @@ class GenerateAuthTokenAction
 
         $expiration = (int) config('sanctum.expiration');
 
+        // Not the device-bound ones (below): an expired access token that a phone never used is the proof that the
+        // answer to its refresh got lost (TokenService::unclaimedSuccessor). auth:prune-tokens deletes those
         if ($expiration > 0) {
             $user->tokens()
+                ->whereNull('device_id')
                 ->where(function ($query) use ($expiration) {
                     $query->where('expires_at', '<=', now())
                         ->orWhere('created_at', '<=', now()->subMinutes($expiration));

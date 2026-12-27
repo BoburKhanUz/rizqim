@@ -7,6 +7,7 @@ use App\Models\Device;
 use App\Models\PosApproval;
 use App\Models\RefreshToken;
 use App\Models\User;
+use App\Services\Auth\TokenService;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\PersonalAccessToken;
 
@@ -109,7 +110,8 @@ class UserBlocking
      */
     private function revokeSessions(User $user): array
     {
-        $refresh = RefreshToken::query()->where('user_id', $user->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+        // Before the access tokens: also the pair of a refresh that is in progress right now
+        $refresh = TokenService::revokeRefreshTokens(RefreshToken::query()->where('user_id', $user->id));
 
         $tokens = PersonalAccessToken::query()
             ->where('tokenable_type', $user->getMorphClass())
@@ -129,6 +131,6 @@ class UserBlocking
         PosApproval::query()->where('manager_id', $user->id)->whereNull('used_at')->where('expires_at', '>', now())
             ->update(['expires_at' => now()->subSecond()]);
 
-        return ['tokens' => (int) $tokens, 'refresh_tokens' => (int) $refresh];
+        return ['tokens' => (int) $tokens, 'refresh_tokens' => $refresh];
     }
 }

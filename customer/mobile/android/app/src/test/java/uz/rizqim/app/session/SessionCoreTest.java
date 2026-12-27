@@ -349,7 +349,7 @@ public class SessionCoreTest {
         assertEquals("c1", core.current().get("accessToken"));
     }
 
-    // The server keeps a spent refresh token usable for 30 s, for this one case: its answer got lost on the way
+    // The server keeps a spent refresh token usable for days, for this one case: its answer got lost on the way
     @Test
     public void aLostAnswerIsAskedForAgainAtOnceWithTheSameToken() {
         for (Wire.Reply lost : new Wire.Reply[] { Wire.Reply.NONE, new Wire.Reply(502, null, null), new Wire.Reply(504, null, null), new Wire.Reply(200, null, null) }) {
