@@ -181,7 +181,10 @@ test('304: with the browser cache at work the second request is conditional and 
     await expect(rowOf(page, 'cache304').locator('.detail')).toHaveText('second request was a 304 on the wire and a full body in the page')
     await expect(rowOf(page, 'cache304').locator('.value')).toHaveText(/^\d+ ms$/)
   } finally {
+    // The page keeps connections open; close() alone waits for them
+    await page.close()
     await second.close()
+    files.closeAllConnections()
     await new Promise((resolve) => files.close(resolve))
   }
 })
