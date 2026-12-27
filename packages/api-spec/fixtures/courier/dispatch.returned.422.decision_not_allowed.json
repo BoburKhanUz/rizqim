@@ -1,0 +1,24 @@
+{
+  "name": "dispatch.returned.422.decision_not_allowed",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/deliveries/0198c0de-1111-7000-8000-000000000001/returned",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "result": "lost",
+      "note": "Kuryer yo'lda tushirib qo'ygan"
+    }
+  },
+  "status": 422,
+  "response": {
+    "success": false,
+    "message": "Bu qaror hozircha mavjud emas.",
+    "data": {
+      "reason": "decision_not_allowed"
+    }
+  },
+  "note": "Wave K1: result lost is in the shape and is always refused so (it books money: K2, courier_cash.manage). Only received works."
+}

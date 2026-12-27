@@ -101,6 +101,14 @@ class AnalyticsErasureInventoryTest extends TestCase
         'audit_logs' => 'the security audit trail (it also records each erasure): kept by its own retention',
         'stores' => "the store's business phone and its admin Telegram chat: a business contact, not a customer",
         'branches' => "a branch's business phone: a business contact, not a customer",
+        // Phase 7, K1 (the courier app): staff work records and delivery operations, never statistics about a customer
+        'courier_shifts' => "a courier's work shifts: staff work records",
+        'deliveries' => 'which courier carries an order and how far it got: delivery operations (as order_assignments)',
+        'delivery_events' => "the journal of a delivery's steps and who did each: delivery operations",
+        'delivery_declines' => 'which courier declined an offer and why: delivery operations',
+        'courier_ops' => "the courier app's own action ids, kept so a repeated sync answers the same: idempotency, pruned by retention",
+        'courier_sync_issues' => "a courier's offline action the store must decide on: delivery operations",
+        'telegram_order_messages' => "the Telegram message carrying an order's card to a staff member (chat and message id), so it can be edited: operations, pruned by retention",
     ];
 
     /** @return array<string, list<string>> table => its columns that name a person, for every table of the schema */

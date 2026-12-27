@@ -35,6 +35,13 @@ class SendTelegramRequest implements ShouldQueueAfterCommit
      */
     public ?int $notAfter = null;
 
+    /**
+     * Phase 7 (K1): the order card this message is (TelegramMessenger::sendCard), null for anything else.
+     *
+     * @var array{store_id: int, order_id: int, user_id: int}|null
+     */
+    public ?array $card = null;
+
     public function __construct(
         public string $method,
         public array $params,
@@ -55,6 +62,17 @@ class SendTelegramRequest implements ShouldQueueAfterCommit
     public function notAfter(?int $timestamp): static
     {
         $this->notAfter = $timestamp;
+
+        return $this;
+    }
+
+    /**
+     * @param array{store_id: int, order_id: int, user_id: int} $card
+     * @return $this
+     */
+    public function asCard(array $card): static
+    {
+        $this->card = $card;
 
         return $this;
     }
@@ -82,6 +100,7 @@ class SendTelegramRequest implements ShouldQueueAfterCommit
 
         if ($response->successful()) {
             $this->record('sent');
+            $this->rememberCard($response);
             return;
         }
 
@@ -130,6 +149,17 @@ class SendTelegramRequest implements ShouldQueueAfterCommit
         ]);
 
         $this->record('failed', $error);
+    }
+
+    /** The message is with the courier: a failure here never sends it again. */
+    protected function rememberCard(Response $response): void
+    {
+        $messageId = $response->json('result.message_id');
+        $chatId = $this->params['chat_id'] ?? null;
+        if ($this->card !== null && is_numeric($messageId) && is_numeric($chatId)) {
+            $card = $this->card;
+            rescue(fn () => app(\App\Domain\Courier\Notify\CourierCards::class)->remember($card, (int) $chatId, (int) $messageId));
+        }
     }
 
     protected function record(string $status, ?string $error = null): void

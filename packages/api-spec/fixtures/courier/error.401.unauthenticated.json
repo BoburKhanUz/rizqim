@@ -1,0 +1,15 @@
+{
+  "name": "error.401.unauthenticated",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/courier/me",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 401,
+  "response": {
+    "message": "Unauthenticated."
+  },
+  "note": "No or a revoked token: Laravel's own body, without the envelope, as on every route of this API. The app keeps its journal and asks to sign in again."
+}

@@ -43,6 +43,20 @@ void main() {
     },
   );
 
+  test('every screen with a customer or money is private', () {
+    for (final CourierFeature f in courierFeatures) {
+      if (!const <String>[
+        'order_detail', 'confirm', 'failed', 'cash', 'earnings', //
+      ].contains(f.name)) {
+        continue;
+      }
+      for (final CourierRoute r in f.routes) {
+        expect(r.private, isTrue, reason: r.name);
+      }
+    }
+    expect(findRoute('/order_detail')!.private, isTrue);
+  });
+
   test('stage 7A features all have their registration point', () {
     expect(
       courierFeatures.map((CourierFeature f) => f.name),

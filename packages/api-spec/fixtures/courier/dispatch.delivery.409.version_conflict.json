@@ -1,0 +1,26 @@
+{
+  "name": "dispatch.delivery.409.version_conflict",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/deliveries/0198c0de-1111-7000-8000-000000000001/reassign",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "courier_id": 42,
+      "version": 3
+    }
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "Yetkazish o'zgargan. Sahifani yangilab, qayta urinib ko'ring.",
+    "data": {
+      "reason": "version_conflict",
+      "version": 4,
+      "state": "picked_up"
+    }
+  },
+  "note": "Every write on /dispatch/deliveries/{uuid}: the version sent is not the current one (here the courier has just picked the order up). Nothing is done; version and state are the current ones. A body without version is not checked."
+}

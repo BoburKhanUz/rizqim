@@ -57,6 +57,11 @@ class AuthEvent {
 /// bilan bir necha kun ichida takrorlash mumkin, lekin faqat yangi juftlikdan hech narsa ishlatilmagan bo'lsa. Ikkita
 /// parallel so'rovda esa birinchisining juftligi ishlatilib ulgurishi mumkin: ikkinchisi foydalanuvchini tizimdan
 /// chiqarib yuborgan bo'lardi.
+///
+/// **A late answer belongs to the session it was asked for.** The person or the terminal can change while a call is
+/// under way: after every `await` the state (and with it the copy on the disk) is changed only if the session is
+/// still the same one, otherwise the caller gets [changed]. The disk is written one after another, each time from
+/// the state at that moment, so the last change is the last write.
 class AuthSession {
   AuthSession({
     required this.remote,
@@ -87,6 +92,22 @@ class AuthSession {
   DateTime? _staffSignedInAt;
   UserSession? _user;
   Future<UserSession>? _refreshing;
+
+  /// Which personal session is on the device: another number after every sign-in and sign-out, the same one through a
+  /// refresh. A request is tied to it ([userSessionExtraKey]).
+  int get userSessionId => _userSessionId;
+  int _userSessionId = 0;
+
+  /// PIN logins are numbered as they start; the newest one that succeeded.
+  int _pinStarted = 0;
+  int _pinAccepted = 0;
+
+  /// What the caller of a session that is over gets.
+  static const ApiException changed = ApiException(
+    message: "Kirish sessiyasi almashdi: so'rov bekor qilindi.",
+    statusCode: 401,
+    reason: ApiException.sessionChanged,
+  );
 
   /// Necha marta `POST /auth/refresh` yuborilgan (testlar va diagnostika uchun).
   int refreshCalls = 0;
@@ -150,11 +171,22 @@ class AuthSession {
   bool get isPaired => _terminal != null;
 
   /// Saqlangan kirish ma'lumotlarini o'qiydi. Ilova ishga tushganda bir marta chaqiriladi.
+  /// A sign-in, a pairing or a refresh that finished while the store was being read is newer and stays.
   Future<void> restore() async {
+    final int session = _userSessionId;
+    final UserSession? user = _user;
+    final PairedTerminal? terminal = _terminal;
+    final int pin = _pinAccepted;
+    bool tillChanged() =>
+        !identical(_terminal, terminal) || _pinAccepted != pin;
+
     final StoredCredentials stored = await _storage.read();
     storageError = _storage.readError;
+    if (_userSessionId == session && identical(_user, user)) {
+      _setUser(stored.user);
+    }
+    if (tillChanged()) return;
     _terminal = stored.terminal;
-    _user = stored.user;
     _staff = null;
     _setAside = null;
     _resumed = false;
@@ -165,6 +197,7 @@ class AuthSession {
     } on Object {
       raw = null;
     }
+    if (!identical(_terminal, stored.terminal) || _pinAccepted != pin) return;
     if (raw != null) {
       _resumeOnStore = true;
       _resumable = StaffResumeRecord.tryParse(raw);
@@ -459,7 +492,8 @@ class AuthSession {
   /// sessiyalari to'xtaydi), so'ng qurilmadan unutiladi. Server javob bermasa (tarmoq yo'q) ham qurilmadan
   /// unutiladi va `false` qaytadi: unda serverdagi yozuvni panelda o'chirish kerak.
   Future<bool> unpairTerminal() async {
-    if (_terminal == null) return true;
+    final PairedTerminal? asked = _terminal;
+    if (asked == null) return true;
     var revoked = true;
     try {
       await remote.revokeTerminal();
@@ -467,6 +501,8 @@ class AuthSession {
       // 401: the server already revoked this terminal, the same outcome
       revoked = e.statusCode == 401;
     }
+    // Another terminal was paired meanwhile: it is not the one to forget
+    if (_terminal != null && !_isTerminal(asked)) return revoked;
     if (_staff != null) {
       _staff = null;
       _setAside = null;
@@ -477,6 +513,9 @@ class AuthSession {
     await forgetTerminal();
     return revoked;
   }
+
+  /// The same pairing as [asked] (a new sync key does not make it another one).
+  bool _isTerminal(PairedTerminal asked) => _terminal?.token == asked.token;
 
   // --- Terminal: the key of the signed offline queue (M5 S3) --------------------------------------------------
 
@@ -513,6 +552,9 @@ class AuthSession {
   ///
   /// M5 S1 review: the server could not be reached and a continued staff member was waiting at the keypad
   /// ([holdExpiredStaff]): they go on ([resumeStaffContinuation]); the error is thrown as before.
+  ///
+  /// An answer that comes after the terminal changed, or after a PIN login started later has succeeded, signs nobody
+  /// in ([changed] is thrown).
   Future<StaffSession> signInStaff({
     int? userId,
     String? staffCode,
@@ -520,6 +562,7 @@ class AuthSession {
   }) async {
     final PairedTerminal? terminal = _terminal;
     if (terminal == null) throw StateError('Terminal ulanmagan.');
+    final int login = ++_pinStarted;
     final StaffSession session;
     try {
       session = await remote.startStaffSession(
@@ -532,6 +575,8 @@ class AuthSession {
       if (e.isNetworkError) resumeStaffContinuation();
       rethrow;
     }
+    if (!_isTerminal(terminal) || _pinAccepted > login) throw changed;
+    _pinAccepted = login;
     _staff = session;
     _setAside = null;
     _resumed = false;
@@ -587,21 +632,22 @@ class AuthSession {
 
   /// Kirish javobidan (`/auth/telegram`, `/auth/phone/verify` + `device`) olingan sessiyani saqlaydi.
   Future<void> signInUser(UserSession session) async {
-    _user = session;
+    _setUser(session);
     await _persist();
     _emit(const AuthEvent(AuthEventKind.userSignedIn));
   }
 
   /// Chiqish: avval serverga (joriy sessiya va refresh tokenlar yopiladi), keyin qurilmadan. Server javob bermasa ham
-  /// qurilmadan o'chiriladi.
+  /// qurilmadan o'chiriladi. Somebody who signed in meanwhile stays.
   Future<void> signOutUser({String reason = 'logout'}) async {
     if (_user == null) return;
+    final int session = _userSessionId;
     try {
-      await remote.logout();
+      await remote.logout(userSession: session);
     } on ApiException {
       // Tarmoq yo'q: baribir qurilmadan chiqiladi
     }
-    await _dropUser(reason);
+    if (_userSessionId == session) await _dropUser(reason);
   }
 
   /// Access token yangilanadi. Bir vaqtda chaqirilganlar bitta so'rovni kutadi (single-flight).
@@ -609,8 +655,18 @@ class AuthSession {
   /// Refresh token o'lgan bo'lsa (`refresh_reused`, `refresh_invalid`, `refresh_expired`) sessiya o'chiriladi,
   /// [AuthEventKind.userSignedOut] yuboriladi va [ApiException] tashlanadi. Tarmoq xatosi, 5xx yoki 429 da
   /// tokenlar saqlanadi (keyinroq qayta uriniladi).
-  Future<UserSession> refresh() =>
-      _refreshing ??= _refreshOnce().whenComplete(() => _refreshing = null);
+  ///
+  /// The person signed out or another one signed in before the answer: whatever it is, it changes nothing and every
+  /// caller that waited gets [changed]. The next person's refresh is their own request.
+  Future<UserSession> refresh() {
+    final Future<UserSession>? running = _refreshing;
+    if (running != null) return running;
+    late final Future<UserSession> mine;
+    mine = _refreshOnce().whenComplete(() {
+      if (identical(_refreshing, mine)) _refreshing = null;
+    });
+    return _refreshing = mine;
+  }
 
   Future<UserSession> _refreshOnce() async {
     final UserSession? current = _user;
@@ -621,6 +677,7 @@ class AuthSession {
         reason: 'no_session',
       );
     }
+    final int session = _userSessionId;
     refreshCalls++;
     final UserSession next;
     try {
@@ -629,25 +686,33 @@ class AuthSession {
         deviceUuid: current.deviceUuid,
       );
     } on ApiException catch (e) {
-      if (e.isRefreshDead) await _dropUser(e.reason!);
+      if (_userSessionId != session) throw changed;
+      if (e.isRefreshDead) {
+        await _dropUser(e.reason!);
+        if (_user != null) throw changed; // signed in during the write
+      }
       rethrow;
     }
+    if (_userSessionId != session) throw changed;
     // Yangi juftlik darhol yoziladi: eski refresh token serverda sarflangan, uni yo'qotib bo'lmaydi
     _user = next;
     await _persist();
+    if (_userSessionId != session) throw changed;
     _emit(const AuthEvent(AuthEventKind.tokensRefreshed));
     return next;
   }
 
   /// So'rovdan oldin: access token tugash arafasida bo'lsa yangilaydi. Xato bo'lsa jim (so'rov baribir yuboriladi,
-  /// 401 bo'lsa [AuthInterceptor] qayta urinadi).
+  /// 401 bo'lsa [AuthInterceptor] qayta urinadi). Only [changed] is thrown: the request was made for somebody who is
+  /// gone.
   Future<void> refreshIfExpiring() async {
     final UserSession? current = _user;
     if (current == null || refreshSkew == Duration.zero) return;
     if (current.accessExpiresAt.difference(_clock()) > refreshSkew) return;
     try {
       await refresh();
-    } on ApiException {
+    } on ApiException catch (e) {
+      if (e.isSessionChanged) rethrow;
       // 401 da interceptor qaytadan urinadi
     }
   }
@@ -701,8 +766,18 @@ class AuthSession {
     _emit(const AuthEvent(AuthEventKind.terminalRevoked));
   }
 
+  /// Another personal session (or none). The refresh token tells: the same one read again from the disk is the same
+  /// session.
+  void _setUser(UserSession? next) {
+    if (next?.refreshToken != _user?.refreshToken) {
+      _userSessionId++;
+      _refreshing = null; // the next session does not wait for this one's
+    }
+    _user = next;
+  }
+
   Future<void> _dropUser(String reason) async {
-    _user = null;
+    _setUser(null);
     await _persist();
     _emit(AuthEvent(AuthEventKind.userSignedOut, reason: reason));
   }

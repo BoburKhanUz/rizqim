@@ -8,6 +8,7 @@ import { useLanguageStore } from '../store/languageStore';
 import { useAuthStore } from '../store/authStore';
 import { CustomerCancelDialog } from '../components/CancelDialogs';
 import { LoadMoreOrders, TruncatedOrdersNotice } from '../components/OrderListParts';
+import { OrderCourier } from '../components/OrderCourier';
 import { OrderReceipts } from '../components/OrderReceipts';
 import { SellerInfo } from '../components/SellerInfo';
 import { Button, Card, Dialog, EmptyState, InlineError, PageHeader, Section, StatusBadge, buttonClasses, cx } from '../components/ui';
@@ -237,6 +238,8 @@ export default function Orders() {
             </Button>
           </div>
         )}
+
+        <OrderCourier order={order} />
 
         {refundByStore && (
           <p className="mt-3 rounded-control bg-info-soft p-3 text-footnote font-medium text-info-soft-fg" data-testid="order-refund-by-store">

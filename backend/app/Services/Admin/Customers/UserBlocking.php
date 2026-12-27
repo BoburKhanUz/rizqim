@@ -125,6 +125,8 @@ class UserBlocking
         app(\App\Domain\CustomerApp\Identity\KnownDevices::class)->forgetAll($user);
 
         // Signed out everywhere: no more pushes to its installs (P1-22)
+        // Phase 7 (K1): a courier's shift ends with the sessions, or waits for the staff to hand its orders over
+        app(\App\Domain\Courier\Shifts\CourierSignOut::class)->account($user);
         Device::query()->where('user_id', $user->id)->whereNotNull('push_token')->update(['push_token' => null]);
 
         // A manager approval given on a terminal a moment ago is not used after the sign-out (review W3 S#1)

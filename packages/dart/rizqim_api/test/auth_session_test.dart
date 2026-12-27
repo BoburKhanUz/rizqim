@@ -138,6 +138,7 @@ void main() {
         extra: <String, Object?>{
           'rizqim.sentToken': 'access-1',
           'rizqim.sentKind': 'user',
+          userSessionExtraKey: client.auth.userSessionId,
         },
       );
       await client.dio.get<Object?>('/v1/orders'); // refreshes once

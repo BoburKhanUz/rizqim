@@ -1,0 +1,22 @@
+{
+  "name": "courier.accept",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/courier/deliveries/0198c0de-1111-7000-8000-000000000001/accept",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {}
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "state": "accepted",
+      "version": 2
+    }
+  },
+  "note": "Only state and version: the stored Idempotency-Key answer holds no personal data."
+}

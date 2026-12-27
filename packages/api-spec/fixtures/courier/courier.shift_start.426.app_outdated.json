@@ -1,0 +1,33 @@
+{
+  "name": "courier.shift_start.426.app_outdated",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/courier/shift/start",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "device_uuid": "7b6d1f1e-52a4-4d0e-9f0b-3f5d7c9e1a01",
+      "takeover": false,
+      "notifications_enabled": true,
+      "lat": 41.2756,
+      "lng": 69.2034
+    }
+  },
+  "status": 426,
+  "response": {
+    "success": false,
+    "message": "Ilova eskirgan. Yangi versiyani o'rnating.",
+    "data": {
+      "reason": "app_outdated",
+      "current": "0.9.0+3",
+      "minimum": "1.0.0+1",
+      "url": "https://rizqim.uz/releases/courier/rizqim-kuryer-1.0.0.apk",
+      "courier": {
+        "id": 41,
+        "store_id": 7
+      }
+    }
+  }
+}

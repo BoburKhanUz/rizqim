@@ -1,0 +1,23 @@
+{
+  "name": "dispatch.override_confirm.409.final_state",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/deliveries/0198c0de-1111-7000-8000-000000000001/override-confirm",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "reason": "Mijoz kodni topa olmadi, telefon orqali tasdiqladi",
+      "version": 4
+    }
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "Yetkazish yakunlangan.",
+    "data": {
+      "reason": "final_state"
+    }
+  }
+}

@@ -1,0 +1,478 @@
+<?php
+
+namespace App\Domain\Courier\Deliveries;
+
+use App\Domain\Courier\Contracts\CourierNotifier;
+use App\Domain\Courier\Contracts\DeliveryMove;
+use App\Domain\Courier\Contracts\DeliveryTracker;
+use App\Domain\Courier\Dispatch\ReadyStep;
+use App\Domain\Courier\Enums\ConfirmationMode;
+use App\Domain\Courier\Enums\ConfirmResult;
+use App\Domain\Courier\Enums\CourierIssueReason;
+use App\Domain\Courier\Enums\CourierOpType;
+use App\Domain\Courier\Enums\DeliveryEventSource;
+use App\Domain\Courier\Enums\DeliveryEventType;
+use App\Domain\Courier\Enums\DeliveryState;
+use App\Domain\Courier\Enums\OfferMode;
+use App\Domain\Courier\Events\DeliveryOffered;
+use App\Domain\Courier\Events\DeliveryReleased;
+use App\Domain\Courier\Events\DeliveryUpdated;
+use App\Domain\Courier\Models\CourierSettings;
+use App\Domain\Courier\Models\Delivery;
+use App\Domain\Courier\Models\DeliveryDecline;
+use App\Domain\Courier\Notify\CustomerCourier;
+use App\Domain\Courier\Shifts\CourierShifts;
+use App\Enums\OrderStatus;
+use App\Enums\OrderType;
+use App\Enums\Permission;
+use App\Models\TelegramAction;
+use App\Models\User;
+use App\Services\Audit\AuditLogger;
+use App\Services\Auth\PermissionService;
+use App\Services\Order\OrderStatusService;
+use App\Services\Order\OrderTransitionException;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Phase 7, K1-S1 (docs/PHASE7_PLAN.md 5.2): the delivery follows its order. Every client changes the order through
+ * OrderStatusService::transition, and this writes the `deliveries` row, its journal, the live hints and the notices of
+ * that move, in its transaction. Steps a client skipped are filled in, never refused.
+ *
+ * Options it reads from the move besides those of transition():
+ *  - CAUSE (`delivery_cause`, DeliveryEventType): the courier let go of it (DeliveryDispatcher::passOn): what the journal
+ *    says of them, and that the next courier was chosen automatically;
+ *  - SOURCE (`delivery_source`, DeliveryEventSource): where the move came from, when it is not one of today's routes
+ *    (K1-S2 passes DISPATCH);
+ *  - BY (`delivery_by`, user id): who caused a move the system makes (K1-S2's passOn: the courier who let go), for the
+ *    journal; the move itself has no actor then;
+ *  - DeliveryOp::OPTION: the action of the courier app behind the move (K1-S1's sync);
+ *  - CODE_OK (`delivery_code_ok`, true): the courier's code was checked under this order's lock (HandoverCode).
+ */
+class CourierDeliveryTracker implements DeliveryTracker
+{
+    public const CAUSE = 'delivery_cause';
+
+    public const SOURCE = 'delivery_source';
+
+    public const CODE_OK = 'delivery_code_ok';
+
+    public const BY = 'delivery_by';
+
+    public function __construct(
+        private readonly DeliveryWriter $writer,
+        private readonly DeliveryAdoption $adoption,
+        private readonly SyncIssues $issues,
+    ) {}
+
+    public function guard(DeliveryMove $move): void
+    {
+        if ($move->order->order_type !== OrderType::DELIVERY) {
+            return;
+        }
+        $delivery = Delivery::query()->where('order_id', $move->order->id)->first();
+
+        if ($move->cancels()) {
+            // The food of a failed delivery is gone, whatever reason the cancellation gives and wherever it comes from
+            if ($delivery?->state === DeliveryState::FAILED) {
+                $move->withholdRestock();
+            }
+
+            return;
+        }
+
+        if ($move->courierAutoPicked && $move->courier !== null) {
+            $this->refuseUnfit($move->courier, $move, $delivery);
+        }
+        if ($this->isPickup($move)) {
+            $this->refuseUnready($move);
+        }
+        if ($move->to === OrderStatus::DELIVERED && $delivery?->confirm_mode === ConfirmationMode::CODE) {
+            $this->refuseUnconfirmed($move, $delivery);
+        }
+    }
+
+    public function record(DeliveryMove $move): void
+    {
+        if ($move->order->order_type !== OrderType::DELIVERY || $move->to === OrderStatus::REFUNDED) {
+            return;
+        }
+        $this->catchUp($move);
+
+        if ($move->release) {
+            $this->release($move);
+        } elseif ($move->cancels()) {
+            $this->cancel($move);
+        } elseif ($move->handsOverOnTheWay()) {
+            $this->handOver($move);
+        } else {
+            if ($move->courier !== null) {
+                $this->assign($move, $move->courier);
+            }
+            if ($this->isPickup($move)) {
+                $this->pickUp($move);
+            } elseif ($move->to === OrderStatus::DELIVERED) {
+                $this->deliver($move);
+            }
+        }
+    }
+
+    // --- guard()
+
+    /**
+     * transition() picked the least loaded courier of the branch by itself: that choice knows no shift and no decline.
+     */
+    private function refuseUnfit(User $courier, DeliveryMove $move, ?Delivery $delivery): void
+    {
+        $declined = $delivery !== null && DeliveryDecline::query()->where('delivery_id', $delivery->id)->where('courier_id', $courier->id)->exists();
+        if ($declined || !app(CourierShifts::class)->onShift((int) $courier->id, (int) $move->order->store_id)) {
+            throw new OrderTransitionException("Smenada bo'sh kuryer topilmadi: avval kuryerni o'zingiz biriktiring.", 409, 'courier_unavailable');
+        }
+    }
+
+    /**
+     * `pickup_requires_ready`: the food does not leave before the kitchen has finished it. Not asked of a pickup that a
+     * `delivered` fills in: that food is with the customer; nor in a store where nobody ever says "ready" (ReadyStep).
+     */
+    private function refuseUnready(DeliveryMove $move): void
+    {
+        if (DeliveryOp::in($move->options)?->filled || !CourierSettings::forStore((int) $move->order->store_id)->pickup_requires_ready) {
+            return;
+        }
+        if ($move->from !== OrderStatus::READY && app(OrderStatusService::class)->kitchenStillWorks($move->order)
+            && app(ReadyStep::class)->inUse($move->order)) {
+            throw new OrderTransitionException("Buyurtma hali tayyor emas: oshxona tugatgach olib keting.", 409, 'not_ready');
+        }
+    }
+
+    /**
+     * Code mode (Z4): the courier needs the customer's code; whoever dispatches couriers and is not the courier may hand
+     * over without it (`override`, audited).
+     */
+    private function refuseUnconfirmed(DeliveryMove $move, Delivery $delivery): void
+    {
+        if (DeliveryOp::in($move->options)?->confirmResult !== null || !empty($move->options[self::CODE_OK]) || $this->overrides($move)) {
+            return;
+        }
+
+        throw new OrderTransitionException("Kodni ilova yoki Mini App'da kiriting.", 409, 'confirmation_required');
+    }
+
+    private function overrides(DeliveryMove $move): bool
+    {
+        return $move->actor === null
+            || ((int) $move->order->courier_id !== (int) $move->actor->id
+                && app(PermissionService::class)->allows($move->actor, Permission::ORDERS_ASSIGN_COURIER, $move->order));
+    }
+
+    // --- record()
+
+    /** Moves 1, 2 and 13 before the pickup: the order is this courier's, offered or at once. */
+    private function assign(DeliveryMove $move, User $courier): void
+    {
+        $order = $move->order;
+        $settings = CourierSettings::forStore((int) $order->store_id);
+        $delivery = $this->writer->of($order);
+        $former = $delivery->courier_id ?? $move->previousCourierId;
+        $former = $former === (int) $courier->id ? null : $former;
+        $delivery ??= $this->adoption->make($order);
+
+        $cause = $this->cause($move);
+        $byHand = $move->actor !== null && !$move->courierAutoPicked && $cause === null;
+        // An order that leaves in the same move was taken, not offered
+        $offer = $move->to === OrderStatus::COURIER_ASSIGNED && $settings->offer_mode === OfferMode::OFFER
+            && app(CourierShifts::class)->onShift((int) $courier->id, (int) $order->store_id);
+
+        $this->writer->save($delivery, [
+            'branch_id' => $order->branch_id,
+            'courier_id' => $courier->id,
+            'state' => $offer ? DeliveryState::OFFERED : DeliveryState::ACCEPTED,
+            'offer_expires_at' => $offer ? now()->addSeconds($settings->offer_timeout_s) : null,
+            // Chosen by hand it starts over; the dispatcher's own offers are counted (config courier.offers.max_per_order)
+            'offers_count' => ($byHand ? 0 : (int) $delivery->offers_count) + ($offer ? 1 : 0),
+            'code_attempts' => 0,
+            'assigned_by' => $byHand ? $move->actor->id : null,
+            'assigned_at' => now(),
+            'accepted_at' => $offer ? null : now(),
+            'sequence' => $offer ? 0 : $this->writer->nextSequence((int) $courier->id),
+        ]);
+
+        if ($former !== null) {
+            $type = $cause ?? DeliveryEventType::REASSIGNED;
+            $this->writer->journal($delivery, $type, $this->source($move), $this->by($move), null, $cause === null
+                ? ['from' => $former, 'to' => (int) $courier->id, 'on_the_way' => false] : [], $former);
+            event(new DeliveryReleased($delivery, $former));
+            $this->tell(fn (CourierNotifier $notifier, User $from) => $notifier->released($delivery, $from), $former);
+        }
+        // An offer is not certain yet, and an order that leaves in the same move is told as "on its way"
+        if (!$offer && $move->to === OrderStatus::COURIER_ASSIGNED) {
+            app(CustomerCourier::class)->certain($delivery);
+        }
+        // A passed-on order: the courier who let go caused it, the next one was the system's choice
+        $this->writer->journal($delivery, $offer ? DeliveryEventType::OFFERED : DeliveryEventType::ASSIGNED, $cause === null ? $this->source($move) : DeliveryEventSource::SYSTEM, $move->actor?->id);
+        event(new DeliveryUpdated($delivery));
+        if ($offer) {
+            event(new DeliveryOffered($delivery, (string) $order->uuid));
+            $this->notifier()?->offered($delivery);
+            // The shift may be ending right now, unseen by this transaction (K1-S2): looked at again once both are written
+            $courierId = (int) $courier->id;
+            DB::afterCommit(fn () => rescue(fn () => app(CourierShifts::class)->passOnIfGone($courierId, (int) $order->store_id)));
+        } elseif ($move->to === OrderStatus::COURIER_ASSIGNED) {
+            $this->notifier()?->assigned($delivery);
+        }
+    }
+
+    /** Move 4 with nobody next: the row waits for the next assignment of its order. */
+    private function release(DeliveryMove $move): void
+    {
+        // A button "olaman" sent for this assignment would send the order off with whoever the system picks
+        TelegramAction::query()->where('order_id', $move->order->id)->where('action', 'take')->whereNull('used_at')->delete();
+
+        $delivery = $this->writer->of($move->order);
+        if ($delivery === null || $delivery->state->isFinal() || $delivery->state === DeliveryState::RELEASED) {
+            return;
+        }
+        $former = $delivery->courier_id;
+        $this->writer->save($delivery, [
+            'state' => DeliveryState::RELEASED,
+            'courier_id' => null,
+            'offer_expires_at' => null,
+            'assigned_by' => null,
+            'assigned_at' => null,
+            'accepted_at' => null,
+            'sequence' => 0,
+        ]);
+        $this->writer->journal($delivery, $this->cause($move) ?? DeliveryEventType::RELEASED, $this->source($move), $move->actor?->id, null, [], $former);
+        event(new DeliveryUpdated($delivery));
+        if ($former !== null) {
+            event(new DeliveryReleased($delivery, $former));
+            $this->tell(fn (CourierNotifier $notifier, User $from) => $notifier->released($delivery, $from), $former);
+        }
+    }
+
+    /** Move 5. From an offer it is the accept as well. */
+    private function pickUp(DeliveryMove $move): void
+    {
+        $delivery = $this->writer->of($move->order);
+        if ($delivery === null || !$delivery->state->isBeforePickup()) {
+            return;
+        }
+        $op = DeliveryOp::in($move->options);
+        $at = $op !== null ? $op->occurredAt : now();
+        $offered = $delivery->state === DeliveryState::OFFERED;
+        $courierId = (int) $delivery->courier_id;
+
+        $this->writer->save($delivery, [
+            'state' => DeliveryState::PICKED_UP,
+            'offer_expires_at' => null,
+            // Taken with the food in the same move, or never accepted: the pickup is the accept
+            'accepted_at' => $offered || $move->courier !== null ? $at : $delivery->accepted_at,
+            'picked_up_at' => $at,
+        ] + ($offered ? ['sequence' => $this->writer->nextSequence($courierId)] : []) + $this->writer->goodsWith($move->order, $courierId));
+        $this->writer->journal($delivery, DeliveryEventType::PICKED_UP, $this->source($move), $move->actor?->id, $op);
+        event(new DeliveryUpdated($delivery));
+        // Meets an end of the shift on the shift's row (CourierShifts::end)
+        app(CourierShifts::class)->lockOpen($courierId, (int) $delivery->store_id);
+    }
+
+    /** Move 7. The steps nobody told us of are filled in. */
+    private function deliver(DeliveryMove $move): void
+    {
+        $delivery = $this->writer->of($move->order);
+        if ($delivery === null || $delivery->state->isFinal() || $delivery->courier_id === null) {
+            return;
+        }
+        $order = $move->order;
+        $op = DeliveryOp::in($move->options);
+        $at = $op !== null ? $op->occurredAt : now();
+        $holder = $delivery->handoverFromId();
+        if ($delivery->handover_pending) {
+            $this->writer->journal($delivery, DeliveryEventType::PICKED_UP, $this->source($move), $move->actor?->id, $op?->filled(), ['handover' => true, 'filled' => true]);
+        }
+
+        $confirm = match (true) {
+            $delivery->confirm_mode === ConfirmationMode::NONE => ConfirmResult::NONE,
+            $op?->confirmResult !== null => $op->confirmResult,
+            !empty($move->options[self::CODE_OK]) => ConfirmResult::CODE_OK,
+            default => ConfirmResult::OVERRIDE,
+        };
+        $unpaid = DeliveryWriter::unpaidOnline($order);
+
+        $this->writer->save($delivery, [
+            'state' => DeliveryState::DELIVERED,
+            'offer_expires_at' => null,
+            'handover_pending' => false,
+            'picked_up_at' => $delivery->picked_up_at ?? $at,
+            'completed_at' => $at,
+            'ended_at' => $at,
+            'confirm_result' => $confirm,
+            'disputed' => $confirm === ConfirmResult::CODE_MISMATCH,
+            'unpaid_online' => $unpaid,
+            'cash_to_collect' => DeliveryWriter::cashToCollect($order)->toString(),
+            // The food is the customer's. K2 lets go of these only once the cash is booked
+            'cash_held_by' => null,
+            'cash_held_amount' => null,
+        ] + ($op !== null ? DeliveryWriter::donePoint($order, $op) : []));
+        $this->writer->journal($delivery, DeliveryEventType::DELIVERED, $this->source($move), $move->actor?->id, $op, ['confirm_result' => $confirm->value]);
+
+        if ($confirm === ConfirmResult::OVERRIDE) {
+            app(AuditLogger::class)->record('delivery.confirmed_without_code', $order, [], ['confirm_result' => $confirm->value], [
+                'short_code' => $order->short_code,
+                'delivery_uuid' => $delivery->uuid,
+                'courier_id' => $delivery->courier_id,
+                'code_attempts' => $delivery->code_attempts,
+            ], ['actor' => $move->actor]);
+        }
+        if ($confirm === ConfirmResult::CODE_MISMATCH) {
+            $this->issues->open($delivery, (int) $delivery->courier_id, CourierIssueReason::CODE_MISMATCH, CourierOpType::DELIVERED, $op?->opId);
+        }
+        if ($unpaid) {
+            $this->issues->open($delivery, (int) $delivery->courier_id, CourierIssueReason::UNPAID_ONLINE, CourierOpType::DELIVERED, $op?->opId);
+        }
+        event(new DeliveryUpdated($delivery));
+        if ($holder !== null) {
+            event(new DeliveryReleased($delivery, $holder));
+        }
+
+        $shifts = app(CourierShifts::class);
+        $shifts->lockOpen((int) $delivery->courier_id, (int) $delivery->store_id)?->increment('deliveries_count');
+        $shifts->settle((int) $delivery->courier_id, (int) $delivery->store_id);
+    }
+
+    /** Move 11: by any path. With the food out, the courier who holds it is asked to bring it back. */
+    private function cancel(DeliveryMove $move): void
+    {
+        $delivery = $this->writer->of($move->order);
+        if ($delivery === null || $delivery->state->isFinal()) {
+            return;
+        }
+        $this->writer->save($delivery, [
+            'state' => DeliveryState::CANCELED,
+            'return_pending' => $delivery->isOnTheWay(),
+            'handover_pending' => false,
+            'offer_expires_at' => null,
+            'ended_at' => now(),
+        ]);
+        $this->writer->journal($delivery, DeliveryEventType::CANCELED, $this->source($move), $move->actor?->id);
+        event(new DeliveryUpdated($delivery));
+        $holder = $delivery->cash_held_by;
+        if ($holder !== null && $holder !== $delivery->courier_id) {
+            event(new DeliveryReleased($delivery, $holder));
+        }
+        if ($delivery->courier_id !== null) {
+            $this->notifier()?->canceled($delivery);
+            app(CourierShifts::class)->settle($delivery->courier_id, (int) $delivery->store_id);
+        }
+    }
+
+    /**
+     * Move 13 on the way: the order goes on with another courier. The food, and `cash_held_by` with it, stays with the
+     * former one until the new one confirms with a `picked_up`.
+     */
+    private function handOver(DeliveryMove $move): void
+    {
+        $order = $move->order;
+        $courier = $move->courier;
+        $former = $move->previousCourierId;
+        if ($courier === null || $former === null) {
+            return;
+        }
+        $delivery = $this->writer->of($order);
+        if ($delivery === null || $delivery->state->isFinal()) {
+            return;
+        }
+        $back = $delivery->handover_pending && $delivery->cash_held_by === (int) $courier->id;
+
+        $this->writer->save($delivery, [
+            'courier_id' => $courier->id,
+            'state' => DeliveryState::PICKED_UP,
+            // Given back to the one who still holds the food: nothing is left to hand over
+            'handover_pending' => !$back,
+            'offers_count' => 0,
+            'code_attempts' => 0,
+            'assigned_by' => $move->actor?->id,
+            'assigned_at' => now(),
+            'accepted_at' => now(),
+            'arrived_at' => null,
+            'failed_at' => null,
+            'returned_at' => null,
+            'fail_reason' => null,
+            'fail_note' => null,
+            'sequence' => $this->writer->nextSequence((int) $courier->id),
+        ]);
+        app(CustomerCourier::class)->certain($delivery);
+        $this->writer->journal($delivery, DeliveryEventType::REASSIGNED, $this->source($move), $move->actor?->id, null, ['from' => $former, 'to' => (int) $courier->id, 'on_the_way' => true], $former);
+        $this->writer->journal($delivery, DeliveryEventType::ASSIGNED, $this->source($move), $move->actor?->id);
+        event(new DeliveryUpdated($delivery));
+        event(new DeliveryReleased($delivery, $former));
+        $this->tell(fn (CourierNotifier $notifier, User $from) => $notifier->reassigned($delivery, $from), $former);
+        $this->notifier()?->assigned($delivery);
+
+        // Both shifts, the lower courier id first (two hand-overs that cross never wait for each other)
+        $shifts = app(CourierShifts::class);
+        foreach ([min($former, (int) $courier->id), max($former, (int) $courier->id)] as $courierId) {
+            $shifts->lockOpen($courierId, (int) $delivery->store_id);
+        }
+        $shifts->settle($former, (int) $delivery->store_id);
+    }
+
+    // --- helpers
+
+    /**
+     * Risk X15: whatever the store's orders did while the app was off, the move starts from a delivery that says what its
+     * order said just before it: the same courier (never the one the row was left with), the same step.
+     */
+    private function catchUp(DeliveryMove $move): void
+    {
+        if ($move->release && !Delivery::query()->where('order_id', $move->order->id)->exists()) {
+            // An order the app never had is with nobody again: nothing to track
+            return;
+        }
+        $this->adoption->adopt((clone $move->order)->forceFill(['status' => $move->from, 'courier_id' => $move->previousCourierId]));
+    }
+
+    private function isPickup(DeliveryMove $move): bool
+    {
+        return in_array($move->to, [OrderStatus::ON_THE_WAY, OrderStatus::DELIVERY], true) && $move->from !== $move->to;
+    }
+
+    private function cause(DeliveryMove $move): ?DeliveryEventType
+    {
+        $cause = $move->options[self::CAUSE] ?? null;
+
+        return $cause instanceof DeliveryEventType ? $cause : null;
+    }
+
+    private function by(DeliveryMove $move): ?int
+    {
+        return $move->actor !== null ? (int) $move->actor->id : ($move->options[self::BY] ?? null);
+    }
+
+    private function source(DeliveryMove $move): DeliveryEventSource
+    {
+        $source = $move->options[self::SOURCE] ?? null;
+
+        return match (true) {
+            $source instanceof DeliveryEventSource => $source,
+            DeliveryOp::in($move->options) !== null || $this->cause($move) === DeliveryEventType::DECLINED => DeliveryEventSource::APP,
+            $move->actor === null => DeliveryEventSource::SYSTEM,
+            default => DeliveryEventSource::LEGACY,
+        };
+    }
+
+    private function notifier(): ?CourierNotifier
+    {
+        return app()->bound(CourierNotifier::class) ? app(CourierNotifier::class) : null;
+    }
+
+    /**
+     * @param  \Closure(CourierNotifier, User): void  $tell
+     */
+    private function tell(\Closure $tell, int $courierId): void
+    {
+        $notifier = $this->notifier();
+        $courier = $notifier !== null ? User::query()->find($courierId) : null;
+        if ($notifier !== null && $courier !== null) {
+            $tell($notifier, $courier);
+        }
+    }
+}

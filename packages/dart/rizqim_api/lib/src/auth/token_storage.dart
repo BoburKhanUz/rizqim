@@ -57,6 +57,8 @@ class CredentialStorage {
   Future<void> _queue = Future<void>.value();
 
   Future<StoredCredentials> read() async {
+    // What is still being written counts: a session deleted a moment ago must not come back
+    await _queue;
     final String? raw;
     try {
       raw = await _store.read(key);

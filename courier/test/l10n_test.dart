@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rizqim_courier/src/feature.dart';
 import 'package:rizqim_courier/src/l10n/l10n.dart';
@@ -29,6 +31,30 @@ void main() {
       });
     }
     expect(problems, isEmpty);
+  });
+
+  test('every text key written in the code exists', () {
+    final Set<String> known = <String>{
+      for (final CourierFeature feature in courierFeatures)
+        ...feature.l10n.keys,
+    };
+    final Iterable<File> sources = Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((File f) => f.path.endsWith('.dart'));
+    final List<String> missing = <String>[
+      for (final File file in sources)
+        for (final RegExpMatch m
+            in RegExp(r"""\btr?\.?t\(\s*'([\w.]+)'""").allMatches(
+              file.readAsStringSync().replaceAll(
+                RegExp(r'^\s*//.*$', multiLine: true),
+                '',
+              ),
+            ))
+          if (!known.contains(m.group(1))) '${file.path}: ${m.group(1)}',
+    ];
+    expect(known.length, greaterThan(200));
+    expect(missing, isEmpty);
   });
 
   test('Uzbek texts are in Latin script, Russian texts in Cyrillic', () {

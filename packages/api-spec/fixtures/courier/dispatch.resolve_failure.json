@@ -1,0 +1,27 @@
+{
+  "name": "dispatch.resolve_failure",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/deliveries/0198c0de-1111-7000-8000-000000000001/resolve-failure",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "decision": "retry",
+      "cancel_reason": null,
+      "version": 5
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "uuid": "0198c0de-1111-7000-8000-000000000001",
+      "state": "picked_up",
+      "version": 6
+    }
+  },
+  "note": "retry: back to picked_up. cancel: the order is cancelled (cancel_reason, else the one that matches fail.reason): dispatch.resolve_failure.cancel."
+}

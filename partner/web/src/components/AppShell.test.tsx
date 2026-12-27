@@ -103,6 +103,27 @@ describe('AppShell', () => {
     expect(screen.getByText('Menejer')).toBeInTheDocument();
   });
 
+  it('shows "Kuryerlar" only when the server says the store uses the courier app', async () => {
+    const serve = (issues: () => Response) =>
+      mockFetch({
+        'POST /api/session/refresh': () => refreshed(),
+        'GET /api/v1/me/permissions': () => access(['orders.view', 'orders.cancel']),
+        'GET /api/v1/owner/branches': () => ok([branch(2, 'Chilonzor')]),
+        'GET /api/v1/staff/orders': noOrders,
+        'GET /api/v1/dispatch/issues': issues,
+      });
+    const { calls } = serve(() => json({ success: false, message: "O'chirilgan", data: { reason: 'courier_app_off' }, errors: {} }, 403));
+    const off = renderShell();
+    await waitFor(() => expect(calls.some((call) => call.url.includes('/dispatch/issues'))).toBe(true));
+    expect(await navLabels()).toEqual(['Boshqaruv paneli', 'Buyurtmalar']);
+    off.unmount();
+
+    serve(() => ok({ issues: [], next_cursor: null }));
+    renderShell();
+    const link = await screen.findByRole('link', { name: 'Kuryerlar' });
+    expect(link).toHaveAttribute('href', '/couriers');
+  });
+
   it('shows every section, zones included, to an owner, in the planned order', async () => {
     mockFetch({
       'POST /api/session/refresh': () => refreshed(1, 'owner'),

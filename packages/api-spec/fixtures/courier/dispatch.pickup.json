@@ -1,0 +1,25 @@
+{
+  "name": "dispatch.pickup",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/deliveries/0198c0de-1111-7000-8000-000000000001/pickup",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "override_limit": false,
+      "version": 2
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "uuid": "0198c0de-1111-7000-8000-000000000001",
+      "state": "picked_up",
+      "version": 3
+    }
+  }
+}

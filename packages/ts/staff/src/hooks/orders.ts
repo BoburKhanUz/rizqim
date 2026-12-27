@@ -218,6 +218,12 @@ export function useCompleteOrder(options: MutationExtras<Order, string> = {}) {
   return useOrderMutation((uuid: string) => completeOrder(api, uuid), options);
 }
 
+// The same with the customer's code, once the server asked for it (api/deliveryCode.ts)
+export function useCompleteOrderWithCode(options: MutationExtras<Order, { uuid: string; code: string }> = {}) {
+  const api = useStaffApi();
+  return useOrderMutation(({ uuid, code }: { uuid: string; code: string }) => completeOrder(api, uuid, code), options);
+}
+
 // Any of the actions orders/status.ts offers, on the endpoint it names.
 export function useOrderAction(options: MutationExtras<Order, OrderActionRequest> = {}) {
   const api = useStaffApi();

@@ -32,6 +32,18 @@ class TelegramMessenger
     }
 
     /**
+     * Phase 7 (K1): sendMessage of a courier's card, whose message id is kept once Telegram has it
+     * (App\Domain\Courier\Notify\CourierCards).
+     *
+     * @param array{store_id: int, order_id: int, user_id: int} $card
+     * @param array|null $notification NotificationLog fields (user_id, order_id, type) recorded with the outcome
+     */
+    public function sendCard(array $card, int|string $chatId, string $text, array $options = [], ?array $notification = null): void
+    {
+        $this->queue((new SendTelegramRequest('sendMessage', $this->message($chatId, $text, $options), $notification))->asCard($card));
+    }
+
+    /**
      * Review U-S5: sendMessage that is not delivered at or after the unix time $notAfter. A worker that reaches the
      * call late drops it and no retry is scheduled past it (SendTelegramRequest::$notAfter). The limit: the deadline
      * is checked when a worker starts the call, so a call started just before it can still arrive up to the HTTP

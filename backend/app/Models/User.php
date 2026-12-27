@@ -320,11 +320,12 @@ class User extends Authenticatable
     public function retireFromStore(): void
     {
         $this->getConnection()->transaction(function () {
+            $storeId = $this->store_id !== null ? (int) $this->store_id : null;
             $this->forceFill([
                 'role' => \App\Enums\UserRole::CUSTOMER, 'store_id' => null, 'branch_id' => null, 'staff_code' => null,
                 'telegram_invite_token' => null, 'pin_hash' => null, 'pin_set_at' => null,
             ])->save();
-            app(\App\Services\Auth\TokenService::class)->revokeAllForUser($this);
+            app(\App\Services\Auth\TokenService::class)->revokeAllForUser($this, $storeId);
             // Phase 9 (C0-S1): sessions ended on purpose leave no known install of the customer app
             app(\App\Domain\CustomerApp\Identity\KnownDevices::class)->forgetAll($this);
         });

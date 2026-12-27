@@ -7,6 +7,7 @@ use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 // A POST may still become PUT/PATCH/DELETE (`_method`, X-HTTP-Method-Override), never GET/HEAD: nginx picks the php-fpm
 // pool by the request method (backend/docker/nginx.conf), so a POST served as a GET route would leave the capped
@@ -77,6 +78,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToPriorityList(\Illuminate\Auth\Middleware\Authorize::class, \App\Http\Middleware\EnsureFeature::class);
         $middleware->appendToPriorityList(\App\Http\Middleware\EnsureFeature::class, \App\Http\Middleware\EnsureUserHasRole::class);
         $middleware->appendToPriorityList(\App\Http\Middleware\EnsureUserHasRole::class, \App\Http\Middleware\RequireIdempotencyKey::class);
+        // Phase 7 (K1-S0): the courier routes' envelope is outside everything it answers for, the rate limit included
+        // (the list would else pull auth and throttle in front of it); no other route lists it
+        $middleware->prependToPriorityList(\Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests::class, \App\Domain\Courier\Http\Middleware\CourierEnvelope::class);
 
         // The API is reached through the Mini App nginx (Docker network) or a local proxy: trust only
         // private-network hops, and only X-Forwarded-For/Proto, so per-IP rate limits see the real client.
@@ -185,6 +189,20 @@ return Application::configure(basePath: dirname(__DIR__))
                 'code' => 'server_busy',
                 'data' => ['reason' => 'server_busy'],
             ], 503, ['Retry-After' => '2']);
+        });
+
+        // Phase 7 (K1-S0): a path of the courier app that is no route's (an id that is no UUID, a number no bigint holds)
+        // is a 404 in the API's envelope, as an unknown delivery is; every other path of the API answers as before
+        $exceptions->render(function (NotFoundHttpException $e, Request $request) {
+            if (!$request->is('api/v1/courier/*', 'api/v1/dispatch/*')) {
+                return null;
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Topilmadi.',
+                'data' => ['reason' => 'not_found'],
+            ], 404);
         });
 
         $exceptions->render(function (ThrottleRequestsException $e, Request $request) {

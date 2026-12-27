@@ -50,6 +50,13 @@ class ApiException implements Exception {
   /// emas: ilova yoki server versiyasi mos kelmaydi.
   static const String unexpectedResponse = 'unexpected_response';
 
+  /// `reason`: the person (or the terminal) on the device changed while the call was under way. Its answer was dropped
+  /// and the request was not sent (again) for whoever is there now. Set on the device, never by the server.
+  static const String sessionChanged = 'session_changed';
+
+  /// The session the call was made for is over ([sessionChanged]).
+  bool get isSessionChanged => reason == sessionChanged;
+
   /// Server javobini o'qib bo'lmadi ([unexpectedResponse]).
   bool get isUnexpectedResponse => reason == unexpectedResponse;
 
@@ -68,6 +75,9 @@ class ApiException implements Exception {
     if (error is DioException) {
       final Response<Object?>? response = error.response;
       if (response == null) {
+        // Never sent (again) by [AuthInterceptor]: not "no connection"
+        final Object? inner = error.error;
+        if (inner is ApiException && inner.isSessionChanged) return inner;
         return ApiException(message: "Serverga ulanib bo'lmadi.", cause: error);
       }
       return fromResponse(response, cause: error);

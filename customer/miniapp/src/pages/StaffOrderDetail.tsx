@@ -22,12 +22,14 @@ import { useRealtimeStore } from '../store/realtimeStore';
 import { hapticFeedback } from '../lib/telegram';
 import { notificationOccurred } from '../lib/twa';
 import { showAlert } from '../lib/dialogs';
+import { useDeliveryOfOrder } from '../hooks/useDeliveryOfOrder';
 import { useMainButton } from '../hooks/useMainButton';
 import { useNow } from '../hooks/useNow';
 import { useStaffText } from '../hooks/useStaffText';
 import { Button, Card, CardSkeletons, EmptyState, InlineError, PageHeader, Section, StatusBadge } from '../components/ui';
 import { Pill } from '../components/staff/Pill';
 import { OrderLines } from '../components/staff/OrderLines';
+import { DeliveryDecisions } from '../components/staff/DeliveryDecisions';
 import { CHANNEL_LABELS, ORDER_TEXT } from '../components/staff/orderText';
 import { getApiErrorMessage, getApiErrorStatus, logApiError } from '../lib/apiError';
 import { getPollInterval, POLL_INTERVAL_MS, pollingQueryOptions } from '../lib/polling';
@@ -68,7 +70,8 @@ function OrderDetailBody({ order }: { order: StaffOrderDetailData }) {
     },
   });
 
-  const action = primaryAction(order);
+  const deliveryFailed = useDeliveryOfOrder(order).failed;
+  const action = deliveryFailed ? null : primaryAction(order);
   // The one next step of the order on Telegram's main button (the fallback button elsewhere)
   useMainButton({
     text: action ? actionLabel(action.id, language) : '',
@@ -133,6 +136,8 @@ function OrderDetailBody({ order }: { order: StaffOrderDetailData }) {
           </p>
         )}
       </Card>
+
+      <DeliveryDecisions order={order} />
 
       {order.customer ? (
         <Section title={tx('customer')}>

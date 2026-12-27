@@ -109,6 +109,9 @@ export class FakeSystem {
   flagDefault = false
   // store id → its own value of new-checkout-copy
   flagValues = new Map<number, boolean>([[12, true]])
+  // Phase 7 (K1): the courier app's switch, once a test sets it: store id → on, and what each store's couriers have in hand
+  courierApp: Map<number, boolean> | null = null
+  courierWork = new Map<number, { live_deliveries: number; open_shifts: number }>()
   stores = [
     { id: 12, name: 'Lazzat Oshxona', status: 'active' },
     { id: 13, name: 'Lazzat Express', status: 'active' },
@@ -158,12 +161,19 @@ export class FakeSystem {
 
   private flags() {
     const on = this.stores.filter((s) => this.flagValues.get(s.id) ?? this.flagDefault).length
-    return { flags: [{ name: 'new-checkout-copy', label: 'Yangi buyurtma matni', description: "Buyurtmani rasmiylashtirish sahifasidagi yangi matnlar (namunaviy flag, xatti-harakatni o'zgartirmaydi).", default: this.flagDefault, stores_on: on, stores_off: this.stores.length - on, stores_total: this.stores.length }] }
+    const couriers = this.courierApp && [...this.courierApp.values()].filter(Boolean).length
+    const courierApp = couriers === null ? [] : [{ name: 'courier_app', label: 'Kuryer ilovasi', description: "Do'konning o'z kuryerlari uchun alohida ilova.", default: false, stores_on: couriers, stores_off: this.stores.length - couriers, stores_total: this.stores.length }]
+    return { flags: [...courierApp, { name: 'new-checkout-copy', label: 'Yangi buyurtma matni', description: "Buyurtmani rasmiylashtirish sahifasidagi yangi matnlar (namunaviy flag, xatti-harakatni o'zgartirmaydi).", default: this.flagDefault, stores_on: on, stores_off: this.stores.length - on, stores_total: this.stores.length }] }
   }
 
   private flagRow(store: { id: number; name: string; status: string }) {
     const stored = this.flagValues.has(store.id)
-    return { store, flags: { 'new-checkout-copy': { active: stored ? this.flagValues.get(store.id)! : this.flagDefault, stored } } }
+    const flags = { 'new-checkout-copy': { active: stored ? this.flagValues.get(store.id)! : this.flagDefault, stored } }
+    if (!this.courierApp) return { store, flags }
+    // `courier_app`: what the couriers have in hand; null when the app is off and nothing is left to finish
+    const active = this.courierApp.get(store.id) ?? false
+    const work = this.courierWork.get(store.id) ?? { live_deliveries: 0, open_shifts: 0 }
+    return { store, flags: { ...flags, courier_app: { active, stored: this.courierApp.has(store.id) } }, courier_app: active || work.live_deliveries + work.open_shifts > 0 ? work : null }
   }
 
   /** The reply for a path below /v1/admin, or null when it is not a Tizim path */
@@ -332,13 +342,19 @@ export class FakeSystem {
       const store = this.stores.find((s) => s.id === Number(flag[2]))
       if (!store) return fail(404, 'Ovqatxona topilmadi.', { reason: 'not_found' })
       if (req.method === 'PUT' && flag[1]) {
-        if (flag[1] !== 'new-checkout-copy') return fail(404, "Bunday funksiya yo'q.", { reason: 'not_found' })
+        const courier = flag[1] === 'courier_app' && this.courierApp !== null
+        if (flag[1] !== 'new-checkout-copy' && !courier) return fail(404, "Bunday funksiya yo'q.", { reason: 'not_found' })
         if (typeof body.active !== 'boolean') return validation('active', 'Qiymat majburiy.')
-        this.flagValues.set(store.id, body.active)
+        if (courier) {
+          this.courierApp!.set(store.id, body.active)
+          // Switching off ends the shifts; the orders on the way are finished the old way
+          if (!body.active) this.courierWork.set(store.id, { live_deliveries: this.courierWork.get(store.id)?.live_deliveries ?? 0, open_shifts: 0 })
+        } else this.flagValues.set(store.id, body.active)
         return ok(this.flagRow(store))
       }
       if (req.method === 'DELETE' && !flag[1]) {
         this.flagValues.delete(store.id)
+        this.courierApp?.delete(store.id)
         return ok(this.flagRow(store))
       }
     }

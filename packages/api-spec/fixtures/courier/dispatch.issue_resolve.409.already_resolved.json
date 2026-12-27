@@ -1,0 +1,23 @@
+{
+  "name": "dispatch.issue_resolve.409.already_resolved",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/issues/0198c0de-3333-7000-8000-000000000001/resolve",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "decision": "mark_delivered",
+      "note": "Kuryer bilan gaplashildi"
+    }
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "Muammo allaqachon hal qilingan.",
+    "data": {
+      "reason": "already_resolved"
+    }
+  }
+}

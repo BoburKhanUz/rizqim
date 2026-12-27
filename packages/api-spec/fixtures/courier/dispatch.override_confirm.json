@@ -1,0 +1,25 @@
+{
+  "name": "dispatch.override_confirm",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/deliveries/0198c0de-1111-7000-8000-000000000001/override-confirm",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "reason": "Mijoz kodni topa olmadi, telefon orqali tasdiqladi",
+      "version": 4
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "uuid": "0198c0de-1111-7000-8000-000000000001",
+      "state": "delivered",
+      "version": 5
+    }
+  }
+}

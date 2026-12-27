@@ -103,6 +103,14 @@ export interface FlagStoreRow {
   store: { id: number; name: string; status: string | null };
   // flag name → its value for the store; `stored`: the store has its own value (false: it follows the default)
   flags: Record<string, { active: boolean; stored: boolean }>;
+  // What the store's couriers have in hand now, shown before the courier app goes off (and what is left after). Null: the
+  // app is off and nothing is left; missing: a server without the courier app
+  courier_app?: CourierWork | null;
+}
+
+export interface CourierWork {
+  live_deliveries: number;
+  open_shifts: number;
 }
 
 export interface FlagStoresPage {

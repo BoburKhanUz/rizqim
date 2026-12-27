@@ -2,9 +2,16 @@
 
 namespace App\Http\Resources;
 
+use App\Domain\Courier\Contracts\DeliveryConfirmation;
+use App\Domain\Courier\Enums\ConfirmationMode;
+use App\Domain\Courier\Models\Delivery;
 use App\Domain\Pos\Menu\Combos;
+use App\Enums\OrderStatus;
+use App\Enums\OrderType;
+use App\Features\Features;
 use App\Models\Order;
 use App\Models\OrderItem;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Collection;
@@ -30,6 +37,9 @@ class CustomerOrderResource extends JsonResource
     /** The relations the shape reads: a fixed number of queries per list, and no menu rows. */
     public const RELATIONS = ['items'];
 
+    /** An attribute of withCodes(): the order's delivery asks for the customer's code. Never in an answer. */
+    private const HAS_CODE = 'delivery_has_code';
+
     /** Never wrapped in `data`: the controller's envelope carries it. */
     public static $wrap = null;
 
@@ -39,8 +49,11 @@ class CustomerOrderResource extends JsonResource
      */
     public static function list(iterable $orders): Collection
     {
+        $orders = Collection::make($orders);
+        // Which stores have the courier app: one read for the list, none when no order in it may have a code
+        Features::enabledAmong(Features::COURIER_APP, $orders->filter(fn (Order $order): bool => self::mayHaveCode($order))->map(fn (Order $order): int => (int) $order->store_id)->all());
         /** @var Collection<int, array<string, mixed>> $list */
-        $list = Collection::make($orders)->map(fn (Order $order): array => (new self($order))->toArray(null))->values();
+        $list = $orders->map(fn (Order $order): array => (new self($order))->toArray(null))->values();
 
         return $list;
     }
@@ -78,6 +91,7 @@ class CustomerOrderResource extends JsonResource
      *     seller: array{legal_name: string|null, tin: string|null, legal_address: string|null, phone: string|null, complaint_contact: string|null}|null,
      *     receipts: list<array{uuid: string|null, type: string, status: string, provider: string|null, url: string|null, issued_at: string|null}>,
      *     refund: array{refund_by: string, returned: bool}|null,
+     *     delivery_code: string|null,
      * }
      */
     public function toArray(?Request $request): array
@@ -144,7 +158,46 @@ class CustomerOrderResource extends JsonResource
              * @var array{refund_by: string, returned: bool}|null
              */
             'refund' => self::attached($order, 'refund'),
+            /**
+             * Phase 7 (K1): the 4 digits the customer tells the courier at the door; null unless the order is on its way
+             * and the store hands over by code
+             *
+             * @var string|null
+             */
+            'delivery_code' => self::deliveryCode($order),
         ];
+    }
+
+    /**
+     * The buyer's list says itself which of its orders are on their way with a code (review, minor 1): a customer of a
+     * store without the courier app costs no query more. Nothing is asked on a server without a code key.
+     *
+     * @param  Builder<Order>  $orders
+     * @return Builder<Order>
+     */
+    public static function withCodes(Builder $orders): Builder
+    {
+        if (!filled(config('courier.confirmation.code_key'))) {
+            return $orders;
+        }
+
+        return $orders->select('orders.*')->selectSub(Delivery::query()->toBase()->selectRaw('true')->whereColumn('deliveries.order_id', 'orders.id')
+            ->whereIn('orders.status', array_map(fn (OrderStatus $status) => $status->value, OrderStatus::onTheWay()))
+            ->where('deliveries.confirm_mode', ConfirmationMode::CODE->value)->limit(1), self::HAS_CODE);
+    }
+
+    private static function mayHaveCode(Order $order): bool
+    {
+        return $order->order_type === OrderType::DELIVERY && $order->status->isOnTheWay()
+            && app()->bound(DeliveryConfirmation::class)
+            && (bool) $order->getAttributeValue(self::HAS_CODE);
+    }
+
+    private static function deliveryCode(Order $order): ?string
+    {
+        return self::mayHaveCode($order) && Features::enabledInRequest(Features::COURIER_APP, (int) $order->store_id)
+            ? app(DeliveryConfirmation::class)->codeFor($order)
+            : null;
     }
 
     /**

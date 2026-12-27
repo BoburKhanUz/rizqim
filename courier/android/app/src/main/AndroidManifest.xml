@@ -67,6 +67,24 @@
             android:name=".HeartbeatReceiver"
             android:exported="false"/>
 
+        <!-- Push (wave K1-A4, lib/src/platform/PLATFORM_NOTES.md). The server's messages carry a `notification` block:
+             with the app in the background or closed the push library shows it by itself, on the channel the message
+             names. No Dart code and no Flutter engine is started for a push: the plugin starts one only when a Dart
+             background handler is registered, and this switches that path off for good, whatever a later change in
+             Dart registers (FlutterFirebaseMessagingBackgroundGate). -->
+        <meta-data
+            android:name="firebase_messaging_background_handler_enabled"
+            android:value="false"/>
+        <!-- A message that names no channel lands on the plain channel ("FCM will use this value whenever incoming
+             messages don't explicitly set a notification channel"), never on the ringing one; and every notification
+             the library shows has the app's status icon instead of the launcher icon rendered in white. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="orders"/>
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_courier"/>
+
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

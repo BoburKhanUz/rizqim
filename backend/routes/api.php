@@ -303,6 +303,10 @@ Route::prefix('v1')->group(function () {
     // Wave A2: the stock ledger's pages: balances, movements, stock-in (docs/STOCK.md)
     require __DIR__ . '/api_stock.php';
 
+    // Phase 7 (K1-S0): the courier app (/courier/*) and the staff's side of it (/dispatch/*): docs/PHASE7_PLAN.md 7.2, 7.3
+    require __DIR__ . '/api_courier.php';
+    require __DIR__ . '/api_dispatch.php';
+
     // P4-11: the Boshqaruv markazi's admin API (/admin/*: own admin token with 2FA, team permissions, audit;
     // docs/API.md "Admin API")
     require __DIR__ . '/api_admin.php';

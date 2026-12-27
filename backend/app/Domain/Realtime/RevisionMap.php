@@ -224,6 +224,18 @@ final class RevisionMap
         'stock_count_lines' => [[self::NONE, 'lines of a stock count: owner stock pages only, read live']],
         'stock_writeoffs' => [[self::NONE, 'write-off headers: owner stock pages only, read live']],
         'stock_sweep_cursors' => [[self::NONE, 'cursor of the cooked-void sweep pass, written by the reports queue: no screen reads it']],
+        // Phase 7, wave K1 (the courier app). The courier's own polled answers (GET /courier/me, GET /courier/deliveries:
+        // ConditionalGet `user`) change with their deliveries and their shift; `me` also carries the store's courier
+        // settings (its handler declares the store scope). The staff's /dispatch/* pages read live, not revision-gated
+        // cash_held_by: the former courier of a hand-over still reads the delivery until it is confirmed (Delivery::scopeActiveFor)
+        'deliveries' => [[self::USER, 'courier_id'], [self::USER, 'cash_held_by']],
+        'courier_shifts' => [[self::USER, 'courier_id']],
+        'courier_settings' => [[self::STORE]],
+        'delivery_events' => [[self::NONE, 'append-only journal of a delivery: no polled or live body holds it (the delivery row moves with it)']],
+        'delivery_declines' => [[self::NONE, 'who declined which delivery: read by the dispatcher only']],
+        'courier_ops' => [[self::NONE, 'op_id registry of POST /courier/sync: read by the sync handler only']],
+        'courier_sync_issues' => [[self::NONE, 'sync issues: the staff dispatch page only, read live']],
+        'telegram_order_messages' => [[self::NONE, 'ids of Telegram messages to edit later: no screen reads it']],
         'channel_prices' => [[self::STORE]],
         'brands' => [[self::STORE]],
         'branch_brands' => [[self::STORE]],

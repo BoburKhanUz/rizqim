@@ -1,0 +1,20 @@
+{
+  "name": "dispatch.release.409.already_picked_up",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/deliveries/0198c0de-1111-7000-8000-000000000001/release",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {}
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "Buyurtma allaqachon yo'lda: kuryerni bo'shatib bo'lmaydi.",
+    "data": {
+      "reason": "already_picked_up"
+    }
+  }
+}

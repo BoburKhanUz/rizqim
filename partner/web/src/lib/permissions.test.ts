@@ -52,6 +52,16 @@ describe('visibleNav', () => {
     expect(hasAny([], ['a'])).toBe(false);
   });
 
+  it('shows the couriers only in a store that uses the courier app, and never lands there', () => {
+    expect(visibleNav(OWNER, ['courierApp']).map((item) => item.key).slice(0, 4)).toEqual(['dashboard', 'orders', 'couriers', 'bookings']);
+    for (const permission of ['orders.assign_courier', 'orders.cancel', 'staff.manage']) {
+      expect(visibleNav([permission], ['courierApp']).map((item) => item.key)).toContain('couriers');
+      expect(visibleNav([permission]).map((item) => item.key)).not.toContain('couriers');
+    }
+    expect(visibleNav(['menu.view'], ['courierApp']).map((item) => item.key)).not.toContain('couriers');
+    expect(homePath(['orders.cancel'])).not.toBe('/couriers');
+  });
+
   it('shows nothing without permissions, and lands on the first section the person has', () => {
     expect(visibleNav([])).toEqual([]);
     expect(homePath([])).toBeNull();

@@ -81,6 +81,20 @@ class TelegramCallbackHandler
             return ['status' => 'error', 'message' => 'Order not found'];
         }
 
+        // Phase 7 (K1-S2): the two buttons under "could not be delivered" decide about the delivery, not the order's status
+        $decision = \App\Domain\Courier\Notify\StaffNotices::decision((string) $telegramAction->action);
+        if ($decision !== null) {
+            if ($choice !== null) {
+                return ['status' => 'unhandled_action'];
+            }
+
+            return match (app(\App\Domain\Courier\Notify\FailureButtons::class)->press($decision, $order, (string) $callbackQuery['id'], $fromUser['id'] ?? null, $chatId, $messageId)) {
+                'success' => ['status' => 'success'],
+                'forbidden' => ['status' => 'forbidden'],
+                default => ['status' => 'invalid_transition'],
+            };
+        }
+
         // Map action to status
         $newStatus = match ($telegramAction->action) {
             'accept' => OrderStatus::ACCEPTED,

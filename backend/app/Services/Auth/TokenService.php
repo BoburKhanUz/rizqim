@@ -263,15 +263,19 @@ class TokenService
         $this->deviceTokens($user, $device)->delete();
         // Signed out: this install must not keep receiving the person's pushes (P1-22)
         $device->forceFill(['push_token' => null])->save();
+        app(\App\Domain\Courier\Shifts\CourierSignOut::class)->plain($device);
     }
 
     /**
-     * Log a user out everywhere: every token (Mini App, apps, staff PIN sessions) and refresh token.
+     * Log a user out everywhere: every token (Mini App, apps, staff PIN sessions) and refresh token. $storeId: the store
+     * they worked in, when their row no longer says it.
      */
-    public function revokeAllForUser(User $user): void
+    public function revokeAllForUser(User $user, ?int $storeId = null): void
     {
         self::revokeRefreshTokens(RefreshToken::where('user_id', $user->id));
         $user->tokens()->delete();
+        // Phase 7 (K1): signed out everywhere, a courier's shift ends too, or waits for the staff (food on the way)
+        app(\App\Domain\Courier\Shifts\CourierSignOut::class)->account($user, $storeId);
         Device::where('user_id', $user->id)->whereNotNull('push_token')->update(['push_token' => null]);
     }
 
@@ -285,6 +289,8 @@ class TokenService
         self::revokeRefreshTokens(RefreshToken::where('user_id', $user->id));
         $user->tokens()->where('name', self::ACCESS_TOKEN_NAME)->delete();
         // The apps signed out must not keep receiving the person's pushes (P1-22)
+        // Phase 7 (K1): signed out everywhere, a courier's shift ends too, or waits for the staff (food on the way)
+        app(\App\Domain\Courier\Shifts\CourierSignOut::class)->account($user);
         Device::where('user_id', $user->id)->whereNotNull('push_token')->update(['push_token' => null]);
     }
 

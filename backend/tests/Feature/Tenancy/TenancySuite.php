@@ -424,6 +424,11 @@ trait TenancySuite
     {
         $side = $this->world['A'];
 
+        // Phase 7 K1-S1: a route bound to the caller's phone is called with the phone's token by whoever has one
+        if (($entry['phone'] ?? false) && isset($side["{$actor}_phone_token"])) {
+            return $side["{$actor}_phone_token"];
+        }
+
         return match ($actor) {
             'device' => $side[($entry['device'] ?? 'till') . '_token'],
             'terminal' => $side['till_token'],

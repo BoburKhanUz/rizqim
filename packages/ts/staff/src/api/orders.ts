@@ -65,9 +65,10 @@ export async function assignCourier(api: StaffApi, uuid: string, courierId: numb
   return body.data;
 }
 
-// POST /orders/{uuid}/complete: the courier marks his delivery handed over.
-export async function completeOrder(api: StaffApi, uuid: string): Promise<Order> {
-  const body = unwrap(await api.client.POST('/v1/orders/{uuid}/complete', { params: { path: { uuid } } }));
+// POST /orders/{uuid}/complete: the courier marks his delivery handed over. `code`: the customer's 4 digits, when the store
+// asks for them (the server says so: api/deliveryCode.ts).
+export async function completeOrder(api: StaffApi, uuid: string, code?: string): Promise<Order> {
+  const body = unwrap(await api.client.POST('/v1/orders/{uuid}/complete', { params: { path: { uuid } }, ...(code === undefined ? {} : { body: { code } }) }));
   return body.data;
 }
 

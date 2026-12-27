@@ -480,4 +480,52 @@ describe('SystemView', () => {
     await waitFor(() => expect(callsTo('PUT', '/system/feature-flags/new-checkout-copy/stores/13')).toHaveLength(1));
     expect(callsTo('PUT', '/system/feature-flags/new-checkout-copy/stores/13')[0]!.body).toEqual({ active: true, reason: 'Pilot kengaydi' });
   });
+
+  // Phase 7 (K1)
+  describe('the courier app switch', () => {
+    const COURIER = { name: 'courier_app', label: 'Kuryer ilovasi', description: 'Kuryerlar uchun ilova.', default: false, stores_on: 1, stores_off: 1, stores_total: 2 };
+    const store = (id: number, name: string, active: boolean, work: { live_deliveries: number; open_shifts: number } | null) => ({ store: { id, name, status: 'active' }, flags: { courier_app: { active, stored: active } }, courier_app: work });
+    const page = (rows: unknown[]) => ok({ data: rows, current_page: 1, last_page: 1, per_page: 30, total: rows.length });
+
+    it('says what the couriers have in hand, reads it again on the press and warns before switching off', async () => {
+      const user = userEvent.setup();
+      let deliveries = 1;
+      const { callsTo } = mockFetch({
+        'GET /auth/me': me(),
+        'GET /system/feature-flags': () => ok({ flags: [COURIER] }),
+        'GET /system/feature-flags/stores': () => page([store(12, 'Pilot Store', true, { live_deliveries: deliveries++, open_shifts: 2 }), store(13, 'Left Store', false, { live_deliveries: 4, open_shifts: 0 }), store(14, 'Never Store', false, null)]),
+        'PUT /system/feature-flags/courier_app/stores/12': () => ok(store(12, 'Pilot Store', false, null)),
+      });
+      renderPage(<SystemView initialTab="flags" />);
+      expect(await screen.findByText('Hozir: 1 ta yetkazish, 2 ta ochiq smena')).toBeInTheDocument();
+      expect(screen.getByText("O'chirilgan, lekin hali tugamagan: 4 ta yetkazish, 0 ta ochiq smena")).toBeInTheDocument();
+
+      await user.click(screen.getByRole('switch', { name: 'Kuryer ilovasi: Pilot Store' }));
+      const dialog = await screen.findByRole('dialog', { name: "Pilot Store: «Kuryer ilovasi» o'chirilsinmi?" });
+      expect(await within(dialog).findByText('Hozir 2 ta yetkazish davom etyapti, 2 ta smena ochiq.')).toBeInTheDocument();
+      expect(within(dialog).getByText(/smenasi shu zahoti tugaydi/)).toBeInTheDocument();
+      // Warned, never blocked
+      await user.type(within(dialog).getByLabelText('Sabab'), 'Pilot tugadi');
+      await user.click(within(dialog).getByRole('button', { name: "O'chirish" }));
+      await waitFor(() => expect(callsTo('PUT', '/system/feature-flags/courier_app/stores/12')).toHaveLength(1));
+    });
+
+    it('warns when a reset would switch it off, and not when it goes on', async () => {
+      const user = userEvent.setup();
+      mockFetch({
+        'GET /auth/me': me(),
+        'GET /system/feature-flags': () => ok({ flags: [COURIER] }),
+        'GET /system/feature-flags/stores': () => page([store(12, 'Pilot Store', true, { live_deliveries: 0, open_shifts: 0 }), store(14, 'Never Store', false, null)]),
+      });
+      renderPage(<SystemView initialTab="flags" />);
+      await user.click(await screen.findByRole('button', { name: 'Pilot Store: standartga qaytarish' }));
+      const reset = await screen.findByRole('dialog', { name: 'Pilot Store: standartga qaytarilsinmi?' });
+      expect(within(reset).getByText("Hozir yetkazish ham, ochiq smena ham yo'q.")).toBeInTheDocument();
+      await user.click(within(reset).getByRole('button', { name: 'Bekor qilish' }));
+
+      await user.click(screen.getByRole('switch', { name: 'Kuryer ilovasi: Never Store' }));
+      const on = await screen.findByRole('dialog', { name: 'Never Store: «Kuryer ilovasi» yoqilsinmi?' });
+      expect(within(on).queryByText(/smenasi shu zahoti/)).not.toBeInTheDocument();
+    });
+  });
 });

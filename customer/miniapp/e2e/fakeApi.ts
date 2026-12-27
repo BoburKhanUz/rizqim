@@ -1,6 +1,7 @@
 // An in-memory stand-in for the backend API (/api/v1), shaped like the real responses (see src/types).
 // The browser never reaches a server: e2e/fixtures.ts routes every API request of the page into FakeApi.handle().
 import { makeOrder, makeOrderItem, makeProduct, makeStore, makeUser, makeVariant } from '../src/test/factories'
+import { FakeCouriers } from './fakeCouriers'
 import { FakeStaff } from './fakeStaff'
 import type {
   ApiUser,
@@ -277,6 +278,9 @@ export class FakeApi {
     changeStatus: (order, body) => this.changeStatus(order, body),
   })
 
+  /** Phase 7: the courier app's side (/dispatch/*, the customer's code), off until a test switches it on (e2e/fakeCouriers.ts). */
+  readonly couriers = new FakeCouriers()
+
   /** What GET /geocode/search finds: the places whose address contains the query (case-insensitive). */
   places: FakePlace[] = []
   /** What GET /geocode/reverse answers for any point; null = "no address there" (404), like the real endpoint. */
@@ -478,6 +482,8 @@ export class FakeApi {
     if (method === 'POST' && path === '/orders/preview') return this.placeOrder(body ?? {}, null, true)
     if (method === 'POST' && path === '/analytics/events') return this.analyticsEvents(body)
 
+    const courierReply = this.couriers.answer(method, path, query, body, idempotencyKey, this.user)
+    if (courierReply) return courierReply
     const staffReply = this.staff.handle(method, path, query, body)
     if (staffReply) return staffReply
 
@@ -487,7 +493,7 @@ export class FakeApi {
       if (!order) return fail(404, 'Buyurtma topilmadi.')
       if (orderAction[2] === 'cancel') return this.cancelByCustomer(order, body ?? {})
       if (orderAction[2] === 'status') return this.changeStatus(order, body ?? {})
-      return this.complete(order)
+      return this.couriers.refuseCode(order, this.user, body?.code) ?? this.complete(order)
     }
 
     this.unhandled.push(`${method} ${path}`)

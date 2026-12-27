@@ -44,7 +44,7 @@ Reja uchta eslatmaga tayangan: **A** (server), **B** (ilova), **C** (tashqi chek
 | Z11 | Fonda soket | Yo'q. Fonda: push + Kotlin servisi `rev` o'zgarganini ko'rsa umumiy lokal bildirishnoma chiqaradi ("Yangi buyurtma: ilovani oching"), hech narsa o'qimaydi | Batareya; Google xizmatlarisiz telefon ham xabar oladi |
 | Z12 | Namuna sonlari | 7.5: ≤ 50 nuqta, bufer 2 000, `batch_id` yo'q | Jonli nuqta "eng yangisi yutadi": takror zararsiz |
 | Z13 | `arrived-store` | 7A da yo'q; `at_store` qiymati 7B uchun band | O'z kuryeri do'konda turadi |
-| Z14 | Tayyor bo'lmagan buyurtmani olib ketishni to'sish | Do'kon sozlamasi `pickup_requires_ready`, standart o'chiq; faqat aniq `picked_up` amaliga tegishli | Oshxona ekranisiz do'kon "tayyor" bosmaydi |
+| Z14 | Tayyor bo'lmagan buyurtmani olib ketishni to'sish | Do'kon sozlamasi `pickup_requires_ready`, standart o'chiq; faqat aniq `picked_up` amaliga tegishli | Oshxona ekranisiz do'kon "tayyor" bosmaydi: to'siq faqat "tayyor" bosqichi ishlatiladigan filialda ishlaydi (juftlangan oshxona ekrani yoki oxirgi 14 kunda xodim bosgan "tayyor"; `ReadyStep`), aks holda olib ketish to'silmaydi |
 | Z15 | Smena tugashi | "Yo'lda" yetkazish bo'lsa 409 (ta'rif 5.2 da); `offered`/`accepted` bo'shatiladi; bekor qilingan buyurtma smenani hech qachon ushlamaydi | Yo'ldagi ovqat egasiz qolmasin |
 | Z16 | GPS hovuzi | `POST /courier/locations` o'z nginx `location`'i va o'z php-fpm hovuzi `geo` (2 ishchi) bilan, analitika hovuzi namunasida; kassa va checkout u bilan hech qachon ishchi bo'lishmaydi | Server tekshiruvi S-M5: to'rtta hovuz allaqachon bor **[T]** (`docker/nginx.conf:17-20`) |
 
@@ -121,7 +121,8 @@ bir marta) egasiga taklif qilinadi (14-bo'lim). Sinov K1 va K2 ni to'xtatmaydi; 
 | Paketlar | 7A ning hamma bog'liqligi (Firebase, lokal bildirishnoma, xavfsiz saqlash) K0-A da bir marta e'lon qilinadi va `pubspec.lock` muzlaydi; keyingi agentlar paket qo'shmaydi |
 | Firebase | Sozlamalar `--dart-define` orqali; kalit yo'q bo'lsa push o'chiq, ilova ishlaydi |
 | Telefondagi ma'lumot | Faqat faol buyurtmalar; yakuniy holatda o'chadi; tarix onlayn. `allowBackup=false`; tafsilot, tasdiqlash, pul ekranlarida skrinshot yopiq |
-| Chiqish | Qo'lda yoki majburiy chiqish mijoz ma'lumotini (ism, telefon, manzil) o'chiradi, **amallar jurnalini saqlaydi** (unda faqat yetkazish uuid, tur, vaqt, koordinata). Jurnal kuryer id'siga bog'liq: o'sha kuryer qayta kirsa yuboriladi; boshqa kuryer kirsa saqlanib turadi; 72 soatdan keyin `client-errors` orqali xabar. Qo'lda chiqish: navbat bo'sh bo'lmasa ikkinchi tasdiq, qo'lda yetkazish bo'lsa rad. Yangi versiya eski jurnal formatini o'qiydi (test) |
+| Aloqasiz belgisi (`offline`) | Birinchi urinishi yakuniy javobsiz tugagan amal (aloqa yo'q, vaqt tugadi, 5xx, 429, yuboruvchi to'xtab turibdi, ilova o'chib qoldi) jurnalda belgilanadi va shundan keyin `offline: true` bilan ketadi: kuryer server javobisiz ishini davom ettirgan. Urinishlar orasida **faqat shu bitta belgi** o'zgaradi va faqat `false` → `true`; `op_id`, `seq`, vaqt va `payload` o'zgarmaydi (telefon server vaqtini hali bilmay turib bosilgan amalning vaqti keyin to'g'rilanadi). Server birinchi urinishni saqlagan bo'lsa saqlangan javobni qaytaradi (istisno 7.2 da), ilova uni qabul qiladi. Yangi amal ham `offline: true`: oxirgi so'rov javobsiz, 5xx yoki 429 bo'lsa yoki ilova ochilgandan beri muvaffaqiyatli so'rov bo'lmagan bo'lsa |
+| Chiqish | Qo'lda yoki majburiy chiqish mijoz ma'lumotini (ism, telefon, manzil) o'chiradi, **amallar jurnalini saqlaydi** (unda yetkazish uuid, buyurtma qisqa kodi, tur, vaqt, koordinata; mijoz aytgan kod va kuryer izohi faqat amal kutayotganda turadi, chiqishdan keyin ham; ilovaning o'zi yopgan amalda kuryer uni ko'rguncha). Jurnal kuryer id'siga bog'liq: o'sha kuryer qayta kirsa yuboriladi; boshqa kuryer kirsa saqlanib turadi; 72 soatdan keyin `client-errors` orqali xabar. Qo'lda chiqish: navbat bo'sh bo'lmasa ikkinchi tasdiq, qo'lda yetkazish bo'lsa rad. Yangi versiya eski jurnal formatini o'qiydi (test) |
 | Majburiy yangilanish | Eskirgan ilova yangi smena ochmaydi. 426 `app_outdated` hech qachon `sync`, `deliveries`, `cash`, `locations` da qaytmaydi |
 | Mijoz ma'lumoti kuryerga | Ism, telefon, manzil, tarkib, olinadigan summa; yakundan 2 soat keyin telefon va manzil javobdan olib tashlanadi |
 | Kuryer telefoni mijozga | Bugungidek ko'rinadi |
@@ -140,7 +141,7 @@ bir marta) egasiga taklif qilinadi (14-bo'lim). Sinov K1 va K2 ni to'xtatmaydi; 
 
 | O'tish | Kim | Shart | Internetsiz | Takror |
 |---|---|---|---|---|
-| yo'q → `open` | kuryer, `shift/start` | bayroq yoqiq, bloklanmagan, ilova eskirmagan, ruxsatlar (4) | mumkin emas | o'sha qurilmadan: ochiq smena (200). Boshqa qurilmadan: 409 `shift_on_other_device`; `takeover: true` bilan smena shu qurilmaga o'tadi, eski `ingest` o'ladi |
+| yo'q → `open` | kuryer, `shift/start` | bayroq yoqiq, bloklanmagan (blok har yo'lda 401: token o'lgan, alohida sabab yo'q), ilova eskirmagan, ruxsatlar (4) | mumkin emas | o'sha qurilmadan: ochiq smena (200). Boshqa qurilmadan: 409 `shift_on_other_device`; `takeover: true` bilan smena shu qurilmaga o'tadi, eski `ingest` o'ladi |
 | `open` → `ended(manual)` | kuryer, `shift/end` | "yo'lda" yetkazish yo'q; `end_shift_with_cash = block` bo'lsa B ≤ 0 (Q5) | ilova joylashuvni darhol to'xtatadi, so'rovni o'sha kalit bilan qayta yuboradi | 200 |
 | `open` → `ended(forced)` | `orders.assign_courier` | — | — | 200 |
 | `open` → `ended(stale)` | `CloseStaleCourierShifts` (5 daqiqada bir) | **faqat GPS yoqiq do'konda**: 30 daqiqa signal yo'q va "yo'lda" yetkazish yo'q | — | — |
@@ -150,7 +151,8 @@ bir marta) egasiga taklif qilinadi (14-bo'lim). Sinov K1 va K2 ni to'xtatmaydi; 
 
 **Bitta mexanizm** (server va ilova tekshiruvlari birlashtirildi):
 - **Ruxsat kaliti** `courier:shift:{shiftId}` = `{courier_id, device_id, store_id}`, **umumiy Redis'da** (doimiy,
-  `noeviction`; smenaga bitta kichik kalit), TTL 24 soat. Yozadi: `shift/start`, `takeover`, `/courier/me`.
+  `noeviction`; smenaga bitta kichik kalit), TTL 24 soat. Yozadi: `shift/start`, `takeover`, `/courier/me` (yo'qolgan
+  bo'lsa 304 da ham; faqat ochiq smenaga, uning qatori qulfi ostida).
   O'chiradi: smena tugashi (har sabab), blok, qurilma bekor qilinishi, bayroq o'chishi. `ingest` tokeni (HMAC, smena
   tugaguncha, ko'pi bilan 24 soat) shu kalit bor va `device_id` mos bo'lsagina o'tadi; yo'q bo'lsa 401
   `ingest_invalid`. GPS yo'li umumiy Redis'dan **faqat o'qiydi** (bitta `GET`), hech narsa yozmaydi.
@@ -174,7 +176,7 @@ yetkazish bo'lsa 409 `courier_has_deliveries`; aks holda do'kondan chiqarish (yo
 
 Holatlar: `offered`, `accepted`, `picked_up`, `at_customer`, `failed`, `delivered`, `canceled`, `released`.
 Belgilar: `handover_pending`, `return_pending`, `returned_at`, `disputed`, `unpaid_online`.
-`delivered` va `canceled` yakuniy. `released` qatori keyingi biriktirishda qayta ishlatiladi (buyurtmaga bitta qator).
+`delivered` va `canceled` yakuniy; `ended_at` aynan shu ikki holatda to'ldiriladi (topshirilgan yoki bekor qilingan vaqt). `released` qatori keyingi biriktirishda qayta ishlatiladi (buyurtmaga bitta qator).
 
 | Yetkazish | Buyurtma holati |
 |---|---|
@@ -193,11 +195,11 @@ Belgilar: `handover_pending`, `return_pending`, `returned_at`, `disputed`, `unpa
 | 2 | yo'q/`released` → `accepted` | o'sha | `assign` rejimi yoki kuryer smenasiz | — | — |
 | 3 | `offered` → `accepted` | kuryer `accept` | muddat o'tmagan | mumkin emas | 200; muddat o'tgan: 409 `offer_expired` |
 | 4 | `offered`/`accepted` → keyingi kuryerga yoki `released` | kuryer `decline`; `ExpireDeliveryOffers` (har daqiqa); smena tugashi; xodim `release` | `picked_up` dan oldin | mumkin emas | 200 |
-| 5 | `accepted` → `picked_up` | kuryer `picked_up`; Mini App yoki Telegram `on_the_way`; dispetcher | `pickup_requires_ready` yoqiq bo'lsa oshxona tayyor. `offered` dan kelsa: yashirin qabul (`accepted_at = picked_up_at`, `source = legacy`) | navbatga | `duplicate` |
+| 5 | `accepted` → `picked_up` | kuryer `picked_up`; Mini App yoki Telegram `on_the_way`; dispetcher | `pickup_requires_ready` yoqiq bo'lsa oshxona tayyor. `offered` dan kelsa: yashirin qabul (`accepted_at = picked_up_at`; jurnalda `delivery_events.source = legacy`) | navbatga | `duplicate` |
 | 6 | `picked_up` → `at_customer` | kuryer `arrived` | — | navbatga | `duplicate`; yakundan keyin faqat jurnalga |
 | 7 | `picked_up`/`at_customer`/`failed` → `delivered` | kuryer `delivered`; Mini App `/complete`; dispetcher | `code` rejimi: kuryerdan kod; kuryer bo'lmagan `orders.assign_courier` egasi topshirsa `confirm_result = override` + audit; Telegram kuryer tugmasi: "kodni ilova yoki Mini App'da kiriting". Tashlab ketilgan qadamlar to'ldiriladi | navbatga; kod keyin tekshiriladi (Z5) | `duplicate`; ikkinchi pul yozuvi yo'q |
 | 8 | `at_customer` → `failed` | kuryer `failed` | `arrived` dan `fail_wait_s` o'tgan (`occurred_at` lar orasida); `wrong_address` sababi `picked_up` dan ham mumkin, kutishsiz | navbatga | `duplicate` |
-| 9 | `failed` → `picked_up` | xodim `resolve-failure: retry` | `orders.assign_courier`; `returned_at` to'ldirilgan bo'lsa `handover_pending = true` | — | 200 |
+| 9 | `failed` → `picked_up` | xodim `resolve-failure: retry` | `orders.assign_courier`; `returned_at` bo'sh. Ovqat do'konga qaytgan bo'lsa 409 `already_returned` (quyida) | — | 200 |
 | 10 | `failed` + `returned` | kuryer `returned` (yoki xodim) | `failed` dan 20 daqiqa o'tgan (`fail_return_after_s`); holat `failed` qoladi, `returned_at` yoziladi: smenani endi to'smaydi, buyurtma xodim qarorini kutadi | navbatga | `duplicate` |
 | 11 | har qanday yakuniy bo'lmagan → `canceled` | **buyurtmani istalgan yo'l bilan bekor qilish yoki rad etish** (panel, Telegram, boshqaruv markazi, mijoz, tizim, `resolve-failure: cancel`) | `DeliveryTracker` `transition` ichida. `return_pending = true`, agar ovqat kuryerda bo'lsa ("yo'lda" ta'rifi) | — | — |
 | 12 | `canceled`: `return_pending` → o'chadi | kuryer `returned` yoki xodim `POST /dispatch/deliveries/{uuid}/returned` | — | navbatga | `duplicate` |
@@ -227,7 +229,7 @@ Qoidalar:
   `OrderStatusService::locked($order, fn)` ichida bajaradi: o'sha buyurtma qatori qulfi, keyin 5.4 tartibi.
 - **Kuryerni `DeliveryTracker` tanlamaydi.** `courier_id` siz so'rov (holat → `on_the_way`, xodimning Telegram "olaman"
   tugmasi, boshqaruv markazining `fixStatus`) filialning eng kam yukli kuryerini oladi: u smenani, taklifni, rad etishni
-  bilmaydi. `DeliveryMove::courierAutoPicked` shuni aytadi; **K1 `guard()` da bunday o'tishni rad etadi** (409), agar
+  bilmaydi. `DeliveryMove::courierAutoPicked` shuni aytadi; **K1 `guard()` da bunday o'tishni rad etadi** (409 `courier_unavailable`), agar
   tanlangan kuryer ochiq smenada bo'lmasa yoki shu buyurtmani rad etgan bo'lsa.
 - **Yo'lda qayta biriktirish (13) mijozga jim**: "buyurtmangiz yo'lga chiqdi" ikkinchi marta yuborilmaydi
   (`OrderStatusUpdated::customerQuiet`, `result->quiet`); yangi kuryer Telegram kartasini (o'z "Yetkazildi" tugmasi
@@ -251,14 +253,31 @@ Qoidalar:
   etadi; ro'yxatda "ombor tiklangan, komissiya yo'q" deb ko'rsatiladi) yoki `cash_returned` (`adjustment(−)` sabab
   bilan). Oldindan to'langan buyurtmada ikkinchi qaytarim bo'lmaydi.
 - Buyurtma ochiq qolgan muammolar (`too_old`, qayta biriktirishdan keyingi `not_assigned`): qaror `mark_delivered`
-  (oddiy `transition`) yoki `dismiss`.
+  (oddiy `transition`) yoki `dismiss`. `mark_delivered` da buyurtma kimniki bo'ladi: ovqatni boshqa kuryer olgan bo'lsa
+  yoki kech amal `failed` / `returned` bo'lsa hozirgi kuryerniki; aks holda muammodagi kuryerniki. Muammoga ikkinchi
+  kuryerning amali qo'shilsa, u `delivered` degan birinchi kuryerga o'tadi, boshqa amal kuryerni almashtirmaydi.
 - Panelda yoki Mini App'da `picked_up`/`at_customer` holatidagi buyurtmani bekor qilishda ogohlantirish chiqadi
   (kuryer bilan oxirgi aloqa vaqti bilan); to'smaydi.
-- Rad etgan kuryerga o'sha buyurtma qayta taklif qilinmaydi. Qo'lda biriktirilgan bo'lsa rad etish darhol
-  `released` + xabar; avtomatik bo'lsa navbatdagi nomzod, ko'pi bilan 3 marta.
+- **Qaytarilgan ovqat uchun `retry` yo'q** (409 `already_returned`): buyurtma `on_the_way` da, undan faqat `delivered`
+  va `canceled` ga o'tiladi (`OrderStatus::allowedTransitions`), qayta olib ketishni kutishga qaytib bo'lmaydi. Xodim
+  buyurtmani bekor qiladi, mijoz hali ham istasa yangisini ochadi.
+- **Rad etish** (`delivery_declines`): kuryer va yetkazishga bitta qator, qayta yozilsa yangilanadi (oxirgi sabab va
+  `declined_at`, `count`; `DeliveryDecline::record`, buyurtma qulfi ostida). Javobsiz qolgan taklifni
+  `ExpireDeliveryOffers` `no_answer` sababi bilan yozadi (kuryerga tanlov sifatida ko'rsatilmaydi). Qatori bor kuryerga,
+  sababidan qat'i nazar, o'sha buyurtma avtomatik taklif qilinmaydi (`candidates()`).
+- **Kim tanlagan**: `deliveries.assigned_by` bo'sh = avtomatik tanlangan (dispetcher taklifi yoki
+  `DeliveryMove::courierAutoPicked`), to'ldirilgan = xodim qo'lda biriktirgan; har biriktirishda `DeliveryTracker` yozadi.
+  Qo'lda biriktirilgan kuryer rad etsa yoki javob bermasa darhol `released` + xodimga xabar; avtomatik bo'lsa navbatdagi
+  nomzod, ko'pi bilan 3 marta (`courier.offers.max_per_order`).
+- **Yo'lda topshirish** (13): `cash_held_by` (summa 0 bo'lsa ham yoziladi) yangi kuryer tasdiqlaguncha **eski** kuryerda
+  qoladi, shuning uchun alohida ustun yo'q. `handover_pending` paytida yetkazish ikkalasining ro'yxatida
+  (`Delivery::scopeActiveFor`): yangisi `handover {role: from}` (kimdan olishi), eskisi `{role: to}` (kimga berishi) ni
+  mijoz va manzilsiz ko'radi; ikkalasining `rev` i siljiydi (`RevisionMap`: `courier_id`, `cash_held_by`).
+- **Bekor qilingan, ovqati qaytmagan** yetkazish (`return_pending`) kuryerning faol ro'yxatida qoladi: "ovqatni
+  qaytaring"; qaytgach chiqadi. Smenani to'smaydi.
 - `sequence` = qabul qilish tartibi, faqat ko'rsatish uchun; olib ketish va topshirish istalgan tartibda.
 - **Vaqt**: `sync` tanasidagi `sent_at` bo'yicha bitta siljish (`server_now − sent_at`) to'plamning hamma
-  `occurred_at` iga qo'llanadi; natija biriktirilgan vaqt va "hozir" oralig'iga qisiladi, qisilgan bo'lsa `clock_skew`.
+  `occurred_at` iga qo'llanadi; natija biriktirilgan vaqt va "hozir" oralig'iga qisiladi (alohida holat yoki belgi yo'q).
 - 7B eslatmasi: 40 soniyalik takliflar uchun daqiqalik ish o'rniga har taklifga kechiktirilgan ish.
 
 ### 5.3. Naqd pul va daromad
@@ -266,10 +285,12 @@ Qoidalar:
 Hisob: `courier_cash_accounts.balance` = kuryer qo'lidagi, do'konga tegishli pul. Har yozuv hisob qatori qulfi
 ostida, `balance_before/after` bilan, faqat qo'shiladi.
 
-**Olinadigan summa**: `delivered` paytida qulflangan buyurtmadan: `payment_method = cash` bo'lsa `total_price`, aks
-holda 0. `deliveries.cash_to_collect` faqat oxirgi ko'rsatilgan qiymat. To'lanmagan onlayn buyurtma: `paid = false`,
+**Olinadigan summa**: `delivered` paytida qulflangan buyurtmadan: `payment_method = cash` va hali to'lanmagan
+(`payment_status != paid`) bo'lsa `total_price`, aks holda 0: do'konda naqd to'langan buyurtmadan yig'ilmaydi, `S` ham 0
+va `cash_collected` so'ralmaydi. `deliveries.cash_to_collect` oxirgi ko'rsatilgan qiymat; topshirilgandan keyin ilova shuni
+ko'rsatadi (buyurtma keyin `paid` bo'lsa ham). To'lanmagan onlayn buyurtma: `paid = false`,
 `cash_to_collect = 0`, belgi `unpaid_online`; bunday buyurtmada `cash_collected: true` qabul qilinadi, hech narsa
-yozilmaydi, muammo yozuvi ochiladi. `cash_required` faqat naqd usulga tegishli.
+yozilmaydi, muammo yozuvi ochiladi. `cash_required` faqat olinadigan summa bor buyurtmaga tegishli.
 
 | Hodisa | Yozuv | Kim | Shart | Takror |
 |---|---|---|---|---|
@@ -334,7 +355,9 @@ chiqaradi):
 `cash_held_amount` olib ketishda qotadi, `collected` topshirishda o'qiladi; bugun marketpleys buyurtmasi summasini
 yaratilgandan keyin hech narsa o'zgartirmaydi **[T]**.
 
-**Qulflar**: buyurtma → kuryer hisobi → smena, boshqa tartib yo'q.
+**Qulflar**: buyurtma → kuryer hisobi → smena, boshqa tartib yo'q. `deliveries` qatori buyurtmadan keyin va `FOR NO KEY
+UPDATE` bilan olinadi (`DeliveryWriter::of`): `sync` amali buyurtma qulfini kutayotganda `courier_ops.delivery_id` kaliti
+orqali shu qatorni ushlab turadi, `FOR UPDATE` bilan ikkalasi bir-birini kutib qolardi.
 - Hisob qatori `FOR NO KEY UPDATE`. Ikki hisob kerak bo'lsa (ko'chirish) id o'sish tartibida. `cash_held_*` ning har
   yozuvi eski va yangi `cash_held_by` hisobi qulfi ostida.
 - Kassa amali: hisob → `PosShift::lockForMoney` → shundan keyingina birinchi `INSERT` (choy puli to'lovi smenadan keyin
@@ -389,16 +412,33 @@ Pul: `numeric(12,2)`.
 |---|---|---|---|
 | `courier_settings` (K1) | store_id, offer_mode, offer_timeout_s (180), decline_enabled, confirmation, pickup_requires_ready, max_active (3), fail_wait_s (600), fail_return_after_s (1200), arrival_radius_m (150), tracking_required, track_idle, end_shift_with_cash (`warn`\|`block`), pay_mode (`none`\|`per_delivery`\|`delivery_fee`), pay_amount, cash_limit (standart 0) | unikal `(store_id)` | doimiy |
 | `courier_shifts` (K1) | id, uuid, store_id, branch_id?, courier_id, device_id?, started_at, ended_at?, end_reason?, needs_reassign, deliveries_count, cash_collected, earnings | unikal qisman `(courier_id) WHERE ended_at IS NULL`; `(store_id, ended_at)` | doimiy |
-| `deliveries` (K1) | id, uuid, store_id, branch_id?, order_id, courier_id?, courier_kind (`own`; `fleet` 7B), state, source (`app`, `legacy`), offer_expires_at?, offers_count, assigned_by?, sequence, accepted_at?, picked_up_at?, arrived_at?, failed_at?, completed_at?, returned_at?, handover_pending, return_pending, cash_to_collect, cash_booked_at?, cash_held_by?, cash_held_amount?, pay_mode?, confirm_mode, confirm_result?, code_attempts, disputed, unpaid_online, arrived_lat/lng?, done_lat/lng/accuracy_m?, dropoff_distance_m?, fail_reason?, fail_note?, earning_amount?, version | unikal `(order_id)`; `(courier_id, state)`; `(store_id, branch_id, state)`; qisman `(offer_expires_at) WHERE state = 'offered'`; qisman `(cash_held_by) WHERE cash_held_by IS NOT NULL` | qator doimiy; **`arrived_*` va `done_*` koordinatalari 30 kundan keyin tozalanadi** (masofa qoladi) |
-| `delivery_events` (K1) | id, store_id, delivery_id, courier_id?, actor_id?, type, source, occurred_at, received_at, op_id?, payload jsonb (kod va koordinatasiz) | `(delivery_id, id)`; unikal qisman `(store_id, op_id)` | 180 kun |
-| `delivery_declines` (K1) | id, store_id, delivery_id, courier_id, reason, note?, created_at | unikal `(delivery_id, courier_id)` | 180 kun |
-| `courier_ops` (K1) | id, store_id, op_id, courier_id, device_id?, seq, type, delivery_id?, status, reason?, occurred_at, received_at | unikal `(store_id, op_id)`; `(courier_id, id)` | 30 kun |
-| `courier_sync_issues` (K1) | id, uuid, store_id, branch_id?, courier_id, delivery_id?, op_id?, type, reason, payload jsonb (kodsiz), resolved_by?, resolved_at?, decision? | `(store_id, resolved_at)` | doimiy |
+| `deliveries` (K1) | id, uuid, store_id, branch_id?, order_id, courier_id?, courier_kind (`own`; `fleet` 7B), state, offer_expires_at?, offers_count, assigned_by? (bo'sh: avtomatik tanlangan), sequence, assigned_at? (har biriktirishda yoziladi, bo'shatishda tozalanadi; `times.assigned_at`), accepted_at?, picked_up_at?, arrived_at?, failed_at?, completed_at?, returned_at?, ended_at? (`delivered` yoki `canceled` bo'lgan vaqt), handover_pending, return_pending, cash_to_collect, cash_booked_at?, cash_held_by? (ovqat kimda: summa 0 bo'lsa ham yoziladi), cash_held_amount?, pay_mode?, confirm_mode, confirm_result?, code_attempts, disputed, unpaid_online, arrived_lat/lng?, arrived_distance_m?, arrived_far?, done_lat/lng/accuracy_m?, dropoff_distance_m?, fail_reason?, fail_note?, earning_amount?, version | unikal `(order_id)`; `(courier_id, state)`; `(courier_id, ended_at)` (tarix); `(store_id, branch_id, state)`; qisman `(offer_expires_at) WHERE state = 'offered'`; `(cash_held_by) WHERE cash_held_by IS NOT NULL`; `(ended_at)` koordinatasi borlar; `(id)` topshirilgan, puli yozilmaganlar. CHECK: kuryer `released`/`canceled` dan boshqa hamma holatda bor, `released` da yo'q; `offered` da muddat; `delivered` da `completed_at`; `failed` da sabab va vaqt; `return_pending` faqat `canceled` da; `ended_at` aynan `delivered`/`canceled` da | qator doimiy; **`arrived_lat/lng` va `done_lat/lng` `ended_at` dan 30 kun keyin tozalanadi** (masofalar va `arrived_far` qoladi) |
+| `delivery_events` (K1) | id, store_id, delivery_id, courier_id?, actor_id?, type, source, occurred_at, received_at, op_id?, payload jsonb (kod va koordinatasiz) | `(delivery_id, id)`; `(store_id)`; unikal qisman `(store_id, op_id)`: server to'ldirgan (tashlab ketilgan) qadamlar `op_id` siz, faqat amalning o'z qatori `op_id` bilan | 180 kun |
+| `delivery_declines` (K1) | id, store_id, delivery_id, courier_id, reason (+ `no_answer`: faqat tizim), note?, count, declined_at, created_at (birinchi rad) | unikal `(delivery_id, courier_id)`, qayta yozish yangilaydi; `count >= 1` | 180 kun (`declined_at`) |
+| `courier_ops` (K1) | id, store_id, op_id, courier_id, device_id?, seq, type, delivery_id?, status, reason?, result_data jsonb? (saqlangan natijaning `data` si; kod, koordinata, telefon, manzil hech qachon), occurred_at, received_at | unikal `(store_id, op_id)`; `(courier_id, id)` | 30 kun |
+| `courier_sync_issues` (K1) | id, uuid, store_id, branch_id?, courier_id, delivery_id?, op_id?, type, reason, payload jsonb (kodsiz), resolved_by?, resolved_at?, decision? | `(store_id, resolved_at)`; unikal qisman `(delivery_id, reason) WHERE resolved_at IS NULL`: bir xil sababli kech amallar bitta ochiq muammo | doimiy |
 | `telegram_order_messages` (K1) | id, store_id, order_id, user_id, chat_id, message_id, kind, created_at | unikal `(chat_id, message_id)`; `(order_id, user_id)` | 30 kun |
 | `courier_cash_accounts` (K2) | id, store_id, courier_id, balance (manfiy bo'lishi mumkin), cash_limit? | unikal `(store_id, courier_id)` | doimiy |
 | `courier_cash_entries` (K2) | id, uuid, store_id, branch_id?, courier_id, type (`collected`, `handover`, `payout`, `fee_kept`, `goods_lost`, `shortage`, `non_cash`, `adjustment`), amount (ishorali), balance_before, balance_after, order_id?, delivery_id?, handover_id?, performed_by?, note?, created_at | uchta unikal qisman `(delivery_id)`: `type IN ('collected', 'goods_lost')`; `type IN ('non_cash', 'adjustment')`; `type = 'fee_kept'`; `(courier_id, id)` | doimiy |
 | `courier_cash_handovers` (K2) | id, uuid, store_id, branch_id?, courier_id, direction (`in`\|`out`), balance_before, counted_amount, source (`till`, `staff`, `self`), received_by, shift_id?, cash_movement_id?, note?, created_at | `(courier_id, id)` | doimiy |
 | `courier_earnings` (K2) | id, uuid, store_id, branch_id?, courier_id, kind (`delivery`, `adjustment`), amount, delivery_id?, rule jsonb, business_date, created_at | unikal qisman `(delivery_id) WHERE kind = 'delivery'`; `(courier_id, business_date)` | doimiy |
+
+**Hisobni o'chirish (shaxsiy ma'lumot ro'yxati, K1 jadvallari).** Inventar testi merge'dan keyin shu qatorlar
+tasniflanmaguncha yiqiladi (shunday mo'ljallangan):
+
+| Nima | Hisob o'chirilganda |
+|---|---|
+| `users` ga 11 FK: `courier_shifts.courier_id`; `deliveries.courier_id`, `.assigned_by`, `.cash_held_by`; `delivery_events.courier_id`, `.actor_id`; `delivery_declines.courier_id`; `courier_ops.courier_id`; `courier_sync_issues.courier_id`, `.resolved_by`; `telegram_order_messages.user_id` | hammasi `NO ACTION`: `users` qatori anonimlashtiriladi, o'chirilmaydi; havolalar qoladi. `actor_id` faqat xodim emas (o'z buyurtmasini bekor qilgan mijoz ham): `orders.cancelled_by` kabi |
+| `telegram_order_messages` (`chat_id` = kuryerning Telegram id'si) | qatorlar `user_id` bo'yicha **o'chiriladi** |
+| `deliveries.arrived_lat/lng`, `done_lat/lng` (30 kungacha mijoz eshigi), `fail_note` | mijoz o'chirilganda uning buyurtmalarida `NULL`; kuryer o'chirilganda uning yetkazishlarida `NULL` |
+| `delivery_declines.note` | kuryer o'chirilganda `NULL` |
+| `delivery_events.payload`, `courier_sync_issues.payload` (erkin matn: izoh) | mijoz buyurtmalarida va kuryer qatorlarida matn kalitlari (`note`) olib tashlanadi |
+| `courier_ops` | shaxsiy matn yo'q (`result_data`: son va summa), 30 kunda o'chadi |
+| `courier_shifts.device_id`, `courier_ops.device_id` | `NO ACTION`: qurilma qatori uzib, bo'shatiladi (o'chiruvchining mavjud zaxira yo'li) |
+| `idempotency_keys` | bu to'lqin javoblarida mijoz ma'lumoti yo'q (quyida), qo'shimcha ish kerak emas |
+
+`hasStaffHistory` endi `courier_shifts.courier_id` ni ham so'raydi (topshirgan buyurtmasi yo'q, lekin smenasi bor kuryer
+do'kon yozuvlarida nomini yo'qotmasin); K2 da nol bo'lmagan balans o'chirishni to'sadi.
 
 Saqlanmaydi: marshrut (iz). Jonli nuqta faqat `redis-geo` da 180 s. Kuryer koordinatasi bazada faqat ikki nuqta:
 yetib kelgan va topshirgan (yoki yetkaza olmagan) joy, 30 kun.
@@ -410,7 +450,7 @@ bog'liq kuryer qatorlari); kassa bootstrap'i `features.courier_app`.
 
 **Yopiq dunyo tekshiruvlari** (har to'lqinda integrator nomma-nom yangilaydi): `TenantRlsInventoryTest` va
 `TenantRls::TABLES`; `ci.yml:389-392` dagi son (37 → K1 dan keyin 45 → K2 dan keyin 49); `RevisionMapCoverageTest`
-(`deliveries`: `[USER, courier_id]`, o'zgarganda **eski** kuryer ham; `courier_shifts`, `courier_cash_accounts`:
+(`deliveries`: `[USER, courier_id]`, o'zgarganda **eski** kuryer ham, va `[USER, cash_held_by]`: topshirish tasdiqlanguncha eski kuryer ham o'qiydi; `courier_shifts`, `courier_cash_accounts`:
 `[USER, courier_id]`; qolganlari `NONE`: filial kassalari kuryer bosishidan qayta o'qimasin); `TenantFkActionsTest`;
 `BranchDeletionReferencesTest`; `StoreScopeInventoryTest`; `CrossTenantRouteTest` (`tests/Feature/Tenancy/routes.php`)
 va `TenantMiddlewareCoverageTest`; `QueuedJobsUnboundTest` (yangi ishlar); `FpmPoolRoutingTest`.
@@ -418,7 +458,8 @@ va `TenantMiddlewareCoverageTest`; `QueuedJobsUnboundTest` (yangi ishlar); `FpmP
 Redis: umumiy — `courier:shift:{shiftId}`, kuzatuv egalik keshi (60 s). `redis-geo` (K3, 256 MB, `allkeys-lru`,
 diskka yozmaydi) — `courier:pos:{courierId}` TTL 180 s, `courier:hb:{courierId}` TTL 35 daqiqa.
 Jurnalga hech qachon tushmaydi: koordinata, mijoz telefoni, manzil, tasdiqlash kodi, tokenlar. `Idempotency-Key`
-javob nusxasida shaxsiy ma'lumot bo'lmasin: `accept` faqat `{state, version}` qaytaradi.
+javob nusxasida shaxsiy ma'lumot bo'lmasin: `accept` faqat `{state, version}`, xodimning yetkazish ustidagi har yozuvi
+faqat `{uuid, state, version}` qaytaradi (panel ro'yxatni qayta o'qiydi).
 
 ## 7. API shartnomasi (muzlatilgan)
 
@@ -427,15 +468,18 @@ Hammasi `/api/v1` ostida. Javob `{success, message, data}`; xato `{success: fals
 
 | Guruh | Middleware | php-fpm hovuzi |
 |---|---|---|
-| `/courier/*` | `auth:sanctum, staff.store, tenant, feature:courier_app, courier.access, throttle:courier` (120/daqiqa) | `default` |
+| `/courier/*` | `courier.envelope, auth:sanctum, not-staff-session, staff.store, tenant, feature:courier_app, courier.access, throttle:courier` (120/daqiqa) | `default`; `sync` o'z `location`'ida, tana ≤ 64 KB (413 `payload_too_large`) |
 | `/courier/locations` | faqat `ingest` tokeni; o'z nginx `location`'i, tana ≤ 16 KB | `geo` (yangi, 2 ishchi) |
-| `/dispatch/*` (xodim: panel va Mini App) | `auth:sanctum, staff.store, tenant, feature:courier_app` + ruxsat | `default` (ro'yxatlar ko'pi bilan har 15 s) |
+| `/dispatch/*` (xodim: panel va Mini App) | `courier.envelope, auth:sanctum, not-staff-session, staff.store, tenant, feature:courier_app, throttle:api` + ruxsat | `default` (ro'yxatlar ko'pi bilan har 15 s) |
 | `/pos/courier-cash/*`, `/pos/shifts/{uuid}/courier-cash` | `auth:device` + PIN | `critical` |
 | `/orders/{uuid}/tracking` | mijoz | `market` |
 
 Yozuvchi so'rovlarda `Idempotency-Key` **majburiy**: yangi middleware `idempotency.required` (400
 `idempotency_key_required`); pul amallari tranzaksiya ichida `markApplied()` chaqiradi. `sync` bundan mustasno
-(`op_id`). Umumiy xatolar: 401, 403 `courier_app_off`, 426 `app_outdated` (faqat kirish, `me`, `shift/start`), 429.
+(`op_id`). Umumiy xatolar: 401, 403 `courier_app_off`, 403 `staff_session_not_allowed` (kassadagi 4 xonali PIN sessiyasi:
+ikkala guruhda ham yopiq), 404 `not_found` (UUID bo'lmagan `{uuid}`, 18 raqamdan uzun `{id}` ham shu konvertda), 426
+`app_outdated` (faqat kirish, `me`, `shift/start`), 429. Rad javobida `data` doim obyekt: aytadigan gap bo'lmasa `{}`,
+hech qachon `[]` (`courier.envelope`; 401 konvertsiz qoladi).
 
 **Shartnoma manbai**: K1-S0 (va K2-S0, K3-S0) hamma yo'lni FormRequest, javob resursi va 501 tanasi bilan qo'shadi,
 interfeyslar va hodisa sinflarini yaratadi, `openapi.json`, `schema.d.ts` va Dart mijozni o'sha commit'da qayta
@@ -448,42 +492,75 @@ shakllar (`cash.entries[]`, sabab ro'yxatlari, `gps.idle`, sozlama tanasi) S0 da
 ```
 Delivery {uuid, order_uuid, order_code, state, version, sequence, offer_expires_at?,
   pickup {branch_name, address, phone, lat, lng},
-  dropoff {address, entrance?, floor?, apartment?, note?, lat?, lng?},
-  customer {first_name, phone} | null,          // yakundan 2 soat keyin va tarixda null
-  items [{name, quantity, note?}],
+  dropoff {address, entrance?, floor?, apartment?, note?, lat?, lng?} | null,   // kuryerga: bekor qilingach darhol, ended_at dan 2 soat keyin, tarixda, eski kuryerga null
+  customer {first_name, phone} | null,          // kuryerga: taklifda null; dropoff null bo'lgan joyda ham null
+  items [{name, quantity, note?}],   // note: `customer` null bo'lsa null
   payment {method, paid, cash_to_collect, total, delivery_fee, due_at_pickup},   // 5.4: hozir olib ketsa to'lanadigan summa
   confirmation "none"|"code", code_attempts_left?,
   earning?,
   flags {disputed, far_from_dropoff, handover_pending, return_pending, unpaid_online},
   fail? {reason, note?, failed_at, can_return_at},
-  times {assigned_at, accepted_at?, picked_up_at?, arrived_at?, completed_at?, returned_at?}}
-Shift {uuid, state "open"|"ended", started_at, ended_at?, end_reason?, needs_reassign}
+  handover {role "from"|"to", name, phone?} | null,   // handover_pending: topshirishdagi BOSHQA kuryer; from = undan ol, to = unga ber
+  times {assigned_at, accepted_at?, picked_up_at?, arrived_at?, completed_at?, returned_at?, ended_at?}}
+Shift {uuid, state "open"|"ended", started_at, ended_at?, end_reason?, needs_reassign, this_device}
 Ingest {token, expires_at, url}
 CashEntry {uuid, type, amount, balance_after, order_code?, note?, created_at}
 ```
+
+- **Taklif** filial, manzil va pulni ko'rsatadi, mijozning ismi va telefonini emas. Masofa maydoni yo'q: ilova uni
+  `pickup` va `dropoff` nuqtalaridan hisoblaydi. Xodim mijoz va manzilni doim ko'radi.
+- `flags.far_from_dropoff` = `arrived_far` (kuryer "shu yerdaman" ni `arrival_radius_m` dan uzoqdan tasdiqlagan) **yoki**
+  `dropoff_distance_m > arrival_radius_m` (topshirgan nuqta uzoq).
+- `this_device`: smena so'rovchi tokenining qurilmasida ochiq; `false` bo'lsa shu telefonda ishlash uchun `takeover`
+  kerak. Xodim javobida doim `false`.
 
 ### 7.2. Kuryer
 
 | Metod, yo'l | So'rov | Javob `data` | Xato `reason` | Takror |
 |---|---|---|---|---|
-| `GET /courier/me` | — | `{courier {id, name, phone, store, branch?, permissions[]}, shift?, ingest?, settings {offer_mode, offer_timeout_s, decline_enabled, decline_reasons[], confirmation, fail_reasons[], fail_wait_s, fail_return_after_s, arrival_radius_m, max_active, tracking_required, end_shift_with_cash, pay_mode}, gps {active {sample_s, min_distance_m, upload_s}, idle {…}?, paused {heartbeat_s}, max_batch, max_age_s} \| null, cash {balance, held, limit}, release {state, latest, url}, server_time, rev}` | — | ETag |
-| `POST /courier/shift/start` | `{device_uuid, takeover?, lat?, lng?}` | `{shift, ingest?, gps?}` | 403 `blocked`; 409 `shift_on_other_device` (`data.takeover: true`); 422 `notifications_required`; 426 | ochiq smena |
+| `GET /courier/me` | — | `{courier {id, name, phone, store, branch?, permissions[]}, shift?, ingest?, settings {offer_mode, offer_timeout_s, decline_enabled, decline_reasons[], confirmation, fail_reasons[], fail_wait_s, fail_return_after_s, arrival_radius_m, max_active, tracking_required, end_shift_with_cash, pay_mode}, gps {active {sample_s, min_distance_m, upload_s}, idle {…}?, paused {heartbeat_s}, max_batch, max_age_s} \| null, cash {balance, held, limit}, release {state, latest, url}, server_time, rev}` | — | ETag; 304 da `server_time` yo'q: ilova oxirgisini saqlaydi, soat farqini doim `sync` javobidan oladi |
+| `POST /courier/shift/start` | `{device_uuid, takeover?, notifications_enabled?, lat?, lng?}` | `{shift, ingest?, gps?}` | 409 `shift_on_other_device` (`data.takeover: true`; ochiq smena boshqa do'konda bo'lsa `false`: ko'chirib bo'lmaydi); 422 `notifications_required`, `tracking_required` (K3 dan); 426 | ochiq smena |
 | `POST /courier/shift/end` | `{}` | `{shift}` | 409 `active_deliveries` (`data.deliveries[]`), `cash_in_hand` (`data.balance`) | 200 |
 | `GET /courier/deliveries?scope=active` | — | `{deliveries[], rev}` | — | ETag |
-| `GET /courier/deliveries?scope=history&from&to&cursor` | — | `{deliveries[], next_cursor?}` (mijoz `null`, manzilsiz) | — | — |
+| `GET /courier/deliveries?scope=history&from&to&cursor` | kunlar `ended_at` bo'yicha; bo'sh: oxirgi 30 kun, ko'pi bilan 90 kun | `{deliveries[], next_cursor?}` (mijoz `null`, manzilsiz) | 422 | — |
 | `GET /courier/deliveries/{uuid}` | — | `Delivery` | 404 | — |
 | `POST /courier/deliveries/{uuid}/accept` | `{}` | `{state, version}` | 409 `offer_expired`, `not_assigned` | 200 |
-| `POST /courier/deliveries/{uuid}/decline` | `{reason, note?}` | `{}` | 403 `decline_disabled`; 409 `already_picked_up`, `not_assigned` | 200 |
-| `POST /courier/sync` | `{device_uuid, sent_at, ops: [{op_id (UUIDv7), seq, type, delivery_uuid, occurred_at, offline, payload}]}` (1–50) | `{results: [{op_id, status, reason?, data?, delivery?}], rev, server_time}` | 422 (shakl: hech biri qo'llanmaydi); 403 `device_mismatch` | `op_id` |
+| `POST /courier/deliveries/{uuid}/decline` | `{reason, note?}` (`other` da izoh majburiy) | `{}` | 403 `decline_disabled`; 409 `already_picked_up`, `not_assigned` | 200 |
+| `POST /courier/sync` | `{device_uuid, sent_at, ops: [{op_id (UUIDv7), seq, type, delivery_uuid, occurred_at, offline, payload}]}` (1–50) | `{results: [{op_id, status, reason?, data?, delivery?}], rev, server_time}` | 422 (shakl), 403 `device_mismatch` (`data.takeover: true`), 403 `device_invalid`, 413 (64 KB): hech biri qo'llanmaydi | `op_id` |
 | `GET /courier/cash` | — | `{balance, held, limit, entries: CashEntry[] (oxirgi 50), next_cursor?}` | — | — |
 | `GET /courier/earnings?from&to` | — | `{total, deliveries, cash_collected, days [{date, deliveries, amount}]}` | — | — |
 | `POST /courier/locations` (K3) | `{points: [{t, lat, lng, acc, spd?, hdg?, bat?, mock?}] (0–50), sent_at}`, gzip mumkin | `{accepted, upload_s, sample_s, rev, shift "open"\|"ended"}` | 401 `ingest_invalid`; 429; 503 `geo_unavailable` | zararsiz |
 
+`shift/start` radlari (`ShiftStartRefusal`): `notifications_required` faqat ilova `notifications_enabled: false` deb
+aniq yuborganda **va** do'kon `offer_mode = offer` bo'lganda qaytadi; maydon yuborilmasa "noma'lum" hisoblanadi va rad
+etilmaydi. `tracking_required` (do'kon kuzatuvni talab qiladi, ilova kuzata olmaydi) K1-S0 da shartnomaga kiradi
+(enum, fikstura), K3 gacha hech qachon qaytmaydi.
+
 `sync` qoidalari:
+- **Soat**: javobning yuqori darajasida `server_time` (ISO) bor. Ilova o'z soatining farqini shundan o'zi hisoblaydi;
+  `clock_skew` degan holat ham, rad sababi ham yo'q (server amalni soat farqi uchun rad etmaydi; `too_old` 72 soat
+  qoidasi `occurred_at` bo'yicha qoladi).
+- **Shakl** (422, hech bir amal qo'llanmaydi): `op_id` UUIDv7, `op_id` ham `seq` ham to'plamda takrorlanmaydi, `lat` va
+  `lng` birga, vaqtlar ISO 8601 mintaqa bilan (0, 3 yoki 6 kasr raqam). Telefon soati istagancha noto'g'ri bo'lishi
+  mumkin (`sent_at` bo'yicha siljitiladi), shuning uchun faqat 1970–2100 dan tashqari vaqt rad etiladi.
+- **Qurilma**: tanadagi `device_uuid` token qurilmasi bo'lmasa 403 `device_invalid` (qayta kirish). Smena boshqa qurilmada
+  ochiq bo'lsa 403 `device_mismatch` + `takeover: true` (ilova `shift/start` ni `takeover: true` bilan taklif qiladi, keyin
+  o'sha to'plamni yuboradi). Ikkalasida ham ilova navbatni **saqlaydi**. Ochiq smena shart emas: smena tugagach yoki
+  smenasiz yuborilgan navbat kuryerniki bo'lgan (yoki hozir uniki) yetkazishlarga qo'llanadi.
+- **Boshqa kuryer ishlatgan `op_id`**: `rejected: not_assigned`, `delivery: null`; uning saqlangan natijasi hech qachon
+  ko'rsatilmaydi.
+- **Kodsiz topshirish** (`code` rejimi): onlayn `confirmation_required`; `offline: true` bo'lsa ovqat allaqachon berilgan,
+  shuning uchun noto'g'ri kod kabi qo'llanadi va belgilanadi (`confirm_result = code_mismatch`, `disputed`, muammo yozuvi).
+- **Takror `op_id`**: saqlangan natija qaytadi, `data` bilan birga (`courier_ops.result_data`): qo'llangan amal
+  `duplicate`, rad etilgani o'sha `reason` va o'sha `data` (qayta hisoblanmaydi). Fikstura:
+  `courier.sync.result.repeated`. Istisno: onlayn `code_invalid`, `confirmation_required`, `code_locked` yoki
+  `cash_limit` bilan rad etilgan amal `offline: true` bilan qaytsa, offline amal sifatida **bir marta** qayta hal
+  qilinadi. Boshqa yetkazish yoki boshqa tur bilan kelgan eski `op_id`: `invalid_state`.
 - `status`: `applied`, `duplicate` (bajarilgan deb o'qiladi), `rejected` (yakuniy), **`retry`** (vaqtinchalik xato,
   masalan qulf kutish; `courier_ops` ga yozilmaydi; ilova o'sha `op_id` bilan qayta yuboradi). Bir yetkazishda
   birinchi `retry` dan keyin o'sha `delivery_uuid` ning to'plamdagi qolgan amallari qo'llanmasdan `retry` qaytadi;
-  boshqa yetkazishlar davom etadi.
+  boshqa yetkazishlar davom etadi. Bitta to'plamga 15 s: ulgurmagan amallar tegilmasdan `retry` qaytadi. Kutilmagan
+  xato (qulf kutish emas) bir amalda 10 marta takrorlansa: `rejected: too_old` va muammo yozuvi.
 - `seq`: qurilma bo'yicha qat'iy o'suvchi; server `(delivery_uuid, seq)` tartibida qo'llaydi. Tashlab ketilgan qadam
   to'ldiriladi (`accepted` holatida `delivered` kelsa `picked_up` `source = app` bilan yoziladi), rad etilmaydi.
 - Amal avval `courier_ops` qatorini egallaydi (unikal `(store_id, op_id)`); bir vaqtdagi takror indeksda kutadi va
@@ -496,23 +573,28 @@ CashEntry {uuid, type, amount, balance_after, order_code?, note?, created_at}
 |---|---|---|
 | `picked_up` | `{}` | `not_assigned`, `order_canceled`, `not_ready`, `invalid_state`, `too_old`, `cash_limit` + `data.due` (faqat `offline: false`; K1-S0 da shartnomaga kiradi, K2 da ishlaydi) |
 | `arrived` | `{lat?, lng?, acc?, far?}` | `not_assigned`, `order_canceled`, `invalid_state`, `too_old` |
-| `delivered` | `{code?, cash_collected, lat?, lng?, acc?}` | yuqoridagilar + `confirmation_required`, `code_invalid` (`offline: false`), `code_locked` (5 xato; hisob `sync` va Mini App `/complete` uchun umumiy), `cash_required` |
+| `delivered` | `{code?, cash_collected, lat?, lng?, acc?}` | yuqoridagilar + `confirmation_required`, `code_invalid`, `code_locked` (uchalasi faqat `offline: false`; qulf 5 xatodan keyin; hisob `sync` va Mini App `/complete` uchun umumiy), `cash_required` |
 | `failed` | `{reason, note?, call_attempts?, lat?, lng?}` | yuqoridagilar + `wait_required` |
-| `returned` | `{}` | `invalid_state` (na `canceled`+`return_pending`, na `failed`), `wait_required`, `too_old` |
+| `returned` | `{}` | `not_assigned`, `invalid_state` (na `canceled`+`return_pending`, na `failed`), `wait_required`, `too_old` |
 
 ### 7.3. Xodim, kassa, mijoz
+
+`/dispatch/deliveries/{uuid}/*` ning har yozuvi `Natija {uuid, state, version}` qaytaradi va ixtiyoriy `version?` oladi
+(sahifa ko'rsatgan versiya): u eskirgan bo'lsa 409 `version_conflict` (`data.version`, `data.state`: hozirgilari) va hech
+narsa bajarilmaydi (yuborilmasa tekshirilmaydi). Masalan, kuryer hozirgina olib ketgan buyurtmani "qayta biriktirish" yo'lda
+topshirishga aylanib qolmaydi. Smena yopish, muammo qarori va sozlamalarda `version` yo'q.
 
 | Metod, yo'l | Ruxsat | So'rov → javob | Xato |
 |---|---|---|---|
 | `GET /dispatch/couriers/live` | `orders.assign_courier` | → `[{courier {id, name}, on_shift, online, needs_reassign, active_deliveries, last_seen_s?, position? {lat, lng, age_s}}]`; `cash_balance` faqat `courier_cash.manage` bilan | — |
 | `POST /dispatch/couriers/{id}/shift/end` | o'sha | → `{shift}` (audit) | 409 `active_deliveries` |
-| `GET /dispatch/deliveries?state&branch_id&held&cursor` | o'sha | → `Delivery[]` + `courier {id, name}`, `last_contact_s?` | — |
-| `POST /dispatch/deliveries/{uuid}/reassign` | o'sha | `{courier_id}` → `Delivery` | 422 `courier_unavailable`; 409 `final_state` |
-| `POST /dispatch/deliveries/{uuid}/pickup` | o'sha; `override_limit`: `courier_cash.manage` + audit | `{override_limit?}` → `Delivery` (mavjud `POST /orders/{uuid}/status` ham `override_limit` oladi) | 409 `cash_limit` (`data.due`, `data.assign_first?`), `not_ready` |
-| `POST /dispatch/deliveries/{uuid}/release` | o'sha | → `{}` | 409 `already_picked_up` |
-| `POST /dispatch/deliveries/{uuid}/resolve-failure` | `retry`: o'sha; `cancel`: `orders.cancel` | `{decision, cancel_reason?}` → `Delivery` | 409 `not_failed` |
-| `POST /dispatch/deliveries/{uuid}/override-confirm` | `orders.assign_courier` | `{reason}` → `Delivery` (7-o'tish, `override`, audit) | 409 `final_state` |
-| `POST /dispatch/deliveries/{uuid}/returned` | o'sha; `lost`: `courier_cash.manage` | `{result "received"\|"lost", note?}` → `Delivery` (5.4; kuryer `returned` dan keyin ham, `cash_held_by` bo'sh bo'lmasa) | 409 `invalid_state` |
+| `GET /dispatch/deliveries?state&branch_id&held&order_uuid&cursor` (`order_uuid`: bitta buyurtmaniki, yakunlangani ham) | o'sha | → `Delivery[]` + `courier {id, name}`, `last_contact_s?` | — |
+| `POST /dispatch/deliveries/{uuid}/reassign` | o'sha | `{courier_id, version?}` → `Natija` | 422 `courier_unavailable`; 409 `final_state`, `version_conflict` |
+| `POST /dispatch/deliveries/{uuid}/pickup` | o'sha; `override_limit`: `courier_cash.manage` + audit | `{override_limit?, version?}` → `Natija` (mavjud `POST /orders/{uuid}/status` ham `override_limit` oladi) | 409 `cash_limit` (`data.due`, `data.assign_first?`), `not_ready`, `version_conflict` |
+| `POST /dispatch/deliveries/{uuid}/release` | o'sha | `{version?}` → `Natija` | 409 `already_picked_up`, `version_conflict` |
+| `POST /dispatch/deliveries/{uuid}/resolve-failure` | `retry`: o'sha; `cancel`: `orders.cancel` | `{decision, cancel_reason?, version?}` → `Natija` | 409 `not_failed`, `already_returned` (`retry`, ovqat qaytgan), `version_conflict` |
+| `POST /dispatch/deliveries/{uuid}/override-confirm` | `orders.assign_courier` | `{reason, version?}` → `Natija` (7-o'tish, `override`, audit) | 409 `final_state`, `invalid_state`, `version_conflict` |
+| `POST /dispatch/deliveries/{uuid}/returned` | o'sha; `lost`: `courier_cash.manage` | `{result "received"\|"lost", note?, version?}` → `Natija` (5.4; kuryer `returned` dan keyin ham, `cash_held_by` bo'sh bo'lmasa) | 409 `invalid_state`, `version_conflict` |
 | `GET /dispatch/issues`, `POST /dispatch/issues/{uuid}/resolve` | `orders.cancel` | `{decision "mark_delivered"\|"dismiss"\|"cash_kept"\|"cash_returned", note}` (5.2) | 422 `decision_not_allowed`; 409 |
 | `GET /dispatch/cash` | `courier_cash.manage` | → `[{courier, balance, held, limit, max_receivable, max_payout, last_received_at?}]` | — |
 | `PUT /dispatch/cash/{courier_id}/limit` | `staff.manage` | `{cash_limit \| null}` → `{limit}` (audit) | 422 |
@@ -526,9 +608,14 @@ CashEntry {uuid, type, amount, balance_after, order_code?, note?, created_at}
 | `POST /pos/courier-cash/{courier_id}/receive` | o'sha | `{counted_amount, shift_uuid, note?, approval_token?}` → `{handover_uuid, cash_movement_uuid, balance}` | 422 `exceeds_due`, `shift_closed`; 409 `busy` |
 | `GET /pos/shifts/{uuid}/courier-cash` | smena hisobotini ko'ruvchi | → `{received, paid_out, prepaid_undelivered, outstanding [{courier, balance}]}` | — |
 | `GET /orders/{uuid}/tracking` (K3) | mijozning o'z buyurtmasi | → `{state, courier {first_name}, position {lat, lng, age_s}?, eta_minutes?, next_poll_s}`; ETag | 404 |
-| `POST /orders/{uuid}/complete` (mavjud) | o'zgarmaydi | ixtiyoriy `{code}` | 422 `confirmation_required`, `code_invalid` (faqat `code` rejimida) |
+| `POST /orders/{uuid}/complete` (mavjud) | o'zgarmaydi | ixtiyoriy `{code}` | 422 `confirmation_required`, `code_invalid` (`data.attempts_left`), `code_locked` (faqat `code` rejimida, buyurtmaning o'z kuryeriga) |
 | `GET /orders` (mavjud, mijoz) | — | `on_the_way` va `code` rejimida `delivery_code` | — |
 | `GET /orders` (mavjud, kuryer) | — | faqat Mini App o'qiydigan maydonlar (K0; bugun butun `User` va `Order` modeli qaytadi) | — |
+
+**K1 da K2 maydonlari** (shaklda qoladi, K1-S2 shunday quradi): `returned` da `result: lost` doim 422
+`decision_not_allowed` (faqat `received` ishlaydi); `pickup` da `override_limit` e'tiborga olinmaydi (limit yo'q);
+`live` da `cash_balance` yo'q; `me.cash` `null`; `shift/end` ning `cash_in_hand` radi qaytmaydi. Pul maydonlari
+fiksturalardagidek `null` yoki 0. K2 ularni yoqadi (`courier_cash.manage`).
 
 Kuzatuv: `position` faqat shu yetkazish kuryerning `picked_up`/`at_customer` yetkazishlari ichida eng kichik
 `sequence` bo'lsa qaytadi; aks holda `position: null`, `state: "delivering_other"`, faqat `eta_minutes` (kuryer boshqa
@@ -619,7 +706,7 @@ Qaytarish: PR revert. Kancalar bayroq o'chiqligida hech narsa yozmaydi.
 |---|---|---|---|
 | K1-S0 | **Shartnoma**: K1 migratsiyalari, modellar, enumlar, `config/courier.php`, `routes/api_courier.php` va `api_dispatch.php` (7.2–7.4 ning K1 yo'llari, FormRequest, resurs, 501), interfeyslar `DeliveryDispatcher`, `DeliveryConfirmation`, `CourierNotifier`, hodisa sinflari, `courier.access`; fiksturalar; `openapi.json`, `schema.d.ts`, Dart mijoz; yopiq dunyo tekshiruvlari (6); nginx hovuz xaritasi (`courier`, `dispatch` → `default`) | `database/migrations`, `app/Domain/Courier/{Models,Enums,Contracts,Http}`, `routes/`, `app/Support/Tenancy/TenantRls.php`, `app/Domain/Realtime/RevisionMap.php`, `backend/docker/nginx.conf`, `packages/api-spec/**`, `packages/ts/api-client`, `tests/Feature/{Tenancy,FpmPoolRoutingTest}*`, `ci.yml` | 6-bo'limdagi hamma tekshiruv yashil; har yo'l 501 va fikstura shakliga mos; boshqa do'kon qatori ko'rinmaydi |
 | K1-S1 | Kuryer tomoni: `me`, smena (qurilma ko'chirish, `needs_reassign`, 16 soat), ro'yxat va tafsilot, `accept`, `decline`, `sync` qo'llovchi, kod, `DeliveryTracker` amalga oshirilishi, ruxsat kaliti. **K0 tekshiruvidan (5.2 Qoidalar)**: holatni o'zgartirmaydigan o'tishlar `OrderStatusService::locked()` ichida; `guard()` avtomatik tanlangan kuryerni (`courierAutoPicked`) smenasiz yoki rad etgan bo'lsa rad etadi; `failed` yetkazishli buyurtma bekor qilinsa `withholdRestock()`; bo'shatishda ochiq Telegram "olaman" tugmalari bekor qilinadi; yo'lda qayta biriktirishda mijozga "Kuryeringiz almashdi: ism, telefon", eski kuryerga `reassigned`; bo'shatish `result->quiet = false` qaytarsa (oshxona tugatgan) xodimlarga "tayyor" xabari | `app/Domain/Courier/{Shifts,Deliveries,Sync,Confirmation}`, testlari | ikki parallel `start` = bitta smena; ikkinchi qurilma 409, `takeover` ko'chiradi; `accept` ikki marta = bitta hodisa; bir xil to'plam ikki marta = bir xil natija; qulf kutishda `retry`, keyingi amallar qo'llanmaydi; `accepted` da `delivered` qadamni to'ldiradi; **har jonli holatda bekor qilish → `canceled`, smena tugaydi**; bekor qilingan oldindan to'langan buyurtmaga oflayn `delivered` → muammo, ikkinchi qaytarim yo'q, holat o'zgarmaydi; `failed → delivered`; `failed` + `returned` smenani bo'shatadi; soati noto'g'ri telefondan oflayn `arrived`+`failed` juftligi `wait_required` bermaydi; Mini App `on_the_way` `offered` qatorni yashirin qabul qiladi; 5 xato kod (ikkala yo'ldan) = `code_locked`; javob kalitlari surati |
-| K1-S2 | Xodim tomoni: `/dispatch/*` (K1 qismi), `DeliveryDispatcher` (nomzodlar `assignableStaff`; tartib: onlayn → kam yuk → bugungi qoida; `max_active`), `ExpireDeliveryOffers` (+ yarim muddatdagi ikkinchi push), smena yopish ishi, `CheckUnacceptedAssignmentsJob` tuzatish, xodimga xabarlar va Telegram tugmalari, push `channelId`/`ttl`, `/complete` da `code`, mijozga `delivery_code`, tozalash ishlari (`delivery_events`, `delivery_declines`, `courier_ops`, koordinatalar), xodimni olib tashlash 409 lari; **`DeviceApp::COURIER` relizlari**: `AdminPosReleaseController` endi `courier` ni qabul qiladi, shuning uchun `PosAppOutdatedNotice::due()` kuryerning shaxsiy qurilmalarini (do'kon id'si bor) terminal deb hisoblab ogohlantirish yubormasligi kerak (kuryer ilovasi o'z yangilanish darvozasiga ega); **kuryerga ketgan Telegram xabarlari yakuniy holatda tahrirlanadi** (ism, telefon, manzil olib tashlanadi): xabar id'si `telegram_order_messages` da, matn tayyor (`TelegramNotificationService::finishedCourierMessage`) | `app/Domain/Courier/{Dispatch,Staff,Notify,Prune}`, `app/Jobs/CheckUnacceptedAssignmentsJob.php`, `app/Services/Push/*`, `app/Services/Telegram*` (kuryer tugmalari), `OrderController::complete`, `OwnerEmployeeController::destroy`, `routes/channels.php` | rad etilgan buyurtma navbatdagiga o'tadi, rad etganga qaytmaydi; 3 rad = `released` + xodimga xabar; menejer nomzod bo'ladi va `/courier/me` oladi; GPS o'chiq do'konda `stale` ishlamaydi; yo'ldagi smena yopilmaydi; bloklangan kuryer yetkazishi bilan `needs_reassign`; yo'ldagi qayta biriktirish `handover_pending`; Telegram "Bekor qilish" tugmasi `canceled` + `return_pending`; push matnida mijoz ma'lumoti yo'q |
+| K1-S2 | Xodim tomoni: `/dispatch/*` (K1 qismi), `DeliveryDispatcher` (nomzodlar `assignableStaff`; tartib: onlayn → kam yuk → bugungi qoida; `max_active`; ko'rikdan keyin tartib quyida, "S2 ko'rigi"), `ExpireDeliveryOffers` (+ yarim muddatdagi ikkinchi push), smena yopish ishi, `CheckUnacceptedAssignmentsJob` tuzatish, xodimga xabarlar va Telegram tugmalari, push `channelId`/`ttl`, `/complete` da `code`, mijozga `delivery_code`, tozalash ishlari (`delivery_events`, `delivery_declines`, `courier_ops`, koordinatalar), xodimni olib tashlash 409 lari; **`DeviceApp::COURIER` relizlari**: `AdminPosReleaseController` endi `courier` ni qabul qiladi, shuning uchun `PosAppOutdatedNotice::due()` kuryerning shaxsiy qurilmalarini (do'kon id'si bor) terminal deb hisoblab ogohlantirish yubormasligi kerak (kuryer ilovasi o'z yangilanish darvozasiga ega); **kuryerga ketgan Telegram xabarlari yakuniy holatda tahrirlanadi** (ism, telefon, manzil olib tashlanadi): xabar id'si `telegram_order_messages` da, matn tayyor (`TelegramNotificationService::finishedCourierMessage`) | `app/Domain/Courier/{Dispatch,Staff,Notify,Prune}`, `app/Jobs/CheckUnacceptedAssignmentsJob.php`, `app/Services/Push/*`, `app/Services/Telegram*` (kuryer tugmalari), `OrderController::complete`, `OwnerEmployeeController::destroy`, `routes/channels.php` | rad etilgan buyurtma navbatdagiga o'tadi, rad etganga qaytmaydi; 3 rad = `released` + xodimga xabar; menejer nomzod bo'ladi va `/courier/me` oladi; GPS o'chiq do'konda `stale` ishlamaydi; yo'ldagi smena yopilmaydi; bloklangan kuryer yetkazishi bilan `needs_reassign`; yo'ldagi qayta biriktirish `handover_pending`; Telegram "Bekor qilish" tugmasi `canceled` + `return_pending`; push matnida mijoz ma'lumoti yo'q |
 | K1-A1 | Ma'lumot qatlami: modellar, repozitoriylar, `CourierStore`, `CourierActionQueue` (kuryer id'siga bog'liq jurnal), yuboruvchi (`retry`, yangi `op_id` qoidasi), yangilash rejasi, jonli kanal, `FakeCourierServer` (fiksturalardan) | `courier/packages/courier_data/lib/src/**` (pul va daromad papkalaridan tashqari) | qayta ochish, uzilgan satr, quvvat uzilishi; `refresh_reused` + 3 kutayotgan amal → qayta kirish → serverda aynan 3; boshqa kuryer kirsa jurnal saqlanadi; eski jurnal formati o'qiladi |
 | K1-A2 | Kirish, hisob tanlash, sozlamalar, qobiq, yangilanish darvozasi, tarjima reyestri, chiqish qoidalari | `courier/lib/src/{features/login,features/settings,shell,l10n}` | 429, kuryer emas; majburiy chiqish mijoz ma'lumotini o'chiradi, jurnalni emas; qo'lda yetkazish bilan chiqish rad; uch tilda bo'sh kalit yo'q |
 | K1-A3 | Smena (joylashuvsiz; pul ogohlantirishi uchun kanca), ro'yxat, tafsilot, taklif oynasi (sanoq, aylanuvchi ovoz), qabul, rad, olib ketdim, yetib keldim, topshirdim (kod), yetkaza olmadim, "do'konga qaytaryapman", "ovqatni qaytaring" holati, `orders.cancel` egasi uchun hal qilish tugmalari | `courier/lib/src/features/{shift,orders,order_detail,confirm,failed,alerts}` | har amal onlayn va oflayn; `canceled` + `return_pending` ekrani; `handover_pending`; 360×640 va 412×860 suratlar, bittasi rus tilida |
@@ -629,19 +716,78 @@ Qaytarish: PR revert. Kancalar bayroq o'chiqligida hech narsa yozmaydi.
 
 Qaytarish: bayroqni o'chirish. Migratsiyalar faqat qo'shadi; PR revert ham xavfsiz.
 **Jonli yetkazishlar bilan o'chirish** (K0 tekshiruvi): bayroq o'chgan zahoti `transition` kuzatuvchini chaqirmaydi,
-ya'ni bekor qilish va topshirish `deliveries` qatoriga yetib bormaydi va ochiq smenalar osilib qoladi. K1 vazifasi:
+ya'ni bekor qilish va topshirish `deliveries` qatoriga yetib bormaydi. Ochiq smenalarni o'chirishning o'zi tugatadi
+(yo'lda ovqati bori `needs_reassign` bo'lib qoladi); buyurtmalar kuryerida qoladi va eski usulda tugaydi. K1 vazifasi:
 (a) boshqaruv markazida bayroqni o'chirishdan oldin do'konning jonli yetkazishlari va ochiq smenalari soni
-ko'rsatiladi; (b) `courier:reconcile {store}` buyrug'i bayroq o'chiq do'konning yakunlanmagan `deliveries` qatorlarini
-buyurtma holatiga qarab yopadi (`delivered`/`canceled`/`released`) va smenalarni tugatadi; (c) tartib
+ko'rsatiladi (`courier_app {live_deliveries, open_shifts}`); (b) `courier:reconcile {store}` buyrug'i bayroq o'chiq
+do'konning yakunlanmagan `deliveries` qatorlarini buyurtma holatiga moslaydi (`delivered`/`canceled`/`released` yoki
+buyurtma hozir kimda bo'lsa o'shanda) va qolgan smenalarni, `needs_reassign` larini ham, tugatadi; buyurtmaga tegmaydi;
+standart holatda faqat ko'rsatadi, `--apply` yozadi; bayroq yoqiq bo'lsa rad etadi; (c) tartib
 `docs/COURIER.md` da: avval yangi biriktirishni to'xtatish, yo'ldagilarni tugatish, keyin o'chirish va buyruq.
 
 **Boshqa ilovalar bilan umumiy qadamlar (PHASE8 7-bo'lim, PHASE9):**
-- **P qadami:** K0 dan keyin bitta agent hamkor ilovasining ish maydoni a'zolarini, karkasini va CI ishini qo'shadi.
+- **P qadami:** K0 dan keyin bitta agent yangi ish maydoni a'zolarini (hamkor, mijoz), mijoz ilovasi paketlarini,
+  hamkor ilovasi karkasini va ikkala CI ishini qo'shadi.
 - **U qadami:** K1 merge bo'lgach kuryer integratori kirish, sessiya, push, yangilanish, xato yig'gich, tarjima reyestri
   va havola ochuvchini `packages/dart/rizqim_mobile` ga sof ko'chiradi (kuryer va hamkor ilovalari uchun).
 - **K1-A2 va K1-A4 ga talab:** shu sinflar ichida `courier` nomli doimiy saqlanmaydi; `account`, `deviceType`, kanallar
   ro'yxati va `ClientErrorApp` parametr sifatida olinadi.
 - `OrderStatusService` ni K4 gacha faqat kuryer to'lqinlari tahrirlaydi.
+
+**K1-S0 dan keyingi agentlarga (shartnoma qanday ishlatiladi):**
+- Radlarning shakli `openapi.json` da yo'q (hammasi umumiy `ErrorResponse`): **manba fiksturalar**
+  (`packages/api-spec/fixtures/courier/`, README o'sha yerda). Fayllarni faqat S0 qatori o'zgartiradi.
+- Har javob `Tests\Support\CourierContract::assertMatches('<fikstura>', $response->json())` bilan tekshiriladi.
+- Yo'l qurilganda u `ContractRoutesTest::NOT_BUILT` dan olib tashlanadi; K1-I ro'yxat bo'shligini tekshiradi.
+- Interfeys (`DeliveryTracker`, `DeliveryDispatcher`, `DeliveryConfirmation`, `CourierNotifier`)
+  `CourierServiceProvider` da bog'lanadi (har biri bitta satr) va `ContractEventsTest` dagi o'z satri o'chiriladi.
+- `tests/Feature/Tenancy/routes.php`: qurilgan yo'l uchun `TenancyWorld` da ikkala do'konga bayroq yoqiladi, yozuvga
+  haqiqiy `ok` beriladi. S1 ikkalasini kuryer yo'llari uchun qildi; `/dispatch` yozuvlari qurilguncha bayroqsiz
+  chaqiriladi: **S2** qurilgan yo'ldan `flag_off` ni va uni `$dispatchUncovered` dan oladi (K1-I: ro'yxat bo'sh).
+- `GET /courier/me` `ConditionalGet::depends($request, 'store', $storeId)` chaqiradi: `courier_settings` do'kon
+  `rev` ini siljitadi.
+- **S1**: `courier_shifts_open_unique` buzilishi (23505) 500 emas, rad bo'lsin: kuryerning ochiq smenasi boshqa do'konda
+  (RLS ko'rsatmaydigan qator) bo'lishi mumkin. **S2**: xodimni do'kondan chiqarish uning ochiq smenasini tugatadi
+  (`signed_out`), aks holda u boshqa do'konda smena ocha olmaydi.
+- **S1**: bir yetkazishning bir xil sababli kech amallari bitta ochiq muammo (`courier_sync_issues_open_unique`): yozuvchi
+  ochiq qatorni yangilaydi (oxirgi amalning `type`, `op_id` si). `cash_held_by` summa 0 bo'lsa ham yoziladi.
+- **S1**: server to'ldirgan jurnal qatorlari `op_id` siz yoziladi. Tarix kunlari `CourierDeliveriesRequest::days()` dan.
+- **S1, S2**: `courier_id`, `assigned_by`, `cash_held_by`, `actor_id`, `resolved_by`, `user_id`, `device_id` ni trigger
+  tekshirmaydi (boshqa do'kon xodimi ham o'tadi): buni kod tekshiradi (`assignableStaff`; qurilma token bo'yicha).
+- **S2**: kuryer kartasining Telegram'dagi yakuniy tahriri xato bersa qayta uriniladi: 30 kundan keyin xabar id'si o'chadi
+  va mijoz ma'lumoti chatda qolib ketadi.
+- **S2 ko'rigi (egasi qarorlari, yakuniy)**:
+  - Kech biriktirish (`CheckUnacceptedAssignmentsJob`) jadvalda bitta (`bootstrap/app.php`), barcha do'konlar uchun:
+    15 daqiqadan 24 soatgacha bo'lgan biriktirishlar, `courier.late_chunk` tadan (`order_assignments_current_index`).
+    Bayroq o'chiq: eski matn va eski oluvchilar (filial menejerlari). Yoqiq: `orders.assign_courier` egalari, hech kim
+    bo'lmasa do'kon egasi; javob kutayotgan taklif o'tkazib yuboriladi.
+  - Chiqish, blok, qurilmani bekor qilish, hamma joydan chiqish, xodimni olib tashlash: bayroq o'chiq do'konda smena
+    jimgina tugaydi, buyurtmalar kuryerda qoladi (bugungidek); yoqiq bo'lsa olinmaganlari qaytariladi.
+  - Mijozga (bayroq yoqiq): kuryer nomi u qabul qilganda yoki taklifsiz biriktirilganda aytiladi ("Kuryer biriktirildi"),
+    yangisi bir marta ("Kuryeringiz almashdi"); taklif haqida hech narsa. Kim oxirgi aytilgani `delivery_events` dan
+    (`App\Domain\Courier\Notify\CustomerCourier`). Bayroq o'chiq: bugungi xabarlar.
+  - Avtomatik tanlash: smenada → buyurtma filialidagi yoki filialsiz kuryer → kam yuk → o'z filiali → id. Boshqa
+    filial kuryeri faqat bu yerda hech kim ololmasa; boshqa filial menejeri hech qachon (bu buyurtmaga ruxsati yo'q).
+  - Kuryer kartasini tahrirlash: 400 va 403 (bot bloklangan) yakuniy; 401, 404, 429, 5xx va aloqa xatosi qayta uriniladi.
+  - Bayroqni o'chirishdagi hisob (`live_deliveries`): tugamagan yetkazishlar va bekor qilingan, lekin ovqati hali
+    kuryerda bo'lganlari. O'chirilganda yo'lda ovqati bor smena faqat belgilanadi (`needs_reassign`); bayroq o'chiqda u
+    o'zi tugamaydi: kuryer chiqsa yoki `courier:reconcile --apply` tugatadi.
+  - `/dispatch/issues` dagi `decisions` hal qilish qabul qiladiganlarning o'zi (bekor qilingan buyurtmada `mark_delivered` yo'q).
+  - `/complete` dagi `code` ruxsatdan keyin va faqat bayroq yoqiq do'konda tekshiriladi, aks holda e'tiborsiz.
+    `delivery_code` `on_the_way` va eski `delivery` holatida ko'rinadi.
+- Ma'lumotsiz javob `(object) []` bilan quriladi (`{}`; `[]` emas; rad javobida buni `courier.envelope` ham kafolatlaydi). Bo'lmasligi mumkin maydon doim bor va `null`.
+- Controller amaliga servis in'ektsiya qilinmaydi (`app()` bilan olinadi): Scramble qoidasi.
+- Jonli hodisalarni (`DeliveryOffered`, `DeliveryUpdated`, `DeliveryReleased`, `CourierShiftChanged`) holatni
+  o'zgartirgan kod o'zi yuboradi, tranzaksiyadan keyin.
+- `deliveries.assigned_at` har biriktirishda yoziladi, bo'shatishda tozalanadi. `courier_ops.result_data` ga faqat
+  natijaning `data` si (`wait_s`, `attempts_left`, `due`) yoziladi.
+- 426 `app_outdated` faqat `me` va `shift/start` da (`PosReleaseRouteInventoryTest` va `ContractRoutesTest` qo'riqlaydi).
+  Ikkalasining `data` si kirgan kuryerni ham aytadi, `courier: {id, store_id}`: eskirgan ilova navbati kimniki ekanini
+  shundan biladi va egasi o'sha bo'lsa yuboradi.
+- Boshqa do'kon qatori bu jadvallarda `courier_row_store_match()` triggeri bilan rad etiladi (23514), siyosatdan oldin.
+- Kod bilan tasdiqlash uchun `COURIER_CODE_KEY` kerak (`backend/.env.example`).
+- Ish daraxti: PHPStan uchun `vendor/larastan` va `vendor/phpstan` havola emas, nusxa bo'lsin; TS ilovalari uchun
+  `node_modules/@rizqim` haqiqiy katalog bo'lsin (aks holda asosiy daraxtning mijozi o'qiladi).
 
 ### K2 — Naqd pul va daromad
 
@@ -651,7 +797,7 @@ Bog'liqlik: K1; boshqa agentlarning `ShiftService`/`ShiftReport` ishi merge bo'l
 | Kod | Ish | Fayl maydoni | Avval yiqiladigan test |
 |---|---|---|---|
 | K2-S0 | Shartnoma: K2 migratsiyalari, yo'llar (501), fiksturalar, spetsifikatsiya, TS va Dart; tekshiruvlar (son 49); kassa bootstrap'ida `features.courier_app` | K1-S0 dagidek + `app/Domain/Pos/Setup` (bitta maydon) | 6-bo'lim tekshiruvlari; maydonsiz kassa bugungidek |
-| K2-S3 | Pul: hisob, yozuvlar, `receive` (kassa va kassasiz), o'zi yetkazgan menejer, `non-cash`, kamomad, `RetryCourierCashBookings`, `/pos/shifts/{uuid}/courier-cash`, `cash_received` pushi, `end_shift_with_cash`; **ishonch limiti (5.4)**: `cash_limit` tekshiruvi, `payout`, `goods_lost`, `fee_kept`, `over_limit` | `app/Domain/Courier/Cash`, `app/Domain/Pos/Shifts/{CashMovementType,ShiftService}.php` (bitta toifa va uning taqiqi), `routes/api_pos_billing.php` (bitta guruh) | takror va parallelda yetkazishga bitta `collected`; balans = yozuvlar yig'indisi (xossa testi); ikki marta bosish = bitta `cash_movements`; sanalgan > `B + H + A` 422; ega yetkazsa balans 0, ikki yozuv; kuryersiz yoki `unpaid_online` da yozuv yo'q; Mini App orqali topshirilgan naqd buyurtma balansga tushadi; kuryer jadvallari o'chirilgan holda smena ochish, yopish, X, Z yashil; A do'kon B ni o'qimaydi. **5.4**: limit 0: to'lamasdan olish `cash_limit`, to'lagach o'tadi, topshirgach B = 0; ikki parallel olib ketish limitdan birga o'tolmaydi; onlayn to'langan buyurtma limitsiz; oflayn olib ketish `applied` + `over_limit`; mijoz olmasa kuryerning o'z `returned` i pulni bo'shatmaydi, xodim qabul qilgach `payout`; `payout` qo'ldagi mahsulotni ochiq qoldirmaydi; Mini App va Telegram yo'li ham to'xtaydi; `delivered` bilan to'ldirilgan olib ketish bitta `over_limit` ochadi; yo'lda qayta biriktirilgan kuryer oldindan to'lay oladi, eski kuryerga `payout` faqat tasdiqdan keyin; ikkinchi `non-cash` 409, undan keyin `cash_returned` rad; `lost` dan keyin kech `delivered` pul yozmaydi; olib ketishdan oldin bekor → `payout`; `delivery_fee` oldindan to'langanda B = 0, onlayn buyurtmada B = −haq; `payout` ‖ `picked_up`; bo'sh kassadan `payout` 409; bitta kalit kassa va Mini App'dan; qo'lda yozilgan `courier` toifasi 422; kassa choy puli to'lovi ‖ `receive` deadlock bermaydi; balansi yoki H bor xodimni o'chirish 409 |
+| K2-S3 | Pul: hisob, yozuvlar, `receive` (kassa va kassasiz), o'zi yetkazgan menejer, `non-cash`, kamomad, `RetryCourierCashBookings`, `/pos/shifts/{uuid}/courier-cash`, `cash_received` pushi, `end_shift_with_cash`; **ishonch limiti (5.4)**: `cash_limit` tekshiruvi, `payout`, `goods_lost`, `fee_kept`, `over_limit`. **K2 dan oldingi topshirishlar yozilmaydi**: `cash_booked_at` ular uchun ham bo'sh, qisman indeks (`delivered`, puli yozilmagan) ularni ham ushlaydi. Shart: K2-S0 `courier_settings.cash_started_at` (null: pul hisobi yo'q) qo'shadi; u K2 migratsiyasida bayrog'i yoqiq do'konlarga, keyin bayroq har yoqilganda `now()` bo'ladi; `RetryCourierCashBookings` va har "puli yozilmagan" so'rovi faqat `completed_at >= cash_started_at` qatorlarni oladi. Test: K2 dan oldin va bayroq o'chiq paytda topshirilgan naqd buyurtma ish yurganda ham balansga tushmaydi | `app/Domain/Courier/Cash`, `app/Domain/Pos/Shifts/{CashMovementType,ShiftService}.php` (bitta toifa va uning taqiqi), `routes/api_pos_billing.php` (bitta guruh) | takror va parallelda yetkazishga bitta `collected`; balans = yozuvlar yig'indisi (xossa testi); ikki marta bosish = bitta `cash_movements`; sanalgan > `B + H + A` 422; ega yetkazsa balans 0, ikki yozuv; kuryersiz yoki `unpaid_online` da yozuv yo'q; Mini App orqali topshirilgan naqd buyurtma balansga tushadi; kuryer jadvallari o'chirilgan holda smena ochish, yopish, X, Z yashil; A do'kon B ni o'qimaydi. **5.4**: limit 0: to'lamasdan olish `cash_limit`, to'lagach o'tadi, topshirgach B = 0; ikki parallel olib ketish limitdan birga o'tolmaydi; onlayn to'langan buyurtma limitsiz; oflayn olib ketish `applied` + `over_limit`; mijoz olmasa kuryerning o'z `returned` i pulni bo'shatmaydi, xodim qabul qilgach `payout`; `payout` qo'ldagi mahsulotni ochiq qoldirmaydi; Mini App va Telegram yo'li ham to'xtaydi; `delivered` bilan to'ldirilgan olib ketish bitta `over_limit` ochadi; yo'lda qayta biriktirilgan kuryer oldindan to'lay oladi, eski kuryerga `payout` faqat tasdiqdan keyin; ikkinchi `non-cash` 409, undan keyin `cash_returned` rad; `lost` dan keyin kech `delivered` pul yozmaydi; olib ketishdan oldin bekor → `payout`; `delivery_fee` oldindan to'langanda B = 0, onlayn buyurtmada B = −haq; `payout` ‖ `picked_up`; bo'sh kassadan `payout` 409; bitta kalit kassa va Mini App'dan; qo'lda yozilgan `courier` toifasi 422; kassa choy puli to'lovi ‖ `receive` deadlock bermaydi; balansi yoki H bor xodimni o'chirish 409 |
 | K2-S4 | Daromad: `per_delivery`, `delivery_fee`, yozuvlar, `/courier/earnings` | `app/Domain/Courier/Earnings` | qoida o'zgarishi faqat keyingilarga; takrorda bitta; muvaffaqiyatsizga yo'q |
 | K2-S6 | **Isrofni masalliq daftariga yozish** (K0 tekshiruvi): omborni tiklamaydigan bekor qilish (`no_restock`: `delivery_failed_*` yoki `withholdRestock`) bugun faqat holat tarixi va jurnalda. Retsepti va masalliq hisobi yoqiq do'konda pishirilgan ovqatning masalliqlari daftarga `waste` harakati bilan yoziladi (bugun `CostSweeper` onlayn qatorlarni faqat `delivered` buyurtmada hisoblaydi, `CookedVoids` onlayn qatorlarni o'tkazib yuboradi): masalliq qoldig'i to'g'ri, isrof hisobotida ko'rinadi | `app/Domain/Courier/Cash` yoki ombor egasi (`app/Services/Stock/**`, kelishiladi) | retseptli do'konda `delivery_failed_absent`: masalliq qoldig'i kamayadi, isrof hisobotida qator; takrorda bitta; retseptsiz do'konda harakat yo'q; variant qoldig'i va qozon porsiyasi tiklanmaydi (K0 testi) |
 | K2-A5 | Ilova: "Kassaga to'lang: … so'm" (buyurtmada va olib ketish tugmasida), limit va qo'ldagi summa, balans va tarix, `cash_received` xabari, daromad, tarix; smena tugatishda pul ogohlantirishi yoki to'siq (K1 kancasi orqali) | `courier/lib/src/features/{cash,earnings}`, `courier_data/lib/src/{cash,earnings}` | qabuldan keyin balans yangilanadi; oflaynda eskirgan balans vaqti bilan; `cash_in_hand` 409 tushunarli ko'rsatiladi |
@@ -744,7 +890,7 @@ hisobi va to'lovlar → F5 iPhone (parallel).
 | X8 | Kotlin'ni agentlar lokal yig'a olmaydi (faqat CI) va G zaxirasi yo'q | Servis kichik (≈ 500 satr), qoidalar sof funksiya va JVM testida; K0 da boshlanadi; K4 da tuzatish davri; oxirgi chora: pullik kutubxona |
 | X9 | Birinchi uch tilli Flutter ilova | `reason` kodlari, reyestr bo'yicha to'liqlik testi |
 | X10 | Mijoz ma'lumoti shaxsiy telefonda | Faqat faol buyurtmalar, yakunda va chiqishda o'chirish, skrinshot yopiq |
-| X11 | Telefon soati noto'g'ri | `sent_at` bo'yicha bitta siljish; `clock_skew` |
+| X11 | Telefon soati noto'g'ri | `sent_at` bo'yicha bitta siljish |
 | X12 | Play: 12 sinovchi × 14 kun; 2027 da APK uchun ham tasdiqlangan ishlab chiquvchi; fon servisi e'loni rad etilishi | Hisob hozir; pilot yopiq sinov yo'li + imzolangan APK; e'lon K4-3 da |
 | X13 | Yandex Maps havolasi imzosiz kuniga 5 marta | Standart Yandex Navigator; imzo kaliti uchun ariza |
 | X14 | Kod oflaynda aylanib o'tiladi | `disputed` + topshirish nuqtasi xodimga |

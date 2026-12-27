@@ -1,0 +1,171 @@
+import type { Delivery, DeliveryDecisionKind, DeliveryState } from '../api/dispatch';
+import { getApiErrorStatus, isStaffApiError } from '../api/errors';
+import { isPosChannel, type OrderAction } from './status';
+
+// Phase 7 (K1): deliveries as DATA the staff screens read. The server is the authority on what may be done with a delivery
+// (docs/PHASE7_PLAN.md 5.2); this only decides which buttons are offered and in what order things are listed.
+
+// Phones and panels list what needs somebody first
+export const DELIVERY_STATES: readonly DeliveryState[] = ['failed', 'released', 'offered', 'accepted', 'picked_up', 'at_customer', 'delivered', 'canceled'];
+// What the list of GET /dispatch/deliveries without a state holds
+export const OPEN_DELIVERY_STATES: readonly DeliveryState[] = ['failed', 'released', 'offered', 'accepted', 'picked_up', 'at_customer'];
+
+const ON_THE_WAY: readonly DeliveryState[] = ['picked_up', 'at_customer'];
+const BEFORE_PICKUP: readonly DeliveryState[] = ['offered', 'accepted'];
+
+// A delivery with what the `held` list says about it: the food is still a courier's until the staff say they have it
+export interface DeliveryRow extends Delivery {
+  held: boolean;
+}
+
+// The food left the store, was not delivered, and nobody at the store has said it is back
+export const foodToReturn = (row: DeliveryRow): boolean =>
+  row.state === 'canceled' ? row.held || row.flags.return_pending : row.state === 'failed' && (row.held || row.times.returned_at === null);
+
+// The courier says the food is back (or the staff did): the server sends nobody out with it again
+export const foodIsBack = (delivery: Pick<Delivery, 'times'>): boolean => delivery.times.returned_at !== null;
+
+// A cancelled or failed delivery somebody has to see to before the rest
+const needsAttention = (row: DeliveryRow): boolean => row.state === 'canceled' || row.state === 'failed';
+
+// GET /dispatch/deliveries?held=1 and the list on screen as one: held food first, each delivery once and as the newer of the
+// two answers has it. `held` answers every held delivery, on the way or not, so only the ones that go nowhere come first
+// (the oldest at the top); the rest keep the server's order.
+export function mergeDeliveries(held: readonly Delivery[], listed: readonly Delivery[], state: DeliveryState | null = null): DeliveryRow[] {
+  const heldIds = new Set(held.map((delivery) => delivery.uuid));
+  const rows = new Map<string, DeliveryRow>();
+  for (const delivery of [...listed, ...held]) {
+    if (state !== null && delivery.state !== state) continue;
+    const known = rows.get(delivery.uuid);
+    if (!known || delivery.version > known.version) rows.set(delivery.uuid, { ...delivery, held: heldIds.has(delivery.uuid) });
+  }
+  const all = [...rows.values()];
+  const first = all.filter((row) => needsAttention(row) && foodToReturn(row)).sort((a, b) => (sinceOf(a) < sinceOf(b) ? -1 : 1));
+  const firstIds = new Set(first.map((row) => row.uuid));
+  return [...first, ...all.filter((row) => !firstIds.has(row.uuid)).sort((a, b) => rank(a) - rank(b))];
+}
+
+const sinceOf = (row: DeliveryRow): string => row.fail?.failed_at ?? row.times.ended_at ?? row.times.assigned_at ?? '';
+// Failed ones and those without a courier wait for the staff; the sort is stable, the rest stay as they came
+const rank = (row: DeliveryRow): number => (row.state === 'failed' ? 0 : row.state === 'released' ? 1 : 2);
+
+const DECISION_PERMISSION: Record<DeliveryDecisionKind, string> = {
+  reassign: 'orders.assign_courier',
+  pickup: 'orders.assign_courier',
+  release: 'orders.assign_courier',
+  confirm: 'orders.assign_courier',
+  returned: 'orders.assign_courier',
+  retry: 'orders.assign_courier',
+  cancel: 'orders.cancel',
+};
+
+function decisionsIn(row: DeliveryRow): DeliveryDecisionKind[] {
+  if (BEFORE_PICKUP.includes(row.state)) return ['reassign', 'pickup', 'release'];
+  if (ON_THE_WAY.includes(row.state)) return ['reassign', 'confirm'];
+  if (row.state === 'released') return ['reassign'];
+  if (row.state === 'failed') {
+    const back = foodToReturn(row) ? (['returned'] as const) : [];
+    // Once the food is back nobody can be sent with it (409 already_returned): the order is cancelled
+    return foodIsBack(row) ? [...back, 'cancel'] : ['retry', 'reassign', ...back, 'confirm', 'cancel'];
+  }
+  return foodToReturn(row) ? ['returned'] : [];
+}
+
+// The decisions a person with `permissions` may take on the delivery, the likeliest first, the way out last
+export const getDeliveryDecisions = (row: DeliveryRow, permissions: readonly string[]): DeliveryDecisionKind[] =>
+  decisionsIn(row).filter((kind) => permissions.includes(DECISION_PERMISSION[kind]));
+
+// The decision a screen draws as the main one: only where the delivery waits for the staff. While a courier is at work
+// nothing has to be pressed, and closing an order without the code is never the thing to reach for.
+export const mainDecision = (row: DeliveryRow, decisions: readonly DeliveryDecisionKind[]): DeliveryDecisionKind | null => {
+  const [first] = decisions;
+  return first && first !== 'cancel' && first !== 'confirm' && (row.state === 'failed' || row.state === 'released' || row.state === 'canceled') ? first : null;
+};
+
+// What is worth a second look on a delivery, by the names of the words that say it (i18n/dispatch.ts)
+export type DeliveryWarning = 'heldSaysBack' | 'heldFood' | 'foodBack' | 'handoverPending' | 'unpaidOnline' | 'codeLocked' | 'farFromDropoff' | 'disputed';
+
+export function deliveryWarnings(row: DeliveryRow): DeliveryWarning[] {
+  const list: DeliveryWarning[] = [];
+  if (row.state === 'failed' || row.state === 'canceled') {
+    if (foodToReturn(row)) list.push(foodIsBack(row) ? 'heldSaysBack' : 'heldFood');
+    else if (row.state === 'failed') list.push('foodBack');
+  }
+  if (row.flags.handover_pending) list.push('handoverPending');
+  if (row.flags.unpaid_online) list.push('unpaidOnline');
+  if (row.code_attempts_left === 0 && ON_THE_WAY.includes(row.state)) list.push('codeLocked');
+  if (row.flags.far_from_dropoff) list.push('farFromDropoff');
+  if (row.flags.disputed) list.push('disputed');
+  return list;
+}
+
+// What becomes of the customer's money when the order is cancelled. Whose account an online payment went to is not in the
+// answer, so `back` says both ways; the order itself names the one that applies after the cancel (`refund_by`).
+export type MoneyOnCancel = { kind: 'back' | 'not_paid_online' | 'cash_not_taken'; amount: string };
+
+export function moneyOnCancel(delivery: Pick<Delivery, 'payment'>): MoneyOnCancel {
+  const { paid, method, total } = delivery.payment;
+  return { kind: paid ? 'back' : method === 'cash' ? 'cash_not_taken' : 'not_paid_online', amount: total };
+}
+
+// --- A refused decision ---------------------------------------------------------------------------------------------
+
+// The refusals that say the screen was out of date: the list is read again and the person is told what changed
+const STALE_REASONS = new Set(['version_conflict', 'final_state', 'invalid_state', 'not_failed', 'already_picked_up', 'already_returned', 'already_resolved', 'not_found']);
+
+export const isStaleDecision = (error: unknown): boolean => isStaffApiError(error) && error.reason !== undefined && STALE_REASONS.has(error.reason);
+
+// A failure that does not say whether the decision was carried out: no answer, a server error, or the first request with
+// this key still running (a 409 without a reason). Pressing again must send the same key.
+export const isUnansweredDecision = (error: unknown): boolean => {
+  const status = getApiErrorStatus(error);
+  return status === undefined || status >= 500 || status === 429 || (status === 409 && isStaffApiError(error) && error.reason === undefined);
+};
+
+export type DeliveryChange =
+  | { kind: 'gone' }
+  | { kind: 'state'; from: DeliveryState; to: DeliveryState }
+  | { kind: 'courier'; from: string | null; to: string | null }
+  | { kind: 'returned' }
+  | { kind: 'other' };
+
+// What happened to a delivery between the one the person acted on and the one read after the refusal
+export function deliveryChanges(before: Delivery, after: Delivery | undefined, serverState?: DeliveryState): DeliveryChange[] {
+  if (!after) return serverState && serverState !== before.state ? [{ kind: 'state', from: before.state, to: serverState }] : [{ kind: 'gone' }];
+  const changes: DeliveryChange[] = [];
+  if (after.state !== before.state) changes.push({ kind: 'state', from: before.state, to: after.state });
+  if (after.courier?.id !== before.courier?.id) changes.push({ kind: 'courier', from: before.courier?.name ?? null, to: after.courier?.name ?? null });
+  if (before.times.returned_at === null && after.times.returned_at !== null) changes.push({ kind: 'returned' });
+  return changes.length > 0 ? changes : [{ kind: 'other' }];
+}
+
+// `data.state` of a 409 `version_conflict`
+export function conflictState(error: unknown): DeliveryState | undefined {
+  if (!isStaffApiError(error) || error.reason !== 'version_conflict') return undefined;
+  const state = (error.body as { data?: { state?: unknown } }).data?.state;
+  return DELIVERY_STATES.find((known) => known === state);
+}
+
+// --- An order somebody is about to cancel ---------------------------------------------------------------------------
+
+const WITH_COURIER = ['courier_assigned', 'on_the_way', 'delivery'];
+
+// Where the food is when an order with a courier is cancelled: `asked` a courier has it assigned but the food is still at the
+// store, `holds` the food is with the courier. Null: no courier is concerned. The delivery knows better than the order when
+// it is known (an order stays on_the_way while its delivery failed and the food came back).
+export function courierOnCancel(order: { status: string; type: string }, delivery?: Delivery): 'asked' | 'holds' | null {
+  if (order.type !== 'delivery' || !WITH_COURIER.includes(order.status)) return null;
+  if (delivery) {
+    if (BEFORE_PICKUP.includes(delivery.state)) return 'asked';
+    if (ON_THE_WAY.includes(delivery.state) || delivery.state === 'failed') return foodIsBack(delivery) ? null : 'holds';
+  }
+  return order.status === 'courier_assigned' ? 'asked' : 'holds';
+}
+
+const COURIER_CANCEL: OrderAction = { id: 'cancel', to: 'canceled', needsReason: true, needsCourier: false, via: 'status', destructive: true };
+
+// The staff screens' own actions stop at the hand-over to the courier. In a store that uses the courier app somebody with
+// orders.cancel may cancel the order after it too (the courier is told, and brings the food back), after a warning.
+export function courierCancelActions(order: { status: string; type: string; channel?: string | null }, permissions: readonly string[], courierApp: boolean): OrderAction[] {
+  return courierApp && order.type === 'delivery' && WITH_COURIER.includes(order.status) && permissions.includes('orders.cancel') && !isPosChannel(order.channel) ? [COURIER_CANCEL] : [];
+}

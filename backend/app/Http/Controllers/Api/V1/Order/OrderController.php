@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use App\Traits\ApiResponse;
 use App\Actions\Order\CreateOrderAction;
+use App\Domain\Courier\Confirmation\HandoverCode;
 use App\Domain\CustomerApp\Orders\CheckoutRefusal;
 use App\Domain\CustomerApp\Orders\KeshbekHold;
 use App\Domain\Delivery\DeliveryUnavailableException;
@@ -20,6 +21,7 @@ use App\Services\Idempotency\IdempotencyService;
 use Illuminate\Support\Facades\DB;
 use App\Enums\OrderStatus;
 use App\Enums\UserRole;
+use App\Features\Features;
 use App\Models\Order;
 use App\Services\Notifications\NotificationFeedService;
 use App\Services\Notifications\OrderAlertService;
@@ -217,6 +219,10 @@ class OrderController extends Controller
      *
      * 403/422 when the order's status or the user's role does not allow it. A courier's answer is the courier
      * shape of GET /orders, already finished: no phone, address, coordinates or comment (wave X, X8).
+     *
+     * Phase 7 (K1), a store with `courier_app` that hands over by code: the order's courier sends the customer's 4 digits
+     * in `code`. 422 `data.reason`: `confirmation_required` (no code sent), `code_invalid` (`data.attempts_left`),
+     * `code_locked` (five wrong ones: the store's staff confirm it). Every other store ignores the field.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: Order}')]
     public function complete(Request $request, string $uuid): JsonResponse
@@ -235,13 +241,24 @@ class OrderController extends Controller
             return $this->error('Ruxsat etilmagan.', [], 403);
         }
 
+        // The customer's code is the courier app's: a store without it looks at no body, as before
+        $code = null;
+        if (Features::enabledInRequest(Features::COURIER_APP, (int) $order->store_id)) {
+            /** @var array{code?: string|null} $body */
+            $body = $request->validate(['code' => 'nullable|string|max:10']);
+            $code = $body['code'] ?? null;
+        }
+
         try {
-            $result = $this->orderStatus->transition($order, OrderStatus::DELIVERED, $user, [
+            $result = app(HandoverCode::class)->complete($order, $user, $code, [
                 'notes' => "Order completed/delivered by Courier: {$user->name}",
                 'staff_request' => true,
             ]);
         } catch (OrderTransitionException $e) {
-            return $this->refused($e);
+            // The three refusals of a code say so to the app (a 422's data stays empty otherwise)
+            return in_array($e->reason, ['confirmation_required', 'code_invalid', 'code_locked'], true)
+                ? $this->error($e->getMessage(), ['reason' => $e->reason] + $e->data, $e->status)
+                : $this->refused($e);
         }
 
         // Wave X (X8): the courier's answer is the final shape at once (no phone, address or comment any more).

@@ -28,7 +28,7 @@ import {
 import { ApiConfigContext, useRealtimeConfig } from '@/lib/apiConfig';
 import { revisions } from '@/lib/revisions';
 import { hasAny } from '@/lib/permissions';
-import { boardChannelNames, createEcho, isBoardRelevant, KITCHEN_ITEM_EVENT, openBoardChannels, type BoardEvent, type EchoLike, type RealtimeConfig } from '@/lib/realtime';
+import { boardChannelNames, courierChannelName, createEcho, isBoardRelevant, isCourierEvent, KITCHEN_ITEM_EVENT, openBoardChannels, openCourierChannel, type BoardEvent, type EchoLike, type RealtimeConfig } from '@/lib/realtime';
 import { authFetch } from '@/lib/session/client';
 import { createChime, SOUND_STORAGE_KEY, type Chime } from '@/lib/sound';
 import { readStored, writeStored } from '@/lib/storage';
@@ -84,13 +84,15 @@ export interface LiveOrdersValue {
   realtime: RealtimeStatus;
   // How often the board's queries poll now (ms)
   pollInterval: number;
+  // How often the couriers page polls (Phase 7, K1): slowly only while the courier events themselves are heard
+  courierPollInterval: number;
   // Orders of the branch scope waiting for acceptance
   newCount: number;
   muted: boolean;
   toggleMuted: () => void;
   // The browser has not allowed sound yet (no click or key press on the page so far)
   needsGesture: boolean;
-  // Every board event, after the refetch is scheduled (the board can mark the card)
+  // Every board event, after the refetch is scheduled (the board can mark the card), and the courier events
   subscribe: (listener: (event: BoardEvent) => void) => () => void;
 }
 
@@ -153,6 +155,8 @@ export function LiveOrdersProvider({
   // GET /realtime: undefined while it is being read the first time, null when it could not be
   const [serverStatus, setServerStatus] = useState<ServerRealtimeStatus | null | undefined>(undefined);
   const [silent, setSilent] = useState(false);
+  // Phase 7 (K1): the opened socket, for the courier channel of the couriers page
+  const [socket, setSocket] = useState<EchoLike | null>(null);
   const refreshStatus = useCallback(() => {
     void loadStatus(apiBaseUrl).then((status) => setServerStatus((previous) => status ?? previous ?? null));
   }, [apiBaseUrl, loadStatus]);
@@ -267,6 +271,7 @@ export function LiveOrdersProvider({
           echo.disconnect();
           return;
         }
+        setSocket(echo);
         stopSpread = spreadFirstReconnect(echo.connector.pusher as PusherLike | undefined);
         session = openBoardChannels(echo, channelKey.split(' '), {
           onEvent: (event) => {
@@ -286,7 +291,7 @@ export function LiveOrdersProvider({
                 orderThrottle.request();
               }
             }
-            if (relevant || event.name === KITCHEN_ITEM_EVENT) listeners.current.forEach((listener) => listener(event));
+            if (relevant || event.name === KITCHEN_ITEM_EVENT || isCourierEvent(event.name)) listeners.current.forEach((listener) => listener(event));
           },
           onHeartbeat: (channel, payload) => {
             silence.touch();
@@ -313,6 +318,7 @@ export function LiveOrdersProvider({
       silence.stop();
       stopSpread();
       session?.close();
+      setSocket(null);
       setSilent(false);
     };
   }, [config, channelKey, connect, queryClient, rereadAll, markStale, refreshStatus, readOpenLists, readOrder, pacing]);
@@ -328,6 +334,33 @@ export function LiveOrdersProvider({
   // Live only while the socket is up, the server says real-time works and the channels are not silent
   const realtime: RealtimeStatus = socketStatus === 'live' && (!serverLive || silent) ? 'offline' : socketStatus;
   const pollInterval = realtime === 'live' ? LIVE_POLL_MS : POLL_MS;
+
+  // --- Courier events (Phase 7, K1) ----------------------------------------------------------------------------
+  // Only on the couriers page, which opens only in a store that uses the courier app
+  const onCouriersPage = enabled && pathname.startsWith('/couriers');
+  const courierChannel = useMemo(
+    () => (access ? courierChannelName({ role: access.role, storeId: access.storeId, branchId: access.branchId, branchScoped: access.branchScoped }, branchId) : null),
+    [access, branchId],
+  );
+  const extraChannel = onCouriersPage ? (courierChannel?.name ?? null) : null;
+  const [courierHeard, setCourierHeard] = useState(false);
+  useEffect(() => {
+    if (!socket || extraChannel === null) return;
+    const tell = (event: BoardEvent) => listeners.current.forEach((listener) => listener(event));
+    const channel = openCourierChannel(socket, extraChannel, {
+      onEvent: tell,
+      onHeard: (heard) => {
+        setCourierHeard(heard);
+        // Something may have happened before it was heard
+        if (heard) tell({ name: 'courier.channel_open', uuid: null, status: null, branchId: null, channel: extraChannel, payload: null });
+      },
+    });
+    return () => {
+      channel.close();
+      setCourierHeard(false);
+    };
+  }, [socket, extraChannel]);
+  const courierPollInterval = realtime === 'live' && (courierHeard || courierChannel?.onBoard === true) ? LIVE_POLL_MS : POLL_MS;
 
   // --- New orders: count, badge, title, chime -----------------------------------------------------------------
   const query = newOrdersQuery(branchId);
@@ -439,8 +472,8 @@ export function LiveOrdersProvider({
   }, []);
 
   const value = useMemo<LiveOrdersValue>(
-    () => ({ realtime, pollInterval, newCount, muted, toggleMuted, needsGesture: enabled && !muted && !soundReady, subscribe }),
-    [realtime, pollInterval, newCount, muted, toggleMuted, enabled, soundReady, subscribe],
+    () => ({ realtime, pollInterval, courierPollInterval, newCount, muted, toggleMuted, needsGesture: enabled && !muted && !soundReady, subscribe }),
+    [realtime, pollInterval, courierPollInterval, newCount, muted, toggleMuted, enabled, soundReady, subscribe],
   );
   return <LiveOrdersContext.Provider value={value}>{children}</LiveOrdersContext.Provider>;
 }
@@ -448,6 +481,7 @@ export function LiveOrdersProvider({
 const OUTSIDE: LiveOrdersValue = {
   realtime: 'off',
   pollInterval: POLL_MS,
+  courierPollInterval: POLL_MS,
   newCount: 0,
   muted: true,
   toggleMuted: () => {},

@@ -83,7 +83,7 @@ class CrossTenantRouteTest extends TestCase
 
     public static function isTenantUri(string $uri): bool
     {
-        return preg_match('#^api/v1/(pos|owner|staff|devices|terminal)(/|$)#', $uri) === 1
+        return preg_match('#^api/v1/(pos|owner|staff|devices|terminal|courier|dispatch)(/|$)#', $uri) === 1
             || preg_match('#^api/v1/orders/\{[^}]+\}/(status|complete|assign-courier)$#', $uri) === 1
             || in_array($uri, ['api/v1/couriers', 'api/v1/reports/export'], true);
     }
@@ -203,7 +203,7 @@ class CrossTenantRouteTest extends TestCase
             }
             $ran++;
             try {
-                $found = $this->routeFailures($key, $routes[$key], $entry);
+                $found = $this->withFlagOf($entry, fn () => $this->routeFailures($key, $routes[$key], $entry));
             } catch (\Throwable $e) {
                 $found = ["{$key}: the manifest entry fails: " . get_class($e) . ': ' . Str::limit($e->getMessage(), 300)];
             }

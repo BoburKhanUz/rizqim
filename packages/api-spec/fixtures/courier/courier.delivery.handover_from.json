@@ -1,0 +1,79 @@
+{
+  "name": "courier.delivery.handover_from",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/courier/deliveries/0198c0de-1111-7000-8000-000000000001",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "uuid": "0198c0de-1111-7000-8000-000000000001",
+      "order_uuid": "5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001",
+      "order_code": "K7M2QX",
+      "state": "picked_up",
+      "version": 4,
+      "sequence": 1,
+      "offer_expires_at": null,
+      "pickup": {
+        "branch_name": "Chilonzor filiali",
+        "address": "Chilonzor 9-kvartal, 12-uy",
+        "phone": "+998712000001",
+        "lat": 41.2756,
+        "lng": 69.2034
+      },
+      "dropoff": null,
+      "customer": null,
+      "items": [
+        {
+          "name": "Cheeseburger (Regular)",
+          "quantity": 2,
+          "note": null
+        },
+        {
+          "name": "Kartoshka fri",
+          "quantity": 1,
+          "note": null
+        }
+      ],
+      "payment": {
+        "method": "cash",
+        "paid": false,
+        "cash_to_collect": "85000.00",
+        "total": "85000.00",
+        "delivery_fee": "10000.00",
+        "due_at_pickup": "0.00"
+      },
+      "confirmation": "code",
+      "code_attempts_left": 5,
+      "earning": null,
+      "flags": {
+        "disputed": false,
+        "far_from_dropoff": false,
+        "handover_pending": true,
+        "return_pending": false,
+        "unpaid_online": false
+      },
+      "fail": null,
+      "handover": {
+        "role": "to",
+        "name": "Jasur Tursunov",
+        "phone": "+998907778899"
+      },
+      "times": {
+        "assigned_at": "2027-01-15T09:00:00.000000Z",
+        "accepted_at": "2027-01-15T09:01:10.000000Z",
+        "picked_up_at": "2027-01-15T09:12:00.000000Z",
+        "arrived_at": null,
+        "completed_at": null,
+        "returned_at": null,
+        "ended_at": null
+      }
+    }
+  },
+  "note": "The same delivery as the FORMER courier reads it (their active list and this route) until the new one confirms: hand the food to the person in handover; customer and dropoff are null, and every op of theirs is not_assigned."
+}

@@ -138,6 +138,10 @@ class RevisionMapCoverageTest extends TestCase
             // owner's stock pages when they open (plain GET, no ETag, no poll, no live channel) and by the nightly
             // Telegram message. No till, KDS, waiter or customer body holds any of it (owner decision 4: no till warning)
             'stock_thresholds', 'stock_counts', 'stock_count_lines', 'stock_writeoffs', 'stock_sweep_cursors',
+            // Phase 7, K1: the courier app's journal, declines, op registry, sync issues and remembered Telegram
+            // message ids. None is in a polled or live body: the courier's answers move with `deliveries` and
+            // `courier_shifts` (USER), the staff's dispatch pages read live
+            'delivery_events', 'delivery_declines', 'courier_ops', 'courier_sync_issues', 'telegram_order_messages',
         ];
         foreach (RevisionMap::TABLES as $table => $rules) {
             if ($rules[0][0] !== RevisionMap::NONE) {

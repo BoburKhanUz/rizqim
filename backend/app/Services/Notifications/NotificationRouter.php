@@ -159,7 +159,11 @@ class NotificationRouter
             return false;
         }
 
-        $this->telegram->sendMessage((string) $recipient->telegram_id, $content->text, $content->options, $content->log);
+        if ($content->card !== null) {
+            $this->telegram->sendCard($content->card, (string) $recipient->telegram_id, $content->text, $content->options, $content->log);
+        } else {
+            $this->telegram->sendMessage((string) $recipient->telegram_id, $content->text, $content->options, $content->log);
+        }
 
         return true;
     }

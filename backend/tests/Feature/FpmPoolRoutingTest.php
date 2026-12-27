@@ -146,6 +146,10 @@ class FpmPoolRoutingTest extends TestCase
             'Mini App sign-in' => ['POST', '/api/v1/auth/telegram', '', '', '', 'fpm_default'],
             'promo check at checkout' => ['POST', '/api/v1/promo/validate', '', '', $customer, 'fpm_default'],
             'own account (cashback balance)' => ['GET', '/api/v1/user', '', '', $customer, 'fpm_default'],
+            // Phase 7 (K1): the courier app and the staff's dispatch routes share the panel's pool, never a till's
+            'courier app: sync' => ['POST', '/api/v1/courier/sync', '', '', $customer, 'fpm_default'],
+            'courier app: polled list' => ['GET', '/api/v1/courier/deliveries', '', '', $customer, 'fpm_default'],
+            'dispatch: live couriers' => ['GET', '/api/v1/dispatch/couriers/live', '', '', $customer, 'fpm_default'],
             // Wave P step 2: its own small pool and location (a body cap of 32 KB, limits): never a worker of the
             // default pool, where checkout runs, nor a market or critical one
             'Mini App analytics batch' => ['POST', '/api/v1/analytics/events', '', '', $customer, 'fpm_analytics'],
@@ -387,6 +391,45 @@ class FpmPoolRoutingTest extends TestCase
         } finally {
             rmdir($dir);
         }
+    }
+
+    /**
+     * Phase 7 (K1-S0): POST /api/v1/courier/sync takes at most 50 small ops: nginx refuses a body over 64 KB (413
+     * payload_too_large) before a worker is taken. The default pool, as every other /courier/* route, and no limit of
+     * the market or analytics pools: a queued delivery is never dropped.
+     */
+    public function test_the_courier_sync_body_is_capped_before_a_worker_is_taken(): void
+    {
+        $conf = $this->nginxConf();
+        $this->assertSame(1, preg_match('/^    location ~ (\S*courier\S*) \{\n(.*?)^    \}/ms', $conf, $m), 'location ~ ... of the courier sync');
+        [, $regex, $location] = $m;
+        foreach (['/api/v1/courier/sync', '/api/v1/courier/sync/'] as $uri) {
+            $this->assertSame(1, preg_match('#'.$regex.'#', $uri), $uri);
+            $this->assertSame('fpm_default', $this->pool('POST', $uri), $uri);
+        }
+        foreach (['/api/v1/courier/syncx', '/api/v1/courier/me', '/api/v1/pos/sync', '/x/api/v1/courier/sync'] as $uri) {
+            $this->assertSame(0, preg_match('#'.$regex.'#', $uri), $uri);
+        }
+        foreach ([
+            'client_max_body_size 64k;',
+            'client_body_buffer_size 64k;',
+            'error_page 413 @rizqim_too_large;',
+            'fastcgi_pass fpm_default;',
+            'fastcgi_param SCRIPT_FILENAME $document_root/index.php;',
+            'fastcgi_param SCRIPT_NAME /index.php;',
+            'fastcgi_param REMOTE_ADDR $realip_remote_addr;',
+        ] as $directive) {
+            $this->assertStringContainsString($directive, $location);
+        }
+        $this->assertStringNotContainsString('rizqim-pools-', $location);
+        $this->assertStringNotContainsString('error_page 503', $location);
+        $this->assertLessThan(strpos($conf, 'location ~ \.php$ {'), strpos($conf, 'location ~ '.$regex.' {'));
+
+        // The largest batch a phone can send fits: every op with the longest note, in Cyrillic
+        $op = ['op_id' => str_repeat('0', 36), 'seq' => 4294967295, 'type' => 'failed', 'delivery_uuid' => str_repeat('0', 36), 'occurred_at' => '2027-01-15T09:45:00.000000Z', 'offline' => true,
+            'payload' => ['reason' => 'wrong_address', 'note' => str_repeat('ш', 255), 'call_attempts' => 50, 'lat' => 41.2861234567, 'lng' => 69.2112345678, 'acc' => 100000.5]];
+        $batch = ['device_uuid' => str_repeat('0', 36), 'sent_at' => '2027-01-15T09:45:00.000000Z', 'ops' => array_fill(0, (int) config('courier.sync.max_ops'), $op)];
+        $this->assertLessThan(65536, strlen((string) json_encode($batch, JSON_UNESCAPED_UNICODE)));
     }
 
     /**

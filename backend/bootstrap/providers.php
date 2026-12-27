@@ -54,6 +54,8 @@ return [
     App\Domain\Pos\Banquet\Ops\PosBanquetOpsServiceProvider::class,
     // P6-55: multiple brands in one kitchen: an order line's brand snapshot
     App\Domain\Pos\Brands\PosBrandsServiceProvider::class,
+    // Phase 7 (K1): the courier app: `courier.access`, the `courier` rate limit, the bindings of its contracts
+    App\Domain\Courier\CourierServiceProvider::class,
     // P4-15: Monitoring: open-alerts attention source, alert evaluator schedule
     App\Providers\AdminMonitoringServiceProvider::class,
     // M3: the journal tables' monthly partitions: ensure / archive schedules (App\Support\Partitions)

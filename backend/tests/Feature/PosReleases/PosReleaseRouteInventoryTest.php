@@ -58,6 +58,11 @@ class PosReleaseRouteInventoryTest extends TestCase
         // Phase 9 (C0-F): the customer app's own release gate (config customer_app.release, not the POS registry): it only
         // answers `release.state`, refuses nothing and is on no till route
         'GET api/v1/app/config' => \App\Domain\CustomerApp\Http\AppConfigController::class . '@show',
+        // Phase 7 (docs/PHASE7_PLAN.md section 4 "Majburiy yangilanish", 7.2): an outdated courier app opens no NEW
+        // shift: 426 only on `me` and `shift/start`, never on sync, deliveries, cash or locations (their controllers
+        // do not name the registry), so a delivery under way is always finished
+        'GET api/v1/courier/me' => \App\Domain\Courier\Http\Controllers\CourierController::class . '@me',
+        'POST api/v1/courier/shift/start' => \App\Domain\Courier\Http\Controllers\CourierController::class . '@shiftStart',
     ];
 
     /**
@@ -162,6 +167,8 @@ class PosReleaseRouteInventoryTest extends TestCase
             'app/Auth/DeviceTokenGuard.php',                             // records the header only (AppVersion::HEADER)
             'routes/console.php',                                        // the owner notice schedule
             'app/Domain/CustomerApp/Http/AppConfigController.php',       // Phase 9: the customer app's GET /app/config reads the header for `release.state` only
+            'app/Domain/Courier/Http/CourierShapes.php',                 // Phase 7: the shape of `release` in GET /courier/me (AppReleaseState)
+            'app/Domain/Courier/Http/Controllers/CourierController.php', // Phase 7: `release` and 426 of the courier's own app, on me and shift/start (no sale passes there)
         ];
         $root = base_path();
         $offenders = [];

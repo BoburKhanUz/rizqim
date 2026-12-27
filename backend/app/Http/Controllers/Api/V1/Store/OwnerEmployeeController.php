@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1\Store;
 
+use App\Domain\Courier\Enums\DeliveryState;
+use App\Domain\Courier\Models\Delivery;
+use App\Features\Features;
 use App\Http\Controllers\Controller;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
@@ -156,6 +159,9 @@ class OwnerEmployeeController extends Controller
 
     /**
      * Delete an employee.
+     *
+     * 409 `data.reason` = `courier_has_deliveries` in a store with `courier_app`: a delivery of theirs is not over, or
+     * they still hold the food of one that went to somebody else.
      */
     public function destroy(Request $request, $id)
     {
@@ -182,6 +188,10 @@ class OwnerEmployeeController extends Controller
             if (!$employee) {
                 return false;
             }
+            // Phase 7 (K1): somebody else takes their deliveries over first
+            if ($this->hasDeliveries($employee)) {
+                return null;
+            }
 
             // T5: hasHistory is the cheap first answer, not the complete one: the foreign keys into the tables under
             // the tenant policy are NO ACTION, and a row it does not ask about (orders.manager_id, vouchers.sold_by,
@@ -196,11 +206,25 @@ class OwnerEmployeeController extends Controller
             return true;
         });
 
+        if ($found === null) {
+            return $this->error("Kuryerda yakunlanmagan yetkazish bor. Avval uni boshqa kuryerga bering yoki yakunlang.", ['reason' => 'courier_has_deliveries'], 409);
+        }
         if (!$found) {
             return $this->error('Xodim topilmadi', [], 404);
         }
 
         return $this->success(null, 'Xodim tizimdan o\'chirildi.');
+    }
+
+    /** A store with the courier app: a delivery in their name is not over, or food waits with them for its next courier. */
+    private function hasDeliveries(User $employee): bool
+    {
+        return Features::enabledInRequest(Features::COURIER_APP, (int) $employee->store_id)
+            && Delivery::query()->where('store_id', $employee->store_id)
+                ->where(fn ($query) => $query
+                    ->where(fn ($own) => $own->where('courier_id', $employee->id)->whereIn('state', array_map(fn (DeliveryState $state) => $state->value, DeliveryState::active())))
+                    ->orWhere(fn ($held) => $held->where('cash_held_by', $employee->id)->where('handover_pending', true)))
+                ->exists();
     }
 
     /**

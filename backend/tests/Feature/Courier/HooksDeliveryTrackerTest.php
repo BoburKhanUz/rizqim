@@ -92,6 +92,8 @@ class HooksDeliveryTrackerTest extends TestCase
 
     public function test_without_a_tracker_the_flag_is_not_read_and_nothing_is_written_for_it(): void
     {
+        $this->app->offsetUnset(DeliveryTracker::class);
+        $this->assertFalse($this->app->bound(DeliveryTracker::class));
         $order = $this->deliveryOrder(OrderStatus::READY);
         DB::enableQueryLog();
 
@@ -273,7 +275,7 @@ class HooksDeliveryTrackerTest extends TestCase
 
     public function test_every_other_refusal_of_those_endpoints_is_answered_as_before(): void
     {
-        // Flag off, nothing bound: 422 and 403 keep an empty `data`
+        // Flag off: 422 and 403 keep an empty `data`
         $order = $this->deliveryOrder(OrderStatus::READY);
         $done = $this->deliveryOrder(OrderStatus::DELIVERED, ['courier_id' => $this->courier->id]);
 
@@ -342,7 +344,9 @@ class HooksDeliveryTrackerTest extends TestCase
             $picked[] = [$move->to->value, $move->courier?->id, $move->courierAutoPicked];
         });
 
-        // A status request without a courier: the least loaded one is taken (no shift, no offer: K1's guard refuses it)
+        // A status request without a courier: the dispatcher's first one on shift is taken (K1-S2)
+        \App\Domain\Courier\Models\CourierShift::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'courier_id' => $this->courier->id,
+            'device_id' => \App\Models\Device::create(['user_id' => $this->courier->id, 'store_id' => $this->store->id, 'type' => 'courier', 'name' => 'Phone'])->id, 'started_at' => now()]);
         $this->setStatus($this->deliveryOrder(OrderStatus::READY), $this->manager, 'on_the_way')->assertOk();
         // A named courier, and a move that assigns nobody
         $order = $this->assign($this->deliveryOrder(OrderStatus::READY), $this->courier);

@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin\System;
 
+use App\Domain\Courier\Staff\StoreSwitchedOff;
 use App\Features\Features;
 use App\Models\Store;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -20,7 +21,7 @@ final class FeatureFlagAdmin
 {
     public const FLAG = 'array{name: string, label: string, description: string, default: bool, stores_on: int, stores_off: int, stores_total: int}';
 
-    public const STORE_ROW = 'array{store: array{id: int, name: string, status: string|null}, flags: array<string, array{active: bool, stored: bool}>}';
+    public const STORE_ROW = 'array{store: array{id: int, name: string, status: string|null}, flags: array<string, array{active: bool, stored: bool}>, courier_app: array{live_deliveries: int, open_shifts: int}|null}';
 
     /**
      * @return list<array<string, mixed>>
@@ -81,7 +82,10 @@ final class FeatureFlagAdmin
         $scopes = $stores->mapWithKeys(fn (Store $store) => [(int) $store->id => Feature::serializeScope($store)]);
         $stored = DB::table('features')->whereIn('name', Features::names())->whereIn('scope', $scopes->values()->all())->get(['name', 'scope', 'value']);
 
-        return $stores->map(function (Store $store) use ($scopes, $stored) {
+        // Phase 7 (K1): what a store's couriers have in hand, shown before the switch goes off (and what is left after)
+        $couriers = StoreSwitchedOff::counts(array_values($stores->map(fn (Store $store) => (int) $store->id)->all()));
+
+        return $stores->map(function (Store $store) use ($scopes, $stored, $couriers) {
             $flags = [];
             foreach (Features::FLAGS as $name => $definition) {
                 $row = $stored->first(fn ($row) => $row->name === $name && $row->scope === $scopes[(int) $store->id]);
@@ -91,6 +95,7 @@ final class FeatureFlagAdmin
             return [
                 'store' => ['id' => (int) $store->id, 'name' => (string) $store->name, 'status' => $store->status->value],
                 'flags' => $flags,
+                'courier_app' => $flags[Features::COURIER_APP]['active'] || array_sum($couriers[(int) $store->id]) > 0 ? $couriers[(int) $store->id] : null,
             ];
         })->values()->all();
     }
@@ -102,6 +107,9 @@ final class FeatureFlagAdmin
     {
         $before = $this->valueFor($store, $flag);
         $active ? Feature::for($store)->activate($flag) : Feature::for($store)->deactivate($flag);
+        if (!$active && $flag === Features::COURIER_APP) {
+            $this->endCourierShifts($store);
+        }
 
         return $before;
     }
@@ -116,9 +124,21 @@ final class FeatureFlagAdmin
         $had = DB::table('features')->whereIn('name', Features::names())->where('scope', Feature::serializeScope($store))->pluck('name')->map(fn ($name) => (string) $name)->sort()->values()->all();
         if ($had !== []) {
             Feature::for($store)->forget(Features::names());
+            if (in_array(Features::COURIER_APP, $had, true)) {
+                $this->endCourierShifts($store);
+            }
         }
 
         return $had;
+    }
+
+    /**
+     * Phase 7 (K1): the courier app goes off with the store's shifts and their keys. The orders stay with their couriers.
+     * After the flag: a shift started before this looks is ended, and none is started once the flag is off.
+     */
+    private function endCourierShifts(Store $store): void
+    {
+        app(\App\Domain\Courier\Shifts\CourierShifts::class)->signOutStore((int) $store->id);
     }
 
     public function valueFor(Store $store, string $flag): bool

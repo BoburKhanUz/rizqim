@@ -206,8 +206,9 @@ class OrderQueryService
                 ->with(['items.variant.product.category', ...self::STAFF_PEOPLE, 'branch', 'statusHistories']),
             // Wave X round 2 (R4): a buyer's own orders are shaped by CustomerOrderResource (the lines' snapshots, no
             // menu rows); floor staff list the till orders they rang up, as before
-            default => $user->orders()->getQuery()
-                ->with($this->listsOwnOrders($user) ? \App\Http\Resources\CustomerOrderResource::RELATIONS : ['items.variant.product']),
+            default => $this->listsOwnOrders($user)
+                ? \App\Http\Resources\CustomerOrderResource::withCodes($user->orders()->getQuery())->with(\App\Http\Resources\CustomerOrderResource::RELATIONS)
+                : $user->orders()->getQuery()->with(['items.variant.product']),
         };
     }
 }

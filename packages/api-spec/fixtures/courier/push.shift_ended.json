@@ -1,0 +1,9 @@
+{
+  "name": "push.shift_ended",
+  "channel_id": "orders",
+  "ttl_s": 300,
+  "data": {
+    "type": "courier_tasks",
+    "event": "shift_ended"
+  }
+}

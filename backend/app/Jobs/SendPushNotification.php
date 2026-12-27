@@ -44,6 +44,11 @@ class SendPushNotification implements ShouldQueueAfterCommit
 
     public function handle(PushSender $sender): void
     {
+        // Phase 7 (K1): the queue ran late, what it says is over
+        if ($this->content->expired()) {
+            return;
+        }
+
         $device = Device::active()->find($this->deviceId);
 
         if (!$device || blank($device->push_token)) {

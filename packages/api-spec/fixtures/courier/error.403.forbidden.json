@@ -1,0 +1,17 @@
+{
+  "name": "error.403.forbidden",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/dispatch/deliveries",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 403,
+  "response": {
+    "success": false,
+    "message": "Ruxsat etilmagan",
+    "data": {}
+  },
+  "note": "The permission middleware of a /dispatch/* route (no reason, as on every staff route today; data is {} here, never [])."
+}

@@ -326,7 +326,8 @@ final class ConditionalGet
             return false;
         }
         if ($resolver === 'user') {
-            return $ids['b'] === [] && $ids['s'] === [];
+            // Phase 7 (GET /courier/me): the caller's own store may be named besides (depends()); never another one
+            return $ids['b'] === [] && array_diff($ids['s'], $actor->store_id !== null ? [(int) $actor->store_id] : []) === [];
         }
         if ($actor->store_id === null) {
             return $ids['b'] === []; // a customer: stores of the marketplace, their own scope

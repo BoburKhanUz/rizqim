@@ -475,10 +475,10 @@ jobs:
           echo "$got"
           [ "$got" = "rizqim_app|f|0|rizqim_owner" ] || { echo "::error::migrations must run as rizqim_owner and the app must connect as rizqim_app (not a superuser)"; exit 1; }
           # M4 stage 3: the app bypasses row-level security and may take the tenant role, which is bound by the
-          # policies (no login, no BYPASSRLS, not a member of the owner); the migrations put the policy on 37 tables
+          # policies (no login, no BYPASSRLS, not a member of the owner); the migrations put the policy on 45 tables
           got=$(psql -X -h 127.0.0.1 -U rizqim_app -d testing -Atc "select (select rolbypassrls from pg_roles where rolname = current_user), pg_has_role(current_user, 'rizqim_tenant', 'SET'), (select rolcanlogin or rolbypassrls or rolsuper from pg_roles where rolname = 'rizqim_tenant'), pg_has_role('rizqim_tenant', 'rizqim_owner', 'MEMBER'), (select count(*) from pg_class c join pg_policy p on p.polrelid = c.oid and p.polname = 'tenant' where c.relrowsecurity and not c.relforcerowsecurity)")
           echo "$got"
-          [ "$got" = "t|t|f|f|37" ] || { echo "::error::rizqim_app must have BYPASSRLS and SET ROLE to rizqim_tenant (NOLOGIN, NOBYPASSRLS, not a member of the owner), and 37 tables must carry the policy"; exit 1; }
+          [ "$got" = "t|t|f|f|45" ] || { echo "::error::rizqim_app must have BYPASSRLS and SET ROLE to rizqim_tenant (NOLOGIN, NOBYPASSRLS, not a member of the owner), and 45 tables must carry the policy"; exit 1; }
 
       # M4 stage 3: the whole suite with row-level security ON: every transaction of a tenant request runs as
       # rizqim_tenant, so a legitimate write that PostgreSQL would refuse fails a test here. The normal `backend-tests` job (one
@@ -1793,6 +1793,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Ring sound is the script's output
+        run: python3 courier/tool/make_offer_ring.py --check
+
       # The gate itself is tested first: 25 MB passes, one byte more is red, a missing ABI is red
       - name: Size gate self-test
         run: bash courier/tool/check-apk-size_test.sh
@@ -1884,6 +1887,21 @@ jobs:
           for required in ACCESS_FINE_LOCATION FOREGROUND_SERVICE FOREGROUND_SERVICE_LOCATION POST_NOTIFICATIONS INTERNET; do
             if ! grep -q "android.permission.$required'" <<<"$permissions"; then
               echo "::error::Reliz APK'da kerakli ruxsat yo'q: $required"
+              status=1
+            fi
+          done
+          # A library update must not add a permission unseen: the whole list, for both ABIs
+          expected="$(printf '%s\n' android.permission.ACCESS_COARSE_LOCATION android.permission.ACCESS_FINE_LOCATION \
+            android.permission.ACCESS_NETWORK_STATE android.permission.FOREGROUND_SERVICE \
+            android.permission.FOREGROUND_SERVICE_LOCATION android.permission.INTERNET \
+            android.permission.POST_NOTIFICATIONS android.permission.VIBRATE android.permission.WAKE_LOCK \
+            com.google.android.c2dm.permission.RECEIVE \
+            uz.rizqim.courier.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION | LC_ALL=C sort)"
+          for abi in arm64-v8a armeabi-v7a; do
+            actual="$("$aapt2" dump permissions "courier/build/app/outputs/flutter-apk/app-$abi-release.apk" \
+              | sed -n "s/^uses-permission[^:]*: name='\([^']*\)'.*/\1/p" | LC_ALL=C sort -u)"
+            if ! diff <(echo "$expected") <(echo "$actual"); then
+              echo "::error::Reliz APK ($abi) ruxsatlari kutilgan ro'yxatdan farq qiladi"
               status=1
             fi
           done

@@ -1,0 +1,27 @@
+{
+  "name": "dispatch.issue_resolve.422.decision_not_allowed",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/issues/0198c0de-3333-7000-8000-000000000001/resolve",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "decision": "cash_kept",
+      "note": "x"
+    }
+  },
+  "status": 422,
+  "response": {
+    "success": false,
+    "message": "Bu muammo uchun bunday qaror yo'q.",
+    "data": {
+      "reason": "decision_not_allowed",
+      "decisions": [
+        "mark_delivered",
+        "dismiss"
+      ]
+    }
+  }
+}

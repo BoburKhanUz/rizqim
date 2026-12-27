@@ -1,0 +1,29 @@
+import 'package:flutter/material.dart';
+
+import '../features/orders/routes.dart';
+import '../features/shift/routes.dart';
+
+/// A section of the shell's bottom bar. Its page is the builder of [route] in the registry; the shell gives it the
+/// frame (title bar, notices, bottom bar), so the page itself has no `Scaffold`.
+@immutable
+class ShellTab {
+  const ShellTab({
+    required this.route,
+    required this.icon,
+    required this.titleKey,
+  });
+
+  final String route;
+  final IconData icon;
+  final String titleKey;
+}
+
+/// The sections, in order; the first one is the home. K2-A5 adds the cash here.
+const List<ShellTab> shellTabs = <ShellTab>[
+  ShellTab(
+    route: ordersRoute,
+    icon: Icons.delivery_dining_outlined,
+    titleKey: 'orders.title',
+  ),
+  ShellTab(route: shiftRoute, icon: Icons.schedule, titleKey: 'shift.title'),
+];

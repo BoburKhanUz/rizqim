@@ -122,6 +122,13 @@ export * from './hooks/management';
 export * from './api/board';
 export * from './hooks/board';
 
+// Phase 7 (K1): the store's couriers (/dispatch/*): who is on shift, deliveries and decisions about them, issues, settings
+export * from './api/dispatch';
+export * from './api/deliveryCode';
+export * from './orders/dispatch';
+export * from './hooks/dispatch';
+export * from './i18n/dispatch';
+
 // P3-23: fiscal setup and receipts, halls and the floor layout, room tariffs, POS setup, bookings, customer accounts (nasiya)
 // and shifts with X/Z of the partner web POS screens (the Mini App's shift summary and debtors share the last two)
 export * from './api/idempotency';

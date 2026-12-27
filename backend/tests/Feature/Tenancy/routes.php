@@ -16,6 +16,8 @@
  *   'device' => 'till' | 'kds' | 'display'   which of A's terminals calls a device route (default till),
  *   'self_refused' => [actor, ...]       actors whose `ok` is a refusal of A's own call that is not about the store
  *                                        (a 409/422 such as "only on a till"): counted like a 403,
+ *   'phone' => true                      called with the phone's token by an actor who has one (<actor>_phone_token),
+ *   'flag_off' => feature                the calls run with this feature off for A's store,
  *   'soft' => [key, ...]                 keys the route may ignore and replace (a branch-bound caller's branch_id is its own
  *                                        branch; an unknown variant id is a new variant): B's value alone may be answered 2xx,
  *                                        B unchanged and nothing of B shown,
@@ -1054,6 +1056,54 @@ $notTenant = [
     'POST api/v1/analytics/events' => "customer: the caller's own Mini App events about any store; writes only analytics_events (no store reads it) and order_placed resolves the caller's own orders only (EventIngestor)",
 ];
 
+/*
+ * Phase 7, K1 (docs/PHASE7_PLAN.md 7.2, 7.3): the courier app's routes (/courier/*) and the staff's side of it
+ * (/dispatch/*). Both stores of the world have `courier_app` (TenancyWorld). The courier's routes (K1-S1) are proved by
+ * the owner standing in as a courier on a phone of their own, with an open shift and an offer.
+ *
+ * The staff's routes (K1-S2): the owner and the branch's manager on an offered delivery, one on its way, one that
+ * failed, the owner's own open shift and an open issue. The cashier holds neither orders.assign_courier nor orders.cancel.
+ */
+$delivery = fn (array $s) => ['uuid' => $s['delivery']->uuid];
+$issue = fn (array $s) => ['uuid' => \Illuminate\Support\Facades\DB::table('courier_sync_issues')->where('store_id', $s['store']->id)->value('uuid')];
+$courier = [
+    'GET api/v1/courier/me' => ['ok' => $o(200, 200, 403)],
+    'POST api/v1/courier/shift/start' => ['body' => fn (array $s) => ['device_uuid' => $s['phone']->uuid], 'ok' => $o(200, 403, 403)],
+    'POST api/v1/courier/shift/end' => ['ok' => $o(200, 404, 403)],
+    'GET api/v1/courier/deliveries' => ['ok' => $o(200, 200, 403)],
+    'GET api/v1/courier/deliveries/{uuid}' => ['params' => $delivery, 'ok' => $o(200, 404, 403)],
+    'POST api/v1/courier/deliveries/{uuid}/accept' => ['params' => $delivery, 'ok' => $o(200, 404, 403)],
+    'POST api/v1/courier/deliveries/{uuid}/decline' => ['params' => $delivery, 'body' => fn (array $s) => ['reason' => 'too_far'], 'ok' => $o(200, 404, 403)],
+    'POST api/v1/courier/sync' => [
+        'body' => fn (array $s) => ['device_uuid' => $s['phone']->uuid, 'sent_at' => '2026-06-10T07:00:00Z', 'ops' => [[
+            'op_id' => '0198c0de-4444-7000-8000-000000000001', 'seq' => 1, 'type' => 'picked_up', 'delivery_uuid' => $s['delivery']->uuid,
+            'occurred_at' => '2026-06-10T06:59:00Z', 'offline' => false, 'payload' => [],
+        ]]],
+        'ok' => $o(200, 403, 403),
+        'refused' => fn (array $json) => ($json['data']['results'][0]['status'] ?? null) === 'rejected' && $json['data']['results'][0]['reason'] === 'not_assigned',
+        'not_ref' => ['op_id' => 'the id the phone gave its own action, unique per store (courier_ops)'],
+    ],
+];
+$courier = array_map(fn (array $entry) => $entry + ['phone' => true], $courier);
+$away = fn (array $s) => ['uuid' => $s['away_delivery']->uuid];
+$failed = fn (array $s) => ['uuid' => $s['failed_delivery']->uuid];
+$dispatch = [
+    'GET api/v1/dispatch/couriers/live' => [],
+    'POST api/v1/dispatch/couriers/{id}/shift/end' => ['params' => fn (array $s) => ['id' => $s['owner']->id]],
+    'GET api/v1/dispatch/deliveries' => ['body' => fn (array $s) => ['branch_id' => $s['branch']->id, 'order_uuid' => $s['offer_order']->uuid], 'filter' => true],
+    'POST api/v1/dispatch/deliveries/{uuid}/reassign' => ['params' => $delivery, 'body' => fn (array $s) => ['courier_id' => $s['courier']->id]],
+    'POST api/v1/dispatch/deliveries/{uuid}/pickup' => ['params' => $delivery],
+    'POST api/v1/dispatch/deliveries/{uuid}/release' => ['params' => $delivery],
+    'POST api/v1/dispatch/deliveries/{uuid}/override-confirm' => ['params' => $away, 'body' => fn (array $s) => ['reason' => 'Mijoz kodni topa olmadi']],
+    'POST api/v1/dispatch/deliveries/{uuid}/returned' => ['params' => $failed, 'body' => fn (array $s) => ['result' => 'received']],
+    'POST api/v1/dispatch/deliveries/{uuid}/resolve-failure' => ['params' => $failed, 'body' => fn (array $s) => ['decision' => 'retry']],
+    'GET api/v1/dispatch/issues' => [],
+    'POST api/v1/dispatch/issues/{uuid}/resolve' => ['params' => $issue, 'body' => fn (array $s) => ['decision' => 'dismiss']],
+    'GET api/v1/dispatch/settings' => ['ok' => $o(200, 403, 403)],
+    'PUT api/v1/dispatch/settings' => ['body' => fn (array $s) => ['fail_wait_s' => 300], 'ok' => $o(200, 403, 403)],
+];
+$dispatch = array_map(fn (array $entry) => $entry + ['ok' => $o(200, 200, 403)], $dispatch);
+
 return [
     'not_tenant' => $notTenant,
     'known' => [],
@@ -1075,5 +1125,5 @@ return [
         'POST api/v1/owner/stock/counts/{uuid}/post' => 'needs a submitted count; the world\'s count is a draft (409 count_changed). StockControlPermissionsTest::test_another_store_reaches_nothing_of_this_one proves the 404 for a count of another store in the state the route needs',
         'GET api/v1/owner/stock/counts/{uuid}/variance' => 'needs a posted count; the world\'s count is a draft (409 count_changed). StockControlPermissionsTest::test_another_store_reaches_nothing_of_this_one proves the 404 for a count of another store in the state the route needs',
     ],
-    'routes' => $pos + $owner + $rest,
+    'routes' => $pos + $owner + $rest + $courier + $dispatch,
 ];

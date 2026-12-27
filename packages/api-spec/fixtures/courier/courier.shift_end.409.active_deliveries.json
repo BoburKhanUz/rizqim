@@ -1,0 +1,27 @@
+{
+  "name": "courier.shift_end.409.active_deliveries",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/courier/shift/end",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {}
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "Yo'lda buyurtma bor: avval uni topshiring yoki do'konga qaytaring.",
+    "data": {
+      "reason": "active_deliveries",
+      "deliveries": [
+        {
+          "uuid": "0198c0de-1111-7000-8000-000000000001",
+          "order_code": "K7M2QX",
+          "state": "picked_up"
+        }
+      ]
+    }
+  }
+}

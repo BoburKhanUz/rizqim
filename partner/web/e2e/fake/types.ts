@@ -8,6 +8,8 @@ export interface FakeRequest {
   // JSON bodies are objects; a multipart body (the product form) is a FormData; no body is null
   body: Record<string, unknown> | FormData | null
   authorization: string | null
+  // The Idempotency-Key header (the courier routes refuse a write without it)
+  idempotencyKey: string | null
 }
 
 export interface Reply {
@@ -24,6 +26,7 @@ export interface RecordedCall {
   query: Record<string, string>
   body: Record<string, unknown> | null
   status: number
+  idempotencyKey: string | null
 }
 
 // The {success, message, data} envelope of App\Traits\ApiResponse

@@ -1,0 +1,29 @@
+{
+  "name": "dispatch.shift_end",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/couriers/41/shift/end",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {}
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "shift": {
+        "uuid": "0198c0de-2222-7000-8000-000000000001",
+        "state": "ended",
+        "started_at": "2027-01-15T08:30:00.000000Z",
+        "ended_at": "2027-01-15T18:05:00.000000Z",
+        "end_reason": "forced",
+        "needs_reassign": false,
+        "this_device": false
+      }
+    }
+  },
+  "note": "this_device is the courier app's: always false in a staff answer."
+}

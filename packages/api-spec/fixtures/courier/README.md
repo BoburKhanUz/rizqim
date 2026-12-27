@@ -1,0 +1,94 @@
+# Kuryer ilovasi: shartnoma fiksturalari (Phase 7, K1)
+
+`docs/PHASE7_PLAN.md` 7.1–7.4 ning K1 to'lqini uchun **muzlatilgan shartnoma**. Har javob va har rad sababi uchun
+bitta JSON fayl. Backend (K1-S1, K1-S2), kuryer ilovasi (Dart modellari va soxta server), panel va Mini App shu
+fayllarga qarshi quriladi. Fayllar qo'lda tahrirlanmaydi: shartnomani faqat S0 qatori o'zgartiradi (K2-S0, K3-S0
+o'z fayllarini qo'shadi).
+
+## Fayl nomi
+
+`<soha>.<amal>[.<holat>][.<status>.<sabab>].json`
+
+- `courier.*`: `/api/v1/courier/*` (kuryerning o'zi). `dispatch.*`: `/api/v1/dispatch/*` (xodim).
+- `error.*`: har yo'lga tegishli umumiy radlar (401, bayroq o'chiq, `not_courier`, ruxsat yo'q, noto'g'ri yo'l 404,
+  kalit yo'q, 422, 426, 429, 501). `dispatch.delivery.409.version_conflict`: yetkazish ustidagi har xodim yozuviga.
+- `event.*`: Reverb hodisalari. `push.*`: FCM `data`.
+- Statussiz nom = 200. `courier.sync.result.rejected.<sabab>`: 200 javob ichidagi bitta rad etilgan amal.
+
+## Fayl ichi
+
+API fiksturasi:
+
+```json
+{"name": "...", "request": {"method", "path", "query", "headers", "body"}, "status": 200, "response": {...}, "note": "..."}
+```
+
+`response` butun konvert: `{success, message, data}`. Rad: `{success: false, message, data: {reason, ...}}`.
+**Rad javobida `data` doim obyekt**: ruxsat yo'q 403 va 429 da sababsiz `{}`, hech qachon `[]` (`courier.envelope`).
+Bugungi API bilan bir xil qolgani: 401 konvertsiz (`{message}`), 422 da `errors` yuqori darajada ham takrorlanadi.
+Kassaning PIN sessiyasi ikkala guruhda ham 403 `staff_session_not_allowed` (ilova bunday tokenga ega bo'lmaydi, shuning
+uchun fiksturasi yo'q). `sync` tanasi 64 KB dan oshsa nginx 413 `payload_too_large` beradi: ilova to'plamni bo'lib yuboradi.
+
+**Radlar uchun yagona manba shu fayllar.** `openapi.json` da rad tanalari bitta umumiy `ErrorResponse` sxemasiga
+yig'iladi (`reason` ro'yxati va qo'shimcha maydonlar unda yo'q), shuning uchun har rad sababining nomi, statusi va
+`data` maydonlari faqat shu papkada muzlatilgan; mijozlar (Dart, TS) radlarni shu fayllardan o'qib modellashtiradi.
+
+Hodisa: `{name, channels[], event, data}`. Push: `{name, channel_id, ttl_s, data}` (`data` qiymatlari satr).
+
+## Qoidalar (har javob uchun)
+
+1. **Yo'q maydon yo'q**: bo'lmasligi mumkin bo'lgan maydon doim bor va `null` (`ingest`, `gps`, `cash`, `fail`,
+   `earning`, `customer`, `dropoff`, `handover`, `offer_expires_at`, ...). Kalit to'plami o'zgarmaydi.
+2. **Pul** o'nlik satr: `"85000.00"`. **Vaqt** ISO 8601, UTC, mikrosoniya bilan: `"2027-01-15T09:00:00.000000Z"`.
+   Kunlar (`from`, `to`) do'kon vaqt mintaqasida `YYYY-MM-DD`.
+3. Odam id'si butun son; yetkazish, buyurtma, smena, muammo UUID. `order_code` buyurtmaning qisqa kodi.
+4. Tasdiqlash kodi hech bir javobda, hodisada, pushda yo'q.
+5. `Delivery` hamma joyda bir xil shakl (`courier.delivery`). Xodim javoblarida unga `courier {id, name} | null` va
+   `last_contact_s | null` qo'shiladi (`dispatch.deliveries`); xodim mijoz va manzilni doim ko'radi. Kuryerga:
+   - taklifda (`offered`) `customer: null`, manzil va pul ko'rinadi (masofani ilova nuqtalardan hisoblaydi);
+   - bekor qilingach darhol, topshirilgach `times.ended_at` dan 2 soat keyin va tarixda `customer` ham `dropoff` ham `null`.
+6. Sabab ro'yxatlari (`decline_reasons`, `fail_reasons`) kod; matn ilovada (uz/ru/en).
+7. Yozuvchi har so'rov (sync'dan tashqari) `Idempotency-Key` bilan; sync'da har amalning o'z `op_id` si.
+8. Sync javobida yuqori darajada `server_time`: ilova soat farqini o'zi hisoblaydi, `clock_skew` holati yo'q. Takror
+   `op_id` saqlangan natijani `data` si bilan qaytaradi (`courier.sync.result.repeated`). `me.server_time` 304 da kelmaydi:
+   ilova oxirgisini saqlaydi, farqni doim `sync` javobidan oladi. Boshqa kuryer ishlatgan `op_id`: `not_assigned`, uning
+   natijasi hech qachon qaytmaydi.
+9. `shift/start`: `notifications_enabled` ixtiyoriy; `notifications_required` faqat u aniq `false` va do'kon `offer`
+   rejimida bo'lganda. `tracking_required` muzlatilgan, K3 gacha qaytmaydi.
+
+10. **Faol ro'yxat**: yakunlanmagan va bo'shatilmagan yetkazishlar, bekor qilingan-u ovqati qaytmagani
+    (`return_pending`) va tasdiqlanmagan topshirishdagi eski kuryerniki. Tarix `times.ended_at` kunlari bo'yicha.
+11. **`handover`** (`flags.handover_pending` paytida, aks holda `null`): topshirishdagi boshqa kuryer. `role: from` = ovqatni
+    undan oling (`courier.delivery.handover_pending`, yangi kuryer), `role: to` = unga bering
+    (`courier.delivery.handover_from`, eski kuryer: mijoz va manzil `null`, amallari `not_assigned`).
+12. **Qurilma**: `shift.this_device: false` = smena boshqa telefonda (`courier.me.other_device`), `takeover: true` taklif
+    qilinadi. Sync'da 403 `device_mismatch` (o'sha holat, `takeover: true`) va `device_invalid` (qayta kirish): ikkalasida
+    ham hech narsa qo'llanmaydi, **navbat saqlanadi**. Sync uchun ochiq smena shart emas.
+13. **Xodimning yetkazish ustidagi yozuvi** faqat `{uuid, state, version}` qaytaradi (mijoz ma'lumotisiz); sahifa ro'yxatni
+    qayta o'qiydi. So'rovda ixtiyoriy `version`; eskirgan bo'lsa 409 `version_conflict` hozirgi `version` va `state` bilan.
+14. **Oflayn kodsiz topshirish** qo'llanadi va belgilanadi (`courier.sync.offline_no_code`, `flags.disputed`); onlayn
+    `confirmation_required`.
+
+## Shaklni solishtirish (testlar)
+
+Ikki JSON qiymat bir xil shaklda, agar rekursiv: obyektlarning kalitlari aynan bir xil; ro'yxat elementlari
+fiksturaning birinchi elementi shaklida (bo'sh ro'yxat har ro'yxatga mos); skalyarlar bir xil JSON turida (butun va
+kasr son bitta tur). `null` har narsaga mos (kalit baribir solishtiriladi).
+
+- PHP: `Tests\Support\CourierContract::assertMatches('courier.me', $response->json())`.
+- Spetsifikatsiya: `tests/Feature/Courier/ContractSpecTest` `openapi.json` dagi javob sxemalarini shu fayllarga
+  solishtiradi; `ContractFixturesTest` fayllarning o'zini (har rad sababi, har enum qiymati, `Delivery` shakli).
+- Dart: `courier/packages/courier_data` modellarining `fromJson` testlari shu fayllarni o'qiydi.
+
+## K1 da nima bor, nima yo'q
+
+Bor: `me`, smena, ro'yxat, tafsilot, `accept`, `decline`, `sync`; `/dispatch/*` ning jonli ro'yxati, smenani yopish,
+yetkazishlar, qayta biriktirish, olib ketish, bo'shatish, muvaffaqiyatsiz yetkazish, kodsiz topshirish, qaytish,
+muammolar, sozlamalar. `courier.me.tracking` K2 (`cash`) va K3 (`ingest`, `gps`) maydonlarining to'ldirilgan shakli:
+K1 modellari uni hozirdanoq o'qiy olishi uchun.
+
+Yo'q (keyingi to'lqinlar): `/courier/cash`, `/courier/earnings`, `/dispatch/cash/*`, `/pos/courier-cash/*` (K2);
+`/courier/locations`, `/orders/{uuid}/tracking` (K3). K2 ga tegishli, lekin K1 yo'llarida nomi bor radlar
+(`cash_in_hand`, `cash_limit`) shu yerda muzlatilgan. K1 da `returned` ning `result: lost` qiymati doim 422
+`decision_not_allowed` (`dispatch.returned.422.decision_not_allowed`), `override_limit` e'tiborga olinmaydi, pul
+maydonlari `null` yoki 0.
