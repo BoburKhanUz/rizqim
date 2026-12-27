@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'clock.dart';
 import 'crc32.dart';
 import 'operation.dart';
 import 'queue_numbers.dart';
@@ -59,10 +60,19 @@ class JournalDamage {
 ///   operation (`op`, which a build from before signing still reads) and the sender posts exactly that text. No key:
 ///   the operation is queued unsigned, as before. The key itself is never written.
 class SyncStore {
-  SyncStore._(this.storage, this._clock, this._random, this.keyProvider);
+  SyncStore._(this.storage, this.clock, this._random, this.keyProvider) {
+    clock
+      ..lastSeq = (() => _lastSeq)
+      ..onChanged = _clockChanged;
+  }
 
   final SyncStorage storage;
-  final DateTime Function() _clock;
+
+  /// Audit F9: the till's clock (the server's time learned online and kept, a monotonic check): every time this
+  /// store writes — an operation's `occurred_at`, a copy's age, the last contact — comes from it, never straight from
+  /// the device clock. Its state is kept beside the journal ([_clockKey]).
+  final TillClock clock;
+  DateTime _clock() => clock.now();
   final Random? _random;
 
   /// M5 S3: the till's signing key, asked at every [enqueue] and at a renumbering ([adoptServerSeq]); `null` (or a
@@ -120,17 +130,40 @@ class SyncStore {
   static Future<SyncStore> open(
     SyncStorage storage, {
     DateTime Function()? clock,
+    Duration Function()? elapsed,
     Random? random,
     SyncKeyProvider? keyProvider,
   }) async {
     final SyncStore s = SyncStore._(
       storage,
-      clock ?? DateTime.now,
+      TillClock(device: clock, elapsed: elapsed),
       random,
       keyProvider,
     );
     await s._load();
     return s;
+  }
+
+  /// The server's time, from an answer that just arrived ([TillClock.learn]); the state is written before this
+  /// returns.
+  Future<void> learnServerTime(DateTime serverTime) async {
+    clock.learn(serverTime);
+    await _clockWrite;
+  }
+
+  Future<void>? _clockWrite;
+
+  // The clock's state changed (an offset learned, a jump found): written beside the journal, one write at a time.
+  // A failed write is not an error of the operation in hand: the state is found again at the next contact.
+  void _clockChanged() {
+    final String text = jsonEncode(clock.toJson());
+    _clockWrite = _locked(() async {
+      try {
+        await storage.writeDoc(_clockKey, text);
+      } on Object {
+        // (disk full, I/O error)
+      }
+    });
   }
 
   /// Navbat, javob yoki nusxa o'zgardi.
@@ -232,7 +265,9 @@ class SyncStore {
       opId: id,
       seq: _lastSeq + 1,
       type: type,
-      occurredAt: occurredAt ?? _clock(),
+      // Audit F9: the till's own operations never go back in time ([TillClock.stamp]); a relayed one keeps the time
+      // of the device that did it
+      occurredAt: occurredAt ?? clock.stamp(),
       staffId: staffId,
       payload: payload,
       origin: origin,
@@ -358,6 +393,8 @@ class SyncStore {
       _answer(_pending.removeAt(i).answered(r, now));
     }
     if (moved) await _noteChain();
+    // Audit F9: the clock's changes before the operations still waiting are not needed for a `sent_at` any more
+    clock.forgetUpTo(_pending.isEmpty ? _lastSeq : _pending.first.seq - 1);
     await _maybeCompact();
     _emit();
   }
@@ -410,6 +447,11 @@ class SyncStore {
       _lastSeq = lastBefore;
       rethrow;
     }
+    // Audit F9: the clock's changes follow the operations to their new numbers
+    if (collides && before.isNotEmpty) {
+      clock.renumbered(before.first.seq, serverLastSeq + 1 - before.first.seq);
+      _clockChanged();
+    }
     _emit();
     return true;
   });
@@ -459,6 +501,7 @@ class SyncStore {
   Future<void> markContact([DateTime? at]) async {
     final DateTime now = at ?? _clock();
     _lastContactAt = now;
+    if (at == null) clock.raiseFloor(now);
     final DateTime? written = _contactWrittenAt;
     if (written != null && now.difference(written).inSeconds < 30) return;
     _contactWrittenAt = now;
@@ -496,6 +539,10 @@ class SyncStore {
   // --- jurnal -----------------------------------------------------------------------------------------------------
 
   static const String _contactKey = '_contact';
+
+  /// Audit F9: the till clock's state ([TillClock.toJson]), beside the journal: not one of the copies ([doc]), kept
+  /// through [clear] (it is about the device, not about the queue).
+  static const String _clockKey = '_clock';
 
   /// The note of the chain's head (`{kid, mac, dev}`), beside the journal: not one of the copies ([doc]), kept by
   /// [clear] like the head itself.
@@ -833,6 +880,10 @@ class SyncStore {
           noted = _chainOf(m);
           continue;
         }
+        if (key == _clockKey) {
+          clock.restore(m);
+          continue;
+        }
         _docs[key] = SyncDoc(
           value: m['value'],
           takenAt:
@@ -852,6 +903,12 @@ class SyncStore {
             noted.mac != _chainAcked!.mac ||
             noted.kid != _chainAcked!.kid)) {
       await _noteChain();
+    }
+    // Audit F9: the times this till already saw (its last contact, its own operations): the clock never goes below
+    // them, so a device clock that came back behind (a dead battery, set by hand) is found at the first reading
+    clock.raiseFloor(_lastContactAt);
+    for (final SyncOperation o in <SyncOperation>[..._answered, ..._pending]) {
+      if (o.origin == null) clock.raiseFloor(o.occurredAt);
     }
   }
 

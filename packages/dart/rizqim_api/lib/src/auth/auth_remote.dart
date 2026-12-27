@@ -35,6 +35,202 @@ class InvalidPairingCodeException implements Exception {
   String toString() => 'InvalidPairingCodeException';
 }
 
+/// The phone is not `+998` and nine digits: nothing is sent to the server.
+class InvalidPhoneException implements Exception {
+  const InvalidPhoneException();
+
+  String get message =>
+      "Telefon raqami +998 va 9 ta raqamdan iborat bo'lishi kerak.";
+
+  @override
+  String toString() => 'InvalidPhoneException';
+}
+
+/// `data.reason` of the refusals of a phone sign-in (docs/AUTH.md, section 1).
+abstract final class PhoneLoginReason {
+  /// 403: no store staff account holds the phone as its login phone.
+  static const String staffAccountNotFound = 'staff_account_not_found';
+
+  /// 403: only a superadmin / RIZQIM team account holds the phone (it signs in through the control centre).
+  static const String platformAccount = 'platform_account';
+
+  /// 409: the phone holds several staff accounts ([AccountSelectionRequiredException]).
+  static const String accountSelectionRequired = 'account_selection_required';
+
+  /// 422: the selection token is unknown, used or expired, or the account was not offered: sign in again.
+  static const String selectionInvalid = 'selection_invalid';
+}
+
+/// The `device` of a phone sign-in: the server registers it (or refreshes the one with [uuid]) and binds the session
+/// to it. A staff sign-in (`account: staff`) always carries one.
+class PhoneLoginDevice {
+  const PhoneLoginDevice({
+    required this.type,
+    this.uuid,
+    this.name,
+    this.platform,
+    this.appVersion,
+    this.pushToken,
+  });
+
+  /// `device.type` of the courier app.
+  static const String courier = 'courier';
+
+  /// `device.type` of the partner's mobile app.
+  static const String partnerMobile = 'partner_mobile';
+
+  final String type;
+
+  /// The uuid the server gave this device at an earlier sign-in (kept by the app); `null` on a new device.
+  final String? uuid;
+  final String? name;
+  final String? platform;
+  final String? appVersion;
+  final String? pushToken;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'type': type,
+    'uuid': ?uuid,
+    'name': ?name,
+    'platform': ?platform,
+    'app_version': ?appVersion,
+    'push_token': ?pushToken,
+  };
+
+  /// [input] as the server takes it (`+998901234567`): spaces, dashes and brackets are dropped. `null` when what is
+  /// left is not `+998` and nine digits.
+  static String? normalizePhone(String input) {
+    final String compact = input.replaceAll(RegExp(r'[\s\-()]'), '');
+    return _phone.hasMatch(compact) ? compact : null;
+  }
+
+  static final RegExp _phone = RegExp(r'^\+998\d{9}$');
+}
+
+/// One of the staff accounts a phone holds (`accounts[]` of the 409 `account_selection_required`).
+class PhoneAccount {
+  const PhoneAccount({
+    required this.userId,
+    required this.name,
+    required this.role,
+    required this.roleLabel,
+    required this.store,
+    this.branch,
+  });
+
+  static PhoneAccount? tryParse(Object? json) {
+    if (json is! Map) return null;
+    final Object? id = json['user_id'];
+    final Object? store = json['store'];
+    if (id is! num || store is! Map || store['id'] is! num) return null;
+    final Object? branch = json['branch'];
+    return PhoneAccount(
+      userId: id.toInt(),
+      name: _text(json['name']),
+      role: _text(json['role']),
+      roleLabel: _text(json['role_label']),
+      store: NamedRef(
+        id: (store['id'] as num).toInt(),
+        name: _text(store['name']),
+      ),
+      branch: branch is Map && branch['id'] is num
+          ? NamedRef(
+              id: (branch['id'] as num).toInt(),
+              name: _text(branch['name']),
+            )
+          : null,
+    );
+  }
+
+  final int userId;
+  final String name;
+  final String role;
+
+  /// The role in Uzbek, as the server words it (`Kuryer`, `Menejer`).
+  final String roleLabel;
+  final NamedRef store;
+  final NamedRef? branch;
+}
+
+String _text(Object? value) => value is String ? value : '';
+
+/// 409 `account_selection_required`: the code was right, and the phone holds several staff accounts (the same person
+/// in two stores). The app shows [accounts] and finishes with [AuthRemote.selectPhoneAccount] and [selectionToken]
+/// (single use, [expiresIn]). An [ApiException], so an old handler still catches it.
+class AccountSelectionRequiredException extends ApiException {
+  const AccountSelectionRequiredException({
+    required super.message,
+    required this.selectionToken,
+    required this.accounts,
+    this.expiresIn,
+    super.cause,
+  }) : super(
+         statusCode: 409,
+         reason: PhoneLoginReason.accountSelectionRequired,
+       );
+
+  final String selectionToken;
+  final List<PhoneAccount> accounts;
+  final Duration? expiresIn;
+
+  /// [response] as this exception when it is a 409 with a token and at least one account; otherwise `null`.
+  static AccountSelectionRequiredException? tryFrom(
+    Response<Object?> response, {
+    Object? cause,
+  }) {
+    if (response.statusCode != 409) return null;
+    final Object? body = response.data;
+    final Object? data = body is Map ? body['data'] : null;
+    if (data is! Map) return null;
+    if (data['reason'] != PhoneLoginReason.accountSelectionRequired) {
+      return null;
+    }
+    final Object? token = data['selection_token'];
+    final Object? list = data['accounts'];
+    if (token is! String || token.isEmpty || list is! List) return null;
+    final List<PhoneAccount> accounts = <PhoneAccount>[
+      for (final Object? item in list) ?PhoneAccount.tryParse(item),
+    ];
+    if (accounts.isEmpty) return null;
+    final Object? seconds = data['selection_expires_in'];
+    return AccountSelectionRequiredException(
+      message: ApiException.fromResponse(response).message,
+      selectionToken: token,
+      accounts: accounts,
+      expiresIn: seconds is num ? Duration(seconds: seconds.toInt()) : null,
+      cause: cause,
+    );
+  }
+
+  // The token is a credential for five minutes: never in a log
+  @override
+  String toString() =>
+      'AccountSelectionRequiredException(${accounts.length} accounts)';
+}
+
+/// A finished phone sign-in: the device-bound [session] (hand it to [AuthSession.signInUser]) and who signed in.
+class PhoneSignIn {
+  const PhoneSignIn({
+    required this.session,
+    required this.userId,
+    required this.userName,
+    required this.role,
+    this.store,
+    this.branchId,
+  });
+
+  final UserSession session;
+  final int userId;
+  final String userName;
+  final String role;
+  final NamedRef? store;
+  final int? branchId;
+
+  @override
+  String toString() =>
+      'PhoneSignIn(user: $userId, role: $role, store: ${store?.id})';
+}
+
 /// Kirish endpointlariga qo'lda yozilgan, yupqa HTTP qatlami. Javob konverti `{success, message, data}` ochiladi,
 /// xatolar [ApiException] bo'ladi.
 class AuthRemote {
@@ -158,6 +354,93 @@ class AuthRemote {
     return key;
   }
 
+  /// `POST /v1/auth/phone/send-code`: an SMS code to [phone] (`+998` and nine digits; spaces and dashes are dropped).
+  /// The server answers the same whether the phone holds an account or not; 429 when codes are asked too often
+  /// ([ApiException.retryAfter]). Nothing of the answer is returned: a test server puts the code itself there.
+  Future<void> sendPhoneCode(String phone) async {
+    final String number = _phoneOrThrow(phone);
+    await _raw(
+      () => _dio.post<Object?>(
+        '/v1/auth/phone/send-code',
+        data: <String, Object?>{'phone': number},
+        options: scoped(AuthScope.none),
+      ),
+    );
+  }
+
+  /// `POST /v1/auth/phone/verify`: checks the SMS [code] and signs in. With [account] `staff` (the default: the
+  /// courier app, the partner's mobile app) the store staff account holding [phone] as its login phone signs in,
+  /// always bound to [device]; never a customer account and never a new one.
+  ///
+  /// Throws [AccountSelectionRequiredException] when the phone holds several staff accounts, [AppOutdatedException]
+  /// on 426, and [ApiException] otherwise: 403 [PhoneLoginReason.staffAccountNotFound] or
+  /// [PhoneLoginReason.platformAccount], 422 for a wrong or expired code, 429.
+  Future<PhoneSignIn> verifyPhoneCode({
+    required String phone,
+    required String code,
+    required PhoneLoginDevice device,
+    String account = 'staff',
+  }) => _phoneSignIn('/v1/auth/phone/verify', <String, Object?>{
+    'phone': _phoneOrThrow(phone),
+    'code': code,
+    'account': account,
+    'device': device.toJson(),
+  });
+
+  /// `POST /v1/auth/phone/select-account`: finishes a sign-in that answered [AccountSelectionRequiredException], with
+  /// its token and the chosen account. 422 [PhoneLoginReason.selectionInvalid]: the token is used or expired, sign in
+  /// again with a new code.
+  Future<PhoneSignIn> selectPhoneAccount({
+    required String selectionToken,
+    required int userId,
+    required PhoneLoginDevice device,
+  }) => _phoneSignIn('/v1/auth/phone/select-account', <String, Object?>{
+    'selection_token': selectionToken,
+    'user_id': userId,
+    'device': device.toJson(),
+  });
+
+  Future<PhoneSignIn> _phoneSignIn(
+    String path,
+    Map<String, Object?> body,
+  ) async {
+    final Map<String, Object?> data = await _send(
+      signIn: true,
+      () =>
+          _dio.post<Object?>(path, data: body, options: scoped(AuthScope.none)),
+    );
+    try {
+      final Map<String, Object?> user = (data['user']! as Map<Object?, Object?>)
+          .cast<String, Object?>();
+      final Object? store = data['store'];
+      return PhoneSignIn(
+        session: UserSession.fromJson(data),
+        userId: (user['id']! as num).toInt(),
+        userName: _text(user['name']),
+        role: _text(user['role']),
+        store: store is Map && store['id'] is num
+            ? NamedRef(
+                id: (store['id'] as num).toInt(),
+                name: _text(store['name']),
+              )
+            : null,
+        branchId: (user['branch_id'] as num?)?.toInt(),
+      );
+    } on Object {
+      // A sign-in answer that cannot be read (no refresh token: the device did not reach the server). Never the
+      // answer itself in the error: it holds a token
+      throw const ApiException(
+        message: 'Server kutilmagan javob qaytardi.',
+        statusCode: 200,
+        reason: ApiException.unexpectedResponse,
+      );
+    }
+  }
+
+  static String _phoneOrThrow(String phone) =>
+      PhoneLoginDevice.normalizePhone(phone) ??
+      (throw const InvalidPhoneException());
+
   /// `POST /v1/auth/refresh`: eski refresh token sarflanadi, yangi juftlik qaytadi. Faqat [AuthSession] chaqiradi
   /// (bir vaqtda bittadan: single-flight).
   Future<UserSession> refresh({
@@ -189,8 +472,13 @@ class AuthRemote {
   Future<Map<String, Object?>> _send(
     Future<Response<Object?>> Function() call, {
     bool pairing = false,
+    bool signIn = false,
   }) async {
-    final Response<Object?> response = await _raw(call, pairing: pairing);
+    final Response<Object?> response = await _raw(
+      call,
+      pairing: pairing,
+      signIn: signIn,
+    );
     final Object? data = (response.data as Map<Object?, Object?>?)?['data'];
     if (data is! Map) {
       throw ApiException(
@@ -204,18 +492,25 @@ class AuthRemote {
   Future<Response<Object?>> _raw(
     Future<Response<Object?>> Function() call, {
     bool pairing = false,
+    bool signIn = false,
   }) async {
     try {
       return await call();
     } on DioException catch (e) {
-      // M5 S5: a version below the minimum is refused at pairing with 426 and the download link
+      // M5 S5: a version below the minimum is refused at pairing with 426 and the download link; phase 7A: at a
+      // phone sign-in too
       final Response<Object?>? r = e.response;
-      if (pairing && r != null) {
+      if ((pairing || signIn) && r != null) {
         final AppOutdatedException? outdated = AppOutdatedException.tryFrom(
           r,
           cause: e,
         );
         if (outdated != null) throw outdated;
+      }
+      if (signIn && r != null) {
+        final AccountSelectionRequiredException? choice =
+            AccountSelectionRequiredException.tryFrom(r, cause: e);
+        if (choice != null) throw choice;
       }
       throw ApiException.from(e);
     }

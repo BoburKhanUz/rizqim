@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowLeft, Printer, Timer } from 'lucide-react';
-import { Button, Card, EmptyState, InlineError, Skeleton, formatDateTime, formatMoney, PageHeader, Pill } from '@rizqim/ui';
-import { useShift, useShifts, useXReport, type Shift, type ShiftReport, type ShiftsQuery } from '@rizqim/staff';
+import Link from 'next/link';
+import { ArrowLeft, CloudAlert, Printer, Timer } from 'lucide-react';
+import { Button, buttonClasses, Card, EmptyState, InlineError, Skeleton, formatDateTime, formatMoney, PageHeader, Pill } from '@rizqim/ui';
+import { useShift, useShifts, useTillSyncErrors, useXReport, type Shift, type ShiftReport, type ShiftsQuery } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
 import { useCan } from '../management/access';
 import { errorText } from '../management/errors';
@@ -54,7 +55,7 @@ function ShiftList({ onOpen }: { onOpen: (uuid: string) => void }) {
 
   return (
     <>
-      <PageHeader title={t('nav_shifts')} subtitle={t('shift_subtitle')} />
+      <PageHeader title={t('nav_shifts')} subtitle={t('shift_subtitle')} action={<SyncErrorsLink />} />
       <Card className="flex flex-col gap-3">
         <HistoryFilters value={dates} reversed={usable.reversed} onChange={setDates}>
           <SelectFilter label={t('shift_status')} allLabel={t('shift_all')} value={status} onChange={setStatus} options={STATUSES.map((value) => ({ value, label: t(`shift_${value}`) }))} />
@@ -122,6 +123,26 @@ function ShiftList({ onOpen }: { onOpen: (uuid: string) => void }) {
         )}
       </Card>
     </>
+  );
+}
+
+// The way to the tills' sync errors (orders.view), with how many are unsettled in the branch: read once with the page
+// (the page's own first query, shared cache), never polled
+function SyncErrorsLink() {
+  const { t } = useI18n();
+  const access = useCan();
+  const { branchId } = useBranchScope();
+  const allowed = access.ready && access.can('orders.view');
+  const errors = useTillSyncErrors({ ...(branchId ? { branch_id: branchId } : {}), page: 1 }, { enabled: allowed, placeholderData: undefined });
+  if (!allowed) return null;
+  const total = errors.data?.meta.total ?? 0;
+
+  return (
+    <Link href="/shifts/sync-errors" className={buttonClasses({ variant: 'secondary' })}>
+      <CloudAlert aria-hidden="true" className="size-5" />
+      {t('syncerr_title')}
+      {total > 0 && <Pill tone="danger">{total}</Pill>}
+    </Link>
   );
 }
 

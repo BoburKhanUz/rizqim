@@ -269,7 +269,8 @@ class StaffOrderController extends Controller
                 throw ValidationException::withMessages(['reason' => $e->getMessage()]);
             }
 
-            return $this->error($e->getMessage(), $e->reason === 'pos_order' ? ['reason' => $e->reason] : [], $e->status);
+            // Phase 7 (K0): a 409 (a DeliveryTracker's refusal) with its reason and data, as PUT /orders/{uuid}/status
+            return $this->error($e->getMessage(), $e->reason === 'pos_order' ? ['reason' => $e->reason] : $e->answerData(), $e->status);
         }
 
         // P2-33: not for a quiet kitchen correction (ready again after a recall)
@@ -340,7 +341,14 @@ class StaffOrderController extends Controller
 
         // P2-33: keyed on the lines too: a courier was assigned while the kitchen was still cooking, so the order is
         // courier_assigned with lines still pending; it stays on the display until they are bumped
-        $query = $this->scope->query($user)->where(function ($query) use ($statuses, $includeReady, $counterSince) {
+        // Wave X: the branches whose paid table orders may still be on the board (the user's, or the one asked for)
+        $branchIds = $this->scope->branchIds($user);
+        $tableBranches = \App\Models\Branch::query()->where('store_id', (int) $user->store_id)
+            ->when($branchIds !== null, fn ($branches) => $branches->whereIn('id', $branchIds))
+            ->when($request->query('branch_id') !== null, fn ($branches) => $branches->whereKey($this->branch($user, (string) $request->query('branch_id'))->id))
+            ->orderBy('id')->limit(50)->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        $query = $this->scope->query($user)->where(function ($query) use ($statuses, $includeReady, $counterSince, $tableBranches) {
             $query->whereIn('orders.status', $statuses);
             // P6-13: a counter order paid first is closed (delivered) while the kitchen still cooks its queue number
             // (a finished number never handed over drops off after orders.kitchen_board.closed_counter_minutes)
@@ -365,6 +373,9 @@ class StaffOrderController extends Controller
                             // Or done within the window
                             ->orWhere(fn ($line) => $line->whereIn('order_items.kitchen_status', \App\Enums\KitchenItemStatus::doneValues())
                                 ->where('order_items.ready_at', '>=', $counterSince))))));
+            // Wave X: a hall order at a table paid early keeps its ticket while a sent line is still to cook, for the
+            // same window after its payment (PaidTableKitchen); in both lists (a line to cook is never "ready")
+            $query->orWhere(fn ($query) => \App\Domain\Pos\Kitchen\PaidTableKitchen::scope($query, $tableBranches));
             if (!$includeReady) {
                 $query->orWhere(fn ($query) => $query->where('orders.status', OrderStatus::COURIER_ASSIGNED->value)
                     ->whereExists(fn ($lines) => $lines->selectRaw('1')->from('order_items')
@@ -400,16 +411,22 @@ class StaffOrderController extends Controller
             ConditionalGet::validUntil($request, Carbon::parse($nextFire));
         }
 
+        // Review M1: the cap takes the orders still open before the paid tables kept for a forgotten line (those
+        // never push a live ticket off the board); what is listed is shown by time as before
         $rows = $query->with(StaffOrderPresenter::RELATIONS)
+            ->orderByRaw(\App\Domain\Pos\Kitchen\PaidTableKitchen::rankSql())
             ->orderBy('orders.created_at')
             ->orderBy('orders.id')
             ->limit(self::TICKETS_CAP + 1)
             ->get();
+        $truncated = $rows->count() > self::TICKETS_CAP;
+        $rows = $rows->take(self::TICKETS_CAP)->sort(fn (Order $a, Order $b) => [$a->created_at, $a->id] <=> [$b->created_at, $b->id])->values();
         $now = now();
 
         // P3-26: what the kitchen lost lately (a cancelled or rejected order), so the display strikes it through
-        if ($request->filled('canceled_within') && $rows->count() <= self::TICKETS_CAP) {
+        if ($request->filled('canceled_within') && !$truncated) {
             $rows = $rows->concat($this->recentlyCanceled($user, $request, $request->integer('canceled_within'), self::TICKETS_CAP + 1 - $rows->count()));
+            $truncated = $rows->count() > self::TICKETS_CAP;
         }
 
         $listed = $rows->take(self::TICKETS_CAP)->values();
@@ -420,6 +437,7 @@ class StaffOrderController extends Controller
         foreach ([
             $this->presenter->takeNextLateAt(),
             $this->counterLeavesAt($listed, $includeReady, $now),
+            $this->paidTableLeavesAt($listed),
             $request->filled('canceled_within') ? $this->canceledLeavesAt($listed, $request->integer('canceled_within'), $now) : null,
         ] as $at) {
             if ($at !== null) {
@@ -431,7 +449,7 @@ class StaffOrderController extends Controller
             'success' => true,
             'message' => '',
             'data' => $data,
-            'meta' => ['truncated' => $rows->count() > self::TICKETS_CAP],
+            'meta' => ['truncated' => $truncated],
         ]);
     }
 
@@ -479,6 +497,19 @@ class StaffOrderController extends Controller
         }
 
         return $first;
+    }
+
+    /**
+     * Wave X: the first moment a listed table order paid early (PaidTableKitchen) drops off by the clock alone: the
+     * window after its payment.
+     *
+     * @param  \Illuminate\Support\Collection<int, Order>  $listed
+     */
+    protected function paidTableLeavesAt(\Illuminate\Support\Collection $listed): ?Carbon
+    {
+        $times = \App\Domain\Pos\Kitchen\PaidTableKitchen::leaveTimes($listed);
+
+        return $times === [] ? null : Carbon::instance(min($times));
     }
 
     /**

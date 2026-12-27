@@ -402,7 +402,7 @@ class _PrinterTestSheetState extends State<PrinterTestSheet> {
 
   Future<void> _testPrint() {
     final PosScope scope = PosScope.of(context);
-    final DateTime now = scope.services.now().toLocal();
+    final DateTime now = scope.services.now().toStoreTime();
     final PrinterConfig config = _config;
     if (_purpose == DiscoveryPurpose.label) {
       return _run(

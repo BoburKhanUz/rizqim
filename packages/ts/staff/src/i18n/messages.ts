@@ -82,6 +82,9 @@ export const CANCEL_REASON_LABELS: Record<CancelReason, Required<Localized>> = {
   courier_unavailable: { uz: "Kuryer yo'q", ru: 'Нет курьера', en: 'No courier available' },
   payment_timeout: { uz: "To'lov muddati o'tdi", ru: 'Время оплаты истекло', en: 'Payment timed out' },
   other: { uz: 'Boshqa sabab', ru: 'Другая причина', en: 'Other' },
+  delivery_failed_absent: { uz: "Yetkazib bo'lmadi: mijoz topilmadi", ru: 'Не доставлено: клиент не найден', en: 'Delivery failed: customer not found' },
+  delivery_failed_refused: { uz: "Yetkazib bo'lmadi: mijoz olmadi", ru: 'Не доставлено: клиент не принял заказ', en: 'Delivery failed: customer did not take the order' },
+  delivery_failed_address: { uz: "Yetkazib bo'lmadi: manzil noto'g'ri", ru: 'Не доставлено: неверный адрес', en: 'Delivery failed: wrong address' },
 };
 
 // A reason this package does not know is shown as the API sent it.

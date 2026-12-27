@@ -17,6 +17,9 @@ describe('labels', () => {
     ['courier_unavailable', "Kuryer yo'q"],
     ['payment_timeout', "To'lov muddati o'tdi"],
     ['other', 'Boshqa sabab'],
+    ['delivery_failed_absent', "Yetkazib bo'lmadi: mijoz topilmadi"],
+    ['delivery_failed_refused', "Yetkazib bo'lmadi: mijoz olmadi"],
+    ['delivery_failed_address', "Yetkazib bo'lmadi: manzil noto'g'ri"],
   ])('staff read %s as "%s"', (reason, label) => {
     expect(getStaffCancelReasonLabel(reason, 'uz')).toBe(label);
   });
@@ -29,6 +32,9 @@ describe('labels', () => {
     ['courier_unavailable', "Bo'sh kuryer topilmadi"],
     ['payment_timeout', "To'lov belgilangan vaqtda amalga oshirilmadi"],
     ['other', 'Boshqa sabab'],
+    ['delivery_failed_absent', 'Kuryer sizni topa olmadi'],
+    ['delivery_failed_refused', 'Buyurtma qabul qilinmadi'],
+    ['delivery_failed_address', 'Manzil topilmadi'],
   ])('customers read %s as "%s"', (reason, label) => {
     expect(getCustomerCancelReasonLabel(reason, 'uz')).toBe(label);
   });
@@ -37,6 +43,15 @@ describe('labels', () => {
     expect(getCustomerCancelReasonLabel('no_show', 'ru')).toBe('Заказ не был забран');
     expect(getCustomerCancelReasonLabel('no_show', 'en')).toBe('The order was not picked up');
     expect(getCustomerCancelReasonLabel('no_show', 'de')).toBe('Buyurtma olib ketilmadi');
+  });
+
+  it.each([
+    ['delivery_failed_absent', 'Курьер не смог вас найти', 'The courier could not find you'],
+    ['delivery_failed_refused', 'Заказ не был принят', 'The order was not accepted'],
+    ['delivery_failed_address', 'Адрес не найден', 'The address was not found'],
+  ])('translates the failed delivery %s', (reason, ru, en) => {
+    expect(getCustomerCancelReasonLabel(reason, 'ru')).toBe(ru);
+    expect(getCustomerCancelReasonLabel(reason, 'en')).toBe(en);
   });
 
   it('shows a reason it has never heard of as it came', () => {

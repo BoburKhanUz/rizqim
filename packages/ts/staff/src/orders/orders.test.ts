@@ -7,6 +7,8 @@ import { formatDuration, getStageDurations, stageRows } from './stages';
 describe('staff cancel reasons', () => {
   it('never offers the system\'s own payment_timeout', () => {
     expect(STAFF_CANCEL_REASONS).not.toContain('payment_timeout');
+    // a failed delivery is recorded by the courier flow, never picked by staff
+    expect(STAFF_CANCEL_REASONS.filter((reason) => reason.startsWith('delivery_failed'))).toEqual([]);
   });
 
   it('offers no_show only for a pickup order the store accepted, and a missing courier only for delivery', () => {

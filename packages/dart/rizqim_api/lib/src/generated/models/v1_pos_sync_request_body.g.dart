@@ -15,6 +15,7 @@ V1PosSyncRequestBody _$V1PosSyncRequestBodyFromJson(
   sentAt: json['sent_at'] == null
       ? null
       : DateTime.parse(json['sent_at'] as String),
+  clockOffsetSeconds: (json['clock_offset_seconds'] as num?)?.toInt(),
   queue: json['queue'] == null
       ? null
       : Queue30.fromJson(json['queue'] as Map<String, dynamic>),
@@ -24,6 +25,7 @@ Map<String, dynamic> _$V1PosSyncRequestBodyToJson(
   V1PosSyncRequestBody instance,
 ) => <String, dynamic>{
   'sent_at': instance.sentAt?.toIso8601String(),
+  'clock_offset_seconds': instance.clockOffsetSeconds,
   'queue': instance.queue,
   'operations': instance.operations,
 };

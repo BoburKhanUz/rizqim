@@ -246,10 +246,10 @@ class ShiftReportView {
       shiftNumber: shift.zNumber != null
           ? 'Z-${shift.zNumber}'
           : shift.uuid.substring(0, 8),
-      printedAt: printedAt.toLocal(),
-      openedAt: (shift.openedAt ?? printedAt).toLocal(),
+      printedAt: printedAt.toStoreTime(),
+      openedAt: (shift.openedAt ?? printedAt).toStoreTime(),
       openedBy: shift.openedBy?.name,
-      closedAt: shift.closedAt?.toLocal(),
+      closedAt: shift.closedAt?.toStoreTime(),
       closedBy: shift.closedBy?.name,
       businessDate: business,
       receiptsCount: bills,

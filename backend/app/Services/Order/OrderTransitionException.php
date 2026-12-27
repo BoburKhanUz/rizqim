@@ -7,12 +7,30 @@ use RuntimeException;
 
 class OrderTransitionException extends RuntimeException
 {
+    /**
+     * @param  array<string, mixed>  $data  Phase 7 (K0): what a refusal tells the client besides its reason (a
+     *                                      DeliveryTracker's 409 `cash_limit`: the limit, the balance, what to hand
+     *                                      in first). The order endpoints answer a 409 with `data.reason` and these
+     */
     public function __construct(
         string $message,
         public readonly int $status = 422,
         public readonly string $reason = 'illegal',
+        public readonly array $data = [],
     ) {
         parent::__construct($message);
+    }
+
+    /**
+     * Phase 7 (K0): the `data` of the answer the order endpoints give to this refusal: a 409 names its `reason` and
+     * carries its data (a store with the `courier_app` flag: `not_ready`, `cash_limit` with the limit and the
+     * balance); any other refusal keeps the empty `data` it always had (no move of a store without the flag is a 409).
+     *
+     * @return array<string, mixed>
+     */
+    public function answerData(): array
+    {
+        return $this->status === 409 ? ['reason' => $this->reason] + $this->data : [];
     }
 
     public static function illegal(OrderStatus $from, OrderStatus $to): self
@@ -78,5 +96,14 @@ class OrderTransitionException extends RuntimeException
     public static function notCancellableByCustomer(): self
     {
         return new self("Buyurtmani endi bekor qilib bo'lmaydi: u allaqachon qabul qilingan yoki to'langan.", 422, 'not_cancellable');
+    }
+
+    /**
+     * Phase 7 (K0): a courier is released only while the order waits for them; once it left with a courier it is
+     * handed over on the way or resolved, never released.
+     */
+    public static function alreadyPickedUp(): self
+    {
+        return new self("Buyurtma allaqachon yo'lda: kuryerni bo'shatib bo'lmaydi.", 409, 'already_picked_up');
     }
 }

@@ -12,6 +12,7 @@
 /// Serverga ulanish (`SyncTransport`) va buyurtmalarning lokal ko'rinishi — `pos_data` da.
 library;
 
+export 'src/clock.dart';
 export 'src/export.dart';
 export 'src/limits.dart';
 export 'src/mirror_storage.dart';

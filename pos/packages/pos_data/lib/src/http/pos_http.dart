@@ -57,6 +57,48 @@ class PosHttp {
   final PosConnectivity connectivity;
   final Random? _random;
 
+  /// Audit F9: the server's time of an answer that just arrived (its `Date` header), for the till's clock
+  /// ([PosOffline]: the difference to the device clock is learned and kept). Not called for an answer without the
+  /// header, one a cache gave (`Age`), one that is not the server's envelope, or one that took over [slowAnswer].
+  void Function(DateTime serverTime)? onServerTime;
+
+  /// An answer that took longer than this says nothing about the time now (its `Date` was written when the server
+  /// answered; the body then crawled over a bad line).
+  static const Duration slowAnswer = Duration(seconds: 10);
+
+  /// The process's monotonic clock (how long a request took); tests set their own.
+  Duration Function() uptime = _processUptime();
+
+  static Duration Function() _processUptime() {
+    final Stopwatch watch = Stopwatch()..start();
+    return () => watch.elapsed;
+  }
+
+  void _noteServerTime(
+    Headers headers,
+    Object? payload,
+    int? status,
+    Duration took,
+  ) {
+    final void Function(DateTime serverTime)? note = onServerTime;
+    if (note == null || headers.value('age') != null) return;
+    if (took > slowAnswer) return;
+    // Only the server's own answers (its JSON envelope, a refusal too, or its 304 to a conditional poll): the page of
+    // a Wi-Fi login or of a proxy is not it
+    final bool own =
+        status == 304 ||
+        (payload is Map &&
+            (payload.containsKey('success') || payload.containsKey('message')));
+    if (!own) return;
+    final DateTime? at = parseHttpDate(headers.value('date'));
+    if (at == null) return;
+    try {
+      note(at);
+    } on Object {
+      // The clock never fails a request
+    }
+  }
+
   /// Yangi kalit (testlarda [Random] bilan takrorlanadigan).
   String newKey() => newIdempotencyKey(_random);
 
@@ -131,6 +173,7 @@ class PosHttp {
     );
     if (scope != null) options = scoped(scope, options);
     final Response<Object?> response;
+    final Duration started = uptime();
     try {
       response = await dio.request<Object?>(
         path,
@@ -151,10 +194,25 @@ class PosHttp {
       if (error is PosNetworkException) {
         connectivity.reportFailure(error);
       } else {
+        final Response<Object?>? refused = e.response;
+        if (refused != null) {
+          _noteServerTime(
+            refused.headers,
+            refused.data,
+            refused.statusCode,
+            uptime() - started,
+          );
+        }
         connectivity.reportReachable();
       }
       throw error;
     }
+    _noteServerTime(
+      response.headers,
+      response.data,
+      response.statusCode,
+      uptime() - started,
+    );
     connectivity.reportReachable();
     final Object? payload = response.data;
     if (payload is Map) {

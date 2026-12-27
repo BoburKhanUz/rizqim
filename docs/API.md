@@ -189,6 +189,15 @@ Tarmoq uzilib, ilova bir so'rovni qayta yuborsa ikkinchi buyurtma yaratilmasligi
   endpointlarda u **majburiy** (yo'q bo'lsa 428 `idempotency_key_required`), `EnsureIdempotency:pos.x,optional` bo'lsa
   ixtiyoriy (`POST /pos/approvals`, `POST /pos/bills/{uuid}/fiscal-retry`), qolganlarida ixtiyoriy (yuborilsa
   hisobga olinadi). Doiralar: avans olish `pos.bookings.deposit`, qarz to'lovi `pos.accounts.repay`.
+- **Majburiy kalit (7-bosqich, K0).** `idempotency.required[:doira]` middleware'i (`RequireIdempotencyKey`) ortidagi
+  yozuvchi yo'lda kalitsiz so'rov **400** `data.reason = "idempotency_key_required"` oladi (`EnsureIdempotency` kalitsiz
+  so'rovni himoyasiz o'tkazadi). Kalit bilan qoidalar yuqoridagidek (takror: birinchi javob, boshqa tana: 409), ya'ni
+  yo'lga shu middleware'ning o'zi yetarli. Spetsifikatsiyada sarlavha majburiy deb yoziladi. Kuryer va dispetcher
+  yo'llari (K1 dan) shu bilan chiqadi; K0 da bironta yo'l uni ishlatmaydi. POS yo'llari avvalgidek 428 qaytaradi.
+  Middleware yo'lda qayerda yozilgan bo'lmasin **oxirida** ishlaydi (middleware ustuvorligi): auth va `tenant` dan
+  keyin (kalit chaqiruvchiga bog'liq), `feature:<bayroq>` va `role` tekshiruvlaridan ham keyin. Shuning uchun bayroq
+  o'chiq do'kon kalitsiz so'rovga ham 403 `courier_app_off` oladi (400 emas), saqlangan javob esa bayroq, rol va ruxsat
+  tekshiruvlaridan o'tmagan so'rovga qaytarilmaydi. Auth'siz yo'lda **401** qaytaradi (himoyasiz o'tkazmaydi).
 
 Batafsil: [MENU.md](MENU.md), 8-bo'lim.
 
@@ -320,7 +329,7 @@ sxemasi o'zgarmagan; `If-None-Match` yubormagan klient avvalgidek har safar `200
 | `GET /pos/floor`, `GET /pos/orders`, `GET /pos/queue` | so'rov filiali (`branch_id` yoki terminal/xodim filiali) | darhol: `overdue`, "bron yaqin" (kirishi va chiqishi), ish kuni almashishi (navbat, `scope=closed`), `pickup.waiting` tugashi; qolgani 120 s |
 | `GET /pos/orders/{uuid}`, `GET /pos/orders/{uuid}/bills` | buyurtma filiali | darhol: `pickup.waiting` tugashi; qolgani 120 s |
 | `GET /pos/display/state`, `GET /pos/display/queue` | qurilma filiali + qurilmaning o'zi | navbat: ish kuni almashishida darhol; qolgani 120 s |
-| `GET /staff/kitchen/tickets` | filial (filialsiz egada: do'kon + barcha filiallar) | darhol: qator `late` bo'lishi (`sent_at` + maqsad), keyinga olingan buyurtma oshxona vaqti, yopilgan kassa raqamining `ORDERS_KDS_CLOSED_COUNTER_MINUTES` oynasi tugashi, `canceled_within` dan chiqishi; qolgani 120 s |
+| `GET /staff/kitchen/tickets` | filial (filialsiz egada: do'kon + barcha filiallar) | darhol: qator `late` bo'lishi (`sent_at` + maqsad), keyinga olingan buyurtma oshxona vaqti, yopilgan kassa raqamining `ORDERS_KDS_CLOSED_COUNTER_MINUTES` oynasi tugashi, to'langan stol buyurtmasining hali pishayotgan qatorlari to'lovdan keyin shu oyna tugashi bilan chiqishi (POS_SPEC 2.8), `canceled_within` dan chiqishi; qolgani 120 s |
 | `GET /staff/orders`, `GET /staff/orders/{uuid}` | filial yoki do'kon + barcha filiallar / buyurtma filiali | 120 s |
 | `GET /owner/ingredients` | filial yoki do'kon + barcha filiallar | darhol: stop `until` tugashi; qolgani 120 s |
 | `GET /orders` | mijoz: o'zi; ega/menejer: filial yoki do'kon; kuryer: o'zi + do'kon | 300 s (taom nomi kabi menyu o'zgarishlari tarixda) |
@@ -568,6 +577,75 @@ qaytarish (`ready → preparing`) va undan keyingi qayta `ready` (oxirgi "tayyor
 kuryerga ham qayta xabar yubormaydi — ular "tayyor" ni bir marta eshitgan. Holat tarixi, jurnal va real-time hodisalar
 (`order.status_changed`, `kitchen.item_status_changed`) avvalgidek; buyurtma topshirilgani (`delivered`) yana xabar. Ikkalasi ham chiptani qaytaradi va
 `kitchen.item_status_changed` hodisasini yuboradi. Boshqa buyurtma qatori — 404.
+
+### 9.2. Kuryer ilovasi poydevori (7-bosqich, K0)
+
+Reja: [PHASE7_PLAN.md](PHASE7_PLAN.md). K0 da **yangi yo'l yo'q**; quyidagilar K1 quradigan narsalarning serverdagi
+tayanchi. `courier_app` bayrog'i o'chiq do'konda (standart) hech bir javob va buyurtma harakati o'zgarmaydi.
+
+- **Bayroq.** `Features::COURIER_APP` (`courier_app`, Pennant, do'kon bo'yicha, standart o'chiq; Boshqaruv markazi >
+  Feature flaglar). `GET /features` javobida **ko'rinmaydi** (`client: false`): o'chiq do'konning hech bir javobi
+  o'zgarmasin. Server uni `Features::enabledFor()` bilan o'qiydi: faqat o'qiydi, `features` jadvaliga hech narsa
+  yozmaydi (Pennant'ning o'z tekshiruvi birinchi o'qishda qator qo'shadi, bu buyurtma tranzaksiyasi ichida xavfli).
+- **`feature:<bayroq>` middleware'i** (`EnsureFeature`, auth'dan keyin): chaqiruvchining do'konida bayroq o'chiq bo'lsa
+  403 `{success: false, message, data: {reason: "<bayroq>_off"}}`, ya'ni `feature:courier_app` → `courier_app_off`.
+  Do'kon `BindTenant` bog'laydigan do'kon: xodimniki yoki terminalniki. Do'konsiz chaqiruvchi (mijoz, qatorida eski
+  `store_id` qolgan bo'lsa ham; platforma xodimi) bayroqning standart qiymatini oladi.
+- **`idempotency.required`**: 5-bo'lim.
+- **`DeliveryTracker`** (`App\Domain\Courier\Contracts`): `OrderStatusService::transition` bayroq yoqiq do'konning har
+  haqiqiy harakatida bog'langan kuzatuvchini chaqiradi, o'sha tranzaksiyada va buyurtma qatori qulfi ostida:
+  `guard(DeliveryMove)` hech narsa yozilmasidan oldin (rad eta oladi: `OrderTransitionException`), `record(DeliveryMove)`
+  buyurtma, biriktirish va tarix yozilgach. Takror so'rov (yo'q-amal) chaqirmaydi. K0 da hech narsa bog'lanmagan: bayroq
+  o'qilmaydi ham. K1 o'z amalga oshirishini bog'laydi (`deliveries` qatori), K2 pulni.
+  - **Rad etish**: `new OrderTransitionException(message, 409, reason, data)`. Buyurtma yo'llari
+    (`PUT /orders/{uuid}/status`, `POST /staff/orders/{uuid}/status`, `POST /orders/{uuid}/assign-courier`, `POST /orders/{uuid}/complete`) 409 ni
+    `{success: false, message, data: {reason, ...data}}` bilan qaytaradi (masalan `not_ready`; `cash_limit` limit va
+    balans bilan). Boshqa kodlar (422, 403) avvalgidek bo'sh `data` bilan; bayroqsiz do'konda 409 yo'q.
+  - **Holatni o'zgartirmaydigan o'tishlar** (qabul, yetib keldi, yetkaza olmadi, qaytardi) `transition` uchun yo'q-amal
+    va kuzatuvchiga kelmaydi: egasi ularni `OrderStatusService::locked($order, fn (Order $locked) => ...)` ichida
+    bajaradi (tranzaksiya, o'sha buyurtma qatori qulfi; ichida `transition` chaqirish mumkin).
+  - `DeliveryMove::courierAutoPicked`: kuryerni chaqiruvchi aytmagan, `transition` filialning eng kam yuklisini olgan
+    (smena va taklifni bilmaydi); K1 `guard()` da rad etadi.
+  - `DeliveryMove::withholdRestock()` (`guard()` da, bekor qilishda): ombor tiklanmaydi va isrof yoziladi, sabab
+    qanday bo'lmasin (yetkazishi `failed` bo'lgan buyurtmani Mini App, Telegram yoki paneldan bekor qilish).
+- **Kuryerni bo'shatish**: `OrderStatusService::releaseCourier($order, $actor)`. Buyurtma `courier_assigned` dan
+  **oldingi holatiga** (tarixdan: `preparing` yoki `ready`; tarix aytmasa `ready`) qaytadi, `courier_id` bo'shaydi, joriy
+  biriktirish yopiladi. Jim: mijozga xabar yo'q, `result->quiet`, **oshxona qatorlariga tegilmaydi** (oddiy `ready`
+  hamma qatorni tayyor qiladi). Bo'shatilgan kuryer `order.status_changed` ni o'z kanalida oladi. Huquq
+  (`OrderPolicy::releaseCourier`): `orders.assign_courier` egasi yoki buyurtma biriktirilgan xodimning o'zi; `null`
+  aktyor: tizim. Yo'ldagi buyurtma: 409 `already_picked_up`; kuryer kutmayotgan buyurtma: yo'q-amal.
+  - **Oshxona qatorlari tuzatadi** (kuryer kutganda oshxona ishlagan, holat o'zgarmagan): `preparing` dan biriktirilgan
+    va pishirilayotgan qator qolmagan bo'lsa buyurtma **`ready`** ga o'tadi va bu bo'shatish **jim emas**: "tayyor"
+    ni hali hech kim eshitmagan, mijoz bir marta eshitadi, `result->quiet = false` (chaqiruvchi xodimlarga
+    `OrderAlertService::statusChanged($order, 'ready')` yuboradi). Avval `ready` bo'lgan buyurtmada jim. `ready` dan
+    biriktirilgan va qator oshpazga qaytarilgan bo'lsa buyurtma `preparing` ga qaytadi (jim), oxirgi bosish uni yana
+    `ready` qiladi.
+  - Bo'shatish yozgan tarix qatori (`from_status = courier_assigned`) "tayyor bo'ldi"/"pishirish boshlandi" vaqti
+    sifatida o'qilmaydi (xodim taxtasidagi vaqtlar, boshqaruv markazining "tayyor, kuryer yo'q" soati, ega hisobotidagi
+    tayyorlash vaqti), faqat buyurtmaning yagona `ready` qatori bo'lsa o'qiladi.
+  - K1: bo'shatishda buyurtmaning ochiq Telegram "olaman" tugmalari bekor qilinadi.
+- **Yo'lda qayta biriktirish**: `transition($order, <o'z holati: on_the_way yoki delivery>, $actor, ['courier_id' => N,
+  'reassign_on_the_way' => true])`. Buyurtma yo'lda qoladi, kuryer almashadi, **bitta** joriy `order_assignments`
+  qatori qoladi, ikkala kuryer ham hodisa oladi. Bu variant so'rov maydoni emas: bugungi `POST /orders/{uuid}/status` va
+  `/assign-courier` yo'ldagi buyurtmada avvalgidek 422 beradi. **Mijozga jim**: "yo'lga chiqdi" xabari (Telegram, push,
+  lenta) qayta yuborilmaydi, `result->quiet = true` (xodimlarga ham xabar yo'q); yangi kuryer Telegram'da "Buyurtma
+  yo'lda!" kartasini o'z "Yetkazildi" tugmasi bilan oladi (`OrderStatusUpdated::customerQuiet`). K1: mijozga qisqa
+  "Kuryeringiz almashdi: ism, telefon" xabari va eski kuryerga `reassigned` pushi.
+- **Bekor qilish sabablari**: `delivery_failed_absent`, `delivery_failed_refused`, `delivery_failed_address`
+  (`CancelReason`). Faqat **yo'ldagi yetkazish buyurtmasi** uchun va faqat bayroq yoqiq do'konda (aks holda 422
+  `reason`). Xodim tanlaydigan ro'yxatlarda (`staffValues`, Telegram tugmalari, panel) **yo'q**, shuning uchun mavjud
+  holat yo'llari ularni qabul qilmaydi (422); K1 ning `resolve-failure` yo'li beradi. Bunday bekor qilish **omborni
+  tiklamaydi** (`CancelReason::restocks()`): ovqat oshxonadan chiqib ketgan. Isrof yozuvi: holat tarixida "Ovqat omborga
+  qaytarilmadi (isrof): …" va `order.cancelled` jurnal yozuvida `no_restock: true`, `wasted_items: [{product_variant_id,
+  product_name, quantity}]`. Komissiya yozilmaydi (u faqat `delivered` da); keshbek va to'lov qaytarimi har qanday bekor
+  qilishdagidek. Bekor qilingan (`void`) qator isrofga kirmaydi; qozon porsiyasi ham tiklanmaydi. **Masalliq daftariga
+  isrof harakati hali yozilmaydi** (retseptli do'konda masalliq qoldig'i shu buyurtma uchun kamaymaydi): K2 vazifasi
+  (K2-S6). Hisobotlar: bu uch sabab do'konning bekor qilish ulushiga kirmasligi kerak (K4-6; bugun kiradi).
+- **Ilova turlari**: `DeviceApp::COURIER` (`courier`, `X-Rizqim-App: courier`; shaxsiy qurilma, juftlash kodi bilan
+  terminalga yozilmaydi) va `ClientErrorApp::COURIER` (`courier`): kuryer ilovasi xatolarini foydalanuvchi tokeni bilan
+  `POST /client-errors` ga yuboradi (`/pos/client-errors` terminallar uchun).
+- **Kuryerning `GET /orders` javobi** X to'lqinida qisqartirilgan (`CourierOrderPresenter`): komissiya, mijoz balansi,
+  Telegram id yo'q. Ekran o'qiydigan maydonlar ro'yxati `tests/Feature/Courier/HooksCourierOrderShapeTest.php` da.
 
 ## 10. OpenAPI spetsifikatsiyasi va klientlar
 
@@ -2400,6 +2478,11 @@ aks holda 403 `terminal_required`.
   to'lov (`bill.pay`) pastdagi `staff_unverified` yo'li bilan baribir yoziladi. 36 soat amalning o'z vaqtidan
   o'lchanadi, `order.discount` da esa server qabul qilgan vaqtdan.
 - `sent_at` — qurilma soati; server farqni hisoblaydi (`clock_skew_seconds`), 300 soniyadan oshsa `clock_warning`.
+- `clock_offset_seconds` (ixtiyoriy, butun son; audit F9) — kassa `sent_at` ni olish uchun planshet soatiga qo'shgan
+  farq (`sent_at` minus planshet soati). O'rgangan server vaqti bilan ishlaydigan kassa yuboradi: javobdagi
+  `clock_skew_seconds` va amal vaqtlarini tuzatish `sent_at` bo'yicha qoladi, `clock_warning` va qurilmaning
+  `device.clock_skew_seconds` i (panel, administrator) esa planshetning haqiqiy farqi (farq + `clock_offset_seconds`).
+  Maydon bo'lmasa — avvalgidek.
 - `queue` — qurilmadagi navbat holati: menejer paneli uchun `devices.sync_pending_ops`, `sync_oldest_op_at`.
 
 Amal turlari va `payload`:
@@ -7089,6 +7172,31 @@ bir marta `Log::critical` bilan yoziladi (`store_id`, `cap`).
 jadvali, `store_id` yo'q). Yopilgan (bajarilgan yoki bekor qilingan) so'rov 90 kundan keyin kundalik `model:prune`
 bilan o'chadi; hisob o'chsa so'rovlari ham o'chadi. Bu analitika emas, mijozning o'z iltimosi: `ANALYTICS_ENABLED`
 ga bog'liq emas, o'z kaliti bor (`AREA_DEMAND_ENABLED`, standart yoqilgan).
+
+### Viloyat va tuman nomlari: `name_ru` va xaritadagi nomni tanish
+
+`GET /locations`: `{regions: [{id, name, name_ru, is_active}], districts: [{id, region_id, name, name_ru, is_active}]}`.
+`name` — o'zbekcha nom (ekranda shu ko'rsatiladi). `name_ru` (`string | null`) — ruscha nom, faqat tanish uchun,
+ko'rsatilmaydi: OpenStreetMap'da o'zbekcha nom bo'lmagan joyni geokoder ruscha aytadi ("Асакинский район").
+Qiymatlar `backend/database/data/reference_names_ru.php` dan (migratsiya va `LocationSeeder`). `null` — tasdiqlangan
+ruscha nom yo'q yoki qator panelda qo'shilgan; qator boshqa joy nomiga o'zgartirilsa `name_ru` tozalanadi (o'sha
+nomning boshqacha yozilishi uni saqlaydi).
+
+**Xaritadan kelgan nom.** `GET /geocode/reverse` va `/geocode/search` tuman nomini Nominatim manzilining `county`,
+`city_district`, `district`, `city` maydonlaridan birinchi bo'sh bo'lmaganidan, viloyatni `state` dan oladi (so'ralgan
+til: standart `uz,ru`; `NominatimGeocoder`). Bu nom ro'yxat qatoriga quyidagi qoida bilan solishtiriladi (serverda
+`App\Domain\AreaDemand\PlaceNames`, Mini App'da `features/address/placeNames.ts`; ikkalasi ham
+`backend/tests/Fixtures/place_name_cases.json` jadvalidan o'tadi):
+
+- qatorning `name` va `name_ru` ikkalasi ham tekshiriladi; katta-kichik harf va apostrof turi farq qilmaydi, kirill
+  lotinga o'giriladi;
+- tur so'zi nomdan ajratiladi: "tumani" / "tuman" / "rayon" — tuman, "shahri" / "shahar" / "gorod" — shahar,
+  "viloyati" / "viloyat" / "oblast" / "respublikasi" — viloyat. Turi aytilmagan nom shahar deb olinadi ("Toshkent" =
+  "Toshkent shahri"), "Andijon tumani" va "Andijon shahri" — boshqa-boshqa joy;
+- "hokimiyati" / "hokimligi" kabi idora so'zlari tashlanadi ("Nukus shahri hokimiyati" = "Nukus shahri");
+- nom butunligicha solishtiriladi, o'zak yoki o'xshashlik bo'yicha emas. Serverda nom aynan bitta qatorni anglatsagina
+  olinadi (80 belgidan uzun matn ko'rilmaydi).
+- Angren shahrining eski yozuvi "Angiren" ham shu shaharni anglatadi.
 
 ### `GET /admin/store-demand` — talab ro'yxati (Boshqaruv markazi)
 

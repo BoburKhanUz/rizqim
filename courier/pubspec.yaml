@@ -1,0 +1,54 @@
+name: rizqim_courier
+description: Rizqim kuryer ilovasi (Android) - smena, buyurtmalar, joylashuv, naqd pul.
+version: 0.1.0+1
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+  flutter: '>=3.47.0'
+
+# Stage 7A package set (docs/PHASE7_PLAN.md section 4, "Paketlar"): every dependency of the courier app is declared
+# here once, in wave K0-A, and the workspace pubspec.lock is frozen with it. Later waves add no package.
+dependencies:
+  flutter:
+    sdk: flutter
+  # Material texts (copy/paste menu, tooltips, date and time) in uz, ru and en; the app's own texts are Dart tables
+  flutter_localizations:
+    sdk: flutter
+  # The offer ring while the app is in front (looping, alarm audio usage); already in the lock (kds, customer_display)
+  audioplayers: ^6.8.1
+  courier_data:
+    path: packages/courier_data
+  # Push. Configured with --dart-define (lib/src/platform/push_config.dart); without it push is off and nothing of
+  # Firebase is initialised
+  firebase_core: ^5.3.0
+  firebase_messaging: ^17.2.0
+  # Notification channels (courier_offers_v1, orders), channel state, local notifications
+  flutter_local_notifications: ^23.2.0
+  # Refresh token (Android Keystore)
+  flutter_secure_storage: ^11.2.0
+  # The folder of the action journal and of the error queue
+  path_provider: ^2.1.6
+  # Runtime permissions: location while in use, notifications; the app settings page
+  permission_handler: ^13.1.1
+  rizqim_api:
+    path: ../packages/dart/rizqim_api
+  rizqim_core:
+    path: ../packages/dart/rizqim_core
+  rizqim_ui:
+    path: ../packages/dart/rizqim_ui
+  # Plain settings (language, onboarding and consent marks); nothing secret
+  shared_preferences: ^2.5.6
+  # tel:, navigator and map links, the update link
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  dio: ^5.9.0
+  fake_async: ^1.3.3
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

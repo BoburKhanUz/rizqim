@@ -63,9 +63,20 @@ return Application::configure(basePath: dirname(__DIR__))
             'staff.store' => \App\Http\Middleware\EnsureStaffHasStore::class,
             // M4 stage 2: binds TenantContext to the caller's store on the tenant route groups (docs/scale/M4_DESIGN.md 3.2)
             'tenant' => \App\Http\Middleware\BindTenant::class,
+            // Phase 7 (K0): `feature:courier_app` (403 courier_app_off) and a required Idempotency-Key (400)
+            'feature' => \App\Http\Middleware\EnsureFeature::class,
+            \App\Http\Middleware\RequireIdempotencyKey::ALIAS => \App\Http\Middleware\RequireIdempotencyKey::class,
         ]);
         // Always after authentication, wherever a group lists it: it reads the authenticated caller
         $middleware->appendToPriorityList(\Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class, \App\Http\Middleware\BindTenant::class);
+        // Phase 7 (K0): the required Idempotency-Key is checked last, wherever a route lists it: behind the auth
+        // middleware (keys are per caller; ahead of it the same key would run the action twice) and behind the flag
+        // and role checks (a store without the flag gets its 403, not the 400 of a missing key, and a stored answer
+        // is never replayed past them). So the three go to the end of the priority list in this order; a route of
+        // today is not reordered by it (none lists the key check, and nothing follows the other two in the list)
+        $middleware->appendToPriorityList(\Illuminate\Auth\Middleware\Authorize::class, \App\Http\Middleware\EnsureFeature::class);
+        $middleware->appendToPriorityList(\App\Http\Middleware\EnsureFeature::class, \App\Http\Middleware\EnsureUserHasRole::class);
+        $middleware->appendToPriorityList(\App\Http\Middleware\EnsureUserHasRole::class, \App\Http\Middleware\RequireIdempotencyKey::class);
 
         // The API is reached through the Mini App nginx (Docker network) or a local proxy: trust only
         // private-network hops, and only X-Forwarded-For/Proto, so per-IP rate limits see the real client.

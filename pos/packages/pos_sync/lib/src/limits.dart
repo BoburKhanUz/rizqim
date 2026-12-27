@@ -1,3 +1,5 @@
+import 'clock.dart';
+
 /// Cheklangan rejim chegaralari (docs/POS_SPEC.md 5.4). Server bootstrap'ining `offline.limits` qismidan
 /// ([OfflineLimits.fromJson]); bo'lmasa — standart qiymatlar.
 class OfflineLimits {
@@ -88,6 +90,8 @@ class OfflineStatus {
     this.blockReason,
     this.syncing = false,
     this.clockWarning = false,
+    this.clockIssue = TillClockIssue.none,
+    this.clockIssueBy,
     this.lastSyncError,
   });
 
@@ -106,6 +110,8 @@ class OfflineStatus {
     DateTime? menuTakenAt,
     bool syncing = false,
     bool clockWarning = false,
+    TillClockIssue clockIssue = TillClockIssue.none,
+    Duration? clockIssueBy,
     String? lastSyncError,
   }) {
     final bool active = !online || queueSize > 0;
@@ -168,7 +174,9 @@ class OfflineStatus {
       menuTakenAt: menuTakenAt,
       blockReason: reason,
       syncing: syncing,
-      clockWarning: clockWarning,
+      clockWarning: clockWarning || clockIssue != TillClockIssue.none,
+      clockIssue: clockIssue,
+      clockIssueBy: clockIssueBy,
       lastSyncError: lastSyncError,
     );
   }
@@ -216,8 +224,15 @@ class OfflineStatus {
   /// Navbat hozir yuborilmoqda.
   final bool syncing;
 
-  /// Qurilma soati serverdan 5 daqiqadan ko'p farq qiladi.
+  /// Qurilma soati serverdan 5 daqiqadan ko'p farq qiladi (server aytdi yoki kassa o'zi aniqladi: [clockIssue]).
   final bool clockWarning;
+
+  /// Audit F9: kassa soati haqida nima ma'lum ([TillClock.issue]): farq, orqaga surilgan, aloqasiz paytda o'zgargan.
+  /// Faqat ogohlantirish: sotish va to'lov to'xtamaydi.
+  final TillClockIssue clockIssue;
+
+  /// [clockIssue] qancha vaqtga.
+  final Duration? clockIssueBy;
   final String? lastSyncError;
 
   /// Smenani yopish va Z-hisobot: navbat bo'sh bo'lishi kerak.

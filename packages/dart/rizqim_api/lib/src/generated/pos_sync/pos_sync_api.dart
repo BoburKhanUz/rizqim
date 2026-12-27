@@ -33,7 +33,9 @@ abstract class PosSyncApi {
   ///      * xatolari"; `invalid_payload` for content the server cannot store), `reason`, `message` and `refs` (the server's.
   /// order uuid and version, local number, line ids, bill and payment uuids, flags). `sent_at` (the device's clock now).
   /// gives the clock skew: more than 5 minutes is `clock_warning` (and corrects the operations' times, kept within the.
-  /// last 48 hours). `stopped_at`: a temporary database failure only. `queue` (size, oldest_at) is what is still in the device's queue including.
+  /// last 48 hours). A till that already goes by the server's time sends `clock_offset_seconds` (`sent_at` minus the.
+  /// tablet's own clock): `clock_skew_seconds` and the correction stay those of `sent_at`, while `clock_warning` and.
+  /// the device's `clock_skew_seconds` are the tablet's real difference (skew + offset). `stopped_at`: a temporary database failure only. `queue` (size, oldest_at) is what is still in the device's queue including.
   /// this batch: the shift does not close while it is not empty. Only a POS terminal's own token.
   /// P6 local bridge (docs/POS_SPEC.md §5.5): the branch's hub also sends what it took over the LAN from the waiters'.
   /// phones and the KDS, each with `origin_device` (that terminal's uuid; the staff member signed in there); types.

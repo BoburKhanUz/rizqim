@@ -19,6 +19,11 @@ enum DeviceApp: string
     case WAITER = 'waiter';
     case KDS = 'kds';
     case CUSTOMER_DISPLAY = 'customer_display';
+    /**
+     * Phase 7 (docs/PHASE7_PLAN.md 6): the courier app. A person's own install (DeviceType::COURIER, registered after
+     * the courier signed in), never a paired terminal: a pairing code keeps no app for it (deviceType()).
+     */
+    case COURIER = 'courier';
 
     /**
      * The terminal type the app runs on (a code for another type keeps no app: the device is paired as before).
@@ -29,6 +34,7 @@ enum DeviceApp: string
             self::CASHIER, self::WAITER => DeviceType::POS,
             self::KDS => DeviceType::KDS,
             self::CUSTOMER_DISPLAY => DeviceType::DISPLAY,
+            self::COURIER => DeviceType::COURIER,
         };
     }
 }

@@ -39,7 +39,12 @@ final class AdminOrderQuery
 
     private const EN_ROUTE_AT = "(select min(h.created_at) from order_status_histories h where h.order_id = orders.id and h.status in ('on_the_way', 'delivery'))";
 
-    private const READY_AT = "(select max(h.created_at) from order_status_histories h where h.order_id = orders.id and h.status = 'ready')";
+    /**
+     * Phase 7 (K0): a courier released from a ready order writes a `ready` row from `courier_assigned`: not when the
+     * food became ready, unless the order has no other `ready` row (the kitchen finished while the courier waited).
+     */
+    private const READY_AT = "(select coalesce(max(h.created_at) filter (where h.from_status is distinct from 'courier_assigned'), max(h.created_at))"
+        . " from order_status_histories h where h.order_id = orders.id and h.status = 'ready')";
 
     /**
      * @return list<string>

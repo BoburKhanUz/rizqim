@@ -235,7 +235,7 @@ class OrderController extends Controller
                 'staff_request' => true,
             ]);
         } catch (OrderTransitionException $e) {
-            return $this->error($e->getMessage(), [], $e->status);
+            return $this->refused($e);
         }
 
         // Wave X (X8): the courier's answer is the final shape at once (no phone, address or comment any more).
@@ -574,7 +574,7 @@ class OrderController extends Controller
                 throw ValidationException::withMessages(['reason' => $e->getMessage()]);
             }
 
-            return $this->error($e->getMessage(), [], $e->status);
+            return $this->refused($e);
         }
 
         // P2-33: not for a quiet kitchen correction (ready again after a recall)
@@ -706,7 +706,7 @@ class OrderController extends Controller
                 'staff_request' => true,
             ]);
         } catch (OrderTransitionException $e) {
-            return $this->error($e->getMessage(), [], $e->status);
+            return $this->refused($e);
         }
 
         // The courier hears about it from the SendCourierAssignedAlert listener, as with every other way of assigning one
@@ -812,5 +812,14 @@ class OrderController extends Controller
         $feed->markAllRead($user);
 
         return $this->success(null, 'Barcha xabarnomalar o\'qildi deb belgilandi.');
+    }
+
+    /**
+     * The answer to a move OrderStatusService refused: its message and status, with an empty `data` as always; a 409
+     * with its reason and data (OrderTransitionException::answerData).
+     */
+    private function refused(OrderTransitionException $e): JsonResponse
+    {
+        return $this->error($e->getMessage(), $e->answerData(), $e->status);
     }
 }

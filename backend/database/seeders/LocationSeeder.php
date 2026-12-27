@@ -22,7 +22,7 @@ class LocationSeeder extends Seeder
             'Samarqand viloyati' => ['Bulung‘ur tumani', 'Jomboy tumani', 'Ishtixon tumani', 'Kattaqo‘rg‘on tumani', 'Kattaqo‘rg‘on shahri', 'Qo‘shrabot tumani', 'Narpay tumani', 'Nurabod tumani', 'Oqdaryo tumani', 'Payariq tumani', 'Pastarg‘om tumani', 'Paxtachi tumani', 'Samarqand tumani', 'Samarqand shahri', 'Toyloq tumani', 'Urgut tumani'],
             'Surxandaryo viloyati' => ['Angor tumani', 'Boysun tumani', 'Denov tumani', 'Jarqo‘rg‘on tumani', 'Qiziriq tumani', 'Qo‘mqo‘rg‘on tumani', 'Muzrabot tumani', 'Oltinsoy tumani', 'Sariosiyo tumani', 'Termiz tumani', 'Termiz shahri', 'Uzun tumani', 'Sherobod tumani', 'Sho‘rchi tumani', 'Bandixon tumani'],
             'Sirdaryo viloyati' => ['Boyovut tumani', 'Guliston tumani', 'Guliston shahri', 'Mirzaobod tumani', 'Oqoltin tumani', 'Sayxunobod tumani', 'Sardoba tumani', 'Sirdaryo tumani', 'Xavos tumani', 'Shirin shahri', 'Yangiyer shahri'],
-            'Toshkent viloyati' => ['Angiren shahri', 'Bekabod tumani', 'Bekabod shahri', 'Bo‘ka tumani', 'Bo‘stonliq tumani', 'Zangiota tumani', 'Qibray tumani', 'Quyichirchiq tumani', 'Oqqo‘rg‘on tumani', 'Olmaliq shahri', 'Ohangaron tumani', 'Parkent tumani', 'Piskent tumani', 'O‘rtachirchiq tumani', 'Chinoz tumani', 'Chirchiq shahri', 'Yuqorichirchiq tumani', 'Yangiyo‘l tumani', 'Ohangaron shahri', 'Yangiyo‘l shahri', 'Toshkent tumani'],
+            'Toshkent viloyati' => ['Angren shahri', 'Bekabod tumani', 'Bekabod shahri', 'Bo‘ka tumani', 'Bo‘stonliq tumani', 'Zangiota tumani', 'Qibray tumani', 'Quyichirchiq tumani', 'Oqqo‘rg‘on tumani', 'Olmaliq shahri', 'Ohangaron tumani', 'Parkent tumani', 'Piskent tumani', 'O‘rtachirchiq tumani', 'Chinoz tumani', 'Chirchiq shahri', 'Yuqorichirchiq tumani', 'Yangiyo‘l tumani', 'Ohangaron shahri', 'Yangiyo‘l shahri', 'Toshkent tumani'],
             'Farg‘ona viloyati' => ['Beshariq tumani', 'Bog‘dod tumani', 'Buvayda tumani', 'Dang‘ara tumani', 'Yozyovon tumani', 'Quva tumani', 'Quvasoy shahri', 'Qo‘qon shahri', 'Qo‘shtepa tumani', 'Marg‘ilon shahri', 'Oltiariq tumani', 'Rishton tumani', 'So‘x tumani', 'Toshloq tumani', 'Uchko‘prik tumani', 'O‘zbekiston tumani', 'Farg‘ona tumani', 'Farg‘ona shahri', 'Furqat tumani'],
             'Xorazm viloyati' => ['Bog‘ot tumani', 'Gurlan tumani', 'Qo‘shko‘pir tumani', 'Urganch tumani', 'Urganch shahri', 'Xiva tumani', 'Xazarasp tumani', 'Xonqa tumani', 'Shavot tumani', 'Yangiariq tumani', 'Yangibozor tumani', 'Xiva shahri', 'Do\'stlik shahri', 'Tuproqqala tumani'],
             'Toshkent shahri' => ['Bektimer tumani', 'Mirzo Ulug\'bek tumani', 'Mirobod tumani', 'Olmazor tumani', 'Sirg\'ali tumani', 'Uchtepa tumani', 'Yashnobod tumani', 'Chilonzor tumani', 'Shayxontohur tumani', 'Yunusobod tumani', 'Yakkasaroy tumani', 'Yangihayot tumani'],
@@ -32,17 +32,24 @@ class LocationSeeder extends Seeder
         // renames a row (branches and addresses point at them; the old TRUNCATE ... CASCADE emptied those tables too).
         // Only rows it creates get the launch defaults (Andijon viloyati / Asaka tumani active), so whatever was switched
         // on or off in the control center (Tizim → Viloyatlar va tumanlar) stays as it is.
-        DB::transaction(function () use ($regions) {
+        // Russian names for the geocoder's spellings; like the other defaults they only reach rows created here (rows that
+        // were there before got theirs from a migration)
+        $russian = require database_path('data/reference_names_ru.php');
+
+        DB::transaction(function () use ($regions, $russian) {
             foreach ($regions as $regionName => $districts) {
                 $region = Region::firstOrCreate(
                     ['name_uz' => $regionName],
-                    ['is_active' => $regionName === 'Andijon viloyati']
+                    ['is_active' => $regionName === 'Andijon viloyati', 'name_ru' => $russian[$regionName]['name_ru'] ?? null]
                 );
 
                 foreach ($districts as $districtName) {
                     District::firstOrCreate(
                         ['region_id' => $region->id, 'name_uz' => $districtName],
-                        ['is_active' => $regionName === 'Andijon viloyati' && $districtName === 'Asaka tumani']
+                        [
+                            'is_active' => $regionName === 'Andijon viloyati' && $districtName === 'Asaka tumani',
+                            'name_ru' => $russian[$regionName]['districts'][$districtName] ?? null,
+                        ]
                     );
                 }
             }

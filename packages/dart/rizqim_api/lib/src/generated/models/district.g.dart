@@ -18,6 +18,7 @@ District _$DistrictFromJson(Map<String, dynamic> json) => District(
       ? null
       : DateTime.parse(json['updated_at'] as String),
   sortOrder: (json['sort_order'] as num).toInt(),
+  nameRu: json['name_ru'] as String?,
   region: json['region'] == null
       ? null
       : Region.fromJson(json['region'] as Map<String, dynamic>),
@@ -31,5 +32,6 @@ Map<String, dynamic> _$DistrictToJson(District instance) => <String, dynamic>{
   'created_at': instance.createdAt?.toIso8601String(),
   'updated_at': instance.updatedAt?.toIso8601String(),
   'sort_order': instance.sortOrder,
+  'name_ru': instance.nameRu,
   'region': instance.region,
 };

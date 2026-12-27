@@ -22899,6 +22899,7 @@
                                 "pos_waiter",
                                 "pos_kds",
                                 "pos_display",
+                                "courier",
                                 null
                             ]
                         }
@@ -52485,6 +52486,12 @@
                                                             "name": {
                                                                 "type": "string"
                                                             },
+                                                            "name_ru": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "is_active": {
                                                                 "type": "boolean"
                                                             }
@@ -52492,6 +52499,7 @@
                                                         "required": [
                                                             "id",
                                                             "name",
+                                                            "name_ru",
                                                             "is_active"
                                                         ]
                                                     }
@@ -52510,6 +52518,12 @@
                                                             "name": {
                                                                 "type": "string"
                                                             },
+                                                            "name_ru": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "is_active": {
                                                                 "type": "boolean"
                                                             }
@@ -52518,6 +52532,7 @@
                                                             "id",
                                                             "region_id",
                                                             "name",
+                                                            "name_ru",
                                                             "is_active"
                                                         ]
                                                     }
@@ -191780,7 +191795,7 @@
         "/v1/pos/sync": {
             "post": {
                 "operationId": "posSync.store",
-                "description": "Up to 50 operations of this till in its `seq` order, each with a new `op_id` (UUID; the same one when sent again:\nit is applied once), `type` (order.open, order.round, order.send, order.void, order.served, bill.create, bill.pay,\norder.close), `occurred_at` (the device's clock), `staff_id` (who did it: signed in on this till before the\noutage, with the permission) and `payload`. Each result: `status` applied | conflict (applied, but a manager\nshould look: oversold, payment on a cancelled order, amount mismatch, stale menu, a taken room, a device price the\ndish never had — `offline_price_mismatch`, the server's price applied) | rejected (not applied: \"Sinxronlash\n     * xatolari\"; `invalid_payload` for content the server cannot store), `reason`, `message` and `refs` (the server's\norder uuid and version, local number, line ids, bill and payment uuids, flags). `sent_at` (the device's clock now)\ngives the clock skew: more than 5 minutes is `clock_warning` (and corrects the operations' times, kept within the\nlast 48 hours). `stopped_at`: a temporary database failure only. `queue` (size, oldest_at) is what is still in the device's queue including\nthis batch: the shift does not close while it is not empty. Only a POS terminal's own token.\nP6 local bridge (docs/POS_SPEC.md §5.5): the branch's hub also sends what it took over the LAN from the waiters'\nphones and the KDS, each with `origin_device` (that terminal's uuid; the staff member signed in there); types\nkitchen.bump, kitchen.recall, kitchen.assembled and bill.request too. A relay from a till that is not the hub, an\norigin outside the branch or a money operation is rejected (relay_not_hub, origin_unknown, origin_wrong_branch,\norigin_revoked, relay_not_allowed).\nWave M5 S3 (signed queue): when `GET /pos/bootstrap` says `offline.signing: true`, a till that holds a queue\nsigning key (the pairing answer's `sync_key`, or `POST /terminal/sync-key`) sends each operation as `{signed,\nmac, prev, kid}` instead: `signed` is the operation above as JSON text, exactly the bytes written to the journal;\n`mac` = HMAC-SHA256(key, prev || signed) and `prev` the mac of the operation before it (64 hex characters; the\nfirst one under a key: HMAC-SHA256(key, \"rizqim-sync/v1/\" + the device uuid)); `kid` the key's number. The\nserver verifies the bytes, then reads the operation from them. The answer is the same; what the signature was\nworth is kept with the operation and answered as `sig_status` (ok, missing, bad, chain_gap). A signature never\nrefuses the batch, and the unsigned shape is still taken. In a store whose owner turned enforce on\n(`PUT /owner/pos/sync-signing`) an unsigned or badly signed operation is still applied and answered as a\nconflict `signature_invalid` (a sale is never dropped); only a concession is refused: `order.discount`\n(rejected `discount_not_allowed`, `refs.cause: signature_invalid`) and `order.void` (rejected\n`signature_invalid`). A payment is recorded and answered as a conflict `payment_unverified`, and an operation\nafter a lost one (`chain_gap`) is applied and answered as a conflict.\nA signed element whose text does not hold a usable operation never refuses the batch (the till's queue would\nstop behind it): when its `op_id` and `seq` can be read it is recorded and answered in `results` as rejected\n`invalid_payload` (an unknown `type`: `type_unknown`); when they cannot, or they belong to another operation,\nnothing is recorded and it is answered in `unreadable` with its place in the batch (`index`, from 0): the till\ntakes that line off its queue. `mac`, `prev` and `kid` of the wrong kind make an operation `bad`, nothing\nmore; `kid` may be a number written as text. The signed shape needs a JSON body (`Content-Type:\napplication/json`): in any other body the server no longer has the signed bytes and records the operation\n`bad`. An unsigned element that is malformed is still a 422 for the batch, as before.",
+                "description": "Up to 50 operations of this till in its `seq` order, each with a new `op_id` (UUID; the same one when sent again:\nit is applied once), `type` (order.open, order.round, order.send, order.void, order.served, bill.create, bill.pay,\norder.close), `occurred_at` (the device's clock), `staff_id` (who did it: signed in on this till before the\noutage, with the permission) and `payload`. Each result: `status` applied | conflict (applied, but a manager\nshould look: oversold, payment on a cancelled order, amount mismatch, stale menu, a taken room, a device price the\ndish never had — `offline_price_mismatch`, the server's price applied) | rejected (not applied: \"Sinxronlash\n     * xatolari\"; `invalid_payload` for content the server cannot store), `reason`, `message` and `refs` (the server's\norder uuid and version, local number, line ids, bill and payment uuids, flags). `sent_at` (the device's clock now)\ngives the clock skew: more than 5 minutes is `clock_warning` (and corrects the operations' times, kept within the\nlast 48 hours). A till that already goes by the server's time sends `clock_offset_seconds` (`sent_at` minus the\ntablet's own clock): `clock_skew_seconds` and the correction stay those of `sent_at`, while `clock_warning` and\nthe device's `clock_skew_seconds` are the tablet's real difference (skew + offset). `stopped_at`: a temporary database failure only. `queue` (size, oldest_at) is what is still in the device's queue including\nthis batch: the shift does not close while it is not empty. Only a POS terminal's own token.\nP6 local bridge (docs/POS_SPEC.md §5.5): the branch's hub also sends what it took over the LAN from the waiters'\nphones and the KDS, each with `origin_device` (that terminal's uuid; the staff member signed in there); types\nkitchen.bump, kitchen.recall, kitchen.assembled and bill.request too. A relay from a till that is not the hub, an\norigin outside the branch or a money operation is rejected (relay_not_hub, origin_unknown, origin_wrong_branch,\norigin_revoked, relay_not_allowed).\nWave M5 S3 (signed queue): when `GET /pos/bootstrap` says `offline.signing: true`, a till that holds a queue\nsigning key (the pairing answer's `sync_key`, or `POST /terminal/sync-key`) sends each operation as `{signed,\nmac, prev, kid}` instead: `signed` is the operation above as JSON text, exactly the bytes written to the journal;\n`mac` = HMAC-SHA256(key, prev || signed) and `prev` the mac of the operation before it (64 hex characters; the\nfirst one under a key: HMAC-SHA256(key, \"rizqim-sync/v1/\" + the device uuid)); `kid` the key's number. The\nserver verifies the bytes, then reads the operation from them. The answer is the same; what the signature was\nworth is kept with the operation and answered as `sig_status` (ok, missing, bad, chain_gap). A signature never\nrefuses the batch, and the unsigned shape is still taken. In a store whose owner turned enforce on\n(`PUT /owner/pos/sync-signing`) an unsigned or badly signed operation is still applied and answered as a\nconflict `signature_invalid` (a sale is never dropped); only a concession is refused: `order.discount`\n(rejected `discount_not_allowed`, `refs.cause: signature_invalid`) and `order.void` (rejected\n`signature_invalid`). A payment is recorded and answered as a conflict `payment_unverified`, and an operation\nafter a lost one (`chain_gap`) is applied and answered as a conflict.\nA signed element whose text does not hold a usable operation never refuses the batch (the till's queue would\nstop behind it): when its `op_id` and `seq` can be read it is recorded and answered in `results` as rejected\n`invalid_payload` (an unknown `type`: `type_unknown`); when they cannot, or they belong to another operation,\nnothing is recorded and it is answered in `unreadable` with its place in the batch (`index`, from 0): the till\ntakes that line off its queue. `mac`, `prev` and `kid` of the wrong kind make an operation `bad`, nothing\nmore; `kid` may be a number written as text. The signed shape needs a JSON body (`Content-Type:\napplication/json`): in any other body the server no longer has the signed bytes and records the operation\n`bad`. An unsigned element that is malformed is still a 422 for the batch, as before.",
                 "summary": "Send the offline queue",
                 "tags": [
                     "POS: sync"
@@ -191808,6 +191823,15 @@
                                             "null"
                                         ],
                                         "format": "date-time"
+                                    },
+                                    "clock_offset_seconds": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "description": "Audit F9: what the till added to the tablet's own clock to get `sent_at` (seconds; `sent_at` minus the tablet's clock). A till that goes by the server's time it learned sends it, so the tablet's real clock skew is still known.",
+                                        "minimum": -315360000,
+                                        "maximum": 315360000
                                     },
                                     "queue": {
                                         "type": "object",
@@ -204117,7 +204141,7 @@
             },
             "CancelReason": {
                 "type": "string",
-                "description": "Why an order was cancelled or rejected (orders.cancel_reason). Every cancellation made from now on carries one; rows cancelled before the column existed have none. Only `no_show` counts towards the cash pickup ban (Order::cashPickupBanApplies).\n",
+                "description": "Why an order was cancelled or rejected (orders.cancel_reason). Every cancellation made from now on carries one; rows cancelled before the column existed have none. Only `no_show` counts towards the cash pickup ban (Order::cashPickupBanApplies). Phase 7 (docs/PHASE7_PLAN.md 4, 6): the three `delivery_failed_*` reasons are a delivery that failed at the customer's door. They are not in the lists staff choose from (staffCases): OrderStatusService takes them only for a delivery order that is on its way, in a store with the `courier_app` flag, and then restores no stock (restocks()): the food left the kitchen and does not come back.\n",
                 "enum": [
                     "customer_request",
                     "no_show",
@@ -204125,7 +204149,10 @@
                     "store_closed",
                     "courier_unavailable",
                     "payment_timeout",
-                    "other"
+                    "other",
+                    "delivery_failed_absent",
+                    "delivery_failed_refused",
+                    "delivery_failed_address"
                 ],
                 "title": "CancelReason"
             },
@@ -205537,12 +205564,13 @@
             },
             "DeviceApp": {
                 "type": "string",
-                "description": "P6 stage B: which POS app a terminal runs, as the app says when it pairs (POST /devices/pair `app`). A waiter's phone and a cashier till are both `pos` terminals; the branch's default LAN hub is a cashier till, never a waiter's phone (App\\Domain\\Pos\\Lan\\BranchLan). Devices paired before this was recorded have none (null). P6 review (S4): the apps also say it on every request (HEADER); GET /pos/bootstrap and GET /pos/lan record it on a terminal that has none, and a terminal saying it runs another app than the cashier's never gets the hub's role.\n",
+                "description": "P6 stage B: which POS app a terminal runs, as the app says when it pairs (POST /devices/pair `app`). A waiter's phone and a cashier till are both `pos` terminals; the branch's default LAN hub is a cashier till, never a waiter's phone (App\\Domain\\Pos\\Lan\\BranchLan). Devices paired before this was recorded have none (null). P6 review (S4): the apps also say it on every request (HEADER); GET /pos/bootstrap and GET /pos/lan record it on a terminal that has none, and a terminal saying it runs another app than the cashier's never gets the hub's role.\n| |\n|---|\n| `cashier` <br/>  |\n| `waiter` <br/>  |\n| `kds` <br/>  |\n| `customer_display` <br/>  |\n| `courier` <br/> Phase 7 (docs/PHASE7_PLAN.md 6): the courier app. A person's own install (DeviceType::COURIER, registered after the courier signed in), never a paired terminal: a pairing code keeps no app for it (deviceType()). |",
                 "enum": [
                     "cashier",
                     "waiter",
                     "kds",
-                    "customer_display"
+                    "customer_display",
+                    "courier"
                 ],
                 "title": "DeviceApp"
             },
@@ -205748,6 +205776,12 @@
                     "sort_order": {
                         "type": "integer"
                     },
+                    "name_ru": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "region": {
                         "$ref": "#/components/schemas/Region"
                     }
@@ -205759,7 +205793,8 @@
                     "is_active",
                     "created_at",
                     "updated_at",
-                    "sort_order"
+                    "sort_order",
+                    "name_ru"
                 ],
                 "title": "District"
             },
@@ -209935,6 +209970,12 @@
                     "sort_order": {
                         "type": "integer"
                     },
+                    "name_ru": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "districts": {
                         "type": "array",
                         "items": {
@@ -209948,7 +209989,8 @@
                     "is_active",
                     "created_at",
                     "updated_at",
-                    "sort_order"
+                    "sort_order",
+                    "name_ru"
                 ],
                 "title": "Region"
             },

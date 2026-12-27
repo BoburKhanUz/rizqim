@@ -478,6 +478,14 @@ class GeocodeApiTest extends TestCase
         $this->assertSame([[41.29951, 69.24015]], $spy->points);
     }
 
+    public function test_a_district_of_tashkent_is_the_district_not_the_city(): void
+    {
+        // What Nominatim answers inside Tashkent: the district is in `district`, there is no county or city_district
+        Http::fake([self::NOMINATIM . '/*' => Http::response($this->nominatimPlace(['address' => ['district' => 'Чиланзарский район', 'city' => 'Toshkent']]))]);
+
+        $this->reverse()->assertOk()->assertJsonPath('data.district', 'Чиланзарский район');
+    }
+
     public function test_a_place_names_its_district_and_region(): void
     {
         Http::fake([self::NOMINATIM . '/reverse*' => Http::response($this->nominatimPlace([

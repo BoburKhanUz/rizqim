@@ -160,6 +160,9 @@ export * from './api/uzqr';
 export * from './hooks/uzqr';
 export * from './api/shifts';
 export * from './hooks/shifts';
+// The tills' unsettled sync errors (read-only in the panel)
+export * from './api/syncErrors';
+export * from './hooks/syncErrors';
 // P6-16: fiscal terminal flows (card mode, installation checklist, smart kassa tills, bank terminal vs Z)
 export * from './api/fiscalTerminal';
 export * from './hooks/fiscalTerminal';

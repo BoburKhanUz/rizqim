@@ -2,14 +2,28 @@
 # M5 S5: every POS app's AppConfig.version / AppConfig.build must equal the `version:` line of its pubspec.yaml
 # (`0.1.0+1` -> version 0.1.0, build 1). The version goes to the server in X-Rizqim-App-Version, so a drift would
 # make the update notice wrong. Run from anywhere; exits 1 on any mismatch.
+# K0-A: the courier app (courier/) is checked the same way; its forced-update gate reads the same header.
+#
+# RIZQIM_APPS_ROOT: check another tree instead of this repository (scripts/check-app-versions_test.sh).
 set -euo pipefail
 
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+root="${RIZQIM_APPS_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 status=0
 
-for app in cashier waiter kds customer_display; do
-  pubspec="$root/pos/apps/$app/pubspec.yaml"
-  config="$root/pos/apps/$app/lib/src/app_config.dart"
+# name:directory (relative to the repository root)
+apps=(
+  cashier:pos/apps/cashier
+  waiter:pos/apps/waiter
+  kds:pos/apps/kds
+  customer_display:pos/apps/customer_display
+  courier:courier
+)
+
+for entry in "${apps[@]}"; do
+  app="${entry%%:*}"
+  dir="${entry#*:}"
+  pubspec="$root/$dir/pubspec.yaml"
+  config="$root/$dir/lib/src/app_config.dart"
   if [ ! -f "$pubspec" ] || [ ! -f "$config" ]; then
     echo "FAIL $app: pubspec.yaml or lib/src/app_config.dart not found" >&2
     status=1

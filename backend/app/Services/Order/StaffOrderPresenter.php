@@ -278,6 +278,10 @@ class StaffOrderPresenter
     {
         // P6-39: an order for a later pickup waits from its kitchen time, not from its acceptance long before
         $start = KitchenTargets::orderStart($order->created_at, $times['accepted_at'], $order->pickup_at !== null ? $order->kitchen_fire_at : null);
+        // Review M2: an order opened offline has waited since the till opened it, not since its queue reached the server
+        if ($start !== null && $order->offline_created_at !== null && $order->offline_created_at->lessThan($start)) {
+            $start = $order->offline_created_at;
+        }
         $cooking = in_array($order->status, [OrderStatus::NEW, OrderStatus::ACCEPTED, OrderStatus::PREPARING], true)
             // P6-14: a counter order paid first is closed while its number is still being cooked
             || ($order->status === OrderStatus::DELIVERED && PickupQueue::statusOf($order) === PickupStatus::PREPARING);
@@ -454,6 +458,12 @@ class StaffOrderPresenter
         /** @var array<string, CarbonInterface|null> $at */
         $at = [];
         foreach ($order->statusHistories->sortBy('id') as $history) {
+            // Phase 7 (K0): a courier released (courier_assigned -> preparing or ready) is not the moment the order
+            // started cooking or became ready, unless it is the first such row (the kitchen finished meanwhile)
+            if ($history->from_status === OrderStatus::COURIER_ASSIGNED && isset($at[$history->status->value])
+                && in_array($history->status, [OrderStatus::PREPARING, OrderStatus::READY], true)) {
+                continue;
+            }
             $at[$history->status->value] = $history->created_at;
         }
 

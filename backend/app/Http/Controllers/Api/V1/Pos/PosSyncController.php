@@ -74,7 +74,9 @@ class PosSyncController extends Controller
      * xatolari"; `invalid_payload` for content the server cannot store), `reason`, `message` and `refs` (the server's
      * order uuid and version, local number, line ids, bill and payment uuids, flags). `sent_at` (the device's clock now)
      * gives the clock skew: more than 5 minutes is `clock_warning` (and corrects the operations' times, kept within the
-     * last 48 hours). `stopped_at`: a temporary database failure only. `queue` (size, oldest_at) is what is still in the device's queue including
+     * last 48 hours). A till that already goes by the server's time sends `clock_offset_seconds` (`sent_at` minus the
+     * tablet's own clock): `clock_skew_seconds` and the correction stay those of `sent_at`, while `clock_warning` and
+     * the device's `clock_skew_seconds` are the tablet's real difference (skew + offset). `stopped_at`: a temporary database failure only. `queue` (size, oldest_at) is what is still in the device's queue including
      * this batch: the shift does not close while it is not empty. Only a POS terminal's own token.
      * P6 local bridge (docs/POS_SPEC.md §5.5): the branch's hub also sends what it took over the LAN from the waiters'
      * phones and the KDS, each with `origin_device` (that terminal's uuid; the staff member signed in there); types
@@ -111,6 +113,8 @@ class PosSyncController extends Controller
         $opened = $this->openSigned($request);
         $data = $request->validate([
             'sent_at' => 'nullable|date',
+            // Audit F9: what the till added to the tablet's own clock to get `sent_at` (seconds; `sent_at` minus the tablet's clock). A till that goes by the server's time it learned sends it, so the tablet's real clock skew is still known.
+            'clock_offset_seconds' => 'nullable|integer|min:-315360000|max:315360000',
             'queue' => 'nullable|array',
             'queue.size' => 'nullable|integer|min:0|max:100000',
             'queue.oldest_at' => 'nullable|date',
@@ -157,6 +161,7 @@ class PosSyncController extends Controller
                 $operations,
                 isset($data['sent_at']) ? Carbon::parse((string) $data['sent_at']) : null,
                 $data['queue'] ?? null,
+                clockOffset: isset($data['clock_offset_seconds']) ? (int) $data['clock_offset_seconds'] : null,
             );
         } catch (PosSyncException $e) {
             return $this->error($e->getMessage(), ['reason' => $e->reason] + $e->context, 409);
@@ -167,7 +172,8 @@ class PosSyncController extends Controller
         return $this->success([
             'server_time' => now()->toJSON(),
             'clock_skew_seconds' => $outcome['clock_skew_seconds'],
-            'clock_warning' => PosSyncService::clockWarning($outcome['clock_skew_seconds']),
+            // (of the tablet's own clock: a till that compensates it is still told, and so is the panel)
+            'clock_warning' => PosSyncService::clockWarning($outcome['device_clock_skew_seconds']),
             'stopped_at' => $outcome['stopped_at'],
             'results' => array_map(fn (PosSyncOperation $op) => PosSyncPresenter::result($op, isset($duplicates[$op->op_id])), $outcome['results']),
             // Wave M5 S3: signed elements that hold no usable operation and were not recorded, by their place in the batch

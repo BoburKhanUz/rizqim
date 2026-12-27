@@ -92,6 +92,32 @@ class LanKitchenBoard {
   final LanLink link;
   final DateTime Function() _clock;
   final Map<String, KitchenTicket> _tickets = <String, KitchenTicket>{};
+
+  /// Wave X (review): a paid order's ticket kept for a line still cooking leaves the board this long after the
+  /// payment, as on the server (orders.kitchen_board.closed_counter_minutes: a line nobody bumps does not stay for
+  /// ever).
+  static const Duration paidTicketWindow = Duration(minutes: 240);
+
+  /// Since when each paid ticket on the board is paid (the hub's `closed_at`; without it, when this display first
+  /// saw it paid), on the hub's clock.
+  final Map<String, DateTime> _paidSince = <String, DateTime>{};
+
+  void _notePaid(String uuid, bool paid, {DateTime? closedAt}) {
+    if (!paid) {
+      _paidSince.remove(uuid);
+      return;
+    }
+    final DateTime seen = _paidSince[uuid] ?? link.hubNow();
+    _paidSince[uuid] = closedAt != null && closedAt.isBefore(seen)
+        ? closedAt
+        : seen;
+  }
+
+  bool _paidOver(String uuid, DateTime hubNow) {
+    final DateTime? since = _paidSince[uuid];
+    return since != null && !hubNow.isBefore(since.add(paidTicketWindow));
+  }
+
   final Set<String> _asking = <String>{};
 
   /// Server bergan oxirgi ro'yxat (onlayn paytda har yuklashda).
@@ -101,9 +127,15 @@ class LanKitchenBoard {
       ..addEntries(<MapEntry<String, KitchenTicket>>[
         for (final KitchenTicket t in tickets) MapEntry(t.uuid, t),
       ]);
+    _paidSince.removeWhere((String uuid, _) => !_tickets.containsKey(uuid));
+    for (final KitchenTicket t in tickets) {
+      _notePaid(t.uuid, t.isPaidCooking);
+    }
   }
 
   KitchenTicketList list() {
+    final DateTime hubNow = link.hubNow();
+    _tickets.removeWhere((String uuid, _) => _paidOver(uuid, hubNow));
     final List<KitchenTicket> out = _tickets.values.toList()
       ..sort((KitchenTicket a, KitchenTicket b) {
         final DateTime? x = a.waitingStart, y = b.waitingStart;
@@ -119,7 +151,8 @@ class LanKitchenBoard {
     );
   }
 
-  KitchenTicket? ticket(String uuid) => _tickets[uuid];
+  KitchenTicket? ticket(String uuid) =>
+      _paidOver(uuid, link.hubNow()) ? null : _tickets[uuid];
 
   void onEvent(LanEvent e) {
     final Map<String, Object?> p = e.payload;
@@ -180,6 +213,18 @@ class LanKitchenBoard {
     );
     if (t == null) {
       _tickets.remove(uuid);
+      _paidSince.remove(uuid);
+      return null;
+    }
+    final DateTime? closedAt = DateTime.tryParse('${order['closed_at']}');
+    _notePaid(
+      uuid,
+      closedAt != null ||
+          const <String>{'delivered', 'closed'}.contains('${order['status']}'),
+      closedAt: closedAt,
+    );
+    if (_paidOver(uuid, link.hubNow())) {
+      _tickets.remove(uuid);
       return null;
     }
     return _put(t);
@@ -199,7 +244,7 @@ class LanKitchenBoard {
   }
 
   /// A POS order (hub's JSON) as a kitchen ticket: the lines sent to the kitchen, the wait counted on the hub's clock
-  /// from the first send (or the opening). `null` for a closed or canceled order, or one with nothing sent.
+  /// from the first send (or the opening). `null` for a canceled (rejected, refunded) order, or one with nothing sent.
   static KitchenTicket? ticketFromOrder(
     Map<String, Object?> order, {
     required String uuid,
@@ -208,7 +253,15 @@ class LanKitchenBoard {
     KitchenTicket? previous,
   }) {
     final String status = '${order['status'] ?? ''}';
-    if (status == 'closed' || status == 'canceled' || status == 'cancelled') {
+    // Wave X: a paid order (`delivered`) keeps its ticket while a sent line is still cooking (a table paid early, a
+    // counter number paid first), as on the server; [_put] takes it off once every line is done. Only an order that
+    // was taken back is gone at once.
+    if (const <String>{
+      'canceled',
+      'cancelled',
+      'rejected',
+      'refunded',
+    }.contains(status)) {
       return null;
     }
     final Map<int, KitchenLine> was = <int, KitchenLine>{

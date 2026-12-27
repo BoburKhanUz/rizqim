@@ -320,7 +320,7 @@ export async function updateRule(kind: string, change: RuleChange, reason: strin
 export type ClientErrorStatus = 'open' | 'resolved' | 'muted';
 export type ClientErrorStatusFilter = ClientErrorStatus | 'all';
 // The `app` values the backend accepts
-export const CLIENT_ERROR_APPS = ['partner_web', 'platform_admin', 'miniapp', 'pos_cashier', 'pos_waiter', 'pos_kds', 'pos_display'] as const;
+export const CLIENT_ERROR_APPS = ['partner_web', 'platform_admin', 'miniapp', 'pos_cashier', 'pos_waiter', 'pos_kds', 'pos_display', 'courier'] as const;
 
 export interface ClientErrorGroup {
   id: number;

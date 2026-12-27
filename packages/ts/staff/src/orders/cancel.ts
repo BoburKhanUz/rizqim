@@ -1,7 +1,7 @@
 import type { Order, OrderStatus, StaffCancelReason } from '../types';
 
 // Reasons staff can give, in the order they are offered (App\Enums\CancelReason::staffCases). payment_timeout is the
-// system's own and is never offered.
+// system's own and is never offered, nor are the delivery_failed_* reasons, which only the courier flow records.
 export const STAFF_CANCEL_REASONS: readonly StaffCancelReason[] = [
   'customer_request',
   'no_show',

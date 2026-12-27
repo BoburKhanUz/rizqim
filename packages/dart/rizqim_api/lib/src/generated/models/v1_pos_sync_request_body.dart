@@ -14,6 +14,7 @@ class V1PosSyncRequestBody {
   const V1PosSyncRequestBody({
     required this.operations,
     this.sentAt,
+    this.clockOffsetSeconds,
     this.queue,
   });
 
@@ -22,6 +23,10 @@ class V1PosSyncRequestBody {
 
   @JsonKey(name: 'sent_at')
   final DateTime? sentAt;
+
+  /// Audit F9: what the till added to the tablet's own clock to get `sent_at` (seconds; `sent_at` minus the tablet's clock). A till that goes by the server's time it learned sends it, so the tablet's real clock skew is still known.
+  @JsonKey(name: 'clock_offset_seconds')
+  final int? clockOffsetSeconds;
   final Queue30? queue;
   final List<Operations> operations;
 

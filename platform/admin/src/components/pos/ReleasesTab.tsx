@@ -33,6 +33,7 @@ const APP_LABEL: Record<ReleaseApp, MessageKey> = {
   waiter: 'pos_rel_app_waiter',
   kds: 'pos_rel_app_kds',
   customer_display: 'pos_rel_app_customer_display',
+  courier: 'pos_rel_app_courier',
 };
 const PLATFORM_LABEL: Record<ReleasePlatform, MessageKey> = { android: 'pos_rel_platform_android', windows: 'pos_rel_platform_windows' };
 

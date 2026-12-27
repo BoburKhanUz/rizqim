@@ -416,7 +416,8 @@ class _Header extends StatelessWidget {
     final String channel =
         OrderChannel.fromWire(ticket.channel)?.label ?? ticket.channel;
     // P6-14: avval to'langan kassa buyurtmasi yopilgan ("Yetkazildi" emas), raqami hali oshxonada
-    final String status = ticket.isClosedPickupCooking
+    // Wave X: erta to'langan stol ham shunday — to'langan, taomlari hali pishmoqda
+    final String status = ticket.isPaidCooking
         ? "To'langan"
         : OrderStatus.fromWire(ticket.status)?.staffLabel ?? ticket.status;
     final String accepted = formatTime(ticket.acceptedAt ?? ticket.createdAt);

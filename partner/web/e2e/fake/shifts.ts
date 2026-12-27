@@ -46,6 +46,35 @@ export interface FakeShift {
   close_note: string | null
 }
 
+const SYNC_ERROR = {
+  op_id: '0f7f6a52-0000-4000-8000-000000000001',
+  seq: 41,
+  type: 'bill.pay',
+  type_label: "To'lov olindi",
+  status: 'conflict',
+  reason: 'payment_unallocated',
+  message: "To'lov (45 000 so'm) schyotga yozilmadi: schyot allaqachon to'langan. Menejer tekshirsin.",
+  sig_status: 'ok',
+  staff_continued: false,
+  staff: null,
+  device: { uuid: 'dev-1', name: 'Kassa 1' },
+  origin_device: null,
+  occurred_at: '2026-10-22T12:30:00+05:00',
+  received_at: '2026-10-22T13:00:00+05:00',
+  applied_at: '2026-10-22T13:00:00+05:00',
+  clock_skew_seconds: 0,
+  order: { uuid: 'o-17', local_number: 'A-17', short_code: 'B101', table_ref: '5', status: 'served' },
+  payload: {},
+  refs: {},
+  unallocated_payments: [
+    { uuid: 'pay-1', tender: 'cash', amount: '45000.00', status: 'paid', allocated: false, bill_uuid: null, shift_uuid: null, late_sync: true, remainder: false, order_uuid: 'o-17', order_status: 'served', order_closed: false },
+  ],
+  resolved_at: null,
+  resolved_by: null,
+  resolution: null,
+  resolution_note: null,
+}
+
 export class FakeShifts {
   shifts: FakeShift[] = [
     {
@@ -74,6 +103,11 @@ export class FakeShifts {
   handle(req: FakeRequest): Reply | null {
     const path = req.path
     let match: RegExpExecArray | null
+    // The tills' unsettled sync errors: one payment of a till that is on no bill
+    if (req.method === 'GET' && path === '/v1/pos/sync/errors') {
+      const errors = !req.query.branch_id || Number(req.query.branch_id) === 1 ? [SYNC_ERROR] : []
+      return ok({ errors, meta: { current_page: 1, last_page: 1, per_page: 50, total: errors.length } })
+    }
     if (req.method === 'GET' && path === '/v1/pos/shifts') {
       const rows = this.shifts.filter((shift) => (!req.query.status || shift.status === req.query.status) && (!req.query.branch_id || shift.branch_id === Number(req.query.branch_id)))
       return ok(rows)

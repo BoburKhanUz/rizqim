@@ -26,6 +26,7 @@ interface PickupTracker
     /**
      * Whether the kitchen still cooks this order although it is closed: a counter order paid first (delivered) whose
      * number is still `preparing`. Its sent lines are not closed by the payment and the kitchen display keeps it.
+     * Wave X: also a hall order at a table paid early, while a sent line is still to cook (PaidTableKitchen).
      */
     public function keepsKitchen(Order $order): bool;
 }

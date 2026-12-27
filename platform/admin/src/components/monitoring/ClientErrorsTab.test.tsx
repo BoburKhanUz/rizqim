@@ -84,6 +84,12 @@ describe('Monitoring: Ilova xatolari', () => {
     expect(first?.query.get('status')).toBe('open');
   });
 
+  it('offers the courier app in the app filter', async () => {
+    setup();
+    await screen.findByRole('list', { name: 'Ilova xatolari' });
+    expect(screen.getByRole('option', { name: 'Kuryer ilovasi' })).toHaveValue('courier');
+  });
+
   it('shows the tab to a viewer too, who sees the groups but no resolve, mute or reopen buttons', async () => {
     const { user } = setup({}, VIEW, 'rules');
     await user.click(await screen.findByRole('tab', { name: 'Ilova xatolari' }));

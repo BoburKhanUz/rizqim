@@ -425,6 +425,7 @@ export const pos = defineSection({
     pos_rel_app_waiter: 'Ofitsiant',
     pos_rel_app_kds: 'Oshxona ekrani',
     pos_rel_app_customer_display: 'Mijoz ekrani',
+    pos_rel_app_courier: 'Kuryer ilovasi',
     pos_rel_platform_android: 'Android',
     pos_rel_platform_windows: 'Windows',
     pos_rel_list: "Versiyalar ro'yxati",

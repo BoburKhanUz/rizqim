@@ -84,7 +84,7 @@ Future<bool> printBanquetContract(BuildContext context, String uuid) async {
     header: printer.header,
     contractNo: c.contractNo,
     lines: c.lines,
-    printedAt: scope.services.now().toLocal(),
+    printedAt: scope.services.now().toStoreTime(),
   );
   return printer.print(
     context,
@@ -118,7 +118,7 @@ Future<bool> printBanquetProductionSheet(
     guestsBase: s.guestsBase,
     guestsPlanned: s.guestsPlanned,
     reservePercent: s.reservePercent,
-    printedAt: scope.services.now().toLocal(),
+    printedAt: scope.services.now().toStoreTime(),
     stations: <(String, List<BanquetDishLine>)>[
       for (final (String name, List<PosBanquetDish> dishes) in s.stations)
         (name, dishes.map(_dish).toList()),
@@ -154,7 +154,7 @@ Future<bool> printBanquetShoppingList(
     header: printer.header,
     from: banquetDate(l.from),
     to: banquetDate(l.to),
-    printedAt: scope.services.now().toLocal(),
+    printedAt: scope.services.now().toStoreTime(),
     events: <(String, String, int)>[
       for (final (String _, String date, String title, int guests) in l.events)
         (banquetDate(date), title, guests),

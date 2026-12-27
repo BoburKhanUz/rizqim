@@ -92,14 +92,20 @@ class TelegramNotificationService
         $this->sendMessage($chatId, $message, [], 'HTML');
     }
     
-    public function sendOrderStatusChanged(Order $order): void
+    /**
+     * @param  bool  $tellCustomer  Phase 7 (K0): false for an order on its way handed to another courier: the customer
+     *                              heard "on its way" already; the new courier still gets the card of part 2
+     */
+    public function sendOrderStatusChanged(Order $order, bool $tellCustomer = true): void
     {
         $statusValue = $order->status->value ?? $order->status;
         // P1-22: without the bot the customer can still get the push, so the Telegram parts are guarded one by one
         $telegramReady = $this->telegram->isConfigured();
 
         // 1. Notify Customer about status change if they have a telegram_id (the only customer alert of a transition)
-        if ($order->user && $order->user->telegram_id && $telegramReady) {
+        if (!$tellCustomer) {
+            // Nothing for the customer
+        } elseif ($order->user && $order->user->telegram_id && $telegramReady) {
             $canceledText = $this->cancelledText($order);
 
             if ($order->type !== 'delivery') {

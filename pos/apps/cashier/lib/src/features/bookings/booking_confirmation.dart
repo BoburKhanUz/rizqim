@@ -351,7 +351,7 @@ PrintLayout layoutBookingConfirmation(
     }
   }
   w.divider();
-  w.center('Chop etildi: ${formatReceiptDateTime(printedAt.toLocal())}');
+  w.center('Chop etildi: ${formatReceiptDateTime(printedAt.toStoreTime())}');
   w.cut();
   return w.build(title: "Bron tasdig'i");
 }

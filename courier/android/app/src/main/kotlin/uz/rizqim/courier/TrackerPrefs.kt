@@ -1,0 +1,102 @@
+package uz.rizqim.courier
+
+import android.content.Context
+import android.content.SharedPreferences
+import uz.rizqim.courier.track.TrackRules
+
+/**
+ * What the location service needs to work without the Flutter engine: where to send, with which ingest token, and in
+ * which regime. Nothing else of the session is here (docs/PHASE7_PLAN.md 3.1: the service knows the ingest token
+ * only). App-private preferences; the app is excluded from backups (allowBackup=false, data_extraction_rules.xml).
+ */
+data class TrackerConfig(
+    /** [MODE_TEST]: the field test (GET to a health address); [MODE_INGEST]: `POST /courier/locations`. */
+    val mode: String,
+    val url: String,
+    val token: String?,
+    val activeDelivery: Boolean,
+    val trackIdle: Boolean,
+    /** Field test, walking rows: never leave the active regime ([uz.rizqim.courier.track.TrackRules.regime]). */
+    val keepActive: Boolean = false,
+    /** Field test: the row of the table and the attempt this run measures; written into the journal's start line. */
+    val label: String = "",
+    val attempt: String = "",
+    /** Wall clock of the start; set by [LocationService.start]. A field test expires by it. */
+    val startedAt: Long = 0L,
+) {
+    companion object {
+        const val MODE_TEST = "test"
+        const val MODE_INGEST = "ingest"
+    }
+}
+
+object TrackerPrefs {
+    private const val FILE = "courier_tracker"
+    private const val WANTED = "wanted"
+    private const val MODE = "mode"
+    private const val URL = "url"
+    private const val TOKEN = "token"
+    private const val ACTIVE = "active_delivery"
+    private const val TRACK_IDLE = "track_idle"
+    private const val KEEP_ACTIVE = "keep_active"
+    private const val LABEL = "label"
+    private const val ATTEMPT = "attempt"
+    private const val STARTED_AT = "started_at"
+    private const val LAST_STOP = "last_stop"
+
+    private fun prefs(context: Context): SharedPreferences =
+        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    /**
+     * The tracking the courier asked for and has not stopped; `null` when there is none. A field test that nobody
+     * stopped is over after a few hours: it must not start tracking again days later.
+     */
+    fun load(context: Context): TrackerConfig? {
+        val p = prefs(context)
+        if (!p.getBoolean(WANTED, false)) return null
+        val url = p.getString(URL, null) ?: return null
+        val config = TrackerConfig(
+            mode = p.getString(MODE, TrackerConfig.MODE_INGEST) ?: TrackerConfig.MODE_INGEST,
+            url = url,
+            token = p.getString(TOKEN, null),
+            activeDelivery = p.getBoolean(ACTIVE, false),
+            trackIdle = p.getBoolean(TRACK_IDLE, true),
+            keepActive = p.getBoolean(KEEP_ACTIVE, false),
+            label = p.getString(LABEL, null) ?: "",
+            attempt = p.getString(ATTEMPT, null) ?: "",
+            startedAt = p.getLong(STARTED_AT, 0L),
+        )
+        if (config.mode == TrackerConfig.MODE_TEST && TrackRules.testExpired(config.startedAt, System.currentTimeMillis())) {
+            clear(context, "expired")
+            return null
+        }
+        return config
+    }
+
+    fun save(context: Context, config: TrackerConfig) {
+        prefs(context).edit()
+            .putBoolean(WANTED, true)
+            .putString(MODE, config.mode)
+            .putString(URL, config.url)
+            .putString(TOKEN, config.token)
+            .putBoolean(ACTIVE, config.activeDelivery)
+            .putBoolean(TRACK_IDLE, config.trackIdle)
+            .putBoolean(KEEP_ACTIVE, config.keepActive)
+            .putString(LABEL, config.label)
+            .putString(ATTEMPT, config.attempt)
+            .putLong(STARTED_AT, config.startedAt)
+            .remove(LAST_STOP)
+            .apply()
+    }
+
+    /** Tracking is over: the token goes with it. [reason]: `user`, `shift_ended`, `ingest_invalid`, `refused`, `permission`, `expired`. */
+    fun clear(context: Context, reason: String) {
+        prefs(context).edit()
+            .putBoolean(WANTED, false)
+            .remove(TOKEN)
+            .putString(LAST_STOP, reason)
+            .apply()
+    }
+
+    fun lastStop(context: Context): String? = prefs(context).getString(LAST_STOP, null)
+}

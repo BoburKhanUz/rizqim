@@ -12,10 +12,15 @@ class SyncBatchRequest {
     required this.sentAt,
     required this.queueSize,
     this.oldestAt,
+    this.clockOffset,
   });
 
   final List<SyncOperation> operations;
   final DateTime sentAt;
+
+  /// Audit F9: what the till added to the tablet's own clock to get [sentAt] ([TillClock.frameOffset]); the server
+  /// keeps the tablet's real clock skew from it (an older server ignores the field).
+  final Duration? clockOffset;
 
   /// Navbatdagi hamma amallar (shu paket bilan).
   final int queueSize;
@@ -24,6 +29,7 @@ class SyncBatchRequest {
   /// `POST /pos/sync` tanasi.
   Map<String, Object?> toJson() => <String, Object?>{
     'sent_at': sentAt.toUtc().toIso8601String(),
+    'clock_offset_seconds': ?clockOffset?.inSeconds,
     'queue': <String, Object?>{
       'size': queueSize,
       'oldest_at': ?oldestAt?.toUtc().toIso8601String(),
@@ -361,15 +367,24 @@ class SyncSender {
       // Stopped between batches (logout, re-pair): the rest is not sent with credentials that are going away
       if (_stopped) return _stoppedResult(sent);
       final List<SyncOperation> pending = store.pending;
-      final List<SyncOperation> batch = pending
-          .take(max(1, limits.batchSize))
-          .toList();
+      // Audit F9: one batch, one clock. The server corrects a batch's times by the difference between its `sent_at`
+      // and its own clock, so the operations of a batch must all be dated by the clock `sent_at` is on: the batch
+      // ends where the till's clock changed (the server's time learned, a set-back found)
+      final List<SyncOperation> batch = <SyncOperation>[];
+      for (final SyncOperation o in pending.take(max(1, limits.batchSize))) {
+        if (batch.isNotEmpty &&
+            !store.clock.sameFrame(batch.first.seq, o.seq)) {
+          break;
+        }
+        batch.add(o);
+      }
       final SyncBatchResponse response;
       try {
         response = await transport.send(
           SyncBatchRequest(
             operations: batch,
-            sentAt: _clock(),
+            sentAt: store.clock.frameNow(batch.first.seq),
+            clockOffset: store.clock.frameOffset(batch.first.seq),
             queueSize: pending.length,
             oldestAt: pending.first.occurredAt,
           ),

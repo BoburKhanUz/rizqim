@@ -55,13 +55,17 @@ class LimitedModeBanner extends StatelessWidget {
       // M5 S1-e: the PIN session ran out during the outage, the staff member goes on without a PIN. More than 12 h
       // after the PIN login the line says that only the bill, the payment and the close are left (owner answer 3)
       final String? continued = scope.data.offline?.continuedNotice;
+      // Audit F9: a wrong or jumping device clock is told to the cashier also while online with an empty queue
       if (!s.active &&
           s.errorsCount == 0 &&
           warnings.isEmpty &&
-          continued == null) {
+          continued == null &&
+          !s.clockWarning) {
         return const SizedBox.shrink();
       }
-      final DateTime now = scope.services.now();
+      // Audit F9 (review): the ages are counted on the clock the times were written by (the till's), not the tablet's
+      final DateTime now =
+          scope.data.offline?.store.clock.now() ?? scope.services.now();
       final List<String> lines = <String>[
         ?continued,
         ...limitedModeLines(s, now),
@@ -70,14 +74,15 @@ class LimitedModeBanner extends StatelessWidget {
       final StatusTone tone = !warnings.isEmpty
           ? StatusTone.danger
           : !s.active
-          ? StatusTone.info
+          ? (s.clockWarning ? StatusTone.warning : StatusTone.info)
           : s.level == OfflineLevel.alert ||
                 s.fiscalLevel.index >= FiscalQueueLevel.urgent.index ||
                 !s.canOpenOrders
           ? StatusTone.danger
           : s.level == OfflineLevel.warning ||
                 s.fiscalLevel == FiscalQueueLevel.notice ||
-                continued != null
+                continued != null ||
+                s.clockWarning
           ? StatusTone.warning
           : StatusTone.info;
       final (Color bg, Color fg) = toneColors(context.rz, tone);
@@ -211,7 +216,11 @@ class SyncPriceBanner extends StatelessWidget {
 /// Lenta sarlavhasi.
 String limitedModeTitle(OfflineStatus s) {
   if (!s.active) {
-    if (s.errorsCount == 0) return 'Diqqat: menejer tekshirsin';
+    if (s.errorsCount == 0) {
+      // (audit F9: online, an empty queue, and the device clock is wrong)
+      if (s.clockWarning) return "Diqqat: qurilma soati noto'g'ri";
+      return 'Diqqat: menejer tekshirsin';
+    }
     return 'Sinxronlash xatolari: ${s.errorsCount} ta — menejer ko\'rib chiqsin';
   }
   if (s.online) return 'Aloqa tiklandi: offlayn amallar serverga yuborilmoqda';
@@ -251,8 +260,34 @@ List<String> limitedModeLines(OfflineStatus s, DateTime now) {
         "48 soatlik fiskal chegara o'tdi: kassani darhol internetga ulang.",
       FiscalQueueLevel.none => '',
     },
-    if (s.clockWarning) "Qurilma soati serverdan 5 daqiqadan ko'p farq qiladi: soatni to'g'rilang.",
+    if (s.clockWarning) clockWarningLine(s),
   ].where((String l) => l.isNotEmpty).toList();
+}
+
+/// Audit F9: kassa soati haqidagi ogohlantirish (faqat xabar: sotish, to'lov va yopish to'xtamaydi).
+String clockWarningLine(OfflineStatus s) {
+  final Duration? by = s.clockIssueBy;
+  final String amount = by == null
+      ? ''
+      : ' (${minutesLabel(by.inMinutes < 1 ? 1 : by.inMinutes)})';
+  // Review M3: while there is no connection the cashier is not told to change the clock (a change the server cannot
+  // confirm only makes the times less certain); the server's first answer puts the till's time right by itself
+  final String advice = s.online
+      ? "Planshet soatini to'g'rilang."
+      : "Internet qaytganda vaqt o'zi to'g'rilanadi — planshet soatini hozir o'zgartirmang.";
+  return switch (s.clockIssue) {
+    TillClockIssue.skew =>
+      "Qurilma soati noto'g'ri: serverdan farqi$amount. Vaqtlar server soati bo'yicha yozilmoqda, sotish va to'lov "
+          "ishlaydi. $advice",
+    TillClockIssue.setBack =>
+      "Qurilma soati orqaga surilgan$amount: kassa vaqtni uzmasdan davom ettirdi, sotish va to'lov ishlaydi. "
+          "$advice",
+    TillClockIssue.changed =>
+      "Qurilma soati aloqa yo'q paytida o'zgargan$amount: internetsiz yozilgan amallar vaqti noaniq bo'lishi mumkin "
+          "(server tuzatadi). $advice",
+    TillClockIssue.none =>
+      "Qurilma soati serverdan 5 daqiqadan ko'p farq qiladi. $advice",
+  };
 }
 
 /// M5 S1: menejer ko'rishi kerak bo'lgan ogohlantirishlar — jurnalning o'qilmagan qatorlari (tasdiqlangan sotuv

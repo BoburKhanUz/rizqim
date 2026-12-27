@@ -194,8 +194,9 @@ class NominatimGeocoder implements GeocoderInterface
             $this->address($name, $details),
             $lat,
             $lng,
-            // A rural district is `county`, a district of a city `city_district`; a city of regional rank has neither
-            $this->firstName($details, ['county', 'city_district', 'city']),
+            // A rural district is `county`, a district of a city `city_district` or (in Tashkent) `district`; a city of
+            // regional rank has none of them
+            $this->firstName($details, ['county', 'city_district', 'district', 'city']),
             $this->firstName($details, ['state']),
         );
     }

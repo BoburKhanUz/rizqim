@@ -369,7 +369,8 @@ class OrderCancelReasonTest extends TestCase
         }
 
         $this->assertNotContains('payment_timeout', CancelReason::staffValues());
-        $this->assertCount(count(CancelReason::cases()) - 1, CancelReason::staffOptions());
+        // payment_timeout is the system's own; the failed deliveries are given through the courier flow only
+        $this->assertCount(count(CancelReason::cases()) - 1 - count(CancelReason::deliveryFailures()), CancelReason::staffOptions());
     }
 
     public function test_order_json_carries_the_reason_fields(): void

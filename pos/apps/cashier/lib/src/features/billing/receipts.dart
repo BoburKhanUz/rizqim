@@ -124,11 +124,11 @@ PreCheck preCheckOf({
   String? paymentQrLabel,
 }) => PreCheck(
   header: header,
-  printedAt: now.toLocal(),
+  printedAt: now.toStoreTime(),
   tableLabel: placeLabel(order),
   waiter: order?.waiter?.name,
   guests: order?.guestsCount,
-  openedAt: order?.openedAt?.toLocal(),
+  openedAt: order?.openedAt?.toStoreTime(),
   orderCode: order?.shortCode == null ? null : '#${order!.shortCode}',
   billLabel: billsCount > 1 ? 'Schyot ${bill.number}/$billsCount' : null,
   items: <PreCheckItem>[
@@ -378,7 +378,7 @@ FiscalReceipt saleReceiptOf({
     type: FiscalReceiptType.sale,
     header: header,
     number: detail?.receiptNumber ?? '${order?.shortCode ?? ''}-${bill.number}',
-    issuedAt: (detail?.issuedAt ?? bill.paidAt ?? now).toLocal(),
+    issuedAt: (detail?.issuedAt ?? bill.paidAt ?? now).toStoreTime(),
     lines: lines,
     payments:
         _paymentsOf(detail) ??
@@ -422,7 +422,7 @@ FiscalReceipt refundReceiptOf({
   type: FiscalReceiptType.refund,
   header: header,
   number: detail?.receiptNumber ?? refund.uuid.substring(0, 8),
-  issuedAt: (detail?.issuedAt ?? refund.createdAt ?? now).toLocal(),
+  issuedAt: (detail?.issuedAt ?? refund.createdAt ?? now).toStoreTime(),
   lines: detail != null && detail.lines.isNotEmpty
       ? <ReceiptLine>[for (final PosFiscalLine l in detail.lines) _lineOf(l)]
       : <ReceiptLine>[
@@ -457,7 +457,7 @@ FiscalReceipt advanceReceiptOf({
   type: FiscalReceiptType.advance,
   header: header,
   number: detail?.receiptNumber ?? payment.uuid.substring(0, 8),
-  issuedAt: (detail?.issuedAt ?? payment.createdAt ?? now).toLocal(),
+  issuedAt: (detail?.issuedAt ?? payment.createdAt ?? now).toStoreTime(),
   lines:
       _linesOf(detail) ??
       <ReceiptLine>[
@@ -500,7 +500,7 @@ FiscalReceipt voucherAdvanceReceiptOf({
   type: FiscalReceiptType.advance,
   header: header,
   number: detail?.receiptNumber ?? voucher.code,
-  issuedAt: (detail?.issuedAt ?? now).toLocal(),
+  issuedAt: (detail?.issuedAt ?? now).toStoreTime(),
   lines:
       _linesOf(detail) ??
       <ReceiptLine>[
@@ -550,7 +550,7 @@ GiftCertificate giftCertificateOf({
     validFrom: DateTime.tryParse(p.validFrom) ?? now,
     validUntil: p.validUntil == null ? null : DateTime.tryParse(p.validUntil!),
     buyerName: voucher.buyerName,
-    printedAt: now.toLocal(),
+    printedAt: now.toStoreTime(),
     isCopy: copy,
   );
 }
@@ -569,7 +569,7 @@ FiscalReceipt creditReceiptOf({
     type: FiscalReceiptType.credit,
     header: header,
     number: detail?.receiptNumber ?? entry.uuid.substring(0, 8),
-    issuedAt: (detail?.issuedAt ?? entry.createdAt ?? now).toLocal(),
+    issuedAt: (detail?.issuedAt ?? entry.createdAt ?? now).toStoreTime(),
     lines:
         _linesOf(detail) ??
         <ReceiptLine>[
@@ -609,7 +609,7 @@ FiscalReceipt banquetReceiptOf({
   type: type,
   header: header,
   number: detail?.receiptNumber ?? '-',
-  issuedAt: (detail?.issuedAt ?? now).toLocal(),
+  issuedAt: (detail?.issuedAt ?? now).toStoreTime(),
   lines:
       _linesOf(detail) ??
       <ReceiptLine>[

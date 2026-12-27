@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io' show Directory;
 
-import 'package:pos_core/pos_core.dart' show ReceiptHeader;
+import 'package:pos_core/pos_core.dart' show ReceiptHeader, receiptZone;
 import 'package:pos_data/pos_data.dart';
 import 'package:pos_hardware/pos_hardware.dart' show openLink;
 import 'package:pos_lan/pos_lan.dart' show LanBillPrints, LanRemoteOp;
@@ -61,6 +61,8 @@ class CashierServices {
            ),
        printing = printing ?? CashierPrinting(),
        hardware = hardware ?? CashierHardware() {
+    // Second review N3: what the till prints is dated in the store's zone, not the tablet's
+    receiptZone = storeZone;
     final SyncTransport? transport = this.data.offline?.sender.transport;
     if (transport is QrOfflineGuard) qrGuard = transport..attach(this.data);
     // P6 local bridge: from the start (a till reopened offline runs the hub before anyone can sign in)
@@ -255,7 +257,15 @@ class CashierServices {
     return out.stream;
   }
 
-  DateTime now() => (clock ?? DateTime.now)();
+  /// The time now. Audit F9: with the offline mode it is the till's clock (the server's time learned and kept,
+  /// `TillClock`), so what the till prints and shows ("Chop etildi", the reports, the ages) does not follow a tablet
+  /// clock that is hours off.
+  DateTime now() =>
+      data.offline?.store.clock.now() ?? (clock ?? DateTime.now)();
+
+  /// The store's zone (the bootstrap, or its stored copy offline) for printed times ([receiptZone]).
+  String? storeZone() =>
+      (session.bootstrap ?? data.offline?.storedBootstrap())?.branch.timezone;
 }
 
 /// Ilova sozlamalaridan real-time ([AppConfig.reverbKey] bo'sh bo'lsa `null`).

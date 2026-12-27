@@ -14747,7 +14747,9 @@ export interface paths {
          *          * xatolari"; `invalid_payload` for content the server cannot store), `reason`, `message` and `refs` (the server's
          *     order uuid and version, local number, line ids, bill and payment uuids, flags). `sent_at` (the device's clock now)
          *     gives the clock skew: more than 5 minutes is `clock_warning` (and corrects the operations' times, kept within the
-         *     last 48 hours). `stopped_at`: a temporary database failure only. `queue` (size, oldest_at) is what is still in the device's queue including
+         *     last 48 hours). A till that already goes by the server's time sends `clock_offset_seconds` (`sent_at` minus the
+         *     tablet's own clock): `clock_skew_seconds` and the correction stay those of `sent_at`, while `clock_warning` and
+         *     the device's `clock_skew_seconds` are the tablet's real difference (skew + offset). `stopped_at`: a temporary database failure only. `queue` (size, oldest_at) is what is still in the device's queue including
          *     this batch: the shift does not close while it is not empty. Only a POS terminal's own token.
          *     P6 local bridge (docs/POS_SPEC.md §5.5): the branch's hub also sends what it took over the LAN from the waiters'
          *     phones and the KDS, each with `origin_device` (that terminal's uuid; the staff member signed in there); types
@@ -16088,10 +16090,10 @@ export interface components {
         CampaignStatusFilter: "active" | "inactive" | "all";
         /**
          * CancelReason
-         * @description Why an order was cancelled or rejected (orders.cancel_reason). Every cancellation made from now on carries one; rows cancelled before the column existed have none. Only `no_show` counts towards the cash pickup ban (Order::cashPickupBanApplies).
+         * @description Why an order was cancelled or rejected (orders.cancel_reason). Every cancellation made from now on carries one; rows cancelled before the column existed have none. Only `no_show` counts towards the cash pickup ban (Order::cashPickupBanApplies). Phase 7 (docs/PHASE7_PLAN.md 4, 6): the three `delivery_failed_*` reasons are a delivery that failed at the customer's door. They are not in the lists staff choose from (staffCases): OrderStatusService takes them only for a delivery order that is on its way, in a store with the `courier_app` flag, and then restores no stock (restocks()): the food left the kitchen and does not come back.
          * @enum {string}
          */
-        CancelReason: "customer_request" | "no_show" | "out_of_stock" | "store_closed" | "courier_unavailable" | "payment_timeout" | "other";
+        CancelReason: "customer_request" | "no_show" | "out_of_stock" | "store_closed" | "courier_unavailable" | "payment_timeout" | "other" | "delivery_failed_absent" | "delivery_failed_refused" | "delivery_failed_address";
         /** CashMovement */
         CashMovement: {
             id: number;
@@ -16404,9 +16406,16 @@ export interface components {
         /**
          * DeviceApp
          * @description P6 stage B: which POS app a terminal runs, as the app says when it pairs (POST /devices/pair `app`). A waiter's phone and a cashier till are both `pos` terminals; the branch's default LAN hub is a cashier till, never a waiter's phone (App\Domain\Pos\Lan\BranchLan). Devices paired before this was recorded have none (null). P6 review (S4): the apps also say it on every request (HEADER); GET /pos/bootstrap and GET /pos/lan record it on a terminal that has none, and a terminal saying it runs another app than the cashier's never gets the hub's role.
+         *     | |
+         *     |---|
+         *     | `cashier` <br/>  |
+         *     | `waiter` <br/>  |
+         *     | `kds` <br/>  |
+         *     | `customer_display` <br/>  |
+         *     | `courier` <br/> Phase 7 (docs/PHASE7_PLAN.md 6): the courier app. A person's own install (DeviceType::COURIER, registered after the courier signed in), never a paired terminal: a pairing code keeps no app for it (deviceType()). |
          * @enum {string}
          */
-        DeviceApp: "cashier" | "waiter" | "kds" | "customer_display";
+        DeviceApp: "cashier" | "waiter" | "kds" | "customer_display" | "courier";
         /**
          * DeviceType
          * @enum {string}
@@ -16461,6 +16470,7 @@ export interface components {
             /** Format: date-time */
             updated_at: string | null;
             sort_order: number;
+            name_ru: string | null;
             region?: components["schemas"]["Region"];
         };
         /**
@@ -17446,6 +17456,7 @@ export interface components {
             created_at: string | null;
             updated_at: string | null;
             sort_order: number;
+            name_ru: string | null;
             districts?: components["schemas"]["District"][];
         };
         /**
@@ -24895,7 +24906,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: "all" | "open" | "resolved" | "muted" | null;
-                app?: "partner_web" | "platform_admin" | "miniapp" | "pos_cashier" | "pos_waiter" | "pos_kds" | "pos_display" | null;
+                app?: "partner_web" | "platform_admin" | "miniapp" | "pos_cashier" | "pos_waiter" | "pos_kds" | "pos_display" | "courier" | null;
                 q?: string | null;
                 per_page?: number | null;
                 cursor?: string | null;
@@ -34990,12 +35001,14 @@ export interface operations {
                             regions: {
                                 id: number;
                                 name: string;
+                                name_ru: string | null;
                                 is_active: boolean;
                             }[];
                             districts: {
                                 id: number;
                                 region_id: number;
                                 name: string;
+                                name_ru: string | null;
                                 is_active: boolean;
                             }[];
                         };
@@ -71670,6 +71683,8 @@ export interface operations {
                 "application/json": {
                     /** Format: date-time */
                     sent_at?: string | null;
+                    /** @description Audit F9: what the till added to the tablet's own clock to get `sent_at` (seconds; `sent_at` minus the tablet's clock). A till that goes by the server's time it learned sends it, so the tablet's real clock skew is still known. */
+                    clock_offset_seconds?: number | null;
                     queue?: {
                         size?: number | null;
                         /** Format: date-time */

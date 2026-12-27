@@ -1,0 +1,45 @@
+{
+  "comment": "One table for both matchers: App\\Domain\\AreaDemand\\PlaceNames and the Mini App's features/address/placeNames.ts. A case is [district named, region named, region matched, district matched]. A region name that no listed region has is not in the table: the backend (which lists every region, so such a name is junk) still keeps the district, the Mini App (which lists the switched-on ones) does not; each suite has its own test of that.",
+  "regions": [
+    { "name": "Toshkent shahri", "name_ru": "Ташкент" },
+    { "name": "Toshkent viloyati", "name_ru": "Ташкентская область" },
+    { "name": "Andijon viloyati", "name_ru": "Андижанская область" },
+    { "name": "Qoraqalpog‘iston Respublikasi", "name_ru": "Республика Каракалпакстан" }
+  ],
+  "districts": [
+    { "region": "Toshkent shahri", "name": "Chilonzor tumani", "name_ru": "Чиланзарский район" },
+    { "region": "Toshkent viloyati", "name": "Toshkent tumani", "name_ru": "Ташкентский район" },
+    { "region": "Toshkent viloyati", "name": "Angren shahri", "name_ru": "Ангрен" },
+    { "region": "Andijon viloyati", "name": "Andijon shahri", "name_ru": "Андижан" },
+    { "region": "Andijon viloyati", "name": "Andijon tumani", "name_ru": "Андижанский район" },
+    { "region": "Andijon viloyati", "name": "Asaka shahri", "name_ru": "Асака" },
+    { "region": "Andijon viloyati", "name": "Asaka tumani", "name_ru": "Асакинский район" },
+    { "region": "Andijon viloyati", "name": "Oltinko‘l tumani", "name_ru": "Алтынкульский район" },
+    { "region": "Andijon viloyati", "name": "Qorasuv shahri", "name_ru": null },
+    { "region": "Qoraqalpog‘iston Respublikasi", "name": "Nukus shahri", "name_ru": "Нукус" },
+    { "region": "Qoraqalpog‘iston Respublikasi", "name": "Nukus tumani", "name_ru": "Нукусский район" }
+  ],
+  "cases": [
+    ["Асакинский район", "Andijon viloyati", "Andijon viloyati", "Asaka tumani"],
+    ["Асакинский район", "Андижанская область", "Andijon viloyati", "Asaka tumani"],
+    ["Angiren shahri", null, "Toshkent viloyati", "Angren shahri"],
+    ["Алтынкульский район", null, "Andijon viloyati", "Oltinko‘l tumani"],
+    ["Андижанский район", null, "Andijon viloyati", "Andijon tumani"],
+    ["Андижан", null, "Andijon viloyati", "Andijon shahri"],
+    ["город Асака", null, "Andijon viloyati", "Asaka shahri"],
+    ["Asaka", "Andijon viloyati", "Andijon viloyati", "Asaka shahri"],
+    ["Чиланзарский район", null, "Toshkent shahri", "Chilonzor tumani"],
+    ["Ташкентский район", "Ташкентская область", "Toshkent viloyati", "Toshkent tumani"],
+    ["Нукусский район", "Республика Каракалпакстан", "Qoraqalpog‘iston Respublikasi", "Nukus tumani"],
+    ["Nukus shahri hokimiyati", "Qoraqalpogʻiston Respublikasi", "Qoraqalpog‘iston Respublikasi", "Nukus shahri"],
+    ["Asaka tumani hokimligi", null, "Andijon viloyati", "Asaka tumani"],
+    ["Асака тумани ҳокимияти", null, "Andijon viloyati", "Asaka tumani"],
+    ["Andijon tumani", null, "Andijon viloyati", "Andijon tumani"],
+    ["Andijon shahri", null, "Andijon viloyati", "Andijon shahri"],
+    ["Асакинский район", "Ташкентская область", "Toshkent viloyati", null],
+    ["Асакин", null, null, null],
+    ["Алтынсайский район", null, null, null],
+    ["hokimiyati", null, null, null],
+    [null, null, null, null]
+  ]
+}

@@ -232,6 +232,9 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
   Mehmon soni o'zgarganda faqat **yetishmayotgani** qo'shiladi (X to'lqini, audit): buyurtmadagi avtomatik choy-non
   qatorlari (o'chirilganlari ham — mehmon bir marta rad etgan) hisobga olinadi, shuning uchun 4 → 2 → 4 mehmon
   ikkinchi marta choy-non qo'shmaydi; 4 → 2 → 6 faqat ikki kishilikni qo'shadi. Mehmon kamaysa hech narsa olinmaydi.
+  Oshxonaga yuborilgan va o'chirilgan qatorlar, internetsiz ochilgan buyurtma, ikki qurilmadan ketma-ket o'zgartirish
+  (eskirgan `version` — 409) va bir xil Idempotency-Key bilan takror uchun ham shunday (`PosGuestLinesTest`). Mehmon
+  soni internetsiz o'zgartirilmaydi (bunday sinxron amali yo'q; soni faqat buyurtma ochilganda yoziladi).
 - **Oldindan e'lon qilinadi.** Xizmat haqi, xona puli va minimal summa menyuda, e'londa va **bron tasdig'i matnida**
   aniq summasi yoki foizi bilan aytiladi (Raqobat qo'mitasi talabi: oldindan e'lon qilish, majburlamaslik, ko'rsatilmagan
   xizmat uchun pul olmaslik).
@@ -264,6 +267,28 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
 - KDS: har bir qator `yuborildi → tayyor → berildi`; oshpaz "tayyor"ni qator yoki butun buyurtma bo'yicha bosadi
   (`kitchen.manage`); xato bosilgan "tayyor"ni qaytarish (recall). Kutish vaqti rang bilan (sariq/qizil chegaralar
   sozlanadi). Qozon qoldig'i paneli (`batches.manage`).
+- **Oldindan to'langan stol** (X to'lqini). Zal buyurtmasi taomlari hali pishayotgan paytda to'lansa (buyurtma
+  yopiladi, stol bo'shaydi), pishayotgan qatorlar KDS'dan **yo'qolmaydi**: holati o'zgarmaydi (`sent`), chipta stol
+  nomi va "To'langan" belgisi bilan qoladi, kutish soati to'xtamaydi; oshpaz odatdagidek "tayyor" bosadi yoki xatosini
+  qaytaradi (yopilgan buyurtmada ham ishlaydi), o'chirilgan qator chiqib ketadi. To'lov paytida allaqachon tayyor
+  bo'lgan qatorlarga tegilmaydi. KDS qayta ochilganda ham, internetsiz to'lanib keyin sinxronlangan buyurtmada ham
+  shunday (sinxronlash to'lovni yozganda qatorlarni "tayyor" qilmaydi; lokal ko'prikdan kelgan `kitchen.bump` yopilgan
+  buyurtmaga ham qo'llanadi). To'lov va smenani yopish bunga bog'liq emas va hech qachon to'xtamaydi.
+  **Qator umrining oxiri:** bosilmagan qator to'lovdan keyin `ORDERS_KDS_CLOSED_COUNTER_MINUTES` (240 daqiqa)
+  ko'rinadi — yopilgan kassa raqami bilan bir xil oyna. Shundan keyin u ekrandan chiqadi va "tayyor" bosib
+  bo'lmaydi (422); qator bazada `sent` holatida qoladi (hisobotda "berilmagan" bo'lib ko'rinadi), hech narsa
+  o'chirilmaydi. Lokal ko'prikdagi KDS doskasi ham to'langan chiptani shu oynadan keyin olib tashlaydi.
+  **Internetsiz to'lov:** oyna va kutish vaqti to'lovning o'z vaqtidan (kassa vaqti, `payments.offline_paid_at`;
+  internetsiz ochilgan buyurtmada kutish — `offline_created_at` dan) sanaladi, navbat serverga yetgan paytdan emas.
+  To'lov serverga 60 daqiqadan kech yetsa (mehmonlar allaqachon ketgan), qatorlar avvalgidek to'lov bilan "tayyor"
+  bo'ladi va chipta qayta chiqmaydi. Yopilishidan 2 kundan oldin ochilgan buyurtma ham saqlanmaydi (so'rov u
+  yoqqa qaramaydi). To'langan buyurtma qaytarilib bekor qilinsa, chipta boshqa bekor qilingan buyurtma kabi ketadi.
+  **Ro'yxat chegarasi (200):** avval hali ochiq buyurtmalar olinadi, to'langan stol chiptalari keyin — unutilgan
+  chiptalar jonli buyurtmani ro'yxatdan siqib chiqarmaydi; ekranda tartib avvalgidek vaqt bo'yicha. So'rov narxi:
+  filial + ochilgan vaqt bo'yicha mavjud indeks bilan chegaralangan, yangi indeks yoki jadval yo'q (`payments` ga
+  buyurtma bo'yicha indeks bilan qaraladi). Yig'ish (expo) ekrani zal stol buyurtmalarini ilgari ham olmagan —
+  o'zgarmadi. Ofitsiantning "berildi" belgisi yopilgan buyurtmada qo'yilmaydi (422 `order_closed`, har qanday
+  yopilgan buyurtmadagidek): erta to'langan stolning qatori `ready` da qoladi.
 - Barcha kanallardan kelgan buyurtmalar (Telegram ham) KDS'da bitta oqimda, kanal belgisi bilan.
 - Muddatli qatorlar (oldindan buyurtma, `due_at`) oshxonaga mehmon kelganda emas, muddatidan oldin, KDS'dagi alohida
   vaqt navbatida chiqadi (6.4).
@@ -1255,6 +1280,77 @@ qaytarish (2.3) kabi: bir marta, o'sha smenaning `refunds` va `refunds.late` ida
 - Qurilmalar orasida LAN orqali sinxronlash **yo'q**: har bir qurilma faqat o'z navbatini saqlaydi. P6: lokal ko'prik
   (5.5) — ofitsiant va KDS amallari asosiy kassaning navbatiga tushadi.
 - Barcha chegaralar bootstrap'ning `offline.limits` qismida keladi (qurilmada standart qiymatlar ham bor).
+- **Kassa soati** (audit F9, X to'lqini). Planshet soati noto'g'ri (soatlab oldinda yoki orqada) yoki smena o'rtasida
+  o'zgarishi mumkin. Kassa qurilma soatiga to'g'ridan-to'g'ri ishonmaydi (`TillClock`, `pos_sync`):
+  - **Server vaqti o'rganiladi va saqlanadi.** Serverning har bir javobidagi vaqt (`Date` sarlavhasi; keshdan
+    kelgan yoki serverniki bo'lmagan javob hisobga olinmaydi) bilan qurilma soati orasidagi farq jurnal bilan birga
+    diskda saqlanadi va aloqa yo'q paytda ham, ilova qayta ochilganda ham qo'shiladi. Offlayn amallar vaqti
+    (`occurred_at`), "aloqa qachondan beri yo'q", 24 soatlik chegara, menyu nusxasining yoshi, offlayn chekdagi vaqt va
+    navbat raqamining ish kuni — hammasi shu soat bo'yicha.
+  - **Soat orqaga surilsa.** Qurilma soati jarayonning monoton soatidan 2 daqiqadan ko'p orqada qolsa: (a) soat
+    oldinda ekani ma'lum bo'lib, endi kassa vaqtini ko'rsatayotgan bo'lsa — qo'lda to'g'rilangan, kassa vaqti
+    o'zgarmaydi; (b) bundan oldin shu kattalikdagi (±5 daqiqa) oldinga sakrash eslab qolingan bo'lsa va yangi
+    ko'rsatkich (qurilma soati + server oxirgi tasdiqlagan farq) serverning oxirgi javobi vaqtidan oldin bo'lmasa —
+    yangi ko'rsatkich qabul qilinadi (oradagi bo'lak noto'g'ri edi: soat bir kun oldinga surilib, keyin
+    qaytarilgan); (c) boshqa har qanday orqaga surish qabul qilinmaydi: kassa vaqtni uzmasdan davom ettiradi va
+    kassir ogohlantiriladi. Ya'ni vaqtning quyi chegarasi — server chegarasi va kassa bergan oxirgi vaqtdan kattasi:
+    orqaga surilgan soat 24 soatlik chegarani yashirmaydi (uyqudan keyin ham — monoton soat uyquda to'xtaydi).
+  - **Ilova yopiq paytda o'zgargan soat.** Kassa bergan oxirgi vaqt diskda saqlanadi (amallarning o'z vaqti, oxirgi
+    aloqa va soat yozuvi bilan birga — alohida yozuv yo'q). Qayta ochilganda soat undan orqada bo'lsa: eslab qolingan
+    oldinga sakrash bu qadamdan kichik bo'lmasa (va qadamning ikki baravaridan katta bo'lmasa — ilova qancha yopiq
+    turgani noma'lum, shuning uchun aniq tenglik talab qilinmaydi) — yangi ko'rsatkich qabul qilinadi, paket
+    sakrash joyida bo'linadi va noto'g'ri bo'lak **sakrashning o'z kattaligiga** tuzatiladi (sakrashdan oldingi
+    to'g'ri sotuv o'z vaqtida qoladi). Aks holda (b)-(c) dagidek qabul qilinmaydi: 25 soat aloqasiz turgan kassada
+    soat 20 soat orqaga surilib qayta ochilsa, chegara va ogohlantirish joyida qoladi, yangi amal avvalgisidan oldin
+    sanalanmaydi. To'lov, yopish va chek bu holatlarning hech birida to'xtamaydi.
+  - **Ma'lum cheklovlar.** (1) Planshet aynan ma'lum orqada qolish farqi qadar (±5 daqiqa) uxlasa, bu qo'lda
+    to'g'rilash deb olinadi: kassa vaqti shu uyqu muddatiga orqada qoladi (24 soatlik chegara shuncha kech ishlaydi,
+    amallar shuncha erta sanalanadi) — serverning birinchi javobigacha; server vaqtlarni paket farqi bo'yicha
+    tuzatadi. (2) Uyqu oldinga sakrashdan farq qilmagani uchun, uyqudan keyin ilova yopiq paytda soat uyqu
+    muddatining yarmidan ko'p (lekin undan oshmaydigan) qadamga orqaga surilsa, bu "noto'g'ri bo'lak tuzatildi" deb
+    olinadi: uyqudan keyingi amallar uyqu muddatiga erta sanalanadi va chegara shuncha kech ishlaydi. (3) Oldinga
+    surilgan soat ilova sakrashdan ham uzoqroq yopiq turgandan keyin to'g'rilansa, hech narsa aniqlanmaydi: noto'g'ri
+    bo'lakdagi amallar server javobigacha o'z (noto'g'ri) vaqtida qoladi.
+  - **Oldinga sakrash** aloqa yo'q paytda uxlab turgan planshetdan farq qilmaydi (monoton soat uyquda to'xtaydi),
+    shuning uchun vaqt qurilma soatiga ergashadi va joyi eslab qolinadi. Bitta holat darhol ajratiladi: orqada ekani
+    ma'lum soat kassa vaqtiga sakrasa — qo'lda to'g'rilangan, kassa vaqti o'zgarmaydi (3 soat orqadagi planshetni
+    kassir internetsiz to'g'rilasa, kassa 3 soat oldinga ketib qolmaydi). Boshqa sakrash keyingi tuzatishda (soat
+    qaytarilganda yoki server javobida) aniqlanadi; ungacha 24 soatlik chegara ertaroq ishga tushishi mumkin (faqat
+    YANGI buyurtma to'xtaydi, to'lov emas).
+  - **Noto'g'ri bo'lak to'g'risini sudramaydi.** Kassa vaqti sakragan har joyda (server vaqti o'rganildi, tuzatilgan
+    ko'rsatkich qabul qilindi, noto'g'ri bo'lak aniqlandi) yuborish paketi bo'linadi: noto'g'ri bo'lakda sanalangan
+    amallar o'z soati bo'yicha `sent_at` bilan alohida ketadi (server faqat ularni tuzatadi), to'g'ri sanalanganlar
+    o'zgarmaydi.
+  - **Sekin javob hisobga olinmaydi:** 10 soniyadan uzoq kutilgan javobning `Date` sarlavhasi soatni o'zgartirmaydi.
+  - **Planshetning haqiqiy farqi serverga ma'lum bo'lib qoladi:** kassa paketda `clock_offset_seconds` (`sent_at`
+    minus planshet soati) yuboradi; server qurilma qatoriga planshetning haqiqiy farqini yozadi (panel va
+    administrator avvalgidek ko'radi), `clock_warning` ham shu bo'yicha.
+  - **Kassa chop etadigan vaqt** ("Chop etildi", X/Z, yorliq, talon, ekrandagi "N daqiqa oldin") ham kassa soati
+    bo'yicha, planshet soati bo'yicha emas. Chop etiladigan har bir vaqt (X/Z hisobot, chek va schyot, talon, sinov
+    sahifasi, yorliq, oshxona cheki, banket va bron varaqasi, internetsiz qisqa hisobot) **do'kon mintaqasida**
+    yoziladi (bootstrap'dagi filial `timezone`; bo'lmasa yoki kassa bilmaydigan mintaqa bo'lsa — Asia/Tashkent),
+    planshet mintaqasida emas: UTC'da qoldirilib vaqti qo'lda terilgan planshet ham to'g'ri soatni chop etadi.
+    Kassada mintaqa bazasi yo'q: yozgi vaqti bo'lmagan mintaqalar uchun doimiy farq jadvali (`storeWallTime`).
+    Ekrandagi soatlar hozircha planshet mintaqasida qoladi.
+  - **Eski versiyaga qaytish.** Oldingi versiya `_clock` yozuvini o'qimaydi va yana planshet soati bilan ishlaydi:
+    yangi amallar planshet vaqti bilan sanalanadi, server ularni avvalgidek paket farqi bo'yicha tuzatadi; navbatda
+    qolgan (server vaqti bilan sanalangan) amallar shu paketga tushsa, ular ham farq miqdoriga suriladi (48 soat
+    ichiga qisiladi, `device_time_clamped`). Pul va amallar tartibi (`seq`) o'zgarmaydi. Yangi versiya eski jurnalni
+    (soat yozuvisiz) ochsa, undagi amallar planshet soati bo'yicha alohida paketda ketadi.
+  - **Server o'zgarmadi va hakam bo'lib qoladi:** paket vaqtlarini `sent_at` bilan o'z soati orasidagi farqqa
+    tuzatadi (5 daqiqadan ko'p bo'lsa), [hozir − 48 soat, hozir] oralig'iga qisadi (`device_time_clamped`) va amallarni
+    `seq` tartibida qo'llaydi. Kassa `sent_at` ni paketdagi amallar sanalangan soat bo'yicha yuboradi; server vaqti
+    navbat o'rtasida o'rganilgan bo'lsa, paket o'sha joyda bo'linadi (bitta paket — bitta soat).
+  - **Kassirga ogohlantirish.** Farq 5 daqiqadan oshsa, soat orqaga surilgan yoki aloqasiz paytda o'zgargan bo'lsa,
+    yuqoridagi lentada sariq xabar chiqadi (onlayn va navbat bo'sh bo'lsa ham): "Qurilma soati noto'g'ri: serverdan
+    farqi (N) ...", "Qurilma soati orqaga surilgan (N) ...", "Qurilma soati aloqa yo'q paytida o'zgargan (N) ...".
+    Bu **faqat xabar**: sotish, to'lov, chek, smena va qaytarish soat sababli hech qachon to'xtamaydi. Onlayn
+    paytda xabar "Planshet soatini to'g'rilang" deydi (to'g'rilangach keyingi server javobida yo'qoladi); aloqa yo'q
+    paytda esa soatni o'zgartirishni **so'ramaydi**: "Internet qaytganda vaqt o'zi to'g'rilanadi — planshet soatini
+    hozir o'zgartirmang".
+  - "Davom etish" (PIN'siz, yuqorida) qurilma soatining o'zi bilan tekshiriladi; kassa ko'rgan oxirgi vaqt shu
+    tekshiruvga server oxirgi marta tasdiqlagan farq bilan qurilma soatiga o'tkazib beriladi: server biladigan
+    doimiy farq uni to'xtatmaydi, oxirgi javobdan keyin orqaga surilgan soat esa avvalgidek to'xtatadi.
 
 ### 5.5. Lokal ko'prik (P6, "Uskunalar va lokal tarmoq")
 

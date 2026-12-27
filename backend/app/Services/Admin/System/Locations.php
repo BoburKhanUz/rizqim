@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin\System;
 
+use App\Domain\AreaDemand\PlaceNames;
 use App\Models\Address;
 use App\Models\Branch;
 use App\Models\District;
@@ -101,7 +102,8 @@ final class Locations
             $this->assertRegionNameFree($after['name'], (int) $region->id);
         }
         if ($after !== $before) {
-            $region->forceFill(['name_uz' => $after['name'], 'is_active' => $after['is_active']])->save();
+            $attributes = ['name_uz' => $after['name'], 'is_active' => $after['is_active']];
+            $region->forceFill($attributes + $this->staleRussianName($before['name'], $after['name']))->save();
         }
 
         return ['before' => $before, 'after' => $after];
@@ -167,7 +169,7 @@ final class Locations
             if ($after['region_id'] !== $before['region_id']) {
                 $attributes['sort_order'] = (int) District::query()->where('region_id', $after['region_id'])->max('sort_order') + 1;
             }
-            $district->forceFill($attributes)->save();
+            $district->forceFill($attributes + $this->staleRussianName($before['name'], $after['name']))->save();
         }
 
         return ['before' => $before, 'after' => $after];
@@ -305,6 +307,17 @@ final class Locations
             'usage' => ['branches' => $branches, 'addresses' => $addresses],
             'deletable' => $branches + $addresses === 0,
         ];
+    }
+
+    /**
+     * A row renamed to another place must not keep the old place's Russian name: the geocoder's answer would tag the
+     * wrong one. A new spelling of the same name keeps it.
+     *
+     * @return array{name_ru?: null}
+     */
+    private function staleRussianName(string $before, string $after): array
+    {
+        return $before === $after || PlaceNames::samePlace($before, $after) ? [] : ['name_ru' => null];
     }
 
     /**
