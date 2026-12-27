@@ -172,7 +172,11 @@ test('long lists draw what is near the screen, and back from a store the dishes 
   await page.goto('/category/1')
   await expect(page.getByRole('article').first()).toBeVisible()
   const place = await scrollDownTo(page, 2000)
-  await page.evaluate(() => (document.elementsFromPoint(innerWidth / 4, innerHeight / 2).map((element) => element.closest('article')).find(Boolean)!.querySelector('h3 button') as HTMLElement).click())
+  // A dish whose name is in the middle of the screen: which one it is depends on the font's height
+  await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('article h3 button')].find((name) => {
+    const { top, bottom } = name.getBoundingClientRect()
+    return top > innerHeight / 4 && bottom < innerHeight * 3 / 4
+  })!.click())
   await expect(page.getByRole('tab', { name: 'Menyu' })).toBeVisible()
   await native.back()
   await expect(page.getByRole('article').first()).toBeAttached()

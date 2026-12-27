@@ -199,7 +199,7 @@ export default function Home() {
             <Link
               to="/stores"
               onClick={() => hapticFeedback('light')}
-              className={`${buttonClasses({ variant: 'ghost' })} -my-2 -mr-2 shrink-0 whitespace-nowrap`}
+              className={`${buttonClasses({ variant: 'ghost' })} -my-2 -mr-2 text-right`}
             >
               {t('showAll')}
             </Link>
