@@ -5,6 +5,8 @@
 !packages/ts/ui/
 !packages/ts/staff/
 !packages/ts/api-client/
+!packages/api-spec/fixtures/customer/
+!packages/api-spec/fixtures/customer-requests.json
 
 # ...minus what must not be baked into the image (patterns without a leading path match at any depth)
 **/node_modules

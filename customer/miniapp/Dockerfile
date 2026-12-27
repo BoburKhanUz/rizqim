@@ -23,6 +23,9 @@ COPY customer/miniapp/package.json customer/miniapp/package-lock.json ./
 # puppeteer (devDependency of the manual test-browser.js script only) would download Chrome during install
 RUN PUPPETEER_SKIP_DOWNLOAD=1 npm ci
 
+# `tsc -b` checks the tests too, and they read the server's own answers from here; nothing of it enters the bundle
+COPY packages/api-spec/fixtures/customer /app/packages/api-spec/fixtures/customer
+COPY packages/api-spec/fixtures/customer-requests.json /app/packages/api-spec/fixtures/
 COPY customer/miniapp ./
 
 ARG VITE_BOT_USERNAME=rizqimbot
