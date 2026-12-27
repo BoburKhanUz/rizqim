@@ -51,3 +51,20 @@ test('a person who may not read shifts is told so', async ({ page, signIn, rever
   // the shell sends a section the person may not open to the first one they may
   await expect(page).toHaveURL(/\/(orders|dashboard)/)
 })
+
+test("the tills' sync errors are read from the shifts page, on a phone and in the dark theme too", async ({ page, signIn, reverb }) => {
+  void reverb
+  await openSignedIn(page, signIn, '/shifts')
+  await page.getByRole('link', { name: /Sinxronlash xatolari/ }).click()
+
+  const list = page.getByRole('list', { name: 'Sinxronlash xatolari' })
+  await expect(list.getByText('Pul olindi, lekin schyotga yozilmadi')).toBeVisible()
+  await expect(list.getByText('Kassada hal qilinadi')).toBeVisible()
+
+  await page.setViewportSize({ width: 360, height: 760 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(list.getByText(/45\s000\sso'm/).last()).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+  if (process.env.E2E_SHOT) await page.waitForTimeout(500) // colour transitions
+  if (process.env.E2E_SHOT) await page.screenshot({ path: process.env.E2E_SHOT, fullPage: true })
+})

@@ -23,6 +23,7 @@ const base = (over: Parameters<typeof mockFetch>[0] = {}, keys?: string[]) =>
     'GET /api/v1/me/permissions': () => ownerAnswer(keys),
     'GET /api/v1/owner/branches': () => ok([makeBranch()]),
     'GET /api/v1/pos/shifts': () => ok([OPEN, Z]),
+    'GET /api/v1/pos/sync/errors': () => ok({ errors: [], meta: { current_page: 1, last_page: 1, per_page: 50, total: 0 } }),
     [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, summary: report() }),
     [`GET /api/v1/pos/shifts/${OPEN.uuid}`]: () => ok({ ...OPEN, summary: null }),
     [`GET /api/v1/pos/shifts/${OPEN.uuid}/x-report`]: () => ok({ shift: OPEN, report: report({ cash: { ...report().cash, expected: '900000.00' }, period: { from: OPEN.opened_at, to: null } }) }),
@@ -41,6 +42,23 @@ describe('the shift list', () => {
     expect(within(rows[2]!).getByText("1 750 000 so'm")).toBeInTheDocument();
     expect(within(rows[2]!).getByText("1 740 000 so'm")).toBeInTheDocument();
     expect(within(rows[2]!).getByText("Kam: 10 000 so'm")).toBeInTheDocument();
+  });
+
+  it("links to the tills' sync errors with how many are unsettled, read once", async () => {
+    const { calls } = base({ 'GET /api/v1/pos/sync/errors': () => ok({ errors: [], meta: { current_page: 1, last_page: 1, per_page: 50, total: 3 } }) });
+    renderPage(<ShiftsView />);
+    const link = await screen.findByRole('link', { name: /Sinxronlash xatolari/ });
+    expect(link).toHaveAttribute('href', '/shifts/sync-errors');
+    await waitFor(() => expect(within(link).getByText('3')).toBeInTheDocument());
+    expect(calls.filter((call) => new URL(call.url).pathname === '/api/v1/pos/sync/errors')).toHaveLength(1);
+  });
+
+  it('has no sync errors link, and asks for none, without orders.view', async () => {
+    const { calls } = base({}, ['reports.view']);
+    renderPage(<ShiftsView />);
+    await screen.findByRole('table', { name: 'Smenalar' });
+    expect(screen.queryByRole('link', { name: /Sinxronlash xatolari/ })).not.toBeInTheDocument();
+    expect(calls.some((call) => new URL(call.url).pathname === '/api/v1/pos/sync/errors')).toBe(false);
   });
 
   it('asks the server for the shifts of a status and of business days', async () => {
