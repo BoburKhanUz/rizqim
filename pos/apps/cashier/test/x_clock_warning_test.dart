@@ -1,5 +1,8 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_data/pos_data.dart';
+import 'package:pos_data/testing.dart';
+import 'package:rizqim_cashier/src/features/order/order_page.dart';
 import 'package:rizqim_cashier/src/shell/limited_mode.dart';
 
 import 'offline_test.dart' show drive;
@@ -83,17 +86,75 @@ void main() {
     },
   );
 
+  testWidgets(
+    'a device clock 5 hours ahead, offline: the age of the queue is the real one, and nobody is told to change the clock',
+    (WidgetTester tester) async {
+      final SyncStore store = await SyncStore.open(MemorySyncStorage());
+      final P22 p = P22(offlineStore: store);
+      p.state.openShift();
+      DateTime server = p.h.now.subtract(const Duration(hours: 5));
+      p.state.now = () => server;
+      p.state.seedOrder(tableId: 1, guests: 3);
+      await pumpHome(tester, p.h);
+      p.h.adapter.offline = true;
+      await drive(tester, p.h.data.floor.load());
+      await tester.pumpAndSettle();
+      await openPlace(tester, '1-xona');
+      await tester.tap(menuTile(1));
+      await tester.pumpAndSettle();
+      await tester.tap(sendButton);
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.byType(OrderPage))).pop();
+      await tester.pumpAndSettle();
+
+      // Ten minutes pass on both clocks
+      server = server.add(const Duration(minutes: 10));
+      p.h.now = p.h.now.add(const Duration(minutes: 10));
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('eng eskisi 10 daqiqa oldin'), findsOneWidget);
+      expect(find.textContaining("o'zi to'g'rilanadi"), findsOneWidget);
+      expect(find.textContaining("Planshet soatini to'g'rilang"), findsNothing);
+
+      // Back online, the queue drains: now the cashier may put the tablet right
+      FakeSyncBackend(p.state);
+      p.h.adapter.offline = false;
+      await drive(tester, p.h.data.offline!.syncNow());
+      await tester.pumpAndSettle();
+      expect(p.h.data.offline!.active, isFalse);
+      expect(
+        find.textContaining("Planshet soatini to'g'rilang"),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'a device clock 5 hours ahead: what the till prints is dated by the till\'s time, not the tablet\'s',
+    (WidgetTester tester) async {
+      final SyncStore store = await SyncStore.open(MemorySyncStorage());
+      final P22 p = P22(offlineStore: store);
+      p.state.openShift();
+      final DateTime server = p.h.now.subtract(const Duration(hours: 5));
+      p.state.now = () => server;
+      await pumpHome(tester, p.h);
+      // (receipts, the X and Z reports, labels and talons all take their "Chop etildi" time from here)
+      expect(p.h.services.now(), server);
+    },
+  );
+
   test('the lines of the three cases', () {
-    OfflineStatus s(TillClockIssue issue) => OfflineStatus.evaluate(
-      now: DateTime.utc(2026, 10, 22, 13),
-      limits: const OfflineLimits(),
-      online: true,
-      queueSize: 0,
-      queuedOrders: 0,
-      errorsCount: 0,
-      clockIssue: issue,
-      clockIssueBy: const Duration(hours: 3),
-    );
+    OfflineStatus s(TillClockIssue issue, {bool online = true}) =>
+        OfflineStatus.evaluate(
+          now: DateTime.utc(2026, 10, 22, 13),
+          limits: const OfflineLimits(),
+          online: online,
+          queueSize: 0,
+          queuedOrders: 0,
+          errorsCount: 0,
+          clockIssue: issue,
+          clockIssueBy: const Duration(hours: 3),
+        );
     expect(
       clockWarningLine(s(TillClockIssue.skew)),
       contains('serverdan farqi (3 soat)'),
@@ -107,5 +168,19 @@ void main() {
       contains("aloqa yo'q paytida o'zgargan (3 soat)"),
     );
     expect(s(TillClockIssue.none).clockWarning, isFalse);
+    for (final TillClockIssue issue in <TillClockIssue>[
+      TillClockIssue.skew,
+      TillClockIssue.setBack,
+      TillClockIssue.changed,
+    ]) {
+      expect(
+        clockWarningLine(s(issue)),
+        contains("Planshet soatini to'g'rilang."),
+      );
+      expect(
+        clockWarningLine(s(issue, online: false)),
+        allOf(contains("o'zgartirmang"), isNot(contains("to'g'rilang."))),
+      );
+    }
   });
 }

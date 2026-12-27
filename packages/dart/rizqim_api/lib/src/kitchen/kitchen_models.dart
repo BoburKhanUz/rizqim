@@ -576,8 +576,8 @@ class KitchenTicket {
       status == 'delivered' && pickupStatus == 'preparing';
 
   /// Wave X: stol erta to'langan — buyurtma yopilgan (`delivered`), navbat holati yo'q (kassa buyurtmasi emas), lekin
-  /// oshxonaga yuborilgan qatori hali tayyor emas. Server bunday chiptani qatorlari tayyor bo'lguncha (yoki to'langan
-  /// ish kuni tugaguncha) ro'yxatda qoldiradi.
+  /// oshxonaga yuborilgan qatori hali tayyor emas. Server bunday chiptani qatorlari tayyor bo'lguncha (yoki to'lovdan
+  /// keyin 240 daqiqa o'tguncha) ro'yxatda qoldiradi.
   bool get isPaidTableCooking =>
       status == 'delivered' &&
       pickupStatus == null &&

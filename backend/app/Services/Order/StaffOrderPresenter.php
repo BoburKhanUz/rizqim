@@ -278,6 +278,10 @@ class StaffOrderPresenter
     {
         // P6-39: an order for a later pickup waits from its kitchen time, not from its acceptance long before
         $start = KitchenTargets::orderStart($order->created_at, $times['accepted_at'], $order->pickup_at !== null ? $order->kitchen_fire_at : null);
+        // Review M2: an order opened offline has waited since the till opened it, not since its queue reached the server
+        if ($start !== null && $order->offline_created_at !== null && $order->offline_created_at->lessThan($start)) {
+            $start = $order->offline_created_at;
+        }
         $cooking = in_array($order->status, [OrderStatus::NEW, OrderStatus::ACCEPTED, OrderStatus::PREPARING], true)
             // P6-14: a counter order paid first is closed while its number is still being cooked
             || ($order->status === OrderStatus::DELIVERED && PickupQueue::statusOf($order) === PickupStatus::PREPARING);

@@ -12,10 +12,15 @@ class SyncBatchRequest {
     required this.sentAt,
     required this.queueSize,
     this.oldestAt,
+    this.clockOffset,
   });
 
   final List<SyncOperation> operations;
   final DateTime sentAt;
+
+  /// Audit F9: what the till added to the tablet's own clock to get [sentAt] ([TillClock.frameOffset]); the server
+  /// keeps the tablet's real clock skew from it (an older server ignores the field).
+  final Duration? clockOffset;
 
   /// Navbatdagi hamma amallar (shu paket bilan).
   final int queueSize;
@@ -24,6 +29,7 @@ class SyncBatchRequest {
   /// `POST /pos/sync` tanasi.
   Map<String, Object?> toJson() => <String, Object?>{
     'sent_at': sentAt.toUtc().toIso8601String(),
+    'clock_offset_seconds': ?clockOffset?.inSeconds,
     'queue': <String, Object?>{
       'size': queueSize,
       'oldest_at': ?oldestAt?.toUtc().toIso8601String(),
@@ -378,6 +384,7 @@ class SyncSender {
           SyncBatchRequest(
             operations: batch,
             sentAt: store.clock.frameNow(batch.first.seq),
+            clockOffset: store.clock.frameOffset(batch.first.seq),
             queueSize: pending.length,
             oldestAt: pending.first.occurredAt,
           ),

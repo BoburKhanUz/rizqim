@@ -483,6 +483,9 @@ class FakeSyncBackend {
   /// The clock skew of the last batch (the server's time minus its `sent_at`), as the server stores it per till.
   int? lastClockSkewSeconds;
 
+  /// The tablet's own clock skew after the last batch (the device row's `clock_skew_seconds`).
+  int? lastDeviceClockSkewSeconds;
+
   /// Hal qilingan xatolar.
   final Set<String> resolved = <String>{};
 
@@ -658,10 +661,15 @@ class FakeSyncBackend {
         ? null
         : state.now().difference(sentAt).inSeconds;
     lastClockSkewSeconds = skew;
+    // Audit F9: the tablet's own skew (the batch's plus what the till says it added to the tablet's clock), as the
+    // server keeps it on the device row and warns by
+    final int? added = (data['clock_offset_seconds'] as num?)?.toInt();
+    final int? deviceSkew = skew == null || added == null ? skew : skew + added;
+    lastDeviceClockSkewSeconds = deviceSkew;
     return _ok(<String, Object?>{
       'server_time': state.now().toUtc().toIso8601String(),
       'clock_skew_seconds': skew,
-      'clock_warning': skew != null && skew.abs() > 300,
+      'clock_warning': deviceSkew != null && deviceSkew.abs() > 300,
       'stopped_at': null,
       'results': out,
       'unreadable': notRead

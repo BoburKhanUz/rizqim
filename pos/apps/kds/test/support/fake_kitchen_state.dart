@@ -96,9 +96,8 @@ class FakeKitchenState {
 
   DateTime Function() now;
 
-  /// Wave X (PaidTableKitchen): the hour the branch's business day starts, and the shortest life of a paid table's
-  /// kitchen lines after the payment (orders.kitchen_board.closed_counter_minutes).
-  int businessDayStartsAt = 5;
+  /// Wave X (PaidTableKitchen): the life of a paid table's kitchen lines after the payment
+  /// (orders.kitchen_board.closed_counter_minutes).
   Duration closedCounterWindow = const Duration(minutes: 240);
   FakeEventSink? onEvent;
 
@@ -1017,8 +1016,7 @@ class FakeKitchenState {
     }, status: 201);
   }
 
-  /// Wave X (server: PaidTableKitchen): a hall order at a table, paid (`delivered`, no pickup state), inside its life —
-  /// the business day it was paid in (the day starts at [businessDayStartsAt] o'clock), and at least
+  /// Wave X (server: PaidTableKitchen): a hall order at a table, paid (`delivered`, no pickup state), inside its life:
   /// [closedCounterWindow] after the payment.
   bool _paidTableAlive(Map<String, Object?> o) {
     final Object? closed = o['closed_at'];
@@ -1029,13 +1027,7 @@ class FakeKitchenState {
         closed is! DateTime) {
       return false;
     }
-    final DateTime t = now();
-    DateTime dayStart = DateTime(t.year, t.month, t.day, businessDayStartsAt);
-    if (dayStart.isAfter(t)) {
-      dayStart = dayStart.subtract(const Duration(days: 1));
-    }
-    final DateTime window = t.subtract(closedCounterWindow);
-    return !closed.isBefore(dayStart.isBefore(window) ? dayStart : window);
+    return !closed.isBefore(now().subtract(closedCounterWindow));
   }
 
   /// On the board: alive, with a sent line still to cook.

@@ -346,7 +346,7 @@ class StaffOrderController extends Controller
         $tableBranches = \App\Models\Branch::query()->where('store_id', (int) $user->store_id)
             ->when($branchIds !== null, fn ($branches) => $branches->whereIn('id', $branchIds))
             ->when($request->query('branch_id') !== null, fn ($branches) => $branches->whereKey($this->branch($user, (string) $request->query('branch_id'))->id))
-            ->with('store')->orderBy('id')->limit(50)->get();
+            ->orderBy('id')->limit(50)->pluck('id')->map(fn ($id) => (int) $id)->all();
 
         $query = $this->scope->query($user)->where(function ($query) use ($statuses, $includeReady, $counterSince, $tableBranches) {
             $query->whereIn('orders.status', $statuses);
@@ -373,8 +373,8 @@ class StaffOrderController extends Controller
                             // Or done within the window
                             ->orWhere(fn ($line) => $line->whereIn('order_items.kitchen_status', \App\Enums\KitchenItemStatus::doneValues())
                                 ->where('order_items.ready_at', '>=', $counterSince))))));
-            // Wave X: a hall order at a table paid early keeps its ticket while a sent line is still to cook, until the
-            // business day it was paid in ends (PaidTableKitchen); in both lists (a line to cook is never "ready")
+            // Wave X: a hall order at a table paid early keeps its ticket while a sent line is still to cook, for the
+            // same window after its payment (PaidTableKitchen); in both lists (a line to cook is never "ready")
             $query->orWhere(fn ($query) => \App\Domain\Pos\Kitchen\PaidTableKitchen::scope($query, $tableBranches));
             if (!$includeReady) {
                 $query->orWhere(fn ($query) => $query->where('orders.status', OrderStatus::COURIER_ASSIGNED->value)
@@ -411,16 +411,22 @@ class StaffOrderController extends Controller
             ConditionalGet::validUntil($request, Carbon::parse($nextFire));
         }
 
+        // Review M1: the cap takes the orders still open before the paid tables kept for a forgotten line (those
+        // never push a live ticket off the board); what is listed is shown by time as before
         $rows = $query->with(StaffOrderPresenter::RELATIONS)
+            ->orderByRaw(\App\Domain\Pos\Kitchen\PaidTableKitchen::rankSql())
             ->orderBy('orders.created_at')
             ->orderBy('orders.id')
             ->limit(self::TICKETS_CAP + 1)
             ->get();
+        $truncated = $rows->count() > self::TICKETS_CAP;
+        $rows = $rows->take(self::TICKETS_CAP)->sort(fn (Order $a, Order $b) => [$a->created_at, $a->id] <=> [$b->created_at, $b->id])->values();
         $now = now();
 
         // P3-26: what the kitchen lost lately (a cancelled or rejected order), so the display strikes it through
-        if ($request->filled('canceled_within') && $rows->count() <= self::TICKETS_CAP) {
+        if ($request->filled('canceled_within') && !$truncated) {
             $rows = $rows->concat($this->recentlyCanceled($user, $request, $request->integer('canceled_within'), self::TICKETS_CAP + 1 - $rows->count()));
+            $truncated = $rows->count() > self::TICKETS_CAP;
         }
 
         $listed = $rows->take(self::TICKETS_CAP)->values();
@@ -431,7 +437,7 @@ class StaffOrderController extends Controller
         foreach ([
             $this->presenter->takeNextLateAt(),
             $this->counterLeavesAt($listed, $includeReady, $now),
-            $this->paidTableLeavesAt($listed, $tableBranches),
+            $this->paidTableLeavesAt($listed),
             $request->filled('canceled_within') ? $this->canceledLeavesAt($listed, $request->integer('canceled_within'), $now) : null,
         ] as $at) {
             if ($at !== null) {
@@ -443,7 +449,7 @@ class StaffOrderController extends Controller
             'success' => true,
             'message' => '',
             'data' => $data,
-            'meta' => ['truncated' => $rows->count() > self::TICKETS_CAP],
+            'meta' => ['truncated' => $truncated],
         ]);
     }
 
@@ -494,28 +500,16 @@ class StaffOrderController extends Controller
     }
 
     /**
-     * Wave X: the first moment a listed table order paid early (PaidTableKitchen) drops off by the clock alone: the end
-     * of the business day it was paid in, or the window after the payment when that is later.
+     * Wave X: the first moment a listed table order paid early (PaidTableKitchen) drops off by the clock alone: the
+     * window after its payment.
      *
      * @param  \Illuminate\Support\Collection<int, Order>  $listed
-     * @param  \Illuminate\Support\Collection<int, \App\Models\Branch>  $branches
      */
-    protected function paidTableLeavesAt(\Illuminate\Support\Collection $listed, \Illuminate\Support\Collection $branches): ?Carbon
+    protected function paidTableLeavesAt(\Illuminate\Support\Collection $listed): ?Carbon
     {
-        $first = null;
-        foreach ($listed as $order) {
-            $branch = $branches->firstWhere('id', $order->branch_id);
-            if ($order->status !== OrderStatus::DELIVERED || $order->closed_at === null || $branch === null
-                || !\App\Domain\Pos\Kitchen\PaidTableKitchen::concerns($order)) {
-                continue;
-            }
-            $leaves = Carbon::instance(\App\Domain\Pos\Kitchen\PaidTableKitchen::leavesAt($branch, Carbon::parse($order->closed_at)));
-            if ($first === null || $leaves->lessThan($first)) {
-                $first = $leaves;
-            }
-        }
+        $times = \App\Domain\Pos\Kitchen\PaidTableKitchen::leaveTimes($listed);
 
-        return $first;
+        return $times === [] ? null : Carbon::instance(min($times));
     }
 
     /**

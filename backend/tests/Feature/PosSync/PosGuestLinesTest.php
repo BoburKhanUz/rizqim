@@ -128,6 +128,86 @@ class PosGuestLinesTest extends TestCase
         $this->assertSame(['2.000', '3.000'], $this->tea($uuid));
     }
 
+    public function test_a_second_rule_is_counted_on_its_own(): void
+    {
+        // Review: tea for every guest and a bread for every two (rounded up)
+        $bread = $this->makeVariant($this->makeProduct('Non', ['mxik_code' => '10202001006000001']), '4000', ['name' => 'Dona', 'stock' => 1000]);
+        AutoGuestItem::create([
+            'store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'product_variant_id' => $bread->id,
+            'quantity_per_guest' => '0.5', 'is_active' => true, 'sort_order' => 2,
+        ]);
+        $uuid = $this->open(3);
+        $this->assertSame(['3.000'], $this->tea($uuid));
+        $this->assertSame(['2.000'], $this->of($uuid, $bread->id));
+
+        $this->guests($uuid, 1);
+        $this->guests($uuid, 3);
+        $this->assertSame(['3.000'], $this->tea($uuid));
+        $this->assertSame(['2.000'], $this->of($uuid, $bread->id));
+
+        // A fourth guest: one more tea, and no bread (two breads already cover four)
+        $this->guests($uuid, 4);
+        $this->assertSame(['3.000', '1.000'], $this->tea($uuid));
+        $this->assertSame(['2.000'], $this->of($uuid, $bread->id));
+        $this->guests($uuid, 5);
+        $this->assertSame(['2.000', '1.000'], $this->of($uuid, $bread->id));
+
+        // Guests leaving and coming back at the new count: neither again
+        $this->guests($uuid, 2);
+        $this->guests($uuid, 5);
+        $this->assertSame(['3.000', '1.000', '1.000'], $this->tea($uuid));
+        $this->assertSame(['2.000', '1.000'], $this->of($uuid, $bread->id));
+    }
+
+    public function test_the_rule_of_the_hall_wins_and_is_not_doubled_either(): void
+    {
+        // The hall gives two teas a guest; the branch's rule of the same item is not used there
+        AutoGuestItem::create([
+            'store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'hall_id' => $this->hall->id, 'product_variant_id' => $this->tea->id,
+            'quantity_per_guest' => '2', 'is_active' => true, 'sort_order' => 1,
+        ]);
+        $uuid = $this->open(4);
+        $this->assertSame(['8.000'], $this->tea($uuid));
+
+        $this->guests($uuid, 2);
+        $this->guests($uuid, 4);
+        $this->assertSame(['8.000'], $this->tea($uuid));
+        $this->guests($uuid, 5);
+        $this->assertSame(['8.000', '2.000'], $this->tea($uuid));
+    }
+
+    public function test_a_measured_item_is_counted_by_weight(): void
+    {
+        $osh = $this->makeVariant($this->makeProduct('Choyxona oshi', ['mxik_code' => '10202001001000001']), '120000', [
+            'name' => 'kg', 'unit' => 'kg', 'quantity_step' => '0.25', 'min_quantity' => '0.25', 'stock' => 100,
+        ]);
+        AutoGuestItem::query()->delete();
+        AutoGuestItem::create([
+            'store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'product_variant_id' => $osh->id,
+            'quantity_per_guest' => '0.25', 'is_active' => true, 'sort_order' => 1,
+        ]);
+        $uuid = $this->open(3);
+        $this->assertSame(['0.750'], $this->of($uuid, $osh->id));
+
+        $this->guests($uuid, 1);
+        $this->guests($uuid, 3);
+        $this->assertSame(['0.750'], $this->of($uuid, $osh->id), 'no second portion by weight');
+        $this->guests($uuid, 5);
+        $this->assertSame(['0.750', '0.500'], $this->of($uuid, $osh->id));
+    }
+
+    /**
+     * The quantities of the order's live lines of a variant, in order.
+     *
+     * @return list<string>
+     */
+    private function of(string $uuid, int $variantId): array
+    {
+        return OrderItem::where('order_id', $this->id($uuid))->where('product_variant_id', $variantId)
+            ->where('kitchen_status', '!=', 'void')->orderBy('id')->get()
+            ->map(fn (OrderItem $item) => number_format((float) $item->getRawOriginal('quantity'), 3, '.', ''))->all();
+    }
+
     private function open(int $guests): string
     {
         return (string) $this->tillAs('POST', '/pos/orders', ['channel' => 'pos_hall', 'table_id' => $this->room->id, 'guests_count' => $guests])

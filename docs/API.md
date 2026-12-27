@@ -329,7 +329,7 @@ sxemasi o'zgarmagan; `If-None-Match` yubormagan klient avvalgidek har safar `200
 | `GET /pos/floor`, `GET /pos/orders`, `GET /pos/queue` | so'rov filiali (`branch_id` yoki terminal/xodim filiali) | darhol: `overdue`, "bron yaqin" (kirishi va chiqishi), ish kuni almashishi (navbat, `scope=closed`), `pickup.waiting` tugashi; qolgani 120 s |
 | `GET /pos/orders/{uuid}`, `GET /pos/orders/{uuid}/bills` | buyurtma filiali | darhol: `pickup.waiting` tugashi; qolgani 120 s |
 | `GET /pos/display/state`, `GET /pos/display/queue` | qurilma filiali + qurilmaning o'zi | navbat: ish kuni almashishida darhol; qolgani 120 s |
-| `GET /staff/kitchen/tickets` | filial (filialsiz egada: do'kon + barcha filiallar) | darhol: qator `late` bo'lishi (`sent_at` + maqsad), keyinga olingan buyurtma oshxona vaqti, yopilgan kassa raqamining `ORDERS_KDS_CLOSED_COUNTER_MINUTES` oynasi tugashi, to'langan stol buyurtmasining hali pishayotgan qatorlari ish kuni tugashi bilan chiqishi (POS_SPEC 2.8), `canceled_within` dan chiqishi; qolgani 120 s |
+| `GET /staff/kitchen/tickets` | filial (filialsiz egada: do'kon + barcha filiallar) | darhol: qator `late` bo'lishi (`sent_at` + maqsad), keyinga olingan buyurtma oshxona vaqti, yopilgan kassa raqamining `ORDERS_KDS_CLOSED_COUNTER_MINUTES` oynasi tugashi, to'langan stol buyurtmasining hali pishayotgan qatorlari to'lovdan keyin shu oyna tugashi bilan chiqishi (POS_SPEC 2.8), `canceled_within` dan chiqishi; qolgani 120 s |
 | `GET /staff/orders`, `GET /staff/orders/{uuid}` | filial yoki do'kon + barcha filiallar / buyurtma filiali | 120 s |
 | `GET /owner/ingredients` | filial yoki do'kon + barcha filiallar | darhol: stop `until` tugashi; qolgani 120 s |
 | `GET /orders` | mijoz: o'zi; ega/menejer: filial yoki do'kon; kuryer: o'zi + do'kon | 300 s (taom nomi kabi menyu o'zgarishlari tarixda) |
@@ -2478,6 +2478,11 @@ aks holda 403 `terminal_required`.
   to'lov (`bill.pay`) pastdagi `staff_unverified` yo'li bilan baribir yoziladi. 36 soat amalning o'z vaqtidan
   o'lchanadi, `order.discount` da esa server qabul qilgan vaqtdan.
 - `sent_at` — qurilma soati; server farqni hisoblaydi (`clock_skew_seconds`), 300 soniyadan oshsa `clock_warning`.
+- `clock_offset_seconds` (ixtiyoriy, butun son; audit F9) — kassa `sent_at` ni olish uchun planshet soatiga qo'shgan
+  farq (`sent_at` minus planshet soati). O'rgangan server vaqti bilan ishlaydigan kassa yuboradi: javobdagi
+  `clock_skew_seconds` va amal vaqtlarini tuzatish `sent_at` bo'yicha qoladi, `clock_warning` va qurilmaning
+  `device.clock_skew_seconds` i (panel, administrator) esa planshetning haqiqiy farqi (farq + `clock_offset_seconds`).
+  Maydon bo'lmasa — avvalgidek.
 - `queue` — qurilmadagi navbat holati: menejer paneli uchun `devices.sync_pending_ops`, `sync_oldest_op_at`.
 
 Amal turlari va `payload`:

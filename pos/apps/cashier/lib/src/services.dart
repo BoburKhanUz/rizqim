@@ -255,7 +255,11 @@ class CashierServices {
     return out.stream;
   }
 
-  DateTime now() => (clock ?? DateTime.now)();
+  /// The time now. Audit F9: with the offline mode it is the till's clock (the server's time learned and kept,
+  /// `TillClock`), so what the till prints and shows ("Chop etildi", the reports, the ages) does not follow a tablet
+  /// clock that is hours off.
+  DateTime now() =>
+      data.offline?.store.clock.now() ?? (clock ?? DateTime.now)();
 }
 
 /// Ilova sozlamalaridan real-time ([AppConfig.reverbKey] bo'sh bo'lsa `null`).

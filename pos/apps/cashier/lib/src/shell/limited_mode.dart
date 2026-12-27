@@ -63,7 +63,9 @@ class LimitedModeBanner extends StatelessWidget {
           !s.clockWarning) {
         return const SizedBox.shrink();
       }
-      final DateTime now = scope.services.now();
+      // Audit F9 (review): the ages are counted on the clock the times were written by (the till's), not the tablet's
+      final DateTime now =
+          scope.data.offline?.store.clock.now() ?? scope.services.now();
       final List<String> lines = <String>[
         ?continued,
         ...limitedModeLines(s, now),
@@ -268,17 +270,23 @@ String clockWarningLine(OfflineStatus s) {
   final String amount = by == null
       ? ''
       : ' (${minutesLabel(by.inMinutes < 1 ? 1 : by.inMinutes)})';
+  // Review M3: while there is no connection the cashier is not told to change the clock (a change the server cannot
+  // confirm only makes the times less certain); the server's first answer puts the till's time right by itself
+  final String advice = s.online
+      ? "Planshet soatini to'g'rilang."
+      : "Internet qaytganda vaqt o'zi to'g'rilanadi — planshet soatini hozir o'zgartirmang.";
   return switch (s.clockIssue) {
     TillClockIssue.skew =>
       "Qurilma soati noto'g'ri: serverdan farqi$amount. Vaqtlar server soati bo'yicha yozilmoqda, sotish va to'lov "
-          "ishlaydi. Planshet soatini to'g'rilang.",
+          "ishlaydi. $advice",
     TillClockIssue.setBack =>
       "Qurilma soati orqaga surilgan$amount: kassa vaqtni uzmasdan davom ettirdi, sotish va to'lov ishlaydi. "
-          "Planshet soatini tekshiring.",
+          "$advice",
     TillClockIssue.changed =>
       "Qurilma soati aloqa yo'q paytida o'zgargan$amount: internetsiz yozilgan amallar vaqti noaniq bo'lishi mumkin "
-          "(server tuzatadi). Planshet soatini tekshiring.",
-    TillClockIssue.none => "Qurilma soati serverdan 5 daqiqadan ko'p farq qiladi: soatni to'g'rilang.",
+          "(server tuzatadi). $advice",
+    TillClockIssue.none =>
+      "Qurilma soati serverdan 5 daqiqadan ko'p farq qiladi. $advice",
   };
 }
 

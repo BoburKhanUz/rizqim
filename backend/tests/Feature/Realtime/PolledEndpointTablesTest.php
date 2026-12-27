@@ -45,7 +45,9 @@ class PolledEndpointTablesTest extends TestCase
         'GET /pos/display/state' => ['branches', 'stores', 'orders', 'order_items', 'store_subscriptions', 'tariff_plans', 'features', 'settings', 'branch_takeaway_settings', 'pos_qr_payments'],
         'GET /pos/display/queue' => ['branches', 'stores', 'orders', 'order_items', 'store_subscriptions', 'tariff_plans', 'features', 'settings', 'branch_takeaway_settings'],
         'GET /pos/sync/status' => ['branches', 'stores', 'pos_sync_operations', 'store_subscriptions', 'tariff_plans', 'features', 'settings'],
-        'GET /staff/kitchen/tickets' => ['order_status_histories', 'branches', 'stores', 'orders', 'order_items', 'kitchen_stations', 'kitchen_station_routes', 'product_variants', 'products', 'dining_tables', 'halls', 'store_subscriptions', 'tariff_plans', 'features', 'settings', 'role_permission_overrides', 'branch_brands', 'brands'],
+        // Wave X (review M2): a paid table order's window counts from its payment's own time (payments.offline_paid_at,
+        // written with the payment; tracked through its order: RevisionMap VIA orders)
+        'GET /staff/kitchen/tickets' => ['payments', 'order_status_histories', 'branches', 'stores', 'orders', 'order_items', 'kitchen_stations', 'kitchen_station_routes', 'product_variants', 'products', 'dining_tables', 'halls', 'store_subscriptions', 'tariff_plans', 'features', 'settings', 'role_permission_overrides', 'branch_brands', 'brands'],
         'GET /staff/orders' => ['order_status_histories', 'product_variants', 'products', 'branches', 'stores', 'orders', 'order_items', 'order_assignments', 'store_subscriptions', 'tariff_plans', 'features', 'settings', 'role_permission_overrides', 'dining_tables', 'halls'],
         'GET /pos/orders/{uuid}/bills' => ['branches', 'stores', 'orders', 'order_items', 'order_bills', 'order_bill_items', 'payments', 'fiscal_receipts', 'pos_refunds', 'pos_tips', 'store_subscriptions', 'tariff_plans', 'features', 'settings'],
         'GET /pos/waitlist' => ['branches', 'stores', 'pos_waitlist_entries', 'dining_tables', 'halls', 'store_subscriptions', 'tariff_plans', 'features', 'settings'],

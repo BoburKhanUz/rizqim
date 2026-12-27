@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pos_lan/pos_lan.dart';
 import 'package:rizqim_api/rizqim_api.dart';
 import 'package:rizqim_kds/src/lan/kds_lan.dart';
 import 'package:rizqim_kds/src/widgets/ticket_card.dart';
@@ -153,4 +154,59 @@ void main() {
       expect(take('rejected', 'sent'), isNull);
     },
   );
+  test('review minor 4: on the LAN a paid ticket nobody bumps leaves after the window, as on the server', () {
+    DateTime now = DateTime.utc(2026, 10, 22, 13, 5);
+    final LanKitchenBoard board = LanKitchenBoard(
+      link: LanLink(
+        app: LanApp.kds,
+        probeCloud: () async => false,
+        clock: () => now,
+      ),
+      clock: () => now,
+    );
+    Map<String, Object?> order(String uuid, String status, {String? closed}) =>
+        <String, Object?>{
+          'uuid': uuid,
+          'status': status,
+          'type': 'dine_in',
+          'channel': 'pos_hall',
+          'table_ref': '7',
+          'opened_at': '2026-10-22T13:00:00Z',
+          'closed_at': ?closed,
+          'items': <Object?>[
+            <String, Object?>{
+              'id': 1,
+              'product_name': 'Osh',
+              'quantity': '1',
+              'fire_mode': 'now',
+              'sent_at': '2026-10-22T13:01:00Z',
+              'kitchen_status': 'sent',
+            },
+          ],
+        };
+    const String paid = 'aaaaaaaa-0000-4000-8000-000000000002';
+    const String open = 'aaaaaaaa-0000-4000-8000-000000000003';
+    const String unknown = 'aaaaaaaa-0000-4000-8000-000000000004';
+    board
+      ..take(order(paid, 'delivered', closed: '2026-10-22T13:04:00Z'))
+      ..take(order(open, 'preparing'))
+      // (a hub that does not say when it was closed: from when the display saw it paid)
+      ..take(order(unknown, 'delivered'));
+    List<String> listed() =>
+        <String>[for (final KitchenTicket t in board.list().tickets) t.uuid]
+          ..sort();
+    expect(listed(), <String>[paid, open, unknown]);
+
+    now = DateTime.utc(2026, 10, 22, 17, 3);
+    expect(listed(), <String>[paid, open, unknown], reason: '239 minutes');
+    now = DateTime.utc(2026, 10, 22, 17, 4, 30);
+    expect(listed(), <String>[open, unknown], reason: 'paid 240 minutes ago');
+    expect(board.ticket(paid), isNull);
+    now = DateTime.utc(2026, 10, 22, 17, 6);
+    expect(listed(), <String>[open], reason: 'an open order never leaves');
+
+    // Paid again on the hub's next event (the same order): it does not come back
+    board.take(order(paid, 'delivered', closed: '2026-10-22T13:04:00Z'));
+    expect(listed(), <String>[open]);
+  });
 }

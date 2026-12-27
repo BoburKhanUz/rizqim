@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
 import 'package:pos_data/testing.dart';
@@ -93,6 +94,8 @@ void main() {
         expect(h.offline.store.pending, isEmpty);
         // Dated by the server's time and sent with a sent_at on it: nothing for the server to correct
         expect(sync.lastClockSkewSeconds, 0);
+        // The server still learns how wrong the tablet's clock is (the panel shows it)
+        expect(sync.lastDeviceClockSkewSeconds, -ahead.inSeconds);
       },
     );
 
@@ -175,6 +178,29 @@ void main() {
     // 24 more hours on the (wrong) device clock: 24 h 10 min without the server, whatever the device says
     device.now = device.now.add(const Duration(hours: 24));
     expect(h.offline.status.canOpenOrders, isFalse);
+  });
+
+  test('an answer that took over 10 seconds does not set the clock', () async {
+    await start(Duration.zero);
+    expect(h.offline.store.clock.offset, Duration.zero);
+    // The line crawls: the answer written at 13:00 arrives 40 seconds later (the device clock moved on)
+    var up = Duration.zero;
+    h.pos.http.uptime = () => up;
+    h.adapter.respond = (RequestOptions _) {
+      up += const Duration(seconds: 40);
+      device.now = device.now.add(const Duration(seconds: 40));
+      return null;
+    };
+    await h.pos.floor.load();
+    await settle();
+    expect(h.offline.store.clock.offset, Duration.zero);
+    expect(h.offline.status.clockWarning, isFalse);
+
+    // A quick answer is believed (the server is 40 seconds behind the device now: under a minute, a real difference)
+    h.adapter.respond = null;
+    await h.pos.floor.load();
+    await settle();
+    expect(h.offline.store.clock.offset, const Duration(seconds: -40));
   });
 
   test('the HTTP date parser', () {

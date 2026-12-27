@@ -334,6 +334,174 @@ void main() {
     });
   });
 
+  group('review M3: the tablet clock is corrected while offline', () {
+    Future<SyncOperation> op(SyncStore store, String order) => store.enqueue(
+      'order.open',
+      <String, Object?>{'order': order},
+      staffId: 7,
+    );
+
+    test('a jump 25 hours forward and then its correction: the till is right again, '
+        'the operations of the wrong stretch are sent apart', () async {
+      final Device d = Device(real);
+      final SyncStore store = await open(d, MemorySyncStorage());
+      await store.learnServerTime(real);
+      d.pass(m * 10);
+      final SyncOperation before = await op(store, 'o1');
+
+      // Somebody sets the clock a day ahead (not told from sleep), a sale is dated wrong
+      d.set(h * 25);
+      d.pass(m * 5);
+      final SyncOperation wrong = await op(store, 'o2');
+      expect(wrong.occurredAt, real.add(h * 25).add(m * 15));
+
+      // ... and puts it back: the new reading can be the time (after the server's last answer plus the time since)
+      d.set(-h * 25);
+      d.pass(m * 5);
+      expect(store.clock.now(), real.add(m * 20));
+      final SyncOperation after = await op(store, 'o3');
+      expect(before.occurredAt, real.add(m * 10));
+      expect(after.occurredAt, real.add(m * 20));
+      expect(store.clock.warning, isFalse);
+      // The age of the outage is the real one again
+      final OfflineStatus status = OfflineStatus.evaluate(
+        now: store.clock.now(),
+        limits: const OfflineLimits(),
+        online: false,
+        queueSize: 3,
+        queuedOrders: 3,
+        errorsCount: 0,
+        lastContactAt: real,
+        menuTakenAt: real,
+      );
+      expect(status.canOpenOrders, isTrue);
+
+      final _Server server = _Server();
+      await SyncSender(store: store, transport: server).drain();
+      expect(
+        server.requests.map((SyncBatchRequest r) => r.operations.length),
+        <int>[1, 1, 1],
+      );
+      // The wrong one alone on the clock it was dated by (the server takes the 25 hours off); the correct ones are
+      // not dragged with it
+      expect(server.requests.map((SyncBatchRequest r) => r.sentAt), <DateTime>[
+        real.add(m * 20),
+        real.add(h * 25).add(m * 20),
+        real.add(m * 20),
+      ]);
+    });
+
+    test('a jump forward corrected by the server: only the operations since the jump are on the wrong clock', () async {
+      final Device d = Device(real);
+      final SyncStore store = await open(d, MemorySyncStorage());
+      await store.learnServerTime(real);
+      await op(store, 'o1');
+      d.set(h * 25);
+      d.pass(m * 5);
+      await op(store, 'o2');
+      await store.learnServerTime(real.add(m * 5));
+      await op(store, 'o3');
+      expect(store.clock.sameFrame(1, 2), isFalse);
+      expect(store.clock.sameFrame(1, 3), isTrue);
+    });
+
+    test('a clock known to be 3 hours behind is put right by hand: the till does not move', () async {
+      final Device d = Device(real.subtract(h * 3));
+      final SyncStore store = await open(d, MemorySyncStorage());
+      await store.learnServerTime(real);
+      d.pass(m * 10);
+      final SyncOperation a = await op(store, 'o1');
+
+      d.set(h * 3 + m);
+      d.pass(m * 5);
+      expect(store.clock.now(), real.add(m * 15));
+      final SyncOperation b = await op(store, 'o2');
+      expect(a.occurredAt, real.add(m * 10));
+      expect(b.occurredAt, real.add(m * 15));
+      expect(
+        store.clock.warning,
+        isFalse,
+        reason: 'the device clock is right now',
+      );
+      expect(store.clock.sameFrame(1, 2), isTrue);
+      // And it stays so after a restart
+      d.pass(h);
+      expect(store.clock.now(), real.add(h).add(m * 15));
+    });
+
+    test('a clock known to be 5 hours ahead is put right by hand: the till does not move', () async {
+      final Device d = Device(real.add(h * 5));
+      final SyncStore store = await open(d, MemorySyncStorage());
+      await store.learnServerTime(real);
+      d.pass(m * 10);
+      d.set(-h * 5);
+      d.pass(m * 5);
+      expect(store.clock.now(), real.add(m * 15));
+      expect(store.clock.warning, isFalse);
+    });
+
+    test('a clock set back to a time before the server\'s last answer is not believed', () async {
+      final Device d = Device(real);
+      final SyncStore store = await open(d, MemorySyncStorage());
+      await store.learnServerTime(real);
+      d.pass(h * 2);
+      d.set(-h * 3);
+      expect(store.clock.now(), real.add(h * 2));
+      expect(store.clock.issue, TillClockIssue.setBack);
+    });
+
+    test('corrected while the app was closed: the wrong stretch on disk does not hold the clock up', () async {
+      final MemorySyncStorage disk = MemorySyncStorage();
+      final Device d = Device(real);
+      SyncStore store = await open(d, disk);
+      await store.learnServerTime(real);
+      d.set(h * 25);
+      d.pass(m * 5);
+      final SyncOperation wrong = await op(store, 'o1');
+      expect(wrong.occurredAt, real.add(h * 25).add(m * 5));
+      await store.dispose();
+
+      final Device next = Device(real.add(m * 30));
+      store = await open(next, disk);
+      expect(store.clock.now(), real.add(m * 30));
+      final SyncOperation right = await op(store, 'o2');
+      expect(right.occurredAt, real.add(m * 30));
+      expect(store.clock.sameFrame(1, 2), isFalse);
+    });
+
+    test('the journal of an earlier version on a device 3 hours behind: its operations stay on the device clock, '
+        'the new ones go by the server', () async {
+      final MemorySyncStorage disk = MemorySyncStorage();
+      final Device d = Device(real.subtract(h * 3));
+      SyncStore store = await open(d, disk);
+      await op(store, 'o1');
+      await op(store, 'o2');
+      await store.dispose();
+      // (no clock state on disk, as an earlier version left it)
+      disk.docs.remove('_clock');
+
+      d.pass(m * 10);
+      final Device next = Device(d.wall);
+      store = await open(next, disk);
+      expect(store.clock.warning, isFalse);
+      await store.learnServerTime(real.add(m * 10));
+      final SyncOperation c = await op(store, 'o3');
+      expect(c.occurredAt, real.add(m * 10));
+      expect(store.clock.issue, TillClockIssue.skew);
+
+      final _Server server = _Server();
+      await SyncSender(store: store, transport: server).drain();
+      expect(
+        server.requests.map((SyncBatchRequest r) => r.operations.length),
+        <int>[2, 1],
+      );
+      expect(server.requests.map((SyncBatchRequest r) => r.sentAt), <DateTime>[
+        real.subtract(h * 3).add(m * 10),
+        real.add(m * 10),
+      ]);
+    });
+  });
+
   group('the limits', () {
     test('a clock set back does not hide the age of the outage', () async {
       final Device d = Device(real);
