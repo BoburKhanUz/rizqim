@@ -454,6 +454,12 @@ class StaffOrderPresenter
         /** @var array<string, CarbonInterface|null> $at */
         $at = [];
         foreach ($order->statusHistories->sortBy('id') as $history) {
+            // Phase 7 (K0): a courier released (courier_assigned -> preparing or ready) is not the moment the order
+            // started cooking or became ready, unless it is the first such row (the kitchen finished meanwhile)
+            if ($history->from_status === OrderStatus::COURIER_ASSIGNED && isset($at[$history->status->value])
+                && in_array($history->status, [OrderStatus::PREPARING, OrderStatus::READY], true)) {
+                continue;
+            }
             $at[$history->status->value] = $history->created_at;
         }
 

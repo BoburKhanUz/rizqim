@@ -183,4 +183,107 @@ class HooksDeliveryFailedCancelTest extends TestCase
             $this->assertSame(403, $e->status);
         }
     }
+
+    // ---- review of K0-S: money, batches, voided lines, the ingredient ledger --------------------------------------
+
+    public function test_a_failed_delivery_paid_with_keshbek_gives_the_whole_keshbek_back(): void
+    {
+        // As any cancellation (docs/API.md 9.2): the customer gets the money back, the food and the trip are the loss
+        $this->courierApp(true);
+        $customer = $this->makeCustomer(200000);
+        $order = $this->checkout($customer, 2, 'keshbek');
+        $paid = (float) $order->total_price;
+        $this->assertSame(200000.0 - $paid, (float) $customer->fresh()->balance);
+        $stock = (float) $this->variant->fresh()->stock;
+        $order->forceFill(['order_type' => 'delivery', 'status' => OrderStatus::ON_THE_WAY, 'courier_id' => $this->courier->id])->save();
+
+        $result = $this->cancel($order, CancelReason::DELIVERY_FAILED_REFUSED);
+
+        $this->assertFalse($result->manualRefundRequired);
+        $this->assertSame(200000.0, (float) $customer->fresh()->balance);
+        $this->assertSame($stock, (float) $this->variant->fresh()->stock);
+        // Once: a repeat gives nothing more
+        $this->assertFalse($this->cancel($order, CancelReason::DELIVERY_FAILED_REFUSED)->changed);
+        $this->assertSame(200000.0, (float) $customer->fresh()->balance);
+    }
+
+    public function test_a_failed_delivery_paid_through_paylov_is_refunded_through_paylov(): void
+    {
+        $this->courierApp(true);
+        \Illuminate\Support\Facades\Queue::fake([\App\Jobs\RefundPaylovPayment::class]);
+        $order = $this->payThroughPaylov($this->onTheWay());
+
+        $result = $this->cancel($order, CancelReason::DELIVERY_FAILED_ABSENT);
+
+        $payment = \App\Models\Payment::where('order_id', $order->id)->sole();
+        $this->assertFalse($result->manualRefundRequired);
+        $this->assertSame(\App\Services\Payment\Paylov\PaylovPayments::REFUND_REQUESTED, $payment->payload['paylov']['refund']['status']);
+        $this->assertArrayNotHasKey('manual_refund_required', $payment->payload);
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\RefundPaylovPayment::class, 1);
+        $this->assertSame(8.0, (float) $this->variant->fresh()->stock);
+    }
+
+    public function test_a_failed_delivery_paid_through_another_provider_is_flagged_for_a_manual_refund(): void
+    {
+        $this->courierApp(true);
+        $order = $this->onTheWay();
+        $order->forceFill(['payment_method' => 'click', 'payment_status' => 'paid'])->save();
+        $payment = \App\Models\Payment::create(['order_id' => $order->id, 'store_id' => $order->store_id, 'provider' => 'click', 'amount' => $order->total_price, 'status' => 'paid', 'paid_at' => now()]);
+
+        $result = $this->cancel($order, CancelReason::DELIVERY_FAILED_ADDRESS);
+
+        $this->assertTrue($result->manualRefundRequired);
+        $this->assertTrue($payment->fresh()->payload['manual_refund_required']);
+        $this->assertStringContainsString("qo'lda qaytarilishi kerak", (string) OrderStatusHistory::where('order_id', $order->id)->orderByDesc('id')->value('notes'));
+        $this->assertSame(8.0, (float) $this->variant->fresh()->stock);
+    }
+
+    public function test_a_batch_portion_is_not_given_back_either_and_a_voided_line_is_no_waste(): void
+    {
+        $this->courierApp(true);
+        $kazan = fn () => \App\Models\MenuBatch::create([
+            'store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'product_id' => $this->product->id,
+            'quantity_produced' => '10', 'quantity_left' => '7', 'started_at' => now(),
+        ]);
+        $withLines = function (\App\Models\MenuBatch $batch): Order {
+            $order = $this->onTheWay();
+            // Two portions of the kazan, and a line voided at the till (given back or written off there already)
+            \App\Models\OrderItem::create(['order_id' => $order->id, 'product_variant_id' => $this->variant->id, 'product_name' => 'Osh', 'quantity' => 2,
+                'unit_price' => 30000, 'total_price' => 60000, 'batch_id' => $batch->id, 'batch_quantity' => 2, 'kitchen_status' => 'ready']);
+            \App\Models\OrderItem::create(['order_id' => $order->id, 'product_variant_id' => $this->variant->id, 'product_name' => 'Choy', 'quantity' => 3,
+                'unit_price' => 5000, 'total_price' => 15000, 'stock_taken' => 3, 'kitchen_status' => 'void']);
+
+            return $order;
+        };
+
+        $failedBatch = $kazan();
+        $failed = $withLines($failedBatch);
+        $this->cancel($failed, CancelReason::DELIVERY_FAILED_ABSENT);
+
+        $this->assertSame(7.0, (float) $failedBatch->fresh()->quantity_left);
+        $this->assertSame(8.0, (float) $this->variant->fresh()->stock);
+        $log = AuditLog::where('action', 'order.cancelled')->where('model_id', $failed->id)->sole();
+        $this->assertSame(['Cheeseburger', 'Osh'], array_column($log->payload_json['wasted_items'], 'product_name'));
+        $note = (string) OrderStatusHistory::where('order_id', $failed->id)->orderByDesc('id')->value('notes');
+        $this->assertStringContainsString('Osh × 2', $note);
+        $this->assertStringNotContainsString('Choy', $note);
+
+        // The same order cancelled for another reason gives both back (the voided line neither way)
+        $this->cancel($withLines($failedBatch), CancelReason::OTHER);
+        $this->assertSame(9.0, (float) $failedBatch->fresh()->quantity_left);
+        $this->assertSame(10.0, (float) $this->variant->fresh()->stock);
+    }
+
+    public function test_the_cancellation_posts_nothing_to_the_ingredient_ledger(): void
+    {
+        // The waste of a failed delivery is in the status history and the audit record only: the ingredient ledger's
+        // write-off of the cooked food is wave K2's (docs/PHASE7_PLAN.md 8, K2-S)
+        $this->courierApp(true);
+        $order = $this->onTheWay();
+        $before = [\App\Models\StockMovement::count(), \App\Models\StockWriteoff::count()];
+
+        $this->cancel($order, CancelReason::DELIVERY_FAILED_ABSENT);
+
+        $this->assertSame($before, [\App\Models\StockMovement::count(), \App\Models\StockWriteoff::count()]);
+    }
 }

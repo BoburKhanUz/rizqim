@@ -51,7 +51,7 @@ class HooksCourierOrderShapeTest extends TestCase
         parent::setUp();
 
         $this->setUpLifecycleStore();
-        DB::table('users')->where('id', $this->customer->id)->update(['telegram_id' => '987654321', 'telegram_username' => 'secret_handle', 'balance' => 12345]);
+        DB::table('users')->where('id', $this->customer->id)->update(['telegram_id' => '987654321', 'telegram_username' => 'secret_handle', 'balance' => 8080808080.55]);
     }
 
     /**
@@ -90,7 +90,7 @@ class HooksCourierOrderShapeTest extends TestCase
             foreach ($answers as $orders) {
                 $this->assertNotEmpty($orders);
                 $text = json_encode($orders);
-                foreach (['987654321', 'secret_handle', '12345'] as $secret) {
+                foreach (['987654321', 'secret_handle', '8080808080'] as $secret) {
                     $this->assertStringNotContainsString($secret, $text);
                 }
                 $this->assertSame([], array_values(array_intersect(self::INTERNAL, $this->keysOf($orders))));
@@ -121,17 +121,34 @@ class HooksCourierOrderShapeTest extends TestCase
 
     public function test_the_flag_changes_no_other_order_answer(): void
     {
-        // D6: with the flag off or on, the owner's and the customer's lists are the same documents
-        $this->deliveryOrder(OrderStatus::ON_THE_WAY, ['courier_id' => $this->courier->id]);
-        $read = fn () => [
-            $this->actingAs($this->owner, 'sanctum')->getJson('/api/v1/orders?scope=active')->assertOk()->json('data'),
-            $this->actingAs($this->customer, 'sanctum')->getJson('/api/v1/orders?scope=active')->assertOk()->json('data'),
-            $this->actingAs($this->courier, 'sanctum')->getJson('/api/v1/orders?scope=active')->assertOk()->json('data'),
+        // D6: with the flag off or on, every list and card of an order is the same document, byte for byte
+        // (the staff board counts seconds: both reads at one moment)
+        $this->freezeTime();
+        $cook = $this->makeStaff(\App\Enums\UserRole::COOK, $this->branch);
+        $onTheWay = $this->deliveryOrder(OrderStatus::ON_THE_WAY, ['courier_id' => $this->courier->id]);
+        $this->deliveryOrder(OrderStatus::PREPARING);
+        $this->deliveryOrder(OrderStatus::READY);
+        $this->deliveryOrder(OrderStatus::COURIER_ASSIGNED, ['courier_id' => $this->courier->id]);
+        $this->deliveryOrder(OrderStatus::DELIVERED, ['courier_id' => $this->courier->id]);
+        $this->deliveryOrder(OrderStatus::CANCELED, ['cancel_reason' => 'other']);
+        $urls = [
+            [$this->owner, '/api/v1/orders?scope=active'], [$this->owner, '/api/v1/orders?scope=history'], [$this->owner, '/api/v1/orders'],
+            [$this->manager, '/api/v1/orders?scope=active'], [$this->manager, '/api/v1/staff/orders'],
+            [$this->manager, "/api/v1/staff/orders/{$onTheWay->uuid}"],
+            [$cook, '/api/v1/staff/kitchen/tickets'], [$cook, '/api/v1/staff/kitchen/tickets?include_ready=1'],
+            [$this->customer, '/api/v1/orders?scope=active'], [$this->customer, '/api/v1/orders?scope=history'], [$this->customer, '/api/v1/orders'],
+            [$this->courier, '/api/v1/orders?scope=active'], [$this->courier, '/api/v1/orders?scope=history'], [$this->courier, '/api/v1/orders'],
+            [$this->owner, '/api/v1/features'], [$this->courier, '/api/v1/features'],
         ];
+        $read = fn () => array_map(fn (array $call) => $this->actingAs($call[0], 'sanctum')->getJson($call[1])->assertOk()->getContent(), $urls);
 
         $off = $read();
         $this->courierApp(true);
+        $on = $read();
 
-        $this->assertSame($off, $read());
+        foreach ($urls as $index => [$user, $url]) {
+            $this->assertSame($off[$index], $on[$index], "{$user->name} {$url}");
+            $this->assertNotSame('', $off[$index]);
+        }
     }
 }

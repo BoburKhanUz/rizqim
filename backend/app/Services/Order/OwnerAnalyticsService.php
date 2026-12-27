@@ -432,7 +432,7 @@ class OwnerAnalyticsService
                 orders.status AS status,
                 orders.order_type AS order_type,
                 MAX(h.created_at) FILTER (WHERE h.status = 'accepted') AS accepted_at,
-                MAX(h.created_at) FILTER (WHERE h.status = 'preparing') AS preparing_at,
+                MAX(h.created_at) FILTER (WHERE h.status = 'preparing' AND h.from_status IS DISTINCT FROM 'courier_assigned') AS preparing_at,
                 MIN(h.created_at) FILTER (WHERE h.status IN ('on_the_way', 'delivery')) AS en_route_at,
                 MAX(h.created_at) FILTER (WHERE h.status = 'delivered') AS delivered_at
                 SQL);

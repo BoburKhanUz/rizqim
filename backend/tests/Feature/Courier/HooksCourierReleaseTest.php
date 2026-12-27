@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Courier;
 
+use Illuminate\Support\Facades\Http;
 use App\Enums\OrderStatus;
 use App\Enums\UserRole;
 use App\Events\Broadcast\OrderAssignedBroadcast;
@@ -23,6 +24,8 @@ class HooksCourierReleaseTest extends TestCase
 {
     use RefreshDatabase;
     use HooksFixtures;
+
+    private ?\App\Models\User $cook = null;
 
     protected function setUp(): void
     {
@@ -62,16 +65,19 @@ class HooksCourierReleaseTest extends TestCase
 
     public function test_release_of_a_ready_order_keeps_it_ready_and_marks_no_line(): void
     {
-        // A line recalled to the kitchen after the order was ready stays "pending" through the release
-        $order = $this->assign($this->deliveryOrder(OrderStatus::READY), $this->courier);
+        // A voided line stays voided and a served one served: the release writes no kitchen line
+        $order = $this->deliveryOrder(OrderStatus::READY);
+        \App\Models\OrderItem::create(['order_id' => $order->id, 'product_variant_id' => $this->variant->id, 'product_name' => 'Fries',
+            'quantity' => 1, 'unit_price' => 1, 'total_price' => 1, 'kitchen_status' => 'served']);
+        $order = $this->assign($order, $this->courier);
 
-        $this->statuses()->releaseCourier($order, $this->manager);
+        $result = $this->statuses()->releaseCourier($order, $this->manager);
 
         $order->refresh();
+        $this->assertTrue($result->quiet);
         $this->assertSame(OrderStatus::READY, $order->status);
         $this->assertNull($order->courier_id);
-        // A plain move to `ready` would have made every line ready (OrderStatusService, P2-11)
-        $this->assertSame(['pending'], $this->kitchenStatuses($order));
+        $this->assertSame(['ready', 'served'], $this->kitchenStatuses($order));
     }
 
     public function test_release_after_a_reassignment_still_finds_the_status_before(): void
@@ -185,5 +191,177 @@ class HooksCourierReleaseTest extends TestCase
 
         $this->assertSame(OrderStatus::COURIER_ASSIGNED, $order->refresh()->status);
         $this->assertSame($this->courier->id, $order->courier_id);
+    }
+
+    // ---- review of K0-S, M1: the kitchen finished (or took a line back) while the courier waited ----------------------
+
+    private function bump(\App\Models\Order $order, string $action = 'ready')
+    {
+        $this->cook ??= $this->makeStaff(UserRole::COOK, $this->branch);
+        $itemId = $order->items()->orderBy('id')->value('id');
+
+        return $this->actingAs($this->cook, 'sanctum')->postJson("/api/v1/staff/orders/{$order->uuid}/items/{$itemId}/{$action}");
+    }
+
+    /** How many Telegram messages with $needle went to $chat. */
+    private function told(string $chat, string $needle): int
+    {
+        return Http::recorded(fn ($request) => (string) ($request['chat_id'] ?? '') === $chat && str_contains((string) ($request['text'] ?? ''), $needle))->count();
+    }
+
+    private function telegram(): void
+    {
+        config(['services.telegram.bot_token' => '123456:fake-token']);
+        Http::fake();
+        $this->customer->update(['telegram_id' => '9001']);
+    }
+
+    public function test_a_release_after_the_kitchen_finished_makes_the_order_ready_and_says_so_once(): void
+    {
+        $this->telegram();
+        // Assigned while it cooked; the cook bumps the last line: P2-33 keeps `courier_assigned`, nobody hears "ready"
+        $order = $this->assign($this->deliveryOrder(OrderStatus::PREPARING), $this->courier);
+        $this->bump($order)->assertOk()->assertJsonPath('data.status', 'courier_assigned');
+        $this->assertSame(['ready'], $this->kitchenStatuses($order));
+        $this->assertSame(0, $this->told('9001', 'READY'));
+
+        $result = $this->statuses()->releaseCourier($order, $this->manager);
+
+        $order->refresh();
+        // Not back to `preparing`: no bump is left that would ever move it on
+        $this->assertSame(OrderStatus::READY, $order->status);
+        $this->assertNull($order->courier_id);
+        $this->assertSame($this->courier->id, $result->releasedCourierId);
+        $this->assertSame(['ready'], $this->kitchenStatuses($order));
+        // The "ready" nobody heard: the customer now (the listener), the staff from the caller (result->quiet false)
+        $this->assertFalse($result->quiet);
+        $this->assertSame(1, $this->told('9001', 'READY'));
+        $history = OrderStatusHistory::where('order_id', $order->id)->orderByDesc('id')->first();
+        $this->assertStringContainsString("Kuryer bo'shatildi", (string) $history->notes);
+        $this->assertStringContainsString('tayyorlab', (string) $history->notes);
+
+        // Exactly once: a repeated release, a "ready" press and a bump say nothing more
+        $this->assertFalse($this->statuses()->releaseCourier($order, $this->manager)->changed);
+        $this->setStatus($order, $this->manager, 'ready');
+        $this->assertSame(1, $this->told('9001', 'READY'));
+        $this->assertSame(1, OrderStatusHistory::where('order_id', $order->id)->where('status', 'ready')->count());
+    }
+
+    public function test_that_release_is_quiet_when_the_order_had_been_ready_before(): void
+    {
+        $this->telegram();
+        // Ready (told once), a line recalled, assigned while it cooks again, bumped again, released
+        $order = $this->deliveryOrder(OrderStatus::PREPARING);
+        $this->bump($order)->assertOk()->assertJsonPath('data.status', 'ready');
+        $this->bump($order, 'recall')->assertOk()->assertJsonPath('data.status', 'preparing');
+        $order = $this->assign($order->refresh(), $this->courier);
+        $this->bump($order)->assertOk()->assertJsonPath('data.status', 'courier_assigned');
+        $this->assertSame(1, $this->told('9001', 'READY'));
+
+        $result = $this->statuses()->releaseCourier($order, $this->manager);
+
+        $this->assertSame(OrderStatus::READY, $order->refresh()->status);
+        $this->assertTrue($result->quiet);
+        $this->assertSame(1, $this->told('9001', 'READY'));
+    }
+
+    public function test_a_release_while_a_line_still_cooks_goes_back_to_preparing_and_the_last_bump_makes_it_ready(): void
+    {
+        $this->telegram();
+        $order = $this->assign($this->deliveryOrder(OrderStatus::PREPARING), $this->courier);
+        // A second line, still to cook
+        \App\Models\OrderItem::create(['order_id' => $order->id, 'product_variant_id' => $this->variant->id, 'product_name' => 'Fries',
+            'quantity' => 1, 'unit_price' => 1, 'total_price' => 1, 'kitchen_status' => 'pending']);
+        $this->bump($order)->assertOk();
+
+        $result = $this->statuses()->releaseCourier($order, $this->manager);
+
+        $this->assertTrue($result->quiet);
+        $this->assertSame(OrderStatus::PREPARING, $order->refresh()->status);
+        $this->assertSame(['ready', 'pending'], $this->kitchenStatuses($order));
+        $this->assertSame(0, $this->told('9001', 'READY'));
+
+        $last = $order->items()->orderByDesc('id')->value('id');
+        $this->actingAs($this->cook, 'sanctum')->postJson("/api/v1/staff/orders/{$order->uuid}/items/{$last}/ready")->assertOk()->assertJsonPath('data.status', 'ready');
+        $this->assertSame(1, $this->told('9001', 'READY'));
+    }
+
+    public function test_a_line_recalled_while_the_courier_waited_takes_a_ready_order_back_to_the_kitchen(): void
+    {
+        $this->telegram();
+        // The mirror case: ready (told), assigned, a line recalled (P2-33: no status move), released
+        $order = $this->deliveryOrder(OrderStatus::PREPARING);
+        $this->bump($order)->assertOk()->assertJsonPath('data.status', 'ready');
+        $order = $this->assign($order->refresh(), $this->courier);
+        $this->bump($order, 'recall')->assertOk()->assertJsonPath('data.status', 'courier_assigned');
+
+        $result = $this->statuses()->releaseCourier($order, $this->manager);
+
+        // Where the recall would have taken it without a courier (P2-30); as `ready` its line could not be bumped (422)
+        $this->assertTrue($result->quiet);
+        $this->assertSame(OrderStatus::PREPARING, $order->refresh()->status);
+        $this->assertSame(['pending'], $this->kitchenStatuses($order));
+        // The cook's bump makes it ready again, quietly: everyone heard "ready" once
+        $this->bump($order)->assertOk()->assertJsonPath('data.status', 'ready');
+        $this->assertSame(['ready'], $this->kitchenStatuses($order));
+        $this->assertSame(1, $this->told('9001', 'READY'));
+    }
+
+    public function test_the_from_option_refuses_a_release_offered_for_a_status_the_order_left(): void
+    {
+        $order = $this->assign($this->deliveryOrder(OrderStatus::READY), $this->courier);
+
+        try {
+            $this->statuses()->releaseCourier($order, $this->manager, ['from' => [OrderStatus::READY]]);
+            $this->fail('Released an order that is not in the status the action was offered for.');
+        } catch (OrderTransitionException $e) {
+            $this->assertSame([422, 'stale'], [$e->status, $e->reason]);
+        }
+        $this->assertSame($this->courier->id, $order->refresh()->courier_id);
+
+        $result = $this->statuses()->releaseCourier($order, $this->manager, ['from' => [OrderStatus::COURIER_ASSIGNED], 'notes' => 'Taklif muddati tugadi']);
+        $this->assertTrue($result->changed);
+        $this->assertStringContainsString('Taklif muddati tugadi', (string) OrderStatusHistory::where('order_id', $order->id)->orderByDesc('id')->value('notes'));
+    }
+
+    public function test_a_platform_member_releases_only_with_the_right_to_intervene(): void
+    {
+        $member = function (\App\Enums\PlatformRole $role): \App\Models\User {
+            $user = new \App\Models\User();
+            $user->forceFill(['name' => ucfirst($role->value), 'email' => "{$role->value}@rizqim.test", 'password' => bcrypt('password'), 'platform_role' => $role])->save();
+
+            return $user->refresh();
+        };
+        $order = $this->assign($this->deliveryOrder(OrderStatus::READY), $this->courier);
+
+        // A viewer reads orders and intervenes in none
+        $viewer = $member(\App\Enums\PlatformRole::VIEWER);
+        $this->assertFalse(app(\App\Services\Admin\AdminPermissionService::class)->has($viewer, \App\Enums\AdminPermission::ORDERS_INTERVENE));
+        try {
+            $this->statuses()->releaseCourier($order, $viewer);
+            $this->fail('A viewer released a courier.');
+        } catch (OrderTransitionException $e) {
+            $this->assertSame(403, $e->status);
+        }
+        $this->assertSame($this->courier->id, $order->refresh()->courier_id);
+
+        $this->assertTrue($this->statuses()->releaseCourier($order, $member(\App\Enums\PlatformRole::SUPERADMIN))->changed);
+        $this->assertNull($order->refresh()->courier_id);
+    }
+
+    public function test_an_owner_or_a_manager_who_holds_the_order_gives_it_back(): void
+    {
+        // Staff standing in as the courier (also another branch's manager, who may assign nobody here)
+        foreach ([$this->owner, $this->manager, $this->makeStaff(UserRole::MANAGER, $this->otherBranch)] as $holder) {
+            $order = $this->deliveryOrder(OrderStatus::READY);
+            $order->forceFill(['status' => OrderStatus::COURIER_ASSIGNED, 'courier_id' => $holder->id])->save();
+            OrderStatusHistory::create(['order_id' => $order->id, 'from_status' => 'ready', 'status' => 'courier_assigned']);
+
+            $result = $this->statuses()->releaseCourier($order, $holder);
+
+            $this->assertSame($holder->id, $result->releasedCourierId, $holder->name);
+            $this->assertSame(OrderStatus::READY, $order->refresh()->status);
+            $this->assertNull($order->courier_id);
+        }
     }
 }

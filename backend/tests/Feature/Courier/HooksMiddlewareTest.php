@@ -143,4 +143,102 @@ class HooksMiddlewareTest extends TestCase
         $this->assertFalse(\App\OpenApi\IdempotencyKeyHeader::requires($orders));
         $this->assertNotFalse(\App\OpenApi\IdempotencyKeyHeader::scopeOf($orders));
     }
+
+    // ---- review of K0-S, minors 3 and 4 and the missing cases ------------------------------------------------------
+
+    private function token(User $user): string
+    {
+        return $user->createToken('k0')->plainTextToken;
+    }
+
+    public function test_listed_before_auth_the_key_still_protects_the_action(): void
+    {
+        // A route that lists the middleware in the wrong order: it is sorted after the auth middleware
+        Route::middleware(['idempotency.required:k0.early', 'auth:sanctum'])->post('/api/v1/_k0/early', function () {
+            HooksMiddlewareTest::$runs++;
+
+            return response()->json(['success' => true, 'message' => '', 'data' => ['run' => HooksMiddlewareTest::$runs]], 201);
+        });
+        $headers = ['Authorization' => 'Bearer ' . $this->token($this->courier), 'Idempotency-Key' => (string) Str::uuid()];
+
+        $this->postJson('/api/v1/_k0/early', ['a' => 1], $headers)->assertStatus(201)->assertJsonPath('data.run', 1);
+        $this->app['auth']->forgetGuards();
+        $again = $this->postJson('/api/v1/_k0/early', ['a' => 1], $headers)->assertStatus(201)->assertJsonPath('data.run', 1);
+
+        $this->assertSame(1, self::$runs);
+        $this->assertSame('true', $again->headers->get('Idempotent-Replayed'));
+    }
+
+    public function test_without_any_caller_the_action_is_refused_instead_of_running_unprotected(): void
+    {
+        Route::middleware(['api', 'idempotency.required:k0.open'])->post('/api/v1/_k0/open', function () {
+            HooksMiddlewareTest::$runs++;
+
+            return response()->json(['success' => true, 'message' => '', 'data' => null], 201);
+        });
+
+        $this->postJson('/api/v1/_k0/open', ['a' => 1], ['Idempotency-Key' => (string) Str::uuid()])->assertStatus(401)->assertJsonPath('success', false);
+
+        $this->assertSame(0, self::$runs);
+    }
+
+    public function test_an_answer_that_is_not_a_success_releases_the_key(): void
+    {
+        Route::middleware(['api', 'auth:sanctum', 'idempotency.required:k0.fails'])->post('/api/v1/_k0/fails', function () {
+            HooksMiddlewareTest::$runs++;
+
+            return HooksMiddlewareTest::$runs === 1
+                ? response()->json(['success' => false, 'message' => 'Buyurtma hali tayyor emas.', 'data' => ['reason' => 'not_ready']], 409)
+                : response()->json(['success' => true, 'message' => '', 'data' => ['run' => HooksMiddlewareTest::$runs]], 201);
+        });
+        $key = (string) Str::uuid();
+
+        $this->actingAs($this->courier, 'sanctum')->postJson('/api/v1/_k0/fails', ['a' => 1], ['Idempotency-Key' => $key])->assertStatus(409);
+        $this->assertSame(0, IdempotencyKey::query()->count());
+        // Nothing was done under the key: the retry runs, and its answer is the one replayed from then on
+        $this->actingAs($this->courier, 'sanctum')->postJson('/api/v1/_k0/fails', ['a' => 1], ['Idempotency-Key' => $key])->assertStatus(201)->assertJsonPath('data.run', 2);
+        $this->actingAs($this->courier, 'sanctum')->postJson('/api/v1/_k0/fails', ['a' => 1], ['Idempotency-Key' => $key])->assertStatus(201)->assertJsonPath('data.run', 2);
+        $this->assertSame(2, self::$runs);
+    }
+
+    public function test_a_terminal_is_a_caller_of_its_own(): void
+    {
+        Route::middleware(['api', 'auth:device', 'tenant', 'feature:courier_app', 'idempotency.required:k0.device'])->post('/api/v1/_k0/device', function () {
+            HooksMiddlewareTest::$runs++;
+
+            return response()->json(['success' => true, 'message' => '', 'data' => ['run' => HooksMiddlewareTest::$runs]], 201);
+        });
+        $terminal = fn (\App\Models\Store $store) => \App\Models\Device::query()->forceCreate([
+            'uuid' => (string) Str::uuid(), 'store_id' => $store->id, 'type' => \App\Enums\DeviceType::POS->value, 'name' => 'Kassa', 'last_seen_at' => now(),
+        ]);
+        $first = $terminal($this->store);
+        $second = $terminal($this->store);
+        $foreign = $terminal($this->makeStore('Other Store'));
+        $key = (string) Str::uuid();
+        $send = fn (\App\Models\Device $device) => $this->actingAs($device, 'device')->postJson('/api/v1/_k0/device', ['a' => 1], ['Idempotency-Key' => $key]);
+
+        // The flag is the terminal's store's
+        $send($first)->assertStatus(403)->assertJsonPath('data.reason', 'courier_app_off');
+        $this->courierApp(true);
+        $send($foreign)->assertStatus(403);
+
+        $send($first)->assertStatus(201)->assertJsonPath('data.run', 1);
+        $this->assertSame('true', $send($first)->assertStatus(201)->assertJsonPath('data.run', 1)->headers->get('Idempotent-Replayed'));
+        // Another terminal's same key is its own
+        $send($second)->assertStatus(201)->assertJsonPath('data.run', 2);
+        $this->assertSame(2, self::$runs);
+    }
+
+    public function test_a_customer_row_that_still_carries_a_store_id_does_not_pass_the_flag(): void
+    {
+        // BindTenant binds no store for a customer (BindTenant::storeOf): neither does the flag check
+        $this->courierApp(true);
+        $former = $this->makeCustomer();
+        $former->forceFill(['store_id' => $this->store->id])->save();
+        Route::middleware(['api', 'auth:sanctum', 'feature:courier_app'])
+            ->get('/api/v1/_k0/flagged-open', fn () => response()->json(['success' => true, 'message' => '', 'data' => ['ok' => true]]));
+
+        $this->actingAs($former, 'sanctum')->getJson('/api/v1/_k0/flagged-open')->assertStatus(403)->assertJsonPath('data.reason', 'courier_app_off');
+        $this->actingAs($this->courier, 'sanctum')->getJson('/api/v1/_k0/flagged-open')->assertOk();
+    }
 }

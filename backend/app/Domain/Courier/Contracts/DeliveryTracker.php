@@ -17,6 +17,13 @@ namespace App\Domain\Courier\Contracts;
  * (OrderStatusService::releaseCourier) and a hand-over on the way (`reassign_on_the_way`). The tracker decides what
  * concerns it (a pickup order has no delivery).
  *
+ * A move of the delivery that changes neither the order's status nor its courier (accepted, arrived, failed, returned,
+ * tried again: 5.2 moves 3, 6, 8, 9, 10, 12) is that no-op and never reaches the hooks: its owner runs it inside
+ * OrderStatusService::locked(), which takes the same order row lock first.
+ *
+ * What the tracker cannot do is choose the courier: a move without a named courier gets the least loaded one of the
+ * branch (`$move->courierAutoPicked`), and guard() refuses it when that is not good enough.
+ *
  * Lock order (5.4): the order row is locked when the hooks run; a tracker locks the courier's cash account next, the
  * shift last, never the other way round.
  */
@@ -26,7 +33,8 @@ interface DeliveryTracker
      * Before anything of the move is written: `$move->order` is still as it was (status `$move->from`, the courier
      * `$move->previousCourierId`). The tracker may refuse the move by throwing an
      * App\Services\Order\OrderTransitionException (e.g. 409 `not_ready`, `cash_limit`): nothing was written, the
-     * caller gets that answer. It should write nothing itself.
+     * caller gets that answer (the exception's `data` goes to the client with its reason). It should write nothing
+     * itself. On a cancellation it may call `$move->withholdRestock()`: the food is gone, nothing goes back to stock.
      *
      * @throws \App\Services\Order\OrderTransitionException
      */

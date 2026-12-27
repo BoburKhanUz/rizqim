@@ -34,10 +34,12 @@ trait HooksFixtures
     }
 
     /**
-     * A delivery order with one line of 2 x Cheeseburger that took 2 from the variant's stock (10 -> 8).
+     * A delivery order with one line of 2 x Cheeseburger that took 2 from the variant's stock (10 -> 8). Its kitchen
+     * line is what the order's status says unless $kitchen names it: cooked from `ready` on, to cook before.
      */
-    protected function deliveryOrder(OrderStatus $status, array $attributes = [], string $kitchen = 'pending'): Order
+    protected function deliveryOrder(OrderStatus $status, array $attributes = [], ?string $kitchen = null): Order
     {
+        $kitchen ??= in_array($status, [OrderStatus::NEW, OrderStatus::ACCEPTED, OrderStatus::PREPARING], true) ? 'pending' : 'ready';
         $order = $this->makeOrder($status, $attributes);
         OrderItem::create([
             'order_id' => $order->id,

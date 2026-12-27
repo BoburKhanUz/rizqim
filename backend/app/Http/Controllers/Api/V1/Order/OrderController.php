@@ -235,7 +235,7 @@ class OrderController extends Controller
                 'staff_request' => true,
             ]);
         } catch (OrderTransitionException $e) {
-            return $this->error($e->getMessage(), [], $e->status);
+            return $this->refused($e);
         }
 
         // Wave X (X8): the courier's answer is the final shape at once (no phone, address or comment any more).
@@ -574,7 +574,7 @@ class OrderController extends Controller
                 throw ValidationException::withMessages(['reason' => $e->getMessage()]);
             }
 
-            return $this->error($e->getMessage(), [], $e->status);
+            return $this->refused($e);
         }
 
         // P2-33: not for a quiet kitchen correction (ready again after a recall)
@@ -706,7 +706,7 @@ class OrderController extends Controller
                 'staff_request' => true,
             ]);
         } catch (OrderTransitionException $e) {
-            return $this->error($e->getMessage(), [], $e->status);
+            return $this->refused($e);
         }
 
         // The courier hears about it from the SendCourierAssignedAlert listener, as with every other way of assigning one
@@ -812,5 +812,15 @@ class OrderController extends Controller
         $feed->markAllRead($user);
 
         return $this->success(null, 'Barcha xabarnomalar o\'qildi deb belgilandi.');
+    }
+
+    /**
+     * The answer to a move OrderStatusService refused: its message and status, with an empty `data` as always. Phase 7
+     * (K0): a 409 also names its `reason` and carries the refusal's data (a store with the `courier_app` flag:
+     * `not_ready`, `cash_limit` with the limit and the balance); no move of a store without the flag answers 409.
+     */
+    private function refused(OrderTransitionException $e): JsonResponse
+    {
+        return $this->error($e->getMessage(), $e->status === 409 ? ['reason' => $e->reason] + $e->data : [], $e->status);
     }
 }

@@ -7,10 +7,16 @@ use RuntimeException;
 
 class OrderTransitionException extends RuntimeException
 {
+    /**
+     * @param  array<string, mixed>  $data  Phase 7 (K0): what a refusal tells the client besides its reason (a
+     *                                      DeliveryTracker's 409 `cash_limit`: the limit, the balance, what to hand
+     *                                      in first). The order endpoints answer a 409 with `data.reason` and these
+     */
     public function __construct(
         string $message,
         public readonly int $status = 422,
         public readonly string $reason = 'illegal',
+        public readonly array $data = [],
     ) {
         parent::__construct($message);
     }

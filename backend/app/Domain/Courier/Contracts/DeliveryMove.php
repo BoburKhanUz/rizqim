@@ -24,6 +24,11 @@ final class DeliveryMove
      * @param  bool  $release  the courier is taken off the order and it goes back to the status before
      *                         `courier_assigned` (OrderStatusService::releaseCourier)
      * @param  array<string, mixed>  $options  the caller's options of transition(), as given (K2: `override_limit`)
+     * @param  bool  $courierAutoPicked  `$courier` was not named by the caller: transition() took the least loaded
+     *                                   courier of the branch (a status request without `courier_id`, a Telegram
+     *                                   "take" by staff standing in, the admin's fixStatus). That choice knows no
+     *                                   shift, offer or decline: a tracker that keeps those refuses the move in
+     *                                   guard() (K1)
      */
     public function __construct(
         public readonly Order $order,
@@ -34,7 +39,30 @@ final class DeliveryMove
         public readonly ?User $courier,
         public readonly bool $release,
         public readonly array $options,
+        public readonly bool $courierAutoPicked = false,
     ) {}
+
+    /** Set by guard(): this cancellation gives nothing back to the stock. */
+    private bool $restock = true;
+
+    /**
+     * For guard(), on a move that cancels(): the food of this order is gone (its delivery failed at the door and the
+     * order is cancelled now, with any reason and by any path: the Mini App, Telegram, the panel). The cancellation
+     * then restores no stock and records the waste (history note, audit `no_restock` and `wasted_items`), as a
+     * `delivery_failed_*` reason does by itself. It means nothing for a move that cancels nothing.
+     */
+    public function withholdRestock(): void
+    {
+        $this->restock = false;
+    }
+
+    /**
+     * Whether guard() left the stock decision to the cancel reason (CancelReason::restocks).
+     */
+    public function restocks(): bool
+    {
+        return $this->restock;
+    }
 
     /**
      * Whether the move ends the order as a cancellation or rejection (5.2, move 11: by any path).

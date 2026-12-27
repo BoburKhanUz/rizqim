@@ -58,13 +58,17 @@ class OrderStatusService
      *    through /pos/orders/{uuid}/close or /cancel (OrderCloser, PosOrderService), which do not set this.
      * Phase 7 (K0, docs/PHASE7_PLAN.md 5.2), options no request field maps to (only a service caller passes them):
      *  - courier_release: the waiting courier is taken off the order (releaseCourier(): use that); $to is ignored and
-     *    read under the lock: the status the order had before `courier_assigned`. Quiet, the kitchen lines untouched;
+     *    read under the lock: the status the order had before `courier_assigned`, or `ready` when the kitchen finished
+     *    every line meanwhile (releaseTarget). Quiet but for that "ready", the kitchen lines untouched;
      *  - reassign_on_the_way: with courier_id and $to = the order's own on_the_way (or the older delivery): the order
-     *    stays on its way and goes to that courier (move 13). Without it such a request is refused as before;
+     *    stays on its way and goes to that courier (move 13). Quiet towards the customer and the staff alerts; the
+     *    new courier still gets their card. Without the option such a request is refused as before;
      *  - cancel_reason delivery_failed_*: only for a delivery order on its way in a store with the `courier_app` flag;
      *    the stock is not restored (CancelReason::restocks) and the cancellation records what was wasted.
      * In a store with the `courier_app` flag every real move is shown to the bound DeliveryTracker (guard() before
      * anything is written, record() after); with the flag off, or nothing bound (wave K0), it is not even read.
+     * guard() may also keep a cancellation of any reason from restoring the stock (DeliveryMove::withholdRestock).
+     * A move that changes neither the status nor the courier is the no-op and reaches no tracker: see locked().
      * Requesting the current status is a no-op (changed = false), so retries never repeat side effects.
      * A null actor is the system and skips the permission checks.
      *
@@ -81,13 +85,14 @@ class OrderStatusService
             // Phase 7 (K0): a release names no target: it is the status before `courier_assigned`, read under the lock.
             // An order that is not waiting for a courier any more (released already, or moved on) is the no-op below
             $release = !empty($options['courier_release']);
+            $finishedMeanwhile = false;
             if ($release) {
                 // Its own right (OrderPolicy::releaseCourier), checked before the order's state is told (409)
                 if ($actor && $order->status->isWithCourier() && Gate::forUser($actor)->denies('releaseCourier', $order)) {
                     throw OrderTransitionException::forbidden();
                 }
                 $courierId = null;
-                $to = $this->releaseTarget($order);
+                [$to, $finishedMeanwhile] = $this->releaseTarget($order);
             }
 
             // Checked under the lock, so a store accepting (or a payment landing) a moment earlier wins with a 422. A
@@ -157,8 +162,12 @@ class OrderStatusService
             // and the order becoming ready again after that (it has been ready before: only a recall leaves `ready`
             // for the kitchen). The customer and the couriers already heard "ready" once; staff screens still get
             // the real-time events
-            // Phase 7 (K0): so is a release: the customer never heard of the courier, the kitchen has nothing new
-            $quiet = $recall || $release || ($to === OrderStatus::READY
+            // Phase 7 (K0): so is a release: the customer never heard of the courier, the kitchen has nothing new.
+            // Not when the kitchen finished the order while the courier waited (assigned from `preparing`, now
+            // `ready`): nobody heard "ready" yet (P2-33 kept the status), so this move is that news, told once as if
+            // the kitchen had finished without a courier (unless the order was ready before: the check after it).
+            // So is a hand-over on the way: the customer heard "on its way" already (K1 tells who the courier is now)
+            $quiet = $recall || ($release && !$finishedMeanwhile) || $handover || ($to === OrderStatus::READY
                 && OrderStatusHistory::where('order_id', $order->id)->where('status', OrderStatus::READY->value)->exists());
 
             $courier = $release ? null : $this->resolveCourier($order, $to, $actor, $courierId);
@@ -167,7 +176,7 @@ class OrderStatusService
             // else null). guard() may refuse before anything is written
             $deliveries = $this->deliveryTracker($order);
             $move = $deliveries !== null
-                ? new \App\Domain\Courier\Contracts\DeliveryMove($order, $from, $to, $actor, $previousCourierId, $courier, $release, $options)
+                ? new \App\Domain\Courier\Contracts\DeliveryMove($order, $from, $to, $actor, $previousCourierId, $courier, $release, $options, $courier !== null && $courierId === null)
                 : null;
             if ($move !== null) {
                 $deliveries->guard($move);
@@ -190,7 +199,8 @@ class OrderStatusService
             // P6-13: a counter order paid first is closed while the kitchen still cooks its queue number: its lines stay
             $tracker = app()->bound(\App\Domain\Pos\Contracts\PickupTracker::class) ? app(\App\Domain\Pos\Contracts\PickupTracker::class) : null;
             $keepsKitchen = $to === OrderStatus::DELIVERED && $tracker !== null && $tracker->keepsKitchen($order);
-            // Phase 7 (K0): a release back to `ready` is no "ready" of the kitchen: its lines stay as they are
+            // Phase 7 (K0): a release back to `ready` is no "ready" of the kitchen: its lines stay as they are (a
+            // release to `ready` because the kitchen finished meanwhile has no line left to mark)
             if (!$keepsKitchen && !$release && in_array($to, [OrderStatus::READY, OrderStatus::ON_THE_WAY, OrderStatus::DELIVERY, OrderStatus::DELIVERED], true)) {
                 // P3-12: a POS line sent to the kitchen too; a POS line never sent (held) and a voided one stay as they are
                 // P6-31: a combo's part lines with it
@@ -203,6 +213,9 @@ class OrderStatusService
             if ($release) {
                 $released = $previousCourierId !== null ? User::whereKey($previousCourierId)->value('name') : null;
                 $notes[] = "Kuryer bo'shatildi" . ($released !== null ? ": {$released}" : '');
+                if ($finishedMeanwhile) {
+                    $notes[] = "Oshxona barcha taomlarni tayyorlab bo'lgan";
+                }
             }
             if ($cancellation) {
                 $notes[] = 'Sabab: ' . CancelReason::from($cancellation['cancel_reason'])->label()
@@ -210,8 +223,12 @@ class OrderStatusService
             }
             $manualRefund = false;
 
-            // Phase 7 (K0): a delivery that failed at the door gives nothing back to the stock: the food is waste
-            $wasted = $cancellation && !CancelReason::from($cancellation['cancel_reason'])->restocks() ? $this->wastedItems($order) : null;
+            // Phase 7 (K0): a delivery that failed at the door gives nothing back to the stock: the food is waste. By
+            // its reason, or because the tracker said so in guard() (the order's delivery had failed already and it
+            // is cancelled later with any reason, by any path)
+            $wasted = $cancellation && (!CancelReason::from($cancellation['cancel_reason'])->restocks() || !($move?->restocks() ?? true))
+                ? $this->wastedItems($order)
+                : null;
 
             if ($to->isCancellation()) {
                 if ($wasted === null) {
@@ -280,7 +297,9 @@ class OrderStatusService
             }
 
             // Both events dispatch after commit (ShouldDispatchAfterCommit)
-            event($to->isCancellation() ? new OrderCancelled($order) : new OrderStatusUpdated($order, $quiet));
+            // Phase 7 (K0): a hand-over on the way is not quiet for the listener: the customer part alone is left out
+            // (customerQuiet), so the new courier gets the "on its way" card with its own `complete` button
+            event($to->isCancellation() ? new OrderCancelled($order) : new OrderStatusUpdated($order, $quiet && !$handover, $handover));
             // Real-time hints for the Mini App (Reverb; queued, after commit, ids and status only)
             event(new OrderStatusChangedBroadcast($order, $previousCourierId));
             if ($courier) {
@@ -293,10 +312,17 @@ class OrderStatusService
 
     /**
      * Phase 7 (K0; docs/PHASE7_PLAN.md 5.2, move 4): takes the waiting courier off the order. It goes back to the
-     * status it had before `courier_assigned` (from its history; `ready` when the history does not say), without a
-     * courier and without a current assignment. Quiet (result->quiet): the customer is not told, callers send no staff
+     * status it had before `courier_assigned` (from its history; `ready` when the history does not say; corrected by
+     * the kitchen lines: releaseTarget), without a courier and without a current assignment. Quiet (result->quiet): the customer is not told, callers send no staff
      * alert, and the kitchen lines are not touched (a plain move to `ready` would make every line ready). The released
      * courier hears it over their channel (OrderStatusChangedBroadcast) and is result->releasedCourierId.
+     *
+     * One release is not quiet: the order was assigned while it cooked and the kitchen finished its last line while
+     * the courier waited (P2-33 keeps `courier_assigned` then, so nobody heard "ready"). It goes to `ready`, not back
+     * to `preparing` (no bump is left to move it on), and that is the "ready" news, once: the customer hears it from
+     * the OrderStatusUpdated listener, and the caller, seeing result->quiet false, sends the staff alert of a ready
+     * order (OrderAlertService::statusChanged($result->order, 'ready')) as every other caller of transition() does.
+     * An order that had been ready before (recalled, then assigned) stays quiet.
      *
      * Who: OrderPolicy::releaseCourier (orders.assign_courier, or the staff member who holds the order); a null actor
      * is the system (an offer that expired, a shift that ended). An order on its way is refused with 409
@@ -313,17 +339,43 @@ class OrderStatusService
     }
 
     /**
+     * Phase 7 (K0; docs/PHASE7_PLAN.md 5.2 "Qoidalar"): runs $callback with the order's row locked, in a transaction:
+     * for the moves of a delivery that change neither the order's status nor its courier (accepted, arrived at the
+     * store or at the door, failed, returned, tried again). transition() answers those as its no-op and shows them to
+     * no tracker, so their owner (K1) takes the same lock here first: the order row, then the courier's cash account,
+     * the shift last (5.4), as a move of transition() does. The callback gets the fresh, locked order and may call
+     * transition() for it (the lock is held already); what it returns is returned.
+     *
+     * @template T
+     *
+     * @param  \Closure(Order): T  $callback
+     * @return T
+     */
+    public function locked(Order $order, \Closure $callback): mixed
+    {
+        return DB::transaction(fn () => $callback(Order::whereKey($order->getKey())->lockForUpdate()->firstOrFail()));
+    }
+
+    /**
      * Where a release takes the locked order: from `courier_assigned`, the status it was assigned in (the latest move
      * into courier_assigned from another status; a reassignment is courier_assigned -> courier_assigned). Any other
      * status but "on its way" is returned as it is: the caller's no-op.
+     *
+     * The kitchen lines correct it, as they would have moved the order had no courier waited: assigned from
+     * `preparing` with no line left to cook (the last one was bumped meanwhile, no assembly on the expo station is
+     * awaited): `ready`, with true: the kitchen finished meanwhile (as `preparing` no bump would be left to move it
+     * on). Assigned from `ready` with a line recalled to the cook meanwhile: `preparing` (P2-30; as `ready` that line
+     * could not be bumped), and its last bump makes the order ready again, quietly.
+     *
+     * @return array{0: OrderStatus, 1: bool}
      */
-    protected function releaseTarget(Order $order): OrderStatus
+    protected function releaseTarget(Order $order): array
     {
         if (in_array($order->status, [OrderStatus::ON_THE_WAY, OrderStatus::DELIVERY], true)) {
             throw OrderTransitionException::alreadyPickedUp();
         }
         if ($order->status !== OrderStatus::COURIER_ASSIGNED) {
-            return $order->status;
+            return [$order->status, false];
         }
 
         $before = OrderStatusHistory::where('order_id', $order->id)
@@ -334,7 +386,21 @@ class OrderStatusService
         $before = $before instanceof OrderStatus ? $before : OrderStatus::tryFrom((string) $before);
 
         // Only the statuses an order is assigned from (OrderStatus::allowedTransitions)
-        return in_array($before, [OrderStatus::PREPARING, OrderStatus::READY], true) ? $before : OrderStatus::READY;
+        $before = $before === OrderStatus::PREPARING ? OrderStatus::PREPARING : OrderStatus::READY;
+
+        // The kitchen kept working on the lines while the courier waited (P2-33: with no status move). An order
+        // without lines is what its history says
+        if (!$order->items()->exists()) {
+            return [$before, false];
+        }
+        // As KitchenService decides "ready" on the last bump: no line is still to cook, no assembly is awaited
+        $cooking = $order->items()->whereIn('kitchen_status', \App\Enums\KitchenItemStatus::cookingValues())->exists()
+            || (app()->bound(\App\Domain\Pos\Contracts\AssemblyTracker::class)
+                && app(\App\Domain\Pos\Contracts\AssemblyTracker::class)->awaitsAssembly($order));
+
+        return $cooking
+            ? [OrderStatus::PREPARING, false]
+            : [OrderStatus::READY, $before === OrderStatus::PREPARING];
     }
 
     /**

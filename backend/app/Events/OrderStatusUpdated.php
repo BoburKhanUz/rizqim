@@ -25,13 +25,23 @@ class OrderStatusUpdated implements ShouldDispatchAfterCommit
     public ?int $historyId;
 
     /**
+     * Phase 7 (K0). Declared with its default (not promoted): an event a worker unserializes from a job queued before
+     * the property existed reads false, as the customer was told then.
+     */
+    public bool $customerQuiet = false;
+
+    /**
      * @param  bool  $quiet  P2-33: a kitchen correction (a line recalled from a ready order, and the order becoming
      *                       ready again after it): the customer is not told again (SendCustomerStatusAlert)
+     * @param  bool  $customerQuiet  Phase 7 (K0): an order on its way handed to another courier: the customer is not
+     *                               told "on its way" again, the new courier still gets their card
      */
     public function __construct(
         public \App\Models\Order $order,
         public bool $quiet = false,
+        bool $customerQuiet = false,
     ) {
+        $this->customerQuiet = $customerQuiet;
         $this->status = $order->status->value;
         $id = $order->getKey() !== null
             ? \App\Models\OrderStatusHistory::where('order_id', $order->getKey())->max('id')

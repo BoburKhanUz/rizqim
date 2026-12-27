@@ -69,6 +69,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         // Always after authentication, wherever a group lists it: it reads the authenticated caller
         $middleware->appendToPriorityList(\Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class, \App\Http\Middleware\BindTenant::class);
+        // Phase 7 (K0): keys are per caller, so the check runs after the auth middleware (and the tenant) wherever a
+        // route lists it; listed before it, the same key would run the action twice
+        $middleware->appendToPriorityList(\App\Http\Middleware\BindTenant::class, \App\Http\Middleware\RequireIdempotencyKey::class);
 
         // The API is reached through the Mini App nginx (Docker network) or a local proxy: trust only
         // private-network hops, and only X-Forwarded-For/Proto, so per-IP rate limits see the real client.

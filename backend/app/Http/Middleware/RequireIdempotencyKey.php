@@ -40,6 +40,12 @@ class RequireIdempotencyKey
             ], 400);
         }
 
+        // Without a caller IdempotencyService lets the request through unprotected (keys are per caller): never here.
+        // The middleware is sorted after the auth middleware (bootstrap/app.php), so this is a route without one
+        if (!$request->user() && !$request->user('device')) {
+            return response()->json(['success' => false, 'message' => 'Unauthenticated.', 'data' => null], 401);
+        }
+
         $scope ??= $request->getMethod() . ' ' . ($request->route()?->uri() ?? $request->path());
 
         return $this->idempotency->handle($request, mb_substr($scope, 0, 64), $next);

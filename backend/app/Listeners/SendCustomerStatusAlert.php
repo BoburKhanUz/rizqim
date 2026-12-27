@@ -50,6 +50,7 @@ class SendCustomerStatusAlert implements ShouldQueue
             $order->setAttribute('status', $event->status);
         }
 
-        $this->telegramService->sendOrderStatusChanged($order);
+        // Phase 7 (K0): an order on its way handed to another courier: only the courier's card
+        $this->telegramService->sendOrderStatusChanged($order, tellCustomer: !$event->customerQuiet);
     }
 }

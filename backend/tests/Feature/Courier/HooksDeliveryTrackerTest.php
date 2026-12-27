@@ -231,4 +231,162 @@ class HooksDeliveryTrackerTest extends TestCase
 
         $this->assertSame([], $this->calls);
     }
+
+    // ---- review of K0-S, M2: a refusal carries its reason and data to the client ----------------------------------
+
+    public function test_a_refusal_carries_data(): void
+    {
+        $refusal = new OrderTransitionException('Naqd limiti oshdi.', 409, 'cash_limit', ['limit' => '500000.00', 'balance' => '480000.00']);
+
+        $this->assertSame(['limit' => '500000.00', 'balance' => '480000.00'], $refusal->data);
+        $this->assertSame([], OrderTransitionException::alreadyPickedUp()->data);
+        $this->assertSame([], OrderTransitionException::forbidden()->data);
+    }
+
+    public function test_the_order_endpoints_answer_a_409_of_the_guard_with_its_reason_and_data(): void
+    {
+        $this->courierApp(true);
+        $refuse = false;
+        $this->bindTracker(function (DeliveryMove $move) use (&$refuse) {
+            if ($refuse) {
+                throw new OrderTransitionException('Naqd limiti oshdi.', 409, 'cash_limit', ['limit' => '500000.00', 'reason' => 'ignored']);
+            }
+        });
+        $waiting = $this->deliveryOrder(OrderStatus::READY);
+        $assigned = $this->assign($this->deliveryOrder(OrderStatus::READY), $this->courier);
+        $onTheWay = $this->assign($this->deliveryOrder(OrderStatus::READY), $this->courier);
+        $this->setStatus($onTheWay, $this->courier, 'on_the_way')->assertOk();
+        $refuse = true;
+        $expected = ['success' => false, 'message' => 'Naqd limiti oshdi.', 'data' => ['reason' => 'cash_limit', 'limit' => '500000.00']];
+
+        // PUT /orders/{uuid}/status, POST /orders/{uuid}/assign-courier, POST /orders/{uuid}/complete
+        $this->setStatus($assigned, $this->courier, 'on_the_way')->assertStatus(409)->assertExactJson($expected);
+        $this->actingAs($this->manager, 'sanctum')->postJson("/api/v1/orders/{$waiting->uuid}/assign-courier", ['courier_id' => $this->courier->id])
+            ->assertStatus(409)->assertExactJson($expected);
+        $this->actingAs($this->courier, 'sanctum')->postJson("/api/v1/orders/{$onTheWay->uuid}/complete")
+            ->assertStatus(409)->assertExactJson($expected);
+
+        $this->assertSame(OrderStatus::COURIER_ASSIGNED, $assigned->refresh()->status);
+        $this->assertNull($waiting->refresh()->courier_id);
+        $this->assertSame(OrderStatus::ON_THE_WAY, $onTheWay->refresh()->status);
+    }
+
+    public function test_every_other_refusal_of_those_endpoints_is_answered_as_before(): void
+    {
+        // Flag off, nothing bound: 422 and 403 keep an empty `data`
+        $order = $this->deliveryOrder(OrderStatus::READY);
+        $done = $this->deliveryOrder(OrderStatus::DELIVERED, ['courier_id' => $this->courier->id]);
+
+        $this->setStatus($order, $this->manager, 'delivered')->assertStatus(422)->assertJsonPath('success', false)->assertJsonPath('data', []);
+        $this->actingAs($this->manager, 'sanctum')->postJson("/api/v1/orders/{$done->uuid}/assign-courier", ['courier_id' => $this->courier->id])
+            ->assertStatus(422)->assertJsonPath('data', []);
+        $this->actingAs($this->courier, 'sanctum')->postJson("/api/v1/orders/{$done->uuid}/complete")->assertOk();
+        $refunded = $this->deliveryOrder(OrderStatus::REFUNDED, ['courier_id' => $this->courier->id]);
+        $this->actingAs($this->courier, 'sanctum')->postJson("/api/v1/orders/{$refunded->uuid}/complete")
+            ->assertStatus(403)->assertJsonPath('data', []);
+        $this->setStatus($order, $this->makeStaff(UserRole::COOK, $this->branch), 'on_the_way')->assertStatus(403)->assertJsonPath('data', []);
+        // A reason the order does not allow stays a validation error on the field
+        $this->setStatus($this->deliveryOrder(OrderStatus::NEW), $this->manager, 'canceled', ['reason' => 'no_show'])
+            ->assertStatus(422)->assertJsonValidationErrors('reason');
+    }
+
+    // ---- review of K0-S, M3: what the contract still lacked -------------------------------------------------------
+
+    public function test_locked_runs_a_move_that_changes_no_status_under_the_orders_row_lock(): void
+    {
+        $order = $this->assign($this->deliveryOrder(OrderStatus::READY), $this->courier);
+        $level = DB::transactionLevel();
+        DB::enableQueryLog();
+
+        $answer = $this->statuses()->locked($order, function (Order $locked) use ($order, $level) {
+            $this->assertSame($level + 1, DB::transactionLevel());
+            $this->assertSame($order->id, $locked->id);
+            $this->assertNotSame($order, $locked);
+            // transition() for the same order inside it: the lock is held already
+            $this->statuses()->transition($locked, OrderStatus::ON_THE_WAY, $this->courier);
+
+            return 'arrived';
+        });
+
+        $queries = array_column(DB::getQueryLog(), 'query');
+        DB::disableQueryLog();
+        $this->assertSame('arrived', $answer);
+        $this->assertSame($level, DB::transactionLevel());
+        $this->assertStringContainsString('for update', (string) collect($queries)->first(fn (string $sql) => str_contains($sql, 'from "orders"')));
+        $this->assertSame(OrderStatus::ON_THE_WAY, $order->refresh()->status);
+    }
+
+    public function test_locked_rolls_back_what_its_callback_wrote_when_it_throws(): void
+    {
+        $order = $this->assign($this->deliveryOrder(OrderStatus::READY), $this->courier);
+
+        try {
+            $this->statuses()->locked($order, function (Order $locked) {
+                $this->statuses()->transition($locked, OrderStatus::ON_THE_WAY, $this->courier);
+
+                throw new OrderTransitionException('Buyurtma hali tayyor emas.', 409, 'not_ready');
+            });
+            $this->fail('The callback did not throw.');
+        } catch (OrderTransitionException $e) {
+            $this->assertSame('not_ready', $e->reason);
+        }
+
+        $this->assertSame(OrderStatus::COURIER_ASSIGNED, Order::findOrFail($order->id)->status);
+    }
+
+    public function test_the_move_says_whether_its_courier_was_picked_automatically(): void
+    {
+        $this->courierApp(true);
+        $picked = [];
+        $this->bindTracker(function (DeliveryMove $move) use (&$picked) {
+            $picked[] = [$move->to->value, $move->courier?->id, $move->courierAutoPicked];
+        });
+
+        // A status request without a courier: the least loaded one is taken (no shift, no offer: K1's guard refuses it)
+        $this->setStatus($this->deliveryOrder(OrderStatus::READY), $this->manager, 'on_the_way')->assertOk();
+        // A named courier, and a move that assigns nobody
+        $order = $this->assign($this->deliveryOrder(OrderStatus::READY), $this->courier);
+        $this->setStatus($order, $this->courier, 'on_the_way')->assertOk();
+
+        $this->assertSame([
+            ['on_the_way', $this->courier->id, true],
+            ['courier_assigned', $this->courier->id, false],
+            ['on_the_way', null, false],
+        ], $picked);
+    }
+
+    public function test_the_guard_can_keep_a_cancellation_of_any_reason_from_restocking(): void
+    {
+        $this->courierApp(true);
+        $this->bindTracker(function (DeliveryMove $move) {
+            $this->assertTrue($move->restocks());
+            // K1: the order's delivery had failed at the door; the food is gone whatever reason the staff choose now
+            $move->withholdRestock();
+        });
+        $order = $this->deliveryOrder(OrderStatus::ON_THE_WAY, ['courier_id' => $this->courier->id]);
+
+        // The panel's ordinary cancel, reason "other"
+        $this->setStatus($order, $this->manager, 'canceled', ['reason' => 'other', 'note' => 'Mijoz topilmadi'])->assertOk();
+
+        $this->assertSame(OrderStatus::CANCELED, $order->refresh()->status);
+        $this->assertSame(CancelReason::OTHER, $order->cancel_reason);
+        $this->assertSame(8.0, (float) $this->variant->fresh()->stock);
+        $this->assertStringContainsString('isrof', (string) OrderStatusHistory::where('order_id', $order->id)->orderByDesc('id')->value('notes'));
+        $log = \App\Models\AuditLog::where('action', 'order.cancelled')->where('model_id', $order->id)->sole();
+        $this->assertSame('other', $log->payload_json['reason']);
+        $this->assertTrue($log->payload_json['no_restock']);
+        $this->assertSame([['product_variant_id' => $this->variant->id, 'product_name' => 'Cheeseburger', 'quantity' => 2]], $log->payload_json['wasted_items']);
+    }
+
+    public function test_withholding_the_restock_means_nothing_for_a_move_that_cancels_nothing(): void
+    {
+        $this->courierApp(true);
+        $this->bindTracker(fn (DeliveryMove $move) => $move->withholdRestock());
+        $order = $this->assign($this->deliveryOrder(OrderStatus::READY), $this->courier);
+
+        $this->setStatus($order, $this->courier, 'on_the_way')->assertOk();
+
+        $this->assertSame(8.0, (float) $this->variant->fresh()->stock);
+        $this->assertStringNotContainsString('isrof', (string) OrderStatusHistory::where('order_id', $order->id)->orderByDesc('id')->value('notes'));
+    }
 }

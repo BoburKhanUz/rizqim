@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\Courier;
 
+use App\Events\OrderStatusUpdated;
+use App\Models\TelegramAction;
+use Illuminate\Support\Facades\Http;
 use App\Enums\OrderStatus;
 use App\Enums\UserRole;
 use App\Events\Broadcast\OrderAssignedBroadcast;
@@ -149,5 +152,63 @@ class HooksReassignOnTheWayTest extends TestCase
 
         $this->assertSame($this->courier->id, $order->refresh()->courier_id);
         $this->assertSame(1, OrderAssignment::where('order_id', $order->id)->where('is_current', true)->count());
+    }
+
+    // ---- review of K0-S, M4: who hears a hand-over ----------------------------------------------------------------
+
+    /** How many Telegram messages with $needle went to $chat. */
+    private function told(string $chat, string $needle): int
+    {
+        return Http::recorded(fn ($request) => (string) ($request['chat_id'] ?? '') === $chat && str_contains((string) ($request['text'] ?? ''), $needle))->count();
+    }
+
+    public function test_a_handover_is_quiet_towards_the_customer_and_the_new_courier_gets_their_card(): void
+    {
+        config(['services.telegram.bot_token' => '123456:fake-token']);
+        Http::fake();
+        $this->customer->update(['telegram_id' => '9001']);
+        $order = $this->onTheWay();
+        // Setting off told the customer once and gave the first courier the card with the "delivered" button
+        $this->assertSame(1, $this->told('9001', "yo'lga chiqdi"));
+        $this->assertSame(1, $this->told((string) $this->courier->telegram_id, "Buyurtma yo'lda"));
+        $buttons = TelegramAction::where('order_id', $order->id)->where('action', 'complete')->count();
+        $toCustomer = Http::recorded(fn ($request) => (string) ($request['chat_id'] ?? '') === '9001')->count();
+        $toFirst = Http::recorded(fn ($request) => (string) ($request['chat_id'] ?? '') === (string) $this->courier->telegram_id)->count();
+
+        $result = $this->statuses()->transition($order, OrderStatus::ON_THE_WAY, $this->manager, ['courier_id' => $this->second->id, 'reassign_on_the_way' => true]);
+
+        // Callers send no staff alert; the customer does not hear "set off" a second time (K1 tells who the courier is)
+        $this->assertTrue($result->quiet);
+        $this->assertSame(1, $this->told('9001', "yo'lga chiqdi"));
+        $this->assertSame($toCustomer, Http::recorded(fn ($request) => (string) ($request['chat_id'] ?? '') === '9001')->count());
+        // The new courier's card, with a button of its own
+        $this->assertSame(1, $this->told((string) $this->second->telegram_id, "Buyurtma yo'lda"));
+        $this->assertSame($buttons + 1, TelegramAction::where('order_id', $order->id)->where('action', 'complete')->count());
+        // The old courier gets nothing more over Telegram (K1: the `reassigned` push)
+        $this->assertSame($toFirst, Http::recorded(fn ($request) => (string) ($request['chat_id'] ?? '') === (string) $this->courier->telegram_id)->count());
+    }
+
+    public function test_a_handover_event_is_marked_for_the_listener_and_both_couriers_get_the_socket_event(): void
+    {
+        $order = $this->onTheWay();
+        Event::fake([OrderStatusUpdated::class, OrderStatusChangedBroadcast::class, OrderAssignedBroadcast::class]);
+
+        $this->statuses()->transition($order, OrderStatus::ON_THE_WAY, $this->manager, ['courier_id' => $this->second->id, 'reassign_on_the_way' => true]);
+
+        // Not `quiet` (the listener still runs for the courier's card), `customerQuiet`
+        Event::assertDispatched(OrderStatusUpdated::class, fn (OrderStatusUpdated $event) => $event->quiet === false && $event->customerQuiet === true && $event->status === 'on_the_way');
+        Event::assertDispatched(OrderStatusChangedBroadcast::class, fn (OrderStatusChangedBroadcast $event) => $event->previousCourierId === $this->courier->id);
+        Event::assertDispatched(OrderAssignedBroadcast::class);
+    }
+
+    public function test_setting_off_still_tells_the_customer_and_is_not_quiet(): void
+    {
+        $order = $this->assign($this->deliveryOrder(OrderStatus::READY), $this->courier);
+        Event::fake([OrderStatusUpdated::class]);
+
+        $result = $this->statuses()->transition($order, OrderStatus::ON_THE_WAY, $this->courier);
+
+        $this->assertFalse($result->quiet);
+        Event::assertDispatched(OrderStatusUpdated::class, fn (OrderStatusUpdated $event) => $event->quiet === false && $event->customerQuiet === false);
     }
 }

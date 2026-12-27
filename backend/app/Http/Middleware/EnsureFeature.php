@@ -3,8 +3,6 @@
 namespace App\Http\Middleware;
 
 use App\Features\Features;
-use App\Models\Device;
-use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -28,7 +26,9 @@ class EnsureFeature
         }
 
         $caller = $request->user() ?? $request->user('device');
-        $storeId = ($caller instanceof User || $caller instanceof Device) && $caller->store_id !== null ? (int) $caller->store_id : null;
+        // The store BindTenant binds for the caller: a staff member's or a terminal's, never a customer's row that
+        // still carries a store id
+        $storeId = BindTenant::storeOf($caller);
 
         if (!Features::enabledFor($flag, $storeId)) {
             return response()->json([
