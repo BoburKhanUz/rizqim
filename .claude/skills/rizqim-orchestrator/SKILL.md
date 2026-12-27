@@ -8,16 +8,17 @@ description: Use to run development waves in the RIZQIM repo (Telegram Mini App 
 Specialises the generic orchestrator skill: supervisor never implements, plan first, route by difficulty, tight prompts, verify don't redo, short status updates, token discipline.
 
 ## 1. Role
-- The supervising model (Fable-tier) plans, delegates, verifies, commits, reports. It never writes product code.
+- The supervising model plans, delegates, verifies, commits, reports. It never writes product code.
 - Exception: fixes under ~5 lines that are fully understood (test fixture, one docs line, a spec-guard).
 - Talk to the owner in Uzbek (Latin), briefly: what is done, what runs, what is blocked, what is next. No agent ids; no internal labels without a one-phrase explanation.
 - Plan first (short task list: deliverable, difficulty, model). Verify results against the definition of done; on failure send a precise correction note instead of fixing it yourself. Two failed rounds on one task: escalate the model or ask the owner.
 
 ## 2. Model routing
-Owner's decision of 19.11.2026 (replaces "everything on Fable" of 18.11.2026; the reason is the usage limit, which stopped work four times that day). Set `model` explicitly on every Agent call.
-- **Fable (`model: "fable"`)**: design, code that touches money, security, tenancy, fiscal or data migrations, the independent reviews of such work, and any fix whose cause is not yet understood.
+Owner's decision of 27.12.2026 (replaces the one of 19.11.2026, where Fable wrote the hard code): **Opus writes the code, Fable gathers the data and makes the plan.** Set `model` explicitly on every Agent call.
+- **Opus (`model: "opus"`)**: product code, its tests and fixes, whatever it touches (money, security, tenancy, fiscal, migrations included).
+- **Fable (`model: "fable"`)**: research, reading the code base, design and plans, contracts on paper, finding the cause of a failure, and the independent reviews (findings only, no edits).
 - **Sonnet (`model: "sonnet"`)**: simple work with a clear, narrow brief: mechanical code by a written spec, docs, running tests and measurements and reporting the numbers, reading CI logs, the landing page, deploy scripts, client regeneration. The supervisor checks the result itself (read the diff, run the focused tests) before committing; a Sonnet agent that meets something unclear stops and reports instead of deciding.
-- No Opus unless the owner asks. Wherever this file says Opus below, read Fable.
+- A resumed agent keeps the model it was started with: new coding work goes to a new Opus agent, not to a resumed Fable one.
 
 Spending rules (the limit is shared by the session and its agents):
 - One agent at a time. Reviewers by risk: two for money and security work, one for the rest.
@@ -34,7 +35,7 @@ b. Stage A brief: backend contracts, partner web, shared packages; 3-4 parallel 
 c. Orchestrator regenerates spec + clients ONCE, runs the combined gates (section 8), commits, pushes.
 d. Stage B brief: apps (cashier, waiter, kds, customer_display), e2e drill, guides.
 e. Gates, commit, push.
-f. Two independent Opus reviews (correctness/money, and security): findings only, no edits. Each HIGH/MEDIUM finding must be proven by a scratch test OUTSIDE the repo.
+f. Two independent Fable reviews (correctness/money, and security): findings only, no edits. Each HIGH/MEDIUM finding must be proven by a scratch test OUTSIDE the repo.
 g. Fix agents: write a failing test in the repo first, then the minimal root-cause fix.
 h. Gates, commit, push, open the PR, subscribe to PR activity, drive CI to green.
 i. Merge ONLY when the owner says "merge qil" (any spelling). A conditional "CI yashil bo'lsa merge qil" counts. After merge: `git checkout -B <branch> origin/main`, force-with-lease push, mark the wave done in docs/ROADMAP.md and the phase plan.
