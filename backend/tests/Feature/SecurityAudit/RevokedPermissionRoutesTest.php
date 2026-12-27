@@ -90,6 +90,26 @@ class RevokedPermissionRoutesTest extends TestCase
         $this->as($this->a['manager_token'])->getJson('/api/v1/owner/branch-variants')->assertOk();
     }
 
+    /**
+     * The list came in whatever order the database read the rows, so a dish moved after any edit (CI saw another
+     * product first).
+     */
+    public function test_the_stop_list_keeps_its_order_after_a_dish_is_edited(): void
+    {
+        $list = fn (): array => $this->as($this->a['owner_token'])->getJson('/api/v1/owner/branch-variants?branch_id=' . $this->a['branch']->id)->assertOk()->json('data');
+        $before = $list();
+        $this->assertGreaterThan(1, count($before));
+
+        // Written again, a row moves behind the others in the table
+        \App\Models\Product::whereKey($before[0]['product_id'])->update(['description' => str_repeat('Tavsif ', 200)]);
+        \App\Models\ProductVariant::create(['product_id' => $before[0]['product_id'], 'name' => 'Ikkinchi', 'price' => 1000]);
+        \App\Models\ProductVariant::whereKey($before[0]['variants'][0]['variant_id'])->update(['name' => str_repeat('A', 100)]);
+
+        $after = $list();
+        $this->assertSame(array_column($before, 'product_id'), array_column($after, 'product_id'));
+        $this->assertSame($before[0]['variants'][0]['variant_id'], $after[0]['variants'][0]['variant_id']);
+    }
+
     public function test_a_store_wide_manager_runs_the_stop_list_of_the_branch_they_name(): void
     {
         $second = $this->makeBranch($this->a['store'], 'X5 ikkinchi filial');

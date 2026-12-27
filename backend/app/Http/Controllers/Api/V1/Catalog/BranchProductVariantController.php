@@ -49,9 +49,10 @@ class BranchProductVariantController extends Controller
             return $this->error('Filial topilmadi.', [], 404);
         }
 
-        // Fetch all products of the store with their variants
+        // Fetch all products of the store with their variants, in one order: a dish does not move after an edit
         $products = \App\Models\Product::where('store_id', $user->store_id)
             ->with(['variants'])
+            ->orderBy('id')
             ->get();
 
         // Fetch overrides for this branch
