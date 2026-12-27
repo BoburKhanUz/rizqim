@@ -3,6 +3,7 @@ import { Clock } from 'lucide-react';
 import api from '../../services/api';
 import { fieldClass } from '../ui';
 import { formatPickupTime } from '../../lib/pickupTime';
+import { useLanguageStore } from '../../store/languageStore';
 import type { ApiResponse } from '../../types';
 
 // P6-34: the times a branch offers for a pickup later (GET /stores/{store}/branches/{branch}/pickup-slots). `at` is sent
@@ -33,6 +34,7 @@ interface PickupTimePickerProps {
 // reads "Bugun, 18:30", "Ertaga, 09:00" or "23-okt, 09:00" (the day of the instant, so a slot after midnight of a 24/7 branch is
 // tomorrow). The server checks the time again when the order is placed.
 export function PickupTimePicker({ storeId, branchId, value, onChange }: PickupTimePickerProps) {
+  const { language, t } = useLanguageStore();
   const key = `${storeId}:${branchId}`;
   // The answer for the branch it was asked for: another branch shows nothing until its own answer comes
   const [loaded, setLoaded] = useState<{ key: string; data: PickupSlots | null } | null>(null);
@@ -61,12 +63,12 @@ export function PickupTimePicker({ storeId, branchId, value, onChange }: PickupT
 
   if (data === null || !data.enabled || data.slots.length === 0) return null;
   const now = new Date();
-  const labelOf = (slot: PickupSlot) => formatPickupTime(slot.at, 'uz', slot.time, now);
+  const labelOf = (slot: PickupSlot) => formatPickupTime(slot.at, language, slot.time, now);
 
   return (
     <label className="flex flex-col gap-1.5">
       <span className="flex items-center gap-1.5 text-footnote text-fg-muted">
-        <Clock aria-hidden="true" className="size-4" /> Olib ketish vaqti
+        <Clock aria-hidden="true" className="size-4" /> {t('pickupTimeLabel')}
       </span>
       <select
         value={value ?? ''}
@@ -75,16 +77,16 @@ export function PickupTimePicker({ storeId, branchId, value, onChange }: PickupT
           onChange(slot ? slot.at : null, slot ? labelOf(slot) : null);
         }}
         className={fieldClass}
-        aria-label="Olib ketish vaqti"
+        aria-label={t('pickupTimeLabel')}
       >
-        <option value="">Hozir (tayyor bo'lishi bilan)</option>
+        <option value="">{t('pickupTimeNow')}</option>
         {data.slots.map((slot) => (
           <option key={slot.at} value={slot.at}>
             {labelOf(slot)}
           </option>
         ))}
       </select>
-      <span className="text-footnote text-fg-muted">Eng erta: {data.min_lead_minutes} daqiqadan keyin.</span>
+      <span className="text-footnote text-fg-muted">{t('pickupTimeEarliest', { n: data.min_lead_minutes })}</span>
     </label>
   );
 }

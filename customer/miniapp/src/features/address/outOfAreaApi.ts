@@ -10,6 +10,8 @@ export interface PickupStore {
   name: string;
   // km from the pin to the store's nearest working branch
   distanceKm: number;
+  // The store's nearest branch that works now (`pickup_branch_id`): where the cart starts the pickup; null when not sent
+  pickupBranchId: number | null;
 }
 
 // The customer's "tell me when a store opens here" for the pin: GET/POST/DELETE /area-demand
@@ -27,10 +29,10 @@ export interface PlaceNames {
 // Never trust the wire: a row without a usable id, name and distance is dropped
 function parsePickupStore(raw: unknown): PickupStore | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { id, uuid, name, min_distance: distance } = raw as Record<string, unknown>;
+  const { id, uuid, name, min_distance: distance, pickup_branch_id: branchId } = raw as Record<string, unknown>;
   if (typeof id !== 'number' || typeof uuid !== 'string' || uuid === '' || typeof name !== 'string' || name === '') return null;
   if (typeof distance !== 'number' || !Number.isFinite(distance) || distance < 0) return null;
-  return { id, uuid, name, distanceKm: distance };
+  return { id, uuid, name, distanceKm: distance, pickupBranchId: typeof branchId === 'number' && Number.isInteger(branchId) && branchId > 0 ? branchId : null };
 }
 
 function parseState(raw: unknown): AreaDemandState {

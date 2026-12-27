@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BellRing, Check, MapPin, Store } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, EmptyState } from '../../components/ui';
+import { rememberPickupBranch } from '../../lib/pickupBranch';
 import { hapticFeedback } from '../../lib/telegram';
 import { useLanguageStore } from '../../store/languageStore';
 import { useAddressStore } from '../../store/useAddressStore';
@@ -62,7 +63,11 @@ function PickupNearby({ lat, lng }: { lat: number; lng: number }) {
           <li key={store.id}>
             <Link
               to={`/store/${store.uuid}`}
-              onClick={() => hapticFeedback('light')}
+              onClick={() => {
+                hapticFeedback('light');
+                // The cart starts the pickup at this branch: the store's nearest one that works now
+                if (store.pickupBranchId !== null) rememberPickupBranch(store.id, store.pickupBranchId);
+              }}
               className="flex min-h-11 items-center gap-3 rounded-card border border-line bg-surface p-3 text-footnote text-fg focus-visible:outline-2 focus-visible:outline-brand"
             >
               <Store aria-hidden="true" className="size-5 shrink-0 text-brand" />

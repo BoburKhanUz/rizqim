@@ -15,7 +15,7 @@ import { QuantityStepper } from '../components/catalog/QuantityStepper';
 import api from '../services/api';
 import { AlertTriangle, Banknote, Bike, ChevronDown, CreditCard, MapPin, MessageSquare, Phone, Pencil, Plus, PlusCircle, RefreshCw, ShoppingBag, Smartphone, Store, Ticket, Trash2, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import ProductSheet from '../components/ProductSheet';
 import { SellerInfo } from '../components/SellerInfo';
 import { DeliveryQuoteNote } from '../components/catalog/DeliveryQuoteNote';
@@ -42,6 +42,7 @@ import type { CartOrderType, CartPaymentMethod } from '../lib/checkout';
 import { formatMoney } from '../lib/format';
 import { isAcceptingOrders, NOT_ACCEPTING_TEXT } from '../lib/marketplace';
 import { getPaymentMethodLabel } from '../lib/paymentMethod';
+import { nearestBranchId, pickupBranchHint } from '../lib/pickupBranch';
 import { useLanguageStore, type TranslationKey } from '../store/languageStore';
 import { parseAmount, toAmount } from '../lib/money';
 import { getProductBasePrice, getStoreInfo, parsePrice } from '../lib/catalog';
@@ -49,7 +50,7 @@ import { ORDERS_KEY } from '../hooks/useOrders';
 import AddressLocationField from '../features/address/AddressLocationField';
 import { isOnAnyBranch, toLatLng } from '../features/address/coordinates';
 import type { AddressLocationValue, LatLng } from '../features/address/types';
-import type { ApiErrorBody, ApiResponse, BranchSummary, Product, PromoValidation, StoreCatalog, StoreListItem, StoreSeller } from '../types';
+import type { ApiErrorBody, ApiResponse, BranchSummary, Product, PromoValidation, StoreCatalog, StoreCatalogStore, StoreListItem, StoreSeller } from '../types';
 
 const NO_PRODUCTS: Product[] = [];
 const CART_SETTLE_MS = 400;
@@ -115,6 +116,7 @@ function getOrderDisplayNumber(order: OrderResponseData): string {
 export default function Cart() {
   const { t } = useLanguageStore();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const { user } = useAuthStore();
   const { items, storeName, storeAddress, updateQuantity, removeItem, clearCart, refreshLines } = useCartStore();
   const { addresses, selectedAddressId, setSelectedAddressId, addAddress, updateAddress } = useAddressStore();
@@ -132,14 +134,16 @@ export default function Cart() {
 
   // The upsell catalog of the store it was fetched for, so a different store's products are never shown
   // Wave P: the menu's store also says who sells the food (`seller`), shown before payment
-  const [catalog, setCatalog] = useState<{ storeId: string; products: Product[]; accepting: boolean; seller: StoreSeller | null } | null>(null);
+  const [catalog, setCatalog] = useState<{ storeId: string; products: Product[]; accepting: boolean; seller: StoreSeller | null; store: StoreCatalogStore | null } | null>(null);
   const [catalogReload, setCatalogReload] = useState(0); // bumped when the menu may have changed under the cart
   // The store whose menu could not be loaded: until it has, the prices of the cart are not checked and nothing is ordered
   const [catalogFailedFor, setCatalogFailedFor] = useState<string | null>(null);
 
   // The customer's own pick (the way actually used is deliveryMethod, which only ever is one the store takes)
-  const [chosenOrderType, setChosenOrderType] = useState<CartOrderType>('delivery');
-  const [storeBranches, setStoreBranches] = useState<BranchSummary[]>([]);
+  // null until the customer picks one themselves: the cart then starts with delivery, or with pickup for a store opened
+  // from the pickup list of the out-of-area screen (startsAsPickup below). Their own pick is never overwritten
+  const [chosenOrderType, setChosenOrderType] = useState<CartOrderType | null>(null);
+  const [listedBranches, setListedBranches] = useState<BranchSummary[]>([]);
   // Every branch of every store: a saved address sitting exactly on one of them is a leftover of the old cart
   // copying the restaurant's coordinates into hand-typed addresses (see isOnAnyBranch)
   const [branchPoints, setBranchPoints] = useState<LatLng[]>([]);
@@ -151,7 +155,10 @@ export default function Cart() {
   // The store's own delivery fee: only used for a store that has drawn no delivery zones (the quote prices the others)
   const [storeDeliveryFee, setStoreDeliveryFee] = useState(0);
 
-  const [storeDetail, setStoreDetail] = useState<StoreListItem | null>(null);
+  // The cart's store as GET /stores?for=checkout lists it (the stores that deliver to the selected address)
+  const [listedStore, setListedStore] = useState<StoreListItem | null>(null);
+  // Round X2: the store the checkout list answered without: it does not deliver to the selected address (pickup only)
+  const [unlistedStoreId, setUnlistedStoreId] = useState<string | null>(null);
 
   const [showAddressForm, setShowAddressForm] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState<number | null>(null);
@@ -180,22 +187,33 @@ export default function Cart() {
   // store may have switched a payment or order type off, a price may have changed), once per burst of +/- taps
   const settledItems = useDebouncedValue(items, CART_SETTLE_MS);
 
+  // The pin of the address the marketplace is narrowed to (the selected one, else the first), as it is saved: the
+  // checkout list is asked for it, as the marketplace lists are
+  const activeAddress = addresses.find(a => a.id === selectedAddressId) ?? addresses[0];
+  const selectedPin = toLatLng(activeAddress?.lat, activeAddress?.lng);
+  const pinLat = selectedPin?.lat ?? null;
+  const pinLng = selectedPin?.lng ?? null;
+
   // Fetch store branches on mount and after the cart changed (settled, not on every tap)
   useEffect(() => {
     if (cartStoreId !== undefined) {
       const storeId = cartStoreId;
+      // Round X2: with the pin of the selected address the list holds the stores that deliver there; a cart whose store
+      // is not among them is a pickup from a store out of reach (its branches then come from its menu, below)
+      const point = pinLat !== null && pinLng !== null ? { lat: pinLat, lng: pinLng } : {};
       // for=checkout: the backend's nginx serves this read from the pool the order is placed in, not the capped
       // marketplace one (the branches for pickup and the payment methods come from here; docs/OPERATIONS.md §14)
-      api.get<ApiResponse<StoreListItem[]>>('/stores', { params: { for: 'checkout' } }).then(res => {
+      api.get<ApiResponse<StoreListItem[]>>('/stores', { params: { for: 'checkout', ...point } }).then(res => {
         if (res.data?.success) {
           const stores = res.data.data;
           setBranchPoints(stores.flatMap(s => (s.branches ?? []).flatMap(b => toLatLng(b.latitude, b.longitude) ?? [])));
 
           const matchedStore = stores.find(s => s.id.toString() === storeId);
+          setUnlistedStoreId(matchedStore ? null : storeId);
           if (matchedStore) {
-            setStoreDetail(matchedStore);
+            setListedStore(matchedStore);
             if (matchedStore.branches) {
-              setStoreBranches(matchedStore.branches);
+              setListedBranches(matchedStore.branches);
               // Keep the branch the customer picked for pickup; only fall back to the first one
               setSelectedBranchId(current =>
                 matchedStore.branches.some(b => b.id === current) ? current : (matchedStore.branches[0]?.id ?? null)
@@ -211,7 +229,23 @@ export default function Cart() {
         logApiError('Failed to fetch store branches', err);
       });
     }
-  }, [cartStoreId, settledItems]);
+  }, [cartStoreId, settledItems, pinLat, pinLng]);
+
+  // Round X2: the checkout list (narrowed by the branches' delivery radius) answered without the cart's store. Its
+  // menu's store carries the same branches and payment settings, so the cart reads the store from there. Whether
+  // delivery is really out of reach is the server's delivery rule to say, not this list (isOutOfArea below)
+  const isUnlisted = unlistedStoreId !== null && unlistedStoreId === cartStoreId;
+  const unlistedStore = isUnlisted && catalog !== null && catalog.storeId === cartStoreId ? catalog.store : null;
+  const storeDetail: Pick<StoreListItem, 'payment_settings' | 'is_order_locked' | 'min_order'> | null = unlistedStore ?? listedStore;
+  const storeBranches = useMemo(() => (unlistedStore ? unlistedStore.branches ?? [] : listedBranches), [unlistedStore, listedBranches]);
+  // Where such a pickup starts: the branch the pickup list named for the store (its nearest one that works), else the
+  // branch nearest to the pin
+  const pickupStartBranchId = useMemo(() => {
+    if (unlistedStore === null || cartStoreId === undefined) return null;
+    const hinted = pickupBranchHint(cartStoreId);
+    if (hinted !== null && storeBranches.some(b => b.id === hinted)) return hinted;
+    return nearestBranchId(storeBranches, pinLat !== null && pinLng !== null ? { lat: pinLat, lng: pinLng } : null);
+  }, [unlistedStore, cartStoreId, storeBranches, pinLat, pinLng]);
 
   // What the store takes at checkout, by the rules of the server. Until the store has loaded its settings are read as
   // "nothing set up" (cash, delivery and pickup), which is what the server assumes for a store without settings.
@@ -219,7 +253,7 @@ export default function Cart() {
     () => getAllowedPaymentMethods(storeDetail?.payment_settings, balance),
     [storeDetail, balance]
   );
-  const availableOrderTypes = useMemo<CartOrderType[]>(
+  const storeOrderTypes = useMemo<CartOrderType[]>(
     () => getAvailableOrderTypes(storeDetail?.payment_settings),
     [storeDetail]
   );
@@ -232,7 +266,7 @@ export default function Cart() {
       api.get<ApiResponse<StoreCatalog>>(`/catalog?store_id=${storeId}`).then(res => {
         if (res.data?.success) {
           // Wave M2: the menu's store says whether it takes orders now (open, not locked, reachable)
-          setCatalog({ storeId, products: res.data.data.products || [], accepting: isAcceptingOrders(res.data.data.store), seller: res.data.data.store?.seller ?? null });
+          setCatalog({ storeId, products: res.data.data.products || [], accepting: isAcceptingOrders(res.data.data.store), seller: res.data.data.store?.seller ?? null, store: res.data.data.store ?? null });
           setCatalogFailedFor(null);
         } else {
           setCatalogFailedFor(storeId);
@@ -370,15 +404,12 @@ export default function Cart() {
     setActivePromo(null);
   };
 
-  // How the order is placed: the customer's pick while the store takes it, else the other way. Null when the store
-  // takes neither, and then no order can be placed.
-  const deliveryMethod = pickOrderType(availableOrderTypes, chosenOrderType);
   // The server decides whether the store can take orders (debt / finance status): `is_order_locked` on the
   // public store. A missing field (older backend) means not locked.
   const isStoreLocked = storeDetail?.is_order_locked === true;
   // Wave M2: the store is closed or cannot be reached now (`accepting_orders` false on its menu): no order until it is
   const isNotAccepting = !isStoreLocked && catalog !== null && catalog.storeId === cartStoreId && !catalog.accepting;
-  const selectedBranch = storeBranches.find(b => b.id === selectedBranchId) || storeBranches[0];
+  const selectedBranch = storeBranches.find(b => b.id === selectedBranchId) || storeBranches.find(b => b.id === pickupStartBranchId) || storeBranches[0];
   // The map opens at the restaurant until the customer has dropped a pin (a view only, never saved as an address)
   const mapFallbackCenter = toLatLng(selectedBranch?.latitude, selectedBranch?.longitude);
 
@@ -389,12 +420,31 @@ export default function Cart() {
 
   // What delivery to the address costs, the minimum order and the time: asked from the server (GET /delivery/quote), which
   // prices the order the same way when it is placed. A store without zones keeps its own fee and the radius rule.
+  // A store opened from the pickup list of the out-of-area screen starts as a pickup until the checkout list says it
+  // delivers to the address after all; any other cart starts with delivery
+  const isListed = listedStore !== null && listedStore.id.toString() === cartStoreId && !isUnlisted;
+  const startsAsPickup = cartStoreId !== undefined && !isListed && pickupBranchHint(cartStoreId) !== null;
+  const wantedOrderType: CartOrderType = chosenOrderType ?? (startsAsPickup ? 'pickup' : 'delivery');
+  // For an unlisted store the quote is asked whatever the customer picked: it is the server's own delivery rule (the one
+  // the order is routed by), and it decides whether delivery is on offer at all
   const quote = useDeliveryQuote({
     storeId: cartStoreId,
     point: deliveryPoint,
     subtotal,
-    enabled: deliveryMethod === 'delivery' && !isStoreLocked,
+    enabled: !isStoreLocked && (isUnlisted || pickOrderType(storeOrderTypes, wantedOrderType) === 'delivery'),
   });
+  // Round X2: delivery is out of reach only when the server's delivery rule says so too. A store with delivery zones
+  // is routed by its zones, whatever its branches' radius (CreateOrderAction): the quote answers for it. A store
+  // without zones delivers by the radius, which is what the list answered by. While the quote is not known (still
+  // asked, failed, no pin) delivery is not taken away: the server has the last word when the order is placed
+  const isOutOfArea = unlistedStore !== null && (quote.status === 'refused' || quote.status === 'unconfigured');
+  const availableOrderTypes = useMemo<CartOrderType[]>(
+    () => storeOrderTypes.filter(type => !isOutOfArea || type !== 'delivery'),
+    [storeOrderTypes, isOutOfArea]
+  );
+  // How the order is placed: the customer's pick while the store takes it, else the other way. Null when the store
+  // takes neither, and then no order can be placed.
+  const deliveryMethod = pickOrderType(availableOrderTypes, wantedOrderType);
   const quoted = quote.status === 'ready' ? quote.quote : null;
   const isQuoteBlocking = deliveryMethod === 'delivery' && hasDeliveryLocation && (quote.status === 'loading' || quote.status === 'refused' || quote.status === 'error');
   // The delivery fee as the quote says it: shown until the preview of the whole order has answered
@@ -864,7 +914,7 @@ export default function Cart() {
                 <Icon aria-hidden="true" className="size-[18px]" />
                 {t(labelKey)}
               </span>
-              {!isOffered && <span className="text-caption">{t('cartUnavailableNow')}</span>}
+              {!isOffered && <span className="text-caption">{t(isOutOfArea && type === 'delivery' ? 'cartDeliveryOutOfArea' : 'cartUnavailableNow')}</span>}
             </button>
           );
         })}
@@ -1004,11 +1054,19 @@ export default function Cart() {
       ) : (
         <Section title={t('cartPickupPlace')}>
           <Card className="flex flex-col gap-3">
+            {isOutOfArea && (
+              <div role="status" data-testid="cart-out-of-area-note" className="flex flex-col items-start gap-2 rounded-card bg-warning-soft p-3 text-warning-soft-fg">
+                <p className="text-footnote">{t('cartOutOfAreaPickupNote')}</p>
+                <Button variant="secondary" icon={MapPin} onClick={() => navigate('/profile')}>
+                  {t('outOfAreaChange')}
+                </Button>
+              </div>
+            )}
             {storeBranches.length > 1 && (
               <label className="flex flex-col gap-1.5">
                 <span className="text-footnote text-fg-muted">{t('cartChooseBranch')}</span>
                 <select
-                  value={selectedBranchId || ""}
+                  value={selectedBranch?.id ?? ""}
                   onChange={(e) => {
                     const id = parseInt(e.target.value);
                     setSelectedBranchId(id);
