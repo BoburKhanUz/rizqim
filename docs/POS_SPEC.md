@@ -1289,11 +1289,28 @@ qaytarish (2.3) kabi: bir marta, o'sha smenaning `refunds` va `refunds.late` ida
     navbat raqamining ish kuni — hammasi shu soat bo'yicha.
   - **Soat orqaga surilsa.** Qurilma soati jarayonning monoton soatidan 2 daqiqadan ko'p orqada qolsa: (a) soat
     oldinda ekani ma'lum bo'lib, endi kassa vaqtini ko'rsatayotgan bo'lsa — qo'lda to'g'rilangan, kassa vaqti
-    o'zgarmaydi; (b) yangi ko'rsatkich (qurilma soati + server oxirgi tasdiqlagan farq) serverning oxirgi javobi
-    vaqtidan (va undan beri o'tgan monoton vaqtdan) oldin bo'lmasa — yangi ko'rsatkich qabul qilinadi (undan oldingi
-    bo'lak noto'g'ri edi: masalan, soat bir kun oldinga surilib, keyin qaytarilgan); (c) aks holda kassa vaqtni
-    uzmasdan davom ettiradi (orqaga surilgan soat 24 soatlik chegarani uzaytirmaydi) va kassir ogohlantiriladi.
-    Ilova yopiq paytdagi o'zgarish ham shu qoida bilan baholanadi.
+    o'zgarmaydi; (b) bundan oldin shu kattalikdagi (±5 daqiqa) oldinga sakrash eslab qolingan bo'lsa va yangi
+    ko'rsatkich (qurilma soati + server oxirgi tasdiqlagan farq) serverning oxirgi javobi vaqtidan oldin bo'lmasa —
+    yangi ko'rsatkich qabul qilinadi (oradagi bo'lak noto'g'ri edi: soat bir kun oldinga surilib, keyin
+    qaytarilgan); (c) boshqa har qanday orqaga surish qabul qilinmaydi: kassa vaqtni uzmasdan davom ettiradi va
+    kassir ogohlantiriladi. Ya'ni vaqtning quyi chegarasi — server chegarasi va kassa bergan oxirgi vaqtdan kattasi:
+    orqaga surilgan soat 24 soatlik chegarani yashirmaydi (uyqudan keyin ham — monoton soat uyquda to'xtaydi).
+  - **Ilova yopiq paytda o'zgargan soat.** Kassa bergan oxirgi vaqt diskda saqlanadi (amallarning o'z vaqti, oxirgi
+    aloqa va soat yozuvi bilan birga — alohida yozuv yo'q). Qayta ochilganda soat undan orqada bo'lsa: eslab qolingan
+    oldinga sakrash bu qadamdan kichik bo'lmasa (va qadamning ikki baravaridan katta bo'lmasa — ilova qancha yopiq
+    turgani noma'lum, shuning uchun aniq tenglik talab qilinmaydi) — yangi ko'rsatkich qabul qilinadi, paket
+    sakrash joyida bo'linadi va noto'g'ri bo'lak **sakrashning o'z kattaligiga** tuzatiladi (sakrashdan oldingi
+    to'g'ri sotuv o'z vaqtida qoladi). Aks holda (b)-(c) dagidek qabul qilinmaydi: 25 soat aloqasiz turgan kassada
+    soat 20 soat orqaga surilib qayta ochilsa, chegara va ogohlantirish joyida qoladi, yangi amal avvalgisidan oldin
+    sanalanmaydi. To'lov, yopish va chek bu holatlarning hech birida to'xtamaydi.
+  - **Ma'lum cheklovlar.** (1) Planshet aynan ma'lum orqada qolish farqi qadar (±5 daqiqa) uxlasa, bu qo'lda
+    to'g'rilash deb olinadi: kassa vaqti shu uyqu muddatiga orqada qoladi (24 soatlik chegara shuncha kech ishlaydi,
+    amallar shuncha erta sanalanadi) — serverning birinchi javobigacha; server vaqtlarni paket farqi bo'yicha
+    tuzatadi. (2) Uyqu oldinga sakrashdan farq qilmagani uchun, uyqudan keyin ilova yopiq paytda soat uyqu
+    muddatining yarmidan ko'p (lekin undan oshmaydigan) qadamga orqaga surilsa, bu "noto'g'ri bo'lak tuzatildi" deb
+    olinadi: uyqudan keyingi amallar uyqu muddatiga erta sanalanadi va chegara shuncha kech ishlaydi. (3) Oldinga
+    surilgan soat ilova sakrashdan ham uzoqroq yopiq turgandan keyin to'g'rilansa, hech narsa aniqlanmaydi: noto'g'ri
+    bo'lakdagi amallar server javobigacha o'z (noto'g'ri) vaqtida qoladi.
   - **Oldinga sakrash** aloqa yo'q paytda uxlab turgan planshetdan farq qilmaydi (monoton soat uyquda to'xtaydi),
     shuning uchun vaqt qurilma soatiga ergashadi va joyi eslab qolinadi. Bitta holat darhol ajratiladi: orqada ekani
     ma'lum soat kassa vaqtiga sakrasa — qo'lda to'g'rilangan, kassa vaqti o'zgarmaydi (3 soat orqadagi planshetni
@@ -1309,7 +1326,12 @@ qaytarish (2.3) kabi: bir marta, o'sha smenaning `refunds` va `refunds.late` ida
     minus planshet soati) yuboradi; server qurilma qatoriga planshetning haqiqiy farqini yozadi (panel va
     administrator avvalgidek ko'radi), `clock_warning` ham shu bo'yicha.
   - **Kassa chop etadigan vaqt** ("Chop etildi", X/Z, yorliq, talon, ekrandagi "N daqiqa oldin") ham kassa soati
-    bo'yicha, planshet soati bo'yicha emas.
+    bo'yicha, planshet soati bo'yicha emas. Chop etiladigan har bir vaqt (X/Z hisobot, chek va schyot, talon, sinov
+    sahifasi, yorliq, oshxona cheki, banket va bron varaqasi, internetsiz qisqa hisobot) **do'kon mintaqasida**
+    yoziladi (bootstrap'dagi filial `timezone`; bo'lmasa yoki kassa bilmaydigan mintaqa bo'lsa — Asia/Tashkent),
+    planshet mintaqasida emas: UTC'da qoldirilib vaqti qo'lda terilgan planshet ham to'g'ri soatni chop etadi.
+    Kassada mintaqa bazasi yo'q: yozgi vaqti bo'lmagan mintaqalar uchun doimiy farq jadvali (`storeWallTime`).
+    Ekrandagi soatlar hozircha planshet mintaqasida qoladi.
   - **Eski versiyaga qaytish.** Oldingi versiya `_clock` yozuvini o'qimaydi va yana planshet soati bilan ishlaydi:
     yangi amallar planshet vaqti bilan sanalanadi, server ularni avvalgidek paket farqi bo'yicha tuzatadi; navbatda
     qolgan (server vaqti bilan sanalangan) amallar shu paketga tushsa, ular ham farq miqdoriga suriladi (48 soat

@@ -109,7 +109,7 @@ StationTicket buildStationTicket(
   final PosOrderItem first = items.first;
   return StationTicket(
     stationName: stationName,
-    sentAt: sentAt.toLocal(),
+    sentAt: sentAt.toStoreTime(),
     // P6-25: a counter order carried to the guest's table plate
     tableLabel:
         order.table?.name ??
@@ -125,7 +125,7 @@ StationTicket buildStationTicket(
     guests: order.guestsCount == null || order.guestsCount == 0
         ? null
         : order.guestsCount,
-    dueAt: due?.toLocal(),
+    dueAt: due?.toStoreTime(),
     isVoid: isVoid,
     voidReason: isVoid ? first.voidReason : null,
     voidedBy: isVoid ? first.voidedBy?.name : null,

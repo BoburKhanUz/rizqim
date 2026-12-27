@@ -183,7 +183,7 @@ class CashierLabels {
       bagLabel: pickup ? 'Olib ketish' : 'Yetkazish',
       pickupAt: when is Map && when['pickup_at'] != null
           ? pickupLocalTime(PosPickupTime.fromJson(PosJson.of(when)))
-          : DateTime.tryParse('${order.raw['pickup_at'] ?? ''}')?.toLocal(),
+          : DateTime.tryParse('${order.raw['pickup_at'] ?? ''}')?.toStoreTime(),
     );
   }
 
@@ -244,7 +244,7 @@ class CashierLabels {
     String bagLabel = 'Olib ketish',
     DateTime? pickupAt,
   }) {
-    final DateTime at = now().toLocal();
+    final DateTime at = now().toStoreTime();
     final List<CupSticker> stickers = <CupSticker>[];
     var pieces = 0;
     for (final LabelDish d in dishes) {

@@ -469,6 +469,49 @@ void main() {
       expect(store.clock.sameFrame(1, 2), isFalse);
     });
 
+    test('second review 1: a day ahead, a sale, the app closed, the clock put right, reopened half an hour later: '
+        'the sale made before the jump keeps its time', () async {
+      final MemorySyncStorage disk = MemorySyncStorage();
+      final Device d = Device(real);
+      SyncStore store = await open(d, disk);
+      await store.learnServerTime(real);
+      d.pass(m * 10);
+      final SyncOperation before = await op(store, 'o1');
+      d.set(h * 25);
+      d.pass(m * 5);
+      final SyncOperation wrong = await op(store, 'o2');
+      expect(wrong.occurredAt, real.add(h * 25).add(m * 15));
+      await store.dispose();
+
+      // 30 minutes later, the clock right again
+      final Device next = Device(real.add(m * 45));
+      store = await open(next, disk);
+      expect(store.clock.now(), real.add(m * 45));
+      expect(store.clock.warning, isFalse);
+      final SyncOperation after = await op(store, 'o3');
+      expect(after.occurredAt, real.add(m * 45));
+      // (a payment is taken as ever)
+      await store.enqueue('bill.pay', <String, Object?>{
+        'order': 'o3',
+      }, staffId: 7);
+
+      final _Server server = _Server();
+      await SyncSender(store: store, transport: server).drain();
+      expect(
+        server.requests.map((SyncBatchRequest r) => r.operations.length),
+        <int>[1, 1, 2],
+      );
+      // The frame is cut where the clock jumped, and the wrong stretch is ahead by the jump itself (25 hours), not
+      // by the jump less the time the app was closed: the server puts the wrong sale at 13:15 and leaves the 13:10
+      // one where it is
+      expect(server.requests.map((SyncBatchRequest r) => r.sentAt), <DateTime>[
+        real.add(m * 45),
+        real.add(h * 25).add(m * 45),
+        real.add(m * 45),
+      ]);
+      expect(before.occurredAt, real.add(m * 10));
+    });
+
     test('the journal of an earlier version on a device 3 hours behind: its operations stay on the device clock, '
         'the new ones go by the server', () async {
       final MemorySyncStorage disk = MemorySyncStorage();
@@ -525,6 +568,103 @@ void main() {
       );
       expect(s.canOpenOrders, isFalse, reason: '25 hours without the server');
       expect(s.clockWarning, isTrue);
+    });
+
+    OfflineStatus status(SyncStore store) => OfflineStatus.evaluate(
+      now: store.clock.now(),
+      limits: const OfflineLimits(),
+      online: false,
+      queueSize: store.pendingCount,
+      queuedOrders: 0,
+      errorsCount: 0,
+      lastContactAt: store.lastContactAt,
+      menuTakenAt: store.clock.now(),
+      clockWarning: store.clock.warning,
+    );
+
+    test('second review N1: 25 hours offline, the app closed, the clock set back 20 hours, reopened: '
+        'the limit and the warning stay, time does not go back', () async {
+      final MemorySyncStorage disk = MemorySyncStorage();
+      final Device d = Device(real);
+      SyncStore store = await open(d, disk);
+      await store.learnServerTime(real);
+      await store.markContact();
+      d.pass(h * 23);
+      await store.enqueue('order.open', <String, Object?>{
+        'order': 'o1',
+      }, staffId: 7);
+      d.pass(h * 2);
+      final SyncOperation last = await store.enqueue(
+        'bill.pay',
+        <String, Object?>{'order': 'o1'},
+        staffId: 7,
+      );
+      expect(status(store).canOpenOrders, isFalse);
+      await store.dispose();
+
+      final Device next = Device(real.add(h * 5));
+      store = await open(next, disk);
+      expect(store.clock.now().isBefore(last.occurredAt), isFalse);
+      final OfflineStatus s = status(store);
+      expect(s.canOpenOrders, isFalse, reason: '25 hours without the server');
+      expect(s.clockWarning, isTrue);
+      expect(store.clock.issue, TillClockIssue.setBack);
+      // A payment is still taken, and dated after the one before it
+      final SyncOperation pay = await store.enqueue(
+        'bill.pay',
+        <String, Object?>{'order': 'o1'},
+        staffId: 7,
+      );
+      expect(pay.occurredAt.isBefore(last.occurredAt), isFalse);
+      expect(store.clock.sameFrame(last.seq, pay.seq), isTrue);
+    });
+
+    test('second review N1: the same after a sleep (the monotonic clock stood still)', () async {
+      final Device d = Device(real);
+      final SyncStore store = await open(d, MemorySyncStorage());
+      await store.learnServerTime(real);
+      await store.markContact();
+      d.pass(h);
+      store.clock.now();
+      // The tablet sleeps 23 hours: the wall clock moves, the monotonic one does not
+      d.set(h * 23);
+      d.pass(h);
+      final SyncOperation last = await store.enqueue(
+        'bill.pay',
+        <String, Object?>{'order': 'o1'},
+        staffId: 7,
+      );
+      expect(last.occurredAt, real.add(h * 25));
+      d.set(-h * 20);
+      d.pass(m);
+
+      final OfflineStatus s = status(store);
+      expect(s.canOpenOrders, isFalse, reason: '25 hours without the server');
+      expect(s.clockWarning, isTrue);
+      final SyncOperation pay = await store.enqueue(
+        'bill.pay',
+        <String, Object?>{'order': 'o1'},
+        staffId: 7,
+      );
+      expect(pay.occurredAt, real.add(h * 25).add(m));
+    });
+
+    test('second review N1: the last time the till gave is kept with the clock state', () async {
+      final MemorySyncStorage disk = MemorySyncStorage();
+      final Device d = Device(real);
+      SyncStore store = await open(d, disk);
+      await store.learnServerTime(real);
+      // A sleep seen at 13:00 + 25 h (the clock state is written: a gap), no operation since
+      d.set(h * 25);
+      expect(store.clock.now(), real.add(h * 25));
+      await store.dispose();
+      await Future<void>.delayed(Duration.zero);
+
+      // Set back 30 hours while closed (more than the sleep: not its correction)
+      final Device next = Device(real.subtract(h * 5));
+      store = await open(next, disk);
+      expect(store.clock.now(), real.add(h * 25));
+      expect(store.clock.issue, TillClockIssue.setBack);
     });
   });
 }

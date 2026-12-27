@@ -75,7 +75,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   itemName: 'Sinov stikeri',
                   variantName: info.name,
                   modifiers: const <String>['Printer ishlayapti'],
-                  printedAt: scope.services.now().toLocal(),
+                  printedAt: scope.services.now().toStoreTime(),
                 ),
                 scope.session.bootstrap?.labelSettings?.size ??
                     LabelSize.mm40x30,
@@ -84,7 +84,7 @@ class _SettingsPageState extends State<SettingsPage> {
             )
           : await scope.printing.printers.testPrint(
               _prefs.apply(config),
-              now: scope.services.now().toLocal(),
+              now: scope.services.now().toStoreTime(),
             );
       if (mounted) {
         showPosMessage(context, 'Sinov sahifasi yuborildi: ${info.name}.');

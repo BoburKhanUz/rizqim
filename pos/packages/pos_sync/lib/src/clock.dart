@@ -26,16 +26,21 @@ enum TillClockIssue {
 /// * **a monotonic check.** Between two readings the device clock is compared with the process's monotonic clock
 ///   ([tolerance]):
 ///   - it fell behind: it was set back. If the device clock now shows this till's own time (it was known to be
-///     ahead and somebody put it right), or the new reading (device + the difference the server last confirmed) is
-///     not before the last moment the server confirmed plus the monotonic time since, the new reading is taken (the
-///     stretch before it was the wrong one). Otherwise time goes on from where it was ([TillClockIssue.setBack]).
+///     ahead and somebody put it right), or it ran ahead by as much before ([_gaps]: a clock set forward and now put
+///     back) and the new reading (device + the difference the server last confirmed) is not before the last moment
+///     the server confirmed, the new reading is taken (the stretch before it was the wrong one). Any other step
+///     back is not believed: time goes on from where it was ([TillClockIssue.setBack]), so a clock set back never
+///     hides how long the till has been without the server (not after a sleep either: the monotonic clock stands
+///     still in it).
 ///   - it ran ahead: a tablet that slept looks exactly like a clock set forward (the monotonic clock stops in
 ///     sleep), so time follows the device, and the place is remembered ([_gaps]): when a correction of the same
 ///     size comes later (the clock is put back, or the server answers), the operations dated in between are known
 ///     to be the wrong ones. The one case told apart at once: a device clock known to be behind that jumps to this
 ///     till's own time was put right by hand, and the till's time does not move.
-///   A time already seen ([raiseFloor]: the last contact, the newest queued operation) is not undercut after a
-///   restart either, by the same rule.
+///   A time already seen ([raiseFloor]: the last contact, the newest queued operation, the last time this clock
+///   gave as of its last write) is not undercut after a restart either: only a remembered run ahead no smaller than
+///   the step back (the app was closed for an unknown while) lets the new reading in, and then the operations since
+///   that run are the wrong ones, ahead by its size.
 /// * **a warning, never a refusal** ([warning], [issue]): nothing here stops a sale, a payment or a close.
 ///
 /// What the server does with the times is unchanged (it stays the authority: PosSyncApplier::deviceTime corrects a
@@ -171,16 +176,45 @@ class TillClock {
     final DateTime? floor = _floor;
     if (floor != null && floor.difference(t) > tolerance) {
       // Before a time this till already saw (the clock was changed while the app was closed)
+      // (how long the app was closed is not known, so the step back is the jump less that time: a remembered run
+      // ahead no smaller than the step is taken for the clock set forward that is now put right)
       final DateTime reading = d.add(_confirmed);
-      if (_afterServer(reading, e)) {
+      final int gap = _gapCovering(floor.difference(reading));
+      if (gap >= 0 && _afterServer(reading, e)) {
         _offset = _confirmed;
-        _jump(reading.difference(floor));
+        _jump(reading.difference(floor), gap: gap);
         _settle(reading);
       } else {
         _rideOut(floor.difference(t));
       }
     }
-    return d.add(_offset);
+    final DateTime out = d.add(_offset);
+    final DateTime? seen = _seen;
+    if (seen == null || out.isAfter(seen)) _seen = out;
+    return out;
+  }
+
+  // The highest time this clock gave or was told ([raiseFloor]); kept with the state on disk, so a device clock set
+  // back while the app was closed is found even when no operation was written since.
+  DateTime? _seen;
+
+  // The latest remembered run ahead that a step back of [back] can be the correction of: no smaller than the step
+  // (the app may have been closed in between), and not more than twice it (a night's sleep is not undone by a clock
+  // moved a few minutes). -1: none.
+  int _gapCovering(Duration back) {
+    for (var i = _gaps.length - 1; i >= 0; i--) {
+      final Duration by = _gaps[i].by;
+      if (back <= by + tolerance && back * 2 >= by) return i;
+    }
+    return -1;
+  }
+
+  // The latest remembered run ahead of the size of [back] (within [matchWindow]); -1: none.
+  int _gapMatching(Duration back) {
+    for (var i = _gaps.length - 1; i >= 0; i--) {
+      if ((_gaps[i].by - back).abs() <= matchWindow) return i;
+    }
+    return -1;
   }
 
   // The device clock fell [behind] the monotonic one; [was]: this clock's time had it not.
@@ -194,11 +228,15 @@ class TillClock {
       onChanged?.call();
       return;
     }
+    // A clock set forward before (a remembered run ahead of this size) and now put back: the stretch in between was
+    // the wrong one. Any other step back is not believed, whatever the server's last answer allows (the monotonic
+    // clock stands still in sleep, so "not before the server's last answer plus the time since" alone would let a
+    // clock set back hide how long the till has been without the server)
     final DateTime reading = d.add(_confirmed);
-    if (_afterServer(reading, e)) {
-      // A possible time: the stretch before it was the wrong one (a clock set forward and now put back)
+    final int gap = _gapMatching(behind);
+    if (gap >= 0 && _afterServer(reading, e)) {
       _offset = _confirmed;
-      _jump(reading.difference(was));
+      _jump(reading.difference(was), gap: gap);
       _settle(reading);
       return;
     }
@@ -216,7 +254,10 @@ class TillClock {
       onChanged?.call();
       return;
     }
-    // Sleep, or a clock set forward: not told apart here
+    // Sleep, or a clock set forward: not told apart here (the time it leads to goes to disk with the state)
+    final DateTime t = _anchorDevice.add(_offset);
+    final DateTime? seen = _seen;
+    if (seen == null || t.isAfter(seen)) _seen = t;
     _gaps.add((afterSeq: lastSeq(), by: by));
     if (_gaps.length > _keepGaps) _gaps.removeAt(0);
     onChanged?.call();
@@ -239,6 +280,8 @@ class TillClock {
     if (floor != null && floor.isAfter(reading)) _floor = reading;
     final DateTime? known = _known;
     if (known != null && known.isAfter(reading)) _known = reading;
+    final DateTime? seen = _seen;
+    if (seen != null && seen.isAfter(reading)) _seen = reading;
     _event = TillClockIssue.none;
     _eventBy = null;
     onChanged?.call();
@@ -252,29 +295,36 @@ class TillClock {
     onChanged?.call();
   }
 
-  // This clock's time jumped by [by] (the operations dated before are on the clock as it was). If the device clock
-  // ran ahead by as much not long ago, that was a clock set forward: only the operations since then are on the old
-  // clock, the ones before it on this one.
-  void _jump(Duration by) {
+  // This clock's time jumped by [by] (the operations dated before are on the clock as it was). With a remembered run
+  // ahead ([gap], or one of the size of the jump): that was a clock set forward, so only the operations since then
+  // are on a wrong clock (ahead by the size of that run), the ones before it are on this one.
+  void _jump(Duration by, {int gap = -1}) {
     _correction += by;
-    for (var i = _gaps.length - 1; i >= 0; i--) {
-      final ({int afterSeq, Duration by}) gap = _gaps[i];
-      if ((gap.by + by).abs() > matchWindow) continue;
-      final Duration wrong = correctionAt(gap.afterSeq + 1);
+    final int at = gap >= 0 ? gap : _gapMatching(-by);
+    if (at >= 0) {
+      final ({int afterSeq, Duration by}) found = _gaps.removeAt(at);
+      // What is left of the difference once the run ahead is taken off (the time the app was closed; next to
+      // nothing when the jump is the run itself)
+      final Duration rest = by + found.by;
+      final bool known = _epochs.any(
+        (({int afterSeq, Duration offset}) e) => e.afterSeq == found.afterSeq,
+      );
+      final Duration wrong = correctionAt(found.afterSeq + 1);
       _first += by;
       for (var k = 0; k < _epochs.length; k++) {
-        if (_epochs[k].afterSeq < gap.afterSeq) {
-          _epochs[k] = (
-            afterSeq: _epochs[k].afterSeq,
-            offset: _epochs[k].offset + by,
-          );
+        final ({int afterSeq, Duration offset}) e = _epochs[k];
+        if (e.afterSeq < found.afterSeq) {
+          _epochs[k] = (afterSeq: e.afterSeq, offset: e.offset + by);
+        } else if (gap >= 0) {
+          _epochs[k] = (afterSeq: e.afterSeq, offset: e.offset + rest);
         }
       }
-      if (!_epochs.any(
-        (({int afterSeq, Duration offset}) e) => e.afterSeq == gap.afterSeq,
-      )) {
+      if (!known) {
         _epochs
-          ..add((afterSeq: gap.afterSeq, offset: wrong))
+          ..add((
+            afterSeq: found.afterSeq,
+            offset: gap >= 0 ? wrong + rest : wrong,
+          ))
           ..sort(
             (
               ({int afterSeq, Duration offset}) a,
@@ -282,8 +332,6 @@ class TillClock {
             ) => a.afterSeq.compareTo(b.afterSeq),
           );
       }
-      _gaps.removeAt(i);
-      break;
     }
     _epoch();
   }
@@ -311,6 +359,8 @@ class TillClock {
     if (known == null || at.isAfter(known)) _known = at;
     final DateTime? floor = _floor;
     if (floor == null || at.isAfter(floor)) _floor = at;
+    final DateTime? seen = _seen;
+    if (seen == null || at.isAfter(seen)) _seen = at;
   }
 
   /// The server's time, from an answer that just arrived.
@@ -346,6 +396,8 @@ class TillClock {
     if (floor != null && floor.isAfter(serverTime)) _floor = serverTime;
     final DateTime? known = _known;
     if (known != null && known.isAfter(serverTime)) _known = serverTime;
+    final DateTime? seen = _seen;
+    if (seen != null && seen.isAfter(serverTime)) _seen = serverTime;
     if (first || delta.abs() >= ignoreBelow || before != issue || hadGaps) {
       onChanged?.call();
     }
@@ -418,6 +470,8 @@ class TillClock {
     'event': _event.name,
     'event_ms': _eventBy?.inMilliseconds,
     'server_at_ms': _serverAt?.millisecondsSinceEpoch,
+    // (as of this write: the state is written when it changes and never for the time alone)
+    'seen_ms': _seen?.millisecondsSinceEpoch,
     'gaps': <Object?>[
       for (final ({int afterSeq, Duration by}) g in _gaps)
         <String, Object?>{
@@ -470,6 +524,10 @@ class TillClock {
       final int? after = n(g['after_seq']), ms = n(g['by_ms']);
       if (after == null || ms == null) continue;
       _gaps.add((afterSeq: after, by: Duration(milliseconds: ms)));
+    }
+    final int? seen = n(json['seen_ms']);
+    if (seen != null) {
+      raiseFloor(DateTime.fromMillisecondsSinceEpoch(seen, isUtc: true));
     }
     _anchorDevice = device();
     _anchorElapsed = _elapsed();

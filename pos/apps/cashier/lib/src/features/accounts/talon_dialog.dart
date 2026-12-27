@@ -37,7 +37,7 @@ Future<bool> printTalon(
     company: company,
     memberName: name,
     code: code,
-    printedAt: scope.services.now().toLocal(),
+    printedAt: scope.services.now().toStoreTime(),
     dailyLimit: dailyLimit,
     mealsPerDay: mealsPerDay,
   );

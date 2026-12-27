@@ -208,9 +208,9 @@ PrintLayout layoutOfflineSummary(
     'Uzilgan vaqt:',
     s.outageStart == null
         ? "noma'lum"
-        : formatReceiptDateTime(s.outageStart!.toLocal()),
+        : formatReceiptDateTime(s.outageStart!.toStoreTime()),
   );
-  w.pair('Chop etildi:', formatReceiptDateTime(s.printedAt.toLocal()));
+  w.pair('Chop etildi:', formatReceiptDateTime(s.printedAt.toStoreTime()));
   w.divider();
   if (s.isEmpty) {
     w.center("Navbatda hech narsa yo'q", bold: true);
