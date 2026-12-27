@@ -8,8 +8,11 @@ use App\Domain\Analytics\StartParam;
 use App\Enums\UserRole;
 use App\Models\Store;
 use App\Models\User;
+use App\Services\Auth\AccountBlockedException;
 use App\Services\Auth\InviteRefusedException;
+use App\Services\Auth\InviteSeats;
 use App\Services\Auth\ReferralService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -212,56 +215,75 @@ class TelegramMessageHandler
             return 'employee_link_private_only';
         }
 
-        // Review W3 S#2: someone blocked in this store gets neither a fresh account nor a new role through an invite
-        // (the invite is left as it is for the person it was meant for)
-        $blockedHere = User::where('store_id', $employee->store_id)
-            ->where('telegram_id', $senderId)
-            ->where('id', '!=', $employee->id)
-            ->whereNotNull('blocked_at')
-            ->exists();
-        if ($blockedHere) {
+        // One transaction: the refusals, the release of the person's stale seats in other stores (a deleted or
+        // switched-off store, blocked there: InviteSeats::release, audited) and the new seat happen together or not
+        // at all. Messages are sent after it.
+        try {
+            $account = DB::transaction(function () use ($employee, $senderId, $message) {
+                // Review W3 S#2: someone blocked in this store gets neither a fresh account nor a new role through an
+                // invite (the invite is left as it is for the person it was meant for)
+                $blockedHere = User::where('store_id', $employee->store_id)
+                    ->where('telegram_id', $senderId)
+                    ->where('id', '!=', $employee->id)
+                    ->whereNotNull('blocked_at')
+                    ->exists();
+                if ($blockedHere) {
+                    throw new AccountBlockedException();
+                }
+
+                // Audit S1: an invite never takes this Telegram id away from a live account in another store (it used
+                // to unlink it, an owner included) and never changes an owner's role; the invite stays as it is
+                if ($refusal = InviteRefusedException::for($employee, $senderId)) {
+                    throw $refusal;
+                }
+                app(InviteSeats::class)->release($employee, $senderId);
+
+                // Check if this telegram_id is already bound to this store
+                $alreadyExists = User::where('store_id', $employee->store_id)
+                    ->where('telegram_id', $senderId)
+                    ->where('id', '!=', $employee->id)
+                    ->first();
+
+                if ($alreadyExists) {
+                    // Update existing user with new role, branch, and name, and clean up the dummy/temp employee row
+                    // (its keshbek, balance and referred friends, moves to the account first: User::mergeInviteInto)
+                    $employee->mergeInviteInto($alreadyExists, [
+                        'role' => $employee->role,
+                        'branch_id' => $employee->branch_id,
+                        'name' => $employee->name,
+                    ]);
+
+                    return $alreadyExists;
+                }
+
+                $employee->update([
+                    'telegram_id' => $senderId,
+                    'telegram_username' => $message['from']['username'] ?? null,
+                    'telegram_invite_token' => null,
+                ]);
+
+                return null;
+            });
+        } catch (AccountBlockedException) {
             $this->telegram->sendMessage($chatId, "⛔ Hisobingiz bloklangan. Savollar bo'lsa, RIZQIM yordam xizmatiga murojaat qiling.");
 
             return 'employee_link_blocked';
-        }
-
-        // Audit S1: an invite never takes this Telegram id away from an account in another store (it used to unlink
-        // it, an owner included) and never changes an owner's role; the invite stays as it is
-        if ($refusal = InviteRefusedException::for($employee, $senderId)) {
+        } catch (InviteRefusedException $refusal) {
             $this->telegram->sendMessage($chatId, '⛔ ' . $refusal->getMessage());
 
             return 'employee_link_refused';
         }
 
-        // Check if this telegram_id is already bound to this store
-        $alreadyExists = User::where('store_id', $employee->store_id)
-            ->where('telegram_id', $senderId)
-            ->where('id', '!=', $employee->id)
-            ->first();
-
-        if ($alreadyExists) {
-            // Update existing user with new role, branch, and name, and clean up the dummy/temp employee row (its
-            // keshbek, balance and referred friends, moves to the account first: User::mergeInviteInto)
-            $employee->mergeInviteInto($alreadyExists, [
-                'role' => $employee->role,
-                'branch_id' => $employee->branch_id,
-                'name' => $employee->name,
-            ]);
-
+        if ($account !== null) {
             if ($this->telegram->isConfigured()) {
-                $roleLabel = $alreadyExists->role->label();
-                $this->telegram->sendMessage($chatId, "✅ *Rolingiz yangilandi!*\n\nSiz muvaffaqiyatli *{$roleLabel}* roliga o'tdingiz!\nDo'kon: " . ($alreadyExists->store->name ?? 'Noma\'lum'), [
+                $roleLabel = $account->role->label();
+                $this->telegram->sendMessage($chatId, "✅ *Rolingiz yangilandi!*\n\nSiz muvaffaqiyatli *{$roleLabel}* roliga o'tdingiz!\nDo'kon: " . ($account->store->name ?? 'Noma\'lum'), [
                     'parse_mode' => 'Markdown',
                 ]);
             }
+
             return 'employee_linked';
         }
-
-        $employee->update([
-            'telegram_id' => $senderId,
-            'telegram_username' => $message['from']['username'] ?? null,
-            'telegram_invite_token' => null,
-        ]);
 
         if ($this->telegram->isConfigured()) {
             $roleLabel = $employee->role->label();
@@ -269,6 +291,7 @@ class TelegramMessageHandler
                 'parse_mode' => 'Markdown',
             ]);
         }
+
         return 'employee_linked';
     }
 

@@ -15,6 +15,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Tests\Feature\Marketplace\MarketplaceFixtures;
 use Tests\TestCase;
@@ -202,6 +203,74 @@ class AreaDemandNotifyTest extends TestCase
         $this->artisan('area-demand:sweep')->assertSuccessful();
         Branch::where('store_id', $other->id)->firstOrFail()->update(['radius_km' => 6]);
         Queue::assertPushed(NotifyAreaDemand::class, fn (NotifyAreaDemand $job) => $job->storeId === $other->id);
+    }
+
+    /**
+     * Review of X7: a customer who pinned a few points of one neighbourhood (up to five open requests) got a message
+     * for each. One run writes to a customer once; their other covered requests are closed all the same.
+     */
+    public function test_a_customer_with_several_covered_requests_is_written_to_once_per_run(): void
+    {
+        $many = $this->customer('7020', '+998901110120');
+        $rows = [$this->ask($many, 40.800, 72.300), $this->ask($many, 40.801, 72.301), $this->ask($many, 40.802, 72.302)];
+        $far = $this->ask($many, 41.900, 60.000);
+        $one = $this->ask($this->customer('7021', '+998901110121'), 40.803, 72.303);
+
+        $this->marketStore('Andijon kabob', 40.7900, 72.3100, 3);
+
+        $this->assertEqualsCanonicalizing(['7020', '7021'], array_map(fn (array $message) => (string) $message['chat_id'], $this->sent()));
+        foreach ([...$rows, $one] as $row) {
+            $this->assertSame('fulfilled', $row->refresh()->status);
+            $this->assertNotNull($row->notified_at);
+        }
+        $this->assertSame('open', $far->refresh()->status);
+
+        // The nightly sweep: two more points of the same customer, covered by now, one message
+        $again = [$this->ask($many, 40.804, 72.304), $this->ask($many, 40.805, 72.305)];
+        $this->artisan('area-demand:sweep')->assertSuccessful();
+        $this->assertCount(3, $this->sent());
+        foreach ($again as $row) {
+            $this->assertSame('fulfilled', $row->refresh()->status);
+        }
+    }
+
+    /**
+     * Review of X7: a store can stretch a branch radius to 100 km and so write to, and close the request of,
+     * everybody waiting in a region it will never serve. One store fulfils at most
+     * marketplace.area_demand.max_fulfilled_per_store_per_day requests a day; the rest stay open for the next run,
+     * and going over is logged for the team.
+     */
+    public function test_one_store_fulfils_a_capped_number_of_requests_a_day_and_the_rest_wait(): void
+    {
+        config(['marketplace.area_demand.max_fulfilled_per_store_per_day' => 2]);
+        Log::spy();
+        $rows = [];
+        foreach ([0, 1, 2, 3, 4] as $i) {
+            $rows[] = $this->ask($this->customer('703' . $i, '+99890111013' . $i), 40.800 + $i / 1000, 72.300);
+        }
+
+        $store = $this->marketStore('Yuz kilometr', 40.7900, 72.3100, 100);
+
+        $status = fn () => array_count_values(array_map(fn (AreaDemandRequest $row) => $row->refresh()->status, $rows));
+        $this->assertSame(['fulfilled' => 2, 'open' => 3], $status());
+        $this->assertCount(2, $this->sent());
+        Log::shouldHaveReceived('critical')->once()->withArgs(
+            fn (string $message, array $context) => str_contains($message, 'area demand') && $context === ['store_id' => $store->id, 'cap' => 2]
+        );
+
+        // The same day nothing more, from the job or the sweep; and only one alert a day
+        NotifyAreaDemand::dispatchSync($store->id);
+        $this->artisan('area-demand:sweep')->assertSuccessful();
+        $this->assertSame(['fulfilled' => 2, 'open' => 3], $status());
+        Log::shouldHaveReceived('critical')->once();
+
+        // The next day's run takes the next two; another store that covers the last one is not held back by this cap
+        $this->travelTo(now('Asia/Tashkent')->addDay()->setTime(3, 40));
+        $this->artisan('area-demand:sweep')->assertSuccessful();
+        $this->assertSame(['fulfilled' => 4, 'open' => 1], $status());
+        $this->marketStore('Yaqin', 40.8000, 72.3000, 3);
+        $this->assertSame(['fulfilled' => 5], $status());
+        $this->assertCount(5, $this->sent());
     }
 
     public function test_without_a_bot_the_request_waits(): void

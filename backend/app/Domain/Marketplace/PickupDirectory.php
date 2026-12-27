@@ -16,9 +16,11 @@ use App\Models\User;
  *
  * Cache-friendly like the area documents: the candidates of a point (rounded to 0.01 degree, about 1 km) are one
  * cached document keyed by the directory and global revisions, so a store or branch change is seen by the next
- * request (MarketplaceWrites) and anything else within `ttl.area`. "Open now", the exact distance and the customer's
- * cash rule are computed per request. The document holds a few times `limit` stores (the nearest ones, picked in
- * SQL), never every store within the radius.
+ * request (MarketplaceWrites) and anything else within `ttl.area`. One document per cell, whatever radius and limit
+ * a client asks for (they are not part of the key: a client cannot make documents by varying them): it is built with
+ * the largest radius and limit the endpoint allows, and the radius and limit of the request are applied to it.
+ * "Open now", the exact distance and the customer's cash rule are computed per request. The document holds a few
+ * times the largest `limit` stores (the nearest ones, picked in SQL), never every store within the radius.
  */
 final class PickupDirectory
 {
@@ -62,10 +64,15 @@ final class PickupDirectory
     {
         $cellLat = round($lat, 2);
         $cellLng = round($lng, 2);
-        $family = sprintf('mkt:pickup:%.2f:%.2f:%d:%d', $cellLat, $cellLng, (int) ceil($radiusKm), $limit);
-        $version = $this->revisions->directory().':'.$this->revisions->global();
+        $family = sprintf('mkt:pickup:%.2f:%.2f', $cellLat, $cellLng);
+        // The settings that shape the document are part of its version: a changed maximum is a new document
+        $maxRadius = self::radius(PHP_FLOAT_MAX);
+        $maxLimit = self::limit(PHP_INT_MAX);
+        $version = $this->revisions->directory().':'.$this->revisions->global().':'.(int) ceil($maxRadius).':'.$maxLimit;
         // The cell's corner is at most about 0.8 km from its centre: the candidates are picked a little wider
-        $entries = $this->cache->remember($family, $version, 'area', fn () => $this->build($cellLat, $cellLng, $radiusKm + 1.0, $limit * self::SPARE));
+        $entries = $this->cache->remember($family, $version, 'area', fn () => $this->build($cellLat, $cellLng, $maxRadius + 1.0, $maxLimit * self::SPARE));
+        $radiusKm = min($radiusKm, $maxRadius);
+        $limit = max(1, min($limit, $maxLimit));
 
         $cashBanned = StoreCards::cashBanned($user);
         $found = [];

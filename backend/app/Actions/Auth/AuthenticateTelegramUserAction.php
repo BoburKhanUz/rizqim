@@ -9,8 +9,10 @@ use App\Models\User;
 use App\Models\Store;
 use App\Enums\UserRole;
 use App\Services\Auth\InviteRefusedException;
+use App\Services\Auth\InviteSeats;
 use App\Services\Auth\PlatformAccountSignInException;
 use App\Services\Auth\ReferralService;
+use Illuminate\Support\Facades\DB;
 
 class AuthenticateTelegramUserAction
 {
@@ -24,7 +26,7 @@ class AuthenticateTelegramUserAction
      *
      * $botStore: the store whose OWN bot token signed the initData. Its owner holds that token and can sign any
      * Telegram id, so such logins are limited to that store's own staff (audit S2: never a global customer account,
-     * existing or new); anybody else gets null = refused.
+     * existing or new); anybody else gets null = refused. No invite is applied on such a sign-in either.
      *
      * P4-25: a superadmin / platform account never signs in here. When the Telegram id also holds a customer or store
      * account, that one signs in; when only the platform account holds it, nothing is created and the call throws.
@@ -38,7 +40,8 @@ class AuthenticateTelegramUserAction
      *
      * @throws PlatformAccountSignInException
      * @throws \App\Services\Auth\AccountBlockedException an invite claimed by someone blocked in that store
-     * @throws InviteRefusedException an invite claimed by staff of another store, or by the store's own owner (409)
+     * @throws InviteRefusedException an invite claimed by staff of another store (a live seat: InviteSeats), or by the
+     *   store's own owner (409)
      */
     public function execute(array $telegramUser, ?Store $store, ?string $startParam = null, ?Store $botStore = null, ?StartParam $signedStart = null, bool $skipInvite = false): ?User
     {
@@ -46,7 +49,10 @@ class AuthenticateTelegramUserAction
 
         // 1. Check if user is clicking an Invite Link (start_param = telegram_invite_token)
         // ($skipInvite: the launch's invite was refused, the person signs in as who they are)
-        if ($startParam && !$skipInvite) {
+        // Review of S1/S2: never on initData a store's OWN bot token signed. That store's owner holds the token and
+        // can sign any Telegram id: an invite applied on it would bind a person who never opened the link and release
+        // their stale seats in other stores. Invites are accepted on the platform bot (this call, or its /start)
+        if ($startParam && !$skipInvite && !$botStore) {
             $tokenWithoutPrefix = str_replace('invite_', '', $startParam);
             // Storeless invites would match the person's global account via "store_id IS NULL" below
             $invitedEmployee = User::where(function ($q) use ($startParam, $tokenWithoutPrefix) {
@@ -56,54 +62,10 @@ class AuthenticateTelegramUserAction
                 ->whereNotNull('store_id')
                 // Review W3 S#2: a blocked placeholder's invite is no invite
                 ->whereNull('blocked_at')
-                ->when($botStore, fn ($query) => $query->where('store_id', $botStore->id))
                 ->first();
 
             if ($invitedEmployee) {
-                // Someone blocked in this store gets neither a fresh account nor a new role through an invite; the
-                // invite stays for the person it was meant for (403 account_blocked)
-                $blockedHere = User::where('store_id', $invitedEmployee->store_id)
-                    ->where('telegram_id', $telegramId)
-                    ->where('id', '!=', $invitedEmployee->id)
-                    ->whereNotNull('blocked_at')
-                    ->exists();
-                if ($blockedHere) {
-                    throw new \App\Services\Auth\AccountBlockedException();
-                }
-
-                // Audit S1: an invite never takes this Telegram id away from an account in another store (it used to
-                // unlink it: one tap on a foreign link locked an owner out) and never changes an owner's role: 409
-                if ($refusal = InviteRefusedException::for($invitedEmployee, $telegramId)) {
-                    throw $refusal;
-                }
-
-                // Check if this telegram_id is already bound to this store
-                $alreadyExists = User::where('store_id', $invitedEmployee->store_id)
-                    ->where('telegram_id', $telegramId)
-                    ->where('id', '!=', $invitedEmployee->id)
-                    ->first();
-
-                if ($alreadyExists) {
-                    // Update existing user with new role, branch, and name, and clean up/delete the dummy/temp
-                    // employee row (its keshbek moves to the account first: User::mergeInviteInto)
-                    $invitedEmployee->mergeInviteInto($alreadyExists, [
-                        'role' => $invitedEmployee->role,
-                        'branch_id' => $invitedEmployee->branch_id,
-                        'name' => $invitedEmployee->name,
-                        'telegram_username' => $telegramUser['username'] ?? null,
-                        'telegram_photo_url' => $telegramUser['photo_url'] ?? null,
-                    ]);
-                    return $alreadyExists;
-                }
-
-                // Link this telegram account to the invited employee
-                $invitedEmployee->update([
-                    'telegram_id' => $telegramId,
-                    'telegram_username' => $telegramUser['username'] ?? null,
-                    'telegram_photo_url' => $telegramUser['photo_url'] ?? null,
-                    'telegram_invite_token' => null, // Invalidate token after single use
-                ]);
-                return $invitedEmployee;
+                return $this->acceptInvite($invitedEmployee, $telegramId, $telegramUser);
             }
         }
 
@@ -166,5 +128,69 @@ class AuthenticateTelegramUserAction
         }
 
         return $user;
+    }
+
+    /**
+     * Applies an invite for the Telegram user who opened it: one transaction, so the refusal, the release of the
+     * person's stale seats in other stores (InviteSeats::release, audited) and the new seat happen together or not
+     * at all.
+     *
+     * @param  array<string, mixed>  $telegramUser
+     *
+     * @throws \App\Services\Auth\AccountBlockedException
+     * @throws InviteRefusedException
+     */
+    private function acceptInvite(User $invitedEmployee, string $telegramId, array $telegramUser): User
+    {
+        return DB::transaction(function () use ($invitedEmployee, $telegramId, $telegramUser) {
+            // Someone blocked in this store gets neither a fresh account nor a new role through an invite; the
+            // invite stays for the person it was meant for (403 account_blocked)
+            $blockedHere = User::where('store_id', $invitedEmployee->store_id)
+                ->where('telegram_id', $telegramId)
+                ->where('id', '!=', $invitedEmployee->id)
+                ->whereNotNull('blocked_at')
+                ->exists();
+            if ($blockedHere) {
+                throw new \App\Services\Auth\AccountBlockedException();
+            }
+
+            // Audit S1: an invite never takes this Telegram id away from a live account in another store (it used to
+            // unlink it: one tap on a foreign link locked an owner out) and never changes an owner's role: 409
+            if ($refusal = InviteRefusedException::for($invitedEmployee, $telegramId)) {
+                throw $refusal;
+            }
+            // Seats nobody can use or take the person out of (a deleted or switched-off store, blocked there) go
+            app(InviteSeats::class)->release($invitedEmployee, $telegramId);
+
+            // Check if this telegram_id is already bound to this store
+            $alreadyExists = User::where('store_id', $invitedEmployee->store_id)
+                ->where('telegram_id', $telegramId)
+                ->where('id', '!=', $invitedEmployee->id)
+                ->first();
+
+            if ($alreadyExists) {
+                // Update existing user with new role, branch, and name, and clean up/delete the dummy/temp
+                // employee row (its keshbek moves to the account first: User::mergeInviteInto)
+                $invitedEmployee->mergeInviteInto($alreadyExists, [
+                    'role' => $invitedEmployee->role,
+                    'branch_id' => $invitedEmployee->branch_id,
+                    'name' => $invitedEmployee->name,
+                    'telegram_username' => $telegramUser['username'] ?? null,
+                    'telegram_photo_url' => $telegramUser['photo_url'] ?? null,
+                ]);
+
+                return $alreadyExists;
+            }
+
+            // Link this telegram account to the invited employee
+            $invitedEmployee->update([
+                'telegram_id' => $telegramId,
+                'telegram_username' => $telegramUser['username'] ?? null,
+                'telegram_photo_url' => $telegramUser['photo_url'] ?? null,
+                'telegram_invite_token' => null, // Invalidate token after single use
+            ]);
+
+            return $invitedEmployee;
+        });
     }
 }

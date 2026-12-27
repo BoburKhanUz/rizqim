@@ -2731,7 +2731,10 @@ to'xtatmaydi.
   yuborganini topadi). Yopilgan so'rov 90 kundan keyin kunlik `model:prune` bilan o'chadi. Qo'lda:
   `docker compose exec -u www-data scheduler php artisan area-demand:sweep` (takrorlash xavfsiz: xabar bir marta ketadi).
   `AREA_DEMAND_ENABLED=false` (`backend/.env`) yangi so'rovlarni to'xtatadi (tugma ko'rinmaydi, `POST /area-demand` 503);
-  saqlanganlari baribir javob oladi, bekor qilinadi va shu buyruq bilan yopiladi.
+  saqlanganlari baribir javob oladi, bekor qilinadi va shu buyruq bilan yopiladi. Bitta do'kon kuniga ko'pi bilan
+  `AREA_DEMAND_STORE_DAILY_CAP` (200) ta so'rovni yopadi, qolgani keyingi kechaga qoladi. Logda
+  `area demand: a store reached its daily cap` (`critical`, `store_id`) chiqsa: o'sha do'kon filialining yetkazish
+  radiusi xizmat ko'rsatadigan hududidan ancha keng bo'lishi mumkin — Ovqatxonalar kartasidan filial radiusini tekshiring.
 - `ofd:komitent-check` — har kecha 03:40. `txkm` javob bermasa holat o'zgarmaydi. Do'konlar ro'yxatdan o'tgan paytda
   `txkm` **bo'sh ro'yxat** qaytarsa, bu javob deb olinmaydi (hech kim `missing` bo'lmaydi), xato sifatida ko'rsatiladi.
 - `ofd:reconcile` — har soat :50 da. Oxirgi 7 kunda (`OFD_MARKETPLACE_RECONCILE_DAYS`) to'langan, yo'li `ofd_marketplace`

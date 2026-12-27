@@ -147,7 +147,7 @@ yozilmaydi: birinchi ochilish belgisi faqat qurilmada saqlanadi.
 - **Yurist uchun eslatma: «Do'kon ochilsa xabar bering» so'rovida manzilning taxminiy nuqtasi saqlanadi
   (`area_demand_requests`, X7).** Mini App'da hech kim yetkazib bermaydigan manzil tanlangan mijoz shu tugmani bossa,
   uning hisobi (`user_id`) bilan birga manzil nuqtasi **taxminan 100 m gacha yaxlitlangan** holda (kenglik va uzunlik
-  3 kasr xonagacha; aniq uy nuqtasi emas) va, bor bo'lsa, viloyat va tuman nomi saqlanadi. Maqsad bitta: shu nuqtaga
+  3 kasr xonagacha; aniq uy nuqtasi emas) va, bor bo'lsa, viloyat va tuman nomi (faqat platforma ma'lumotnomasidagi nom; mijoz yozgan manzil matni emas) saqlanadi. Maqsad bitta: shu nuqtaga
   yetkazib beradigan do'kon paydo bo'lganda mijozga Telegram'da **bir marta** xabar berish; platforma egasi boshqaruv
   markazida talabni hududlar bo'yicha jamlangan holda ko'radi. Mijoz so'rovni o'zi istalgan payt bekor qila oladi
   (o'sha ekrandagi tugma); so'rov xabar yuborilganda yoki bekor qilinganda yopiladi va yopilganidan 90 kun o'tgach

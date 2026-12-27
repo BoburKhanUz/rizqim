@@ -11,7 +11,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Wave X7: a customer's "tell me when a store opens here" for a pin nobody delivers to (App\Domain\AreaDemand).
  *
  * Privacy: the point is the pin rounded to 0.001 degree (about 100 m), never the pin itself; `region` and `district`
- * are the geocoder's names of the place. A fulfilled or cancelled row is deleted 90 days after it closed by the daily
+ * are names of rows of the regions / districts reference data (App\Domain\AreaDemand\PlaceNames), never a text the
+ * customer or the geocoder wrote. A fulfilled or cancelled row is deleted 90 days after it closed by the daily
  * `model:prune`; an open one stays until a store covers it or the customer cancels it. The table is platform-level
  * (no store_id, no row-level security); the row goes with the account (ON DELETE CASCADE).
  *

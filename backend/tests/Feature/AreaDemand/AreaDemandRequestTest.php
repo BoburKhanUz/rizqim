@@ -23,6 +23,86 @@ class AreaDemandRequestTest extends TestCase
     {
         parent::setUp();
         $this->customer = User::create(['name' => 'Mijoz', 'phone' => '+998901110072', 'password' => bcrypt('x')])->refresh();
+        // The platform's reference list of regions and districts (only Asaka tumani is switched on)
+        $this->seed(\Database\Seeders\LocationSeeder::class);
+    }
+
+    private function ask(float $lat, ?string $region, ?string $district): AreaDemandRequest
+    {
+        $this->actingAs($this->customer, 'sanctum')
+            ->postJson('/api/v1/area-demand', ['lat' => $lat, 'lng' => 60.0, 'region' => $region, 'district' => $district])
+            ->assertCreated();
+
+        return AreaDemandRequest::where('lat', number_format($lat, 3, '.', ''))->sole();
+    }
+
+    /**
+     * Review of X7 (privacy): a typed street address reached the table as a "district" and the control centre's
+     * demand list with it. Only a name that is a row of the regions / districts reference data is kept.
+     */
+    public function test_only_names_of_the_reference_data_are_stored_never_typed_text(): void
+    {
+        $street = $this->ask(41.1, 'Andijon viloyati', "Navoiy ko'chasi 12-uy 4-xonadon shahri");
+        $this->assertSame('Andijon viloyati', $street->region);
+        $this->assertNull($street->district);
+
+        $person = $this->ask(41.2, 'Aliyev Vali', 'Bobur shoh 5 tumani');
+        $this->assertNull($person->region);
+        $this->assertNull($person->district);
+
+        $this->actingAs($this->customer, 'sanctum')->postJson('/api/v1/area-demand', ['lat' => 41.3, 'lng' => 60.0, 'region' => ['x'], 'district' => 7])
+            ->assertStatus(422);
+    }
+
+    public function test_rows_stored_before_the_rule_are_brought_to_it(): void
+    {
+        $stored = fn (float $lat, ?string $region, ?string $district, string $status = 'open') => AreaDemandRequest::create([
+            'user_id' => $this->customer->id, 'lat' => $lat, 'lng' => 60.0, 'region' => $region, 'district' => $district, 'status' => $status,
+        ]);
+        $street = $stored(41.1, 'Andijon Viloyati', "Navoiy ko'chasi 12-uy shahri");
+        $closed = $stored(41.2, 'Bobur 5', 'Asaka Tumani', 'cancelled');
+        $fine = $stored(41.3, 'Andijon viloyati', 'Asaka tumani');
+        $unnamed = $stored(41.4, null, null);
+
+        (require database_path('migrations/2027_01_07_100100_keep_reference_names_on_area_demand_requests.php'))->up();
+
+        $this->assertSame(['Andijon viloyati', null], [$street->refresh()->region, $street->district]);
+        $this->assertSame(['Andijon viloyati', 'Asaka tumani'], [$closed->refresh()->region, $closed->district]);
+        $this->assertSame('cancelled', $closed->status);
+        $this->assertSame(['Andijon viloyati', 'Asaka tumani'], [$fine->refresh()->region, $fine->district]);
+        $this->assertSame([null, null], [$unnamed->refresh()->region, $unnamed->district]);
+    }
+
+    public function test_the_geocoders_spellings_are_stored_as_the_reference_rows_name(): void
+    {
+        // Nominatim: capitals, a plain apostrophe, no kind for a city of regional rank; a district that is switched off
+        $row = $this->ask(41.1, 'Andijon Viloyati', "Qo'rg'ontepa Tumani");
+        $this->assertSame('Andijon viloyati', $row->region);
+        $this->assertSame('Qo‘rg‘ontepa tumani', $row->district);
+
+        $row = $this->ask(41.2, 'Toshkent', 'Mirzo Ulugʻbek tumani');
+        $this->assertSame('Toshkent shahri', $row->region);
+        $this->assertSame("Mirzo Ulug'bek tumani", $row->district);
+
+        // Cyrillic, and "tuman" for "tumani"
+        $row = $this->ask(41.3, 'Андижон вилояти', 'Асака тумани');
+        $this->assertSame('Andijon viloyati', $row->region);
+        $this->assertSame('Asaka tumani', $row->district);
+
+        // "Andijon tumani" is not "Andijon shahri"; the region comes from the district when it was not named
+        $row = $this->ask(41.4, null, 'Andijon shahri');
+        $this->assertSame('Andijon viloyati', $row->region);
+        $this->assertSame('Andijon shahri', $row->district);
+
+        // A name two regions have says nothing without its region, and is that region's district with it
+        $samarqand = \App\Models\Region::where('name_uz', 'Samarqand viloyati')->sole();
+        \App\Models\District::create(['region_id' => $samarqand->id, 'name_uz' => 'Asaka tumani', 'is_active' => false]);
+        $row = $this->ask(41.5, null, 'Asaka tumani');
+        $this->assertNull($row->region);
+        $this->assertNull($row->district);
+        $row = $this->ask(41.6, 'Samarqand viloyati', 'Asaka tumani');
+        $this->assertSame('Samarqand viloyati', $row->region);
+        $this->assertSame('Asaka tumani', $row->district);
     }
 
     public function test_a_request_keeps_only_the_rounded_point_and_is_idempotent(): void

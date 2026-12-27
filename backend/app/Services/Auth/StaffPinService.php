@@ -25,7 +25,8 @@ use Laravel\Sanctum\PersonalAccessToken;
  *   terminal or changing the PIN ends them all.
  * - Failures are counted per terminal and person (AUTH_PIN_MAX_ATTEMPTS) and per person on all terminals
  *   (AUTH_PIN_MAX_ATTEMPTS_PER_USER); reaching either locks with a doubling delay. A failure counts for
- *   AUTH_PIN_FAILURE_WINDOW_SECONDS (an hour) and a success does not clear it (audit S7). Attempts for one person run one at
+ *   AUTH_PIN_FAILURE_WINDOW_SECONDS (an hour) and a success does not clear it (audit S7); the count is of one PIN, so a
+ *   PIN set by the owner or a manager starts a clean one. Attempts for one person run one at
  *   a time under a cache lock, so parallel requests cannot share one count. Wrong PIN, unknown person, another
  *   store's person and a person without a PIN all get the same answer and the same bcrypt work, so the terminal
  *   cannot be used to find out who exists.
@@ -214,12 +215,19 @@ class StaffPinService
         // Keyed on the person when they exist, else on what was typed, so both cases lock out alike
         $who = $candidate ? 'u' . $candidate->id : 'x' . sha1($device->store_id . '|' . ($userId ?? '') . '|' . ($staffCode ?? ''));
 
+        // Review of S7: the failures are counted on the PIN they were made on (its generation: users.pin_set_at, which
+        // only setPin moves, i.e. the owner or a manager who may manage this person's PIN, signed in themselves). A
+        // new PIN so starts a clean count: without this, failures that no success clears any more kept a person
+        // locked, or one slip from the next lockout, after their PIN was replaced. Nothing a guesser can do moves the
+        // generation: the id and the staff code are the same person and PIN, a success changes nothing
+        $counted = $candidate ? $who . ':g' . ($candidate->pin_set_at?->getTimestamp() ?? 0) : $who;
+
         // One attempt per person at a time, on every terminal: the lockout check, the bcrypt check and the failure
         // count happen as one step, so parallel requests are counted one by one instead of all reading the same count
         try {
             Cache::lock('pin-attempt:' . $who, 30)->block(
                 max(1, (int) config('auth.pin.attempt_wait_seconds', 10)),
-                fn () => $this->attempt($candidate, $pin, 'pin-lock:' . $device->id . ':' . $who, 'pin-lock:any:' . $who),
+                fn () => $this->attempt($candidate, $pin, 'pin-lock:' . $device->id . ':' . $counted, 'pin-lock:any:' . $counted),
             );
         } catch (LockTimeoutException) {
             throw $this->lockedOut(5);
@@ -251,7 +259,8 @@ class StaffPinService
      * Audit S7: a success clears NOTHING. The count is of everybody's attempts on this person's PIN, so clearing it
      * when the person themselves signs in handed whoever was guessing a fresh set of tries after each of the person's
      * successes. A failure leaves the count only by getting old (auth.pin.failure_window_seconds); a lockout runs
-     * its time.
+     * its time. Both counters are of the person's current PIN (verify(): the keys carry its generation), so they
+     * start empty for a PIN the owner or a manager has just set.
      *
      * @throws AuthTokenException
      */

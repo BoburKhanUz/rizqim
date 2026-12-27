@@ -21,9 +21,6 @@ final class AreaDemand
     /** Decimal places of a stored point: 0.001 degree is about 111 m north-south and 85 m east-west in Uzbekistan */
     public const PRECISION = 3;
 
-    /** A place name as a geocoder gives it: letters, digits, spaces and the usual punctuation, nothing else */
-    private const NAME = "/^[\\p{L}\\p{M}\\p{N} .,'ʻʼ‘’`´\\-()]{2,80}$/u";
-
     public function __construct(private readonly StoreDirectory $directory) {}
 
     /**
@@ -45,19 +42,6 @@ final class AreaDemand
             'lat' => number_format(round($lat, self::PRECISION), self::PRECISION, '.', ''),
             'lng' => number_format(round($lng, self::PRECISION), self::PRECISION, '.', ''),
         ];
-    }
-
-    /**
-     * A geocoder's region or district name, or null when the text is not a plain place name.
-     */
-    public static function placeName(mixed $name): ?string
-    {
-        if (!is_string($name)) {
-            return null;
-        }
-        $name = trim(preg_replace('/\s+/u', ' ', $name) ?? '');
-
-        return preg_match(self::NAME, $name) === 1 ? $name : null;
     }
 
     public function open(User $user, float $lat, float $lng): ?AreaDemandRequest

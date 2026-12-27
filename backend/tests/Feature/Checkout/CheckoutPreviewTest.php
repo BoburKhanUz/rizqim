@@ -95,6 +95,68 @@ class CheckoutPreviewTest extends TestCase
             ->assertJsonValidationErrors('promo_code');
     }
 
+    /**
+     * Review of au4: the preview says whether a promo code is valid, 60 times a minute, while POST /promo/validate
+     * allows 20: a way round the limit on guessing codes. A preview that brings ANOTHER code than the customer's last
+     * one counts against the same limit; over it the code is refused on the promo_code field, valid or not.
+     */
+    public function test_guessing_promo_codes_through_the_preview_shares_the_promo_limit(): void
+    {
+        PromoCode::create(['code' => 'REAL50', 'type' => 'percentage', 'value' => 50, 'is_active' => true]);
+        $items = [['variant_id' => $this->soup->uuid, 'quantity' => 2]];
+
+        for ($guess = 1; $guess <= 20; $guess++) {
+            $this->preview($items, ['promo_code' => 'GUESS' . $guess])->assertStatus(422)->assertJsonValidationErrors('promo_code');
+        }
+
+        // The limit is used up: a real code is answered like any other, and POST /promo/validate is closed too
+        $refused = $this->preview($items, ['promo_code' => 'REAL50'])->assertStatus(422)->assertJsonValidationErrors('promo_code');
+        $this->assertStringContainsString("juda ko'p", (string) $refused->json('errors.promo_code.0'));
+        $wrong = $this->preview($items, ['promo_code' => 'GUESS21'])->assertStatus(422);
+        $this->assertSame($refused->json('errors.promo_code.0'), $wrong->json('errors.promo_code.0'));
+        $this->actingAs($this->customer, 'sanctum')->postJson('/api/v1/promo/validate', ['code' => 'REAL50', 'store_id' => $this->store->id])->assertStatus(429);
+
+        // The cart without a code is priced as always
+        $this->preview($items)->assertOk()->assertJsonPath('data.discount', '0.00');
+
+        // A minute later the code works
+        $this->travel(61)->seconds();
+        $this->preview($items, ['promo_code' => 'REAL50'])->assertOk()->assertJsonPath('data.discount', '25000.00');
+    }
+
+    public function test_checks_of_promo_validate_count_for_the_preview_too(): void
+    {
+        PromoCode::create(['code' => 'REAL50', 'type' => 'percentage', 'value' => 50, 'is_active' => true]);
+        for ($guess = 1; $guess <= 20; $guess++) {
+            $this->actingAs($this->customer, 'sanctum')->postJson('/api/v1/promo/validate', ['code' => 'GUESS' . $guess, 'store_id' => $this->store->id])->assertStatus(404);
+        }
+
+        $this->preview([['variant_id' => $this->soup->uuid, 'quantity' => 2]], ['promo_code' => 'REAL50'])
+            ->assertStatus(422)->assertJsonValidationErrors('promo_code');
+    }
+
+    /**
+     * The cart asks for the preview again on every change with the applied code in it: that is one code, checked once.
+     */
+    public function test_a_cart_with_an_applied_code_previews_as_often_as_a_cart_without(): void
+    {
+        PromoCode::create(['code' => 'REAL50', 'type' => 'percentage', 'value' => 50, 'is_active' => true]);
+        $this->actingAs($this->customer, 'sanctum')->postJson('/api/v1/promo/validate', ['code' => 'real50', 'store_id' => $this->store->id])->assertOk();
+
+        for ($change = 1; $change <= 45; $change++) {
+            $this->preview([['variant_id' => $this->soup->uuid, 'quantity' => 1 + $change % 3]], ['promo_code' => $change % 2 ? 'REAL50' : ' real50 '])
+                ->assertOk()->assertJsonPath('data.discount', fn (string $discount) => $discount !== '0.00');
+        }
+
+        // Two of the twenty checks went: the one of POST /promo/validate and the first preview with the code
+        for ($check = 1; $check <= 18; $check++) {
+            $this->actingAs($this->customer, 'sanctum')->postJson('/api/v1/promo/validate', ['code' => 'REAL50', 'store_id' => $this->store->id])->assertOk();
+        }
+        $this->actingAs($this->customer, 'sanctum')->postJson('/api/v1/promo/validate', ['code' => 'REAL50', 'store_id' => $this->store->id])->assertStatus(429);
+        // The applied code still previews: it is the same code
+        $this->preview([['variant_id' => $this->soup->uuid, 'quantity' => 2]], ['promo_code' => 'REAL50'])->assertOk();
+    }
+
     public function test_a_delivery_preview_adds_the_delivery_fee_and_matches_the_order_placed(): void
     {
         $settings = $this->store->payment_settings ?? [];

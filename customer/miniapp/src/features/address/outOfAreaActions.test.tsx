@@ -27,8 +27,19 @@ const pickupStores = [
   { id: 9, uuid: 'andijon-uuid', name: 'Andijon kabob', is_open: true, accepting_orders: true, min_distance: 4.26, pickup_branch_id: 90, review_count: 0 },
 ];
 
+// GET /locations: every region and district, switched on or not
+const locations = {
+  regions: [{ id: 1, name: 'Andijon viloyati', is_active: true }, { id: 2, name: 'Samarqand viloyati', is_active: false }],
+  districts: [
+    { id: 10, region_id: 1, name: 'Asaka tumani', is_active: true },
+    { id: 11, region_id: 1, name: 'Andijon tumani', is_active: false },
+    { id: 12, region_id: 1, name: 'Andijon shahri', is_active: false },
+  ],
+};
+
 let pickupAnswer: unknown = pickupStores;
 let demandAnswer = demand(false);
+let locationsAnswer: Promise<unknown> | null = null;
 
 beforeEach(() => {
   useLanguageStore.setState({ language: 'uz' });
@@ -38,6 +49,7 @@ beforeEach(() => {
   });
   pickupAnswer = pickupStores;
   demandAnswer = demand(false);
+  locationsAnswer = null;
   get.mockReset();
   post.mockReset();
   remove.mockReset();
@@ -46,6 +58,7 @@ beforeEach(() => {
     if (url === '/stores' && params.fulfilment === 'pickup') return Promise.resolve({ data: { success: true, data: pickupAnswer } });
     if (url === '/stores') return Promise.resolve({ data: { success: true, data: [], meta: { page: 1, per_page: 20, total: 0, last_page: 1 } } });
     if (url === '/area-demand') return Promise.resolve(demandAnswer);
+    if (url === '/locations') return locationsAnswer ?? Promise.resolve({ data: { success: true, data: locations } });
     return Promise.resolve({ data: { success: true, data: { categories: [], products: [], promos: [], highlight_product: null } } });
   });
   post.mockResolvedValue(demand(true));
@@ -93,15 +106,72 @@ describe('out of the delivery area: what the customer can do', () => {
     expect(screen.queryByText("Yaqin do'konlardan olib ketish")).not.toBeInTheDocument();
   });
 
-  it('sends the request with the rounded-by-the-server pin and the place names, then says it was sent', async () => {
+  it('sends the request with the names of the list the address text states, then says it was sent', async () => {
     await open();
 
     fireEvent.click(screen.getByRole('button', { name: "Do'kon ochilsa xabar bering" }));
     await flush();
 
+    // "Andijon tumani" is switched off: it is a row of GET /locations all the same
     expect(post).toHaveBeenCalledWith('/area-demand', { lat: 40.8, lng: 72.3, region: 'Andijon viloyati', district: 'Andijon tumani' });
     expect(screen.getByText("So'rov yuborildi")).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: "Do'kon ochilsa xabar bering" })).not.toBeInTheDocument();
+  });
+
+  // Review of X7 (privacy): the text of an address typed by hand never leaves the phone as a "district"
+  it('never sends typed address text: only the tags, or names of GET /locations', async () => {
+    useAddressStore.setState({
+      addresses: [{ id: 5, title: 'Uy', address: "Navoiy ko'chasi 12-uy 4-xonadon shahri, Vali aka viloyati", lat: 40.8, lng: 72.3, is_default: true }],
+      selectedAddressId: 5,
+    });
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: "Do'kon ochilsa xabar bering" }));
+    await flush();
+
+    expect(post).toHaveBeenCalledWith('/area-demand', { lat: 40.8, lng: 72.3, region: null, district: null });
+  });
+
+  it('sends the tags of a tagged address and asks for no list', async () => {
+    useAddressStore.setState({
+      addresses: [{ id: 5, title: 'Uy', address: "Navoiy ko'chasi 12-uy", lat: 40.8, lng: 72.3, is_default: true, region_id: 1, district_id: 10, region_name: 'Andijon viloyati', district_name: 'Asaka tumani' }],
+      selectedAddressId: 5,
+    });
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: "Do'kon ochilsa xabar bering" }));
+    await flush();
+
+    expect(post).toHaveBeenCalledWith('/area-demand', { lat: 40.8, lng: 72.3, region: 'Andijon viloyati', district: 'Asaka tumani' });
+    expect(get.mock.calls.some(([url]) => url === '/locations')).toBe(false);
+  });
+
+  it('sends the request without names when the list cannot be read', async () => {
+    locationsAnswer = Promise.reject(new Error('network'));
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: "Do'kon ochilsa xabar bering" }));
+    await flush();
+
+    expect(post).toHaveBeenCalledWith('/area-demand', { lat: 40.8, lng: 72.3, region: null, district: null });
+    expect(screen.getByText("So'rov yuborildi")).toBeInTheDocument();
+  });
+
+  // Review of X7: the exact pin is not sent at all; the point is rounded to about 100 m on the phone
+  it('rounds the pin to three decimals for the question, the request and the cancel', async () => {
+    useAddressStore.setState({
+      addresses: [{ id: 5, title: 'Uy', address: 'Kuyganyor, Andijon tumani, Andijon viloyati', lat: 40.80044, lng: 72.30051, is_default: true }],
+      selectedAddressId: 5,
+    });
+    await open();
+    expect(get).toHaveBeenCalledWith('/area-demand', { params: { lat: 40.8, lng: 72.301 } });
+
+    fireEvent.click(screen.getByRole('button', { name: "Do'kon ochilsa xabar bering" }));
+    await flush();
+    expect(post).toHaveBeenCalledWith('/area-demand', { lat: 40.8, lng: 72.301, region: 'Andijon viloyati', district: 'Andijon tumani' });
+
+    fireEvent.click(screen.getByRole('button', { name: "So'rovni bekor qilish" }));
+    await flush();
+    expect(remove).toHaveBeenCalledWith('/area-demand', { params: { lat: 40.8, lng: 72.301 } });
+    // The pickup list is measured from the pin itself
+    expect(get).toHaveBeenCalledWith('/stores', { params: { fulfilment: 'pickup', lat: 40.80044, lng: 72.30051 } });
   });
 
   it('shows a request made earlier as sent and lets the customer cancel it', async () => {

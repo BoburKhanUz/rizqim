@@ -95,6 +95,7 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('orders', fn (Request $request) => Limit::perMinute(10)->by($byUser($request)));
 
+        // Also counted by a POST /orders/preview that checks another promo code (CountPromoPreview: the same counter)
         RateLimiter::for('promo', fn (Request $request) => Limit::perMinute(20)->by($byUser($request)));
 
         // Audit au4: the cart's total preview (asked again after each settled change of the cart) and the payment link of

@@ -87,6 +87,40 @@ class PickupStoresTest extends TestCase
         $this->assertCount(3, $this->pickup('&radius_km=5000'));
     }
 
+    /**
+     * Review of X7: the cached candidates were keyed by the radius and the limit as well, so a client could make a
+     * new document (and its queries) with every value of either. One document per cell, built once with the largest
+     * radius and limit; the radius and the limit asked for are applied to it per request, with the same answers.
+     */
+    public function test_one_cached_document_per_cell_answers_every_radius_and_limit(): void
+    {
+        $this->withReadModel(true);
+        $near = $this->marketStore('Yaqin', 40.7800, 72.3400, 2);
+        $mid = $this->marketStore('Orta', 40.6400, 72.2400, 3);
+        $edge = $this->marketStore('Chetda', 40.4500, 72.3000, 3);  // about 39 km
+        $far = $this->marketStore('Uzoqroq', 40.1000, 72.3000, 3);  // about 78 km: past the default radius
+
+        $this->assertSame([$near->id, $mid->id, $edge->id], array_column($this->pickup(), 'id'));
+
+        $answers = [];
+        $tables = $this->tablesRead(function () use (&$answers) {
+            foreach (['&radius_km=30', '&radius_km=7', '&limit=1', '&limit=2&radius_km=45', '&radius_km=100', '&limit=20&radius_km=99'] as $query) {
+                $answers[$query] = array_column($this->pickup($query), 'id');
+            }
+        });
+        $this->assertSame([
+            '&radius_km=30' => [$near->id, $mid->id],
+            '&radius_km=7' => [$near->id],
+            '&limit=1' => [$near->id],
+            '&limit=2&radius_km=45' => [$near->id, $mid->id],
+            '&radius_km=100' => [$near->id, $mid->id, $edge->id, $far->id],
+            '&limit=20&radius_km=99' => [$near->id, $mid->id, $edge->id, $far->id],
+        ], $answers);
+        // Answered from the document of the first request: the store and branch tables are not read again
+        $this->assertNotContains('branches', $tables);
+        $this->assertNotContains('stores', $tables);
+    }
+
     public function test_the_point_is_required_and_a_change_is_seen_at_once(): void
     {
         $this->actingAs($this->customer, 'sanctum')->getJson('/api/v1/stores?fulfilment=pickup')->assertStatus(422);

@@ -94,7 +94,8 @@ class OwnerEmployeeController extends Controller
             \Illuminate\Support\Facades\Log::error("Failed to send employee invite to Telegram: " . $e->getMessage());
         }
 
-        $botUsername = $user->store->telegram_bot_username ?? config('services.telegram.bot_username');
+        // Always the platform bot: its /start is where an invite is accepted (a store's own bot accepts none)
+        $botUsername = config('services.telegram.bot_username');
         $inviteLink = "https://t.me/{$botUsername}?start=invite_{$token}";
 
         return $this->success([

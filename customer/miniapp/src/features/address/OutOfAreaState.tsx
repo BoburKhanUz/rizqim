@@ -7,24 +7,18 @@ import { hapticFeedback } from '../../lib/telegram';
 import { useLanguageStore } from '../../store/languageStore';
 import { useAddressStore } from '../../store/useAddressStore';
 import { toLatLng } from './coordinates';
-import { cancelAreaDemand, fetchAreaDemand, fetchPickupStores, formatDistanceKm, requestAreaDemand, type AreaDemandState, type PlaceNames } from './outOfAreaApi';
-import { namesInAddress } from './placeNames';
+import { areaPoint, cancelAreaDemand, fetchAreaDemand, fetchPickupStores, formatDistanceKm, placeNamesOf, requestAreaDemand, type AreaDemandState } from './outOfAreaApi';
 
 // No store's delivery area covers the selected address: said the same way on every list, never an empty page.
 // Wave X7: with a pin, two ways on are offered under the message: the nearest stores to collect an order from, and
-// "Do'kon ochilsa xabar bering" (the server keeps the pin rounded to about 100 m and writes once on Telegram).
+// "Do'kon ochilsa xabar bering" (asked for the pin rounded to about 100 m, with the region and district as names of
+// GET /locations and never as text of the address; the server writes once on Telegram).
 export default function OutOfAreaState() {
   const navigate = useNavigate();
   const t = useLanguageStore((state) => state.t);
   const { addresses, selectedAddressId } = useAddressStore();
   const address = addresses.find((entry) => entry.id === selectedAddressId) ?? addresses[0];
   const pin = address ? toLatLng(address.lat, address.lng) : null;
-  // The names the address was tagged with, else the ones its text states ("..., Andijon tumani, Andijon viloyati")
-  const stated = address ? namesInAddress(address.address) : { region: null, district: null };
-  const names: PlaceNames = {
-    region: address?.region_name ?? stated.region,
-    district: address?.district_name ?? stated.district,
-  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -39,7 +33,7 @@ export default function OutOfAreaState() {
         }
       />
       {pin && <PickupNearby lat={pin.lat} lng={pin.lng} />}
-      {pin && <NotifyWhenOpen lat={pin.lat} lng={pin.lng} names={names} />}
+      {pin && address && <NotifyWhenOpen {...areaPoint(pin.lat, pin.lng)} address={address} />}
     </div>
   );
 }
@@ -84,13 +78,14 @@ function PickupNearby({ lat, lng }: { lat: number; lng: number }) {
 }
 
 // "Do'kon ochilsa xabar bering": one request per pin, shown as sent once made, and the customer can take it back.
-function NotifyWhenOpen({ lat, lng, names }: { lat: number; lng: number; names: PlaceNames }) {
+// `lat` and `lng` are the rounded point (areaPoint), never the pin itself.
+function NotifyWhenOpen({ lat, lng, address }: { lat: number; lng: number; address: Parameters<typeof placeNamesOf>[0] }) {
   const t = useLanguageStore((state) => state.t);
   const client = useQueryClient();
   const key = ['area-demand', lat, lng] as const;
   const state = useQuery({ queryKey: key, queryFn: () => fetchAreaDemand(lat, lng), staleTime: 60_000, retry: 1 });
   const done = (next: AreaDemandState) => client.setQueryData(key, next);
-  const ask = useMutation({ mutationFn: () => requestAreaDemand(lat, lng, names), onSuccess: done });
+  const ask = useMutation({ mutationFn: async () => requestAreaDemand(lat, lng, await placeNamesOf(address)), onSuccess: done });
   const cancel = useMutation({ mutationFn: () => cancelAreaDemand(lat, lng), onSuccess: done });
 
   // Unknown (still loading, failed) or switched off: no button rather than one that cannot work

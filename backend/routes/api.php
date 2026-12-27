@@ -81,7 +81,9 @@ Route::prefix('v1')->group(function () {
         // P1-21: an Idempotency-Key header makes a retried checkout return the first order instead of placing another
         Route::post('/orders', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'store'])->middleware(['throttle:orders', \App\Http\Middleware\EnsureIdempotency::class . ':orders.store']);
         // Audit au4 F1: what POST /orders would charge (packaging, promo, delivery fee), priced by the same code; writes nothing
-        Route::post('/orders/preview', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'preview'])->middleware('throttle:order-preview');
+        // A preview that checks another promo code counts against the limit of POST /promo/validate (CountPromoPreview)
+        Route::post('/orders/preview', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'preview'])
+            ->middleware(['throttle:order-preview', \App\Http\Middleware\CountPromoPreview::class]);
         // Audit au4 F2: the checkout link of the caller's own unpaid online order, again (not bound to a tenant, like cancel)
         Route::post('/orders/{uuid}/payment-link', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'paymentLink'])->middleware('throttle:order-payment-link');
         Route::post('/orders/{uuid}/complete', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'complete'])->middleware('tenant');

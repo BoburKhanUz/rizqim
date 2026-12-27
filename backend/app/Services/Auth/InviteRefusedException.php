@@ -14,7 +14,9 @@ use Illuminate\Http\JsonResponse;
  *   invite used to take the id away from that account on its own ("moving seats"); one tap on a link somebody sent
  *   then locked an owner out of their store. Now the other store's owner removes the person from the staff list first
  *   (the account becomes a customer account or goes), then the invite works. No confirm step replaces this: a confirm
- *   a phished owner taps is the same lockout.
+ *   a phished owner taps is the same lockout. Only a LIVE seat refuses (InviteSeats: the store is switched on and
+ *   the person is not blocked there, or the seat is an owner's); a seat in a deleted or switched-off store, or one
+ *   the person is blocked on, is released when the invite is applied (InviteSeats::release).
  * - `invite_owner_account`: the Telegram id is the owner of the inviting store itself. An invite never changes an
  *   owner's role (ownership moves with POST /owner/employees/transfer).
  *
@@ -37,17 +39,16 @@ class InviteRefusedException extends \RuntimeException
      */
     public static function for(User $invite, string $telegramId): ?self
     {
-        $held = User::where('telegram_id', $telegramId)
-            ->where('id', '!=', $invite->id)
-            ->whereNotNull('store_id')
-            ->where('role', '!=', UserRole::CUSTOMER->value)
-            ->get(['id', 'store_id', 'role']);
-
-        if ($held->contains(fn (User $account) => (int) $account->store_id !== (int) $invite->store_id)) {
+        if (InviteSeats::holdsLiveSeat($invite, $telegramId)) {
             return new self(self::ANOTHER_STORE);
         }
 
-        if ($held->contains(fn (User $account) => $account->role === UserRole::OWNER)) {
+        $ownsThisStore = User::where('telegram_id', $telegramId)
+            ->where('id', '!=', $invite->id)
+            ->where('store_id', $invite->store_id)
+            ->where('role', UserRole::OWNER->value)
+            ->exists();
+        if ($ownsThisStore) {
             return new self(self::OWNER_ACCOUNT);
         }
 
