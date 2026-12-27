@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useCartStore } from '../store/cartStore';
 import { hapticFeedback } from '../lib/telegram';
@@ -73,6 +74,29 @@ export default function StoreDetail() {
       cancelled = true;
     };
   }, [uuid, reloadKey]);
+
+  // Reads the menu again behind the one on the screen when the queries of ['market'] are asked for anew: the installed
+  // app does so after a while in the background (features/appshell/ShellRouting.tsx). By itself it asks for nothing,
+  // and a read that fails leaves the menu as it is
+  useQuery({
+    queryKey: ['market', 'store-page', uuid] as const,
+    queryFn: async ({ signal }) => {
+      const { data } = await api.get<ApiResponse<StoreCatalog>>(`/catalog?store_id=${uuid}`, { signal });
+      if (data.success && !signal.aborted) {
+        setError(null);
+        setStore(data.data.store);
+        setCategories(data.data.categories);
+        setProducts(data.data.products);
+        setCatalogAvailability(data.data.availability);
+      }
+      return true;
+    },
+    initialData: true,
+    enabled: Boolean(uuid),
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  });
 
   // A promo banner links here with ?product_id=...: that product's selector opens once the menu has loaded,
   // until the customer closes it.
@@ -205,7 +229,7 @@ export default function StoreDetail() {
         {store.banner_url && <img src={store.banner_url} alt="" className="size-full object-cover" />}
         <div className="absolute inset-x-3 top-3 flex items-center justify-between">
           {!isTelegramHost() ? (
-            <IconButton icon={ArrowLeft} label="Orqaga" variant="surface" onClick={() => navigate('/')} />
+            <IconButton icon={ArrowLeft} label="Orqaga" variant="surface" onClick={() => ((window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate('/', { replace: true }))} />
           ) : (
             <span />
           )}

@@ -1,0 +1,70 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { queryClient } from '../../../lib/queryClient';
+import { currentTelegramId } from '../../../lib/session';
+import api from '../../../services/api';
+import { useAuthStore } from '../../../store/authStore';
+import { sessionBridge } from '../session/bridge';
+import { account, onAccount, openPath, reread, sendToken } from './effects';
+
+vi.mock('../session/bridge', () => ({ sessionBridge: vi.fn() }));
+
+beforeEach(() => {
+  window.history.replaceState(null, '', '/cart');
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  useAuthStore.setState({ token: null, user: null });
+});
+
+describe('what the phone’s events do in the app', () => {
+  it('opens a path in the running router: a page more in the history', () => {
+    window.history.replaceState({ idx: 2 }, '', '/cart');
+    const moved = vi.fn();
+    window.addEventListener('popstate', moved, { once: true });
+    const pages = window.history.length;
+    openPath('/orders');
+    expect(window.location.pathname).toBe('/orders');
+    expect(window.history.state).toMatchObject({ idx: 3 });
+    expect(window.history.length).toBe(pages + 1);
+    expect(moved).toHaveBeenCalledTimes(1);
+  });
+
+  it('sets the first page before the router is there', () => {
+    const pages = window.history.length;
+    openPath('/orders');
+    expect(window.location.pathname).toBe('/orders');
+    expect(window.history.length).toBe(pages);
+  });
+
+  it('does not open the page that is open', () => {
+    window.history.replaceState({ idx: 2 }, '', '/orders');
+    const pages = window.history.length;
+    openPath('/orders');
+    expect(window.history.length).toBe(pages);
+  });
+
+  it('reads again what is on the screen, and joins a read that runs', () => {
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue();
+    reread();
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith(undefined, { cancelRefetch: false });
+  });
+
+  it('names who is signed in and tells when that changes', () => {
+    const changed = vi.fn();
+    onAccount(changed);
+    expect(account()).toBeNull();
+    // The unit tests run with Telegram's half of the platform, whose guard keeps only the Telegram user's own session
+    useAuthStore.setState({ token: 't', user: { id: 7, telegram_id: currentTelegramId() } as never });
+    expect(account()).toBe('7');
+    expect(changed).toHaveBeenCalledTimes(1);
+    useAuthStore.setState({ token: 't2' });
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it('registers the phone with its token', async () => {
+    vi.mocked(sessionBridge).mockReturnValue({ device: async () => ({ uuid: 'u-1', platform: 'android', appVersion: '1.2.0' }) } as never);
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} });
+    await sendToken('fcm');
+    expect(post).toHaveBeenCalledExactlyOnceWith('/devices', { type: 'customer_mobile', uuid: 'u-1', platform: 'android', app_version: '1.2.0', push_token: 'fcm' });
+  });
+});

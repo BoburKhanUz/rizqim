@@ -28,6 +28,8 @@ import { getNavItems, getRootPaths } from './components/navigation/navItems';
 import { BottomDock } from './components/ui/BottomDock';
 import { Button } from '@rizqim/ui';
 import { DialogHost } from './components/ui/DialogHost';
+import { ShellRouting } from './features/appshell/ShellRouting';
+import { useReloads } from './features/appshell/reload';
 import { MainButtonHost } from './components/ui/MainButtonHost';
 import type { User } from './types';
 
@@ -179,6 +181,7 @@ function AppContent() {
   useRealtimeOrders(); // order events over the socket, once signed in (a no-op without VITE_REVERB_APP_KEY)
   const rootPaths = useMemo(() => getRootPaths(user?.role), [user?.role]);
   useTelegramBackButton(rootPaths);
+  const reloads = useReloads(); // the installed app's "try again"; always 0 in Telegram
 
   useEffect(() => {
     initTelegramApp();
@@ -208,7 +211,11 @@ function AppContent() {
       {/* Automatically Prompts User for Phone Number on first login if not yet provided */}
       {platform.features.phonePrompt && <PhonePromptModal />}
 
-      <RouteErrorBoundary resetKey={location.pathname}>
+      {/* What the pages share (features/appshell): the kept scroll position; in the installed app also the system
+          back, pull to refresh and the refresh on coming back */}
+      <ShellRouting tabs={rootPaths} />
+
+      <RouteErrorBoundary key={reloads} resetKey={location.pathname}>
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route path="/" element={<HomeRoute />} />
@@ -255,9 +262,14 @@ function OfflineScreen() {
 
 function App() {
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
+  // Opened without a connection: there is nothing to show yet, whichever build it is
+  const [startedOffline, setStartedOffline] = useState(isOffline);
 
   useEffect(() => {
-    const handleOnline = () => setIsOffline(false);
+    const handleOnline = () => {
+      setIsOffline(false);
+      setStartedOffline(false);
+    };
     const handleOffline = () => setIsOffline(true);
 
     window.addEventListener('online', handleOnline);
@@ -269,7 +281,8 @@ function App() {
     };
   }, []);
 
-  if (isOffline) {
+  // The installed app keeps its page and says so in a line above it (features/appshell/AppFrame.tsx)
+  if (isOffline && (startedOffline || !platform.features.offlineStrip)) {
     return <OfflineScreen />;
   }
 

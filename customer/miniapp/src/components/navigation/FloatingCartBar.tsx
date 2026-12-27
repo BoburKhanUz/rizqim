@@ -4,6 +4,7 @@ import { useCartStore } from '../../store/cartStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { formatMoney } from '../../lib/format';
 import { hapticFeedback } from '../../lib/telegram';
+import { useKeyboard } from '../../platform/hooks';
 
 // The "view cart" bar of the shop screens, in the bottom dock right above the navigation.
 export function FloatingCartBar() {
@@ -13,7 +14,9 @@ export function FloatingCartBar() {
   const totalItems = useCartStore((state) => state.getTotalItems());
   const totalAmount = useCartStore((state) => state.getSubtotal());
 
-  if (totalItems === 0) return null;
+  const { open: typing } = useKeyboard();
+
+  if (totalItems === 0 || typing) return null;
 
   return (
     <div className="px-4 pb-3 animate-scale-up">

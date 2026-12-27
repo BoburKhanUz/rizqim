@@ -40,7 +40,7 @@ export interface FakeNative {
 export async function installFakeNative(page: Page, options: FakeNativeOptions = {}): Promise<FakeNative> {
   await page.addInitScript(({ key, startLink, pushPermission, pushToken }) => {
     const calls: { method: string; args: unknown[] }[] = []
-    const listeners: Record<string, Set<(payload?: unknown) => void>> = { back: new Set(), active: new Set(), push: new Set(), link: new Set() }
+    const listeners: Record<string, Set<(payload?: unknown) => void>> = { back: new Set(), active: new Set(), push: new Set(), link: new Set(), keyboard: new Set() }
     const keyboard = { open: false, height: 0 }
     let permission: string = 'prompt'
     const record = (method: string, ...args: unknown[]) => {
@@ -58,10 +58,12 @@ export async function installFakeNative(page: Page, options: FakeNativeOptions =
       share: (url: string, text: string) => record('share', url, text),
       restart: () => record('restart'),
       onBack: subscribe('back', 'onBack'),
+      toBackground: () => record('toBackground'),
       onActive: subscribe('active', 'onActive'),
       startLink: () => startLink,
       onStartLink: subscribe('link', 'onStartLink'),
       keyboard: () => ({ ...keyboard }),
+      onKeyboard: subscribe('keyboard', 'onKeyboard'),
       push: {
         permission: () => Promise.resolve(permission),
         request: () => {
@@ -82,6 +84,7 @@ export async function installFakeNative(page: Page, options: FakeNativeOptions =
       __keyboard: (height: number) => {
         keyboard.open = height > 0
         keyboard.height = height
+        for (const listener of [...listeners.keyboard]) listener()
       },
     }
     Object.defineProperty(window, key, { configurable: true, value: bridge })

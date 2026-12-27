@@ -1,10 +1,12 @@
-// The native side of the installed app, as far as the web code calls it. One narrow object: the real one is built from
-// the Capacitor plugins by C1-N (this file is where `@capacitor/*` is imported, and nowhere else); until then, and in a
-// plain browser, the web defaults below. NOT part of the frozen contract (../types.ts): C1-N owns this shape.
+// The native side of the installed app, as far as the web code calls it. One narrow object: in the app it is built from
+// the Capacitor plugins (./native/capacitor.ts, the only place that imports `@capacitor/*`); in a plain browser it is the
+// web defaults below. NOT part of the frozen contract (../types.ts): C1-N owns this shape.
 //
 // The Playwright `app` project runs the app build in a browser with a fake of this object (e2e/app/fakeNative.ts). It
 // is only honoured in a build made with VITE_FAKE_NATIVE=true: a release build never reads it.
 import type { HapticStyle, KeyboardState, PushAccess } from '../types';
+import { capacitorBridge } from './native/capacitor';
+import type { SessionBridge } from './session/SessionBridge';
 
 export interface NativeBridge {
   haptic(style: HapticStyle): void;
@@ -18,6 +20,8 @@ export interface NativeBridge {
   restart(): void;
   /** The system back (Android button and gesture). Returns the unsubscribe. */
   onBack(listener: () => void): () => void;
+  /** Puts the app in the background without closing it (App.minimizeApp): the back on the first screen. */
+  toBackground(): void;
   /** The app came to the front. Returns the unsubscribe. */
   onActive(listener: () => void): () => void;
   /**
@@ -29,7 +33,13 @@ export interface NativeBridge {
   /** The same, for a link or notification that arrives while the app is running. Returns the unsubscribe. */
   onStartLink(listener: (opened: { param: string; id: string }) => void): () => void;
   keyboard(): KeyboardState;
+  /** `keyboard()` has changed (it opened, closed or grew). Returns the unsubscribe. */
+  onKeyboard(listener: () => void): () => void;
+  /** 'android' or 'ios'; undefined in a plain browser. */
+  hostName(): string | undefined;
   push: PushAccess;
+  /** The session plugin (./session/SessionBridge.ts); absent in a plain browser. */
+  session?: SessionBridge;
 }
 
 export const FAKE_NATIVE_KEY = '__rizqimNative';
@@ -47,10 +57,13 @@ const web: NativeBridge = {
   },
   restart: () => window.location.reload(),
   onBack: () => () => {},
+  toBackground: () => {},
   onActive: () => () => {},
   startLink: () => undefined,
   onStartLink: () => () => {},
   keyboard: () => ({ open: false, height: 0 }),
+  onKeyboard: () => () => {},
+  hostName: () => undefined,
   push: {
     permission: () => Promise.resolve('unsupported'),
     request: () => Promise.resolve('unsupported'),
@@ -67,5 +80,5 @@ export function native(): NativeBridge {
     const fake = (window as unknown as Record<string, Partial<NativeBridge> | undefined>)[FAKE_NATIVE_KEY];
     if (fake) return { ...web, ...fake, push: { ...web.push, ...fake.push } };
   }
-  return web;
+  return capacitorBridge() ?? web;
 }

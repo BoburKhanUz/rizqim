@@ -52,7 +52,7 @@ export function SellerInfo({
       )}
       <p className="text-fg-muted">
         <span className="font-bold text-fg">{t('sellerComplaint')}: </span>
-        <Link to="/complaints" onClick={() => hapticFeedback('light')} className="font-medium text-brand underline underline-offset-2">
+        <Link to="/complaints" onClick={() => hapticFeedback('light')} className="tap-area font-medium text-brand underline underline-offset-2">
           {t('sellerComplaintText')}
         </Link>
         {fields.complaint_contact && <span className="select-text"> {t('sellerComplaintContact', { contact: fields.complaint_contact })}</span>}

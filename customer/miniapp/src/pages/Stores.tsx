@@ -80,7 +80,7 @@ export default function Stores() {
       <Link
         to="/stores/ranking"
         onClick={() => hapticFeedback('light')}
-        className="-mt-2 self-start text-footnote font-medium text-brand underline underline-offset-2"
+        className="tap-area -mt-2 self-start text-footnote font-medium text-brand underline underline-offset-2"
       >
         {t('rankingLink')}
       </Link>

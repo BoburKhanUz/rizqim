@@ -17,6 +17,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@capacitor/core": "9.2.1",
     "@rizqim/api-client": "file:../../packages/ts/api-client",
     "@rizqim/staff": "file:../../packages/ts/staff",
     "@rizqim/ui": "file:../../packages/ts/ui",

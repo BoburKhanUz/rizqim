@@ -11,6 +11,7 @@ import { getApiErrorMessage } from '../lib/apiError';
 import { formatDateTime, formatMoney, formatOrderCode } from '../lib/format';
 import { TONE_BADGE, type StatusTone } from '../lib/orderStatus';
 import { mergeOrders, useOrderHistory, useOrders } from '../hooks/useOrders';
+import { useOffline } from '../platform/hooks';
 import { useLanguageStore, type TranslationKey } from '../store/languageStore';
 import { useAuthStore } from '../store/authStore';
 import { Button, Card, EmptyState, InlineError, PageHeader, Section, cx } from '../components/ui';
@@ -133,6 +134,8 @@ export default function Complaints() {
 
   const userRole = user?.role || 'customer';
   const isBusinessUser = userRole === 'owner' || userRole === 'manager';
+
+  const { offline } = useOffline();
 
   const submitComplaint = useMutation({
     mutationFn: async (payload: NewComplaint) => {
@@ -291,7 +294,7 @@ export default function Complaints() {
               />
             </div>
 
-            <Button type="submit" size="lg" fullWidth icon={Send} loading={submitComplaint.isPending}>
+            <Button type="submit" size="lg" fullWidth icon={Send} loading={submitComplaint.isPending} disabled={offline}>
               {t('complaintSubmit')}
             </Button>
           </form>
@@ -371,7 +374,7 @@ export default function Complaints() {
                   {/* The customer may take an answered complaint to a moderator */}
                   {!isBusinessUser && complaint.status === 'owner_replied' && (
                     <div className="flex justify-end border-t border-line pt-3">
-                      <Button variant="secondary" icon={ShieldAlert} onClick={() => void handleEscalate(complaint.id)} disabled={escalateComplaint.isPending}>
+                      <Button variant="secondary" icon={ShieldAlert} onClick={() => void handleEscalate(complaint.id)} disabled={offline || escalateComplaint.isPending}>
                         {t('complaintEscalate')}
                       </Button>
                     </div>

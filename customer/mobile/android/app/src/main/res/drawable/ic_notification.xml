@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark in one colour, for the status bar -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <group android:scaleX="0.0268" android:scaleY="0.0268" android:translateX="-3.866" android:translateY="-4.134">
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M235 800L405 345C440 290 490 255 560 255H800C920 255 995 340 995 450C995 560 930 685 800 685L790 686C700 686 600 690 540 735C470 785 425 860 390 930C380 945 370 948 355 948H190C225 850 340 740 480 668C540 638 590 612 606 606C500 625 400 660 330 712C290 742 260 772 235 800ZM497 555C505 490 560 430 650 428C740 430 795 490 802 555ZM637,402a22,22 0,1 0,44 0a22,22 0,1 0,-44 0zM479,577H818a14,14 0,0 1,0 28H479a14,14 0,0 1,0 -28z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M543 766C600 730 680 708 780 710C805 711 815 722 822 730L978 948H712C690 948 672 940 660 925Z" />
+    </group>
+</vector>

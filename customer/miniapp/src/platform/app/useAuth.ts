@@ -1,8 +1,9 @@
+import { useAuthStore } from '../../store/authStore';
 import type { PlatformSession } from '../types';
 
-const SIGNED_OUT: PlatformSession = { isAuthenticating: false, error: null, reopen: false, isAuthenticated: false, token: null, user: null };
-
-// PlatformAccount.useSession in the installed app (the name is the one hooks/useTelegramAuth.ts keeps). C1-W2: the
-// session of the signed-in account. Until then nobody is signed in, and the Gate (./Gate.tsx) never lets the app's
-// screens render.
-export const useTelegramAuth = (): PlatformSession => SIGNED_OUT;
+// PlatformAccount.useSession in the installed app (the name is the one hooks/useTelegramAuth.ts keeps): the signed-in
+// account. The Gate (./Gate.tsx) renders the app's screens only while there is one, so they never see it signing in or fail.
+export const useTelegramAuth = (): PlatformSession => {
+  const { token, user, isAuthenticated } = useAuthStore();
+  return { isAuthenticating: false, error: null, reopen: false, isAuthenticated, token, user };
+};

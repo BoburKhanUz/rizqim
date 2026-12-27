@@ -1,0 +1,112 @@
+// The agreement between the sign-in code (C1-W2, this folder) and the native session plugin (C1-N: customer/mobile and
+// src/platform/app/native). Plan 3.2 and 8.
+//
+// The rule it exists for: THE REFRESH TOKEN NEVER REACHES JAVASCRIPT. Every call whose answer can carry one is sent by the
+// plugin itself; it writes `refresh_token` to the Keystore-backed store and hands the page the same answer without
+// `refresh_token` and `refresh_token_expires_at`. The page sees the 15-minute access token only, and keeps it in memory.
+//
+// C1-N: put the implementation on the native object as `session` (NativeBridge.session in ../native.ts). In a page without
+// one the sign-in says that it cannot work here; a build made with VITE_FAKE_NATIVE=true uses ./fakeSessionBridge.ts.
+//
+// General rules for the plugin
+// - Requests go to `<VITE_API_URL><path>` as JSON with `Accept: application/json`. The page passes no address and no
+//   header; the plugin knows the API address of its build (https only in a release).
+// - The plugin adds `device: {type: "customer_mobile", uuid, name, platform, app_version, push_token?}` to `verify` and
+//   `device_uuid` to `refresh`. `uuid` is made once per install, kept in the native store, survives a sign-out and is never
+//   logged.
+// - A promise of this interface is never rejected for what the server or the network did: no answer is `status: 0`.
+//   It may reject only when the plugin itself is broken (the page then shows the "try again" text).
+// - Calls that write the session (the sign-in steps, `refresh`, `signOut`) run one after another inside the plugin: a
+//   sign-out waits for a running refresh and then ends the session with the NEWEST refresh token.
+// - Nothing of a request or an answer goes to the system log.
+
+/** POST paths behind each step: the plugin sends to these and to no other. */
+export const SESSION_PATHS = {
+  verify: '/auth/phone/verify',
+  selectAccount: '/auth/phone/select-account',
+  approval: '/auth/phone/approval',
+  decline: '/auth/phone/approval/decline',
+  claim: '/auth/phone/claim',
+  refresh: '/auth/refresh',
+  signOut: '/auth/logout',
+} as const;
+
+/** Never in anything handed to the page, at any depth. */
+export const NATIVE_ONLY_FIELDS = ['refresh_token', 'refresh_token_expires_at'] as const;
+
+/** The server's answer as it came, minus NATIVE_ONLY_FIELDS. */
+export interface SessionAnswer {
+  /** The HTTP status; 0: no answer (no connection, time-out after 20 s, TLS failure). */
+  status: number;
+  /** `data` of the body: an object, or null when there is none (`[]` from PHP is null too). */
+  data: Record<string, unknown> | null;
+  /** `message` of the body, '' when there is none. */
+  message: string;
+  /** The Retry-After header in seconds, on 429 and 503; null: not said. */
+  retryAfter: number | null;
+}
+
+/** The session the plugin holds, as much of it as the page may know. */
+export interface HeldSession {
+  accessToken: string;
+  /** ISO 8601. The page renews a minute before it. */
+  accessTokenExpiresAt: string;
+}
+
+export type RefreshOutcome =
+  /** A new pair was stored; this is its access token. */
+  | { state: 'renewed'; session: HeldSession }
+  /** The server refused the refresh token (401, or 403 with a reason), or there is none: the plugin wiped the session. */
+  | { state: 'ended'; reason: string | null }
+  /** No answer, 429 or 5xx: the session is untouched and may be tried again. */
+  | { state: 'unavailable'; status: number };
+
+export interface SessionDevice {
+  /** The install's own id (see above). The page shows it nowhere and keeps no copy. */
+  uuid: string;
+  platform: 'android' | 'ios';
+  /** Semver, sent as X-Rizqim-App-Version with GET /app/config. */
+  appVersion: string;
+}
+
+export interface SessionBridge {
+  /* The sign-in steps. When `status` is 200 and `data.token` is there, the plugin stores the pair BEFORE it resolves
+     (replacing any session it held), so a killed app is signed in when it opens again. */
+  verify(input: { phone: string; code: string }): Promise<SessionAnswer>;
+  selectAccount(input: { selection_token: string; ref: string }): Promise<SessionAnswer>;
+  approval(input: { approval_token: string }): Promise<SessionAnswer>;
+  decline(input: { approval_token: string }): Promise<SessionAnswer>;
+  claim(input: { claim_token: string; answer: 'mine' | 'not_mine' }): Promise<SessionAnswer>;
+
+  /** The stored session, also when its access token ran out (the page then calls `refresh`); null: signed out. No request. */
+  current(): Promise<HeldSession | null>;
+
+  /** Spends the stored refresh token. The plugin runs one at a time: a call made meanwhile gets the same outcome. */
+  refresh(): Promise<RefreshOutcome>;
+
+  /**
+   * Ends the session: POST /auth/logout, ALWAYS with `refresh_token` in the body (and the access token as the bearer when
+   * there is one), then wipes the session and `store` whatever the server said. With no answer (`told: false`) the plugin
+   * keeps that refresh token in a slot of its own, used for nothing but sending this sign-out again at the next start.
+   */
+  signOut(): Promise<{ told: boolean }>;
+
+  device(): Promise<SessionDevice>;
+
+  /**
+   * Small values that must not lie in the WebView's localStorage (the signed-in person, the open checkout attempt).
+   * Encrypted at rest, wiped by `signOut` and by a refresh that ended. Keys: [a-z0-9_.:-]{1,64}; values up to 64 KB.
+   */
+  store: {
+    get(key: string): Promise<string | null>;
+    set(key: string, value: string): Promise<void>;
+    remove(key: string): Promise<void>;
+  };
+
+  /**
+   * One-time code from the SMS, where the platform hands it over without a permission (Android: SMS User Consent, which asks
+   * the person; no READ_SMS). Calls `onCode` with the six digits at most once. Returns the function that stops listening.
+   * Optional: without it the keyboard's own suggestion (autocomplete="one-time-code") is what there is.
+   */
+  listenForCode?(onCode: (code: string) => void): () => void;
+}

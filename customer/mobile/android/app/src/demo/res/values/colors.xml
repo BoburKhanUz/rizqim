@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The sample is told apart on the home screen by its icon too -->
+    <color name="icon_background">#FFD9A0</color>
+</resources>

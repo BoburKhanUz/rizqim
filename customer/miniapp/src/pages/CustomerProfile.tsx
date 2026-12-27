@@ -19,6 +19,7 @@ import { getApiFieldError, logApiError } from '../lib/apiError';
 import { formatMoney } from '../lib/format';
 import { showAlert, showConfirm } from '../lib/dialogs';
 import { NotificationBell } from '../components/catalog/NotificationBell';
+import { useOffline } from '../platform/hooks';
 import { useLanguageStore } from '../store/languageStore';
 import { Button, Card, IconButton, PageHeader, Section, cx, fieldClass } from '../components/ui';
 import { normalizeUser } from '../lib/user';
@@ -130,6 +131,7 @@ export default function CustomerProfile() {
     }).catch(err => logApiError('Failed to load orders:', err));
   }, [updateUser, setSmsVerificationRequired]);
 
+  const { offline } = useOffline();
   const username = user?.telegram_username ? `@${user.telegram_username}` : "";
   const userFullName = user?.name || t('profileGuest');
 
@@ -344,7 +346,7 @@ export default function CustomerProfile() {
               >
                 {t('cancel')}
               </Button>
-              <Button type="submit" loading={isSavingProfile}>
+              <Button type="submit" loading={isSavingProfile} disabled={offline}>
                 {isSavingProfile ? t('saving') : t('save')}
               </Button>
             </div>

@@ -3,7 +3,9 @@
 // the native calls in ./native.ts (C1-N), the shell behaviour (C1-W3).
 import type { PlatformDevice } from '../types';
 import { onPageHidden, onPageVisible } from '../visibility';
+import { reloadPage } from '../../features/appshell/reload';
 import { nativeMainButton, nativePopup, showTelegramBackButton, startTelegramChrome, applySafeAreas, useThemeStore } from './chrome';
+import { loadAppConfig } from './gate/appConfig';
 import { launchStart } from './launchData';
 import { native } from './native';
 
@@ -27,11 +29,10 @@ export const device: PlatformDevice = {
     const system = typeof navigator === 'undefined' ? '' : (navigator.language ?? '').slice(0, 2).toLowerCase();
     return LANGUAGES.includes(system) ? system : undefined;
   },
-  // C1-N: `android` / `ios` from the shell
-  hostName: () => undefined,
+  hostName: () => native().hostName(),
   close: () => native().restart(),
-  // C1-W3: send the requests again and reset the error boundary, without a page reload
-  reload: () => native().restart(),
+  // The page is drawn anew and its requests are sent again, without a page reload
+  reload: () => reloadPage(() => native().restart()),
   // C1-N: the shell's own state change for background and foreground
   lifecycle: () => ({ onActivated: (listener) => native().onActive(listener), onBackground: onPageHidden, onForeground: onPageVisible }),
 
@@ -43,6 +44,6 @@ export const device: PlatformDevice = {
   insets: () => applySafeAreas(),
   keyboard: () => native().keyboard(),
   push: () => native().push,
-  // C1-W3: GET /app/config
-  update: () => Promise.resolve('ok'),
+  // GET /app/config (./gate/appConfig.ts)
+  update: () => loadAppConfig().then((config) => config.release),
 };

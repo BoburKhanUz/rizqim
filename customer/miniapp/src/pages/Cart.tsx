@@ -44,6 +44,7 @@ import { formatMoney } from '../lib/format';
 import { isAcceptingOrders, NOT_ACCEPTING_TEXT } from '../lib/marketplace';
 import { getPaymentMethodLabel } from '../lib/paymentMethod';
 import { nearestBranchId, pickupBranchHint } from '../lib/pickupBranch';
+import { useOffline } from '../platform/hooks';
 import { useLanguageStore, type TranslationKey } from '../store/languageStore';
 import { parseAmount, toAmount } from '../lib/money';
 import { getProductBasePrice, getStoreInfo, parsePrice } from '../lib/catalog';
@@ -168,6 +169,7 @@ export default function Cart() {
     setAddressDraft((prev) => ({ ...prev, ...patch }));
   }, []);
 
+  const { offline } = useOffline();
   const [isOrdering, setIsOrdering] = useState(false);
   const orderingRef = useRef(false);
   // One Idempotency-Key per checkout attempt, kept while the attempt is retried. The open attempt is persisted with the
@@ -1264,7 +1266,7 @@ export default function Cart() {
                     aria-label={t('cartPromo')}
                     className={`${fieldClass} flex-1`}
                   />
-                  <Button onClick={() => applyPromoCode(promoCodeInput)}>{t('cartApply')}</Button>
+                  <Button onClick={() => applyPromoCode(promoCodeInput)} disabled={offline}>{t('cartApply')}</Button>
                 </div>
               )}
             </>

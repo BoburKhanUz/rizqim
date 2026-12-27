@@ -1,0 +1,110 @@
+// A stand-in for the native session plugin in a plain browser: the unit tests and the web demo of the app build. It talks to
+// the API with fetch and, like the plugin, hands out answers without the refresh token. It is in JavaScript, so it protects
+// nothing: a release build never holds it (./bridge.ts). The e2e's fake keeps its half outside the page (e2e/app/sessionServer.ts).
+import { NATIVE_ONLY_FIELDS, SESSION_PATHS, type HeldSession, type RefreshOutcome, type SessionAnswer, type SessionBridge, type SessionDevice } from './SessionBridge';
+
+interface FakeOptions {
+  baseUrl?: string;
+  device?: SessionDevice;
+  send?: typeof fetch;
+}
+
+type Body = Record<string, unknown>;
+
+const isRecord = (value: unknown): value is Body => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function withoutNativeFields(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutNativeFields);
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(
+    Object.entries(value).filter(([name]) => !(NATIVE_ONLY_FIELDS as readonly string[]).includes(name)).map(([name, inner]) => [name, withoutNativeFields(inner)]),
+  );
+}
+
+export function createFakeSessionBridge(options: FakeOptions = {}): SessionBridge {
+  const baseUrl = options.baseUrl ?? (import.meta.env.VITE_API_URL || '/api/v1');
+  const send: typeof fetch = options.send ?? ((...args) => fetch(...args));
+  const device: SessionDevice = options.device ?? { uuid: '0190a3b0-0000-7000-8000-00000000feed', platform: 'android', appVersion: '0.0.0' };
+  const values = new Map<string, string>();
+  let held: (HeldSession & { refreshToken: string }) | null = null;
+  let refreshing: Promise<RefreshOutcome> | null = null;
+
+  const post = async (path: string, body: Body, bearer?: string): Promise<{ answer: SessionAnswer; data: Body | null }> => {
+    try {
+      const response = await send(`${baseUrl}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) },
+        body: JSON.stringify(body),
+      });
+      const parsed: unknown = await response.json().catch(() => null);
+      const data = isRecord(parsed) && isRecord(parsed.data) ? parsed.data : null;
+      const wait = Number(response.headers?.get('Retry-After') ?? NaN);
+      return {
+        data,
+        answer: {
+          status: response.status,
+          data: withoutNativeFields(data) as Body | null,
+          message: isRecord(parsed) && typeof parsed.message === 'string' ? parsed.message : '',
+          retryAfter: Number.isFinite(wait) ? wait : null,
+        },
+      };
+    } catch {
+      return { data: null, answer: { status: 0, data: null, message: '', retryAfter: null } };
+    }
+  };
+
+  const keep = (data: Body | null): HeldSession | null => {
+    if (!data || typeof data.token !== 'string' || typeof data.refresh_token !== 'string') return null;
+    held = { accessToken: data.token, accessTokenExpiresAt: String(data.token_expires_at ?? ''), refreshToken: data.refresh_token };
+    return { accessToken: held.accessToken, accessTokenExpiresAt: held.accessTokenExpiresAt };
+  };
+
+  const step = async (path: string, body: Body): Promise<SessionAnswer> => {
+    const { answer, data } = await post(path, body);
+    if (answer.status === 200) keep(data);
+    return answer;
+  };
+
+  const wipe = () => {
+    held = null;
+    values.clear();
+  };
+
+  const runRefresh = async (): Promise<RefreshOutcome> => {
+    if (!held) return { state: 'ended', reason: null };
+    const { answer, data } = await post(SESSION_PATHS.refresh, { refresh_token: held.refreshToken, device_uuid: device.uuid });
+    const session = answer.status === 200 ? keep(data) : null;
+    if (session) return { state: 'renewed', session };
+    const reason = typeof answer.data?.reason === 'string' ? answer.data.reason : null;
+    if (answer.status === 401 || (answer.status === 403 && reason !== null)) {
+      wipe();
+      return { state: 'ended', reason };
+    }
+    return { state: 'unavailable', status: answer.status };
+  };
+
+  return {
+    verify: ({ phone, code }) =>
+      step(SESSION_PATHS.verify, { phone, code, device: { type: 'customer_mobile', uuid: device.uuid, name: 'Web', platform: device.platform, app_version: device.appVersion } }),
+    selectAccount: (input) => step(SESSION_PATHS.selectAccount, { ...input }),
+    approval: (input) => step(SESSION_PATHS.approval, { ...input }),
+    decline: (input) => step(SESSION_PATHS.decline, { ...input }),
+    claim: (input) => step(SESSION_PATHS.claim, { ...input }),
+    current: () => Promise.resolve(held && { accessToken: held.accessToken, accessTokenExpiresAt: held.accessTokenExpiresAt }),
+    refresh: () => (refreshing ??= runRefresh().finally(() => (refreshing = null))),
+    signOut: async () => {
+      await refreshing;
+      const ending = held;
+      wipe();
+      if (!ending) return { told: true };
+      const { answer } = await post(SESSION_PATHS.signOut, { refresh_token: ending.refreshToken }, ending.accessToken);
+      return { told: answer.status === 200 };
+    },
+    device: () => Promise.resolve(device),
+    store: {
+      get: (key) => Promise.resolve(values.get(key) ?? null),
+      set: (key, value) => Promise.resolve(void values.set(key, value)),
+      remove: (key) => Promise.resolve(void values.delete(key)),
+    },
+  };
+}

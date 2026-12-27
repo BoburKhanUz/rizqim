@@ -71,8 +71,8 @@ Sinov ilovasini o'chirib tashlang: belgisini bosib turing → **O'chirish**.
 
 ## 2-qism. Ishlab chiquvchi uchun
 
-Kod: `customer/mobile/spike/` (tashlab yuboriladigan qobiq; C1-N da o'chiriladi). Qisqa texnik yo'riqnoma:
-`customer/mobile/spike/README.md`.
+Kod `customer/mobile/spike/` da edi (tashlab yuboriladigan qobiq). Haqiqiy ilova qurilgach (C1-N) o'chirildi; oxirgi
+holati git tarixida: `git show d06c3a17:customer/mobile/spike/README.md`. Haqiqiy ilova: `customer/mobile/README.md`.
 
 ### 2.1. Tuzilishi
 

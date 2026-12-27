@@ -46,8 +46,8 @@ jobs:
       courier: ${{ steps.filter.outputs.courier }}
       # PHASE8 P: the partner Android app (partner-app job). Its own filter, like the courier's
       partner: ${{ steps.filter.outputs.partner }}
-      # C1-E: the customer app experiment shell (customer-app-spike job)
-      customer_spike: ${{ steps.filter.outputs.customer_spike }}
+      # C1-N: the customer Android app (customer-app job). Its own filter, like the courier's and the partner's
+      customer_app: ${{ steps.filter.outputs.customer_app }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -124,11 +124,12 @@ jobs:
               - 'packages/ts/api-client/**'
               - 'packages/api-spec/**'
               - '.github/workflows/ci.yml'
-            # C1-E: the experiment shell and what it bundles (customer-app-spike job)
-            customer_spike:
-              - 'customer/mobile/spike/**'
+            # C1-N: the customer app and the Mini App it bundles (customer-app job)
+            customer_app:
+              - 'customer/mobile/**'
               - 'customer/miniapp/**'
               - 'packages/ts/**'
+              - 'packages/api-spec/**'
               - '.github/workflows/ci.yml'
             # P1-26: the Dart workspace (pubspec.yaml at the root), the Flutter apps, and the spec the Dart client is
             # generated from (flutter job at the end of this file)
@@ -138,7 +139,6 @@ jobs:
               - 'pos/**'
               - 'courier/**'
               - 'partner/mobile/**'
-              - 'customer/mobile/**'
               - 'pubspec*'
               - 'analysis_options.yaml'
               # the flutter job runs this script and its self-test
@@ -1531,7 +1531,7 @@ jobs:
       - name: Tests
         run: |
           set -e
-          for dir in packages/dart/* pos/apps/* courier courier/packages/* partner/mobile partner/mobile/packages/* customer/mobile; do
+          for dir in packages/dart/* pos/apps/* courier courier/packages/* partner/mobile partner/mobile/packages/*; do
             if [ ! -f "$dir/pubspec.yaml" ] || [ ! -d "$dir/test" ]; then continue; fi
             echo "::group::$dir"
             if grep -q 'sdk: flutter' "$dir/pubspec.yaml"; then
@@ -2041,34 +2041,34 @@ jobs:
             exit 1
           fi
 
-  # C1-E: the throwaway Capacitor shell of the customer app (docs/CUSTOMER_APP_SPIKE.md). Without an emulator: logic,
-  # fixture server, the project as text, the test page and the Mini App bundle in Chromium; then the release APK, its
-  # size (<= 25 MB), permissions and target API. The phone measurement is by hand.
-  customer-app-spike:
-    name: Customer app spike (tests, release APK, size gate)
+  # C1-N: the customer app (customer/mobile): the sample APK and the real one, their size, permissions, settings and
+  # contents, the versions, the shell's unit tests. Signed with the debug key; what only a phone shows: customer/mobile/NOTES.md
+  customer-app:
+    name: Customer app (tests, APKs, size and manifest gates)
     needs: changes
-    if: needs.changes.outputs.customer_spike == 'true'
+    if: needs.changes.outputs.customer_app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       # Capacitor 9: compileSdk 37, JDK 21, Node 24
       ANDROID_PLATFORM: android-37.0
-      # The fixture server the phone will ask; until the variable is set the APK is only built, not measured with
-      SPIKE_SERVER_URL: ${{ vars.CUSTOMER_SPIKE_SERVER_URL || 'https://spike-server.invalid' }}
+      VITE_API_URL: https://api.example.uz/api/v1
     defaults:
       run:
-        working-directory: customer/mobile/spike
+        working-directory: customer/mobile
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # check-versions.sh compares with the last customer-app-v* tag
+          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: |
-            customer/mobile/spike/package-lock.json
+            customer/mobile/package-lock.json
             customer/miniapp/package-lock.json
 
       - uses: actions/setup-java@v4
@@ -2077,14 +2077,16 @@ jobs:
           java-version: '21'
           cache: gradle
 
+      - name: Build the API client
+        working-directory: packages/ts/api-client
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
-
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
-
-      - name: Logic, fixture server, project review, Chromium
-        run: ./check.sh
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix ../miniapp ci --no-audit --no-fund
 
       # Installed here with retries so that Gradle finds it ready (a truncated download inside Gradle fails the build)
       - name: Install Android platform
@@ -2101,15 +2103,20 @@ jobs:
           done
           test -f "$ANDROID_HOME/platforms/$ANDROID_PLATFORM/android.jar"
 
-      - name: Release APK, size gate, permissions, target API
-        run: ./check.sh build
+      - name: Scripts, versions, unit tests
+        run: scripts/check.sh
 
-      - name: Upload the APK
+      - name: Sample APK
+        run: scripts/build.sh demo
+
+      - name: Release APK
+        run: scripts/build.sh release
+
+      - name: Upload the sample APK
         uses: actions/upload-artifact@v4
         with:
-          name: customer-app-spike-apk
-          path: customer/mobile/spike/android/app/build/outputs/apk/release/app-release.apk
-          retention-days: 14
+          name: rizqim-mijoz-namuna
+          path: customer/mobile/android/app/build/outputs/apk/demo/release/app-demo-release.apk
           if-no-files-found: error
 
   # --- P6 Windows: Windows debug builds of the POS apps and the Windows-only tests ---------------------------------
