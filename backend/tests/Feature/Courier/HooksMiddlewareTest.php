@@ -241,4 +241,49 @@ class HooksMiddlewareTest extends TestCase
         $this->actingAs($former, 'sanctum')->getJson('/api/v1/_k0/flagged-open')->assertStatus(403)->assertJsonPath('data.reason', 'courier_app_off');
         $this->actingAs($this->courier, 'sanctum')->getJson('/api/v1/_k0/flagged-open')->assertOk();
     }
+
+    // ---- second review, N1: the key check runs last, behind the flag and the role, in either order ------------------
+
+    public function test_in_the_api_group_the_flag_and_the_role_answer_before_the_key_in_either_order(): void
+    {
+        $action = function () {
+            HooksMiddlewareTest::$runs++;
+
+            return response()->json(['success' => true, 'message' => '', 'data' => ['run' => HooksMiddlewareTest::$runs]], 201);
+        };
+        Route::middleware(['api', 'auth:sanctum', 'staff.store', 'tenant', 'feature:courier_app', 'role:courier,owner', 'idempotency.required:k0.last'])
+            ->post('/api/v1/_k0/last/{order}', $action);
+        Route::middleware(['api', 'idempotency.required:k0.first', 'auth:sanctum', 'staff.store', 'tenant', 'feature:courier_app', 'role:courier,owner'])
+            ->post('/api/v1/_k0/first/{order}', $action);
+        $cook = $this->makeStaff(\App\Enums\UserRole::COOK, $this->branch);
+
+        foreach (['/api/v1/_k0/last/7', '/api/v1/_k0/first/7'] as $url) {
+            self::$runs = 0;
+            $this->courierApp(false);
+            $key = (string) Str::uuid();
+
+            // Flag off: 403 `courier_app_off` with or without a key, never the 400 of the missing key
+            $this->actingAs($this->courier, 'sanctum')->postJson($url, ['a' => 1])->assertStatus(403)->assertJsonPath('data.reason', 'courier_app_off');
+            $this->actingAs($this->courier, 'sanctum')->postJson($url, ['a' => 1], ['Idempotency-Key' => $key])->assertStatus(403);
+
+            $this->courierApp(true);
+            // The role check before the key too
+            $this->actingAs($cook, 'sanctum')->postJson($url, ['a' => 1])->assertStatus(403);
+            $this->actingAs($this->courier, 'sanctum')->postJson($url, ['a' => 1])->assertStatus(400)->assertJsonPath('data.reason', 'idempotency_key_required');
+            $this->assertSame(0, self::$runs, $url);
+
+            $this->actingAs($this->courier, 'sanctum')->postJson($url, ['a' => 1], ['Idempotency-Key' => $key])->assertStatus(201)->assertJsonPath('data.run', 1);
+            $again = $this->actingAs($this->courier, 'sanctum')->postJson($url, ['a' => 1], ['Idempotency-Key' => $key])->assertStatus(201)->assertJsonPath('data.run', 1);
+            $this->assertSame('true', $again->headers->get('Idempotent-Replayed'), $url);
+
+            // A stored answer is not replayed past the checks: the flag went off, or the caller lost the role
+            $this->courierApp(false);
+            $this->actingAs($this->courier, 'sanctum')->postJson($url, ['a' => 1], ['Idempotency-Key' => $key])->assertStatus(403)->assertJsonPath('data.reason', 'courier_app_off');
+            $this->courierApp(true);
+            $this->courier->forceFill(['role' => \App\Enums\UserRole::COOK->value])->save();
+            $this->actingAs($this->courier->fresh(), 'sanctum')->postJson($url, ['a' => 1], ['Idempotency-Key' => $key])->assertStatus(403);
+            $this->courier->forceFill(['role' => \App\Enums\UserRole::COURIER->value])->save();
+            $this->assertSame(1, self::$runs, $url);
+        }
+    }
 }

@@ -269,7 +269,8 @@ class StaffOrderController extends Controller
                 throw ValidationException::withMessages(['reason' => $e->getMessage()]);
             }
 
-            return $this->error($e->getMessage(), $e->reason === 'pos_order' ? ['reason' => $e->reason] : [], $e->status);
+            // Phase 7 (K0): a 409 (a DeliveryTracker's refusal) with its reason and data, as PUT /orders/{uuid}/status
+            return $this->error($e->getMessage(), $e->reason === 'pos_order' ? ['reason' => $e->reason] : $e->answerData(), $e->status);
         }
 
         // P2-33: not for a quiet kitchen correction (ready again after a recall)

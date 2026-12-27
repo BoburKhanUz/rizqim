@@ -389,4 +389,25 @@ class HooksDeliveryTrackerTest extends TestCase
         $this->assertSame(8.0, (float) $this->variant->fresh()->stock);
         $this->assertStringNotContainsString('isrof', (string) OrderStatusHistory::where('order_id', $order->id)->orderByDesc('id')->value('notes'));
     }
+
+    // ---- second review, N2: the staff status endpoint ---------------------------------------------------------------
+
+    public function test_the_staff_status_endpoint_answers_a_409_of_the_guard_with_its_reason_and_data(): void
+    {
+        $this->courierApp(true);
+        $assigned = $this->assign($this->deliveryOrder(OrderStatus::READY), $this->courier);
+        $this->bindTracker(function (DeliveryMove $move) {
+            throw new OrderTransitionException('Naqd limiti oshdi.', 409, 'cash_limit', ['limit' => '500000.00']);
+        });
+
+        $this->actingAs($this->manager, 'sanctum')->postJson("/api/v1/staff/orders/{$assigned->uuid}/status", ['status' => 'on_the_way'])
+            ->assertStatus(409)
+            ->assertExactJson(['success' => false, 'message' => 'Naqd limiti oshdi.', 'data' => ['reason' => 'cash_limit', 'limit' => '500000.00']]);
+        $this->assertSame(OrderStatus::COURIER_ASSIGNED, $assigned->refresh()->status);
+
+        // Any other refusal keeps its empty `data`
+        $this->app->forgetInstance(DeliveryTracker::class);
+        $this->actingAs($this->manager, 'sanctum')->postJson("/api/v1/staff/orders/{$assigned->uuid}/status", ['status' => 'preparing'])
+            ->assertStatus(422)->assertJsonPath('data', []);
+    }
 }

@@ -815,12 +815,11 @@ class OrderController extends Controller
     }
 
     /**
-     * The answer to a move OrderStatusService refused: its message and status, with an empty `data` as always. Phase 7
-     * (K0): a 409 also names its `reason` and carries the refusal's data (a store with the `courier_app` flag:
-     * `not_ready`, `cash_limit` with the limit and the balance); no move of a store without the flag answers 409.
+     * The answer to a move OrderStatusService refused: its message and status, with an empty `data` as always; a 409
+     * with its reason and data (OrderTransitionException::answerData).
      */
     private function refused(OrderTransitionException $e): JsonResponse
     {
-        return $this->error($e->getMessage(), $e->status === 409 ? ['reason' => $e->reason] + $e->data : [], $e->status);
+        return $this->error($e->getMessage(), $e->answerData(), $e->status);
     }
 }

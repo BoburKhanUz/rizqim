@@ -21,6 +21,18 @@ class OrderTransitionException extends RuntimeException
         parent::__construct($message);
     }
 
+    /**
+     * Phase 7 (K0): the `data` of the answer the order endpoints give to this refusal: a 409 names its `reason` and
+     * carries its data (a store with the `courier_app` flag: `not_ready`, `cash_limit` with the limit and the
+     * balance); any other refusal keeps the empty `data` it always had (no move of a store without the flag is a 409).
+     *
+     * @return array<string, mixed>
+     */
+    public function answerData(): array
+    {
+        return $this->status === 409 ? ['reason' => $this->reason] + $this->data : [];
+    }
+
     public static function illegal(OrderStatus $from, OrderStatus $to): self
     {
         return new self("Buyurtmani «{$from->label()}» holatidan «{$to->label()}» holatiga o'tkazib bo'lmaydi.");
