@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- The policy the plan gives the app build (section 8): only the APK's own code, no eval, no inline script;
+         connections only to the fixture server. scripts/prepare-web.mjs fills in the server's address. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' __SPIKE_CONNECT_SRC__; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Rizqim sinov</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="vendor/capacitor.js"></script>
+    <script src="build-info.js"></script>
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <h1 id="title"></h1>
+        <div id="langs" class="langs"></div>
+      </div>
+      <p id="device" class="device"></p>
+      <p id="gate" class="gate"></p>
+      <p id="intro" class="intro"></p>
+    </header>
+    <main>
+      <p id="notice" class="notice" role="status" hidden></p>
+      <h2 id="auto-title"></h2>
+      <ul id="auto" class="rows"></ul>
+      <h2 id="manual-title"></h2>
+      <ol id="manual" class="steps"></ol>
+      <section class="browse">
+        <button id="browse" type="button" class="quiet"></button>
+        <p id="browse-hint" class="hint"></p>
+      </section>
+      <section id="report-box" class="report" hidden>
+        <p id="report-hint"></p>
+        <textarea id="report-text" readonly rows="8"></textarea>
+      </section>
+    </main>
+    <footer>
+      <p id="send-hint" class="hint"></p>
+      <button id="send" type="button" class="primary"></button>
+    </footer>
+    <div id="stage" class="stage" hidden></div>
+  </body>
+</html>

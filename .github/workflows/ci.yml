@@ -44,6 +44,8 @@ jobs:
       # K0-A: the courier Android app (courier-android job). Its own filter: a change under courier/ builds the
       # courier APK only, never the POS apps' Android or Windows builds
       courier: ${{ steps.filter.outputs.courier }}
+      # C1-E: the customer app experiment shell (customer-app-spike job)
+      customer_spike: ${{ steps.filter.outputs.customer_spike }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -119,6 +121,12 @@ jobs:
               - 'packages/ts/ui/**'
               - 'packages/ts/api-client/**'
               - 'packages/api-spec/**'
+              - '.github/workflows/ci.yml'
+            # C1-E: the experiment shell and what it bundles (customer-app-spike job)
+            customer_spike:
+              - 'customer/mobile/spike/**'
+              - 'customer/miniapp/**'
+              - 'packages/ts/**'
               - '.github/workflows/ci.yml'
             # P1-26: the Dart workspace (pubspec.yaml at the root), the Flutter apps, and the spec the Dart client is
             # generated from (flutter job at the end of this file)
@@ -1841,6 +1849,77 @@ jobs:
           name: rizqim-kuryer-field-test-apk
           path: field-test-apk/*.apk
           retention-days: 30
+          if-no-files-found: error
+
+  # C1-E: the throwaway Capacitor shell of the customer app (docs/CUSTOMER_APP_SPIKE.md). Without an emulator: logic,
+  # fixture server, the project as text, the test page and the Mini App bundle in Chromium; then the release APK, its
+  # size (<= 25 MB), permissions and target API. The phone measurement is by hand.
+  customer-app-spike:
+    name: Customer app spike (tests, release APK, size gate)
+    needs: changes
+    if: needs.changes.outputs.customer_spike == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # Capacitor 9: compileSdk 37, JDK 21, Node 24
+      ANDROID_PLATFORM: android-37.0
+      # The fixture server the phone will ask; until the variable is set the APK is only built, not measured with
+      SPIKE_SERVER_URL: ${{ vars.CUSTOMER_SPIKE_SERVER_URL || 'https://spike-server.invalid' }}
+    defaults:
+      run:
+        working-directory: customer/mobile/spike
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            customer/mobile/spike/package-lock.json
+            customer/miniapp/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Logic, fixture server, project review, Chromium
+        run: ./check.sh
+
+      # Installed here with retries so that Gradle finds it ready (a truncated download inside Gradle fails the build)
+      - name: Install Android platform
+        run: |
+          set -euo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          for attempt in 1 2 3; do
+            if [ -f "$ANDROID_HOME/platforms/$ANDROID_PLATFORM/android.jar" ]; then
+              break
+            fi
+            echo "Installing platforms;$ANDROID_PLATFORM (attempt $attempt of 3)"
+            "$sdkmanager" --install "platforms;$ANDROID_PLATFORM" || sleep 10
+          done
+          test -f "$ANDROID_HOME/platforms/$ANDROID_PLATFORM/android.jar"
+
+      - name: Release APK, size gate, permissions, target API
+        run: ./check.sh build
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: customer-app-spike-apk
+          path: customer/mobile/spike/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 14
           if-no-files-found: error
 
   # --- P6 Windows: Windows debug builds of the POS apps and the Windows-only tests ---------------------------------

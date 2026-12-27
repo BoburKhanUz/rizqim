@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- enableOnBackInvokedCallback: predictive back. Needed on Android 14, the default from Android 15 (README of
+         @capacitor/app); stated so that every phone of the experiment behaves as the release app will at target 36. -->
+    <application
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+
+        <!-- adjustResize: assumption E5 of the plan (the keyboard resizes the page instead of covering it) -->
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- The return from the payment page (E3): rizqim://pay/<uuid>. BROWSABLE is what lets a browser or a
+                 Custom Tab start it; the link carries an id only and changes no state by itself. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="@string/pay_scheme" android:host="pay" />
+            </intent-filter>
+        </activity>
+
+        <!-- The channel FCM uses when a message names none (README of @capacitor/push-notifications). The push probe
+             creates this channel before it asks for a message. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="@string/default_notification_channel_id" />
+    </application>
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- E10: navigator.geolocation asks through the shell (BridgeWebChromeClient), which needs these declared -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- E4: asked at run time on Android 13+, only when the push probe is started -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+</manifest>
