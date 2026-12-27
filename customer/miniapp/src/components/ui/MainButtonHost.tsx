@@ -11,7 +11,7 @@ export function MainButtonHost() {
   const { offline } = useOffline();
   if (!owner || !visible) return null;
   return (
-    <div className="px-4 pb-3">
+    <div className="dock-ground px-4 pb-3">
       {/* A disabled button is half transparent: without a ground of its own the page's text runs through its label */}
       <div className="rounded-card bg-page">
         <Button size="lg" fullWidth disabled={!enabled || offline} loading={progress} onClick={onClick} className="shadow-lg">

@@ -19,7 +19,8 @@ export function FloatingCartBar() {
   if (totalItems === 0 || typing) return null;
 
   return (
-    <div className="px-4 pb-3 animate-scale-up">
+    // dock-ground: the page fades out behind the bar and never shows in the gap above the tabs
+    <div className="dock-ground px-4 pb-3 animate-scale-up">
       <NavLink
         to="/cart"
         onClick={() => hapticFeedback('medium')}

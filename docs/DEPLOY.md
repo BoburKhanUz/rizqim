@@ -566,7 +566,7 @@ yo'naltiradi. Alohida fayl: oddiy ishlab chiqish (`docker compose up`) o'zgarmag
 | `business.<domen>` | `partner-web:3000` | hamkor paneli; brauzer API'ga `api.<domen>` orqali boradi |
 | `admin.<domen>` | `platform-admin:3000` | boshqaruv markazi; IP ro'yxati bilan cheklash mumkin (`infra/edge/admin/allow.caddy`, SERVER_SETUP.md, 6.1). Yuklash 12 MiB (proksi 11 MiB), `sync-import` 9 MiB (fayl 8 MiB), Excel eksport 330 s |
 | `pos.<domen>` | `pos-site:80` | POS ilovalarini yuklab olish |
-| `links.<domen>` | `infra/edge/links` | vaqtincha sahifa (asosiy saytga yo'naltiradi) |
+| `links.<domen>` | `links:8080` | mijoz ilovasining havolalari (`links` profili, odatda o'chiq); xizmat yo'q paytda `infra/edge/links` dagi vaqtincha sahifa, `/.well-known/*` esa 503 |
 
 - **Mijoz IP'si.** Caddy tashqaridan kelgan `X-Forwarded-*` ga ishonmaydi va `X-Forwarded-For` ga ulanayotgan mijoz manzilini yozadi.
   Backend (`bootstrap/app.php` `trustProxies` va `backend/docker/nginx.conf` `set_real_ip_from`) faqat xususiy tarmoqdan (Docker 172.16.0.0/12)

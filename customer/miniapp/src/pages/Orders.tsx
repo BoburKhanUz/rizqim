@@ -19,6 +19,7 @@ import api from '../services/api';
 import { getApiErrorMessage, logApiError } from '../lib/apiError';
 import { toAmount } from '../lib/money';
 import { formatLineQuantity } from '../lib/quantity';
+import { AddressText } from '../features/address/AddressText';
 import { formatDateTime, formatMoney, formatOrderCode } from '../lib/format';
 import { formatPickupTime } from '../lib/pickupTime';
 import { getPaymentMethodLabel } from '../lib/paymentMethod';
@@ -297,7 +298,7 @@ export default function Orders() {
                 <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand" />
                 <div className="min-w-0">
                   <span className="block text-caption text-fg-muted">{t('deliveryAddress')}</span>
-                  <span className="select-text break-words text-body text-fg">{order.address}</span>
+                  <span className="select-text break-words text-body text-fg"><AddressText>{order.address}</AddressText></span>
                 </div>
               </div>
             )}

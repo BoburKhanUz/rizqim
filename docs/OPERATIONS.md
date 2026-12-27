@@ -3308,8 +3308,8 @@ Hammasi `backend/.env` da, boshqasi aytilgan bo'lsa shu yerda yozilgan. Ro'yxatg
 | 6 | `CUSTOMER_APP_MIN_VERSION`, `CUSTOMER_APP_LATEST_VERSION`, `CUSTOMER_APP_STORE_URL` | `0.0.0`, chiqarilgan versiya, bo'sh | sinovda darvoza kerak emas |
 | 7 | `ACCOUNT_DELETION_ENABLED` | `true`, faqat 1-qadamdan keyin | ilovada "Hisobni o'chirish hozircha ishlamaydi" |
 | 8 | Push: `FIREBASE_CREDENTIALS_JSON` serverda ([PUSH.md](PUSH.md)); APK yig'ilishida `FIREBASE_APP_ID`, `FIREBASE_API_KEY`, `FIREBASE_SENDER_ID`, `FIREBASE_PROJECT_ID` | bitta Firebase loyihasi | ilova pushsiz ishlaydi |
-| 9 | `links.<domen>` | `links` xizmati (`docker-compose.yml`, profil `links`, `ANDROID_CERT_SHA256`) va uni ko'rsatadigan proksi, **birinchi o'rnatishdan oldin** | to'lovdan keyin odam ilovaga o'zi qaytadi (Custom Tab'ni yopadi); buyurtma holati baribir to'g'ri. Hozir `infra/edge/Caddyfile` bu hostda vaqtincha sahifa beradi |
-| 10 | `CUSTOMER_APP_ENABLED` | `true`, **eng oxirida** | hamma yo'l 403 `customer_app_off` |
+| 9 | `links.<domen>` | `links` xizmati (`docker-compose.yml`, profil `links`, `ANDROID_CERT_SHA256`) **birinchi o'rnatishdan oldin**. Proksi (`infra/edge/Caddyfile`) bu hostni xizmatga o'zi ulaydi; tekshirish: `curl -si https://links.<domen>/.well-known/assetlinks.json` 200 va JSON bersin (xizmat o'chiq bo'lsa 503) | to'lovdan keyin odam ilovaga o'zi qaytadi (Custom Tab'ni yopadi); buyurtma holati baribir to'g'ri |
+| 10 | `CUSTOMER_APP_ENABLED` | `true`, **eng oxirida** | telefon bilan kirish va ilovaning yangi yo'llari 403 `customer_app_off` ("o'chiq" nima degani: 48.2, 3-band) |
 
 Qo'llash (konteynerlar qayta yaratiladi, `reverb` 3-qadam uchun):
 
@@ -3328,16 +3328,21 @@ curl -si -X OPTIONS https://api.<domen>/api/v1/orders -H 'Origin: https://localh
 APK: `VITE_API_URL=https://api.<domen>/api/v1 customer/mobile/scripts/build.sh release` (manzil APK ichida qotib qoladi: `stg` va
 production uchun alohida yig'iladi). `android/key.properties` bo'lmasa debug kaliti bilan imzolanadi: keyin haqiqiy
 kalitli versiya uning ustiga o'rnatilmaydi, sinovchi eskisini o'chiradi. Birinchi kirgan odam bilan telefon ro'yxatidan
-o'ting: `customer/mobile/NOTES.md`, "What only a phone can show".
+o'ting: `customer/mobile/NOTES.md`, "What only a phone can show". Haqiqiy kalitli fayllar GitHub'da yig'iladi: [CUSTOMER_APP.md](CUSTOMER_APP.md).
 
 ### 48.2. O'chirish tartibi
 
 1. Yangi buyurtmani to'xtatish yetarli bo'lsa, ilovani o'chirmang: `CUSTOMER_APP_MIN_VERSION` ni chiqarilganidan baland
    qiling. Ilova "yangilang" ekranini ko'rsatadi, buyurtmalarini kuzatish ochiq qoladi.
 2. To'liq o'chirishdan oldin 47.6: Telegram'i yo'q va hisobini o'chirishni so'ragan odamlar bekor qila olmay qoladi.
-3. `CUSTOMER_APP_ENABLED=false`, keyin `docker compose up -d --force-recreate backend queue scheduler`. Endi telefon bilan
-   yangi kirib bo'lmaydi. **Kirib bo'lganlarni kalit chiqarmaydi**: menyu, buyurtma va sessiyani yangilash hamma mijozlar uchun
-   umumiy yo'llar, ular ilovada ishlayveradi. Ularni ham to'xtatish kerak bo'lsa, 4-band (yoki 1-band: `MIN_VERSION`).
+3. `CUSTOMER_APP_ENABLED=false`, keyin `docker compose up -d --force-recreate backend queue scheduler`. **"O'chiq" degani:**
+   - **To'xtaydi** (403 `customer_app_off`): ilovada telefon bilan yangi kirish; kirgan odamda esa raqamni almashtirish va
+     "yangi qurilmadan kirildi" xabari. `GET /app/config` `"enabled":false` deydi, kirish ekrani shuni ko'rsatadi.
+   - **Ishlayveradi**: kirib bo'lganlar ilovada qoladi. Menyu, savat, buyurtma, to'lov, push va sessiyani yangilash hamma
+     mijozlar uchun umumiy yo'llar, kalit ularga tegmaydi. Kim chiqib ketsa, qayta kira olmaydi.
+   - **Reja ko'proq talab qilmaydi** (PHASE9_PLAN.md, 4-bo'lim "Yoqish" va 6): faqat kirish va yangi yo'llar yopiladi. Bu
+     xato emas: yo'ldagi buyurtmasi bor odam uni kuzata oladi. Kirganlarni ham to'xtatish kerak bo'lsa: 1-band
+     (`MIN_VERSION`, tavsiya; darvoza ilovaning o'zida, server eski versiyani rad etmaydi) yoki 4-band. Kalitning o'zi ularni ham to'xtatishi kerak desangiz, bu yangi qaror va server ishi.
 4. Ilova serverga umuman ulanmasin desangiz: 2- va 3-sozlamadan `https://localhost` va `localhost` ni oling (`reverb` ni ham
    qayta yarating). Telefondagi sessiya kodi (yangilash, chiqish) brauzer emas, unga CORS ta'sir qilmaydi.
 5. O'zgarmaydi: Mini App, hamkor paneli, kuryer ilovasi, kassa. `ACCOUNT_DELETION_MARKER_KEY` **o'chirilmaydi**.

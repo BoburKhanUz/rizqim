@@ -65,7 +65,7 @@ tuzatiladi). **Sertifikat faqat DNS serverga qaragandan keyin olinadi**, shuning
 | `business` | A | PROD_IP | hamkor paneli |
 | `admin` | A | PROD_IP | boshqaruv markazi |
 | `pos` | A | PROD_IP | POS ilovalarini yuklab olish |
-| `links` | A | PROD_IP | vaqtincha sahifa |
+| `links` | A | PROD_IP | mijoz ilovasining havolalari (yoqilmaguncha vaqtincha sahifa) |
 | `rizqim.com`, `www.rizqim.com`, `rizq.im`, `www.rizq.im` | A | PROD_IP | asosiy domenga yo'naltirish (6.2, ixtiyoriy) |
 
 Staging yozuvlari (`stg`, `*.stg`) hozir **kerak emas**: 13-bo'lim.

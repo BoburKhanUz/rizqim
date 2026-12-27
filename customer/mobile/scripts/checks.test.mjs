@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -92,4 +92,33 @@ test('build.sh refuses a release without an https server address, before anythin
     assert.match(result.stderr, /https address/)
   }
   assert.equal(run('build.sh', 'store').status, 2)
+})
+
+const RELEASE = {
+  VITE_API_URL: 'https://api.example.uz/api/v1',
+  FIREBASE_APP_ID: 'x', FIREBASE_API_KEY: 'x', FIREBASE_SENDER_ID: 'x', FIREBASE_PROJECT_ID: 'x',
+}
+
+test('release.sh refuses before anything is built: no key, no Firebase, no server', (t) => {
+  // A copy of the scripts beside an android folder of its own: what is missing is missing whatever this machine has
+  const dir = folder(t)
+  mkdirSync(join(dir, 'android'))
+  mkdirSync(join(dir, 'scripts'))
+  for (const name of ['release.sh', 'build.sh']) cpSync(script(name), join(dir, 'scripts', name))
+  const release = (env) => {
+    const clean = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(?:FIREBASE_|VITE_)/.test(name)))
+    const result = spawnSync('bash', [join(dir, 'scripts/release.sh'), join(dir, 'out')], { encoding: 'utf8', env: { ...clean, ...env } })
+    assert.equal(result.status, 1, result.stderr)
+    return result.stderr
+  }
+  assert.match(release(RELEASE), /imzo kaliti hali yo'q/)
+
+  writeFileSync(join(dir, 'android/key.properties'), 'storeFile=release.keystore\n')
+  for (const name of Object.keys(RELEASE).filter((name) => name.startsWith('FIREBASE_'))) assert.match(release({ ...RELEASE, [name]: '' }), new RegExp(name))
+  for (const url of ['', 'http://api.example.uz/api/v1', 'https://api.example.uz', 'https://localhost/api/v1', 'https://10.0.0.5/api/v1']) {
+    assert.match(release({ ...RELEASE, VITE_API_URL: url }), /VITE_API_URL/, url)
+  }
+  // What the store's Data safety answers say is not sent
+  for (const name of ['VITE_ANALYTICS_ENABLED', 'VITE_SENTRY_DSN']) assert.match(release({ ...RELEASE, [name]: 'true' }), new RegExp(name))
+  assert.ok(!existsSync(join(dir, 'out')))
 })

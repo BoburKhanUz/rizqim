@@ -52,6 +52,7 @@ import { parseAmount, toAmount } from '../lib/money';
 import { DEFAULT_STORE_ADDRESS, getProductBasePrice, getStoreInfo, parsePrice } from '../lib/catalog';
 import { ORDERS_KEY } from '../hooks/useOrders';
 import AddressLocationField from '../features/address/AddressLocationField';
+import { AddressText } from '../features/address/AddressText';
 import { isOnAnyBranch, toLatLng } from '../features/address/coordinates';
 import type { AddressLocationValue, LatLng } from '../features/address/types';
 import type { ApiErrorBody, ApiResponse, BranchSummary, Product, PromoValidation, StoreCatalog, StoreCatalogStore, StoreListItem, StoreSeller } from '../types';
@@ -1154,7 +1155,7 @@ export default function Cart() {
                                   <span className="shrink-0 rounded-control border border-line bg-surface px-1.5 py-0.5 text-caption font-bold text-fg-muted">{t('cartDefaultAddress')}</span>
                                 )}
                               </span>
-                              <span className="block truncate text-footnote text-fg-muted">{addr.address}</span>
+                              <span className="block truncate text-footnote text-fg-muted"><AddressText>{addr.address}</AddressText></span>
                               {/* Audit au4 F3: the apartment and floor go to the courier with the order */}
                               {details && <span className="block truncate text-caption text-fg-muted" data-testid="address-details">{details}</span>}
                               {!hasMapPoint && (
@@ -1238,7 +1239,7 @@ export default function Cart() {
                 <Store aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-brand" />
                 <div className="min-w-0">
                   <p className="text-body font-bold text-fg">{selectedBranch.name || storeName || t('cartYourKitchen')}</p>
-                  <p className="text-footnote text-fg-muted">{selectedBranch.address || (storeAddress === DEFAULT_STORE_ADDRESS ? tx('mainBranch') : storeAddress) || t('cartBranchNoAddress')}</p>
+                  <p className="text-footnote text-fg-muted"><AddressText>{selectedBranch.address || (storeAddress === DEFAULT_STORE_ADDRESS ? tx('mainBranch') : storeAddress) || t('cartBranchNoAddress')}</AddressText></p>
                   {selectedBranch.phone && (
                     <p className="mt-1 flex items-center gap-1 text-footnote text-fg-muted">
                       <Phone aria-hidden="true" className="size-3.5" /> {selectedBranch.phone}

@@ -7,6 +7,7 @@ import { track } from '../lib/analytics';
 import { catalogTexts } from '../i18n/extra/catalog';
 import { platform } from '../platform';
 import { cx } from './ui';
+import { Utensils } from 'lucide-react';
 import type { Promo } from '../types';
 
 const SLIDE_INTERVAL_MS = 5000;
@@ -98,7 +99,15 @@ export default function HeroPromoSlider({ promos = [] }: { promos?: Promo[] }) {
                     <span className="absolute inset-0 bg-linear-to-t from-scrim via-scrim/60 to-transparent" />
                   </>
                 ) : (
-                  <span className="absolute inset-0 bg-brand" />
+                  <span aria-hidden="true" className="absolute inset-0 overflow-hidden bg-brand">
+                    <span className="absolute -right-14 -top-20 size-60 rounded-full bg-on-brand/5" />
+                    {/* A set table, in the corner the words never reach */}
+                    <span data-testid="promo-drawing" aria-hidden="true" className="absolute right-4 top-3 flex size-22 items-center justify-center rounded-full bg-on-brand/10">
+                      <span className="flex size-16 items-center justify-center rounded-full bg-on-brand/10">
+                        <Utensils strokeWidth={1.75} className="size-8 text-on-brand" />
+                      </span>
+                    </span>
+                  </span>
                 )}
                 <span className={cx('absolute inset-x-0 bottom-0 flex flex-col items-start gap-1.5 p-4', text)}>
                   {isClickable && (

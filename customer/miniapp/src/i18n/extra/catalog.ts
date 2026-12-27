@@ -11,7 +11,7 @@ export const catalogTexts = defineTexts({
     categories: 'Turkumlar',
     dishOfDay: 'Bugungi tavsiya',
     orderDish: 'Buyurtma qilish',
-    restaurants: 'Oshxonalar va restoranlar',
+    restaurants: 'Oshxonalar',
     showAll: "Barchasini ko'rish",
     noStoresTitle: "Hozircha oshxonalar yo'q",
     noStoresText: "Tez orada bu yerda oshxonalar va taomlar paydo bo'ladi. Keyinroq qayta kiring.",

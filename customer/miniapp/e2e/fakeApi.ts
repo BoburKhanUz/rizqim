@@ -460,6 +460,8 @@ export class FakeApi {
     }
     // The profile's region / district pickers: none set up
     if (method === 'GET' && path === '/locations') return ok({ regions: [], districts: [] })
+    // The customer's own complaints: none
+    if (method === 'GET' && path === '/complaints') return ok([])
     // The unread badge of the home screen's bell: no notifications
     if (method === 'GET' && path === '/notifications') return ok({ items: [], unread_count: 0, pagination: { current_page: 1, last_page: 1, per_page: 20, total: 0 } })
     if (method === 'POST' && path === '/notifications/read') return ok(null)

@@ -51,6 +51,18 @@ export function getNavItems(role: UserRole | null | undefined): NavItem[] {
   return (role && STAFF[role]) || CUSTOMER;
 }
 
+// The pages that are no tab themselves, by the tab they belong to: the shop's under the catalogue, the person's own under
+// the profile (both have the bell and the way to the complaints)
+const SHOP_PAGES = /^\/(?:stores?|category)(?:\/|$)/;
+const OWN_PAGES = /^\/(?:notifications|complaints)(?:\/|$)/;
+
+// The tab of `items` that `pathname` belongs to: itself, or the one its page is under; null when the role has no such tab.
+export function tabOf(pathname: string, items: NavItem[]): string | null {
+  const path = pathname.replace(/(.)\/+$/, '$1');
+  const tab = SHOP_PAGES.test(path) ? '/' : OWN_PAGES.test(path) ? PROFILE.to : path;
+  return items.some((item) => item.to === tab) ? tab : null;
+}
+
 // Screens without a way "back": every tab of every role, and the order confirmation. Everywhere else Telegram's
 // BackButton is shown (hooks/useTelegramBackButton.ts).
 export const ROOT_PATHS: ReadonlySet<string> = new Set([

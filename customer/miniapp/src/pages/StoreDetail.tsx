@@ -404,7 +404,7 @@ export default function StoreDetail() {
               const catName = storeText(ownName, 'otherDishes');
               return (
                 <section key={catName} aria-label={catName} className="flex flex-col gap-2">
-                  <h2 className="px-1 text-headline font-bold text-fg">{catName}</h2>
+                  <h2 className="text-headline font-bold text-fg">{catName}</h2>
                   <ul className="flex flex-col gap-2">
                     {productsGroup.map((product) => {
                       const cartItemsArray = cartItems.filter(item => item.productId === product.id);

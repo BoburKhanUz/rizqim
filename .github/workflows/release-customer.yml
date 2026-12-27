@@ -1,0 +1,181 @@
+# The customer app (customer/mobile, Android) for a release, started by hand: Actions > "Release customer app" > Run workflow.
+# The result is one artifact, "rizqim-customer-<version>": the App Bundle (.aab) for Google Play, the same build as an APK for
+# a phone in the hand, a .sha256 next to each, and the upload key's fingerprint. Nothing is published: the owner uploads
+# the bundle in Play Console (docs/CUSTOMER_APP.md).
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   CUSTOMER_ANDROID_KEYSTORE_BASE64, CUSTOMER_ANDROID_KEYSTORE_PASSWORD, CUSTOMER_ANDROID_KEY_ALIAS, CUSTOMER_ANDROID_KEY_PASSWORD
+#       the upload key of this app alone (not the POS apps' ANDROID_* key);
+#   CUSTOMER_FIREBASE_APP_ID, CUSTOMER_FIREBASE_API_KEY, CUSTOMER_FIREBASE_SENDER_ID, CUSTOMER_FIREBASE_PROJECT_ID
+#       four values of google-services.json (the file itself is not used).
+# Without any of them the job FAILS before it builds: a debug-signed file can never be updated on a phone, and a build without
+# Firebase has no notifications. scripts/release.sh refuses the same things on a developer's machine.
+name: Release customer app
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: 'Server manzili (fayl ichida qotib qoladi). Sinov: https://api.stg.rizqim.uz/api/v1'
+        required: true
+        default: https://api.rizqim.uz/api/v1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-customer
+  cancel-in-progress: false
+
+jobs:
+  android:
+    name: Android release (AAB and APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # Capacitor 9: compileSdk 37, JDK 21, Node 24 (the same as the customer-app job of ci.yml)
+      ANDROID_PLATFORM: android-37.0
+    defaults:
+      run:
+        working-directory: customer/mobile
+    steps:
+      # First: no point in checking out and building when something is missing
+      - name: The signing key and Firebase exist
+        working-directory: .
+        env:
+          CUSTOMER_ANDROID_KEYSTORE_BASE64: ${{ secrets.CUSTOMER_ANDROID_KEYSTORE_BASE64 }}
+          CUSTOMER_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.CUSTOMER_ANDROID_KEYSTORE_PASSWORD }}
+          CUSTOMER_ANDROID_KEY_ALIAS: ${{ secrets.CUSTOMER_ANDROID_KEY_ALIAS }}
+          CUSTOMER_ANDROID_KEY_PASSWORD: ${{ secrets.CUSTOMER_ANDROID_KEY_PASSWORD }}
+          CUSTOMER_FIREBASE_APP_ID: ${{ secrets.CUSTOMER_FIREBASE_APP_ID }}
+          CUSTOMER_FIREBASE_API_KEY: ${{ secrets.CUSTOMER_FIREBASE_API_KEY }}
+          CUSTOMER_FIREBASE_SENDER_ID: ${{ secrets.CUSTOMER_FIREBASE_SENDER_ID }}
+          CUSTOMER_FIREBASE_PROJECT_ID: ${{ secrets.CUSTOMER_FIREBASE_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in CUSTOMER_ANDROID_KEYSTORE_BASE64 CUSTOMER_ANDROID_KEYSTORE_PASSWORD CUSTOMER_ANDROID_KEY_ALIAS CUSTOMER_ANDROID_KEY_PASSWORD \
+            CUSTOMER_FIREBASE_APP_ID CUSTOMER_FIREBASE_API_KEY CUSTOMER_FIREBASE_SENDER_ID CUSTOMER_FIREBASE_PROJECT_ID; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Reliz yig'ilmaydi, repository secrets'da yo'q: ${missing[*]}. Imzo kaliti va Firebase qiymatlari qanday olinishi: docs/CUSTOMER_APP.md."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # check-versions.sh compares with the last customer-app-v* tag
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            customer/mobile/package-lock.json
+            customer/miniapp/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Build the API client
+        working-directory: packages/ts/api-client
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Install dependencies
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix ../miniapp ci --no-audit --no-fund
+
+      - name: Install Android platform
+        run: |
+          set -euo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          for attempt in 1 2 3; do
+            if [ -f "$ANDROID_HOME/platforms/$ANDROID_PLATFORM/android.jar" ]; then
+              break
+            fi
+            echo "Installing platforms;$ANDROID_PLATFORM (attempt $attempt of 3)"
+            "$sdkmanager" --install "platforms;$ANDROID_PLATFORM" || sleep 10
+          done
+          test -f "$ANDROID_HOME/platforms/$ANDROID_PLATFORM/android.jar"
+
+      - name: Scripts, versions, unit tests
+        run: scripts/check.sh
+
+      # Written after the checks, right before the only step that needs it
+      - name: Write the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CUSTOMER_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.CUSTOMER_ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CUSTOMER_ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.CUSTOMER_ANDROID_KEY_PASSWORD }}
+        working-directory: customer/mobile/android
+        run: |
+          set -euo pipefail
+          umask 077
+          # release.keystore and key.properties are git-ignored
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > release.keystore
+          {
+            echo "storeFile=release.keystore"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > key.properties
+
+      # build.sh with its size and manifest gates, then the bundle; both signatures are checked again
+      - name: Build, sign, check, write the checksums
+        env:
+          VITE_API_URL: ${{ inputs.api_url }}
+          # A build for the staging server links the staging bot (the names are deploy.yml's)
+          VITE_BOT_USERNAME: ${{ contains(inputs.api_url, '.stg.') && vars.STAGING_VITE_BOT_USERNAME || vars.PROD_VITE_BOT_USERNAME }}
+          VITE_SITE_URL: ${{ vars.PROD_VITE_SITE_URL }}
+          VITE_MAP_TILE_URL: ${{ vars.PROD_VITE_MAP_TILE_URL }}
+          VITE_MAP_ATTRIBUTION: ${{ vars.PROD_VITE_MAP_ATTRIBUTION }}
+          # Only when the pictures are not on the API's host (S3, a CDN): the app's page loads them from nowhere else
+          VITE_IMAGE_ORIGINS: ${{ vars.CUSTOMER_APP_IMAGE_ORIGINS }}
+          FIREBASE_APP_ID: ${{ secrets.CUSTOMER_FIREBASE_APP_ID }}
+          FIREBASE_API_KEY: ${{ secrets.CUSTOMER_FIREBASE_API_KEY }}
+          FIREBASE_SENDER_ID: ${{ secrets.CUSTOMER_FIREBASE_SENDER_ID }}
+          FIREBASE_PROJECT_ID: ${{ secrets.CUSTOMER_FIREBASE_PROJECT_ID }}
+        run: scripts/release.sh "$RUNNER_TEMP/release"
+
+      # The key never outlives the job's use of it, also when a step above failed or the run was cancelled
+      - name: Remove the signing key
+        if: always()
+        working-directory: .
+        run: rm -f customer/mobile/android/release.keystore customer/mobile/android/key.properties
+
+      - name: Say what was built
+        id: built
+        env:
+          API_URL: ${{ inputs.api_url }}
+        run: |
+          set -euo pipefail
+          version="$(sed -nE 's/^versionName=([0-9.]+)$/\1/p' android/version.properties)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Rizqim $version"
+            echo
+            echo "Server: \`$API_URL\`, commit \`$GITHUB_SHA\`. Hech qayerga chiqarilmadi: keyingi qadam docs/CUSTOMER_APP.md da."
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP"/release/*.sha256
+            echo "Yuklash kaliti (SHA-256): $(cat "$RUNNER_TEMP/release/upload-key-sha256.txt")"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rizqim-customer-${{ steps.built.outputs.version }}
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+          retention-days: 14

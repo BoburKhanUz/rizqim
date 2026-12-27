@@ -31,4 +31,6 @@ Namuna ma'lumoti haqiqiy ilovaga tushib qolmaydi: Vite, Gradle va `check-manifes
 * **Capacitor versiyasi** shu papkada va `customer/miniapp` da bir xil bo'lishi shart.
 * **CI** (`.github/workflows/ci.yml`): `customer-app` (skriptlar, Java testlari, ikkala APK), `customer-app-web` (faqat shu papka
   o'zgarganda: platforma chegarasi, to'plamlar, sahifa brauzerda), `customer-app-server` (`check-server.sh`).
+* **Reliz:** `.github/workflows/release-customer.yml` (qo'lda ishga tushiriladi) `scripts/release.sh` bilan imzolangan AAB va APK
+  yig'adi, hech qayerga chiqarmaydi. Egasi nima tayyorlaydi va qadamlar: docs/CUSTOMER_APP.md.
 * **Serverda yoqish va o'chirish:** docs/OPERATIONS.md, 48.

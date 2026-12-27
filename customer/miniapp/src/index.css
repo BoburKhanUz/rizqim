@@ -128,6 +128,11 @@ html[data-offline] {
   .pb-dock {
     padding-bottom: calc(var(--rz-dock-height) + 16px);
   }
+  /* Under something that floats in the dock with 12px below it (the cart bar): solid in that gap and a little above, then
+     gone before the top, so nothing of the page is seen between it and the tabs */
+  .dock-ground {
+    background: linear-gradient(to top, var(--rz-page) 24px, transparent);
+  }
   /* Keeps a fixed element above the dock (toasts, floating buttons of a page) */
   .bottom-dock {
     bottom: calc(var(--rz-dock-height) + 12px);

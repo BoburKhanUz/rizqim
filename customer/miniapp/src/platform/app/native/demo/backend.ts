@@ -1,10 +1,14 @@
 // The backend of the sample build: the e2e tests' FakeApi (e2e/fakeApi.ts: the same prices, checks and answers as the
 // Mini App's browser tests rely on), one per sample store, with what a walk through the app needs around it: several
-// stores in one list, orders that move along by themselves, and memory between two openings of the app.
+// stores in one list, orders that move along by themselves, and memory between two openings of the app. It works in Uzbek;
+// its answers are in the person's language (words.ts).
 import { FakeApi, TELEGRAM_ID } from '../../../../../e2e/fakeApi';
 import { makeOrderItem, makeUser } from '../../../../test/factories';
+import { formatOrderCode } from '../../../../lib/format';
 import type { ApiUser, Complaint, NewComplaint, Order, OrderStatus, StoreCatalog } from '../../../../types';
+import { useLanguageStore, type Language } from '../../../../store/languageStore';
 import { BANNERS, CATEGORIES, STORES, type SampleStore } from './catalog';
+import { answerIn, sampleWords } from './words';
 
 export const DEMO_TOKEN = 'namuna-token';
 export const DEMO_IDENTITY = TELEGRAM_ID;
@@ -26,6 +30,12 @@ interface Kept {
 }
 
 const PHONE = '+998901234567';
+
+const PLACES = [
+  { address: "Toshkent, Chilonzor, Bunyodkor ko'chasi", lat: 41.2856, lng: 69.2034 },
+  { address: 'Toshkent, Amir Temur xiyoboni', lat: 41.3111, lng: 69.2797 },
+  { address: "Samarqand, Registon ko'chasi", lat: 39.6547, lng: 66.9758 },
+];
 
 // When an order gets to each step, in seconds after it was placed
 const DELIVERY_STEPS: Array<[number, OrderStatus]> = [[20, 'accepted'], [60, 'preparing'], [150, 'ready'], [180, 'on_the_way'], [300, 'delivered']];
@@ -53,11 +63,13 @@ export class DemoApi {
   private readonly user: ApiUser;
   private readonly storage: Storage | null;
   private readonly now: () => number;
+  private readonly language: () => Language;
   private kept: Kept;
 
-  constructor(storage: Storage | null, now: () => number = () => Date.now()) {
+  constructor(storage: Storage | null, now: () => number = () => Date.now(), language: () => Language = () => useLanguageStore.getState().language) {
     this.storage = storage;
     this.now = now;
+    this.language = language;
     this.kept = this.restore();
     this.user = makeUser({ telegram_id: DEMO_IDENTITY, telegram_username: null, name: this.kept.name, phone: this.kept.phone, store_id: null, balance: '15000.00' });
     this.shops = STORES.map((sample) => ({ sample, api: this.shop(sample) }));
@@ -66,14 +78,14 @@ export class DemoApi {
   }
 
   account(): ApiUser {
-    return { ...this.user };
+    return answerIn(this.language(), this.user);
   }
 
   handle(method: string, path: string, query: Record<string, string>, body: Record<string, unknown> | null, authorization: string | null, idempotencyKey: string | null = null): Reply {
     this.moveOrders();
     const reply = this.route(method, path, query, body, authorization, idempotencyKey);
     if (method !== 'GET') this.save();
-    return reply;
+    return { status: reply.status, body: answerIn(this.language(), reply.body) };
   }
 
   private route(method: string, path: string, query: Record<string, string>, body: Record<string, unknown> | null, authorization: string | null, key: string | null): Reply {
@@ -87,6 +99,7 @@ export class DemoApi {
       this.kept.readUntil = new Date(this.now()).toISOString();
       return ok(null);
     }
+    if (at === 'GET /geocode/search') return this.places(query.q ?? '');
     if (at === 'POST /promo/validate') return refuse(422, "Namunada promokodlar yo'q.");
     if (at === 'GET /complaints') return ok(this.kept.complaints);
     if (at === 'POST /complaints') return this.complain(body as unknown as NewComplaint);
@@ -110,13 +123,15 @@ export class DemoApi {
     const api = new FakeApi();
     api.user = this.user;
     api.addSession(DEMO_TOKEN, this.user);
-    api.places = [
-      { address: "Toshkent, Chilonzor, Bunyodkor ko'chasi", lat: 41.2856, lng: 69.2034 },
-      { address: "Toshkent, Amir Temur xiyoboni", lat: 41.3111, lng: 69.2797 },
-      { address: "Samarqand, Registon ko'chasi", lat: 39.6547, lng: 66.9758 },
-    ];
     api.reverseAddress = "Namuna ko'chasi, 5-uy";
     return api;
+  }
+
+  // Found by its name in any of the three languages
+  private places(words: string): Reply {
+    const q = words.trim().toLowerCase();
+    const known = (address: string) => sampleWords().find(([uz]) => uz === address) ?? [address];
+    return ok(q.length < 2 ? [] : PLACES.filter(({ address }) => known(address).some((name) => name.toLowerCase().includes(q))));
   }
 
   private shop(sample: SampleStore): FakeApi {
@@ -208,7 +223,7 @@ export class DemoApi {
       .slice(0, 20)
       .map((order) => {
         const read = order.updated_at <= this.kept.readUntil;
-        return { id: order.id, title: `Buyurtma ${order.short_code}`, message: NEWS[order.status], type: `telegram_customer_${order.status}`, status: 'sent', is_read: read, read_at: read ? this.kept.readUntil : null, sent_at: order.updated_at };
+        return { id: order.id, title: `Buyurtma ${formatOrderCode(order)}`, message: NEWS[order.status], type: `telegram_customer_${order.status}`, status: 'sent', is_read: read, read_at: read ? this.kept.readUntil : null, sent_at: order.updated_at };
       });
     return ok({ items, unread_count: items.filter((item) => !item.is_read).length, pagination: { current_page: 1, last_page: 1, per_page: 20, total: items.length } });
   }

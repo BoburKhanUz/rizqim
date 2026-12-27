@@ -113,6 +113,7 @@ jobs:
               - '.github/workflows/ci.yml'
               # Deploy workflow (actionlint in the infra job) and the edge/deploy files it ships
               - '.github/workflows/deploy.yml'
+              - '.github/workflows/release-customer.yml'
             # P1-25: the partner web (partner/web) and the TypeScript packages it links (packages/ts: ui, api-client)
             partnerweb:
               - 'partner/web/**'
@@ -795,10 +796,10 @@ jobs:
         run: |
           shellcheck scripts/*.sh backend/docker/entrypoint.sh backend/docker/pools.sh infra/staging/*.sh infra/pgbouncer/*.sh infra/postgres/*.sh infra/deploy/*.sh scripts/scale-test/pgbouncer.sh scripts/scale-test/server.sh scripts/scale-test/env.sh
 
-      # This job runs when ci.yml or deploy.yml change (the `infra` filter): those two must have zero findings, shellcheck
-      # included (release-pos.yml is linted on its own when it is reworked: it still has an SC2012 note)
+      # This job runs when ci.yml, deploy.yml or release-customer.yml change (the `infra` filter): those must have zero findings,
+      # shellcheck included (release-pos.yml is linted on its own when it is reworked: it still has an SC2012 note)
       - name: actionlint (workflows)
-        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color .github/workflows/ci.yml .github/workflows/deploy.yml
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color .github/workflows/ci.yml .github/workflows/deploy.yml .github/workflows/release-customer.yml
 
       # The edge proxy's Caddyfile loads in the real Caddy image: both profiles, and with the optional admin IP list
       # (infra/edge/admin/, outside the top-level conf.d/*.caddy glob) and the alias redirects switched on (the .example files
@@ -830,6 +831,22 @@ jobs:
           for host in ('api.rizqim.uz', 'app.rizqim.uz'):
               assert closed(host), f'{host}: /api/v1/admin/* is not closed at the edge'
           print('admin API closed on api. and app.')
+
+          # links.<domain> goes to the `links` service and leaves no request log (the path holds an order's uuid). While the
+          # service is off, a plain page answers in its place, but never for Android's /.well-known/ files
+          def dials(node):
+              if isinstance(node, dict):
+                  return ([node['dial']] if 'dial' in node else []) + [d for v in node.values() for d in dials(v)]
+              return [d for v in node for d in dials(v)] if isinstance(node, list) else []
+          def of(host, routes):
+              return [r for r in routes if host in [h for m in r.get('match', []) for h in m.get('host', [])]]
+          server = cfg['apps']['http']['servers']['srv0']
+          links = of('links.rizqim.uz', routes)
+          assert dials(links) == ['links:8080'], f'links.: goes to {dials(links)}'
+          assert '"log_skip": true' in json.dumps(links), 'links.: requests are logged'
+          fallback = json.dumps(of('links.rizqim.uz', server['errors']['routes']))
+          assert '/etc/caddy/links' in fallback and '"/.well-known/*"' in fallback and '"status_code": 503' in fallback, 'links.: no page while the service is off'
+          print('links. goes to the links service')
           PY
 
       # Guards of the POS stack script (live pid file, --stop); needs no backend or Dart

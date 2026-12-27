@@ -1,6 +1,6 @@
 // The shared components of the design system (docs/DESIGN.md). Import from here: import { Button } from '../components/ui'.
 // The language-free ones live in packages/ts/ui (@rizqim/ui, shared with the partner web) and are re-exported here;
-// StatusBadge, InlineError and Dialog are thin Mini App wrappers that bind the language store; PageHeader and
+// StatusBadge, InlineError and Dialog are thin Mini App wrappers that bind the language store, Section one that moves its heading; PageHeader and
 // ProductImage depend on the router / Telegram / the image helper and stay here.
 export {
   Button,
@@ -12,7 +12,6 @@ export {
   Field,
   fieldClass,
   IconButton,
-  Section,
   Skeleton,
   Spinner,
   type ButtonProps,
@@ -20,6 +19,7 @@ export {
   type ButtonVariant,
   type IconButtonProps,
 } from '@rizqim/ui';
+export { Section } from './Section';
 export { StatusBadge } from './StatusBadge';
 export { InlineError } from './InlineError';
 export { Dialog } from './Dialog';
