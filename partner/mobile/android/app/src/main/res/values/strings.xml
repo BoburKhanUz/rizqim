@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Texts the system shows without the Flutter engine: the alert channels and the words of an alert notification
+         when the push carries none. Uzbek (Latin) is the default; values-ru and values-en follow the phone's language.
+         Never a customer's name, phone, address or a total: the server sends the order number, the branch and the type. -->
+    <string name="alert_channel_alarm">Yangi buyurtma signali</string>
+    <string name="alert_channel_alarm_description">Yangi buyurtma kelganda baland ovozda chaladi. Ovozsiz va tebranish rejimida ham eshitiladi, \"Bezovta qilinmasin\" rejimida chalmaydi</string>
+    <string name="alert_channel_plain">Yangi buyurtma (oddiy ovoz)</string>
+    <string name="alert_channel_plain_description">Sinov uchun: xuddi shu signal oddiy bildirishnoma ovozi yo\'li bilan</string>
+    <string name="alert_channel_service">Yangi buyurtma (zaxira signal)</string>
+    <string name="alert_channel_service_description">Ayrim telefonlarda signal ovozini ilovaning o\'zi chaladi; bildirishnomasi shu yerda ko\'rinadi</string>
+    <string name="alert_channel_info">Signal haqida xabar</string>
+    <string name="alert_channel_info_description">Buyurtmani kim qabul qilgani va ovozsiz ko\'rsatilgan signallar. Ovoz chiqarmaydi</string>
+    <string name="alert_ring_title">Yangi buyurtma</string>
+    <string name="alert_ring_body">Ochish uchun bosing</string>
+    <string name="alert_test_title">Sinov signali</string>
+    <string name="alert_test_body">Eshitilgan bo\'lsa, ilovani ochib tasdiqlang</string>
+    <string name="alert_stop_title">Signal to\'xtatildi</string>
+    <string name="alert_stop_body">Buyurtmaga javob berildi</string>
+    <string name="alert_service_title">Signal chalinmoqda</string>
+    <string name="alert_service_body">To\'xtatish uchun bosing</string>
+</resources>

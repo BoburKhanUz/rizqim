@@ -44,6 +44,8 @@ jobs:
       # K0-A: the courier Android app (courier-android job). Its own filter: a change under courier/ builds the
       # courier APK only, never the POS apps' Android or Windows builds
       courier: ${{ steps.filter.outputs.courier }}
+      # PHASE8 P: the partner Android app (partner-app job). Its own filter, like the courier's
+      partner: ${{ steps.filter.outputs.partner }}
       # C1-E: the customer app experiment shell (customer-app-spike job)
       customer_spike: ${{ steps.filter.outputs.customer_spike }}
     steps:
@@ -178,6 +180,15 @@ jobs:
               - 'courier/**'
               - 'packages/dart/**'
               - 'pos/packages/pos_sync/**'
+              - 'pubspec*'
+              - 'scripts/check-app-versions*'
+              - '.github/workflows/ci.yml'
+            # PHASE8 P: the partner app's Android build (partner-app job): the app, its data package, the shared Dart
+            # packages it links, and the size gate it borrows from the courier app
+            partner:
+              - 'partner/mobile/**'
+              - 'packages/dart/**'
+              - 'courier/tool/check-apk-size*'
               - 'pubspec*'
               - 'scripts/check-app-versions*'
               - '.github/workflows/ci.yml'
@@ -1508,7 +1519,7 @@ jobs:
       - name: Tests
         run: |
           set -e
-          for dir in packages/dart/* pos/apps/* courier courier/packages/* partner/mobile customer/mobile; do
+          for dir in packages/dart/* pos/apps/* courier courier/packages/* partner/mobile partner/mobile/packages/* customer/mobile; do
             if [ ! -f "$dir/pubspec.yaml" ] || [ ! -d "$dir/test" ]; then continue; fi
             echo "::group::$dir"
             if grep -q 'sdk: flutter' "$dir/pubspec.yaml"; then
@@ -1861,6 +1872,162 @@ jobs:
           path: field-test-apk/*.apk
           retention-days: 30
           if-no-files-found: error
+
+  # --- PHASE8 P: the partner Android app ---------------------------------------------------------------------------
+  # Like courier-android, without the field-test and Firebase parts: the app's tests, the release APKs per ABI, the
+  # 25 MB gate and the permissions of the merged manifest (docs/PHASE8_PLAN.md section 3)
+  partner-app:
+    name: Partner app (tests, release APK, size gate)
+    needs: changes
+    if: needs.changes.outputs.partner == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      FLUTTER_VERSION: 3.47.5
+      # partner/mobile/android/app/build.gradle.kts compiles against API 37 (androidx.core 1.19 requires it)
+      ANDROID_PLATFORM: android-37.0
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Ring sound is the script's output
+        run: python3 partner/mobile/tool/make_ring.py --check
+
+      # The app, its data package and the shared package it will use (dart test where there is no Flutter)
+      - name: Dart tests (app, data package, shared package)
+        run: |
+          set -euo pipefail
+          (cd partner/mobile && flutter test)
+          (cd partner/mobile/packages/partner_data && dart test)
+          (cd packages/dart/rizqim_mobile && flutter test)
+
+      # The gate is the courier app's script (the same 25 MB limit). The gate itself is tested first: 25 MB passes, one
+      # byte more is red, a missing ABI is red
+      - name: Size gate self-test
+        run: bash courier/tool/check-apk-size_test.sh
+
+      # Same NDK handling as the android-build job (the Flutter SDK pins the version)
+      - name: Resolve NDK version
+        id: ndk
+        run: |
+          set -euo pipefail
+          version="$(grep -hoE 'val ndkVersion: String = "[0-9]+\.[0-9]+\.[0-9]+"' "$FLUTTER_ROOT/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)"
+          if [ -z "$version" ]; then
+            echo "::error::Could not find the NDK version pinned by Flutter $FLUTTER_VERSION"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          path: /usr/local/lib/android/sdk/ndk/${{ steps.ndk.outputs.version }}
+          key: android-ndk-${{ runner.os }}-${{ steps.ndk.outputs.version }}
+
+      # The NDK and the API 37 platform, installed here with retries so that Gradle finds them ready (a truncated
+      # download inside Gradle fails the whole build)
+      - name: Install Android NDK and platform
+        env:
+          NDK_VERSION: ${{ steps.ndk.outputs.version }}
+        run: |
+          set -euo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          install() { # install <package> <file that proves it is there>
+            for attempt in 1 2 3; do
+              if [ -f "$2" ]; then
+                return 0
+              fi
+              echo "Installing $1 (attempt $attempt of 3)"
+              if "$sdkmanager" --install "$1"; then
+                continue
+              fi
+              echo "::warning::$1: attempt $attempt failed, cleaning up and retrying"
+              rm -rf "$(dirname "$2")" "$ANDROID_HOME/.temp"
+              sleep 10
+            done
+            test -f "$2"
+          }
+          install "ndk;$NDK_VERSION" "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties"
+          install "platforms;$ANDROID_PLATFORM" "$ANDROID_HOME/platforms/$ANDROID_PLATFORM/android.jar"
+
+      # Writes android/local.properties and the Gradle wrapper without building
+      - name: Configure the Android project
+        working-directory: partner/mobile
+        run: flutter build apk --config-only
+
+      # The alert rules (payload, seen store, receipt journal, handler): plain JVM tests
+      - name: Kotlin unit tests
+        working-directory: partner/mobile/android
+        run: ./gradlew :app:testDebugUnitTest
+
+      # Signed with the debug key (no android/key.properties here); the release workflow signs with the real one
+      - name: Build release APKs (per ABI)
+        working-directory: partner/mobile
+        run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
+
+      - name: APK size (at most 25 MB each)
+        run: bash courier/tool/check-apk-size.sh partner/mobile/build/app/outputs/flutter-apk
+
+      # The merged manifest is what ships: a plugin may add permissions the app's own manifest does not have, so the
+      # list is exact. A new permission fails here and is added on purpose (docs/PHASE8_PLAN.md section 3, "Ruxsatlar")
+      - name: Permissions of the built APK
+        run: |
+          set -euo pipefail
+          aapt2="$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)"
+          expected="$(printf '%s\n' android.permission.ACCESS_NETWORK_STATE android.permission.FOREGROUND_SERVICE \
+            android.permission.INTERNET android.permission.POST_NOTIFICATIONS android.permission.VIBRATE \
+            android.permission.WAKE_LOCK com.google.android.c2dm.permission.RECEIVE \
+            uz.rizqim.partner.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION | LC_ALL=C sort)"
+          status=0
+          for abi in arm64-v8a armeabi-v7a; do
+            apk="partner/mobile/build/app/outputs/flutter-apk/app-$abi-release.apk"
+            actual="$("$aapt2" dump permissions "$apk" | sed -n "s/^uses-permission[^:]*: name='\([^']*\)'.*/\1/p" | LC_ALL=C sort -u)"
+            if ! diff <(echo "$expected") <(echo "$actual"); then
+              echo "::error::Reliz APK ($abi) ruxsatlari kutilgan ro'yxatdan farq qiladi ('<' yetishmaydi, '>' ortiqcha)"
+              status=1
+            fi
+          done
+          exit "$status"
+
+      # Firebase without google-services.json: the APK above was built without defines and must hold no Firebase
+      # resource; with the four defines Gradle must generate all four
+      - name: Firebase bridge (no resources without defines, four with them)
+        working-directory: partner/mobile/android
+        run: |
+          set -euo pipefail
+          aapt2="$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)"
+          for abi in arm64-v8a armeabi-v7a; do
+            if "$aapt2" dump resources "../build/app/outputs/flutter-apk/app-$abi-release.apk" | grep -qE 'string/(google_app_id|google_api_key|gcm_defaultSenderId|project_id)'; then
+              echo "::error::Firebase resurslari --dart-define siz yig'ilgan APK ($abi) ichida bor"
+              exit 1
+            fi
+          done
+          defines=""
+          for define in "FIREBASE_APP_ID=ci-app" "FIREBASE_API_KEY=ci-key" "FIREBASE_SENDER_ID=ci-sender" "FIREBASE_PROJECT_ID=ci-project"; do
+            defines="${defines:+$defines,}$(printf '%s' "$define" | base64 -w0)"
+          done
+          ./gradlew :app:generateDebugResValues "-Pdart-defines=$defines"
+          generated="$( (grep -rhoE 'name="(google_app_id|google_api_key|gcm_defaultSenderId|project_id)"' ../build/app/generated || true) | sort -u | wc -l)"
+          if [ "$generated" -ne 4 ]; then
+            echo "::error::--dart-define bilan Firebase resurslari yaratilmadi ($generated / 4)"
+            exit 1
+          fi
 
   # C1-E: the throwaway Capacitor shell of the customer app (docs/CUSTOMER_APP_SPIKE.md). Without an emulator: logic,
   # fixture server, the project as text, the test page and the Mini App bundle in Chromium; then the release APK, its

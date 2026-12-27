@@ -32,3 +32,9 @@ workspace:
   # courier/pubspec.yaml once; pubspec.lock is frozen after it (docs/PHASE7_PLAN.md section 4)
   - courier
   - courier/packages/courier_data
+  # Phase 8, step P: the partner app (Android) and its data layer. External packages: only the courier app's set
+  # (partner/mobile/test/dependencies_test.dart checks it)
+  - partner/mobile
+  - partner/mobile/packages/partner_data
+  # The code the courier, partner and customer apps will share; empty until it moves here after wave K1
+  - packages/dart/rizqim_mobile

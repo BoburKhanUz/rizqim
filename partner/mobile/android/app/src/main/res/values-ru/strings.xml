@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alert_channel_alarm">Сигнал нового заказа</string>
+    <string name="alert_channel_alarm_description">Громко звонит при новом заказе. Слышен и в беззвучном режиме, и в режиме вибрации; в режиме «Не беспокоить» не звонит</string>
+    <string name="alert_channel_plain">Новый заказ (обычный звук)</string>
+    <string name="alert_channel_plain_description">Для проверки: тот же сигнал через обычный звук уведомлений</string>
+    <string name="alert_channel_service">Новый заказ (запасной сигнал)</string>
+    <string name="alert_channel_service_description">На некоторых телефонах звук сигнала проигрывает само приложение; его уведомление показывается здесь</string>
+    <string name="alert_channel_info">Сообщения о сигнале</string>
+    <string name="alert_channel_info_description">Кто принял заказ и сигналы, показанные без звука. Звука не издаёт</string>
+    <string name="alert_ring_title">Новый заказ</string>
+    <string name="alert_ring_body">Нажмите, чтобы открыть</string>
+    <string name="alert_test_title">Проверочный сигнал</string>
+    <string name="alert_test_body">Если услышали, откройте приложение и подтвердите</string>
+    <string name="alert_stop_title">Сигнал остановлен</string>
+    <string name="alert_stop_body">На заказ ответили</string>
+    <string name="alert_service_title">Звонит сигнал заказа</string>
+    <string name="alert_service_body">Нажмите, чтобы остановить звук</string>
+</resources>

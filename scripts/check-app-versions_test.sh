@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests scripts/check-app-versions.sh against throw-away trees: green when every app agrees with its pubspec.yaml,
-# red when the courier app (or a POS app) drifts or is missing. Run: bash scripts/check-app-versions_test.sh
+# red when the courier app, the partner app (or a POS app) drifts or is missing. Run: bash scripts/check-app-versions_test.sh
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -18,7 +18,7 @@ make_app() {
 
 make_tree() {
   local tree="$work/$1"
-  for dir in pos/apps/cashier pos/apps/waiter pos/apps/kds pos/apps/customer_display courier; do
+  for dir in pos/apps/cashier pos/apps/waiter pos/apps/kds pos/apps/customer_display courier partner/mobile; do
     make_app "$tree" "$dir" '1.2.3+4' '1.2.3' 4
   done
   echo "$tree"
@@ -40,7 +40,8 @@ expect() {
 }
 
 tree="$(make_tree agree)"
-expect 'all five apps agree' pass "$tree" 'ok   courier 1.2.3+4'
+expect 'all six apps agree' pass "$tree" 'ok   courier 1.2.3+4'
+expect 'the partner app is checked' pass "$tree" 'ok   partner 1.2.3+4'
 
 tree="$(make_tree courier-version)"
 make_app "$tree" courier '1.2.4+4' '1.2.3' 4
@@ -53,6 +54,18 @@ expect 'the courier build number drifts' fail "$tree" "FAIL courier: AppConfig.b
 tree="$(make_tree courier-missing)"
 rm -rf "$tree/courier"
 expect 'the courier app is missing' fail "$tree" 'FAIL courier: pubspec.yaml or lib/src/app_config.dart not found'
+
+tree="$(make_tree partner-version)"
+make_app "$tree" partner/mobile '1.2.4+4' '1.2.3' 4
+expect 'the partner version drifts' fail "$tree" 'FAIL partner: AppConfig.version is 1.2.3, pubspec.yaml says 1.2.4'
+
+tree="$(make_tree partner-build)"
+make_app "$tree" partner/mobile '1.2.3+5' '1.2.3' 4
+expect 'the partner build number drifts' fail "$tree" "FAIL partner: AppConfig.build is '4', pubspec.yaml says '5'"
+
+tree="$(make_tree partner-missing)"
+rm -rf "$tree/partner"
+expect 'the partner app is missing' fail "$tree" 'FAIL partner: pubspec.yaml or lib/src/app_config.dart not found'
 
 tree="$(make_tree pos-drift)"
 make_app "$tree" pos/apps/waiter '2.0.0+1' '1.2.3' 4
