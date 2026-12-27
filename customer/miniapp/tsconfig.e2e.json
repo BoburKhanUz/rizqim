@@ -8,6 +8,12 @@
     "types": ["node"],
     "skipLibCheck": true,
 
+    /* The fake courier server comes from packages/ts/staff (source): its import of the API client resolves to this app's
+       copy, as in tsconfig.app.json. Where that package is not installed (CI, the image) there is no other */
+    "paths": {
+      "@rizqim/api-client": ["./node_modules/@rizqim/api-client"]
+    },
+
     /* Bundler mode */
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
