@@ -67,10 +67,46 @@ class FakePosAdapter implements HttpClientAdapter {
       response.status,
       headers: <String, List<String>>{
         Headers.contentTypeHeader: <String>[Headers.jsonContentType],
+        // As the real server: every answer carries its time (audit F9: the till learns it, PosHttp.onServerTime)
+        if (sendDate) 'date': <String>[httpDate(state.now())],
         for (final MapEntry<String, String> h in response.headers.entries)
           h.key.toLowerCase(): <String>[h.value],
       },
     );
+  }
+
+  /// The answers carry the server's `Date` header ([FakePosState.now]).
+  bool sendDate = true;
+
+  /// An HTTP `Date` header value (`Thu, 22 Oct 2026 13:00:00 GMT`).
+  static String httpDate(DateTime at) {
+    final DateTime t = at.toUtc();
+    String two(int n) => n.toString().padLeft(2, '0');
+    const List<String> days = <String>[
+      'Mon',
+      'Tue',
+      'Wed',
+      'Thu',
+      'Fri',
+      'Sat',
+      'Sun',
+    ];
+    const List<String> months = <String>[
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${days[t.weekday - 1]}, ${two(t.day)} ${months[t.month - 1]} ${t.year} '
+        '${two(t.hour)}:${two(t.minute)}:${two(t.second)} GMT';
   }
 
   @override

@@ -95,6 +95,11 @@ class FakeKitchenState {
   static const int branchId = 3;
 
   DateTime Function() now;
+
+  /// Wave X (PaidTableKitchen): the hour the branch's business day starts, and the shortest life of a paid table's
+  /// kitchen lines after the payment (orders.kitchen_board.closed_counter_minutes).
+  int businessDayStartsAt = 5;
+  Duration closedCounterWindow = const Duration(minutes: 240);
   FakeEventSink? onEvent;
 
   /// PIN o'rnatilgan xodimlar.
@@ -251,6 +256,35 @@ class FakeKitchenState {
     final Map<String, Object?> order = _order(uuid)!;
     order['queue_number'] = number;
     order['pickup_status'] = 'preparing';
+    for (final Map<String, Object?> i in _items(order)) {
+      i['fire_mode'] = 'now';
+      i['sent_at'] = now().subtract(age);
+      i['kitchen_status'] = 'sent';
+    }
+    return uuid;
+  }
+
+  /// Wave X: zal buyurtmasi (stol) erta to'langan: buyurtma yopilgan (`delivered`), navbat raqami yo'q, yuborilgan
+  /// qatorlari hali pishmoqda.
+  String addPaidTableOrder({
+    required String table,
+    Duration age = const Duration(minutes: 3),
+    List<(String, String, String, List<String>)> items =
+        const <(String, String, String, List<String>)>[
+          ('Shashlik', '2', 'piece', <String>[]),
+          ("Sho'rva", '1', 'piece', <String>[]),
+        ],
+  }) {
+    final String uuid = addOrder(
+      type: 'dine_in',
+      channel: 'pos_hall',
+      table: table,
+      age: age,
+      items: items,
+      status: 'delivered',
+    );
+    final Map<String, Object?> order = _order(uuid)!;
+    order['closed_at'] = now();
     for (final Map<String, Object?> i in _items(order)) {
       i['fire_mode'] = 'now';
       i['sent_at'] = now().subtract(age);
@@ -781,7 +815,9 @@ class FakeKitchenState {
                     o['status'] == 'preparing' ||
                     // P6-14: avval to'langan kassa buyurtmasi raqami tayyor bo'lguncha
                     (o['status'] == 'delivered' &&
-                        o['pickup_status'] == 'preparing'))
+                        o['pickup_status'] == 'preparing') ||
+                    // Wave X: erta to'langan stol, yuborilgan qatori hali pishmoqda (PaidTableKitchen)
+                    _paidTableCooks(o))
                   _ticket(o),
               if (within != null)
                 for (final Map<String, Object?> o in orders)
@@ -981,6 +1017,48 @@ class FakeKitchenState {
     }, status: 201);
   }
 
+  /// Wave X (server: PaidTableKitchen): a hall order at a table, paid (`delivered`, no pickup state), inside its life —
+  /// the business day it was paid in (the day starts at [businessDayStartsAt] o'clock), and at least
+  /// [closedCounterWindow] after the payment.
+  bool _paidTableAlive(Map<String, Object?> o) {
+    final Object? closed = o['closed_at'];
+    if (o['status'] != 'delivered' ||
+        o['channel'] != 'pos_hall' ||
+        o['table_ref'] == null ||
+        o['pickup_status'] != null ||
+        closed is! DateTime) {
+      return false;
+    }
+    final DateTime t = now();
+    DateTime dayStart = DateTime(t.year, t.month, t.day, businessDayStartsAt);
+    if (dayStart.isAfter(t)) {
+      dayStart = dayStart.subtract(const Duration(days: 1));
+    }
+    final DateTime window = t.subtract(closedCounterWindow);
+    return !closed.isBefore(dayStart.isBefore(window) ? dayStart : window);
+  }
+
+  /// On the board: alive, with a sent line still to cook.
+  bool _paidTableCooks(Map<String, Object?> o) =>
+      _paidTableAlive(o) &&
+      _items(o).any(
+        (Map<String, Object?> i) =>
+            i['sent_at'] != null &&
+            (i['kitchen_status'] == 'sent' || i['kitchen_status'] == 'pending'),
+      );
+
+  /// Takes a bump or a recall: cooking, or a line bumped after the payment (a mistaken bump is undone).
+  bool _paidTableKeeps(Map<String, Object?> o) =>
+      _paidTableCooks(o) ||
+      (_paidTableAlive(o) &&
+          _items(o).any((Map<String, Object?> i) {
+            final Object? ready = i['ready_at'];
+            return i['sent_at'] != null &&
+                i['kitchen_status'] == 'ready' &&
+                ready is DateTime &&
+                !ready.isBefore(o['closed_at']! as DateTime);
+          }));
+
   FakeResponse _kitchenChange(String uuid, int itemId, bool ready) {
     final Map<String, Object?>? order = _order(uuid);
     if (order == null) return _notFound();
@@ -989,8 +1067,11 @@ class FakeKitchenState {
         .where((Map<String, Object?> i) => i['id'] == itemId)
         .firstOrNull;
     if (item == null) return _notFound('Taom topilmadi.');
+    // Wave X: a table paid early takes bumps and recalls too (PickupTracker::keepsKitchen), with no status move
     final bool closedPickup =
-        order['status'] == 'delivered' && order['pickup_status'] == 'preparing';
+        (order['status'] == 'delivered' &&
+            order['pickup_status'] == 'preparing') ||
+        _paidTableKeeps(order);
     if (order['status'] != 'accepted' &&
         order['status'] != 'preparing' &&
         !closedPickup) {
@@ -1306,6 +1387,7 @@ class FakeKitchenState {
       // `assembled_at` is the order's own column; the ticket carries it inside `assembly`
       ...(<String, Object?>{...o}
         ..remove('assembled_at')
+        ..remove('closed_at')
         ..remove('kitchen_fire_at')),
       'items_total': items
           .where((Map<String, Object?> i) => i['kitchen_status'] != 'void')

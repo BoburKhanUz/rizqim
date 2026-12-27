@@ -236,8 +236,13 @@ final class PickupQueue implements PickupTracker
     public function keepsKitchen(Order $order): bool
     {
         $status = self::statusOf($order);
+        if ($order->channel->isPos() && ($status === PickupStatus::PREPARING || $status === PickupStatus::READY)) {
+            return true;
+        }
 
-        return $order->channel->isPos() && ($status === PickupStatus::PREPARING || $status === PickupStatus::READY);
+        // Wave X: a hall order at a table paid while the kitchen still cooks it keeps its lines too (no queue number,
+        // no pickup state: until they are bumped, or the business day it was paid in ends)
+        return \App\Domain\Pos\Kitchen\PaidTableKitchen::keeps($order);
     }
 
     // --- the till's actions ----------------------------------------------------------------------------------------

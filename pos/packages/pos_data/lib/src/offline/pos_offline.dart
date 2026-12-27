@@ -72,7 +72,11 @@ class PosOffline {
     this.heartbeat = const Duration(seconds: 15),
     String? Function()? device,
   }) : _http = http,
-       _clock = clock ?? DateTime.now {
+       // Audit F9: every time the offline mode writes or compares comes from the till's clock ([TillClock]: the
+       // server's time learned online and kept, a monotonic check), never straight from the device clock
+       _clock = _tillClock(store, clock) {
+    // The server's time, from every answer (the `Date` header)
+    _http.onServerTime = (DateTime at) => unawaited(_learnServerTime(at));
     book = OfflineOrderBook(store: store, settings: () => settings);
     sender = SyncSender(
       store: store,
@@ -87,7 +91,10 @@ class PosOffline {
       ..add(store.changes.listen((_) => _emit()))
       ..add(sender.changes.listen((_) => _emit()));
     final Map<String, Object?>? boot = store.doc(_bootstrapKey)?.map;
-    if (boot != null) settings = PosOfflineSettings.of(boot);
+    if (boot != null) {
+      settings = PosOfflineSettings.of(boot);
+      store.clock.skewWarn = settings.limits.clockSkewWarn;
+    }
     _loadOrphans();
     // Answers from before this start were emitted then (and their receipts are in the store's own list)
     _emitted.addAll(store.answered.map((SyncOperation o) => o.opId));
@@ -97,6 +104,24 @@ class PosOffline {
     // local and written once per payment), the reload at the first contact with the server ([_onConnectivity])
     _catchUpDue = store.reloadDue;
     unawaited(_recordOwedSales());
+  }
+
+  static DateTime Function() _tillClock(
+    SyncStore store,
+    DateTime Function()? device,
+  ) {
+    if (device != null) store.clock.device = device;
+    return store.clock.now;
+  }
+
+  Future<void> _learnServerTime(DateTime at) async {
+    final TillClockIssue before = store.clock.issue;
+    try {
+      await store.learnServerTime(at);
+    } on Object {
+      // (the state could not be written: learned again at the next answer)
+    }
+    if (store.clock.issue != before) _emit();
   }
 
   /// Audit F2: the reload after a drain is still owed (the app stopped before it, or it failed).
@@ -328,6 +353,9 @@ class PosOffline {
     menuTakenAt: _menuTakenAt,
     syncing: sender.syncing,
     clockWarning: sender.clockWarning,
+    // Audit F9: what the till itself knows about its clock, online or not
+    clockIssue: store.clock.issue,
+    clockIssueBy: store.clock.issueBy,
     lastSyncError: sender.lastError is SyncRefused
         ? (sender.lastError! as SyncRefused).message
         : null,
@@ -493,6 +521,7 @@ class PosOffline {
   Future<void> captureBootstrap(Map<String, Object?> raw) async {
     settings = PosOfflineSettings.of(raw);
     sender.limits = settings.limits;
+    store.clock.skewWarn = settings.limits.clockSkewWarn;
     // P6: the local bridge's keys are never written to the plain copy on disk (the app keeps them in secure storage)
     await _put(_bootstrapKey, <String, Object?>{
       for (final MapEntry<String, Object?> e in raw.entries)
@@ -2165,8 +2194,8 @@ class PosOffline {
     final bool back = s.online && !_wasOnline;
     _wasOnline = s.online;
     if (s.online) {
-      final DateTime? at = s.lastContactAt;
-      if (at != null) unawaited(store.markContact(at));
+      // (audit F9: the contact is dated by the till's clock, like everything it is compared with)
+      if (s.lastContactAt != null) unawaited(store.markContact());
       _stopProbe();
       if (back && store.hasPending) sender.nudge();
       _catchUp(back: back);

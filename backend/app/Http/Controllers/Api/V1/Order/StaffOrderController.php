@@ -340,7 +340,14 @@ class StaffOrderController extends Controller
 
         // P2-33: keyed on the lines too: a courier was assigned while the kitchen was still cooking, so the order is
         // courier_assigned with lines still pending; it stays on the display until they are bumped
-        $query = $this->scope->query($user)->where(function ($query) use ($statuses, $includeReady, $counterSince) {
+        // Wave X: the branches whose paid table orders may still be on the board (the user's, or the one asked for)
+        $branchIds = $this->scope->branchIds($user);
+        $tableBranches = \App\Models\Branch::query()->where('store_id', (int) $user->store_id)
+            ->when($branchIds !== null, fn ($branches) => $branches->whereIn('id', $branchIds))
+            ->when($request->query('branch_id') !== null, fn ($branches) => $branches->whereKey($this->branch($user, (string) $request->query('branch_id'))->id))
+            ->with('store')->orderBy('id')->limit(50)->get();
+
+        $query = $this->scope->query($user)->where(function ($query) use ($statuses, $includeReady, $counterSince, $tableBranches) {
             $query->whereIn('orders.status', $statuses);
             // P6-13: a counter order paid first is closed (delivered) while the kitchen still cooks its queue number
             // (a finished number never handed over drops off after orders.kitchen_board.closed_counter_minutes)
@@ -365,6 +372,9 @@ class StaffOrderController extends Controller
                             // Or done within the window
                             ->orWhere(fn ($line) => $line->whereIn('order_items.kitchen_status', \App\Enums\KitchenItemStatus::doneValues())
                                 ->where('order_items.ready_at', '>=', $counterSince))))));
+            // Wave X: a hall order at a table paid early keeps its ticket while a sent line is still to cook, until the
+            // business day it was paid in ends (PaidTableKitchen); in both lists (a line to cook is never "ready")
+            $query->orWhere(fn ($query) => \App\Domain\Pos\Kitchen\PaidTableKitchen::scope($query, $tableBranches));
             if (!$includeReady) {
                 $query->orWhere(fn ($query) => $query->where('orders.status', OrderStatus::COURIER_ASSIGNED->value)
                     ->whereExists(fn ($lines) => $lines->selectRaw('1')->from('order_items')
@@ -420,6 +430,7 @@ class StaffOrderController extends Controller
         foreach ([
             $this->presenter->takeNextLateAt(),
             $this->counterLeavesAt($listed, $includeReady, $now),
+            $this->paidTableLeavesAt($listed, $tableBranches),
             $request->filled('canceled_within') ? $this->canceledLeavesAt($listed, $request->integer('canceled_within'), $now) : null,
         ] as $at) {
             if ($at !== null) {
@@ -474,6 +485,31 @@ class StaffOrderController extends Controller
             // Listed while latest >= now − window: gone right after latest + window
             $leaves = $latest?->copy()->addMinutes($window);
             if ($leaves !== null && $leaves->greaterThanOrEqualTo($now) && ($first === null || $leaves->lessThan($first))) {
+                $first = $leaves;
+            }
+        }
+
+        return $first;
+    }
+
+    /**
+     * Wave X: the first moment a listed table order paid early (PaidTableKitchen) drops off by the clock alone: the end
+     * of the business day it was paid in, or the window after the payment when that is later.
+     *
+     * @param  \Illuminate\Support\Collection<int, Order>  $listed
+     * @param  \Illuminate\Support\Collection<int, \App\Models\Branch>  $branches
+     */
+    protected function paidTableLeavesAt(\Illuminate\Support\Collection $listed, \Illuminate\Support\Collection $branches): ?Carbon
+    {
+        $first = null;
+        foreach ($listed as $order) {
+            $branch = $branches->firstWhere('id', $order->branch_id);
+            if ($order->status !== OrderStatus::DELIVERED || $order->closed_at === null || $branch === null
+                || !\App\Domain\Pos\Kitchen\PaidTableKitchen::concerns($order)) {
+                continue;
+            }
+            $leaves = Carbon::instance(\App\Domain\Pos\Kitchen\PaidTableKitchen::leavesAt($branch, Carbon::parse($order->closed_at)));
+            if ($first === null || $leaves->lessThan($first)) {
                 $first = $leaves;
             }
         }

@@ -199,7 +199,7 @@ class LanKitchenBoard {
   }
 
   /// A POS order (hub's JSON) as a kitchen ticket: the lines sent to the kitchen, the wait counted on the hub's clock
-  /// from the first send (or the opening). `null` for a closed or canceled order, or one with nothing sent.
+  /// from the first send (or the opening). `null` for a canceled (rejected, refunded) order, or one with nothing sent.
   static KitchenTicket? ticketFromOrder(
     Map<String, Object?> order, {
     required String uuid,
@@ -208,7 +208,15 @@ class LanKitchenBoard {
     KitchenTicket? previous,
   }) {
     final String status = '${order['status'] ?? ''}';
-    if (status == 'closed' || status == 'canceled' || status == 'cancelled') {
+    // Wave X: a paid order (`delivered`) keeps its ticket while a sent line is still cooking (a table paid early, a
+    // counter number paid first), as on the server; [_put] takes it off once every line is done. Only an order that
+    // was taken back is gone at once.
+    if (const <String>{
+      'canceled',
+      'cancelled',
+      'rejected',
+      'refunded',
+    }.contains(status)) {
       return null;
     }
     final Map<int, KitchenLine> was = <int, KitchenLine>{

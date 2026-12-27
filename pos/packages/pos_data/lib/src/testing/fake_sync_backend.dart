@@ -480,6 +480,9 @@ class FakeSyncBackend {
   /// Server kassaning navbati haqida bilgani.
   int pendingReported = 0;
 
+  /// The clock skew of the last batch (the server's time minus its `sent_at`), as the server stores it per till.
+  int? lastClockSkewSeconds;
+
   /// Hal qilingan xatolar.
   final Set<String> resolved = <String>{};
 
@@ -648,10 +651,17 @@ class FakeSyncBackend {
     // (a line answered as unreadable leaves the till's queue too)
     final int left = size - out.length - notRead.length;
     pendingReported = left < 0 ? 0 : left;
+    // As PosSyncService: the batch's clock skew is the server's time minus the till's `sent_at` (the times of the
+    // batch are corrected by it when it is more than 5 minutes; the fake does not date what it applies)
+    final DateTime? sentAt = DateTime.tryParse('${data['sent_at']}');
+    final int? skew = sentAt == null
+        ? null
+        : state.now().difference(sentAt).inSeconds;
+    lastClockSkewSeconds = skew;
     return _ok(<String, Object?>{
       'server_time': state.now().toUtc().toIso8601String(),
-      'clock_skew_seconds': 0,
-      'clock_warning': false,
+      'clock_skew_seconds': skew,
+      'clock_warning': skew != null && skew.abs() > 300,
       'stopped_at': null,
       'results': out,
       'unreadable': notRead

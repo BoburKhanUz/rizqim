@@ -57,6 +57,30 @@ class PosHttp {
   final PosConnectivity connectivity;
   final Random? _random;
 
+  /// Audit F9: the server's time of an answer that just arrived (its `Date` header), for the till's clock
+  /// ([PosOffline]: the difference to the device clock is learned and kept). Not called for an answer without the
+  /// header, one a cache gave (`Age`), or one that is not the server's envelope.
+  void Function(DateTime serverTime)? onServerTime;
+
+  void _noteServerTime(Headers headers, Object? payload, [int? status]) {
+    final void Function(DateTime serverTime)? note = onServerTime;
+    if (note == null || headers.value('age') != null) return;
+    // Only the server's own answers (its JSON envelope, a refusal too, or its 304 to a conditional poll): the page of
+    // a Wi-Fi login or of a proxy is not it
+    final bool own =
+        status == 304 ||
+        (payload is Map &&
+            (payload.containsKey('success') || payload.containsKey('message')));
+    if (!own) return;
+    final DateTime? at = parseHttpDate(headers.value('date'));
+    if (at == null) return;
+    try {
+      note(at);
+    } on Object {
+      // The clock never fails a request
+    }
+  }
+
   /// Yangi kalit (testlarda [Random] bilan takrorlanadigan).
   String newKey() => newIdempotencyKey(_random);
 
@@ -151,10 +175,15 @@ class PosHttp {
       if (error is PosNetworkException) {
         connectivity.reportFailure(error);
       } else {
+        final Response<Object?>? refused = e.response;
+        if (refused != null) {
+          _noteServerTime(refused.headers, refused.data, refused.statusCode);
+        }
         connectivity.reportReachable();
       }
       throw error;
     }
+    _noteServerTime(response.headers, response.data, response.statusCode);
     connectivity.reportReachable();
     final Object? payload = response.data;
     if (payload is Map) {

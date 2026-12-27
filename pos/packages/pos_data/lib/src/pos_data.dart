@@ -59,7 +59,11 @@ class PosData {
     SyncTransport? syncTransport,
   }) : http = PosHttp(
          client.dio,
-         connectivity: PosConnectivity(clock: clock),
+         // Audit F9: with the offline mode the contact times are on the till's clock (PosOffline sets its device
+         // clock to [clock] below, before anything is read)
+         connectivity: PosConnectivity(
+           clock: offlineStore == null ? clock : offlineStore.clock.now,
+         ),
          random: random,
        ) {
     offline = offlineStore == null
@@ -74,7 +78,12 @@ class PosData {
             // starts (the app restores the saved terminal before it builds PosData)
             device: () => client.auth.terminal?.device.uuid,
           );
-    bootstrap = PosBootstrapRepository(http, clock: clock)..offline = offline;
+    // Audit F9: the age of the copies (bootstrap, menu) is counted on the till's clock, as the limits are
+    final DateTime Function()? copyClock = offlineStore == null
+        ? clock
+        : offlineStore.clock.now;
+    bootstrap = PosBootstrapRepository(http, clock: copyClock)
+      ..offline = offline;
     approvals = ApprovalService(http);
     final PosOffline? till = offline;
     session = PosSession(
@@ -85,11 +94,17 @@ class PosData {
       // records the mark (`offline.staff_resume`, read from the kept bootstrap copy)
       connectivity: http.connectivity,
       resumeSupported: () => till?.settings.staffResume ?? false,
-      lastKnownTime: till == null ? null : () => till.latestKnownTime,
+      // (audit F9: the session checks it against the device clock; the till's times are on the till's clock)
+      lastKnownTime: till == null
+          ? null
+          : () {
+              final DateTime? seen = till.latestKnownTime;
+              return seen == null ? null : till.store.clock.onDevice(seen);
+            },
       // M5 S6 (review 2 HIGH): the open shift is kept on the till at every change, read back after a restart
       shiftChanged: till?.rememberShift,
     );
-    catalog = PosCatalogRepository(http, cache: catalogCache, clock: clock)
+    catalog = PosCatalogRepository(http, cache: catalogCache, clock: copyClock)
       ..offline = offline;
     floor = FloorRepository(http, offline: offline);
     orders = PosOrderRepository(http, offline: offline);

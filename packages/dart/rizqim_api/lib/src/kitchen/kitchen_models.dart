@@ -564,12 +564,27 @@ class KitchenTicket {
 
   /// Oshxonada hali pishirilayotgan (server `accepted` yoki `preparing` deb yuborgan) chipta. P6-14: avval to'langan
   /// kassa buyurtmasi yopilgan (`delivered`), lekin raqami hali `preparing` — u ham pishirilayotgan chipta.
+  /// Wave X: erta to'langan zal buyurtmasi (stol) ham — yuborilgan qatori hali pishayotgan ekan.
   bool get isCooking =>
-      status == 'accepted' || status == 'preparing' || isClosedPickupCooking;
+      status == 'accepted' ||
+      status == 'preparing' ||
+      isClosedPickupCooking ||
+      isPaidTableCooking;
 
   /// Avval to'langan kassa buyurtmasi: schyot yopilgan (`delivered`), raqami hali oshxonada (`preparing`).
   bool get isClosedPickupCooking =>
       status == 'delivered' && pickupStatus == 'preparing';
+
+  /// Wave X: stol erta to'langan — buyurtma yopilgan (`delivered`), navbat holati yo'q (kassa buyurtmasi emas), lekin
+  /// oshxonaga yuborilgan qatori hali tayyor emas. Server bunday chiptani qatorlari tayyor bo'lguncha (yoki to'langan
+  /// ish kuni tugaguncha) ro'yxatda qoldiradi.
+  bool get isPaidTableCooking =>
+      status == 'delivered' &&
+      pickupStatus == null &&
+      lines.any((KitchenLine l) => !l.isVoid && !l.isDone && !l.isHeld);
+
+  /// Yopilgan (to'langan), lekin oshxonada hali ishi bor chipta: kassa raqami yoki erta to'langan stol.
+  bool get isPaidCooking => isClosedPickupCooking || isPaidTableCooking;
 
   /// Navbat raqami bor va u oshxonada yoki tayyor: KDS raqamni katta ko'rsatadi va "Raqam tayyor" tugmasi bor.
   bool get isQueueOrder =>

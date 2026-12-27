@@ -106,8 +106,9 @@ class PosQueueReviewFixesTest extends TestCase
         $order = Order::where('uuid', $uuid)->firstOrFail();
         $this->assertSame(OrderStatus::DELIVERED, $order->status);
         $this->assertNull($order->pickup_status);
-        // As before: the payment closes its lines
-        $this->assertSame(['ready'], $order->items()->whereNotNull('sent_at')->pluck('kitchen_status')->map(fn ($status) => $status->value)->unique()->values()->all());
+        // Wave X (audit: tickets vanished when a table was paid early): the payment no longer closes a line the kitchen
+        // is still cooking; it stays on the kitchen display until it is bumped (KdsPaidTableOrderTest)
+        $this->assertSame(['sent'], $order->items()->whereNotNull('sent_at')->pluck('kitchen_status')->map(fn ($status) => $status->value)->unique()->values()->all());
     }
 
     // --- C#M1: an offline order keeps its business day ---------------------------------------------------------------
