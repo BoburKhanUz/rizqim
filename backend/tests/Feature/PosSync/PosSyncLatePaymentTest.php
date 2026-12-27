@@ -137,6 +137,67 @@ class PosSyncLatePaymentTest extends TestCase
         $this->assertSame($payment->id, Payment::where('shift_id', $next->id)->sole()->id);
     }
 
+    /**
+     * Round 2 review: the next shift was opened BEFORE the queue drained. The money still belongs to the closed
+     * shift's drawer count: it must land exactly as an adopted late payment, not as a sale of the new shift.
+     */
+    public function test_money_of_a_closed_shift_synced_into_an_already_open_next_shift_is_late_too(): void
+    {
+        $sale = $this->walkInSale();
+        $closedUuid = (string) $this->shift->uuid;
+        app(ShiftService::class)->close($this->manager, $this->shift, [], true, "Internet yo'q, kun tugadi", null, $this->till['device']);
+        $next = $this->nextShift();
+
+        $this->sync($sale['ops'])->assertOk()->assertJsonPath('data.results.2.status', 'applied');
+        $order = Order::where('external_id', $sale['order'])->firstOrFail();
+        $payment = Payment::where('order_id', $order->id)->sole();
+        $this->assertSame($next->id, $payment->shift_id);
+        $this->assertNotNull($payment->bill_id);
+        $late = $payment->payload['late_sync'];
+        $this->assertFalse($late['pending']);
+        $this->assertSame($closedUuid, $late['closed_shift']);
+        $this->assertSame((string) $next->uuid, $late['shift']);
+        $this->assertSame(0, CashMovement::where('payment_id', $payment->id)->count());
+        $this->assertSame('paid', OrderBill::where('order_id', $order->id)->sole()->status->value);
+        $this->assertNotNull($order->closed_at);
+
+        $report = app(ShiftReport::class)->build($next);
+        $this->assertSame(['count' => 1, 'amount' => '41000.00', 'cash' => '41000.00'], $report['late_payments']);
+        $this->assertSame('100000.00', $report['cash']['expected']);
+        $this->assertSame('0.00', $report['cash']['sales']);
+        $this->assertSame('0.00', $report['sales']['received']);
+        $this->assertSame(1, $report['sales']['bills']);
+        $this->assertSame('0.00', collect($report['by_tender'])->firstWhere('tender', 'cash')['amount']);
+
+        // A cash refund of it leaves the open drawer, as for adopted money
+        $approval = (string) $this->tillAs('POST', '/pos/approvals', ['permission' => 'pos.refund', 'user_id' => $this->manager->id, 'pin' => self::MANAGER_PIN])->assertCreated()->json('data.token');
+        $this->tillAs('POST', '/pos/refunds', ['payment_uuid' => $payment->uuid, 'amount' => '41000', 'reason' => 'Sovuq keldi', 'shift_uuid' => $next->uuid, 'approval_token' => $approval])->assertCreated();
+        $this->assertSame('59000.00', app(ShiftReport::class)->build($next)['cash']['expected']);
+    }
+
+    public function test_unallocated_money_of_a_closed_shift_synced_into_an_open_next_shift_is_late_too(): void
+    {
+        $sale = $this->walkInSale();
+        $closedUuid = (string) $this->shift->uuid;
+        $this->sync([$sale['ops'][0]])->assertOk();
+        app(ShiftService::class)->close($this->manager, $this->shift, [], true, "Internet yo'q, kun tugadi", null, $this->till['device']);
+        $next = $this->nextShift();
+
+        // No bill on the server: the money is kept on the order, outside a bill
+        $this->sync([$sale['ops'][2]])->assertOk()->assertJsonPath('data.results.0.reason', 'payment_unallocated');
+        $payment = Payment::where('order_id', Order::where('external_id', $sale['order'])->value('id'))->sole();
+        $this->assertSame($next->id, $payment->shift_id);
+        $this->assertNull($payment->bill_id);
+        $this->assertFalse($payment->payload['late_sync']['pending']);
+        $this->assertSame($closedUuid, $payment->payload['late_sync']['closed_shift']);
+        $this->assertSame(0, CashMovement::where('payment_id', $payment->id)->count());
+
+        $report = app(ShiftReport::class)->build($next);
+        $this->assertSame(['count' => 1, 'amount' => '41000.00', 'cash' => '41000.00'], $report['late_payments']);
+        $this->assertSame('100000.00', $report['cash']['expected']);
+        $this->assertSame('0.00', $report['sales']['received']);
+    }
+
     public function test_a_late_card_payment_is_not_in_the_next_shifts_bank_terminal_total(): void
     {
         $payment = $this->lateSale([['tender' => 'card', 'amount' => '41000', 'card_type' => 'uzcard', 'transaction_id' => 'RRN-1']]);

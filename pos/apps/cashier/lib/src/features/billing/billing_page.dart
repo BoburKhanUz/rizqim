@@ -165,7 +165,10 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
       }
     }
     return <SplitLine>[
-      for (final PosOrderItem i in order.activeItems)
+      // (a flagged pre-order line that never went to the kitchen is on no bill: the server voids it)
+      for (final PosOrderItem i in order.activeItems.where(
+        (PosOrderItem i) => !i.notCounted,
+      ))
         if (i.quantity - (taken[i.id] ?? PosQuantity.zero)
             case final PosQuantity left when left.isPositive)
           SplitLine(

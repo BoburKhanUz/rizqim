@@ -479,7 +479,7 @@ class _SyncErrorsCardState extends State<SyncErrorsCard> {
             opId: e.opId,
             payment: p,
             remainders: remainders,
-            remainder: split.contains(p.uuid),
+            remainder: p.remainder || split.contains(p.uuid),
             onChanged: () => unawaited(_load()),
           ),
       for (final PosUnallocatedPayment p in remainders.of(e.opId))

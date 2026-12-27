@@ -78,7 +78,7 @@ use Throwable;
 final class UnallocatedPayments
 {
     /** One payment as the sync errors list and these actions show it. */
-    public const PAYMENT = 'array{uuid: string, tender: string, amount: string, status: string, allocated: bool, bill_uuid: string|null, shift_uuid: string|null, late_sync: bool, order_uuid: string|null, order_status: string|null, order_closed: bool}';
+    public const PAYMENT = 'array{uuid: string, tender: string, amount: string, status: string, allocated: bool, bill_uuid: string|null, shift_uuid: string|null, late_sync: bool, remainder: bool, order_uuid: string|null, order_status: string|null, order_closed: bool}';
 
     /** The bill a payment was put on. */
     public const BILL = 'array{uuid: string, number: int, status: string, total: string, paid: string, due: string, fiscal_status: string|null, fiscal_receipt_uuid: string|null}';
@@ -113,8 +113,29 @@ final class UnallocatedPayments
     public function attach(User $manager, Payment $payment, ?string $billUuid, ?Device $device): array
     {
         [$bill, $remainder, $attached] = DB::transaction(function () use ($manager, $payment, $billUuid, $device) {
-            // The money path's lock order: the shift the money is in, the order, the bill, the payment
-            $shift = $payment->shift_id !== null ? PosShift::lockForMoney((int) $payment->shift_id) : null;
+            // Round 2 review: money of a shift closed meanwhile. That shift's Z is frozen, so a bill stamped with it
+            // was in no report: the bill is the sales of the open shift of the till the money was taken on (else of
+            // the till the manager acts on); none open: left without a shift for that till's next one (adoptBills())
+            $moneyShift = $payment->shift_id !== null ? PosShift::find((int) $payment->shift_id) : null;
+            $open = null;
+            if ($moneyShift !== null && !$moneyShift->isOpen()) {
+                $till = $payment->getAttribute('device_id') !== null ? Device::find((int) $payment->getAttribute('device_id')) : null;
+                $open = ($till !== null ? $this->shifts->current($till) : null) ?? ($device !== null ? $this->shifts->current($device) : null);
+            }
+            // The money path's lock order: the shifts (in id order), the order, the bill, the payment
+            $shift = null;
+            $ids = array_values(array_unique(array_filter([$payment->shift_id !== null ? (int) $payment->shift_id : null, $open !== null ? (int) $open->id : null])));
+            sort($ids);
+            foreach ($ids as $id) {
+                $locked = PosShift::lockForMoney($id);
+                if ($id === (int) $payment->shift_id) {
+                    $shift = $locked;
+                } else {
+                    $open = $locked;
+                }
+            }
+            // The shift the bill is the sales of: the money's own while it is open
+            $salesShift = $shift === null || $shift->isOpen() ? $shift : ($open !== null && $open->isOpen() ? $open : null);
             $order = Order::whereKey($payment->order_id)->lockForUpdate()->firstOrFail();
             $current = Payment::whereKey($payment->id)->firstOrFail();
             if ($current->bill_id !== null) {
@@ -148,10 +169,10 @@ final class UnallocatedPayments
             $covered = !Money::of($payment->amount)->isLessThan($due);
             if ($covered) {
                 // As PaymentService stamps a bill its payments cover: the shift it is the sales of, the waiter at payment
-                $bill->forceFill(['shift_id' => $shift?->id, 'fiscal_status' => 'pending', 'waiter_id' => $order->waiter_id])->save();
+                $bill->forceFill(['shift_id' => $salesShift?->id, 'fiscal_status' => 'pending', 'waiter_id' => $order->waiter_id])->save();
             }
-            if ($order->getAttribute('shift_id') === null && $shift !== null) {
-                $order->forceFill(['shift_id' => $shift->id]);
+            if ($order->getAttribute('shift_id') === null && $salesShift !== null) {
+                $order->forceFill(['shift_id' => $salesShift->id]);
             }
             OrderCloser::bumpVersion($order);
             $order->save();
@@ -280,6 +301,22 @@ final class UnallocatedPayments
     }
 
     /**
+     * The `late_sync` mark of money taken in a closed shift that is in `$shift` now: what adoptLate() leaves on an
+     * adopted payment, also written when the money syncs after the till's next shift was already opened.
+     *
+     * @return array<string, mixed>
+     */
+    public static function lateIn(PosShift $shift, ?string $closedShift): array
+    {
+        return array_filter([
+            'pending' => false,
+            'shift' => (string) $shift->uuid,
+            'adopted_at' => now()->toJSON(),
+            'closed_shift' => $closedShift !== null ? strtolower($closedShift) : null,
+        ], fn ($value) => $value !== null);
+    }
+
+    /**
      * The closed-shift route: what reached the server while this shift's till had no open shift joins the shift as it
      * opens (PosShift::created, PosSyncServiceProvider) — the payments, a `sale` row of the drawer for each cash one,
      * and the bills those payments already cover. Returns how many payments it took.
@@ -287,6 +324,7 @@ final class UnallocatedPayments
     public function adoptLate(PosShift $shift): int
     {
         $this->adoptRefunds($shift);
+        $this->adoptBills($shift);
 
         $waiting = fn () => Payment::query()
             ->where('store_id', $shift->store_id)
@@ -326,6 +364,41 @@ final class UnallocatedPayments
         ], ['actor' => null, 'device' => $device]);
 
         return $payments->count();
+    }
+
+    /**
+     * Round 2 review: bills covered by money of a closed shift while no shift was open on the till (attach()): they
+     * have no shift, so no report had them. They are bills of this shift, each once (a bill with a shift is never
+     * taken again). The money stays in the shift that counted it.
+     */
+    private function adoptBills(PosShift $shift): int
+    {
+        if ($shift->device_id === null) {
+            return 0;
+        }
+        $bills = OrderBill::query()
+            ->whereNull('shift_id')
+            ->whereNotNull('fiscal_status')
+            ->where('status', '!=', BillStatus::VOID->value)
+            ->whereIn('id', Payment::where('store_id', $shift->store_id)
+                ->where('device_id', $shift->device_id)
+                ->whereNotNull('bill_id')
+                ->whereNotNull('shift_id')
+                ->select('bill_id'))
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+        foreach ($bills as $bill) {
+            $bill->forceFill(['shift_id' => $shift->id])->save();
+            Order::whereKey($bill->order_id)->whereNull('shift_id')->update(['shift_id' => $shift->id]);
+        }
+        if ($bills->isNotEmpty()) {
+            $this->audit->record('pos.late_bills_adopted', $shift, [], [], [
+                'bills' => $bills->map(fn (OrderBill $bill) => (string) $bill->uuid)->all(),
+            ], ['actor' => null, 'device' => Device::find($shift->device_id)]);
+        }
+
+        return $bills->count();
     }
 
     /**
@@ -419,6 +492,8 @@ final class UnallocatedPayments
             'shift_uuid' => $payment->shift_id !== null ? PosShift::whereKey($payment->shift_id)->value('uuid') : null,
             // Came after its shift was closed and waits for the till's next shift
             'late_sync' => (bool) ((($payment->payload ?? [])[self::LATE] ?? [])['pending'] ?? false),
+            // Split off a larger payment when that was put on a bill (attach()): only to be given back or attached
+            'remainder' => is_string((($payment->payload ?? [])['split_from'] ?? null)),
             'order_uuid' => $order?->uuid,
             'order_status' => $order?->status->value,
             'order_closed' => $order !== null && ($order->closed_at !== null || $order->status === OrderStatus::CANCELED),
@@ -539,7 +614,9 @@ final class UnallocatedPayments
             'card_last4' => $payment->getAttribute('card_last4'),
             'offline_paid_at' => $payment->getAttribute('offline_paid_at'),
             'synced_at' => $payment->getAttribute('synced_at'),
-            'payload' => ['split_from' => (string) $payment->uuid] + array_intersect_key((array) ($payment->payload ?? []), [self::LATE => true]),
+            // The root payment (the one its operation recorded), also when a remainder is split again: settle() and
+            // ofOperation() find every part by it
+            'payload' => ['split_from' => (string) ((($payment->payload ?? [])['split_from'] ?? null) ?: $payment->uuid)] + array_intersect_key((array) ($payment->payload ?? []), [self::LATE => true]),
         ]);
         $payment->forceFill(['amount' => $keep->toString()])->save();
 

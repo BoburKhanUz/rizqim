@@ -145,6 +145,74 @@ class PosSyncUnallocatedPaymentTest extends TestCase
         $this->assertSame('9000.00', $listed->firstWhere('uuid', $rest)['amount']);
     }
 
+    /**
+     * Round 2 review: a remainder split again pointed at the first remainder, so the errors list and the error's
+     * closing lost it: the error closed with money still outside a bill.
+     */
+    public function test_a_remainder_split_a_second_time_stays_with_its_sync_error(): void
+    {
+        ['order' => $order, 'payment' => $payment, 'op' => $op] = $this->unallocatedSale('50000');
+        $this->tillAs('POST', "/pos/orders/{$order->uuid}/bills", ['mode' => 'equal', 'parts' => 2, 'version' => $order->refresh()->version])->assertCreated();
+        [$first, $second] = OrderBill::where('order_id', $order->id)->orderBy('number')->get()->all();
+
+        $rest = $this->manager("/pos/sync/payments/{$payment->uuid}/attach", ['bill_uuid' => $first->uuid])->assertOk()
+            ->assertJsonPath('data.remainder.remainder', true)->json('data.remainder.uuid');
+        $last = $this->manager("/pos/sync/payments/{$rest}/attach", ['bill_uuid' => $second->uuid])->assertOk()
+            ->assertJsonPath('data.remainder.amount', '9000.00')->json('data.remainder.uuid');
+        $this->assertSame((string) $payment->uuid, Payment::where('uuid', $last)->sole()->payload['split_from']);
+
+        // Both bills are paid, 9 000 is still outside a bill: the error stays and names it
+        $error = PosSyncOperation::where('op_id', $op)->sole();
+        $this->assertNull($error->resolved_at);
+        $listed = collect($this->tillAs('GET', '/pos/sync/errors')->assertOk()->json('data.errors.0.unallocated_payments'));
+        $this->assertSame([$payment->uuid, $rest, $last], $listed->pluck('uuid')->all());
+        $this->assertSame([false, true, true], $listed->pluck('remainder')->all());
+        $this->assertSame([true, true, false], $listed->pluck('allocated')->all());
+
+        $this->manager("/pos/sync/payments/{$last}/refund", ['reason' => 'Ortiqcha olingan'])->assertCreated();
+        $this->assertNotNull($error->refresh()->resolved_at);
+    }
+
+    /**
+     * Round 2 review: money of a shift that was closed meanwhile, put on a bill now. The closed shift's Z is frozen,
+     * so a bill stamped with it was in no report: the bill is the sales of the till's open shift.
+     */
+    public function test_a_bill_paid_by_money_of_a_closed_shift_is_a_bill_of_the_open_shift(): void
+    {
+        ['order' => $order, 'payment' => $payment] = $this->unallocatedSale();
+        app(ShiftService::class)->close($this->manager, $this->shift, [], true, 'Buyurtma ochiq qoldi', null, $this->till['device']);
+        $next = app(ShiftService::class)->open($this->cashier, $this->till['device'], Money::of('100000'));
+
+        $this->manager("/pos/sync/payments/{$payment->uuid}/attach")->assertOk()->assertJsonPath('data.bill.status', 'paid');
+        $bill = OrderBill::where('order_id', $order->id)->sole();
+        $this->assertSame($next->id, $bill->shift_id);
+        // The money stays where it was counted
+        $this->assertSame($this->shift->id, $payment->refresh()->shift_id);
+        $report = app(\App\Domain\Pos\Shifts\ShiftReport::class)->build($next);
+        $this->assertSame(1, $report['sales']['bills']);
+        $this->assertSame('0.00', $report['sales']['received']);
+        $this->assertSame('100000.00', $report['cash']['expected']);
+    }
+
+    public function test_with_no_shift_open_such_a_bill_waits_for_the_tills_next_shift(): void
+    {
+        ['order' => $order, 'payment' => $payment] = $this->unallocatedSale();
+        app(ShiftService::class)->close($this->manager, $this->shift, [], true, 'Buyurtma ochiq qoldi', null, $this->till['device']);
+
+        $this->manager("/pos/sync/payments/{$payment->uuid}/attach")->assertOk()->assertJsonPath('data.bill.status', 'paid');
+        $bill = OrderBill::where('order_id', $order->id)->sole();
+        $this->assertNull($bill->shift_id);
+
+        $next = app(ShiftService::class)->open($this->cashier, $this->till['device'], Money::of('100000'));
+        $this->assertSame($next->id, $bill->refresh()->shift_id);
+        $this->assertSame(1, app(\App\Domain\Pos\Shifts\ShiftReport::class)->build($next)['sales']['bills']);
+        // ...once: the shift after it does not take it again
+        app(ShiftService::class)->close($this->manager, $next, ['100000' => 1], true, 'Sinov', null, $this->till['device']);
+        $third = app(ShiftService::class)->open($this->cashier, $this->till['device'], Money::of('100000'));
+        $this->assertSame($next->id, $bill->refresh()->shift_id);
+        $this->assertSame(0, app(\App\Domain\Pos\Shifts\ShiftReport::class)->build($third)['sales']['bills']);
+    }
+
     public function test_a_manager_gives_the_money_back_and_the_order_can_be_cancelled(): void
     {
         ['order' => $order, 'payment' => $payment, 'op' => $op] = $this->unallocatedSale();

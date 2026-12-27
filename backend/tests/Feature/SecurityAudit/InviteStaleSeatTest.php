@@ -170,6 +170,36 @@ class InviteStaleSeatTest extends TestCase
         $this->assertSame(0, AuditLog::where('action', 'staff.seat_released')->count());
     }
 
+    /**
+     * Round 2 review: a store waiting to be activated (pending, not switched on yet) or switched off for a while is
+     * not gone: its staff keep their seat, one tap on another store's invite must not take it.
+     */
+    public function test_a_seat_in_a_store_awaiting_activation_or_paused_is_live(): void
+    {
+        foreach ([['778007', 'pending'], ['778008', 'under_review'], ['778009', 'active']] as $i => [$telegramId, $status]) {
+            $store = Store::create(['name' => "Wait {$i}", 'slug' => "wait-{$i}", 'commission_rate' => 10, 'status' => $status, 'is_active' => false]);
+            $seat = User::create(['name' => 'Waiting seat', 'telegram_id' => $telegramId, 'store_id' => $store->id, 'role' => UserRole::CASHIER]);
+            $invite = $this->invite("emp_wait{$i}");
+
+            $this->miniAppLogin((int) $telegramId, "invite_emp_wait{$i}")->assertStatus(409)->assertJsonPath('data.reason', 'invite_account_in_another_store');
+            $this->assertSame(UserRole::CASHIER, $seat->fresh()->role, $status);
+            $this->assertSame($store->id, (int) $seat->fresh()->store_id, $status);
+            $this->assertSame("emp_wait{$i}", $invite->fresh()->telegram_invite_token);
+        }
+        $this->assertSame(0, AuditLog::where('action', 'staff.seat_released')->count());
+    }
+
+    public function test_a_seat_in_a_rejected_store_is_released(): void
+    {
+        $seat = $this->seat(778010);
+        $this->oldStore->forceFill(['is_active' => false, 'status' => 'rejected'])->save();
+        $invite = $this->invite('emp_stale10');
+
+        $this->botStart(778010, 'invite_emp_stale10')->assertOk();
+        $this->assertSame('778010', $invite->fresh()->telegram_id);
+        $this->assertReleased($seat, 'store_inactive');
+    }
+
     public function test_someone_already_in_the_inviting_store_with_a_stale_seat_elsewhere_gets_the_new_role(): void
     {
         $stale = $this->seat(778006);

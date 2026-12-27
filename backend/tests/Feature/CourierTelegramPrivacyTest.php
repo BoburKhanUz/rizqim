@@ -144,6 +144,32 @@ class CourierTelegramPrivacyTest extends TestCase
         $this->assertStringNotContainsString('callback_data', $edits[0]);
     }
 
+    /**
+     * Round 2 review: the courier is also in the store's staff group and presses the button under the group's card.
+     * That message is the staff's, not the courier's own: it keeps the staff card.
+     */
+    public function test_a_courier_finishing_from_the_store_group_does_not_wipe_the_groups_card(): void
+    {
+        $order = $this->delivery(OrderStatus::ON_THE_WAY, ['courier_id' => $this->courier->id]);
+        $token = Str::random(32);
+        TelegramAction::create(['order_id' => $order->id, 'action' => 'complete', 'token' => $token, 'expires_at' => now()->addHour()]);
+
+        $this->postJson('/api/v1/telegram/webhook', ['update_id' => random_int(1, 1000000), 'callback_query' => [
+            'id' => 'cb-complete',
+            'from' => ['id' => 6002, 'first_name' => 'Kuryer'],
+            'message' => ['message_id' => 79, 'chat' => ['id' => -1005001, 'type' => 'supergroup']],
+            'data' => $token,
+        ]], ['X-Telegram-Bot-Api-Secret-Token' => 'courier-privacy-secret'])->assertOk();
+
+        $this->assertSame(OrderStatus::DELIVERED, $order->fresh()->status);
+        $edits = Queue::pushed(SendTelegramRequest::class, fn (SendTelegramRequest $job) => $job->method === 'editMessageText'
+            && (string) ($job->params['chat_id'] ?? '') === '-1005001')
+            ->map(fn (SendTelegramRequest $job) => (string) json_encode($job->params, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))->values();
+        $this->assertCount(1, $edits);
+        $this->assertStringContainsString($this->customer->name, $edits[0]);
+        $this->assertStringNotContainsString("ko'rsatilmaydi", $edits[0]);
+    }
+
     public function test_a_manager_finishing_from_the_button_keeps_the_staff_card(): void
     {
         $order = $this->delivery(OrderStatus::ON_THE_WAY);

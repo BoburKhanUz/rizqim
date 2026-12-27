@@ -160,10 +160,13 @@ class ApiDocsSpecTest extends TestCase
 
     public function test_docs_json_route_serves_the_same_document(): void
     {
+        // Not the class's first document: a second generation in one process loses some descriptions (the generator's
+        // own parser cache), so like is compared with like
+        $document = app(ApiSpec::class)->document();
         $response = $this->getJson('/docs/api.json')->assertOk();
 
         // Compared as decoded objects: an empty schema `{}` must not turn into `[]`
-        $this->assertEquals(json_decode(ApiSpec::encode($this->doc)), json_decode((string) $response->getContent()));
+        $this->assertEquals(json_decode(ApiSpec::encode($document)), json_decode((string) $response->getContent()));
 
         $this->get('/docs/api')->assertOk()->assertSee('Rizqim API');
     }
@@ -171,10 +174,11 @@ class ApiDocsSpecTest extends TestCase
     public function test_export_command_writes_the_file_and_check_detects_drift(): void
     {
         $path = sys_get_temp_dir() . '/rizqim-openapi-' . uniqid() . '.json';
+        $document = app(ApiSpec::class)->document();
 
         try {
             $this->artisan('api-spec:export', ['--path' => $path])->assertSuccessful();
-            $this->assertSame(ApiSpec::encode($this->doc), File::get($path));
+            $this->assertSame(ApiSpec::encode($document), File::get($path));
             $this->assertStringEndsWith("}\n", File::get($path));
 
             $this->artisan('api-spec:export', ['--path' => $path, '--check' => true])->assertSuccessful();

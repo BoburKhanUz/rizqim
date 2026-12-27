@@ -432,4 +432,95 @@ class KeldiLenientTest extends TestCase
         $this->assertSame('652000.00', $bill['total']);
         $this->assertNull(OrderItem::findOrFail($plov['id'])->voided_at);
     }
+
+    /**
+     * Round 2 review: the kitchen bumps a held pre-order line "ready" before the till sends it (osh cooked ahead).
+     * A flagged line becomes a line that counts there, so the order's charges must be taken again.
+     */
+    public function test_a_flagged_line_the_kitchen_bumps_ready_is_back_in_the_charges(): void
+    {
+        $booking = $this->bookingWithPreOrder();
+        $this->kazan->forceFill(['quantity_left' => '1'])->save();
+        $order = $this->arrive($booking);
+        $plov = collect($order['items'])->firstWhere('product_variant_id', $this->plov->id);
+        $this->assertSame('388000.00', $order['total_price']);
+
+        $stored = Order::findOrFail(OrderItem::findOrFail($plov['id'])->order_id);
+        app(\App\Services\Order\KitchenService::class)->bump($stored, OrderItem::findOrFail($plov['id']), $this->owner);
+        $after = $this->till('GET', "/pos/orders/{$order['uuid']}")->assertOk()->json('data');
+        $this->assertSame('320000.00', $after['subtotal']);
+        $this->assertSame('32000.00', $after['service_charge_amount']);
+        $this->assertSame('652000.00', $after['total_price']);
+
+        $bill = $this->till('POST', "/pos/orders/{$order['uuid']}/bills", ['version' => $after['version'], 'mode' => 'single'])->assertCreated()->json('data.bills.0');
+        $this->assertSame('652000.00', $bill['total']);
+        $this->assertContains($plov['id'], array_column($bill['items'], 'order_item_id'));
+    }
+
+    public function test_billing_takes_the_charges_again_when_a_flagged_line_counts_but_the_order_row_is_stale(): void
+    {
+        $booking = $this->bookingWithPreOrder();
+        $this->kazan->forceFill(['quantity_left' => '1'])->save();
+        $order = $this->arrive($booking);
+        $plov = collect($order['items'])->firstWhere('product_variant_id', $this->plov->id);
+        // The line became one that counts on a path that did not take the charges again
+        OrderItem::findOrFail($plov['id'])->forceFill(['sent_at' => now(), 'kitchen_status' => 'ready'])->save();
+
+        $bill = $this->till('POST', "/pos/orders/{$order['uuid']}/bills", ['version' => $order['version'], 'mode' => 'single'])->assertCreated()->json('data.bills.0');
+        $this->assertSame('320000.00', $bill['subtotal']);
+        $this->assertSame('32000.00', $bill['service_charge_amount']);
+        $this->assertSame('652000.00', $bill['total']);
+        $this->assertSame('652000.00', (string) Order::findOrFail(OrderItem::findOrFail($plov['id'])->order_id)->total_price);
+    }
+
+    /**
+     * Round 2 review: the guests prepaid more than the order is worth once the unavailable dish dropped out. The bill
+     * takes only what it is worth from the deposit; the rest stays the guest's money and goes back.
+     */
+    public function test_a_deposit_larger_than_the_total_without_the_flagged_line_stays_returnable(): void
+    {
+        $booking = $this->bookingWithPreOrder();
+        $deposit = (string) $this->till('POST', "/pos/bookings/{$booking}/deposits", ['amount' => '500000', 'tender' => 'cash'])->assertCreated()->json('data.payment.uuid');
+        $this->kazan->forceFill(['quantity_left' => '1'])->save();
+        $order = $this->arrive($booking);
+        $this->assertSame('388000.00', $order['total_price']);
+
+        $bill = $this->till('POST', "/pos/orders/{$order['uuid']}/bills", ['version' => $order['version'], 'mode' => 'single'])->assertCreated()->json('data.bills.0');
+        $this->assertSame('388000.00', $bill['total']);
+        // More of the deposit than the bill is refused, never swallowed
+        $this->till('POST', "/pos/bills/{$bill['uuid']}/payments", ['tenders' => [['tender' => 'prepayment', 'amount' => '500000']]])->assertStatus(422);
+        $this->till('POST', "/pos/bills/{$bill['uuid']}/payments", ['tenders' => [['tender' => 'prepayment', 'amount' => '388000']]])->assertOk()->assertJsonPath('data.bill.status', 'paid');
+        $stored = Order::where('uuid', $order['uuid'])->firstOrFail();
+        $this->assertNotNull($stored->closed_at);
+        $this->assertSame('112000.00', app(AdvanceLedger::class)->available($stored)->toString());
+
+        // The 112 000 left goes back to the guest
+        $this->till('POST', "/pos/bookings/{$booking}/deposits/{$deposit}/refund", ['reason' => 'Osh yetmadi, qoldiq qaytarildi', 'approval_token' => $this->managerApproves('pos.refund')])->assertOk()
+            ->assertJsonPath('data.payment.applied_amount', '388000.00')
+            ->assertJsonPath('data.payment.refunded_amount', '112000.00');
+        $this->assertTrue(app(AdvanceLedger::class)->available($stored)->isZero());
+    }
+
+    public function test_a_flagged_line_moved_by_a_merge_still_counts_nothing_and_billing_voids_it(): void
+    {
+        $booking = $this->bookingWithPreOrder();
+        $this->kazan->forceFill(['quantity_left' => '1'])->save();
+        $source = $this->arrive($booking);
+        $plov = collect($source['items'])->firstWhere('product_variant_id', $this->plov->id);
+
+        $target = $this->till('POST', '/pos/orders', ['channel' => 'pos_hall', 'table_id' => $this->vipRoom->id, 'guests_count' => 2])->assertCreated()->json('data');
+        $merged = $this->till('POST', "/pos/orders/{$target['uuid']}/merge", ['version' => $target['version'], 'source_uuid' => $source['uuid'], 'source_version' => $source['version']])
+            ->assertOk()->json('data');
+        $moved = collect($merged['items'])->firstWhere('product_variant_id', $this->plov->id);
+        $this->assertNotNull($moved['unavailable_reason']);
+        // The plov's 240 000 is in no total of the merged order
+        $counted = $this->sum(collect($merged['items'])->where('kitchen_status', '!=', 'void')->where('product_variant_id', '!=', $this->plov->id)->pluck('total_price'));
+        $this->assertSame($counted, $merged['subtotal']);
+
+        $bill = $this->till('POST', "/pos/orders/{$merged['uuid']}/bills", ['version' => $merged['version'], 'mode' => 'single'])->assertCreated()->json('data.bills.0');
+        $this->assertSame($merged['total_price'], $bill['total']);
+        $this->assertNotContains($moved['id'], array_column($bill['items'], 'order_item_id'));
+        $this->assertNotNull(OrderItem::findOrFail($moved['id'])->voided_at);
+        $this->assertSame($plov['total_price'], $moved['total_price']);
+    }
 }

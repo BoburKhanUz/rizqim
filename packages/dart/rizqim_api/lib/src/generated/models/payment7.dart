@@ -17,6 +17,7 @@ class Payment7 {
     required this.billUuid,
     required this.shiftUuid,
     required this.lateSync,
+    required this.remainder,
     required this.orderUuid,
     required this.orderStatus,
     required this.orderClosed,
@@ -36,6 +37,7 @@ class Payment7 {
   final String? shiftUuid;
   @JsonKey(name: 'late_sync')
   final bool lateSync;
+  final bool remainder;
   @JsonKey(name: 'order_uuid')
   final String? orderUuid;
   @JsonKey(name: 'order_status')

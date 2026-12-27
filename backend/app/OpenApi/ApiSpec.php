@@ -39,7 +39,29 @@ class ApiSpec
     {
         $config = Scramble::getGeneratorConfig(Scramble::DEFAULT_API);
 
-        return $cached ? $this->cacheableGenerator->generate($config) : $this->generator->generate($config);
+        return self::withoutGc(fn () => $cached ? $this->cacheableGenerator->generate($config) : $this->generator->generate($config));
+    }
+
+    /**
+     * The generator builds one large live object graph; PHP's cycle collector walks it again and again and finds
+     * nothing, which takes more than half of the time (41 s with it, 15 s without). Same document either way.
+     *
+     * @template T
+     *
+     * @param  \Closure(): T  $generate
+     * @return T
+     */
+    private static function withoutGc(\Closure $generate): mixed
+    {
+        $enabled = gc_enabled();
+        gc_disable();
+        try {
+            return $generate();
+        } finally {
+            if ($enabled) {
+                gc_enable();
+            }
+        }
     }
 
     /**
@@ -49,7 +71,7 @@ class ApiSpec
     {
         $config = Scramble::getGeneratorConfig(Scramble::DEFAULT_API);
 
-        return self::normalize(($result ?? $this->result())->spec($config->openApiVersion()));
+        return self::withoutGc(fn () => self::normalize(($result ?? $this->result())->spec($config->openApiVersion())));
     }
 
     /**

@@ -192421,6 +192421,9 @@
                                                                         "late_sync": {
                                                                             "type": "boolean"
                                                                         },
+                                                                        "remainder": {
+                                                                            "type": "boolean"
+                                                                        },
                                                                         "order_uuid": {
                                                                             "type": [
                                                                                 "string",
@@ -192446,6 +192449,7 @@
                                                                         "bill_uuid",
                                                                         "shift_uuid",
                                                                         "late_sync",
+                                                                        "remainder",
                                                                         "order_uuid",
                                                                         "order_status",
                                                                         "order_closed"
@@ -192855,6 +192859,9 @@
                                                             "late_sync": {
                                                                 "type": "boolean"
                                                             },
+                                                            "remainder": {
+                                                                "type": "boolean"
+                                                            },
                                                             "order_uuid": {
                                                                 "type": [
                                                                     "string",
@@ -192880,6 +192887,7 @@
                                                             "bill_uuid",
                                                             "shift_uuid",
                                                             "late_sync",
+                                                            "remainder",
                                                             "order_uuid",
                                                             "order_status",
                                                             "order_closed"
@@ -193077,6 +193085,9 @@
                                                         "late_sync": {
                                                             "type": "boolean"
                                                         },
+                                                        "remainder": {
+                                                            "type": "boolean"
+                                                        },
                                                         "order_uuid": {
                                                             "type": [
                                                                 "string",
@@ -193102,6 +193113,7 @@
                                                         "bill_uuid",
                                                         "shift_uuid",
                                                         "late_sync",
+                                                        "remainder",
                                                         "order_uuid",
                                                         "order_status",
                                                         "order_closed"
@@ -193214,6 +193226,9 @@
                                                         "late_sync": {
                                                             "type": "boolean"
                                                         },
+                                                        "remainder": {
+                                                            "type": "boolean"
+                                                        },
                                                         "order_uuid": {
                                                             "type": [
                                                                 "string",
@@ -193239,6 +193254,7 @@
                                                         "bill_uuid",
                                                         "shift_uuid",
                                                         "late_sync",
+                                                        "remainder",
                                                         "order_uuid",
                                                         "order_status",
                                                         "order_closed"
@@ -193374,6 +193390,9 @@
                                                         "late_sync": {
                                                             "type": "boolean"
                                                         },
+                                                        "remainder": {
+                                                            "type": "boolean"
+                                                        },
                                                         "order_uuid": {
                                                             "type": [
                                                                 "string",
@@ -193399,6 +193418,7 @@
                                                         "bill_uuid",
                                                         "shift_uuid",
                                                         "late_sync",
+                                                        "remainder",
                                                         "order_uuid",
                                                         "order_status",
                                                         "order_closed"
@@ -193807,6 +193827,9 @@
                                                                         "late_sync": {
                                                                             "type": "boolean"
                                                                         },
+                                                                        "remainder": {
+                                                                            "type": "boolean"
+                                                                        },
                                                                         "order_uuid": {
                                                                             "type": [
                                                                                 "string",
@@ -193832,6 +193855,7 @@
                                                                         "bill_uuid",
                                                                         "shift_uuid",
                                                                         "late_sync",
+                                                                        "remainder",
                                                                         "order_uuid",
                                                                         "order_status",
                                                                         "order_closed"

@@ -224,6 +224,8 @@ void main() {
       expect(r.payment.amount, order.totalPrice);
       expect(r.remainder!.amount, extra);
       expect(r.remainder!.isOpen, isTrue);
+      expect(r.remainder!.remainder, isTrue);
+      expect(r.payment.remainder, isFalse);
       // The error stays until the remainder is given back; the list names the payment the operation recorded (now
       // on its bill) and the remainder split off it, so a restarted till can still give it back
       final PosSyncError error = (await offline.serverErrors()).errors.single;

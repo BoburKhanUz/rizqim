@@ -68,6 +68,7 @@ final class BillService
                     return $spec;
                 }, $billsSpec), fn (array $spec) => $spec['items'] !== []));
             }
+            $this->chargesOfFlagged($order);
             $voided = $this->voidPayable($order);
 
             $billable = BillableOrder::of($order);
@@ -93,6 +94,23 @@ final class BillService
         event(new BillChangedBroadcast($order, null, $voided === [] ? 'created' : 'rebilled'));
 
         return $bills;
+    }
+
+    /**
+     * Round 2 review: a flagged pre-order line that counts after all (it reached the kitchen with its flag) may
+     * have got there on a path that did not take the order's charges again: a bill is never built on a stale order
+     * row. Only for an order that has such a line; the caller holds the order's row lock.
+     */
+    private function chargesOfFlagged(Order $order): void
+    {
+        $counts = \App\Models\OrderItem::where('order_id', $order->id)
+            ->whereNotNull('unavailable_reason')
+            ->whereNotNull('sent_at')
+            ->whereNull('voided_at')
+            ->exists();
+        if ($counts) {
+            app(\App\Domain\Pos\Orders\PosChargesCalculator::class)->recalculate($order);
+        }
     }
 
     /**
@@ -198,6 +216,7 @@ final class BillService
 
             \App\Domain\Pos\Banquet\Ops\BanquetBillingGuard::assertBillable($order);
             $this->voidUnclaimed($order, $device);
+            $this->chargesOfFlagged($order);
             $voided = $this->voidPayable($order);
             $billable = BillableOrder::of($order);
             $plans = $this->splitter->plan($billable, 'single', 1, []);

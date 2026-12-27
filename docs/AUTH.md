@@ -109,6 +109,17 @@ qurilma yaratiladi.
    Platformaning umumiy SMS byudjeti tugaganda hisobi bor va yo'q raqam bir xil 429 oladi (hisobi yo'q raqam byudjetni
    sarflamaydi). `PHONE_LOGIN_SMS_TO_UNKNOWN_PHONES=true` bo'lsa avvalgidek: SMS javobdan oldin yuboriladi, shlyuz
    limiti 429, nosozligi 500.
+   **Qolgan kichik farq (2-bosqich tekshiruvi, kodda o'zgarish yo'q, ma'lum va qabul qilingan):** (a) *vaqt* — hisobi
+   bor raqam uchun server kodni saqlaydi (bazaga bitta o'chirish va bitta yozuv) va umumiy byudjet hisoblagichini
+   oshiradi, hisobi yo'q raqam uchun esa faqat bitta xesh hisoblanadi va hisoblagich o'qiladi; farq bir necha
+   millisekund, tarmoq shovqinidan kichik, lekin juda ko'p o'lchov bilan statistik ajratish nazariy jihatdan mumkin;
+   (b) *byudjet* — hisobi bor raqam so'rovi umumiy SMS byudjetidan bittasini sarflaydi, hisobi yo'q raqam sarflamaydi
+   (aks holda begona odam SMS yubormasdan byudjetni tugatib, hammaning kirishini to'sib qo'yar edi). Demak byudjet
+   chegarasida turgan kuzatuvchi "shu so'rovdan keyin 429 boshlandimi" degan savol orqali raqamni taxmin qilishi
+   mumkin: buning uchun u butun platforma byudjetini (daqiqalik yoki sutkalik) deyarli tugatishi kerak, har bir raqam
+   esa daqiqasiga 1, soatiga 5 so'rov bilan cheklangan — amalda qimmat va shovqinli, `sms_failures` / throttle
+   ogohlantirishlarida ko'rinadi. Farqni butunlay yopish (hisobi yo'q raqamga ham yozuv va byudjet sarfi) byudjetni
+   begonalar tugatishiga yo'l ochgani uchun tanlanmadi.
 2. `POST /auth/phone/verify {phone, code, device?}` — Telegram javobi bilan bir xil shakl, qo'shimcha `is_new_user`.
    R4: SMS faqat hisobi bor raqamga ketadigan rejimda noto'g'ri kod, urinishlari tugagan kod va umuman yuborilmagan
    kod bir xil 422 matnini oladi («Tasdiqlash kodi noto'g'ri yoki muddati tugagan...») — matn raqamda hisob

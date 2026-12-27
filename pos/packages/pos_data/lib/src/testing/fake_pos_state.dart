@@ -2137,8 +2137,12 @@ class FakePosState {
           for (final Map<String, Object?> i in _items(order).skip(before))
             i['id']! as int,
         ];
+        // PosOrderService::addRound: a round sent at once fires its own "now" lines, not what else waits on the order
         final List<int> sent = data['send'] == true
-            ? _sendLines(order, null)
+            ? _sendLines(order, <int>[
+                for (final Map<String, Object?> i in _items(order).skip(before))
+                  if (i['fire_mode'] != 'hold') i['id']! as int,
+              ])
             : const <int>[];
         _touch(order, 'round_added', itemIds: added);
         // P3-35: like the server, a round sent at once also says `sent` (the same version)

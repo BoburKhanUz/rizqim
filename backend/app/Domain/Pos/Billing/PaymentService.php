@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Billing;
 
+use App\Domain\Pos\Sync\UnallocatedPayments;
 use App\Domain\Pos\Contracts\AdvanceLedger;
 use App\Domain\Pos\Contracts\CustomerAccountLedger;
 use App\Domain\Pos\Contracts\PosTender;
@@ -90,7 +91,7 @@ final class PaymentService
      *
      * @throws PosActionException
      */
-    public function pay(User $user, OrderBill $bill, array $tenders, ?string $approvalToken, ?string $shiftUuid, ?int $version, ?Device $device, ?Closure $applied = null, ?\DateTimeInterface $offlinePaidAt = null, ?int $tipStaffId = null, ?string $tipApprovalToken = null, ?int $offlineWaiterId = null, bool $staffUnverified = false, ?User $attributed = null): OrderBill
+    public function pay(User $user, OrderBill $bill, array $tenders, ?string $approvalToken, ?string $shiftUuid, ?int $version, ?Device $device, ?Closure $applied = null, ?\DateTimeInterface $offlinePaidAt = null, ?int $tipStaffId = null, ?string $tipApprovalToken = null, ?int $offlineWaiterId = null, bool $staffUnverified = false, ?User $attributed = null, ?PosShift $lateOf = null): OrderBill
     {
         $order = Order::findOrFail($bill->order_id);
         $shift = $this->shifts->forAction($user, $shiftUuid, (int) $order->branch_id);
@@ -134,7 +135,7 @@ final class PaymentService
             $this->fiscalizer->lines($bill);
         }
 
-        [$bill, $covered] = DB::transaction(function () use ($user, $bill, $normalized, $approvalToken, $shift, $version, $device, $applied, $offlinePaidAt, $tipStaffId, $tipApproval, $tipApprovalToken, $waiterOf, $staffUnverified, $attributed) {
+        [$bill, $covered] = DB::transaction(function () use ($user, $bill, $normalized, $approvalToken, $shift, $version, $device, $applied, $offlinePaidAt, $tipStaffId, $tipApproval, $tipApprovalToken, $waiterOf, $staffUnverified, $attributed, $lateOf) {
             // Review P3-35: the shift's row first (the Z and refunds lock it too, then the orders): a shift closed
             // meanwhile takes no more money, and a closing Z never misses a payment made at the same moment
             $shift = PosShift::lockForMoney((int) $shift->id);
@@ -226,12 +227,18 @@ final class PaymentService
                     'transaction_id' => $tender['transaction_id'],
                     'card_last4' => $tender['card_last4'],
                     'reference' => $tender['reference'],
-                    'payload' => $payload,
+                    // Round 2 review: money a till took offline in `$lateOf`, a shift closed before the queue
+                    // drained, synced into the till's next shift: late exactly as an adopted payment
+                    // (UnallocatedPayments::adoptLate), so both orders of events give the same reports
+                    'payload' => $lateOf !== null
+                        ? [UnallocatedPayments::LATE => UnallocatedPayments::lateIn($shift, (string) $lateOf->uuid)] + (array) ($payload ?? [])
+                        : $payload,
                     // P3-31: money a till took offline, synced now (the sale receipt keeps when it was taken)
                     'offline_paid_at' => $offlinePaidAt,
                     'synced_at' => $offlinePaidAt !== null ? now() : null,
                 ]);
-                if ($tender['tender']->isCashDrawer()) {
+                // (late cash was counted at the closed shift's close, or is in this shift's opening cash: no drawer row)
+                if ($tender['tender']->isCashDrawer() && $lateOf === null) {
                     $this->shifts->recordSale($shift, $payment, $user, $device);
                 }
                 if ($tender['tip'] !== null) {

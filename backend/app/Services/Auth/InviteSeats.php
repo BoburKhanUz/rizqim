@@ -92,8 +92,15 @@ final class InviteSeats
             return self::BLOCKED;
         }
 
-        // Soft-deleted stores are not found (the model's scope): deleted and switched off read the same
-        return Store::query()->whereKey($seat->store_id)->where('is_active', true)->exists() ? null : self::STORE_INACTIVE;
+        // Round 2 review: gone for good only. A soft-deleted store is not found (the model's scope); a suspended or
+        // rejected one is closed by the team. A store waiting to be activated (pending, under review: `is_active`
+        // false) or switched off for a while still has its staff: that seat is live, an invite elsewhere is refused
+        $status = Store::query()->whereKey($seat->store_id)->value('status');
+        $status = $status instanceof \BackedEnum ? $status->value : $status;
+
+        return $status === null || in_array($status, [\App\Enums\StoreStatus::SUSPENDED->value, \App\Enums\StoreStatus::REJECTED->value], true)
+            ? self::STORE_INACTIVE
+            : null;
     }
 
     /**

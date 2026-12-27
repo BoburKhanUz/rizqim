@@ -93,6 +93,18 @@ class KitchenService
             $heldEarly = $to === KitchenItemStatus::READY && !$item->isVoid() && !$item->reachedKitchen()
                 && $item->fire_mode === FireMode::HOLD && $item->due_at !== null
                 && $item->kitchen_status === KitchenItemStatus::PENDING;
+            // Round 2 review: a pre-order line flagged at "Keldi" (`unavailable_reason`: it took nothing and is not in
+            // the order's totals) that the kitchen cooked after all becomes a line that counts here. It is claimed as
+            // a send would claim it (stock or kazan taken, the flag cleared); still short by the books, the cook has
+            // it in hand all the same: the line counts with its flag, and the charges are taken again below
+            $flagged = $heldEarly && $item->getAttribute('unavailable_reason') !== null && $order->channel->isPos();
+            if ($flagged && $order->branch !== null) {
+                try {
+                    app(\App\Domain\Pos\Orders\PosLineBuilder::class)->claim($item, $order, $order->branch, $actor);
+                } catch (\Illuminate\Validation\ValidationException|\App\Domain\Fiscal\FiscalException) {
+                    // (claim() ran under its own savepoint: nothing half-taken)
+                }
+            }
             if ($heldEarly) {
                 $resolver = app()->bound(KitchenStationResolver::class) ? app(KitchenStationResolver::class) : null;
                 $item->forceFill([
@@ -162,6 +174,9 @@ class KitchenService
             if ($heldEarly) {
                 // The line left the till's "not sent" list: devices holding the order refetch it (version)
                 $order->forceFill(['version' => (int) $order->version + 1])->save();
+            }
+            if ($flagged) {
+                app(\App\Domain\Pos\Orders\PosChargesCalculator::class)->recalculate($order);
             }
 
             // P6-33 (kds_expo): a line back in the kitchen or a new one out of it undoes an assembly on the expo station;

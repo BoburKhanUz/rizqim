@@ -1200,8 +1200,12 @@ final class PosSyncApplier
         }
 
         $shift = $this->openShiftOf($device, $payload['shift_uuid'] ?? null);
+        // Round 2 review: taken in a shift that was closed before the queue drained, and the till's next shift is
+        // open already: late money of that shift (no drawer row, the X/Z `late_payments` line), as when it waits
+        // for the next shift to open
+        $lateOf = $shift !== null ? $this->closedShiftOf($device, $payload['shift_uuid'] ?? null) : null;
         $paidAt = $occurredAt ?? now();
-        if ($shift !== null && $paidAt->lt($shift->opened_at)) {
+        if ($lateOf === null && $shift !== null && $paidAt->lt($shift->opened_at)) {
             // Review P3-35: never before the shift the money lands in was opened
             $flags[] = self::clampFlag($paidAt, $shift->opened_at->copy());
             $paidAt = $shift->opened_at->copy();
@@ -1210,7 +1214,7 @@ final class PosSyncApplier
         // Wave M5 S6-a: which payments this operation takes (ContinuedStaff counts them for the shift report)
         $known = Payment::where('bill_id', $bill->id)->pluck('uuid')->all();
         $tillWaiter = isset($payload['waiter_id']) && is_numeric($payload['waiter_id']) ? (int) $payload['waiter_id'] : null;
-        $bill = $this->payments->pay($staff, $bill, $applied, null, $shift?->uuid, null, $device, null, $paidAt, $tipStaff, offlineWaiterId: $tillWaiter, staffUnverified: $staffUnverified, attributed: $attributed);
+        $bill = $this->payments->pay($staff, $bill, $applied, null, $shift?->uuid, null, $device, null, $paidAt, $tipStaff, offlineWaiterId: $tillWaiter, staffUnverified: $staffUnverified, attributed: $attributed, lateOf: $lateOf);
         $paymentUuids = Payment::where('bill_id', $bill->id)->where('offline_paid_at', '!=', null)->orderBy('id')->pluck('uuid')->all();
 
         return $this->finish(Order::findOrFail($order->id), $flags, $payload, [
@@ -1285,8 +1289,10 @@ final class PosSyncApplier
             if ($shift !== null && !$shift->isOpen()) {
                 $shift = null;
             }
+            // Round 2 review: money of a shift closed before the queue drained, the next one open already: late
+            $lateOf = $shift !== null ? $this->closedShiftOf($device, $base['payload']['shift_uuid'] ?? null) : null;
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
-            if ($shift !== null && $occurredAt !== null && $occurredAt->lt($shift->opened_at)) {
+            if ($lateOf === null && $shift !== null && $occurredAt !== null && $occurredAt->lt($shift->opened_at)) {
                 $occurredAt = $shift->opened_at->copy();
             }
 
@@ -1312,12 +1318,12 @@ final class PosSyncApplier
                     'synced_at' => now(),
                     // Wave X (au3 H1): no shift of the till is open (it was closed while the queue was still on the
                     // till): marked, and the till's next shift takes it as it opens (UnallocatedPayments::adoptLate)
-                    'payload' => $shift === null ? [UnallocatedPayments::LATE => array_filter([
+                    'payload' => $lateOf !== null ? [UnallocatedPayments::LATE => UnallocatedPayments::lateIn($shift, (string) $lateOf->uuid)] : ($shift === null ? [UnallocatedPayments::LATE => array_filter([
                         'pending' => true,
                         'closed_shift' => is_string($payload['shift_uuid'] ?? null) && Str::isUuid($payload['shift_uuid']) ? strtolower($payload['shift_uuid']) : null,
-                    ], fn ($value) => $value !== null)] : null,
+                    ], fn ($value) => $value !== null)] : null),
                 ]);
-                if ($shift !== null && $tender['tender'] === PosTender::CASH->value) {
+                if ($shift !== null && $lateOf === null && $tender['tender'] === PosTender::CASH->value) {
                     // The drawer's count needs a person: nobody named (staff_unverified) leaves the shift's opener
                     $drawerUser = $staff ?? User::find($shift->opened_by);
                     if ($drawerUser !== null) {
@@ -1744,6 +1750,20 @@ final class PosSyncApplier
         }
 
         return $this->shifts->current($device);
+    }
+
+    /**
+     * The shift an operation names when it is this till's and closed: its money was counted (or carried over) at that
+     * close, whichever shift takes the payment now.
+     */
+    private function closedShiftOf(Device $device, mixed $uuid): ?PosShift
+    {
+        if (!is_string($uuid) || !Str::isUuid($uuid)) {
+            return null;
+        }
+        $named = PosShift::where('uuid', $uuid)->where('device_id', $device->id)->first();
+
+        return $named !== null && !$named->isOpen() ? $named : null;
     }
 
     /**

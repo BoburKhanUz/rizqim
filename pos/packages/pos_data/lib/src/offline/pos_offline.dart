@@ -1116,7 +1116,7 @@ class PosOffline {
     }
     final PosMoney items = PosMoney.sum(<PosMoney>[
       for (final Map<String, Object?> i in book.state(uuid)!.items)
-        if (i['kitchen_status'] != 'void') PosMoney.parse(i['total_price']),
+        if (OfflineOrderState.counts(i)) PosMoney.parse(i['total_price']),
     ]);
     if (h == 0) {
       // Taking a discount off raises the bill: whoever may ask at all may do it, no reason needed

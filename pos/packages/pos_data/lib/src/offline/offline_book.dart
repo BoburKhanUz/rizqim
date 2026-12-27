@@ -701,12 +701,33 @@ class OfflineOrderState {
     }
   }
 
+  /// A line that is part of the money, as the server counts (BillableOrder::claimed, PosOrderItem.notCounted): not
+  /// voided, and not a pre-order line flagged unavailable at "Keldi" (`unavailable_reason`) that never went to the
+  /// kitchen. Such a line is in no total, no discount base and on no bill.
+  static bool counts(Map<String, Object?> item) =>
+      item['kitchen_status'] != 'void' &&
+      (item['unavailable_reason'] == null || item['sent_at'] != null);
+
+  /// As the server when a bill is created (BillService::voidUnclaimed): the flagged lines nobody sent are voided by
+  /// the system (`voided_by: null`), so the copy shows what the server will hold once the bill syncs.
+  void _voidUnclaimed(SyncOperation op) {
+    for (final Map<String, Object?> i in items) {
+      if (i['kitchen_status'] == 'void' || counts(i)) continue;
+      i
+        ..['kitchen_status'] = 'void'
+        ..['voided_at'] = op.occurredAt.toUtc().toIso8601String()
+        ..['voided_by'] = null
+        ..['void_reason'] =
+            'Mavjud emas, schyotga kiritilmadi (avtomatik): ${i['unavailable_reason']}';
+    }
+  }
+
   /// Xizmat qatorlari va jami (docs/POS_SPEC.md 2.7, oddiy qoidalar).
   void recalculate() {
     _restaurantSummary();
     final PosMoney itemsTotal = PosMoney.sum(<PosMoney>[
       for (final Map<String, Object?> i in items)
-        if (i['kitchen_status'] != 'void') PosMoney.parse(i['total_price']),
+        if (counts(i)) PosMoney.parse(i['total_price']),
     ]);
     // M5 S2: a percent (or an amount) is taken again from the lines as they stand, as the server does
     final PosMoney discount = _discountOn(itemsTotal);
@@ -918,6 +939,7 @@ class OfflineOrderState {
   /// Bitta schyot: hali pul olinmagan schyotlar bekor bo'ladi, qolgan hamma narsa (pul olingan schyotlardagidan
   /// tashqari — qator miqdori, summasi va xizmatlar bo'yicha) yangi schyotga.
   void createBill(SyncOperation op) {
+    _voidUnclaimed(op);
     final List<Map<String, Object?>> existing = bills;
     for (final Map<String, Object?> b in existing) {
       if (b['status'] != 'void' && !_taken(b)) b['status'] = 'void';

@@ -275,6 +275,7 @@ class PosUnallocatedPayment {
     this.billUuid,
     this.shiftUuid,
     this.lateSync = false,
+    this.remainder = false,
     this.orderUuid,
     this.orderStatus,
     this.orderClosed = false,
@@ -289,6 +290,7 @@ class PosUnallocatedPayment {
     billUuid: j.strOrNull('bill_uuid'),
     shiftUuid: j.strOrNull('shift_uuid'),
     lateSync: j.boolean('late_sync'),
+    remainder: j.boolean('remainder'),
     orderUuid: j.strOrNull('order_uuid'),
     orderStatus: j.strOrNull('order_status'),
     orderClosed: j.boolean('order_closed'),
@@ -310,6 +312,10 @@ class PosUnallocatedPayment {
 
   /// Came after its shift was closed and waits for the till's next shift ("Kechikkan").
   final bool lateSync;
+
+  /// Split off a larger payment when that was put on a bill ("Qoldiq"): the server says so (round 2 review), so
+  /// the till shows it as a remainder after a restart too. An older server sends no key: `false`.
+  final bool remainder;
   final String? orderUuid;
   final String? orderStatus;
 

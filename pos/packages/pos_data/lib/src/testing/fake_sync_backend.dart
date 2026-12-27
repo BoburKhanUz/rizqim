@@ -184,6 +184,7 @@ class FakeSyncBackend {
       'bill_uuid': p['bill_uuid'],
       'shift_uuid': p['shift_uuid'],
       'late_sync': p['late_sync'] ?? false,
+      'remainder': p['split_from'] != null,
       'order_uuid': p['order_uuid'],
       'order_status': order?['status'],
       'order_closed':
@@ -451,7 +452,8 @@ class FakeSyncBackend {
         'amount': (amount - due).toApiString(),
         'status': 'paid',
         'bill_uuid': null,
-        'split_from': uuid,
+        // (the root payment, also when a remainder is split again: UnallocatedPayments::split)
+        'split_from': p['split_from'] ?? uuid,
       };
       unallocatedPayments.add(remainder);
     }
@@ -1293,7 +1295,7 @@ class FakeSyncBackend {
           for (final Object? i
               in (state.orders[orderUuid]!['items'] as List<Object?>?) ??
                   const <Object?>[]) {
-            if (i is Map && i['kitchen_status'] != 'void') {
+            if (i is Map<String, Object?> && FakePosState.billable(i)) {
               items += PosMoney.parse(i['total_price']).tiyin;
             }
           }

@@ -71836,6 +71836,7 @@ export interface operations {
                                     bill_uuid: string | null;
                                     shift_uuid: string | null;
                                     late_sync: boolean;
+                                    remainder: boolean;
                                     order_uuid: string | null;
                                     order_status: string | null;
                                     order_closed: boolean;
@@ -71948,6 +71949,7 @@ export interface operations {
                                 bill_uuid: string | null;
                                 shift_uuid: string | null;
                                 late_sync: boolean;
+                                remainder: boolean;
                                 order_uuid: string | null;
                                 order_status: string | null;
                                 order_closed: boolean;
@@ -72014,6 +72016,7 @@ export interface operations {
                                 bill_uuid: string | null;
                                 shift_uuid: string | null;
                                 late_sync: boolean;
+                                remainder: boolean;
                                 order_uuid: string | null;
                                 order_status: string | null;
                                 order_closed: boolean;
@@ -72043,6 +72046,7 @@ export interface operations {
                                 bill_uuid: string | null;
                                 shift_uuid: string | null;
                                 late_sync: boolean;
+                                remainder: boolean;
                                 order_uuid: string | null;
                                 order_status: string | null;
                                 order_closed: boolean;
@@ -72095,6 +72099,7 @@ export interface operations {
                                 bill_uuid: string | null;
                                 shift_uuid: string | null;
                                 late_sync: boolean;
+                                remainder: boolean;
                                 order_uuid: string | null;
                                 order_status: string | null;
                                 order_closed: boolean;
@@ -72204,6 +72209,7 @@ export interface operations {
                                     bill_uuid: string | null;
                                     shift_uuid: string | null;
                                     late_sync: boolean;
+                                    remainder: boolean;
                                     order_uuid: string | null;
                                     order_status: string | null;
                                     order_closed: boolean;

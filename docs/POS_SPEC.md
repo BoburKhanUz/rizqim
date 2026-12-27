@@ -1168,6 +1168,28 @@ ko'rsatar edi):
   schyotga qo'yilgach `POST /pos/refunds`) kassa harakatlariga `refund` qatori yozadi va **kutilgan naqdni kamaytiradi**;
   qaytarish o'sha smenaning `refunds` va `sales.refunded` ida.
 
+**Navbat keyingi smena ochilgandan keyin kelsa** (2-bosqich tekshiruvi). Pul A smenada olingan, A majburan
+yopilgan, kassada B smena **navbat yetib kelishidan oldin** ochilgan. `bill.pay` dagi `shift_uuid` shu kassaning yopiq
+smenasini ko'rsatsa, to'lov B ga xuddi qabul qilingan kechikkan to'lov kabi yoziladi: `late_sync` (`pending: false`,
+`shift` — B, `closed_shift` — A), kassa harakatiga `sale` qatori **yozilmaydi**, X/Z da `late_payments` qatorida;
+B ning `sales`, `by_tender` va kutilgan naqdiga kirmaydi. Schyot bo'lsa u odatdagidek to'lanadi (schyot B ning sotuvi),
+schyotsiz pul ham xuddi shunday belgilanadi. Shunday qilib voqealar tartibi (avval navbat yoki avval smena) hisobotni
+o'zgartirmaydi. Vaqt B ochilishiga surilmaydi (pul olingan vaqt saqlanadi). Sinxron orqali faqat `bill.pay` pul
+yozadi: naqd qaytarish, kassaga kirim/chiqim va qarz to'lovi offlayn navbatga tushmaydi (ular faqat onlayn, ochiq
+smenada bajariladi), shuning uchun yopiq smena uchun kechikib keladigan bunday amal yo'q. Offlayn to'lovdagi naqd choy
+puli (agar bo'lsa) B smenaning choy pullariga yoziladi.
+
+**Yopiq smena pulini schyotga qo'yish** (`attach`, 2-bosqich tekshiruvi). Taqsimlanmagan pul A smenada (ochiq
+paytida) yozilgan, keyin A yopilgan. Menejer uni schyotga qo'ysa, schyot A ga emas (uning Z si muzlatilgan — schyot
+hech bir hisobotda bo'lmas edi), **pul olingan kassaning ochiq smenasiga** (bo'lmasa menejer ishlayotgan kassaning
+ochiq smenasiga) yoziladi; ochiq smena yo'q bo'lsa schyot smenasiz qoladi va shu kassaning keyingi smenasi ochilganda
+bir marta o'sha smenaga o'tadi (audit `pos.late_bills_adopted`). Pulning o'zi sanalgan smenasida (A) qoladi.
+
+**Qoldiqni yana bo'lish.** `attach` ajratgan qoldiq yana kattaroq bo'lib boshqa schyotga qo'yilsa, yangi qoldiqning
+`split_from` i ham **birinchi (amal yozgan) to'lovni** ko'rsatadi: xato ro'yxati hamma qismlarni ko'rsatadi va xato
+oxirgi qism hal bo'lmaguncha yopilmaydi. Ro'yxatdagi har bir to'lovda `remainder` belgisi bor (kassa qayta ishga
+tushgandan keyin ham "Qoldiq" deb ko'rsatadi).
+
 **Smenasiz qaytarishlar.** Ochiq smena yo'q paytda berilgan qaytarish (taqsimlanmagan karta to'lovi bank terminalida
 qaytarildi; naqd uchun ochiq kassa shart) smenasiz yoziladi, pul qaysi yopiq smenada bo'lgani saqlanadi
 (`origin_shift_id`, agar bo'lsa), va **shu kassaning keyingi smenasi ochilganda o'sha smenaga o'tadi** — kechikkan QR
@@ -1385,6 +1407,17 @@ tasdig'i matnida xona puli, minimal summa va xizmat haqi foizi aytiladi (2.7).
   `flags[]` da `item_id`, `line`, `name`, `message`; `sent` — ketgan qatorlar). Hamma so'ralgan qator rad etilsa ham
   amal `conflict` (rad etilgan emas), hech narsa yuborilmaydi.
   Belgilangan qator o'chirilsa qoldiqqa hech narsa qaytmaydi (u hech narsa olmagan).
+  **Oshxona belgilangan qatorni oldindan "tayyor" qilsa** (ushlab turilgan, vaqti bor oldindan buyurtma — KDS
+  `heldEarly`, 2-bosqich tekshiruvi): qator shu yerda hisoblanadigan bo'ladi, shuning uchun u yuborishdagi kabi
+  olinadi (qoldiq/qozon, belgi o'chadi; hisobda hali ham yetmasa — taom oshpaz qo'lida, qator belgisi bilan baribir
+  hisoblanadi) va buyurtma jami **qayta hisoblanadi**. Schyot tuzish ham himoyalangan: belgili, lekin oshxonaga
+  yetgan qatori bor buyurtmada schyotdan oldin jami qayta olinadi (eskirgan xizmat haqi schyotga tushmaydi).
+  **Bo'nak jamidan katta bo'lsa** (belgilangan qator tushib qolgach): schyot bo'nakdan faqat o'z summasini oladi
+  (ko'pi 422), qolgani mijozniki bo'lib qoladi va buyurtma yopilgach odatdagi bo'nak qaytarishi bilan qaytariladi.
+  **Birlashtirish**: belgilangan qator boshqa buyurtmaga ko'chsa ham belgisi bilan ko'chadi, jamiga kirmaydi va schyot
+  tuzilganda o'chiriladi. POS buyurtmasini umumiy "qayta ochish" yo'q (faqat banket yakuniy hisobi, u yerda
+  oldindan buyurtma qatori bo'lmaydi). **Kassa offlayn nusxasi** ham shu qoidada: offlayn jami, chegirma asosi va
+  offlayn schyot bunday qatorsiz hisoblanadi, schyot tuzilganda nusxada ham qator o'chirilgan deb ko'rsatiladi.
   **Belgilangan qator mijozga hisoblanmaydi** (pul tekshiruvi, X to'lqini 2-bosqich). U hech narsa olmagan va
   pishirilmagan, shuning uchun yuborilmaguncha buyurtma **jamiga 0 bo'lib kiradi**: taomlar summasi, xizmat haqi,
   chegirma (foizli chegirma shu summadan), minimal summa to'ldirishi va schyotlar (yagona, teng bo'lish, mehmon yoki
