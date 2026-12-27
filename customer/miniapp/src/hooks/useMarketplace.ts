@@ -5,7 +5,8 @@ import { showAlert } from '../lib/dialogs';
 import { hapticFeedback } from '../lib/telegram';
 import { getStoreInfo } from '../lib/catalog';
 import { availabilityView, NO_AVAILABILITY, type AvailabilityView } from '../lib/menuAvailability';
-import { addsDirectly, cardToProduct, FEED_CARD_LIMIT, isAcceptingOrders, nextStorePage, NOT_ACCEPTING_TEXT, storesOfPages, type StorePageMeta } from '../lib/marketplace';
+import { addsDirectly, cardToProduct, FEED_CARD_LIMIT, isAcceptingOrders, nextStorePage, storesOfPages, type StorePageMeta } from '../lib/marketplace';
+import { catalogTexts } from '../i18n/extra/catalog';
 import type { LocationParams } from '../lib/location';
 import type { CartStoreInfo } from '../store/cartStore';
 import type { ApiResponse, FeedCards, ProductCardItem, StoreCatalog, StoreListItem } from '../types';
@@ -114,7 +115,7 @@ export function useCardToCart() {
 
   const start = async (card: ProductCardItem) => {
     if (!isAcceptingOrders(card.store)) {
-      refuse(`"${card.store.name}": ${NOT_ACCEPTING_TEXT.toLowerCase()}.`);
+      refuse(catalogTexts.get('storeNotAccepting', { name: card.store.name }));
       return;
     }
     storeOf.current.set(card.id, getStoreInfo(card.store));
@@ -128,19 +129,19 @@ export function useCardToCart() {
     try {
       const menu = await queryClient.fetchQuery({ queryKey: storeMenuKey(card.store.uuid), queryFn: () => fetchStoreMenu(card.store.uuid), staleTime: 30_000 });
       if (!isAcceptingOrders(menu.store)) {
-        refuse(`"${card.store.name}": ${NOT_ACCEPTING_TEXT.toLowerCase()}.`);
+        refuse(catalogTexts.get('storeNotAccepting', { name: card.store.name }));
         return;
       }
       const product = menu.products.find((candidate) => candidate.id === card.id);
       if (!product) {
-        refuse(`Uzr, "${card.name}" hozir mavjud emas.`);
+        refuse(catalogTexts.get('dishUnavailable', { name: card.name }));
         return;
       }
       storeOf.current.set(product.id, getStoreInfo(menu.store) ?? getStoreInfo(card.store));
       setAvailability(availabilityView(menu.availability));
       cart.start(product);
     } catch {
-      refuse("Taomni ochib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.");
+      refuse(catalogTexts.get('dishNotOpened'));
     } finally {
       setLoadingId(null);
     }

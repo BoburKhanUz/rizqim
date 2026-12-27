@@ -4,8 +4,9 @@ import { formatMoney } from '../../lib/format';
 import { getProductBasePrice } from '../../lib/catalog';
 import { isProductSoldOut } from '../../lib/stock';
 import { isMeasuredUnit, unitLabel } from '../../lib/quantity';
-import { useLanguageStore } from '../../store/languageStore';
+import { catalogTexts } from '../../i18n/extra/catalog';
 import { ProductImage, cx } from '../ui';
+import { Offscreen } from './Offscreen';
 import { SoldOutBadge } from './SoldOutBadge';
 
 interface ProductCardProps {
@@ -27,7 +28,7 @@ interface ProductCardProps {
 
 // A dish of the feed and of the category pages (two columns): photo, restaurant, name, description, price, add.
 export function ProductCard({ product, priceUnit, storeName, cartQty, onOpen, onAdd, blockedText, busy = false }: ProductCardProps) {
-  const { language } = useLanguageStore();
+  const t = catalogTexts.use();
   const store = product.store;
   // Only the stock the feed carries is known here (the stop-list is per store, see the store page)
   const soldOut = isProductSoldOut(product);
@@ -35,10 +36,10 @@ export function ProductCard({ product, priceUnit, storeName, cartQty, onOpen, on
   const name = <span className="line-clamp-2 text-left">{product.name}</span>;
 
   return (
-    <article className="relative flex flex-col overflow-hidden rounded-card border border-line bg-surface">
+    <Offscreen as="article" name={`dish:${product.id}`} estimate={250} className="relative flex flex-col overflow-hidden rounded-card border border-line bg-surface">
       <div className="flex flex-col gap-1.5 p-3 pb-1">
         <div className="relative aspect-[4/3] w-full overflow-hidden rounded-control">
-          <ProductImage src={product.image_url} className={cx('size-full', soldOut && 'opacity-50 grayscale')} />
+          <ProductImage src={product.image_url} thumbs={product.image_thumb_urls} sizes="50vw" className={cx('size-full', soldOut && 'opacity-50 grayscale')} />
           {soldOut && <SoldOutBadge className="absolute left-2 top-2" />}
           {cartQty > 0 && (
             <span className="absolute right-2 top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-caption font-bold text-on-brand">
@@ -68,8 +69,8 @@ export function ProductCard({ product, priceUnit, storeName, cartQty, onOpen, on
         {!soldOut && !blockedText && (
           <button
             type="button"
-            aria-label={language === 'uz' ? "Savatga qo'shish" : 'Добавить в корзину'}
-            title={language === 'uz' ? "Savatga qo'shish" : 'Добавить в корзину'}
+            aria-label={t('addToCart')}
+            title={t('addToCart')}
             onClick={onAdd}
             disabled={busy}
             aria-busy={busy || undefined}
@@ -79,6 +80,6 @@ export function ProductCard({ product, priceUnit, storeName, cartQty, onOpen, on
           </button>
         )}
       </div>
-    </article>
+    </Offscreen>
   );
 }

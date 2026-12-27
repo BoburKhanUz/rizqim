@@ -12,12 +12,12 @@ import { ProductCard } from '../components/catalog/ProductCard';
 import { ReplaceCartDialog } from '../components/catalog/ReplaceCartDialog';
 import { SearchField } from '../components/catalog/SearchField';
 import { StoreCard } from '../components/catalog/StoreCard';
-import { useLanguageStore } from '../store/languageStore';
+import { catalogTexts } from '../i18n/extra/catalog';
 import OutOfAreaState from '../features/address/OutOfAreaState';
 import { formatMoney } from '../lib/format';
 import { getProductBasePrice } from '../lib/catalog';
 import { getLocationParams } from '../lib/location';
-import { cardToProduct, HOME_STORES_PER_PAGE, isAcceptingOrders, NOT_ACCEPTING_TEXT, searchCards, searchStores } from '../lib/marketplace';
+import { cardToProduct, HOME_STORES_PER_PAGE, isAcceptingOrders, searchCards, searchStores } from '../lib/marketplace';
 import { useCardToCart, useFeedCards, useStorePages } from '../hooks/useMarketplace';
 import { useTrackSearch } from '../hooks/useAnalytics';
 import type { Category, ProductCardItem } from '../types';
@@ -31,8 +31,7 @@ const NO_CARDS: ProductCardItem[] = [];
 // store serving the address: while it is in use the remaining store pages are loaded.
 export default function Home() {
   const navigate = useNavigate();
-  const { language } = useLanguageStore();
-  const uz = language === 'uz';
+  const t = catalogTexts.use();
   const { addresses, selectedAddressId } = useAddressStore();
   const activeAddress = addresses.find(a => a.id === selectedAddressId) || addresses[0];
   const location = useMemo(() => getLocationParams(activeAddress), [activeAddress]);
@@ -127,7 +126,7 @@ export default function Home() {
   // The highlighted dish of the day (from the API)
   const featuredProduct = feed.data?.highlight_product ?? null;
 
-  const displayAddress = activeAddress ? activeAddress.address : "Manzilni qo'shish";
+  const displayAddress = activeAddress ? activeAddress.address : t('addAddress');
 
   return (
     <div className="flex flex-col gap-5 px-4 pb-4 pt-2 animate-fade-in">
@@ -149,13 +148,13 @@ export default function Home() {
         <NotificationBell />
       </header>
 
-      <SearchField value={searchQuery} onChange={setSearchQuery} placeholder="Taom yoki oshxona qidirish" />
+      <SearchField value={searchQuery} onChange={setSearchQuery} placeholder={t('homeSearch')} />
 
       {/* While searching only the results are shown, so they (and "nothing found") are right under the field */}
       {!searching && <HeroPromoSlider promos={promos} />}
 
       {!searching && parentCategories.length > 0 && (
-        <Section title="Turkumlar">
+        <Section title={t('categories')}>
           <div className="scrollbar-hide -mx-4 flex gap-1 overflow-x-auto px-3">
             {parentCategories.map((cat) => (
               <Link
@@ -164,7 +163,7 @@ export default function Home() {
                 onClick={() => hapticFeedback('light')}
                 className="flex w-20 shrink-0 flex-col items-center gap-2 rounded-card px-1 py-1.5 transition-transform motion-safe:active:scale-95"
               >
-                <ProductImage src={cat.image_url} className="size-16 rounded-full border border-line" />
+                <ProductImage src={cat.image_url} thumbs={cat.image_thumb_urls} sizes="64px" className="size-16 rounded-full border border-line" />
                 <span className="line-clamp-2 w-full text-center text-caption font-medium text-fg">{cat.name}</span>
               </Link>
             ))}
@@ -174,35 +173,35 @@ export default function Home() {
 
       {/* The dish of the day */}
       {featuredProduct && !searchQuery && (
-        <section aria-label="Bugungi tavsiya" className="flex items-center gap-4 rounded-card bg-brand-soft p-4">
+        <section aria-label={t('dishOfDay')} className="flex items-center gap-4 rounded-card bg-brand-soft p-4">
           <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-            <p className="text-caption font-bold text-brand-soft-fg">Bugungi tavsiya</p>
+            <p className="text-caption font-bold text-brand-soft-fg">{t('dishOfDay')}</p>
             <h2 className="line-clamp-2 text-headline font-bold text-fg">{featuredProduct.name}</h2>
             {featuredProduct.description && <p className="line-clamp-1 text-footnote text-fg-muted">{featuredProduct.description}</p>}
             <p className="text-body font-bold text-fg">{formatMoney(getProductBasePrice(cardToProduct(featuredProduct)))}</p>
             {accepting(featuredProduct) ? (
               <Button className="mt-1" onClick={() => void cart.start(featuredProduct)} disabled={cart.loadingId === featuredProduct.id}>
-                Buyurtma qilish
+                {t('orderDish')}
               </Button>
             ) : (
-              <p className="text-footnote font-medium text-fg-muted">{NOT_ACCEPTING_TEXT}</p>
+              <p className="text-footnote font-medium text-fg-muted">{t('notAccepting')}</p>
             )}
           </div>
-          <ProductImage src={featuredProduct.image_url} className="size-24 rounded-card" />
+          <ProductImage src={featuredProduct.image_url} thumbs={featuredProduct.image_thumb_urls} sizes="96px" className="size-24 rounded-card" />
         </section>
       )}
 
       {/* Restaurants */}
       {shownStores.length > 0 && (
         <Section
-          title="Oshxonalar va restoranlar"
+          title={t('restaurants')}
           action={
             <Link
               to="/stores"
               onClick={() => hapticFeedback('light')}
               className={`${buttonClasses({ variant: 'ghost' })} -my-2`}
             >
-              {uz ? "Barchasini ko'rish" : "Показать все"}
+              {t('showAll')}
             </Link>
           }
         >
@@ -225,18 +224,18 @@ export default function Home() {
       {marketplaceEmpty && !nothingAtAddress && (
         <EmptyState
           icon={Store}
-          title="Hozircha oshxonalar yo'q"
-          text="Tez orada bu yerda oshxonalar va taomlar paydo bo'ladi. Keyinroq qayta kiring."
+          title={t('noStoresTitle')}
+          text={t('noStoresText')}
         />
       )}
 
       {/* Dishes of all restaurants */}
       {!marketplaceEmpty && <Section
-        title={searching ? 'Taomlar' : 'Siz uchun tavsiyalar'}
-        action={searching ? <span className="text-footnote text-fg-muted">{searchedProducts.length} ta natija</span> : undefined}
+        title={t(searching ? 'dishes' : 'recommended')}
+        action={searching ? <span className="text-footnote text-fg-muted">{t('resultCount', { count: searchedProducts.length })}</span> : undefined}
       >
         {searchedProducts.length === 0 && searchQuery ? (
-          <EmptyState icon={Search} title="Hech narsa topilmadi" text="Boshqa so'z bilan qidirib ko'ring" />
+          <EmptyState icon={Search} title={t('nothingFound')} text={t('tryOtherWord')} />
         ) : (
           <div className="grid grid-cols-2 gap-3">
             {searchedProducts.map((card) => {
@@ -254,7 +253,7 @@ export default function Home() {
                   onOpen={card.store?.uuid ? () => navigate(`/store/${card.store.uuid}`) : undefined}
                   onAdd={() => void cart.start(card)}
                   busy={cart.loadingId === card.id}
-                  blockedText={accepting(card) ? undefined : NOT_ACCEPTING_TEXT}
+                  blockedText={accepting(card) ? undefined : t('notAccepting')}
                 />
               );
             })}

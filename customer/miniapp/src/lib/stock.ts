@@ -1,3 +1,4 @@
+import { catalogTexts } from '../i18n/extra/catalog';
 import type { MenuUnit } from '../types';
 import { addQuantities, formatQuantity, isMeasuredUnit } from './quantity';
 
@@ -33,15 +34,15 @@ export function isProductSoldOut(product: { variants?: StockVariant[] | null }):
 }
 
 // Mirrors the product sheet: a variant with stock <= 0 can't be added, and the cart can never hold more
-// of a variant than is in stock. Returns the Uzbek message to show when `amount` more (one unit by default, a step of
+// of a variant than is in stock. Returns the message to show when `amount` more (one unit by default, a step of
 // 0.5 kg for an item sold by weight), on top of `inCart`, must not be added, otherwise null.
 export function getAddBlockedMessage(variant: StockVariant | null | undefined, inCart: number, amount = 1): string | null {
   const stock = getVariantStock(variant);
   if (stock === null) return null; // API did not send stock: don't block
-  if (stock <= 0) return 'Kechirasiz, bu mahsulot tugagan.';
+  if (stock <= 0) return catalogTexts.get('outOfStock');
   if (addQuantities(inCart, amount) > stock) {
-    const left = isMeasuredUnit(variant?.unit) ? formatQuantity(stock, variant?.unit) : `${stock} dona`;
-    return `Kechirasiz, omborda faqat ${left} qolgan.`;
+    const left = isMeasuredUnit(variant?.unit) ? formatQuantity(stock, variant?.unit) : catalogTexts.get('pieces', { count: stock });
+    return catalogTexts.get('onlyLeft', { left });
   }
   return null;
 }

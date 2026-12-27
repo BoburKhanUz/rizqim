@@ -2,10 +2,11 @@ import { Clock, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { StoreListItem } from '../../types';
 import { formatMoney } from '../../lib/format';
-import { isAcceptingOrders, NOT_ACCEPTING_TEXT } from '../../lib/marketplace';
-import { useLanguageStore } from '../../store/languageStore';
+import { isAcceptingOrders } from '../../lib/marketplace';
+import { catalogTexts } from '../../i18n/extra/catalog';
 import { cx } from '../ui';
 import { FavoriteButton } from './FavoriteButton';
+import { Offscreen } from './Offscreen';
 import { StoreLogo } from './StoreLogo';
 
 interface StoreCardProps {
@@ -18,14 +19,13 @@ interface StoreCardProps {
 
 // A restaurant of the lists. Only what the API really sent is shown: no rating, delivery time or minimum order is made up.
 export function StoreCard({ store, isFavorite, onToggleFavorite, variant }: StoreCardProps) {
-  const { language } = useLanguageStore();
-  const uz = language === 'uz';
+  const t = catalogTexts.use();
   const rating = Number(store.rating);
   const hasRating = rating > 0 && store.review_count > 0;
   const wide = variant === 'wide';
 
-  return (
-    <article className={cx('relative flex flex-col rounded-card border border-line bg-surface', wide ? 'w-full' : 'w-60 shrink-0')}>
+  const content = (
+    <>
       <Link to={`/store/${store.uuid}`} className="flex flex-1 flex-col gap-3 rounded-card p-4 focus-visible:outline-2 focus-visible:outline-brand">
         <div className="flex items-center gap-3 pr-9">
           <StoreLogo name={store.name} logoUrl={store.logo_url} className={cx('rounded-card', wide ? 'size-16' : 'size-12')} />
@@ -33,11 +33,11 @@ export function StoreCard({ store, isFavorite, onToggleFavorite, variant }: Stor
             <h3 className="truncate text-body font-bold text-fg">{store.name}</h3>
             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-caption text-fg-muted">
               {!store.is_open ? (
-                <span className="rounded-control bg-surface-2 px-1.5 py-0.5 font-bold text-fg-muted">{uz ? 'Yopiq' : 'Закрыто'}</span>
+                <span className="rounded-control bg-surface-2 px-1.5 py-0.5 font-bold text-fg-muted">{t('closed')}</span>
               ) : (
                 !isAcceptingOrders(store) && (
                   <span className="rounded-control bg-warning-soft px-1.5 py-0.5 font-bold text-warning-soft-fg">
-                    {uz ? NOT_ACCEPTING_TEXT : 'Сейчас не принимает заказы'}
+                    {t('notAccepting')}
                   </span>
                 )
               )}
@@ -59,11 +59,19 @@ export function StoreCard({ store, isFavorite, onToggleFavorite, variant }: Stor
         {store.description && <p className="line-clamp-2 text-footnote text-fg-muted">{store.description}</p>}
         {store.min_order > 0 && (
           <p className="mt-auto border-t border-line pt-2 text-caption text-fg-muted">
-            {uz ? 'Minimal buyurtma' : 'Минимальный заказ'}: <span className="font-bold text-fg">{formatMoney(store.min_order)}</span>
+            {t('minOrder')}: <span className="font-bold text-fg">{formatMoney(store.min_order)}</span>
           </p>
         )}
       </Link>
       <FavoriteButton active={isFavorite} onToggle={onToggleFavorite} className="absolute right-1 top-1" />
-    </article>
+    </>
+  );
+  const box = 'relative flex flex-col rounded-card border border-line bg-surface';
+  // The list of all restaurants is long; the home carousel is not
+  if (!wide) return <article className={`${box} w-60 shrink-0`}>{content}</article>;
+  return (
+    <Offscreen as="article" name={`store:${store.id}`} estimate={130} className={`${box} w-full`}>
+      {content}
+    </Offscreen>
   );
 }

@@ -7,6 +7,7 @@ import { toAmount } from '../../lib/money';
 import { groupRule, isSingleChoice, sortedModifiers, stepModifier, toggleModifier, type ModifierSelection } from '../../lib/modifiers';
 import type { AvailabilityView } from '../../lib/menuAvailability';
 import type { Modifier, ModifierGroup } from '../../types';
+import { catalogTexts } from '../../i18n/extra/catalog';
 import { cx } from '../ui';
 import { SoldOutBadge } from './SoldOutBadge';
 
@@ -23,6 +24,8 @@ const STEP_BUTTON =
 // One group of choices of a product ("Sous tanlang"): radio buttons when only one may be chosen, check boxes otherwise,
 // with the price each choice adds. A choice the stop-list took off is shown, marked "Tugadi", and cannot be picked.
 export function ModifierGroupField({ group, selection, onChange, availability }: ModifierGroupFieldProps) {
+  // groupRule() reads the chosen language: this follows it
+  catalogTexts.use();
   const titleId = useId();
   const single = isSingleChoice(group);
 
@@ -67,6 +70,7 @@ interface ModifierRowProps {
 }
 
 function ModifierRow({ modifier, single, count, stopped, onToggle, onStep }: ModifierRowProps) {
+  const t = catalogTexts.use();
   const checked = count > 0;
   const delta = toAmount(modifier.price_delta);
   const repeatable = !single && modifier.max_quantity > 1;
@@ -106,8 +110,8 @@ function ModifierRow({ modifier, single, count, stopped, onToggle, onStep }: Mod
         )}
       </button>
       {repeatable && checked && !stopped && (
-        <div role="group" aria-label={`${modifier.name} soni`} className="mr-1 inline-flex shrink-0 items-center rounded-full bg-surface">
-          <button type="button" aria-label={`${modifier.name}: kamaytirish`} onClick={() => onStep(-1)} className={STEP_BUTTON}>
+        <div role="group" aria-label={t('quantityOf', { name: modifier.name })} className="mr-1 inline-flex shrink-0 items-center rounded-full bg-surface">
+          <button type="button" aria-label={t('decrease', { name: modifier.name })} onClick={() => onStep(-1)} className={STEP_BUTTON}>
             <Minus aria-hidden="true" className="size-[18px]" />
           </button>
           <span aria-live="polite" className="min-w-6 text-center text-body font-bold text-brand-soft-fg">
@@ -115,7 +119,7 @@ function ModifierRow({ modifier, single, count, stopped, onToggle, onStep }: Mod
           </span>
           <button
             type="button"
-            aria-label={`${modifier.name}: ko'paytirish`}
+            aria-label={t('increase', { name: modifier.name })}
             aria-disabled={count >= modifier.max_quantity || undefined}
             onClick={() => onStep(1)}
             className={cx(STEP_BUTTON, count >= modifier.max_quantity && 'opacity-40')}

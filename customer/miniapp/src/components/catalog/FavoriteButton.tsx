@@ -1,5 +1,5 @@
 import { Heart } from 'lucide-react';
-import { useLanguageStore } from '../../store/languageStore';
+import { catalogTexts } from '../../i18n/extra/catalog';
 import { cx } from '../ui';
 
 interface FavoriteButtonProps {
@@ -12,10 +12,8 @@ interface FavoriteButtonProps {
 
 // The heart of a store: a 44x44 toggle.
 export function FavoriteButton({ active, onToggle, onPhoto = false, className }: FavoriteButtonProps) {
-  const { language } = useLanguageStore();
-  const label = language === 'uz'
-    ? (active ? 'Sevimlilardan olib tashlash' : "Sevimlilarga qo'shish")
-    : (active ? 'Убрать из избранного' : 'В избранное');
+  const t = catalogTexts.use();
+  const label = t(active ? 'favoriteRemove' : 'favoriteAdd');
   return (
     <button
       type="button"

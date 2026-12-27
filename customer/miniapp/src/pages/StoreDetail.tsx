@@ -8,7 +8,9 @@ import { EmptyState, IconButton, InlineError, ProductImage, cx } from '../compon
 import api from '../services/api';
 import { ArrowLeft, ChevronDown, Clock, MessageSquare, Plus, RotateCcw, Star, Store as StoreIcon } from 'lucide-react';
 import ProductSheet from '../components/ProductSheet';
+import { CHIP, CHIP_ROW } from '../components/catalog/chips';
 import { FavoriteButton } from '../components/catalog/FavoriteButton';
+import { Offscreen } from '../components/catalog/Offscreen';
 import { QuantityStepper } from '../components/catalog/QuantityStepper';
 import { ReplaceCartDialog } from '../components/catalog/ReplaceCartDialog';
 import { SoldOutBadge } from '../components/catalog/SoldOutBadge';
@@ -22,13 +24,13 @@ import { availabilityView, isProductUnavailable } from '../lib/menuAvailability'
 import { formatQuantity, isMeasuredUnit, unitLabel } from '../lib/quantity';
 import { formatDate, formatMoney } from '../lib/format';
 import { getProductBasePrice, getStoreInfo, needsProductSheet } from '../lib/catalog';
-import { isAcceptingOrders, NOT_ACCEPTING_TEXT } from '../lib/marketplace';
+import { isAcceptingOrders } from '../lib/marketplace';
+import { ownText, storeText } from '../lib/storeText';
 import { hasSellerDetails } from '../lib/receipts';
 import { ReturnPolicyInfo, SellerInfo } from '../components/SellerInfo';
 import { useLanguageStore } from '../store/languageStore';
+import { catalogTexts } from '../i18n/extra/catalog';
 import type { ApiResponse, BranchAvailability, Category, Product, StoreCatalog, StoreCatalogStore } from '../types';
-
-const CHIP = 'min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-control px-4 text-body font-medium transition-colors';
 
 export default function StoreDetail() {
   const { id: uuid } = useParams();
@@ -36,6 +38,7 @@ export default function StoreDetail() {
   const [searchParams] = useSearchParams();
   const { items: cartItems, removeItem, updateQuantity } = useCartStore();
   const { t } = useLanguageStore();
+  const text = catalogTexts.use();
 
   const [store, setStore] = useState<StoreCatalogStore | null>(null);
   const [catalogAvailability, setCatalogAvailability] = useState<BranchAvailability[] | undefined>(undefined);
@@ -148,7 +151,7 @@ export default function StoreDetail() {
     const groups: Record<string, Product[]> = {};
     filteredProducts.forEach(product => {
       const category = categories.find(c => c.id === product.category_id);
-      const catName = category ? category.name : 'Boshqalar';
+      const catName = ownText(category?.name) ?? ''; // '': the dishes without a category
       if (!groups[catName]) {
         groups[catName] = [];
       }
@@ -226,10 +229,10 @@ export default function StoreDetail() {
     <div className="animate-fade-in">
       {/* Cover with the back and favourite buttons */}
       <div className="relative h-40 w-full bg-brand-soft">
-        {store.banner_url && <img src={store.banner_url} alt="" className="size-full object-cover" />}
+        {store.banner_url && <img src={store.banner_url} alt="" decoding="async" className="size-full object-cover" />}
         <div className="absolute inset-x-3 top-3 flex items-center justify-between">
           {!isTelegramHost() ? (
-            <IconButton icon={ArrowLeft} label="Orqaga" variant="surface" onClick={() => ((window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate('/', { replace: true }))} />
+            <IconButton icon={ArrowLeft} label={t('back')} variant="surface" onClick={() => ((window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate('/', { replace: true }))} />
           ) : (
             <span />
           )}
@@ -251,7 +254,7 @@ export default function StoreDetail() {
                     store.is_open ? 'bg-success-soft text-success-soft-fg' : 'bg-surface-2 text-fg-muted',
                   )}
                 >
-                  {store.is_open ? 'Ochiq' : 'Yopiq'}
+                  {text(store.is_open ? 'open' : 'closed')}
                 </span>
                 {hasRating && (
                   <span className="flex items-center gap-1 text-fg">
@@ -274,13 +277,13 @@ export default function StoreDetail() {
             <dl className="grid grid-cols-2 gap-2 border-t border-line pt-3">
               {minOrder !== null && (
                 <div>
-                  <dt className="text-caption text-fg-muted">Minimal buyurtma</dt>
+                  <dt className="text-caption text-fg-muted">{text('minOrder')}</dt>
                   <dd className="text-body font-bold text-fg">{formatMoney(minOrder)}</dd>
                 </div>
               )}
               {deliveryFee !== null && (
                 <div>
-                  <dt className="text-caption text-fg-muted">Kuryer xizmati</dt>
+                  <dt className="text-caption text-fg-muted">{text('courierFee')}</dt>
                   <dd className="text-body font-bold text-fg">{formatMoney(deliveryFee)}</dd>
                 </div>
               )}
@@ -315,19 +318,19 @@ export default function StoreDetail() {
 
         {!store.is_open ? (
           <p role="status" className="rounded-card bg-warning-soft px-4 py-3 text-footnote text-warning-soft-fg">
-            Oshxona hozir yopiq: buyurtma qabul qilinmaydi.
+            {text('closedNotice')}
           </p>
         ) : (
           !canOrder && (
             <p role="status" className="rounded-card bg-warning-soft px-4 py-3 text-footnote text-warning-soft-fg">
-              {NOT_ACCEPTING_TEXT}. Menyuni ko'rishingiz mumkin, buyurtmani keyinroq bering.
+              {text('notAcceptingNotice')}
             </p>
           )
         )}
 
         {/* Menu / reviews */}
-        <div role="tablist" aria-label="Oshxona bo'limlari" className="sticky-top z-10 -mx-4 flex gap-1 bg-page px-4 py-1">
-          {([['menu', 'Menyu'], ['reviews', reviewCount > 0 ? `Fikrlar (${reviewCount})` : 'Fikrlar']] as const).map(([segment, label]) => (
+        <div role="tablist" aria-label={text('storeSections')} className="sticky-top z-10 -mx-4 flex gap-1 bg-page px-4 py-1">
+          {([['menu', text('menu')], ['reviews', reviewCount > 0 ? text('reviewsCount', { count: reviewCount }) : text('reviews')]] as const).map(([segment, label]) => (
             <button
               key={segment}
               type="button"
@@ -349,7 +352,7 @@ export default function StoreDetail() {
             {/* Categories Selector */}
             {parentCategories.length > 0 && (
               <div className="flex flex-col gap-2">
-                <div className="scrollbar-hide -mx-4 flex gap-2 overflow-x-auto px-4">
+                <div className={CHIP_ROW}>
                   {parentCategories.map((cat) => {
                     const isSelected = selectedParentCategoryId === cat.id;
                     return (
@@ -373,7 +376,7 @@ export default function StoreDetail() {
 
                 {/* Subcategories (Second Row) */}
                 {selectedParentCategoryId && subCategories.length > 0 && (
-                  <div className="scrollbar-hide -mx-4 flex gap-2 overflow-x-auto px-4">
+                  <div className={CHIP_ROW}>
                     {subCategories.map((subCat) => {
                       const isSelected = selectedSubCategoryId === subCat.id;
                       return (
@@ -397,7 +400,8 @@ export default function StoreDetail() {
               </div>
             )}
 
-            {Object.entries(groupedProducts).map(([catName, productsGroup]) => {
+            {Object.entries(groupedProducts).map(([ownName, productsGroup]) => {
+              const catName = storeText(ownName, 'otherDishes');
               return (
                 <section key={catName} aria-label={catName} className="flex flex-col gap-2">
                   <h2 className="px-1 text-headline font-bold text-fg">{catName}</h2>
@@ -417,7 +421,7 @@ export default function StoreDetail() {
                         : String(cartItemsArray.reduce((sum, item) => sum + item.quantity, 0));
 
                       return (
-                        <li key={product.id} className="flex gap-3 rounded-card border border-line bg-surface p-3">
+                        <Offscreen as="li" key={product.id} name={`menu:${product.id}`} estimate={90} className="flex gap-3 rounded-card border border-line bg-surface p-3">
                           <div className="flex min-w-0 flex-1 flex-col gap-1">
                             <h3 className={cx('text-body font-bold', isSoldOut || !canOrder ? 'text-fg-muted' : 'text-fg')}>{product.name}</h3>
                             {product.description && <p className="line-clamp-2 text-footnote text-fg-muted">{product.description}</p>}
@@ -432,15 +436,15 @@ export default function StoreDetail() {
                                 canOrder &&
                                 (needsSheet ? (
                                   <div className="ml-auto flex items-center gap-2">
-                                    {cartQty > 0 && <span className="text-footnote font-medium text-fg-muted">Savatda: {inCartText}</span>}
+                                    {cartQty > 0 && <span className="text-footnote font-medium text-fg-muted">{text('inCart', { quantity: inCartText })}</span>}
                                     <button
                                       type="button"
-                                      aria-label={`Qo'shish: ${product.name}`}
+                                      aria-label={text('addNamed', { name: product.name })}
                                       onClick={() => cart.start(product)}
                                       className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-brand-soft px-4 text-body font-bold text-brand-soft-fg transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-safe:active:scale-95"
                                     >
                                       <Plus aria-hidden="true" className="size-[18px]" />
-                                      Qo'shish
+                                      {text('add')}
                                     </button>
                                   </div>
                                 ) : cartQty > 0 ? (
@@ -448,8 +452,8 @@ export default function StoreDetail() {
                                     quantity={cartQty}
                                     removeAtOne
                                     incrementDimmed={isAtStockLimit}
-                                    decrementLabel={`${product.name}: kamaytirish`}
-                                    incrementLabel={`${product.name}: ko'paytirish`}
+                                    decrementLabel={text('decrease', { name: product.name })}
+                                    incrementLabel={text('increase', { name: product.name })}
                                     onDecrement={() => handleDecrement(cartItemsArray[0])}
                                     onIncrement={() => cart.start(product)}
                                     className="ml-auto"
@@ -457,19 +461,19 @@ export default function StoreDetail() {
                                 ) : (
                                   <button
                                     type="button"
-                                    aria-label={`Qo'shish: ${product.name}`}
+                                    aria-label={text('addNamed', { name: product.name })}
                                     onClick={() => cart.start(product)}
                                     className="ml-auto flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-brand-soft px-4 text-body font-bold text-brand-soft-fg transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-safe:active:scale-95"
                                   >
                                     <Plus aria-hidden="true" className="size-[18px]" />
-                                    Qo'shish
+                                    {text('add')}
                                   </button>
                                 ))
                               )}
                             </div>
                           </div>
-                          <ProductImage src={product.image_url} className={cx('size-20 rounded-control', (isSoldOut || !canOrder) && 'opacity-50 grayscale')} />
-                        </li>
+                          <ProductImage src={product.image_url} thumbs={product.image_thumb_urls} sizes="80px" className={cx('size-20 rounded-control', (isSoldOut || !canOrder) && 'opacity-50 grayscale')} />
+                        </Offscreen>
                       );
                     })}
                   </ul>
@@ -484,7 +488,7 @@ export default function StoreDetail() {
                 <article key={rate.id} className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="truncate text-body font-bold text-fg">{rate.user?.name || "Mijoz"}</p>
+                      <p className="truncate text-body font-bold text-fg">{storeText(rate.user?.name, 'customer')}</p>
                       <p className="text-caption text-fg-muted">{formatDate(rate.created_at)}</p>
                     </div>
                     <span className="flex shrink-0 items-center gap-1 rounded-control bg-surface-2 px-2 py-1 text-footnote font-bold text-fg">
@@ -496,7 +500,7 @@ export default function StoreDetail() {
                 </article>
               ))
             ) : (
-              <EmptyState icon={MessageSquare} title="Hozircha fikrlar yo'q" />
+              <EmptyState icon={MessageSquare} title={text('noReviews')} />
             )}
           </div>
         )}

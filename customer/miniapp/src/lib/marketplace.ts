@@ -33,6 +33,7 @@ export function cardToProduct(card: ProductCardItem): Product {
     description: card.description,
     image: null,
     image_url: card.image_url,
+    image_thumb_urls: card.image_thumb_urls,
     type: 'simple',
     sku: null,
     status: 'active',

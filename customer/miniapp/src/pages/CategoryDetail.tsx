@@ -1,33 +1,34 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useCartStore } from '../store/cartStore';
-import { useLanguageStore } from '../store/languageStore';
+import { catalogTexts } from '../i18n/extra/catalog';
 import { selectionChanged } from '../lib/twa';
-import { useCardToCart, useFeedCards, fetchStoresPage } from '../hooks/useMarketplace';
+import { useCardToCart, useFeedCards, feedKey, fetchStoresPage } from '../hooks/useMarketplace';
 import { useTrackSearch } from '../hooks/useAnalytics';
 import { useAddressStore } from '../store/useAddressStore';
+import { NBSP } from '../lib/format';
 import { getLocationParams } from '../lib/location';
+import { storeText } from '../lib/storeText';
 import OutOfAreaState from '../features/address/OutOfAreaState';
-import { cardToProduct, isAcceptingOrders, NOT_ACCEPTING_TEXT, searchCards } from '../lib/marketplace';
+import { cardToProduct, isAcceptingOrders, searchCards } from '../lib/marketplace';
 import { ShoppingBag } from 'lucide-react';
 import ProductSheet from '../components/ProductSheet';
 import { EmptyState, InlineError, PageHeader, cx } from '../components/ui';
+import { CHIP, CHIP_ROW } from '../components/catalog/chips';
+import { HeaderLine } from '../components/catalog/HeaderLine';
 import { ProductCard } from '../components/catalog/ProductCard';
 import { ReplaceCartDialog } from '../components/catalog/ReplaceCartDialog';
 import { SearchField } from '../components/catalog/SearchField';
-import type { Category, ProductCardItem } from '../types';
+import type { Category, FeedCards, ProductCardItem } from '../types';
 
 const NO_CATEGORIES: Category[] = [];
 const NO_CARDS: ProductCardItem[] = [];
 
-const CHIP = 'min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-control px-4 text-body font-medium transition-colors';
-
 export default function CategoryDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { language } = useLanguageStore();
-  const uz = language === 'uz';
+  const t = catalogTexts.use();
   const cartItems = useCartStore((state) => state.items);
   const { addresses, selectedAddressId } = useAddressStore();
   const activeAddress = addresses.find(a => a.id === selectedAddressId) || addresses[0];
@@ -35,7 +36,10 @@ export default function CategoryDetail() {
   const location = useMemo(() => getLocationParams(activeAddress), [activeAddress]);
   const feed = useFeedCards(location, id, Boolean(id));
   const cart = useCardToCart();
-  const categories = feed.data?.categories ?? NO_CATEGORIES;
+  // Until this category's dishes are in, the categories are the home feed's (when the customer comes from there): the
+  // name and the chips are there from the first frame and nothing below them moves
+  const queryClient = useQueryClient();
+  const categories = feed.data?.categories ?? queryClient.getQueryData<FeedCards>(feedKey(location))?.categories ?? NO_CATEGORIES;
   const products = feed.data?.products ?? NO_CARDS;
   const loading = feed.isPending;
   const error = feed.error;
@@ -76,19 +80,19 @@ export default function CategoryDetail() {
     <div className="flex flex-col gap-4 px-4 pb-4 pt-2 animate-fade-in">
       <PageHeader
         back
-        title={currentCategory ? currentCategory.name : 'Turkum'}
-        subtitle={loading || error ? undefined : `${filteredProducts.length} ${uz ? 'mahsulot' : 'продуктов'}`}
+        title={storeText(currentCategory?.name, 'category')}
+        subtitle={loading ? <HeaderLine /> : error ? NBSP : t('dishCount', { count: filteredProducts.length })}
       />
 
       <SearchField
         value={searchQuery}
         onChange={setSearchQuery}
-        placeholder={uz ? 'Taomlarni qidirish' : 'Поиск блюд'}
+        placeholder={t('dishSearch')}
       />
 
       {subCategories.length > 0 && (
-        <div className="scrollbar-hide -mx-4 flex gap-2 overflow-x-auto px-4">
-          {[{ id: null, name: uz ? 'Barchasi' : 'Все' }, ...subCategories].map((subCat) => {
+        <div className={CHIP_ROW}>
+          {[{ id: null, name: t('all') }, ...subCategories].map((subCat) => {
             const isSelected = selectedSubCategoryId === subCat.id;
             return (
               <button
@@ -122,8 +126,8 @@ export default function CategoryDetail() {
       ) : filteredProducts.length === 0 ? (
         <EmptyState
           icon={ShoppingBag}
-          title={uz ? 'Taomlar topilmadi' : 'Блюда не найдены'}
-          text={uz ? 'Ushbu turkumda hozircha mahsulotlar mavjud emas' : 'В этой категории пока нет товаров'}
+          title={t('dishesNotFound')}
+          text={t('categoryEmpty')}
         />
       ) : (
         <div className="grid grid-cols-2 gap-3 animate-fade-in">
@@ -143,7 +147,7 @@ export default function CategoryDetail() {
                 onOpen={matchStore ? () => navigate(`/store/${matchStore.uuid}`) : undefined}
                 onAdd={() => void cart.start(card)}
                 busy={cart.loadingId === card.id}
-                blockedText={isAcceptingOrders(matchStore) ? undefined : NOT_ACCEPTING_TEXT}
+                blockedText={isAcceptingOrders(matchStore) ? undefined : t('notAccepting')}
               />
             );
           })}

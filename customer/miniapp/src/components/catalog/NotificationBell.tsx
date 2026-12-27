@@ -2,15 +2,15 @@ import { Bell } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useNotifications } from '../../hooks/useNotifications';
 import { hapticFeedback } from '../../lib/telegram';
-import { useLanguageStore } from '../../store/languageStore';
+import { catalogTexts } from '../../i18n/extra/catalog';
 
 // The bell of the home screen. The red badge is there only while there are unread notifications (and says how many).
 export function NotificationBell() {
   const navigate = useNavigate();
-  const { language } = useLanguageStore();
+  const t = catalogTexts.use();
   const { data } = useNotifications();
   const unread = data?.filter((item) => !item.is_read).length ?? 0;
-  const base = language === 'uz' ? 'Bildirishnomalar' : 'Уведомления';
+  const base = t('notifications');
   const label = unread > 0 ? `${base}: ${unread}` : base;
 
   return (

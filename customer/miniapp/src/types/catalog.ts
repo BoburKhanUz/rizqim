@@ -1,6 +1,10 @@
 import type { Decimal } from './api';
 import type { StoreBase, StoreCatalogStore } from './store';
 
+// Small variants of a picture the server makes in the background (backend/config/menu.php): width 160 (sm) and 480 px
+// (md). null, or missing on an older backend: only the picture itself is there.
+export type ImageThumbs = Record<string, string>;
+
 export interface Category {
   id: number;
   uuid: string;
@@ -9,6 +13,7 @@ export interface Category {
   parent_id: number | null;
   image: string | null;
   image_url: string | null;
+  image_thumb_urls?: ImageThumbs | null;
 }
 
 // How a variant is sold (product_variants.unit, App\Enums\MenuUnit): per piece, or per kilogram / litre.
@@ -106,6 +111,7 @@ export interface Product {
   description: string | null;
   image: string | null;
   image_url: string | null;
+  image_thumb_urls?: ImageThumbs | null;
   type: string;
   sku: string | null;
   status: ProductStatus;
@@ -167,7 +173,7 @@ export interface ProductCardItem {
   name: string;
   description: string | null;
   image_url: string | null;
-  image_thumb_urls?: Record<string, string> | null;
+  image_thumb_urls?: ImageThumbs | null;
   batch_tracked: boolean;
   price: Decimal | null; // the cheapest variant's price (the channel price)
   unit?: MenuUnit | null; // the unit of that variant ("/ kg" on a card with options); null when price is null

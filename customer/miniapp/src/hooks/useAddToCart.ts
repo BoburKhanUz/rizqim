@@ -4,6 +4,7 @@ import { showAlert } from '../lib/dialogs';
 import { buildCartItem, needsProductSheet } from '../lib/catalog';
 import { NO_AVAILABILITY, isVariantUnavailable, type AvailabilityView } from '../lib/menuAvailability';
 import { getAddBlockedMessage } from '../lib/stock';
+import { catalogTexts } from '../i18n/extra/catalog';
 import { trackAddToCart } from './useAnalytics';
 import { quantityOfVariant, useCartStore, type CartStoreInfo, type PendingCartItem } from '../store/cartStore';
 import type { ProductChoice } from '../components/ProductSheet';
@@ -33,7 +34,7 @@ export function useAddToCart({ storeInfoOf, availability = NO_AVAILABILITY }: Ad
   const addVariant = (product: Product, variant: ProductVariant | undefined, choice?: Pick<ProductChoice, 'quantity' | 'modifiers' | 'combo'>): boolean => {
     if (variant && isVariantUnavailable(product, variant, availability)) {
       hapticFeedback('error');
-      void showAlert(`Uzr, "${product.name}" hozir mavjud emas (tugadi).`);
+      void showAlert(catalogTexts.get('dishSoldOut', { name: product.name }));
       return false;
     }
 
