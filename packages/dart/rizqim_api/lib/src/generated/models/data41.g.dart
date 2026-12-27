@@ -7,13 +7,27 @@ part of 'data41.dart';
 // **************************************************************************
 
 Data41 _$Data41FromJson(Map<String, dynamic> json) => Data41(
-  paymentUrl: json['payment_url'] as String,
-  paymentMethod: json['payment_method'] as String,
-  expiresAt: json['expires_at'] as String?,
+  subtotal: json['subtotal'] as String,
+  discount: json['discount'] as String,
+  deliveryPrice: json['delivery_price'] as String,
+  packagingAmount: json['packaging_amount'] as String,
+  packagingLines: (json['packaging_lines'] as List<dynamic>)
+      .map((e) => PackagingLines.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  total: json['total'] as String,
+  branchId: (json['branch_id'] as num).toInt(),
+  minOrderAmount: json['min_order_amount'] as String,
+  meetsMinOrder: json['meets_min_order'] as bool,
 );
 
 Map<String, dynamic> _$Data41ToJson(Data41 instance) => <String, dynamic>{
-  'payment_url': instance.paymentUrl,
-  'payment_method': instance.paymentMethod,
-  'expires_at': instance.expiresAt,
+  'subtotal': instance.subtotal,
+  'discount': instance.discount,
+  'delivery_price': instance.deliveryPrice,
+  'packaging_amount': instance.packagingAmount,
+  'packaging_lines': instance.packagingLines,
+  'total': instance.total,
+  'branch_id': instance.branchId,
+  'min_order_amount': instance.minOrderAmount,
+  'meets_min_order': instance.meetsMinOrder,
 };

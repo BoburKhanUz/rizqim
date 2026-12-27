@@ -6,12 +6,9 @@ part of 'data37.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data37 _$Data37FromJson(Map<String, dynamic> json) => Data37(
-  notice: json['notice'] == null
-      ? null
-      : Notice.fromJson(json['notice'] as Map<String, dynamic>),
-);
+Data37 _$Data37FromJson(Map<String, dynamic> json) =>
+    Data37(state: json['state'] as String);
 
 Map<String, dynamic> _$Data37ToJson(Data37 instance) => <String, dynamic>{
-  'notice': instance.notice,
+  'state': instance.state,
 };

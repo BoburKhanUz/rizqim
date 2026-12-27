@@ -7,7 +7,6 @@ part of 'data98.dart';
 // **************************************************************************
 
 Data98 _$Data98FromJson(Map<String, dynamic> json) => Data98(
-  saved: json['saved'] as bool,
   target: json['target'] as String,
   targetId: (json['target_id'] as num).toInt(),
   name: json['name'] as String,
@@ -15,17 +14,16 @@ Data98 _$Data98FromJson(Map<String, dynamic> json) => Data98(
   yieldInBatchUnits: json['yield_in_batch_units'] as bool,
   recipe: json['recipe'] == null
       ? null
-      : Recipe3.fromJson(json['recipe'] as Map<String, dynamic>),
+      : Recipe2.fromJson(json['recipe'] as Map<String, dynamic>),
   inherited: json['inherited'] == null
       ? null
-      : Inherited3.fromJson(json['inherited'] as Map<String, dynamic>),
+      : Inherited2.fromJson(json['inherited'] as Map<String, dynamic>),
   versions: (json['versions'] as List<dynamic>)
-      .map((e) => Versions3.fromJson(e as Map<String, dynamic>))
+      .map((e) => Versions2.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data98ToJson(Data98 instance) => <String, dynamic>{
-  'saved': instance.saved,
   'target': instance.target,
   'target_id': instance.targetId,
   'name': instance.name,

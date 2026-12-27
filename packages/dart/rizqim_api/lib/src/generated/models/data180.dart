@@ -8,12 +8,31 @@ part 'data180.g.dart';
 
 @JsonSerializable()
 class Data180 {
-  const Data180({required this.deleted});
+  const Data180({
+    required this.id,
+    required this.uuid,
+    required this.name,
+    required this.price,
+    required this.pricing,
+    required this.pricingLabel,
+    required this.isActive,
+    required this.sortOrder,
+  });
 
   factory Data180.fromJson(Map<String, Object?> json) =>
       _$Data180FromJson(json);
 
-  final bool deleted;
+  final int id;
+  final String uuid;
+  final String name;
+  final String price;
+  final String pricing;
+  @JsonKey(name: 'pricing_label')
+  final String pricingLabel;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  @JsonKey(name: 'sort_order')
+  final int sortOrder;
 
   Map<String, Object?> toJson() => _$Data180ToJson(this);
 }

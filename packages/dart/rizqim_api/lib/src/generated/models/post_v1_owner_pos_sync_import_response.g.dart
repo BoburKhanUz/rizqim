@@ -11,7 +11,7 @@ PostV1OwnerPosSyncImportResponse _$PostV1OwnerPosSyncImportResponseFromJson(
 ) => PostV1OwnerPosSyncImportResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data208.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data209.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1OwnerPosSyncImportResponseToJson(

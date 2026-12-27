@@ -112,6 +112,13 @@ abstract class OrdersApi {
   /// amount charged is always the server's. `payment_expires_at`: until when an online order waits for its payment.
   /// before it is cancelled as unpaid (null for cash / keshbek); `POST /orders/{uuid}/payment-link` gives the link again.
   ///
+  /// Phase 9 (C0-S2), an order from the customer app (channel `mobile`): `Idempotency-Key` is required and is a UUID.
+  /// (400 `idempotency_key_required`), `expected_total` is required (422); dishes and prices are the Mini App's.
+  /// (`telegram`); `payment_method=keshbek` is refused for the first 24 hours after a sign-in on a new device (400.
+  /// `new_device_hold`); after paying, the customer returns to the app. The app stores' review account places nothing.
+  /// (409 `review_account`). What became of an order whose answer was lost: `GET /checkout/attempts/{key}`; a key it.
+  /// answered 404 about places nothing any more (409 `attempt_abandoned`): the order is sent with a new one.
+  ///
   /// [idempotencyKey] - Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer.
   @POST('/v1/orders')
   Future<PostV1OrdersResponse> orderStore({

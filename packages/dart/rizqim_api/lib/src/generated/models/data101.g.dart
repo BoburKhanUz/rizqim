@@ -7,25 +7,11 @@ part of 'data101.dart';
 // **************************************************************************
 
 Data101 _$Data101FromJson(Map<String, dynamic> json) => Data101(
-  branchId: (json['branch_id'] as num).toInt(),
-  date: json['date'] as String,
-  businessDate: json['business_date'] as String,
-  enforced: json['enforced'] as bool,
-  setValue: json['set'] as bool,
-  productIds: Map<String, int>.from(json['product_ids'] as Map),
-  previousDate: json['previous_date'] as String?,
-  products: (json['products'] as List<dynamic>)
-      .map((e) => Products.fromJson(e as Map<String, dynamic>))
+  targets: (json['targets'] as List<dynamic>)
+      .map((e) => Targets.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data101ToJson(Data101 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'date': instance.date,
-  'business_date': instance.businessDate,
-  'enforced': instance.enforced,
-  'set': instance.setValue,
-  'product_ids': instance.productIds,
-  'previous_date': instance.previousDate,
-  'products': instance.products,
+  'targets': instance.targets,
 };
