@@ -7,13 +7,23 @@ part of 'data129.dart';
 // **************************************************************************
 
 Data129 _$Data129FromJson(Map<String, dynamic> json) => Data129(
+  uuid: json['uuid'] as String,
+  name: json['name'] as String?,
   branchId: (json['branch_id'] as num?)?.toInt(),
-  ingredients: (json['ingredients'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
+  hasApiKey: json['has_api_key'] as bool,
+  apiKeyLast4: json['api_key_last4'] as String?,
+  apiKeySetAt: json['api_key_set_at'] as String?,
+  ready: json['ready'] as bool,
+  message: json['message'] as String?,
 );
 
 Map<String, dynamic> _$Data129ToJson(Data129 instance) => <String, dynamic>{
+  'uuid': instance.uuid,
+  'name': instance.name,
   'branch_id': instance.branchId,
-  'ingredients': instance.ingredients,
+  'has_api_key': instance.hasApiKey,
+  'api_key_last4': instance.apiKeyLast4,
+  'api_key_set_at': instance.apiKeySetAt,
+  'ready': instance.ready,
+  'message': instance.message,
 };

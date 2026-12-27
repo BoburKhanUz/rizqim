@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'items6.dart';
+import 'items7.dart';
 
 part 'v1_owner_pos_banquets_packages_request_body.g.dart';
 
@@ -36,7 +36,7 @@ class V1OwnerPosBanquetsPackagesRequestBody {
   final bool? isActive;
   @JsonKey(name: 'sort_order')
   final int? sortOrder;
-  final List<Items6>? items;
+  final List<Items7>? items;
 
   Map<String, Object?> toJson() =>
       _$V1OwnerPosBanquetsPackagesRequestBodyToJson(this);

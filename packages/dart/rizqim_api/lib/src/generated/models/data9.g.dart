@@ -7,19 +7,29 @@ part of 'data9.dart';
 // **************************************************************************
 
 Data9 _$Data9FromJson(Map<String, dynamic> json) => Data9(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  phone: json['phone'] as String?,
-  telegramUsername: json['telegram_username'] as String?,
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  courierType: json['courier_type'] as String,
+  token: json['token'] as String,
+  user: json['user'],
+  store: json['store'] == null
+      ? null
+      : Store.fromJson(json['store'] as Map<String, dynamic>),
+  smsVerificationRequired: json['sms_verification_required'] as bool,
+  start: Start.fromJson(json['start'] as Map<String, dynamic>),
+  tokenExpiresAt: json['token_expires_at'] as String?,
+  refreshToken: json['refresh_token'] as String?,
+  refreshTokenExpiresAt: json['refresh_token_expires_at'] as String?,
+  device: json['device'] == null
+      ? null
+      : Device6.fromJson(json['device'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data9ToJson(Data9 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'phone': instance.phone,
-  'telegram_username': instance.telegramUsername,
-  'branch_id': instance.branchId,
-  'courier_type': instance.courierType,
+  'token': instance.token,
+  'user': instance.user,
+  'store': instance.store,
+  'sms_verification_required': instance.smsVerificationRequired,
+  'start': instance.start,
+  'token_expires_at': instance.tokenExpiresAt,
+  'refresh_token': instance.refreshToken,
+  'refresh_token_expires_at': instance.refreshTokenExpiresAt,
+  'device': instance.device,
 };

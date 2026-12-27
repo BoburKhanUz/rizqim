@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data7.dart';
+import 'data10.dart';
 
 part 'get_v1_catalog_availability_response.g.dart';
 
@@ -22,7 +22,7 @@ class GetV1CatalogAvailabilityResponse {
 
   final bool success;
   final String message;
-  final Data7 data;
+  final Data10 data;
 
   Map<String, Object?> toJson() =>
       _$GetV1CatalogAvailabilityResponseToJson(this);

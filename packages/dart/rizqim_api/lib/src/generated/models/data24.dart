@@ -4,25 +4,17 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'items.dart';
-import 'pagination.dart';
+import 'preferences.dart';
 
 part 'data24.g.dart';
 
 @JsonSerializable()
 class Data24 {
-  const Data24({
-    required this.items,
-    required this.unreadCount,
-    required this.pagination,
-  });
+  const Data24({required this.preferences});
 
   factory Data24.fromJson(Map<String, Object?> json) => _$Data24FromJson(json);
 
-  final List<Items> items;
-  @JsonKey(name: 'unread_count')
-  final int unreadCount;
-  final Pagination pagination;
+  final List<Preferences> preferences;
 
   Map<String, Object?> toJson() => _$Data24ToJson(this);
 }

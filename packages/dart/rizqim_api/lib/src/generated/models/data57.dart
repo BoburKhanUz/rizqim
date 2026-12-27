@@ -4,22 +4,22 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'card_mode.dart';
+import 'checklist.dart';
+
 part 'data57.g.dart';
 
 @JsonSerializable()
 class Data57 {
   const Data57({
     required this.branchId,
-    required this.configured,
-    required this.size,
-    required this.sizeLabel,
-    required this.widthMm,
-    required this.heightMm,
-    required this.scope,
-    required this.scopeLabel,
-    required this.categoryIds,
-    required this.perUnit,
-    required this.bagLabel,
+    required this.cardMode,
+    required this.cardModeLabel,
+    required this.checklist,
+    required this.checklistComplete,
+    required this.differenceThreshold,
+    required this.askBankTotal,
+    required this.sharedTerminal,
     required this.updatedAt,
   });
 
@@ -27,23 +27,19 @@ class Data57 {
 
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final bool configured;
-  final String size;
-  @JsonKey(name: 'size_label')
-  final String sizeLabel;
-  @JsonKey(name: 'width_mm')
-  final int widthMm;
-  @JsonKey(name: 'height_mm')
-  final int heightMm;
-  final String scope;
-  @JsonKey(name: 'scope_label')
-  final String scopeLabel;
-  @JsonKey(name: 'category_ids')
-  final List<int> categoryIds;
-  @JsonKey(name: 'per_unit')
-  final bool perUnit;
-  @JsonKey(name: 'bag_label')
-  final bool bagLabel;
+  @JsonKey(name: 'card_mode')
+  final CardMode? cardMode;
+  @JsonKey(name: 'card_mode_label')
+  final String? cardModeLabel;
+  final List<Checklist> checklist;
+  @JsonKey(name: 'checklist_complete')
+  final bool checklistComplete;
+  @JsonKey(name: 'difference_threshold')
+  final String differenceThreshold;
+  @JsonKey(name: 'ask_bank_total')
+  final bool askBankTotal;
+  @JsonKey(name: 'shared_terminal')
+  final bool sharedTerminal;
   @JsonKey(name: 'updated_at')
   final String? updatedAt;
 

@@ -4,33 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'tax_regime.dart';
-import 'fiscal_settings.dart';
-import 'tax_regimes.dart';
+import 'products_missing_mxik.dart';
 
 part 'data120.g.dart';
 
 @JsonSerializable()
 class Data120 {
   const Data120({
-    required this.tin,
+    required this.enabled,
+    required this.tinSet,
     required this.taxRegime,
-    required this.fiscalSettings,
-    required this.drivers,
-    required this.taxRegimes,
+    required this.productsMissingMxik,
+    required this.chargesMissingMxik,
   });
 
   factory Data120.fromJson(Map<String, Object?> json) =>
       _$Data120FromJson(json);
 
-  final String? tin;
+  final bool enabled;
+  @JsonKey(name: 'tin_set')
+  final bool tinSet;
   @JsonKey(name: 'tax_regime')
-  final TaxRegime? taxRegime;
-  @JsonKey(name: 'fiscal_settings')
-  final FiscalSettings fiscalSettings;
-  final List<String> drivers;
-  @JsonKey(name: 'tax_regimes')
-  final List<TaxRegimes> taxRegimes;
+  final String? taxRegime;
+  @JsonKey(name: 'products_missing_mxik')
+  final List<ProductsMissingMxik> productsMissingMxik;
+  @JsonKey(name: 'charges_missing_mxik')
+  final List<String> chargesMissingMxik;
 
   Map<String, Object?> toJson() => _$Data120ToJson(this);
 }

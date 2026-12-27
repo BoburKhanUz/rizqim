@@ -4,45 +4,33 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'locks.dart';
-import 'module_rows.dart';
-import 'profiles.dart';
-import 'template.dart';
+import 'schedule_template.dart';
+import 'cancellation_rules.dart';
 
 part 'data179.g.dart';
 
 @JsonSerializable()
 class Data179 {
   const Data179({
-    required this.branchId,
-    required this.profile,
-    required this.profileLabel,
-    required this.mode,
-    required this.firstScreen,
-    required this.modules,
-    required this.locks,
-    required this.moduleRows,
-    required this.profiles,
-    required this.template,
+    required this.scheduleTemplate,
+    required this.cancellationRules,
+    required this.reminderDays,
+    required this.overdueReminders,
+    required this.version,
   });
 
   factory Data179.fromJson(Map<String, Object?> json) =>
       _$Data179FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String profile;
-  @JsonKey(name: 'profile_label')
-  final String profileLabel;
-  final String mode;
-  @JsonKey(name: 'first_screen')
-  final String firstScreen;
-  final List<String> modules;
-  final Locks locks;
-  @JsonKey(name: 'module_rows')
-  final List<ModuleRows> moduleRows;
-  final List<Profiles> profiles;
-  final Template template;
+  @JsonKey(name: 'schedule_template')
+  final List<ScheduleTemplate> scheduleTemplate;
+  @JsonKey(name: 'cancellation_rules')
+  final List<CancellationRules> cancellationRules;
+  @JsonKey(name: 'reminder_days')
+  final List<int> reminderDays;
+  @JsonKey(name: 'overdue_reminders')
+  final bool overdueReminders;
+  final int version;
 
   Map<String, Object?> toJson() => _$Data179ToJson(this);
 }

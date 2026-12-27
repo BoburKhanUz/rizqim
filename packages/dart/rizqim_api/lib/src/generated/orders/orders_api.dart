@@ -6,12 +6,15 @@ import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
 import '../models/get_v1_stores_store_branches_branch_pickup_slots_response.dart';
+import '../models/post_v1_orders_preview_response.dart';
 import '../models/post_v1_orders_response.dart';
 import '../models/post_v1_orders_uuid_assign_courier_response.dart';
 import '../models/post_v1_orders_uuid_cancel_response.dart';
 import '../models/post_v1_orders_uuid_complete_response.dart';
+import '../models/post_v1_orders_uuid_payment_link_response.dart';
 import '../models/post_v1_orders_uuid_status_response.dart';
 import '../models/scope.dart';
+import '../models/v1_orders_preview_request_body.dart';
 import '../models/v1_orders_request_body.dart';
 import '../models/v1_orders_uuid_assign_courier_request_body.dart';
 import '../models/v1_orders_uuid_cancel_request_body.dart';
@@ -38,6 +41,14 @@ abstract class OrdersApi {
   /// (owner decision 4: {refund_by: store_own_account, returned: bool} when a refund of money paid into the.
   /// restaurant's own account was recorded — the restaurant gives it back, `returned` once the provider shows it back.
   /// or a RIZQIM team member recorded the restaurant's refund — else null). Staff lists (floor staff's own till orders included) do not.
+  ///
+  /// Wave X (X8): with a courier's token every order holds only `id`, `uuid`, `short_code`, `status`,.
+  /// `payment_status`, `payment_method`, `order_type`, `type`, `currency`, `total_price`, `delivery_price`, `notes`,.
+  /// `address`, `shipping_address` ({address, latitude, longitude, apartment, floor}), `branch_id`, `courier_id`,.
+  /// `created_at`, `updated_at`, `items` ({id, product_name, variant_name, quantity, unit}; voided lines left out),.
+  /// `user` ({name, phone}) and `branch` ({id, name, address, phone, latitude, longitude}). Once the order is.
+  /// finished (delivered, canceled, rejected, refunded) `user.phone`, `address`, `shipping_address` and `notes` are.
+  /// null. The same shape answers a courier's POST /orders/{uuid}/status and /complete.
   ///
   /// [scope] - Omit for the full legacy list.
   ///
@@ -88,11 +99,33 @@ abstract class OrdersApi {
   /// The same 422 shape with `payment_provider_unconfigured` when the order would be paid to the platform's merchant.
   /// account and its ids are not set (no order is created).
   ///
+  /// Audit au4: `apartment` and `floor` (delivery) are kept on the order (`shipping_address.apartment` / `.floor`) and.
+  /// added to the address line staff read ("Chilonzor 12, 45-xonadon, 3-qavat"). `expected_total` is the total the.
+  /// customer confirmed (`total` of `POST /orders/preview`): when the server prices the order differently now, nothing.
+  /// is placed and the answer is 422 with `code` / `data.reason` `total_changed` and the current `data.total`; the.
+  /// amount charged is always the server's. `payment_expires_at`: until when an online order waits for its payment.
+  /// before it is cancelled as unpaid (null for cash / keshbek); `POST /orders/{uuid}/payment-link` gives the link again.
+  ///
   /// [idempotencyKey] - Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer.
   @POST('/v1/orders')
   Future<PostV1OrdersResponse> orderStore({
     @Body() required V1OrdersRequestBody body,
     @Header('Idempotency-Key') String? idempotencyKey,
+  });
+
+  /// Preview an order's total (checkout).
+  ///
+  /// Audit au4: what `POST /orders` would charge for this cart, priced by the same code, without placing anything:.
+  /// the items subtotal at the menu's current prices, the promo code's discount (with its cap and minimum), the.
+  /// delivery fee (the zone's or the store's), the branch's packaging lines (module packaging, never discounted) and.
+  /// the total. The cart shows this total and sends it back as `expected_total`. No payment method is needed. An order.
+  /// below the minimum is still priced (`meets_min_order` false, `min_order_amount` the zone's or the store's); every.
+  /// other refusal is the one `POST /orders` would give: 422 with `errors` (a dish sold out or stopped, a broken.
+  /// modifier rule, `errors.promo_code` for a code that no longer applies), 422 with `data.reason` for a delivery.
+  /// zone refusal, 400 with the reason otherwise (store closed, branch not found...). Money is decimal strings.
+  @POST('/v1/orders/preview')
+  Future<PostV1OrdersPreviewResponse> orderPreview({
+    @Body() required V1OrdersPreviewRequestBody body,
   });
 
   /// Assign a courier to an order (orders.assign_courier).
@@ -118,9 +151,24 @@ abstract class OrdersApi {
 
   /// Mark an order delivered (courier).
   ///
-  /// 403/422 when the order's status or the user's role does not allow it.
+  /// 403/422 when the order's status or the user's role does not allow it. A courier's answer is the courier.
+  /// shape of GET /orders, already finished: no phone, address, coordinates or comment (wave X, X8).
   @POST('/v1/orders/{uuid}/complete')
   Future<PostV1OrdersUuidCompleteResponse> orderComplete({
+    @Path('uuid') required String uuid,
+  });
+
+  /// Get the payment link of an own unpaid order again (customer).
+  ///
+  /// Audit au4: the Click / Payme / Paylov checkout link of the caller's own online order that is still unpaid, for a.
+  /// customer who closed the payment page (`payment_url` is otherwise only in the answer of `POST /orders`). Nothing.
+  /// is written: asking again gives the same link. `expires_at`: when the order is cancelled if it stays unpaid (null.
+  /// once the store took it on). 404 for an order that is not the caller's. 422 with `code` / `data.reason`:.
+  /// `not_online_payment` (cash, keshbek), `already_paid`, `order_closed` (cancelled, rejected, refunded),.
+  /// `payment_expired` (the time to pay is over: the order is being cancelled), `payment_in_progress` (a Paylov.
+  /// payment is still being confirmed) or `payment_unavailable` (the provider is switched off or not set up).
+  @POST('/v1/orders/{uuid}/payment-link')
+  Future<PostV1OrdersUuidPaymentLinkResponse> orderPaymentLink({
     @Path('uuid') required String uuid,
   });
 
@@ -128,6 +176,7 @@ abstract class OrdersApi {
   ///
   /// Only the transitions the order's state machine allows; cancelling or rejecting needs a `reason`. Answers 200.
   /// with the unchanged order when it is already in that status; 403/422 when the transition is not allowed.
+  /// A courier's answer is the courier shape of GET /orders (wave X, X8).
   @POST('/v1/orders/{uuid}/status')
   Future<PostV1OrdersUuidStatusResponse> orderUpdateStatus({
     @Path('uuid') required String uuid,

@@ -472,6 +472,10 @@ abstract class PosOrdersApi {
   /// included). Each gets its kitchen station and `sent_at`; the first send starts the order (preparing). 422.
   /// `nothing_to_send` when there is nothing new. Needs orders.manage.
   ///
+  /// A booking's pre-order line that could not be taken at "Keldi" (`unavailable_reason` set: held, nothing taken.
+  /// from the stock or the qozon) is checked now, as any new line: available — it takes its portion at today's price.
+  /// and the reason is cleared; still not — 422 `item_unavailable` (`item_id`, the reason as the message), nothing sent.
+  ///
   /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
   @POST('/v1/pos/orders/{uuid}/send')
   Future<PostV1PosOrdersUuidSendResponse> posOrderSend({

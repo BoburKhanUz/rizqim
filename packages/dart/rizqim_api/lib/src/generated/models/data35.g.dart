@@ -7,27 +7,27 @@ part of 'data35.dart';
 // **************************************************************************
 
 Data35 _$Data35FromJson(Map<String, dynamic> json) => Data35(
+  id: (json['id'] as num).toInt(),
   branchId: (json['branch_id'] as num).toInt(),
-  from: json['from'] as String,
-  to: json['to'] as String,
-  batches: (json['batches'] as List<dynamic>)
-      .map((e) => Batches2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  days: (json['days'] as List<dynamic>)
-      .map((e) => Days.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  writeOffs: (json['write_offs'] as List<dynamic>)
-      .map((e) => WriteOffs2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  inSets: json['in_sets'] as List<dynamic>,
+  hallId: (json['hall_id'] as num?)?.toInt(),
+  productVariantId: (json['product_variant_id'] as num).toInt(),
+  productName: json['product_name'] as String?,
+  variantName: json['variant_name'] as String?,
+  unit: json['unit'] as String?,
+  quantityPerGuest: json['quantity_per_guest'] as num,
+  isActive: json['is_active'] as bool,
+  sortOrder: (json['sort_order'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data35ToJson(Data35 instance) => <String, dynamic>{
+  'id': instance.id,
   'branch_id': instance.branchId,
-  'from': instance.from,
-  'to': instance.to,
-  'batches': instance.batches,
-  'days': instance.days,
-  'write_offs': instance.writeOffs,
-  'in_sets': instance.inSets,
+  'hall_id': instance.hallId,
+  'product_variant_id': instance.productVariantId,
+  'product_name': instance.productName,
+  'variant_name': instance.variantName,
+  'unit': instance.unit,
+  'quantity_per_guest': instance.quantityPerGuest,
+  'is_active': instance.isActive,
+  'sort_order': instance.sortOrder,
 };

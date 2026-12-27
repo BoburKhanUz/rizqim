@@ -4,42 +4,26 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user.dart';
-import 'store.dart';
-import 'device3.dart';
-
 part 'data4.g.dart';
 
 @JsonSerializable()
 class Data4 {
   const Data4({
-    required this.token,
-    required this.user,
-    required this.store,
-    required this.smsVerificationRequired,
-    required this.isNewUser,
-    this.tokenExpiresAt,
-    this.refreshToken,
-    this.refreshTokenExpiresAt,
-    this.device,
+    required this.available,
+    required this.requested,
+    required this.lat,
+    required this.lng,
+    required this.createdAt,
   });
 
   factory Data4.fromJson(Map<String, Object?> json) => _$Data4FromJson(json);
 
-  final String token;
-  final User user;
-  final Store? store;
-  @JsonKey(name: 'sms_verification_required')
-  final bool smsVerificationRequired;
-  @JsonKey(name: 'is_new_user')
-  final bool isNewUser;
-  @JsonKey(name: 'token_expires_at')
-  final String? tokenExpiresAt;
-  @JsonKey(name: 'refresh_token')
-  final String? refreshToken;
-  @JsonKey(name: 'refresh_token_expires_at')
-  final String? refreshTokenExpiresAt;
-  final Device3? device;
+  final bool available;
+  final bool requested;
+  final String lat;
+  final String lng;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Data4ToJson(this);
 }

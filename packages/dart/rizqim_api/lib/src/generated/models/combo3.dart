@@ -12,7 +12,6 @@ class Combo3 {
 
   factory Combo3.fromJson(Map<String, Object?> json) => _$Combo3FromJson(json);
 
-  /// P6-31
   @JsonKey(name: 'option_id')
   final String optionId;
   final int? quantity;

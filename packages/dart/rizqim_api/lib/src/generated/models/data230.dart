@@ -4,20 +4,34 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'calendar.dart';
-import 'tariffs.dart';
+import 'period9.dart';
+import 'products9.dart';
 
 part 'data230.g.dart';
 
 @JsonSerializable()
 class Data230 {
-  const Data230({required this.calendar, required this.tariffs});
+  const Data230({
+    required this.period,
+    required this.collecting,
+    required this.dataSince,
+    required this.minGroup,
+    required this.suppressedWeeks,
+    required this.products,
+  });
 
   factory Data230.fromJson(Map<String, Object?> json) =>
       _$Data230FromJson(json);
 
-  final Calendar calendar;
-  final List<Tariffs> tariffs;
+  final Period9 period;
+  final bool collecting;
+  @JsonKey(name: 'data_since')
+  final String? dataSince;
+  @JsonKey(name: 'min_group')
+  final int minGroup;
+  @JsonKey(name: 'suppressed_weeks')
+  final int suppressedWeeks;
+  final List<Products9> products;
 
   Map<String, Object?> toJson() => _$Data230ToJson(this);
 }

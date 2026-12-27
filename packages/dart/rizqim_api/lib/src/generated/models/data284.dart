@@ -4,46 +4,51 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'ingredients6.dart';
+import 'dishes5.dart';
+
 part 'data284.g.dart';
 
 @JsonSerializable()
 class Data284 {
   const Data284({
-    required this.id,
     required this.branchId,
-    required this.type,
-    required this.subjectId,
-    required this.subjectUuid,
-    required this.name,
-    required this.reason,
-    required this.until,
-    required this.createdBy,
-    required this.createdByName,
-    required this.createdAt,
+    required this.seesMoney,
+    required this.from,
+    required this.to,
+    required this.ingredients,
+    required this.dishes,
+    this.ingredientsAmount,
+    this.ingredientsAmountPartial,
+    this.dishesAmount,
+    this.dishesAmountPartial,
+    this.unsoldAmount,
+    this.unsoldAmountPartial,
   });
 
   factory Data284.fromJson(Map<String, Object?> json) =>
       _$Data284FromJson(json);
 
-  final int id;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final String type;
-  @JsonKey(name: 'subject_id')
-  final int subjectId;
-  @JsonKey(name: 'subject_uuid')
-  final dynamic subjectUuid;
-  final dynamic name;
-  final String? reason;
-  final String? until;
-  @JsonKey(name: 'created_by')
-  final int? createdBy;
-
-  /// The store's own staff only (a super admin's entry shows no name)
-  @JsonKey(name: 'created_by_name')
-  final String? createdByName;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  @JsonKey(name: 'sees_money')
+  final bool seesMoney;
+  final String from;
+  final String to;
+  final List<Ingredients6> ingredients;
+  final List<Dishes5> dishes;
+  @JsonKey(name: 'ingredients_amount')
+  final String? ingredientsAmount;
+  @JsonKey(name: 'ingredients_amount_partial')
+  final bool? ingredientsAmountPartial;
+  @JsonKey(name: 'dishes_amount')
+  final String? dishesAmount;
+  @JsonKey(name: 'dishes_amount_partial')
+  final bool? dishesAmountPartial;
+  @JsonKey(name: 'unsold_amount')
+  final String? unsoldAmount;
+  @JsonKey(name: 'unsold_amount_partial')
+  final bool? unsoldAmountPartial;
 
   Map<String, Object?> toJson() => _$Data284ToJson(this);
 }

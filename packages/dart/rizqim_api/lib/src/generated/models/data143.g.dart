@@ -7,17 +7,21 @@ part of 'data143.dart';
 // **************************************************************************
 
 Data143 _$Data143FromJson(Map<String, dynamic> json) => Data143(
-  data: (json['data'] as List<dynamic>)
-      .map((e) => Data142.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  limit: (json['limit'] as num).toInt(),
-  totalLimit: (json['total_limit'] as num).toInt(),
-  collecting: json['collecting'] as bool,
+  id: (json['id'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  stationId: (json['station_id'] as num).toInt(),
+  categoryId: (json['category_id'] as num?)?.toInt(),
+  categoryName: json['category_name'] as String?,
+  productId: (json['product_id'] as num?)?.toInt(),
+  productName: json['product_name'] as String?,
 );
 
 Map<String, dynamic> _$Data143ToJson(Data143 instance) => <String, dynamic>{
-  'data': instance.data,
-  'limit': instance.limit,
-  'total_limit': instance.totalLimit,
-  'collecting': instance.collecting,
+  'id': instance.id,
+  'branch_id': instance.branchId,
+  'station_id': instance.stationId,
+  'category_id': instance.categoryId,
+  'category_name': instance.categoryName,
+  'product_id': instance.productId,
+  'product_name': instance.productName,
 };

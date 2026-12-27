@@ -4,37 +4,25 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'zone.dart';
-import 'branch.dart';
-import 'eta.dart';
+import 'branches.dart';
 
 part 'data10.g.dart';
 
 @JsonSerializable()
 class Data10 {
   const Data10({
-    required this.zone,
-    required this.branch,
-    required this.deliveryPrice,
-    required this.minOrderAmount,
-    required this.freeDeliveryApplies,
-    required this.meetsMinOrder,
-    required this.eta,
+    required this.storeId,
+    required this.branches,
+    required this.generatedAt,
   });
 
   factory Data10.fromJson(Map<String, Object?> json) => _$Data10FromJson(json);
 
-  final Zone zone;
-  final Branch branch;
-  @JsonKey(name: 'delivery_price')
-  final String deliveryPrice;
-  @JsonKey(name: 'min_order_amount')
-  final String minOrderAmount;
-  @JsonKey(name: 'free_delivery_applies')
-  final bool freeDeliveryApplies;
-  @JsonKey(name: 'meets_min_order')
-  final bool? meetsMinOrder;
-  final Eta? eta;
+  @JsonKey(name: 'store_id')
+  final int storeId;
+  final List<Branches> branches;
+  @JsonKey(name: 'generated_at')
+  final String? generatedAt;
 
   Map<String, Object?> toJson() => _$Data10ToJson(this);
 }

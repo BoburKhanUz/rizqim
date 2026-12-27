@@ -4,40 +4,46 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'products.dart';
+import 'lines2.dart';
 
 part 'data85.g.dart';
 
 @JsonSerializable()
 class Data85 {
   const Data85({
-    required this.branchId,
-    required this.date,
-    required this.businessDate,
-    required this.enforced,
-    required this.setValue,
-    required this.productIds,
-    required this.previousDate,
-    required this.products,
+    required this.productId,
+    required this.productName,
+    required this.inCalculator,
+    required this.personsPerKg,
+    required this.yieldQuantity,
+    required this.yieldUnit,
+    required this.yieldMissing,
+    required this.portionGrams,
+    required this.currentVersion,
+    required this.lines,
   });
 
   factory Data85.fromJson(Map<String, Object?> json) => _$Data85FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String date;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  final bool enforced;
-
-  /// The name has been replaced because it contains a keyword. Original name: `set`.
-  @JsonKey(name: 'set')
-  final bool setValue;
-  @JsonKey(name: 'product_ids')
-  final Map<String, int> productIds;
-  @JsonKey(name: 'previous_date')
-  final String? previousDate;
-  final List<Products> products;
+  @JsonKey(name: 'product_id')
+  final int productId;
+  @JsonKey(name: 'product_name')
+  final String productName;
+  @JsonKey(name: 'in_calculator')
+  final bool inCalculator;
+  @JsonKey(name: 'persons_per_kg')
+  final String personsPerKg;
+  @JsonKey(name: 'yield_quantity')
+  final String? yieldQuantity;
+  @JsonKey(name: 'yield_unit')
+  final String yieldUnit;
+  @JsonKey(name: 'yield_missing')
+  final bool yieldMissing;
+  @JsonKey(name: 'portion_grams')
+  final int? portionGrams;
+  @JsonKey(name: 'current_version')
+  final int currentVersion;
+  final List<Lines2> lines;
 
   Map<String, Object?> toJson() => _$Data85ToJson(this);
 }

@@ -76,6 +76,10 @@ abstract class AuthApi {
   /// `start_param` in the body is the legacy carrier of a staff invite, a friend's referral link and the.
   /// `store_<uuid>` store context, used only when the signed initData has none. Campaign and store-link attribution.
   /// (`c_<code>`, `s_<uuid>`) never reads it: only the `start_param` Telegram signed inside `initData` counts.
+  ///
+  /// A staff invite is never applied to somebody who is the owner or staff of another store, or the owner of the.
+  /// inviting store: 409 with `data.reason` `invite_account_in_another_store` / `invite_owner_account`, nothing is.
+  /// changed. The client then repeats the call with `skip_invite: true` to sign in as the account the person has.
   @POST('/v1/auth/telegram')
   Future<PostV1AuthTelegramResponse> telegramAuthAuthenticate({
     @Body() required V1AuthTelegramRequestBody body,

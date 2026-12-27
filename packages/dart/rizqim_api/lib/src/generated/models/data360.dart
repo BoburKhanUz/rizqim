@@ -4,24 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'members.dart';
+
 part 'data360.g.dart';
 
 @JsonSerializable()
 class Data360 {
-  const Data360({
-    required this.channel,
-    required this.lastRemindedAt,
-    required this.nextAllowedAt,
-  });
+  const Data360({required this.members, required this.activeCount});
 
   factory Data360.fromJson(Map<String, Object?> json) =>
       _$Data360FromJson(json);
 
-  final String channel;
-  @JsonKey(name: 'last_reminded_at')
-  final String lastRemindedAt;
-  @JsonKey(name: 'next_allowed_at')
-  final String nextAllowedAt;
+  final List<Members> members;
+  @JsonKey(name: 'active_count')
+  final int activeCount;
 
   Map<String, Object?> toJson() => _$Data360ToJson(this);
 }

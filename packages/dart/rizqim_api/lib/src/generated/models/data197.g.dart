@@ -7,13 +7,31 @@ part of 'data197.dart';
 // **************************************************************************
 
 Data197 _$Data197FromJson(Map<String, dynamic> json) => Data197(
-  tips: (json['tips'] as List<dynamic>)
-      .map((e) => Tips.fromJson(e as Map<String, dynamic>))
+  serverTime: json['server_time'] as String,
+  complete: json['complete'] as bool,
+  stoppedReason: json['stopped_reason'] as String?,
+  file: File.fromJson(json['file'] as Map<String, dynamic>),
+  device: Device10.fromJson(json['device'] as Map<String, dynamic>),
+  totals: Totals3.fromJson(json['totals'] as Map<String, dynamic>),
+  results: (json['results'] as List<dynamic>)
+      .map((e) => Results.fromJson(e as Map<String, dynamic>))
       .toList(),
-  truncated: json['truncated'] as bool,
+  skipped: (json['skipped'] as List<dynamic>)
+      .map((e) => Skipped2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  warnings: (json['warnings'] as List<dynamic>)
+      .map((e) => Warnings.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data197ToJson(Data197 instance) => <String, dynamic>{
-  'tips': instance.tips,
-  'truncated': instance.truncated,
+  'server_time': instance.serverTime,
+  'complete': instance.complete,
+  'stopped_reason': instance.stoppedReason,
+  'file': instance.file,
+  'device': instance.device,
+  'totals': instance.totals,
+  'results': instance.results,
+  'skipped': instance.skipped,
+  'warnings': instance.warnings,
 };

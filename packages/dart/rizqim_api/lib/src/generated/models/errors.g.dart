@@ -34,6 +34,9 @@ Errors _$ErrorsFromJson(Map<String, dynamic> json) => Errors(
       : Order13.fromJson(json['order'] as Map<String, dynamic>),
   payload: json['payload'] as Map<String, dynamic>,
   refs: json['refs'] as Map<String, dynamic>,
+  unallocatedPayments: (json['unallocated_payments'] as List<dynamic>)
+      .map((e) => UnallocatedPayments.fromJson(e as Map<String, dynamic>))
+      .toList(),
   resolvedAt: json['resolved_at'] as String?,
   resolvedBy: json['resolved_by'] == null
       ? null
@@ -62,6 +65,7 @@ Map<String, dynamic> _$ErrorsToJson(Errors instance) => <String, dynamic>{
   'order': instance.order,
   'payload': instance.payload,
   'refs': instance.refs,
+  'unallocated_payments': instance.unallocatedPayments,
   'resolved_at': instance.resolvedAt,
   'resolved_by': instance.resolvedBy,
   'resolution': instance.resolution,

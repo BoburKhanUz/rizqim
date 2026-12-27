@@ -7,13 +7,21 @@ part of 'data194.dart';
 // **************************************************************************
 
 Data194 _$Data194FromJson(Map<String, dynamic> json) => Data194(
-  poolPeriod: json['pool_period'] as String,
-  distributions: (json['distributions'] as List<dynamic>)
-      .map((e) => Distributions2.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  enabled: json['enabled'] as bool,
+  locked: json['locked'] as bool,
+  orderTypes: (json['order_types'] as List<dynamic>)
+      .map((e) => OrderTypes2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows5.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data194ToJson(Data194 instance) => <String, dynamic>{
-  'pool_period': instance.poolPeriod,
-  'distributions': instance.distributions,
+  'branch_id': instance.branchId,
+  'enabled': instance.enabled,
+  'locked': instance.locked,
+  'order_types': instance.orderTypes,
+  'rows': instance.rows,
 };

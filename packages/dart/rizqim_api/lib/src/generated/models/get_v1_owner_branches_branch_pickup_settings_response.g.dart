@@ -12,7 +12,7 @@ _$GetV1OwnerBranchesBranchPickupSettingsResponseFromJson(
 ) => GetV1OwnerBranchesBranchPickupSettingsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data50.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data55.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerBranchesBranchPickupSettingsResponseToJson(

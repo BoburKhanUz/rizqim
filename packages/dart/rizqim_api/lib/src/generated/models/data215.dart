@@ -4,41 +4,25 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period5.dart';
-import 'summary5.dart';
-import 'by_reason.dart';
-import 'by_actor.dart';
-import 'unpaid_expired.dart';
-import 'refunds.dart';
+import 'prices5.dart';
 
 part 'data215.g.dart';
 
 @JsonSerializable()
 class Data215 {
   const Data215({
-    required this.period,
-    required this.branchId,
-    required this.summary,
-    required this.byReason,
-    required this.byActor,
-    required this.unpaidExpired,
-    required this.refunds,
+    required this.productId,
+    required this.channels,
+    required this.prices,
   });
 
   factory Data215.fromJson(Map<String, Object?> json) =>
       _$Data215FromJson(json);
 
-  final Period5 period;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final Summary5 summary;
-  @JsonKey(name: 'by_reason')
-  final List<ByReason> byReason;
-  @JsonKey(name: 'by_actor')
-  final List<ByActor> byActor;
-  @JsonKey(name: 'unpaid_expired')
-  final UnpaidExpired unpaidExpired;
-  final Refunds refunds;
+  @JsonKey(name: 'product_id')
+  final int productId;
+  final List<dynamic> channels;
+  final List<Prices5> prices;
 
   Map<String, Object?> toJson() => _$Data215ToJson(this);
 }

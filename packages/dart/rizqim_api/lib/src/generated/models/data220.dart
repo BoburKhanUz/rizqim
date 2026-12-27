@@ -4,23 +4,41 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'period5.dart';
+import 'summary5.dart';
+import 'by_reason.dart';
+import 'by_actor.dart';
+import 'unpaid_expired.dart';
+import 'refunds.dart';
+
 part 'data220.g.dart';
 
 @JsonSerializable()
 class Data220 {
   const Data220({
-    required this.queued,
-    required this.businessDate,
-    required this.chats,
+    required this.period,
+    required this.branchId,
+    required this.summary,
+    required this.byReason,
+    required this.byActor,
+    required this.unpaidExpired,
+    required this.refunds,
   });
 
   factory Data220.fromJson(Map<String, Object?> json) =>
       _$Data220FromJson(json);
 
-  final bool queued;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  final int chats;
+  final Period5 period;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  final Summary5 summary;
+  @JsonKey(name: 'by_reason')
+  final List<ByReason> byReason;
+  @JsonKey(name: 'by_actor')
+  final List<ByActor> byActor;
+  @JsonKey(name: 'unpaid_expired')
+  final UnpaidExpired unpaidExpired;
+  final Refunds refunds;
 
   Map<String, Object?> toJson() => _$Data220ToJson(this);
 }

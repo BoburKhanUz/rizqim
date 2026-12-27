@@ -8,32 +8,28 @@ part of 'data57.dart';
 
 Data57 _$Data57FromJson(Map<String, dynamic> json) => Data57(
   branchId: (json['branch_id'] as num).toInt(),
-  configured: json['configured'] as bool,
-  size: json['size'] as String,
-  sizeLabel: json['size_label'] as String,
-  widthMm: (json['width_mm'] as num).toInt(),
-  heightMm: (json['height_mm'] as num).toInt(),
-  scope: json['scope'] as String,
-  scopeLabel: json['scope_label'] as String,
-  categoryIds: (json['category_ids'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
+  cardMode: json['card_mode'] == null
+      ? null
+      : CardMode.fromJson(json['card_mode'] as String?),
+  cardModeLabel: json['card_mode_label'] as String?,
+  checklist: (json['checklist'] as List<dynamic>)
+      .map((e) => Checklist.fromJson(e as Map<String, dynamic>))
       .toList(),
-  perUnit: json['per_unit'] as bool,
-  bagLabel: json['bag_label'] as bool,
+  checklistComplete: json['checklist_complete'] as bool,
+  differenceThreshold: json['difference_threshold'] as String,
+  askBankTotal: json['ask_bank_total'] as bool,
+  sharedTerminal: json['shared_terminal'] as bool,
   updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data57ToJson(Data57 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
-  'configured': instance.configured,
-  'size': instance.size,
-  'size_label': instance.sizeLabel,
-  'width_mm': instance.widthMm,
-  'height_mm': instance.heightMm,
-  'scope': instance.scope,
-  'scope_label': instance.scopeLabel,
-  'category_ids': instance.categoryIds,
-  'per_unit': instance.perUnit,
-  'bag_label': instance.bagLabel,
+  'card_mode': instance.cardMode,
+  'card_mode_label': instance.cardModeLabel,
+  'checklist': instance.checklist,
+  'checklist_complete': instance.checklistComplete,
+  'difference_threshold': instance.differenceThreshold,
+  'ask_bank_total': instance.askBankTotal,
+  'shared_terminal': instance.sharedTerminal,
   'updated_at': instance.updatedAt,
 };

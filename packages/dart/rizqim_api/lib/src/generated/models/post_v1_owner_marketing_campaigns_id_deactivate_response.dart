@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data146.dart';
+import 'data151.dart';
 
 part 'post_v1_owner_marketing_campaigns_id_deactivate_response.g.dart';
 
@@ -22,7 +22,7 @@ class PostV1OwnerMarketingCampaignsIdDeactivateResponse {
 
   final bool success;
   final String message;
-  final Data146 data;
+  final Data151 data;
 
   Map<String, Object?> toJson() =>
       _$PostV1OwnerMarketingCampaignsIdDeactivateResponseToJson(this);

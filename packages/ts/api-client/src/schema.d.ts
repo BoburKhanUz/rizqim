@@ -4036,6 +4036,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/store-demand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Demand by area
+         * @description Open requests by region and district, the biggest first (up to 200 rows), each with how many were made in the
+         *     last 30 days; `total` and `last_30_days` count every open request. A request without a name (the geocoder gave
+         *     none) is counted under null.
+         */
+        get: operations["admin.stores.demand"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/store-reviews/{id}/hide": {
         parameters: {
             query?: never;
@@ -5201,6 +5223,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/area-demand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My request for a point
+         * @description Whether the customer has asked to be told when a store opens at this point (`requested`), and whether new
+         *     requests are taken at all (`available`: false hides the button). `lat` and `lng` are the point as it is stored:
+         *     rounded to 0.001 degree (about 100 m).
+         */
+        get: operations["areaDemand.show"];
+        put?: never;
+        /**
+         * Tell me when a store opens here
+         * @description Stores one open request per customer and point (the pin rounded to about 100 m; the exact pin is not kept) with
+         *     the geocoder's `region` and `district` names of the place. Idempotent: asking again answers the same request
+         *     (200; the first time 201). When a store's delivery area starts covering the point, the customer gets one
+         *     Telegram message and the request is closed. 409 `area_covered` when a store already delivers there, 503
+         *     `area_demand_disabled` when requests are switched off.
+         */
+        post: operations["areaDemand.store"];
+        /**
+         * Take my request back
+         * @description Cancels the customer's open request for the point. Nothing to cancel answers the same.
+         */
+        delete: operations["areaDemand.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/logout": {
         parameters: {
             query?: never;
@@ -5333,6 +5389,10 @@ export interface paths {
          * @description `start_param` in the body is the legacy carrier of a staff invite, a friend's referral link and the
          *     `store_<uuid>` store context, used only when the signed initData has none. Campaign and store-link attribution
          *     (`c_<code>`, `s_<uuid>`) never reads it: only the `start_param` Telegram signed inside `initData` counts.
+         *
+         *     A staff invite is never applied to somebody who is the owner or staff of another store, or the owner of the
+         *     inviting store: 409 with `data.reason` `invite_account_in_another_store` / `invite_owner_account`, nothing is
+         *     changed. The client then repeats the call with `skip_invite: true` to sign in as the account the person has.
          */
         post: operations["telegramAuth.authenticate"];
         delete?: never;
@@ -5488,7 +5548,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Owner or Manager replies to the complaint */
+        /**
+         * Owner or Manager replies to the complaint
+         * @description Needs `orders.manage`. Allowed while the complaint is `pending` (the first answer) or `owner_replied` (the
+         *     answer is corrected); once the customer escalated it or support closed it: 409 `complaint_not_open`.
+         */
         post: operations["complaint.reply"];
         delete?: never;
         options?: never;
@@ -5678,7 +5742,7 @@ export interface paths {
         };
         /**
          * Address of a map point
-         * @description GET /geocode/reverse?lat=&lng=  ->  {success, data: {address, lat, lng}}. 404 when the point has no address,
+         * @description GET /geocode/reverse?lat=&lng=  ->  {success, data: {address, lat, lng, district, region}} (district/region: the provider's names, or null). 404 when the point has no address,
          *     503 (maybe with Retry-After) when the geocoding provider does not answer: let the customer type the address.
          */
         get: operations["geocode.reverse"];
@@ -5699,7 +5763,7 @@ export interface paths {
         };
         /**
          * Search addresses
-         * @description GET /geocode/search?q=  ->  {success, data: [{address, lat, lng}, ...]}  (best match first, empty when nothing matches)
+         * @description GET /geocode/search?q=  ->  {success, data: [{address, lat, lng, district, region}, ...]}  (best match first, empty when nothing matches)
          *     503 (maybe with Retry-After) when the geocoding provider does not answer.
          */
         get: operations["geocode.search"];
@@ -5875,6 +5939,14 @@ export interface paths {
          *     (owner decision 4: {refund_by: store_own_account, returned: bool} when a refund of money paid into the
          *     restaurant's own account was recorded — the restaurant gives it back, `returned` once the provider shows it back
          *     or a RIZQIM team member recorded the restaurant's refund — else null). Staff lists (floor staff's own till orders included) do not.
+         *
+         *     Wave X (X8): with a courier's token every order holds only `id`, `uuid`, `short_code`, `status`,
+         *     `payment_status`, `payment_method`, `order_type`, `type`, `currency`, `total_price`, `delivery_price`, `notes`,
+         *     `address`, `shipping_address` ({address, latitude, longitude, apartment, floor}), `branch_id`, `courier_id`,
+         *     `created_at`, `updated_at`, `items` ({id, product_name, variant_name, quantity, unit}; voided lines left out),
+         *     `user` ({name, phone}) and `branch` ({id, name, address, phone, latitude, longitude}). Once the order is
+         *     finished (delivered, canceled, rejected, refunded) `user.phone`, `address`, `shipping_address` and `notes` are
+         *     null. The same shape answers a courier's POST /orders/{uuid}/status and /complete.
          */
         get: operations["order.index"];
         put?: never;
@@ -5911,8 +5983,42 @@ export interface paths {
          *     show it `{enabled: false, available: false}`. In test mode a Payme `payment_url` opens Payme's sandbox checkout.
          *     The same 422 shape with `payment_provider_unconfigured` when the order would be paid to the platform's merchant
          *     account and its ids are not set (no order is created).
+         *
+         *     Audit au4: `apartment` and `floor` (delivery) are kept on the order (`shipping_address.apartment` / `.floor`) and
+         *     added to the address line staff read ("Chilonzor 12, 45-xonadon, 3-qavat"). `expected_total` is the total the
+         *     customer confirmed (`total` of `POST /orders/preview`): when the server prices the order differently now, nothing
+         *     is placed and the answer is 422 with `code` / `data.reason` `total_changed` and the current `data.total`; the
+         *     amount charged is always the server's. `payment_expires_at`: until when an online order waits for its payment
+         *     before it is cancelled as unpaid (null for cash / keshbek); `POST /orders/{uuid}/payment-link` gives the link again.
          */
         post: operations["order.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview an order's total (checkout)
+         * @description Audit au4: what `POST /orders` would charge for this cart, priced by the same code, without placing anything:
+         *     the items subtotal at the menu's current prices, the promo code's discount (with its cap and minimum), the
+         *     delivery fee (the zone's or the store's), the branch's packaging lines (module packaging, never discounted) and
+         *     the total. The cart shows this total and sends it back as `expected_total`. No payment method is needed. An order
+         *     below the minimum is still priced (`meets_min_order` false, `min_order_amount` the zone's or the store's); every
+         *     other refusal is the one `POST /orders` would give: 422 with `errors` (a dish sold out or stopped, a broken
+         *     modifier rule, `errors.promo_code` for a code that no longer applies), 422 with `data.reason` for a delivery
+         *     zone refusal, 400 with the reason otherwise (store closed, branch not found...). Money is decimal strings.
+         */
+        post: operations["order.preview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5973,9 +6079,36 @@ export interface paths {
         put?: never;
         /**
          * Mark an order delivered (courier)
-         * @description 403/422 when the order's status or the user's role does not allow it.
+         * @description 403/422 when the order's status or the user's role does not allow it. A courier's answer is the courier
+         *     shape of GET /orders, already finished: no phone, address, coordinates or comment (wave X, X8).
          */
         post: operations["order.complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{uuid}/payment-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get the payment link of an own unpaid order again (customer)
+         * @description Audit au4: the Click / Payme / Paylov checkout link of the caller's own online order that is still unpaid, for a
+         *     customer who closed the payment page (`payment_url` is otherwise only in the answer of `POST /orders`). Nothing
+         *     is written: asking again gives the same link. `expires_at`: when the order is cancelled if it stays unpaid (null
+         *     once the store took it on). 404 for an order that is not the caller's. 422 with `code` / `data.reason`:
+         *     `not_online_payment` (cash, keshbek), `already_paid`, `order_closed` (cancelled, rejected, refunded),
+         *     `payment_expired` (the time to pay is over: the order is being cancelled), `payment_in_progress` (a Paylov
+         *     payment is still being confirmed) or `payment_unavailable` (the provider is switched off or not set up).
+         */
+        post: operations["order.paymentLink"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5995,6 +6128,7 @@ export interface paths {
          * Change an order's status (owner, manager, courier)
          * @description Only the transitions the order's state machine allows; cancelling or rejecting needs a `reason`. Answers 200
          *     with the unchanged order when it is already in that status; 403/422 when the transition is not allowed.
+         *     A courier's answer is the courier shape of GET /orders (wave X, X8).
          */
         post: operations["order.updateStatus"];
         delete?: never;
@@ -6324,11 +6458,16 @@ export interface paths {
         };
         /**
          * List all products and variants with their branch override settings
-         * @description A manager always gets their own branch; an owner must send `branch_id` (422 without it).
+         * @description A branch manager always gets their own branch; an owner and a store-wide manager (no branch) must send
+         *     `branch_id` (422 without it). Needs `menu.view`, `stoplist.manage` or `menu.manage`.
          */
         get: operations["branchProductVariant.index"];
         put?: never;
-        /** Update or Create branch-specific overrides for a variant */
+        /**
+         * Update or Create branch-specific overrides for a variant
+         * @description Needs `stoplist.manage` or `menu.manage`. A branch manager writes their own branch whatever `branch_id` says; an
+         *     owner and a store-wide manager write the branch they name.
+         */
         post: operations["branchProductVariant.update"];
         delete?: never;
         options?: never;
@@ -8630,7 +8769,9 @@ export interface paths {
         put?: never;
         /**
          * Create a new payout request
-         * @description Answers the request in the shape of GET /owner/payouts (card masked), never the stored card number.
+         * @description Answers the request in the shape of GET /owner/payouts (card masked), never the stored card number. An
+         *     `Idempotency-Key` header (one per form attempt) makes a retry safe: the same key with the same body within 24
+         *     hours returns the first answer (header `Idempotent-Replayed: true`) and creates nothing; with another body 409.
          */
         post: operations["ownerFinance.requestPayout"];
         delete?: never;
@@ -12392,6 +12533,11 @@ export interface paths {
          *     `tip_from_change_invalid`, `tip_staff_not_found`. A receipt not issued yet leaves the bill
          *     "fiskal kutmoqda" (`fiscal.status` pending or failed): retry with `.../fiscal-retry`. A line without MXIK: 422
          *     `mxik_missing` before any money is taken. Optional `version`. Needs pos.take_payment.
+         *
+         *     A bill whose `total` is 0 (a 100% discount) is settled with `tenders: []`: no payment and no fiscal receipt
+         *     (`fiscal.status` = `not_required`), the bill is `paid`, the order closes, the shift's X/Z shows it under
+         *     `discounts.complimentary`. `tenders: []` on a bill with something to pay: 422 `tenders_required`; a tender on a zero
+         *     bill: 422 `nothing_to_pay`.
          */
         post: operations["posBill.pay"];
         delete?: never;
@@ -13264,6 +13410,9 @@ export interface paths {
          * Take a repayment
          * @description `amount` (at most the debt), `tender` cash|card|qr (`card_type`, `transaction_id`), `note`. Issues a CREDIT
          *     receipt (`fiscal_receipt_uuid`); the owner is told on Telegram. The `Idempotency-Key` header is required.
+         *
+         *     A `cash` repayment goes into a drawer: it is taken on a terminal whose shift is open and belongs to that shift
+         *     (its X/Z counts it); otherwise 409 `repayment_needs_shift`. Card and QR repayments need no shift.
          */
         post: operations["customerAccount.repay"];
         delete?: never;
@@ -14141,6 +14290,10 @@ export interface paths {
          * @description Without `item_ids`: every line not sent yet whose `fire_mode` is `now`. With them: exactly those (held lines
          *     included). Each gets its kitchen station and `sent_at`; the first send starts the order (preparing). 422
          *     `nothing_to_send` when there is nothing new. Needs orders.manage.
+         *
+         *     A booking's pre-order line that could not be taken at "Keldi" (`unavailable_reason` set: held, nothing taken
+         *     from the stock or the qozon) is checked now, as any new line: available — it takes its portion at today's price
+         *     and the reason is cleared; still not — 422 `item_unavailable` (`item_id`, the reason as the message), nothing sent.
          */
         post: operations["posOrder.send"];
         delete?: never;
@@ -14338,6 +14491,12 @@ export interface paths {
          *     `reverse_exceeds_applied`), a nasiya part (`account`) comes off the customer's debt (409 `reverse_exceeds_charge`,
          *     `more_than_debt` when it was repaid); neither moves cash. A REFUND receipt naming the sale receipt is asked for
          *     (`fiscal`; its payment marked `prepayment` / `credit` for those parts); the owner is told in Telegram.
+         *
+         *     A payment on a bill that is NOT paid yet (a part payment) is reversed by the same request: `amount` must be the
+         *     whole payment (422 `reversal_must_be_full`, `left`), the money goes back by its tender, no REFUND receipt is asked
+         *     for (`fiscal.status` = `not_required`: there is no sale receipt), the bill left without a payment becomes `void`
+         *     and the order may be billed again, changed or cancelled. A covered bill waiting for its receipt stays 409
+         *     `bill_not_fiscalized`.
          */
         post: operations["posRefund.store"];
         delete?: never;
@@ -14650,6 +14809,59 @@ export interface paths {
          *     till's shift from closing. Repeating it changes nothing. Needs orders.cancel (owner, manager).
          */
         post: operations["posSync.resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pos/sync/payments/{payment}/attach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Attach an unallocated payment to a bill
+         * @description Money a till took offline that could not go onto its bill at sync (a sync error `payment_unallocated`,
+         *     `staff_unverified`, `payment_unverified`; its payments are in `unallocated_payments` of GET /pos/sync/errors) is
+         *     put onto a bill of its order: `bill_uuid` (an open bill of the order), else the order's one open bill, else a
+         *     new single bill. A covered bill gets its receipt and the order closes as after any payment; a smaller payment
+         *     leaves `bill.due` to be paid at the till; a larger one is split and the rest comes back as `remainder`, still
+         *     unallocated (give it back with POST /pos/sync/payments/{uuid}/refund). The drawer's cash does not move: it was
+         *     counted when the payment was recorded. Repeating it changes nothing. 409 `order_closed` (closed or cancelled:
+         *     refund it instead), 422 `bill_required` with `bills` (several open bills: name one), 409 `payment_refunded`.
+         *     Needs orders.cancel (owner, manager).
+         */
+        post: operations["posSync.attachPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pos/sync/payments/{payment}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refund an unallocated payment
+         * @description The whole unallocated payment goes back to the guest as it came: cash from an open shift's drawer (`shift_uuid`,
+         *     else the caller's till's shift, else the shift of the till that took it; 409 `shift_not_open` when none is
+         *     open, 409 `not_enough_cash`), a card payment reversed on the bank terminal. No fiscal refund receipt: no sale
+         *     receipt was issued for money that is on no bill. The payment becomes `refunded`; an order with no other payment
+         *     can then be cancelled. Repeating it answers the same refund. 422 `payment_allocated`: a payment on a bill is
+         *     refunded with POST /pos/refunds. Needs pos.refund (owner, manager).
+         */
+        post: operations["posSync.refundPayment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15236,6 +15448,10 @@ export interface paths {
          *          * o'qish modeli"): the same cards plus `accepting_orders` (open now, not order-locked, reachable). With `page` or
          *     `per_page` one page is answered, with `meta` {page, per_page, total, last_page}; without them every store, as
          *     before. `for=checkout` (the cart) reads the database, as before. This method is the read model's fallback.
+         *
+         *     Wave X7: `fulfilment=pickup` is answered before this method, with or without the read model
+         *     (MarketplaceBrowse::pickup, App\Domain\Marketplace\PickupDirectory): the nearest open stores that take pickup
+         *     orders, for a pin nobody delivers to.
          */
         get: operations["store.index"];
         put?: never;
@@ -16726,6 +16942,7 @@ export interface components {
                 code: string;
                 color: string;
             } | null;
+            unavailable_reason: string | null;
             combo_children?: components["schemas"]["OrderItem"][];
             combo_parent?: components["schemas"]["OrderItem"] | null;
             order?: components["schemas"]["Order"];
@@ -29443,6 +29660,39 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "admin.stores.demand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            total: number;
+                            last_30_days: number;
+                            rows: {
+                                region: string | null;
+                                district: string | null;
+                                open: number;
+                                last_30_days: number;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
     "admin.stores.review_hidden": {
         parameters: {
             query?: never;
@@ -32937,6 +33187,150 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "areaDemand.show": {
+        parameters: {
+            query: {
+                /** @description Latitude of the pin. */
+                lat: number;
+                /** @description Longitude of the pin. */
+                lng: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            available: boolean;
+                            requested: boolean;
+                            lat: string;
+                            lng: string;
+                            created_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "areaDemand.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    lat: number;
+                    lng: number;
+                    region?: string | null;
+                    district?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            available: boolean;
+                            requested: boolean;
+                            lat: string;
+                            lng: string;
+                            created_at: string | null;
+                        };
+                    };
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            available: boolean;
+                            requested: boolean;
+                            lat: string;
+                            lng: string;
+                            created_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "areaDemand.destroy": {
+        parameters: {
+            query: {
+                /** @description Latitude of the pin. */
+                lat: number;
+                /** @description Longitude of the pin. */
+                lng: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            available: boolean;
+                            requested: boolean;
+                            lat: string;
+                            lng: string;
+                            created_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
     "token.logout": {
         parameters: {
             query?: never;
@@ -33269,6 +33663,7 @@ export interface operations {
                     initData: string;
                     bot_username: string;
                     start_param?: string | null;
+                    skip_invite?: boolean;
                     device?: {
                         /** @enum {string} */
                         type?: "courier" | "partner_mobile" | "customer_mobile" | "web";
@@ -33344,6 +33739,15 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Xodim taklifi (`invite_…`) qabul qilinmadi, hech narsa o'zgarmadi: bu Telegram hisobi boshqa do'konda ega yoki xodim (`reason: invite_account_in_another_store`), yoki shu do'konning egasi (`reason: invite_owner_account`) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33588,6 +33992,14 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     "complaint.store": {
@@ -33699,7 +34111,7 @@ export interface operations {
                     "application/json": {
                         success: boolean;
                         message: string;
-                        data: components["schemas"]["Complaint"] | null;
+                        data: string;
                     };
                 };
             };
@@ -33713,6 +34125,15 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The complaint was escalated to RIZQIM or closed: the reply is not changed */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -34291,6 +34712,8 @@ export interface operations {
                             address: string;
                             lat: number;
                             lng: number;
+                            district: string | null;
+                            region: string | null;
                         };
                     };
                 };
@@ -34338,6 +34761,8 @@ export interface operations {
                             address: string;
                             lat: number;
                             lng: number;
+                            district: string | null;
+                            region: string | null;
                         }[];
                     };
                 };
@@ -34779,6 +35204,11 @@ export interface operations {
                      * @description P6-34: a pickup for later (module scheduled_pickup), an ISO time from GET /stores/{id}/branches/{branch}/pickup-slots
                      */
                     pickup_at?: string | null;
+                    /** @description Audit au4 F3: the apartment and floor of a delivery address (kept on the order and shown after the address) */
+                    apartment?: string | null;
+                    floor?: string | null;
+                    /** @description Audit au4 F5: the total the customer confirmed (POST /orders/preview `total`); another total places nothing */
+                    expected_total?: number | null;
                 };
             };
         };
@@ -34796,6 +35226,8 @@ export interface operations {
                             order_number: string | null;
                             status: string;
                             payment_url: string | null | "";
+                            /** @description Audit au4 F2: until when an online order waits for its payment (ISO 8601; null otherwise) */
+                            payment_expires_at: string | null;
                         };
                     };
                 };
@@ -34818,6 +35250,97 @@ export interface operations {
                 };
             };
             /** @description Yetkazib berish hududi: manzilga yetkazib bo'lmaydi yoki buyurtma hududning eng kam summasidan kam */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "order.preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    store_id: number;
+                    items: {
+                        /** Format: uuid */
+                        variant_id: string;
+                        quantity: number;
+                        modifiers?: string[] | null;
+                        combo?: {
+                            /** Format: uuid */
+                            option_id: string;
+                            quantity?: number | null;
+                            modifiers?: string[] | null;
+                        }[] | null;
+                    }[];
+                    /** @enum {string} */
+                    type: "delivery" | "pickup" | "dine_in";
+                    branch_id?: number | null;
+                    latitude?: number | null;
+                    longitude?: number | null;
+                    promo_code?: string | null;
+                    /** Format: date-time */
+                    pickup_at?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            subtotal: string;
+                            discount: string;
+                            delivery_price: string;
+                            packaging_amount: string;
+                            packaging_lines: {
+                                name: string;
+                                quantity: number;
+                                unit: string | null;
+                                unit_price: string;
+                                amount: string;
+                            }[];
+                            total: string;
+                            branch_id: number;
+                            min_order_amount: string;
+                            meets_min_order: boolean;
+                        };
+                    };
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Yetkazib berish hududi: manzilga yetkazib bo'lmaydi */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -34969,6 +35492,52 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "order.paymentLink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            payment_url: string;
+                            payment_method: string;
+                            expires_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -35962,7 +36531,7 @@ export interface operations {
     "branchProductVariant.index": {
         parameters: {
             query?: {
-                /** @description Owner: the branch to list (required). Ignored for a manager. */
+                /** @description Owner, store-wide manager: the branch to list (required). Ignored for a branch manager. */
                 branch_id?: number;
             };
             header?: never;
@@ -43398,7 +43967,10 @@ export interface operations {
     "ownerFinance.requestPayout": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -56163,6 +56735,7 @@ export interface operations {
                                             name: string | null;
                                         } | null;
                                         void_reason: string | null;
+                                        unavailable_reason: string | null;
                                         course_no: number | null;
                                         weight_status: string | null;
                                         weight_basis: string | null;
@@ -56717,6 +57290,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @description Present, and empty only for a bill with nothing to pay (a 100% discount: settled as complimentary) */
                     tenders: {
                         /** @enum {string} */
                         tender: "cash" | "card" | "qr" | "prepayment" | "account" | "voucher";
@@ -62072,6 +62646,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -62284,6 +62859,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -63334,6 +63910,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -63554,6 +64131,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -63775,6 +64353,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -64280,6 +64859,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -64503,6 +65083,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -64723,6 +65304,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -64993,6 +65575,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -65221,6 +65804,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -65451,6 +66035,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -65680,6 +66265,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -65910,6 +66496,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -66130,6 +66717,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -66351,6 +66939,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -66571,6 +67160,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -66792,6 +67382,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -67011,6 +67602,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -67226,6 +67818,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -67679,6 +68272,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -67926,6 +68520,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -68146,6 +68741,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -68366,6 +68962,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -68587,6 +69184,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 void_reason: string | null;
+                                unavailable_reason: string | null;
                                 course_no: number | null;
                                 weight_status: string | null;
                                 weight_basis: string | null;
@@ -69312,6 +69910,10 @@ export interface operations {
                                         count: number;
                                         amount: string;
                                     };
+                                    complimentary?: {
+                                        count: number;
+                                        amount: string;
+                                    };
                                 };
                                 continued?: {
                                     count: number;
@@ -69340,6 +69942,14 @@ export interface operations {
                                         count: number;
                                         amount: string;
                                     }[];
+                                    late?: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                    pending_qr?: {
+                                        count: number;
+                                        amount: string;
+                                    };
                                 };
                                 deposits: {
                                     taken: {
@@ -69544,6 +70154,10 @@ export interface operations {
                                             count: number;
                                             amount: string;
                                         };
+                                        complimentary?: {
+                                            count: number;
+                                            amount: string;
+                                        };
                                     };
                                     continued?: {
                                         count: number;
@@ -69572,6 +70186,14 @@ export interface operations {
                                             count: number;
                                             amount: string;
                                         }[];
+                                        late?: {
+                                            count: number;
+                                            amount: string;
+                                        };
+                                        pending_qr?: {
+                                            count: number;
+                                            amount: string;
+                                        };
                                     };
                                     deposits: {
                                         taken: {
@@ -69818,6 +70440,10 @@ export interface operations {
                                         count: number;
                                         amount: string;
                                     };
+                                    complimentary?: {
+                                        count: number;
+                                        amount: string;
+                                    };
                                 };
                                 continued?: {
                                     count: number;
@@ -69846,6 +70472,14 @@ export interface operations {
                                         count: number;
                                         amount: string;
                                     }[];
+                                    late?: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                    pending_qr?: {
+                                        count: number;
+                                        amount: string;
+                                    };
                                 };
                                 deposits: {
                                     taken: {
@@ -70374,6 +71008,10 @@ export interface operations {
                                         count: number;
                                         amount: string;
                                     };
+                                    complimentary?: {
+                                        count: number;
+                                        amount: string;
+                                    };
                                 };
                                 continued?: {
                                     count: number;
@@ -70402,6 +71040,14 @@ export interface operations {
                                         count: number;
                                         amount: string;
                                     }[];
+                                    late?: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                    pending_qr?: {
+                                        count: number;
+                                        amount: string;
+                                    };
                                 };
                                 deposits: {
                                     taken: {
@@ -70703,6 +71349,10 @@ export interface operations {
                                         count: number;
                                         amount: string;
                                     };
+                                    complimentary?: {
+                                        count: number;
+                                        amount: string;
+                                    };
                                 };
                                 continued?: {
                                     count: number;
@@ -70731,6 +71381,14 @@ export interface operations {
                                         count: number;
                                         amount: string;
                                     }[];
+                                    late?: {
+                                        count: number;
+                                        amount: string;
+                                    };
+                                    pending_qr?: {
+                                        count: number;
+                                        amount: string;
+                                    };
                                 };
                                 deposits: {
                                     taken: {
@@ -71026,6 +71684,19 @@ export interface operations {
                                 refs: {
                                     [key: string]: unknown;
                                 };
+                                unallocated_payments: {
+                                    uuid: string;
+                                    tender: string;
+                                    amount: string;
+                                    status: string;
+                                    allocated: boolean;
+                                    bill_uuid: string | null;
+                                    shift_uuid: string | null;
+                                    late_sync: boolean;
+                                    order_uuid: string | null;
+                                    order_status: string | null;
+                                    order_closed: boolean;
+                                }[];
                                 resolved_at: string | null;
                                 resolved_by: {
                                     id: number;
@@ -71125,6 +71796,19 @@ export interface operations {
                             refs: {
                                 [key: string]: unknown;
                             };
+                            unallocated_payments: {
+                                uuid: string;
+                                tender: string;
+                                amount: string;
+                                status: string;
+                                allocated: boolean;
+                                bill_uuid: string | null;
+                                shift_uuid: string | null;
+                                late_sync: boolean;
+                                order_uuid: string | null;
+                                order_status: string | null;
+                                order_closed: boolean;
+                            }[];
                             resolved_at: string | null;
                             resolved_by: {
                                 id: number;
@@ -71145,6 +71829,152 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "posSync.attachPayment": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                payment: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    bill_uuid?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            payment: {
+                                uuid: string;
+                                tender: string;
+                                amount: string;
+                                status: string;
+                                allocated: boolean;
+                                bill_uuid: string | null;
+                                shift_uuid: string | null;
+                                late_sync: boolean;
+                                order_uuid: string | null;
+                                order_status: string | null;
+                                order_closed: boolean;
+                            };
+                            bill: {
+                                uuid: string;
+                                number: number;
+                                status: string;
+                                total: string;
+                                paid: string;
+                                due: string;
+                                fiscal_status: string | null;
+                                fiscal_receipt_uuid: string | null;
+                            };
+                            order: {
+                                uuid: string;
+                                status: string;
+                                version: number;
+                                closed_at: string | null;
+                            };
+                            remainder: {
+                                uuid: string;
+                                tender: string;
+                                amount: string;
+                                status: string;
+                                allocated: boolean;
+                                bill_uuid: string | null;
+                                shift_uuid: string | null;
+                                late_sync: boolean;
+                                order_uuid: string | null;
+                                order_status: string | null;
+                                order_closed: boolean;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "posSync.refundPayment": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                payment: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** Format: uuid */
+                    shift_uuid?: string | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            payment: {
+                                uuid: string;
+                                tender: string;
+                                amount: string;
+                                status: string;
+                                allocated: boolean;
+                                bill_uuid: string | null;
+                                shift_uuid: string | null;
+                                late_sync: boolean;
+                                order_uuid: string | null;
+                                order_status: string | null;
+                                order_closed: boolean;
+                            };
+                            refund: {
+                                uuid: string;
+                                amount: string;
+                                method: string;
+                                reason: string;
+                                shift_uuid: string | null;
+                                created_at: string | null;
+                            };
+                            order: {
+                                uuid: string;
+                                status: string;
+                                version: number;
+                                closed_at: string | null;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -71222,6 +72052,19 @@ export interface operations {
                                 refs: {
                                     [key: string]: unknown;
                                 };
+                                unallocated_payments: {
+                                    uuid: string;
+                                    tender: string;
+                                    amount: string;
+                                    status: string;
+                                    allocated: boolean;
+                                    bill_uuid: string | null;
+                                    shift_uuid: string | null;
+                                    late_sync: boolean;
+                                    order_uuid: string | null;
+                                    order_status: string | null;
+                                    order_closed: boolean;
+                                }[];
                                 resolved_at: string | null;
                                 resolved_by: {
                                     id: number;
@@ -73174,6 +74017,12 @@ export interface operations {
                 region_id?: number;
                 /** @description Without coordinates: stores with a branch in this district. */
                 district_id?: number;
+                /** @description Wave X7: `pickup` lists the nearest open stores that take pickup orders instead (no delivery-area filter; `lat` and `lng` required): the same cards, nearest first, each with `min_distance` (km) and `pickup_branch_id`. For a pin nobody delivers to. */
+                fulfilment?: string;
+                /** @description With `fulfilment=pickup`: how far to look (default 50, at most 100). */
+                radius_km?: number;
+                /** @description With `fulfilment=pickup`: how many stores (default 5, at most 20). */
+                limit?: number;
             };
             header?: {
                 /** @description Optional: the ETag of the last 200 answer. While nothing it depends on has changed the answer is 304 with no body: keep the last body and the time it was received. */

@@ -7,23 +7,21 @@ part of 'data120.dart';
 // **************************************************************************
 
 Data120 _$Data120FromJson(Map<String, dynamic> json) => Data120(
-  tin: json['tin'] as String?,
-  taxRegime: json['tax_regime'] == null
-      ? null
-      : TaxRegime.fromJson(json['tax_regime'] as String?),
-  fiscalSettings: FiscalSettings.fromJson(
-    json['fiscal_settings'] as Map<String, dynamic>,
-  ),
-  drivers: (json['drivers'] as List<dynamic>).map((e) => e as String).toList(),
-  taxRegimes: (json['tax_regimes'] as List<dynamic>)
-      .map((e) => TaxRegimes.fromJson(e as Map<String, dynamic>))
+  enabled: json['enabled'] as bool,
+  tinSet: json['tin_set'] as bool,
+  taxRegime: json['tax_regime'] as String?,
+  productsMissingMxik: (json['products_missing_mxik'] as List<dynamic>)
+      .map((e) => ProductsMissingMxik.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  chargesMissingMxik: (json['charges_missing_mxik'] as List<dynamic>)
+      .map((e) => e as String)
       .toList(),
 );
 
 Map<String, dynamic> _$Data120ToJson(Data120 instance) => <String, dynamic>{
-  'tin': instance.tin,
+  'enabled': instance.enabled,
+  'tin_set': instance.tinSet,
   'tax_regime': instance.taxRegime,
-  'fiscal_settings': instance.fiscalSettings,
-  'drivers': instance.drivers,
-  'tax_regimes': instance.taxRegimes,
+  'products_missing_mxik': instance.productsMissingMxik,
+  'charges_missing_mxik': instance.chargesMissingMxik,
 };

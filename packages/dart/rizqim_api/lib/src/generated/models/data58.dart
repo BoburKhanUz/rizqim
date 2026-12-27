@@ -4,46 +4,53 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'working_hours3.dart';
+
 part 'data58.g.dart';
 
 @JsonSerializable()
 class Data58 {
   const Data58({
-    required this.branchId,
-    required this.configured,
-    required this.size,
-    required this.sizeLabel,
-    required this.widthMm,
-    required this.heightMm,
-    required this.scope,
-    required this.scopeLabel,
-    required this.categoryIds,
-    required this.perUnit,
-    required this.bagLabel,
+    required this.id,
+    required this.name,
+    required this.phone,
+    required this.address,
+    required this.regionId,
+    required this.districtId,
+    required this.latitude,
+    required this.longitude,
+    required this.radiusKm,
+    required this.status,
+    required this.isActive,
+    required this.workingHours,
+    required this.isOpenNow,
+    required this.createdAt,
     required this.updatedAt,
   });
 
   factory Data58.fromJson(Map<String, Object?> json) => _$Data58FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final bool configured;
-  final String size;
-  @JsonKey(name: 'size_label')
-  final String sizeLabel;
-  @JsonKey(name: 'width_mm')
-  final int widthMm;
-  @JsonKey(name: 'height_mm')
-  final int heightMm;
-  final String scope;
-  @JsonKey(name: 'scope_label')
-  final String scopeLabel;
-  @JsonKey(name: 'category_ids')
-  final List<int> categoryIds;
-  @JsonKey(name: 'per_unit')
-  final bool perUnit;
-  @JsonKey(name: 'bag_label')
-  final bool bagLabel;
+  final int id;
+  final String name;
+  final String? phone;
+  final String? address;
+  @JsonKey(name: 'region_id')
+  final int? regionId;
+  @JsonKey(name: 'district_id')
+  final int? districtId;
+  final num? latitude;
+  final num? longitude;
+  @JsonKey(name: 'radius_km')
+  final num radiusKm;
+  final String status;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  @JsonKey(name: 'working_hours')
+  final WorkingHours3 workingHours;
+  @JsonKey(name: 'is_open_now')
+  final bool isOpenNow;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
   @JsonKey(name: 'updated_at')
   final String? updatedAt;
 

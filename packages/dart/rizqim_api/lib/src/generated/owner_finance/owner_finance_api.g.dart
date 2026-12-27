@@ -80,10 +80,13 @@ class _OwnerFinanceApi implements OwnerFinanceApi {
   @override
   Future<PostV1OwnerPayoutsResponse> ownerFinanceRequestPayout({
     required V1OwnerPayoutsRequestBody body,
+    String? idempotencyKey,
   }) async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{};
-    final _headers = <String, dynamic>{};
+    queryParameters.removeWhere((k, v) => v == null);
+    final _headers = <String, dynamic>{r'Idempotency-Key': idempotencyKey};
+    _headers.removeWhere((k, v) => v == null);
     final _data = <String, dynamic>{};
     _data.addAll(body.toJson());
     final _options = _setStreamType<PostV1OwnerPayoutsResponse>(

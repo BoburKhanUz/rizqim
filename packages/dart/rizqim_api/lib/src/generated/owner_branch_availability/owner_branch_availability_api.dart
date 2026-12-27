@@ -18,15 +18,19 @@ abstract class OwnerBranchAvailabilityApi {
 
   /// List all products and variants with their branch override settings.
   ///
-  /// A manager always gets their own branch; an owner must send `branch_id` (422 without it).
+  /// A branch manager always gets their own branch; an owner and a store-wide manager (no branch) must send.
+  /// `branch_id` (422 without it). Needs `menu.view`, `stoplist.manage` or `menu.manage`.
   ///
-  /// [branchId] - Owner: the branch to list (required). Ignored for a manager.
+  /// [branchId] - Owner, store-wide manager: the branch to list (required). Ignored for a branch manager.
   @GET('/v1/owner/branch-variants')
   Future<GetV1OwnerBranchVariantsResponse> branchProductVariantIndex({
     @Query('branch_id') int? branchId,
   });
 
-  /// Update or Create branch-specific overrides for a variant
+  /// Update or Create branch-specific overrides for a variant.
+  ///
+  /// Needs `stoplist.manage` or `menu.manage`. A branch manager writes their own branch whatever `branch_id` says; an.
+  /// owner and a store-wide manager write the branch they name.
   @POST('/v1/owner/branch-variants')
   Future<PostV1OwnerBranchVariantsResponse> branchProductVariantUpdate({
     @Body() required V1OwnerBranchVariantsRequestBody body,

@@ -7,19 +7,17 @@ part of 'data28.dart';
 // **************************************************************************
 
 Data28 _$Data28FromJson(Map<String, dynamic> json) => Data28(
-  data: (json['data'] as List<dynamic>)
-      .map((e) => Data27.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  currentPage: (json['current_page'] as num).toInt(),
-  lastPage: (json['last_page'] as num).toInt(),
-  perPage: (json['per_page'] as num).toInt(),
-  total: (json['total'] as num).toInt(),
+  orderUuid: json['order_uuid'] as String,
+  orderNumber: json['order_number'] as String?,
+  status: json['status'] as String,
+  paymentUrl: json['payment_url'],
+  paymentExpiresAt: json['payment_expires_at'] as String?,
 );
 
 Map<String, dynamic> _$Data28ToJson(Data28 instance) => <String, dynamic>{
-  'data': instance.data,
-  'current_page': instance.currentPage,
-  'last_page': instance.lastPage,
-  'per_page': instance.perPage,
-  'total': instance.total,
+  'order_uuid': instance.orderUuid,
+  'order_number': instance.orderNumber,
+  'status': instance.status,
+  'payment_url': instance.paymentUrl,
+  'payment_expires_at': instance.paymentExpiresAt,
 };

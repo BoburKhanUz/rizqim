@@ -12,7 +12,7 @@ _$DeleteV1OwnerPosBanquetsPackagesPackageResponseFromJson(
 ) => DeleteV1OwnerPosBanquetsPackagesPackageResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data172.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data177.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$DeleteV1OwnerPosBanquetsPackagesPackageResponseToJson(

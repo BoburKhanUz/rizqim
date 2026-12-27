@@ -4,19 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'copied.dart';
-import 'skipped.dart';
+import 'ingredient.dart';
 
 part 'data78.g.dart';
 
 @JsonSerializable()
 class Data78 {
-  const Data78({required this.copied, required this.skipped});
+  const Data78({required this.changed, required this.ingredient});
 
   factory Data78.fromJson(Map<String, Object?> json) => _$Data78FromJson(json);
 
-  final List<Copied> copied;
-  final List<Skipped> skipped;
+  final bool changed;
+  final Ingredient ingredient;
 
   Map<String, Object?> toJson() => _$Data78ToJson(this);
 }

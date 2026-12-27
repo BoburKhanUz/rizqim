@@ -20,7 +20,7 @@ part 'order_item.g.dart';
 @JsonSerializable()
 class OrderItem {
   const OrderItem({
-    required this.batchQuantity,
+    required this.kitchenStatus,
     required this.orderId,
     required this.productVariantId,
     required this.productName,
@@ -35,8 +35,8 @@ class OrderItem {
     required this.modifiers,
     required this.modifiersTotal,
     required this.batchId,
+    required this.batchQuantity,
     required this.id,
-    required this.kitchenStatus,
     required this.readyAt,
     required this.roundNo,
     required this.fireMode,
@@ -49,8 +49,8 @@ class OrderItem {
     required this.voidReason,
     required this.seatNo,
     required this.note,
-    required this.brand,
-    required this.priceSource,
+    required this.clientLineId,
+    required this.unavailableReason,
     required this.setParts,
     required this.courseNo,
     required this.weightStatus,
@@ -60,7 +60,8 @@ class OrderItem {
     required this.comboParts,
     required this.comboParentId,
     required this.brandId,
-    required this.clientLineId,
+    required this.brand,
+    required this.priceSource,
     this.comboChildren,
     this.comboParent,
     this.order,
@@ -147,6 +148,8 @@ class OrderItem {
   @JsonKey(name: 'brand_id')
   final int? brandId;
   final Brand? brand;
+  @JsonKey(name: 'unavailable_reason')
+  final String? unavailableReason;
   @JsonKey(name: 'combo_children')
   final List<OrderItem>? comboChildren;
   @JsonKey(name: 'combo_parent')

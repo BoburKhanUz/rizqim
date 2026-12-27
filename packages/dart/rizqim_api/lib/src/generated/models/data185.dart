@@ -4,26 +4,45 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'settings.dart';
-import 'merchants.dart';
-import 'options4.dart';
+import 'locks2.dart';
+import 'module_rows2.dart';
+import 'profiles2.dart';
+import 'template2.dart';
 
 part 'data185.g.dart';
 
 @JsonSerializable()
 class Data185 {
   const Data185({
-    required this.settings,
-    required this.merchants,
-    required this.options,
+    required this.branchId,
+    required this.profile,
+    required this.profileLabel,
+    required this.mode,
+    required this.firstScreen,
+    required this.modules,
+    required this.locks,
+    required this.moduleRows,
+    required this.profiles,
+    required this.template,
   });
 
   factory Data185.fromJson(Map<String, Object?> json) =>
       _$Data185FromJson(json);
 
-  final Settings settings;
-  final List<Merchants> merchants;
-  final Options4 options;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final String profile;
+  @JsonKey(name: 'profile_label')
+  final String profileLabel;
+  final String mode;
+  @JsonKey(name: 'first_screen')
+  final String firstScreen;
+  final List<String> modules;
+  final Locks2 locks;
+  @JsonKey(name: 'module_rows')
+  final List<ModuleRows2> moduleRows;
+  final List<Profiles2> profiles;
+  final Template2 template;
 
   Map<String, Object?> toJson() => _$Data185ToJson(this);
 }

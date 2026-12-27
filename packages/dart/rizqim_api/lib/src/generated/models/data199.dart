@@ -4,20 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'settings4.dart';
-import 'options7.dart';
+import 'distributions2.dart';
 
 part 'data199.g.dart';
 
 @JsonSerializable()
 class Data199 {
-  const Data199({required this.settings, required this.options});
+  const Data199({required this.poolPeriod, required this.distributions});
 
   factory Data199.fromJson(Map<String, Object?> json) =>
       _$Data199FromJson(json);
 
-  final Settings4 settings;
-  final Options7 options;
+  @JsonKey(name: 'pool_period')
+  final String poolPeriod;
+  final List<Distributions2> distributions;
 
   Map<String, Object?> toJson() => _$Data199ToJson(this);
 }

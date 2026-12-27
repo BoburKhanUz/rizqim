@@ -37,9 +37,14 @@ abstract class OwnerFinanceApi {
 
   /// Create a new payout request.
   ///
-  /// Answers the request in the shape of GET /owner/payouts (card masked), never the stored card number.
+  /// Answers the request in the shape of GET /owner/payouts (card masked), never the stored card number. An.
+  /// `Idempotency-Key` header (one per form attempt) makes a retry safe: the same key with the same body within 24.
+  /// hours returns the first answer (header `Idempotent-Replayed: true`) and creates nothing; with another body 409.
+  ///
+  /// [idempotencyKey] - Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer.
   @POST('/v1/owner/payouts')
   Future<PostV1OwnerPayoutsResponse> ownerFinanceRequestPayout({
     @Body() required V1OwnerPayoutsRequestBody body,
+    @Header('Idempotency-Key') String? idempotencyKey,
   });
 }

@@ -31,9 +31,12 @@ Errors2 _$Errors2FromJson(Map<String, dynamic> json) => Errors2(
   clockSkewSeconds: (json['clock_skew_seconds'] as num?)?.toInt(),
   order: json['order'] == null
       ? null
-      : Order15.fromJson(json['order'] as Map<String, dynamic>),
+      : Order17.fromJson(json['order'] as Map<String, dynamic>),
   payload: json['payload'] as Map<String, dynamic>,
   refs: json['refs'] as Map<String, dynamic>,
+  unallocatedPayments: (json['unallocated_payments'] as List<dynamic>)
+      .map((e) => UnallocatedPayments3.fromJson(e as Map<String, dynamic>))
+      .toList(),
   resolvedAt: json['resolved_at'] as String?,
   resolvedBy: json['resolved_by'] == null
       ? null
@@ -62,6 +65,7 @@ Map<String, dynamic> _$Errors2ToJson(Errors2 instance) => <String, dynamic>{
   'order': instance.order,
   'payload': instance.payload,
   'refs': instance.refs,
+  'unallocated_payments': instance.unallocatedPayments,
   'resolved_at': instance.resolvedAt,
   'resolved_by': instance.resolvedBy,
   'resolution': instance.resolution,

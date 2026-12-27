@@ -7,23 +7,23 @@ part of 'data13.dart';
 // **************************************************************************
 
 Data13 _$Data13FromJson(Map<String, dynamic> json) => Data13(
-  token: json['token'] as String,
-  syncKey: json['sync_key'] == null
+  zone: Zone.fromJson(json['zone'] as Map<String, dynamic>),
+  branch: Branch.fromJson(json['branch'] as Map<String, dynamic>),
+  deliveryPrice: json['delivery_price'] as String,
+  minOrderAmount: json['min_order_amount'] as String,
+  freeDeliveryApplies: json['free_delivery_applies'] as bool,
+  meetsMinOrder: json['meets_min_order'] as bool?,
+  eta: json['eta'] == null
       ? null
-      : SyncKey.fromJson(json['sync_key'] as Map<String, dynamic>),
-  device: Device8.fromJson(json['device'] as Map<String, dynamic>),
-  store: json['store'] == null
-      ? null
-      : Store.fromJson(json['store'] as Map<String, dynamic>),
-  branch: json['branch'] == null
-      ? null
-      : Branch2.fromJson(json['branch'] as Map<String, dynamic>),
+      : Eta.fromJson(json['eta'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data13ToJson(Data13 instance) => <String, dynamic>{
-  'token': instance.token,
-  'sync_key': instance.syncKey,
-  'device': instance.device,
-  'store': instance.store,
+  'zone': instance.zone,
   'branch': instance.branch,
+  'delivery_price': instance.deliveryPrice,
+  'min_order_amount': instance.minOrderAmount,
+  'free_delivery_applies': instance.freeDeliveryApplies,
+  'meets_min_order': instance.meetsMinOrder,
+  'eta': instance.eta,
 };

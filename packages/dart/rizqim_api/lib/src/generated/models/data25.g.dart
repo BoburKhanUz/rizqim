@@ -7,15 +7,11 @@ part of 'data25.dart';
 // **************************************************************************
 
 Data25 _$Data25FromJson(Map<String, dynamic> json) => Data25(
-  orderUuid: json['order_uuid'] as String,
-  orderNumber: json['order_number'] as String?,
-  status: json['status'] as String,
-  paymentUrl: json['payment_url'],
+  preferences: (json['preferences'] as List<dynamic>)
+      .map((e) => Preferences2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data25ToJson(Data25 instance) => <String, dynamic>{
-  'order_uuid': instance.orderUuid,
-  'order_number': instance.orderNumber,
-  'status': instance.status,
-  'payment_url': instance.paymentUrl,
+  'preferences': instance.preferences,
 };

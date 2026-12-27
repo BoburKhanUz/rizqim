@@ -148,6 +148,9 @@ abstract class PosCustomerAccountsApi {
   /// `amount` (at most the debt), `tender` cash|card|qr (`card_type`, `transaction_id`), `note`. Issues a CREDIT.
   /// receipt (`fiscal_receipt_uuid`); the owner is told on Telegram. The `Idempotency-Key` header is required.
   ///
+  /// A `cash` repayment goes into a drawer: it is taken on a terminal whose shift is open and belongs to that shift.
+  /// (its X/Z counts it); otherwise 409 `repayment_needs_shift`. Card and QR repayments need no shift.
+  ///
   /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
   @POST('/v1/pos/customer-accounts/{uuid}/repayments')
   Future<PostV1PosCustomerAccountsUuidRepaymentsResponse> customerAccountRepay({

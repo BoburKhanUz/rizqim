@@ -4,19 +4,36 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'receipt2.dart';
+import 'dishes4.dart';
+import 'batches4.dart';
 
 part 'data277.g.dart';
 
 @JsonSerializable()
 class Data277 {
-  const Data277({required this.already, required this.receipt});
+  const Data277({
+    required this.branchId,
+    required this.seesMoney,
+    required this.from,
+    required this.to,
+    required this.storeHasRecipes,
+    required this.dishes,
+    required this.batches,
+  });
 
   factory Data277.fromJson(Map<String, Object?> json) =>
       _$Data277FromJson(json);
 
-  final bool already;
-  final Receipt2 receipt;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'sees_money')
+  final bool seesMoney;
+  final String from;
+  final String to;
+  @JsonKey(name: 'store_has_recipes')
+  final bool storeHasRecipes;
+  final List<Dishes4> dishes;
+  final List<Batches4> batches;
 
   Map<String, Object?> toJson() => _$Data277ToJson(this);
 }

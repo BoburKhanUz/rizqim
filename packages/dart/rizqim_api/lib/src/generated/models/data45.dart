@@ -4,26 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'business_day.dart';
-import 'days2.dart';
+import 'write_off.dart';
+import 'batch.dart';
 
 part 'data45.g.dart';
 
 @JsonSerializable()
 class Data45 {
-  const Data45({
-    required this.branchId,
-    required this.businessDay,
-    required this.days,
-  });
+  const Data45({required this.writeOff, required this.batch});
 
   factory Data45.fromJson(Map<String, Object?> json) => _$Data45FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'business_day')
-  final BusinessDay businessDay;
-  final List<Days2> days;
+  @JsonKey(name: 'write_off')
+  final WriteOff writeOff;
+  final Batch batch;
 
   Map<String, Object?> toJson() => _$Data45ToJson(this);
 }

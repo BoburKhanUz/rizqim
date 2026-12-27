@@ -7,7 +7,7 @@ part of 'order_item.dart';
 // **************************************************************************
 
 OrderItem _$OrderItemFromJson(Map<String, dynamic> json) => OrderItem(
-  batchQuantity: json['batch_quantity'] as String?,
+  kitchenStatus: KitchenItemStatus.fromJson(json['kitchen_status'] as String),
   orderId: (json['order_id'] as num).toInt(),
   productVariantId: (json['product_variant_id'] as num?)?.toInt(),
   productName: json['product_name'] as String,
@@ -30,8 +30,8 @@ OrderItem _$OrderItemFromJson(Map<String, dynamic> json) => OrderItem(
       .toList(),
   modifiersTotal: json['modifiers_total'] as String,
   batchId: (json['batch_id'] as num?)?.toInt(),
+  batchQuantity: json['batch_quantity'] as String?,
   id: (json['id'] as num).toInt(),
-  kitchenStatus: KitchenItemStatus.fromJson(json['kitchen_status'] as String),
   readyAt: json['ready_at'] == null
       ? null
       : DateTime.parse(json['ready_at'] as String),
@@ -54,10 +54,8 @@ OrderItem _$OrderItemFromJson(Map<String, dynamic> json) => OrderItem(
   voidReason: json['void_reason'] as String?,
   seatNo: (json['seat_no'] as num?)?.toInt(),
   note: json['note'] as String?,
-  brand: json['brand'] == null
-      ? null
-      : Brand.fromJson(json['brand'] as Map<String, dynamic>),
-  priceSource: json['price_source'] as String?,
+  clientLineId: json['client_line_id'] as String?,
+  unavailableReason: json['unavailable_reason'] as String?,
   setParts: (json['set_parts'] as List<dynamic>?)
       ?.map((e) => e as Map<String, dynamic>)
       .toList(),
@@ -77,7 +75,10 @@ OrderItem _$OrderItemFromJson(Map<String, dynamic> json) => OrderItem(
       .toList(),
   comboParentId: (json['combo_parent_id'] as num?)?.toInt(),
   brandId: (json['brand_id'] as num?)?.toInt(),
-  clientLineId: json['client_line_id'] as String?,
+  brand: json['brand'] == null
+      ? null
+      : Brand.fromJson(json['brand'] as Map<String, dynamic>),
+  priceSource: json['price_source'] as String?,
   comboChildren: (json['combo_children'] as List<dynamic>?)
       ?.map((e) => OrderItem.fromJson(e as Map<String, dynamic>))
       .toList(),
@@ -139,6 +140,7 @@ Map<String, dynamic> _$OrderItemToJson(OrderItem instance) => <String, dynamic>{
   'combo_parent_id': instance.comboParentId,
   'brand_id': instance.brandId,
   'brand': instance.brand,
+  'unavailable_reason': instance.unavailableReason,
   'combo_children': instance.comboChildren,
   'combo_parent': instance.comboParent,
   'order': instance.order,

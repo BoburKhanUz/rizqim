@@ -86,6 +86,36 @@ class _OrdersApi implements OrdersApi {
   }
 
   @override
+  Future<PostV1OrdersPreviewResponse> orderPreview({
+    required V1OrdersPreviewRequestBody body,
+  }) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    final _headers = <String, dynamic>{};
+    final _data = <String, dynamic>{};
+    _data.addAll(body.toJson());
+    final _options = _setStreamType<PostV1OrdersPreviewResponse>(
+      Options(method: 'POST', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/v1/orders/preview',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch<Map<String, Object?>>(_options);
+    late PostV1OrdersPreviewResponse _value;
+    try {
+      _value = PostV1OrdersPreviewResponse.fromJson(_result.data!);
+    } on Object catch (e, s) {
+      errorLogger?.logError(e, s, _options, response: _result);
+      rethrow;
+    }
+    return _value;
+  }
+
+  @override
   Future<PostV1OrdersUuidAssignCourierResponse> orderAssignCourier({
     required String uuid,
     required V1OrdersUuidAssignCourierRequestBody body,
@@ -170,6 +200,35 @@ class _OrdersApi implements OrdersApi {
     late PostV1OrdersUuidCompleteResponse _value;
     try {
       _value = PostV1OrdersUuidCompleteResponse.fromJson(_result.data!);
+    } on Object catch (e, s) {
+      errorLogger?.logError(e, s, _options, response: _result);
+      rethrow;
+    }
+    return _value;
+  }
+
+  @override
+  Future<PostV1OrdersUuidPaymentLinkResponse> orderPaymentLink({
+    required String uuid,
+  }) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    final _headers = <String, dynamic>{};
+    const Map<String, dynamic>? _data = null;
+    final _options = _setStreamType<PostV1OrdersUuidPaymentLinkResponse>(
+      Options(method: 'POST', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/v1/orders/${uuid}/payment-link',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch<Map<String, Object?>>(_options);
+    late PostV1OrdersUuidPaymentLinkResponse _value;
+    try {
+      _value = PostV1OrdersUuidPaymentLinkResponse.fromJson(_result.data!);
     } on Object catch (e, s) {
       errorLogger?.logError(e, s, _options, response: _result);
       rethrow;

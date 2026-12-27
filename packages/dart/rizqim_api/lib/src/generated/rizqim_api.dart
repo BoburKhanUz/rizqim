@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 import 'broadcast/broadcast_api.dart';
 import 'addresses/addresses_api.dart';
 import 'analytics/analytics_api.dart';
+import 'stores/stores_api.dart';
 import 'auth/auth_api.dart';
 import 'catalog/catalog_api.dart';
 import 'client_errors/client_errors_api.dart';
@@ -93,7 +94,6 @@ import 'reports/reports_api.dart';
 import 'kitchen/kitchen_api.dart';
 import 'staff_orders/staff_orders_api.dart';
 import 'ovqatxona_arizasi/ovqatxona_arizasi_api.dart';
-import 'stores/stores_api.dart';
 import 'fallback/fallback_api.dart';
 
 /// Rizqim API `v1.0.0`.
@@ -117,6 +117,7 @@ class RizqimApi {
   BroadcastApi? _broadcast;
   AddressesApi? _addresses;
   AnalyticsApi? _analytics;
+  StoresApi? _stores;
   AuthApi? _auth;
   CatalogApi? _catalog;
   ClientErrorsApi? _clientErrors;
@@ -203,7 +204,6 @@ class RizqimApi {
   KitchenApi? _kitchen;
   StaffOrdersApi? _staffOrders;
   OvqatxonaArizasiApi? _ovqatxonaArizasi;
-  StoresApi? _stores;
   FallbackApi? _fallback;
 
   BroadcastApi get broadcast =>
@@ -214,6 +214,8 @@ class RizqimApi {
 
   AnalyticsApi get analytics =>
       _analytics ??= AnalyticsApi(_dio, baseUrl: _baseUrl);
+
+  StoresApi get stores => _stores ??= StoresApi(_dio, baseUrl: _baseUrl);
 
   AuthApi get auth => _auth ??= AuthApi(_dio, baseUrl: _baseUrl);
 
@@ -471,8 +473,6 @@ class RizqimApi {
 
   OvqatxonaArizasiApi get ovqatxonaArizasi =>
       _ovqatxonaArizasi ??= OvqatxonaArizasiApi(_dio, baseUrl: _baseUrl);
-
-  StoresApi get stores => _stores ??= StoresApi(_dio, baseUrl: _baseUrl);
 
   FallbackApi get fallback =>
       _fallback ??= FallbackApi(_dio, baseUrl: _baseUrl);

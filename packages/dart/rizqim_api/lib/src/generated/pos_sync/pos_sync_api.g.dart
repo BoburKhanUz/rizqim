@@ -126,6 +126,77 @@ class _PosSyncApi implements PosSyncApi {
   }
 
   @override
+  Future<PostV1PosSyncPaymentsPaymentAttachResponse> posSyncAttachPayment({
+    required String payment,
+    required String idempotencyKey,
+    V1PosSyncPaymentsPaymentAttachRequestBody? body,
+  }) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    queryParameters.removeWhere((k, v) => v == null);
+    final _headers = <String, dynamic>{r'Idempotency-Key': idempotencyKey};
+    _headers.removeWhere((k, v) => v == null);
+    final _data = <String, dynamic>{};
+    _data.addAll(body?.toJson() ?? <String, dynamic>{});
+    final _options = _setStreamType<PostV1PosSyncPaymentsPaymentAttachResponse>(
+      Options(method: 'POST', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/v1/pos/sync/payments/${payment}/attach',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch<Map<String, Object?>>(_options);
+    late PostV1PosSyncPaymentsPaymentAttachResponse _value;
+    try {
+      _value = PostV1PosSyncPaymentsPaymentAttachResponse.fromJson(
+        _result.data!,
+      );
+    } on Object catch (e, s) {
+      errorLogger?.logError(e, s, _options, response: _result);
+      rethrow;
+    }
+    return _value;
+  }
+
+  @override
+  Future<PostV1PosSyncPaymentsPaymentRefundResponse> posSyncRefundPayment({
+    required String payment,
+    required String idempotencyKey,
+    required V1PosSyncPaymentsPaymentRefundRequestBody body,
+  }) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    final _headers = <String, dynamic>{r'Idempotency-Key': idempotencyKey};
+    _headers.removeWhere((k, v) => v == null);
+    final _data = <String, dynamic>{};
+    _data.addAll(body.toJson());
+    final _options = _setStreamType<PostV1PosSyncPaymentsPaymentRefundResponse>(
+      Options(method: 'POST', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/v1/pos/sync/payments/${payment}/refund',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch<Map<String, Object?>>(_options);
+    late PostV1PosSyncPaymentsPaymentRefundResponse _value;
+    try {
+      _value = PostV1PosSyncPaymentsPaymentRefundResponse.fromJson(
+        _result.data!,
+      );
+    } on Object catch (e, s) {
+      errorLogger?.logError(e, s, _options, response: _result);
+      rethrow;
+    }
+    return _value;
+  }
+
+  @override
   Future<GetV1PosSyncStatusResponse> posSyncStatus({
     int? queueSize,
     String? oldestAt,
