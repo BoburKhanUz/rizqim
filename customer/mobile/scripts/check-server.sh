@@ -19,7 +19,7 @@ run="$(mktemp -d)"
 pids=()
 made=0
 
-# shellcheck disable=SC2317 # called by the trap
+# shellcheck disable=SC2317,SC2329 # called by the trap
 finish() {
   # Each was started with setsid: its pid is its process group, which takes PHP's worker with it
   for pid in "${pids[@]}"; do kill -- "-$pid" 2> /dev/null || true; done
