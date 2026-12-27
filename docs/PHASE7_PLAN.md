@@ -1,6 +1,7 @@
 # 7-bosqich rejasi: kuryer ilovasi
 
-Holat: **tekshirilgan 26.12.2026, egasi javoblarini kutadi** (13-bo'lim). Kod yozilmagan. Ikki mustaqil tekshiruv
+Holat: **tekshirilgan 26.12.2026; egasi javoblari 27.12.2026 da yozildi** (13-bo'lim). Kod yozilmagan. Naqd pul tartibi
+27.12.2026 da o'zgardi: ishonch limiti (5.4). Ikki mustaqil tekshiruv
 (server va ilova) o'tkazildi; har topilma qanday yopilgani: ilova A.
 Umumiy tartib: [NEXT_STAGES_PLAN.md](NEXT_STAGES_PLAN.md) (3.1 va 3.5), bosqichlar: [ROADMAP.md](ROADMAP.md).
 Tayangan hujjatlar: [AUTH.md](AUTH.md), [PUSH.md](PUSH.md), [ZONES.md](ZONES.md), [BILLING.md](BILLING.md),
@@ -126,8 +127,8 @@ bir marta) egasiga taklif qilinadi (14-bo'lim). Sinov K1 va K2 ni to'xtatmaydi; 
 | Kuryer telefoni mijozga | Bugungidek ko'rinadi |
 | Mijoz javob bermasa kutish | Do'kon sozlamasi `fail_wait_s`, standart 600 (10 daqiqa), 300–1200 |
 | Yetkazib bo'lmasa | Kuryer xabar beradi, `orders.cancel` egasi hal qiladi (Mini App, Telegram tugmasi yoki panel). Ovqat omborga qaytmaydi. Haq yozilmaydi |
-| Haq | Do'kon sozlamasi `pay`: `none` (standart) yoki `per_delivery` + summa. Pulni do'kon o'zi beradi |
-| Naqd pul chegarasi | O'chiq; do'kon yoqsa faqat ogohlantiradi |
+| Haq | Do'kon sozlamasi `pay`: `none` (standart), `per_delivery` + summa (pulni do'kon o'zi beradi) yoki `delivery_fee`: buyurtmadagi yetkazish haqi kuryerniki, naqd buyurtmada uni mijoz pulidan o'zida qoldiradi (5.4) |
+| Naqd pul chegarasi | **Ishonch limiti** (5.4, egasi qarori Q8): har kuryerga, standart 0 so'm, ya'ni naqd buyurtmani olishdan oldin kassaga to'laydi |
 | Maydalash uchun berilgan pul | 7A da hisobdan tashqari (qo'llanmada yoziladi) |
 | Masofa va ETA | To'g'ri chiziq × 1,3; 20 km/soat; 5 daqiqagacha yaxlitlash |
 | Xodimga xabar | `delivery.failed`, "hech kim olmadi", sinxron muammosi, "aloqa yo'q": mavjud `NotificationRouter` (Telegram + push) orqali `orders.assign_courier` egalariga; yetkazib bo'lmagan holatda Telegram tugmalari "Qayta urinish" / "Bekor qilish" |
@@ -243,7 +244,8 @@ yozilmaydi, muammo yozuvi ochiladi. `cash_required` faqat naqd usulga tegishli.
 | Kamomadni yopish | `shortage` (−), sabab majburiy, audit | `courier_cash.manage` | Q3 | o'sha |
 | Bekor qilingan buyurtma puli mijozga qaytdi | `adjustment` (−) | `orders.cancel`, muammo qarori | — | o'sha |
 
-- Sanalgan < balans: qolgani balansda. **Sanalgan > balans: 422 `exceeds_balance`** (pul o'ylab topilmaydi).
+- Sanalgan < balans: qolgani balansda. **Sanalgan > qabul chegarasi (5.4: `B + H + A`): 422 `exceeds_balance`** (pul
+  o'ylab topilmaydi).
   Tekshirishdan oldin o'sha kuryerning `RetryCourierCashBookings` ni kutayotgan yozuvlari kiritiladi.
 - Qabuldan keyin kuryerga push `cash_received` (sanalgan summa bilan); kuryer balans va tarixni har doim ko'radi.
 - Qulf tartibi (kassa): kuryer hisobi → `PosShift::lockForMoney` oxirida, qisqa `lock_timeout` (409 `busy`).
@@ -253,8 +255,56 @@ yozilmaydi, muammo yozuvi ochiladi. `cash_required` faqat naqd usulga tegishli.
 - `orders.payment_status` 7A da o'zgarmaydi. Yetkazilgan naqd buyurtmaning keyingi qaytarimi (`REFUNDED`) kuryer
   puli va haqiga tegmaydi. `cash_in/courier` sotuv emas: fiskal chek chiqmaydi.
 
+### 5.4. Ishonch limiti: oldindan to'lash va keyin topshirish
+
+Egasi qarori (27.12.2026): bozorda kuryer odatda mahsulot pulini oldin to'laydi, mijozning naqd puli o'ziga qoladi.
+Yandex Toshkentda shunday ishlaydi **[T]**: naqd buyurtma qabul qilinganda narxi kuryer balansidan yechiladi, bekor
+bo'lsa qaytadi, ayrim kuryerlarga ishonch limiti beriladi (manbalar: bo'lim oxirida). Bizda ikkala tartib bitta
+sozlama: **limit**. 0 so'm = oldin to'laydi; N so'm = shu summagacha to'lamasdan oladi, keyin topshiradi.
+
+Uch son (hammasi server hisobi, `courier_cash_accounts` qatori qulfi ostida):
+- `balance` (B): kuryer qo'lidagi, do'konga tegishli pul. **Manfiy bo'lishi mumkin**: kuryer oldindan to'lagan.
+- `held` (H): kuryer qo'lidagi, hali puli yozilmagan naqd buyurtmalar summasi = `SUM(deliveries.cash_held_amount)`,
+  `cash_held_by = kuryer`.
+- `limit` (L): `courier_cash_accounts.cash_limit`, bo'sh bo'lsa `courier_settings.cash_limit` (standart 0).
+
+Buyurtma summasi (S) = olinadigan summa (5.3); `delivery_fee` rejimida undan `delivery_price` ayriladi. Onlayn
+to'langan buyurtmada S = 0: kuryer hech narsa to'lamaydi.
+
+| Qadam | Qoida |
+|---|---|
+| Olib ketish (`picked_up`) | `B + H + S ≤ L` bo'lsa o'tadi: `cash_held_by`, `cash_held_amount = S` yoziladi. Aks holda rad `cash_limit`, `data.due = B + H + S − L`. S = 0 bo'lsa tekshirilmaydi (qarzdor kuryer ham onlayn to'langan buyurtmani oladi) |
+| Oldindan to'lash | Mavjud `receive` (kassa yoki kassasiz): `handover` (−). Yuqori chegara endi `B + H + A`, A = kuryerning `accepted` naqd buyurtmalari S yig'indisi. Undan ortig'i 422 `exceeds_balance`: pul o'ylab topilmaydi |
+| Topshirish (`delivered`) | `collected` (+to'liq naqd). `delivery_fee` rejimida shu tranzaksiyada `fee_kept` (−`delivery_price`). `cash_held_*` faqat `collected` yozilgach bo'shaydi (yozuv yiqilsa `RetryCourierCashBookings` ikkalasini birga qiladi). Oldindan to'lagan kuryerda B = 0 ga qaytadi |
+| Mijoz olmadi, bekor bo'ldi | `cash_held_*` **xodim** mahsulotni qabul qilganda bo'shaydi (`/dispatch/deliveries/{uuid}/returned`, `result: received`); kuryerning o'z `returned` amali pulni bo'shatmaydi. Mahsulot qaytmasa `result: lost`: `goods_lost` (+S), kuryer qarzi bo'ladi. Ikkalasi audit bilan |
+| Pulni kuryerga qaytarish | Yangi `payout` (+): kassada `cash_movements` `cash_out`, toifa `courier`; kassasiz do'konda harakatsiz. Eng ko'pi `min(−B, L − B − H)`: qo'lidagi mahsulot qoplanib turadi; ortig'i 422 `exceeds_credit` |
+| Qayta biriktirish, mahsulot yo'lda | `cash_held_*` eski kuryerda qoladi, yangi kuryer `picked_up` bilan tasdiqlaganda (limit tekshiruvi uniki) o'tadi |
+| Limitni o'zgartirish | `staff.manage`, audit. Pasaytirish faqat keyingi olib ketishga ta'sir qiladi |
+
+- **Internetsiz**: mahsulot allaqachon qo'lda, server haqiqatni rad etmaydi. `offline: true` bo'lgan `picked_up`
+  limitdan oshsa ham `applied`, `courier_sync_issues` ga `over_limit` va xodimga xabar. Ilova oflaynda oxirgi ma'lum
+  sonlardan `due` ni hisoblab, "avval kassaga to'lang" deb ko'rsatadi.
+- **Hamma yo'l bir xil**: Mini App va Telegram'dagi "yo'lga chiqdi" ham shu `transition` dan o'tadi: 409 `cash_limit`,
+  matnda to'lanadigan summa. Xodim limitdan oshirib bera oladi: `override_limit: true`, `courier_cash.manage`, audit.
+- Ega va menejer o'zi yetkazsa (`courier_cash.manage`) limit tekshirilmaydi (5.3 dagi `source = self`).
+- Limit mahsulot berishni to'xtatadi, **kassani hech qachon to'xtatmaydi**: to'lov, chek, smena, X va Z o'zgarmaydi.
+  Olib ketish "buyurtma → kuryer hisobi" tartibida, qabul va qaytarish "kuryer hisobi → smena" tartibida qulflaydi.
+- Kamomad (Q3) B da qoladi va limitni band qiladi: limiti 0 kuryer qarzini yopmaguncha yangi naqd buyurtma olmaydi.
+- Smena tugatish (Q5): B > 0 bo'lsa ogohlantirish, B < 0 bo'lsa "do'kon sizga qaytaradi: …".
+- Bayroq `courier_app` o'chiq do'konda va K2 gacha tekshiruv yo'q.
+
+Huquqiy eslatma: O'RQ-1173 (12.12.2026 dan) o'zini o'zi band qilgan kuryerdan alohida bank hisobi yoki elektron hamyonni
+talab qiladi; mijoz naqdini do'konga **shu hisobdan** o'tkazgan summa doirasida o'zida qoldiradi. 7A kuryeri do'kon
+xodimi; o'zini o'zi band qilgan kuryer kassaga naqd to'lashi mumkinmi — yurist savoli, pilotgacha **[F]**.
+Manbalar: [Yandex Pro, naqd buyurtmalar](https://pro.yandex.com/uz-ru/tashkent/knowledge-base/courier/dohod/payment-in-cash),
+[ishonch limiti](https://pro.yandex.com/uz-ru/nukus/knowledge-base/courier/dohod/dostavka-s-nalicnoi-oplatoi-doveritelnyi-limit),
+[UzDaily, qonun izohi](https://www.uzdaily.uz/ru/v-uzbekistane-raziasnili-pravila-raschetov-dlia-kurerov/). Uzum Tezkor
+qoidasi ochiq manbada topilmadi.
+
+### 5.5. Daromad
+
 Daromad (`courier_earnings`): `per_delivery` rejimida `delivered` da qoida nusxasi bilan bitta yozuv (yetkazishga
-unikal). Qoida o'zgarsa faqat keyingilarga ta'sir qiladi. Muvaffaqiyatsiz yetkazishga yozuv yo'q.
+unikal); `delivery_fee` rejimida summa = `delivery_price`. Qoida o'zgarsa faqat keyingilarga ta'sir qiladi. Muvaffaqiyatsiz yetkazishga yozuv yo'q.
 
 ## 6. Sxema
 
@@ -265,15 +315,15 @@ Pul: `numeric(12,2)`.
 
 | Jadval (to'lqin) | Ustunlar | Cheklov va indekslar | Saqlash |
 |---|---|---|---|
-| `courier_settings` (K1) | store_id, offer_mode, offer_timeout_s (180), decline_enabled, confirmation, pickup_requires_ready, max_active (3), fail_wait_s (600), fail_return_after_s (1200), arrival_radius_m (150), tracking_required, track_idle, end_shift_with_cash (`warn`\|`block`), pay_mode, pay_amount, cash_limit? | unikal `(store_id)` | doimiy |
+| `courier_settings` (K1) | store_id, offer_mode, offer_timeout_s (180), decline_enabled, confirmation, pickup_requires_ready, max_active (3), fail_wait_s (600), fail_return_after_s (1200), arrival_radius_m (150), tracking_required, track_idle, end_shift_with_cash (`warn`\|`block`), pay_mode (`none`\|`per_delivery`\|`delivery_fee`), pay_amount, cash_limit (standart 0) | unikal `(store_id)` | doimiy |
 | `courier_shifts` (K1) | id, uuid, store_id, branch_id?, courier_id, device_id?, started_at, ended_at?, end_reason?, needs_reassign, deliveries_count, cash_collected, earnings | unikal qisman `(courier_id) WHERE ended_at IS NULL`; `(store_id, ended_at)` | doimiy |
-| `deliveries` (K1) | id, uuid, store_id, branch_id?, order_id, courier_id?, courier_kind (`own`; `fleet` 7B), state, source (`app`, `legacy`), offer_expires_at?, offers_count, assigned_by?, sequence, accepted_at?, picked_up_at?, arrived_at?, failed_at?, completed_at?, returned_at?, handover_pending, return_pending, cash_to_collect, cash_booked_at?, confirm_mode, confirm_result?, code_attempts, disputed, unpaid_online, arrived_lat/lng?, done_lat/lng/accuracy_m?, dropoff_distance_m?, fail_reason?, fail_note?, earning_amount?, version | unikal `(order_id)`; `(courier_id, state)`; `(store_id, branch_id, state)`; qisman `(offer_expires_at) WHERE state = 'offered'` | qator doimiy; **`arrived_*` va `done_*` koordinatalari 30 kundan keyin tozalanadi** (masofa qoladi) |
+| `deliveries` (K1) | id, uuid, store_id, branch_id?, order_id, courier_id?, courier_kind (`own`; `fleet` 7B), state, source (`app`, `legacy`), offer_expires_at?, offers_count, assigned_by?, sequence, accepted_at?, picked_up_at?, arrived_at?, failed_at?, completed_at?, returned_at?, handover_pending, return_pending, cash_to_collect, cash_booked_at?, cash_held_by?, cash_held_amount?, confirm_mode, confirm_result?, code_attempts, disputed, unpaid_online, arrived_lat/lng?, done_lat/lng/accuracy_m?, dropoff_distance_m?, fail_reason?, fail_note?, earning_amount?, version | unikal `(order_id)`; `(courier_id, state)`; `(store_id, branch_id, state)`; qisman `(offer_expires_at) WHERE state = 'offered'`; qisman `(cash_held_by) WHERE cash_held_by IS NOT NULL` | qator doimiy; **`arrived_*` va `done_*` koordinatalari 30 kundan keyin tozalanadi** (masofa qoladi) |
 | `delivery_events` (K1) | id, store_id, delivery_id, courier_id?, actor_id?, type, source, occurred_at, received_at, op_id?, payload jsonb (kod va koordinatasiz) | `(delivery_id, id)`; unikal qisman `(store_id, op_id)` | 180 kun |
 | `delivery_declines` (K1) | id, store_id, delivery_id, courier_id, reason, note?, created_at | unikal `(delivery_id, courier_id)` | 180 kun |
 | `courier_ops` (K1) | id, store_id, op_id, courier_id, device_id?, seq, type, delivery_id?, status, reason?, occurred_at, received_at | unikal `(store_id, op_id)`; `(courier_id, id)` | 30 kun |
 | `courier_sync_issues` (K1) | id, uuid, store_id, branch_id?, courier_id, delivery_id?, op_id?, type, reason, payload jsonb (kodsiz), resolved_by?, resolved_at?, decision? | `(store_id, resolved_at)` | doimiy |
-| `courier_cash_accounts` (K2) | id, store_id, courier_id, balance | unikal `(store_id, courier_id)` | doimiy |
-| `courier_cash_entries` (K2) | id, uuid, store_id, branch_id?, courier_id, type (`collected`, `handover`, `shortage`, `non_cash`, `adjustment`), amount (ishorali), balance_before, balance_after, order_id?, delivery_id?, handover_id?, performed_by?, note?, created_at | unikal qisman `(delivery_id) WHERE type = 'collected'`; `(courier_id, id)` | doimiy |
+| `courier_cash_accounts` (K2) | id, store_id, courier_id, balance (manfiy bo'lishi mumkin), cash_limit? | unikal `(store_id, courier_id)` | doimiy |
+| `courier_cash_entries` (K2) | id, uuid, store_id, branch_id?, courier_id, type (`collected`, `handover`, `payout`, `fee_kept`, `goods_lost`, `shortage`, `non_cash`, `adjustment`), amount (ishorali), balance_before, balance_after, order_id?, delivery_id?, handover_id?, performed_by?, note?, created_at | unikal qisman `(delivery_id, type) WHERE type IN ('collected', 'fee_kept', 'goods_lost')`; `(courier_id, id)` | doimiy |
 | `courier_cash_handovers` (K2) | id, uuid, store_id, branch_id?, courier_id, balance_before, counted_amount, source (`till`, `staff`, `self`), received_by, shift_id?, cash_movement_id?, note?, created_at | `(courier_id, id)` | doimiy |
 | `courier_earnings` (K2) | id, uuid, store_id, branch_id?, courier_id, kind (`delivery`, `adjustment`), amount, delivery_id?, rule jsonb, business_date, created_at | unikal qisman `(delivery_id) WHERE kind = 'delivery'`; `(courier_id, business_date)` | doimiy |
 
@@ -328,7 +378,7 @@ Delivery {uuid, order_uuid, order_code, state, version, sequence, offer_expires_
   dropoff {address, entrance?, floor?, apartment?, note?, lat?, lng?},
   customer {first_name, phone} | null,          // yakundan 2 soat keyin va tarixda null
   items [{name, quantity, note?}],
-  payment {method, paid, cash_to_collect, total, delivery_fee},
+  payment {method, paid, cash_to_collect, total, delivery_fee, due_at_pickup},   // 5.4: hozir olib ketsa to'lanadigan summa
   confirmation "none"|"code", code_attempts_left?,
   earning?,
   flags {disputed, far_from_dropoff, handover_pending, return_pending, unpaid_online},
@@ -343,7 +393,7 @@ CashEntry {uuid, type, amount, balance_after, order_code?, note?, created_at}
 
 | Metod, yo'l | So'rov | Javob `data` | Xato `reason` | Takror |
 |---|---|---|---|---|
-| `GET /courier/me` | — | `{courier {id, name, phone, store, branch?, permissions[]}, shift?, ingest?, settings {offer_mode, offer_timeout_s, decline_enabled, decline_reasons[], confirmation, fail_reasons[], fail_wait_s, fail_return_after_s, arrival_radius_m, max_active, tracking_required, end_shift_with_cash, pay_mode}, gps {active {sample_s, min_distance_m, upload_s}, idle {…}?, paused {heartbeat_s}, max_batch, max_age_s} \| null, cash {balance}, release {state, latest, url}, server_time, rev}` | — | ETag |
+| `GET /courier/me` | — | `{courier {id, name, phone, store, branch?, permissions[]}, shift?, ingest?, settings {offer_mode, offer_timeout_s, decline_enabled, decline_reasons[], confirmation, fail_reasons[], fail_wait_s, fail_return_after_s, arrival_radius_m, max_active, tracking_required, end_shift_with_cash, pay_mode}, gps {active {sample_s, min_distance_m, upload_s}, idle {…}?, paused {heartbeat_s}, max_batch, max_age_s} \| null, cash {balance, held, limit}, release {state, latest, url}, server_time, rev}` | — | ETag |
 | `POST /courier/shift/start` | `{device_uuid, takeover?, lat?, lng?}` | `{shift, ingest?, gps?}` | 403 `blocked`; 409 `shift_on_other_device` (`data.takeover: true`); 422 `notifications_required`; 426 | ochiq smena |
 | `POST /courier/shift/end` | `{}` | `{shift}` | 409 `active_deliveries` (`data.deliveries[]`), `cash_in_hand` (`data.balance`) | 200 |
 | `GET /courier/deliveries?scope=active` | — | `{deliveries[], rev}` | — | ETag |
@@ -352,7 +402,7 @@ CashEntry {uuid, type, amount, balance_after, order_code?, note?, created_at}
 | `POST /courier/deliveries/{uuid}/accept` | `{}` | `{state, version}` | 409 `offer_expired`, `not_assigned` | 200 |
 | `POST /courier/deliveries/{uuid}/decline` | `{reason, note?}` | `{}` | 403 `decline_disabled`; 409 `already_picked_up`, `not_assigned` | 200 |
 | `POST /courier/sync` | `{device_uuid, sent_at, ops: [{op_id (UUIDv7), seq, type, delivery_uuid, occurred_at, offline, payload}]}` (1–50) | `{results: [{op_id, status, reason?, data?, delivery?}], rev, server_time}` | 422 (shakl: hech biri qo'llanmaydi); 403 `device_mismatch` | `op_id` |
-| `GET /courier/cash` | — | `{balance, entries: CashEntry[] (oxirgi 50), next_cursor?}` | — | — |
+| `GET /courier/cash` | — | `{balance, held, limit, entries: CashEntry[] (oxirgi 50), next_cursor?}` | — | — |
 | `GET /courier/earnings?from&to` | — | `{total, deliveries, cash_collected, days [{date, deliveries, amount}]}` | — | — |
 | `POST /courier/locations` (K3) | `{points: [{t, lat, lng, acc, spd?, hdg?, bat?, mock?}] (0–50), sent_at}`, gzip mumkin | `{accepted, upload_s, sample_s, rev, shift "open"\|"ended"}` | 401 `ingest_invalid`; 429; 503 `geo_unavailable` | zararsiz |
 
@@ -365,13 +415,13 @@ CashEntry {uuid, type, amount, balance_after, order_code?, note?, created_at}
   to'ldiriladi (`accepted` holatida `delivered` kelsa `picked_up` `source = app` bilan yoziladi), rad etilmaydi.
 - Amal avval `courier_ops` qatorini egallaydi (unikal `(store_id, op_id)`); bir vaqtdagi takror indeksda kutadi va
   saqlangan natijani oladi. Har amal o'z tranzaksiyasida.
-- Keyin o'tishi mumkin bo'lgan rad (`not_ready`, `wait_required` + `data.wait_s`, onlayn `code_invalid` +
+- Keyin o'tishi mumkin bo'lgan rad (`not_ready`, `cash_limit`, `wait_required` + `data.wait_s`, onlayn `code_invalid` +
   `data.attempts_left`) `op_id` ni sarflaydi: kuryer qayta bosganda ilova **yangi** `op_id` yaratadi.
 - Tarmoq xatosi, 5xx, 429: o'sha tana qayta yuboriladi (2, 4, 8 … 60 s).
 
 | `type` | `payload` | `rejected` sabablari |
 |---|---|---|
-| `picked_up` | `{}` | `not_assigned`, `order_canceled`, `not_ready`, `invalid_state`, `too_old` |
+| `picked_up` | `{}` | `not_assigned`, `order_canceled`, `not_ready`, `invalid_state`, `too_old`, `cash_limit` + `data.due` (faqat `offline: false`; K1-S0 da shartnomaga kiradi, K2 da ishlaydi) |
 | `arrived` | `{lat?, lng?, acc?, far?}` | `not_assigned`, `order_canceled`, `invalid_state`, `too_old` |
 | `delivered` | `{code?, cash_collected, lat?, lng?, acc?}` | yuqoridagilar + `confirmation_required`, `code_invalid` (`offline: false`), `code_locked` (5 xato; hisob `sync` va Mini App `/complete` uchun umumiy), `cash_required` |
 | `failed` | `{reason, note?, call_attempts?, lat?, lng?}` | yuqoridagilar + `wait_required` |
@@ -388,14 +438,17 @@ CashEntry {uuid, type, amount, balance_after, order_code?, note?, created_at}
 | `POST /dispatch/deliveries/{uuid}/release` | o'sha | → `{}` | 409 `already_picked_up` |
 | `POST /dispatch/deliveries/{uuid}/resolve-failure` | `retry`: o'sha; `cancel`: `orders.cancel` | `{decision, cancel_reason?}` → `Delivery` | 409 `not_failed` |
 | `POST /dispatch/deliveries/{uuid}/override-confirm` | `orders.assign_courier` | `{reason}` → `Delivery` (7-o'tish, `override`, audit) | 409 `final_state` |
-| `POST /dispatch/deliveries/{uuid}/returned` | o'sha | → `Delivery` | 409 `invalid_state` |
+| `POST /dispatch/deliveries/{uuid}/returned` | o'sha; `lost`: `courier_cash.manage` | `{result "received"\|"lost", note?}` → `Delivery` (5.4; kuryer `returned` dan keyin ham, `cash_held_by` bo'sh bo'lmasa) | 409 `invalid_state` |
 | `GET /dispatch/issues`, `POST /dispatch/issues/{uuid}/resolve` | `orders.cancel` | `{decision "mark_delivered"\|"dismiss"\|"cash_kept"\|"cash_returned", note}` (5.2) | 422 `decision_not_allowed`; 409 |
-| `GET /dispatch/cash` | `courier_cash.manage` | → `[{courier, balance, last_received_at?}]` | — |
+| `GET /dispatch/cash` | `courier_cash.manage` | → `[{courier, balance, held, limit, max_receivable, max_payout, last_received_at?}]` | — |
+| `PUT /dispatch/cash/{courier_id}/limit` | `staff.manage` | `{cash_limit \| null}` → `{limit}` (audit) | 422 |
+| `POST /dispatch/cash/{courier_id}/payout` | `courier_cash.manage` | `{amount, note?}` → `{balance}` | 422 `exceeds_credit` |
 | `POST /dispatch/cash/{courier_id}/receive` | o'sha | `{counted_amount, note?}` → `{handover_uuid, balance}` | 422 `exceeds_balance`, `nothing_to_hand_over` |
 | `POST /dispatch/cash/{courier_id}/non-cash` | o'sha | `{order_uuid, note}` → `{balance}` | 422 `not_collected` |
 | `POST /dispatch/cash/{courier_id}/shortage` | o'sha | `{amount, reason}` → `{balance}` (audit) | 422 `exceeds_balance` |
 | `GET/PUT /dispatch/settings` | `staff.manage` | `courier_settings` (audit) | 422 |
-| `GET /pos/courier-cash` | `pos.cash_in_out` | → do'konning balansi bor kuryerlari | — |
+| `GET /pos/courier-cash` | `pos.cash_in_out` | → `[{courier, balance, held, limit, max_receivable, max_payout, due_orders [{order_code, due}]}]`: balansi yoki to'lanadigan buyurtmasi bor kuryerlar | — |
+| `POST /pos/courier-cash/{courier_id}/payout` | o'sha | `{amount, shift_uuid, note?}` → `{cash_movement_uuid, balance}` | 422 `exceeds_credit`, `shift_closed`; 409 `busy` |
 | `POST /pos/courier-cash/{courier_id}/receive` | o'sha | `{counted_amount, shift_uuid, note?}` → `{handover_uuid, cash_movement_uuid, balance}` | 422 `exceeds_balance`, `shift_closed`; 409 `busy` |
 | `GET /pos/shifts/{uuid}/courier-cash` | smena hisobotini ko'ruvchi | → `{received, outstanding [{courier, balance}]}` | — |
 | `GET /orders/{uuid}/tracking` (K3) | mijozning o'z buyurtmasi | → `{state, courier {first_name}, position {lat, lng, age_s}?, eta_minutes?, next_poll_s}`; ETag | 404 |
@@ -509,12 +562,12 @@ Bog'liqlik: K1; boshqa agentlarning `ShiftService`/`ShiftReport` ishi merge bo'l
 | Kod | Ish | Fayl maydoni | Avval yiqiladigan test |
 |---|---|---|---|
 | K2-S0 | Shartnoma: K2 migratsiyalari, yo'llar (501), fiksturalar, spetsifikatsiya, TS va Dart; tekshiruvlar (son 48); kassa bootstrap'ida `features.courier_app` | K1-S0 dagidek + `app/Domain/Pos/Setup` (bitta maydon) | 6-bo'lim tekshiruvlari; maydonsiz kassa bugungidek |
-| K2-S3 | Pul: hisob, yozuvlar, `receive` (kassa va kassasiz), o'zi yetkazgan menejer, `non-cash`, kamomad, `RetryCourierCashBookings`, `/pos/shifts/{uuid}/courier-cash`, `cash_received` pushi, `end_shift_with_cash` | `app/Domain/Courier/Cash`, `app/Domain/Pos/Shifts/CashMovementType.php` (bitta toifa), `routes/api_pos_billing.php` (bitta guruh) | takror va parallelda yetkazishga bitta `collected`; balans = yozuvlar yig'indisi (xossa testi); ikki marta bosish = bitta `cash_movements`; sanalgan > balans 422; ega yetkazsa balans 0, ikki yozuv; kuryersiz yoki `unpaid_online` da yozuv yo'q; Mini App orqali topshirilgan naqd buyurtma balansga tushadi; kuryer jadvallari o'chirilgan holda smena ochish, yopish, X, Z yashil; A do'kon B ni o'qimaydi |
+| K2-S3 | Pul: hisob, yozuvlar, `receive` (kassa va kassasiz), o'zi yetkazgan menejer, `non-cash`, kamomad, `RetryCourierCashBookings`, `/pos/shifts/{uuid}/courier-cash`, `cash_received` pushi, `end_shift_with_cash`; **ishonch limiti (5.4)**: `cash_limit` tekshiruvi, `payout`, `goods_lost`, `fee_kept`, `over_limit` | `app/Domain/Courier/Cash`, `app/Domain/Pos/Shifts/CashMovementType.php` (bitta toifa), `routes/api_pos_billing.php` (bitta guruh) | takror va parallelda yetkazishga bitta `collected`; balans = yozuvlar yig'indisi (xossa testi); ikki marta bosish = bitta `cash_movements`; sanalgan > balans 422; ega yetkazsa balans 0, ikki yozuv; kuryersiz yoki `unpaid_online` da yozuv yo'q; Mini App orqali topshirilgan naqd buyurtma balansga tushadi; kuryer jadvallari o'chirilgan holda smena ochish, yopish, X, Z yashil; A do'kon B ni o'qimaydi. **5.4**: limit 0: to'lamasdan olish `cash_limit`, to'lagach o'tadi, topshirgach B = 0; ikki parallel olib ketish limitdan birga o'tolmaydi; onlayn to'langan buyurtma limitsiz; oflayn olib ketish `applied` + `over_limit`; mijoz olmasa kuryerning o'z `returned` i pulni bo'shatmaydi, xodim qabul qilgach `payout`; `payout` qo'ldagi mahsulotni ochiq qoldirmaydi; Mini App va Telegram yo'li ham to'xtaydi |
 | K2-S4 | Daromad: `per_delivery`, yozuvlar, `/courier/earnings` | `app/Domain/Courier/Earnings` | qoida o'zgarishi faqat keyingilarga; takrorda bitta; muvaffaqiyatsizga yo'q |
-| K2-A5 | Ilova: balans va tarix, `cash_received` xabari, daromad, tarix; smena tugatishda pul ogohlantirishi yoki to'siq (K1 kancasi orqali) | `courier/lib/src/features/{cash,earnings}`, `courier_data/lib/src/{cash,earnings}` | qabuldan keyin balans yangilanadi; oflaynda eskirgan balans vaqti bilan; `cash_in_hand` 409 tushunarli ko'rsatiladi |
-| K2-P | Kassa: "Kuryerdan pul qabul qilish" (kuryerni tanlash, sanash, tasdiq), X/Z da ma'lumot bloki; **to'lqinda `pos/apps/cashier` va `pos_data` ning yagona agenti** | `pos/apps/cashier/lib/src/features/courier_cash/**`, `features/shift/{x_report_view,z_close_page,shift_report_mapping,shift_page}.dart`, `shell/{routes,destinations}.dart`, `pos/packages/pos_data/lib/src/{pos_data.dart,courier_cash/**,testing/fake_cashier_backend.dart}` | yopiq smena; takror bosish bitta harakat; `courier.cash_changed` hodisasidan keyin smena hisoboti yangilanadi; bayroqsiz kassa bugungidek; blok endpointi xato bersa hisobot chiqadi; kassa e2e yashil |
-| K2-W | Mini App `ManagerDashboard`: "Kuryerdan pul oldim", o'tkazma, kamomad. Panel: balanslar, haq sozlamasi. Mini App "bugungi daromad" serverdan | `customer/miniapp/src/pages/{ManagerDashboard,CourierDashboard}*`, `partner/web` | ikki marta bosish balansni bir marta kamaytiradi |
-| K2-I | Hujjat, e2e kengaytmasi | — | e2e: naqd topshirish → balans → kassada qabul → smena kutilgan naqdi oshadi → daromad mos; kassasiz do'kon: Mini App'dan qabul |
+| K2-A5 | Ilova: "Kassaga to'lang: … so'm" (buyurtmada va olib ketish tugmasida), limit va qo'ldagi summa, balans va tarix, `cash_received` xabari, daromad, tarix; smena tugatishda pul ogohlantirishi yoki to'siq (K1 kancasi orqali) | `courier/lib/src/features/{cash,earnings}`, `courier_data/lib/src/{cash,earnings}` | qabuldan keyin balans yangilanadi; oflaynda eskirgan balans vaqti bilan; `cash_in_hand` 409 tushunarli ko'rsatiladi |
+| K2-P | Kassa: "Kuryerdan pul qabul qilish" (kuryerni tanlash, to'lanadigan buyurtmalari, sanash, tasdiq), "Kuryerga qaytarish", X/Z da ma'lumot bloki; **to'lqinda `pos/apps/cashier` va `pos_data` ning yagona agenti** | `pos/apps/cashier/lib/src/features/courier_cash/**`, `features/shift/{x_report_view,z_close_page,shift_report_mapping,shift_page}.dart`, `shell/{routes,destinations}.dart`, `pos/packages/pos_data/lib/src/{pos_data.dart,courier_cash/**,testing/fake_cashier_backend.dart}` | yopiq smena; takror bosish bitta harakat; `courier.cash_changed` hodisasidan keyin smena hisoboti yangilanadi; bayroqsiz kassa bugungidek; blok endpointi xato bersa hisobot chiqadi; kassa e2e yashil |
+| K2-W | Mini App `ManagerDashboard`: "Kuryerdan pul oldim", "Kuryerga qaytardim", mahsulot qaytdi yoki yo'qoldi, o'tkazma, kamomad. Panel: balanslar, limit (do'kon va kuryer bo'yicha), haq sozlamasi. Mini App "bugungi daromad" serverdan | `customer/miniapp/src/pages/{ManagerDashboard,CourierDashboard}*`, `partner/web` | ikki marta bosish balansni bir marta kamaytiradi |
+| K2-I | Hujjat, e2e kengaytmasi | — | e2e (limit 0): kassaga to'lash → olib ketish → topshirish → balans 0; mijoz olmadi → qaytarish → pul qaytdi. e2e (limit bor): naqd topshirish → balans → kassada qabul → smena kutilgan naqdi oshadi → daromad mos; kassasiz do'kon: Mini App'dan qabul |
 
 Qaytarish: bayroq. Yozilgan `cash_movements` qoladi (pul haqiqati).
 
@@ -578,7 +631,7 @@ faqat nomzod tanlash va taklif muddati ishi almashadi; saqlanadigan marshrut va 
 |---|---|
 | Komissiya = `total_price × stavka`, haq ichida (`CreateOrderAction.php:493`) | asos = `total_price − delivery_price`, 10% |
 | Platforma olgan to'lovda do'konga butun `total_price` (`LedgerService::settlePlatformOrder`) | do'konga `total_price − delivery_price` |
-| Naqd: hech narsa yozilmaydi | kuryer butun naqdni RIZQIM'ga qarzdor; do'konga `total − haq` |
+| Naqd: hech narsa yozilmaydi | Yandex kabi: narx kuryerning ilova balansidan yechiladi, yetmasa ishonch limitidan (egasi yo'nalishi, 27.12.2026); do'konga `total − haq`. Balansni to'ldirish va O'RQ-1173 dagi alohida hisob: F4 da loyihalanadi |
 
 Ikkalasi suratdan o'qiydi: `store` suratida eski va yangi hisob tiyinigacha teng (test). 7A `CreateOrderAction` va
 `LedgerService` ga tegmaydi.
@@ -606,6 +659,7 @@ hisobi va to'lovlar → F5 iPhone (parallel).
 | X14 | Kod oflaynda aylanib o'tiladi | `disputed` + topshirish nuqtasi xodimga |
 | X15 | Bayroq buyurtma o'rtasida yoqiladi | `deliveries` qatori birinchi murojaatda (`legacy`); test |
 | X16 | Umumiy `pubspec.lock` ga Firebase qo'shilishi POS versiyalarini siljitadi | K0-A da bir marta; POS `android-build` va testlari yashil bo'lishi shart |
+| X19 | Kuryerda oldindan to'lashga pul yetmaydi, buyurtma turib qoladi | Limitni kuryer bo'yicha oshirish; xodim bir marta oshirib bera oladi (`override_limit`); summa qabul qilishdanoq ko'rinadi |
 | X17 | Yo'ldagi buyurtma bekor qilinadi, ovqat qaytmaydi | `return_pending` ro'yxatda ko'rinadi; xodim o'zi yopa oladi; smenani ushlamaydi |
 | X18 | Taklif signali cho'ntakda eshitilmaydi **[TEL]** | Uzun qo'ng'iroq kanali, ikkinchi push, D1 mezoni, zaxira `FLAG_INSISTENT` |
 
@@ -616,6 +670,7 @@ hisobi va to'lovlar → F5 iPhone (parallel).
 | D1 | Yangi buyurtma signali: ilova yopiq, telefon qulflangan, cho'ntakda, tebranish rejimida | 20 urinishdan ≥ 19 tasini kuryer 30 s ichida sezadi, 3 telefonda | **[TEL]** |
 | D2 | Internetsiz birorta amal yo'qolmaydi | e2e: 50 amal oflayn, takror bilan: serverda aynan 50, takror yozuv 0; majburiy chiqishdan keyin ham | CI |
 | D3 | Birorta so'm yo'qolmaydi | balans = yozuvlar yig'indisi (xossa); smena kutilgan naqdi = kassa savdosi + qabul qilingan kuryer puli | CI |
+| D3a | Do'kon limitdan ortiq xavf ko'tarmaydi | har onlayn olib ketishdan keyin `B + H ≤ L` (xossa testi, parallel; `override_limit` va `over_limit` alohida sanaladi) | CI |
 | D4 | Kassa hech qachon kutmaydi | kuryer jadvallari o'chirilgan holda smena ochish, yopish, X, Z yashil | CI |
 | D5 | Tenantlik | `TENANT_RLS=1` bilan hamma kuryer testi; begona do'kon, filial, kuryer: 404; 6-bo'limdagi yopiq dunyo tekshiruvlari | CI |
 | D6 | Mini App buzilmagan | mavjud Mini App kuryer testlari va e2e yashil. Bayroq o'chiq: kuryerning `GET /orders` javobidan (K0 da ataylab qisqartirilgan) boshqa hech bir javob o'zgarmagan; `packages/ts/staff` o'qiydigan har maydon joyida | CI |
@@ -637,8 +692,9 @@ qisman qaytarish; naqdni suiiste'mol qilgan mijozga naqdni yopish.
 
 ## 13. Egasi qarorlari (7A)
 
-Har birida birinchi variant tavsiya etilgan. Javob bo'lmasa tavsiya bilan boshlaymiz; Q6 dan boshqasi keyin
-sozlamadan o'zgaradi.
+Javoblar (27.12.2026): **Q1 (a), Q2 (a), Q3 (a), Q7 (a)** — egasi tanladi. **Q8** — egasi qarori: ishonch limiti, standart
+0 so'm (5.4). **Q4 (a), Q5 (a), Q6 (a)** — tavsiya aytildi, egasi e'tiroz bildirmadi, tavsiya bilan boshlaymiz. Q6 dan
+boshqasi keyin sozlamadan o'zgaradi.
 
 | # | Savol | Variantlar va oqibati |
 |---|---|---|
@@ -649,6 +705,7 @@ sozlamadan o'zgaradi.
 | Q5 | Kuryer do'kon puli qo'lida turib ish kunini tugata oladimi? | **(a)** Ha, ogohlantirish bilan: pul keyingi kuni ham uning hisobida ko'rinib turadi. **(b)** Yo'q, avval pulni topshiradi: xavfsizroq, lekin do'kon yopilgan bo'lsa kuryer ish kunini yopa olmaydi |
 | Q6 | Ilova kuryerlarga qanday tarqatiladi? | **(a)** Google Play (avval yopiq sinov) va zaxira uchun to'g'ridan-to'g'ri fayl: telefon o'zi yangilaydi, pilot Play tekshiruvini kutmaydi. **(b)** Faqat fayl (Telegram yoki sayt orqali): tez, lekin telefon "xavfli" deb ogohlantiradi va 2027 dan baribir Google hisobi kerak. **(c)** Faqat Google Play: toza, lekin birinchi chiqish 2–3 haftaga kechikadi |
 | Q7 | Oldindan to'langan buyurtmada mijoz topilmasa yoki olmasa, pul qanday qaytadi? | **(a)** To'liq qaytariladi, bugungi bekor qilish kabi: do'kon ovqat va yo'l xarajatini ko'taradi. **(b)** Ovqat puli qaytadi, yetkazish haqi qaytmaydi: adolatliroq, lekin qo'shimcha ish (yana bir to'lqin) va ofertada yozilishi kerak |
+| Q8 | Naqd buyurtmada kuryer do'konga pulni qachon beradi? | **Tanlandi**: har kuryerga ishonch limiti. Standart 0: mahsulotni olishdan oldin to'laydi, mijoz puli o'ziniki. Limit berilsa shu summagacha keyin topshiradi |
 
 Egasidan kerak narsalar (qaror emas):
 - **Pilot do'kon va aloqa odami** (ismi va telefoni): kuryerda muammo chiqsa kim javob beradi. K3 tugaguncha; busiz
@@ -661,7 +718,7 @@ Egasidan kerak narsalar (qaror emas):
 ## 14. Keyingi qarorlar (7B, hozir javob shart emas)
 
 - Kuryerlar bilan huquqiy munosabat, soliq, to'lov agenti: yurist va buxgalter (hozir boshlash kerak). Apple hisobi.
-- Yetkazish haqi sonlari va kuryer ulushi; naqd chegarasi (tavsiya 500 000 so'm); to'lov davri (tavsiya haftada bir).
+- Yetkazish haqi sonlari va kuryer ulushi; RIZQIM kuryeriga beriladigan ishonch limiti; to'lov davri (tavsiya haftada bir).
 - Muvaffaqiyatsiz yetkazishga RIZQIM kuryeriga haq; mijozga RIZQIM kuryerining raqami ko'rinishi; do'kon bir vaqtda
   ikki tur kuryerdan foydalanishi; birinchi shahar va dispetcher.
 - Kuryer marshrutini saqlash va muddati; rasm bilan tasdiqlash; ikki marta naqd buyurtmani olmagan mijozga naqdni yopish.
