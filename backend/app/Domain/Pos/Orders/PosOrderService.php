@@ -48,7 +48,6 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -333,10 +332,10 @@ class PosOrderService implements PosOrderOpener
      *
      * @param  list<int>|null  $itemIds
      */
-    public function send(Order $order, int $version, User $actor, ?array $itemIds, ?string $approvalToken = null): Order
+    public function send(Order $order, int $version, User $actor, ?array $itemIds, ?string $approvalToken = null, ?Closure $unavailable = null): Order
     {
-        return $this->mutate($order, $version, $actor, function (Order $order) use ($actor, $itemIds) {
-            $sent = $this->fire($order, $actor, $itemIds);
+        return $this->mutate($order, $version, $actor, function (Order $order) use ($actor, $itemIds, $unavailable) {
+            $sent = $this->fire($order, $actor, $itemIds, $unavailable);
             if ($sent === []) {
                 throw new PosOrderException("Oshxonaga yuboriladigan yangi taom yo'q.", 422, 'nothing_to_send');
             }
@@ -1347,10 +1346,15 @@ class PosOrderService implements PosOrderOpener
      * Sends unsent lines: $itemIds null = every `now` line; else exactly those (held ones included). Returns the ids
      * sent. Starts the order on its first send.
      *
+     * Wave X round 2: `$unavailable` is the offline queue's (PosSyncApplier::send): a flagged pre-order line that
+     * still cannot be taken is told to it (the line, the reason) and left held, and the other lines go on. Without
+     * it (every online send) such a line refuses the whole send: 422 `item_unavailable`.
+     *
      * @param  list<int>|null  $itemIds
+     * @param  (Closure(OrderItem, string): void)|null  $unavailable
      * @return list<int>
      */
-    protected function fire(Order $order, User $actor, ?array $itemIds): array
+    protected function fire(Order $order, User $actor, ?array $itemIds, ?Closure $unavailable = null): array
     {
         $query = OrderItem::where('order_id', $order->id)
             ->where('kitchen_status', KitchenItemStatus::PENDING->value)
@@ -1374,20 +1378,30 @@ class PosOrderService implements PosOrderOpener
         // Audit au3 H3: a pre-order line flagged at "Keldi" took nothing then: its availability is checked now, as for
         // any line; still unavailable: 422 with the reason, nothing sent
         $claimed = false;
-        foreach ($items as $item) {
+        foreach ($items as $key => $item) {
             if ($item->unavailable_reason !== null) {
                 /** @var Branch $branch */
                 $branch = $order->branch;
                 try {
+                    // Under a savepoint of its own (claim()): a refused line leaves nothing half-taken
                     $this->lines->claim($item, $order, $branch, $actor);
                 } catch (ValidationException|\App\Domain\Fiscal\FiscalException $e) {
-                    throw new PosOrderException($this->lines->reasonOf($e), 422, 'item_unavailable', ['item_id' => (int) $item->id]);
+                    if ($unavailable === null) {
+                        throw new PosOrderException($this->lines->reasonOf($e), 422, 'item_unavailable', ['item_id' => (int) $item->id]);
+                    }
+                    $unavailable($item, $this->lines->reasonOf($e));
+                    $items->forget($key);
+
+                    continue;
                 }
                 $claimed = true;
             }
         }
         if ($claimed) {
             $this->charges->recalculate($order);
+        }
+        if ($items->isEmpty()) {
+            return [];
         }
 
         $resolver = app()->bound(KitchenStationResolver::class) ? app(KitchenStationResolver::class) : null;

@@ -24,12 +24,27 @@ use Illuminate\Support\Facades\DB;
  * and `sales.refunded` of THIS shift, never of the closed one); `refunds.pending_qr` — QR refunds asked on this shift
  * the provider has not answered yet (not refunds yet: a warning before the Z, never a refusal).
  *
+ * Wave X round 2: `late_payments` — money the till took offline that reached the server after its shift was closed
+ * (UnallocatedPayments::adoptLate: the till's next shift adopts the payment, `payments.payload.late_sync`). The money
+ * was physically taken during the closed shift: its cash was counted at that close or came into this shift inside
+ * the opening cash, its card slip is in the bank terminal's earlier day total. So it is NOT in `sales.received`,
+ * `sales.net`, `by_tender`, `cards`, `by_channel`, `by_waiter` or `cash.*` of this shift (it would be a shortage of
+ * exactly that amount), and has no drawer row: `late_payments` {count, amount, cash} is its one line. It is revenue of
+ * THIS shift's business day (the closed shift's Z is frozen; DayReport adds the line into `grand_total`). A bill it
+ * pays is a bill of this shift (`sales.bills`, `sales.bills_total`: what was sold), and a refund of it is a refund of
+ * the shift it is given on (`refunds`, `sales.refunded`; cash: a `refund` drawer row, so the expected cash goes down).
+ *
  * What belongs to the shift: payments, refunds, cash movements and bills paid with its id; voided lines of its branch
  * during its time; deposits and repayments (P3-17 tables) taken on its terminal during its time (a cash
  * repayment by its own shift_id, audit au1 F1); deposits refunded
  * on it (booking_payments.refunded_shift_id; cash ones were paid from its drawer). Cash deposits and cash repayments count toward the expected
  * cash, cash deposit refunds against it: the booking and account tables stay the one record of that money (nothing
  * of it is copied into cash_movements, so it can never be counted twice).
+ *
+ * Complimentary bills (audit au3 M2; round 2): a bill a 100% discount took whole is settled with no payment row. It
+ * is a bill and an order of the shift with no takings: in `sales.bills` (so `sales.average_bill` = bills_total / bills
+ * counts it, as the owner's analytics count a delivered order of 0), in `discounts` and `discounts.complimentary`, and
+ * its order is counted in `by_channel[].orders` and `by_waiter[].orders` (amount 0) though no payment names it.
  *
  * P6-22: tips (choy puli) are not revenue: they are their own section (`tips`, App\Domain\Pos\Tips\ShiftTips), never
  * in `sales` or `by_tender`. Cash tips stay in the drawer (cash.tips, read from pos_tips like the deposits) until paid
@@ -47,11 +62,14 @@ final class ShiftReport
 {
     private const COUNT_AMOUNT = 'array{count: int, amount: string}';
 
+    /** Money that reached the server after its shift was closed, adopted by this one (a Z kept before round 2 of wave X has no such key). */
+    public const LATE_PAYMENTS = 'array{count: int, amount: string, cash: string}';
+
     /** One drawer movement, as the X/Z report and POST /pos/shifts/{uuid}/cash-movements show it. */
     public const MOVEMENT = 'array{uuid: string, type: string, category: string|null, amount: string, note: string|null, employee: array{id: int, name: string|null}|null, user: array{id: int, name: string|null}|null, approved_by: int|null, approver?: array{id: int, name: string|null}|null, created_at: string|null}';
 
     /** The fields of the X report (ShiftPresenter::SUMMARY adds the Z report's own). */
-    public const REPORT_FIELDS = 'shift_uuid: string, generated_at: string, period: array{from: string, to: string|null}, sales: array{bills: int, received: string, refunded: string, net: string, bills_total: string, subtotal: string, discount: string, room_fee: string, min_spend_topup: string, service_charge: string, place_fee: string, packaging: string, average_bill: string}, by_tender: list<array{tender: string, count: int, amount: string}>, cards: list<array{card_type: string, count: int, amount: string}>, qr_providers: ' . \App\Domain\Pos\QrPayments\ShiftQrPayments::SHAPE . ', by_channel: list<array{channel: string, orders: int, amount: string}>, by_waiter: list<array{waiter_id: int|null, name: string|null, orders: int, bills: int, amount: string, service_charge: string}>, discounts: array{count: int, amount: string, offline?: ' . self::COUNT_AMOUNT . ', complimentary?: ' . self::COUNT_AMOUNT . '}, continued?: ' . self::COUNT_AMOUNT . ', voids: ' . self::COUNT_AMOUNT . ', batch_writeoffs: ' . \App\Domain\Pos\Menu\ShiftWriteOffs::SHAPE . ', refunds: array{count: int, amount: string, by_method: list<array{method: string, count: int, amount: string}>, late?: ' . self::COUNT_AMOUNT . ', pending_qr?: ' . self::COUNT_AMOUNT . '}, deposits: array{taken: array{count: int, amount: string, cash: string}, applied: ' . self::COUNT_AMOUNT . ', refunded: array{count: int, amount: string, cash: string}}, credit: array{sales: ' . self::COUNT_AMOUNT . ', repayments: array{count: int, amount: string, cash: string}}, tips: ' . \App\Domain\Pos\Tips\ShiftTips::SHAPE . ', vouchers: ' . \App\Domain\Pos\Vouchers\ShiftVouchers::SHAPE . ', banquets: ' . \App\Domain\Pos\Banquet\Payments\ShiftBanquets::SHAPE . ', cash: array{opening: string, sales: string, refunds: string, cash_in: string, cash_out: string, wages: string, purchases: string, deposits: string, deposit_refunds: string, repayments: string, tips: string, tip_payouts: string, vouchers: string, banquets: string, banquet_refunds: string, expected: string}, movements: list<' . self::MOVEMENT . '>';
+    public const REPORT_FIELDS = 'shift_uuid: string, generated_at: string, period: array{from: string, to: string|null}, sales: array{bills: int, received: string, refunded: string, net: string, bills_total: string, subtotal: string, discount: string, room_fee: string, min_spend_topup: string, service_charge: string, place_fee: string, packaging: string, average_bill: string}, by_tender: list<array{tender: string, count: int, amount: string}>, cards: list<array{card_type: string, count: int, amount: string}>, qr_providers: ' . \App\Domain\Pos\QrPayments\ShiftQrPayments::SHAPE . ', by_channel: list<array{channel: string, orders: int, amount: string}>, by_waiter: list<array{waiter_id: int|null, name: string|null, orders: int, bills: int, amount: string, service_charge: string}>, discounts: array{count: int, amount: string, offline?: ' . self::COUNT_AMOUNT . ', complimentary?: ' . self::COUNT_AMOUNT . '}, continued?: ' . self::COUNT_AMOUNT . ', late_payments?: ' . self::LATE_PAYMENTS . ', voids: ' . self::COUNT_AMOUNT . ', batch_writeoffs: ' . \App\Domain\Pos\Menu\ShiftWriteOffs::SHAPE . ', refunds: array{count: int, amount: string, by_method: list<array{method: string, count: int, amount: string}>, late?: ' . self::COUNT_AMOUNT . ', pending_qr?: ' . self::COUNT_AMOUNT . '}, deposits: array{taken: array{count: int, amount: string, cash: string}, applied: ' . self::COUNT_AMOUNT . ', refunded: array{count: int, amount: string, cash: string}}, credit: array{sales: ' . self::COUNT_AMOUNT . ', repayments: array{count: int, amount: string, cash: string}}, tips: ' . \App\Domain\Pos\Tips\ShiftTips::SHAPE . ', vouchers: ' . \App\Domain\Pos\Vouchers\ShiftVouchers::SHAPE . ', banquets: ' . \App\Domain\Pos\Banquet\Payments\ShiftBanquets::SHAPE . ', cash: array{opening: string, sales: string, refunds: string, cash_in: string, cash_out: string, wages: string, purchases: string, deposits: string, deposit_refunds: string, repayments: string, tips: string, tip_payouts: string, vouchers: string, banquets: string, banquet_refunds: string, expected: string}, movements: list<' . self::MOVEMENT . '>';
 
     /** The X report (and, as kept at closing, the Z report's body: ShiftPresenter::SUMMARY). */
     public const REPORT = 'array{' . self::REPORT_FIELDS . '}';
@@ -69,7 +87,11 @@ final class ShiftReport
             ->whereIn('payments.status', ['paid', 'refunded'])
             ->join('orders', 'orders.id', '=', 'payments.order_id')
             ->leftJoin('order_bills', 'order_bills.id', '=', 'payments.bill_id')
-            ->get(['payments.id', 'payments.provider', 'payments.amount', 'payments.card_type', 'payments.order_id', 'orders.channel', 'orders.waiter_id as order_waiter_id', 'order_bills.waiter_id as bill_waiter_id']);
+            ->get(['payments.id', 'payments.provider', 'payments.amount', 'payments.card_type', 'payments.order_id', 'payments.payload', 'orders.channel', 'orders.waiter_id as order_waiter_id', 'order_bills.waiter_id as bill_waiter_id']);
+
+        // Wave X round 2: money that came after its own shift was closed is this shift's `late_payments` line, never
+        // its takings (see the class comment)
+        [$latePayments, $payments] = $payments->partition(fn (Payment $payment) => \App\Domain\Pos\Sync\UnallocatedPayments::isLate($payment));
 
         $byTender = [];
         foreach (PosTender::cases() as $tender) {
@@ -81,15 +103,27 @@ final class ShiftReport
             ->map(fn ($rows, $type) => ['card_type' => (string) $type, 'count' => $rows->count(), 'amount' => $this->sum($rows->pluck('amount'))])
             ->sortKeys()->values()->all();
 
-        $byChannel = $payments->groupBy(fn (Payment $row) => (string) $row->getRawOriginal('channel'))
-            ->map(fn ($rows, $channel) => ['channel' => (string) $channel, 'orders' => $rows->pluck('order_id')->unique()->count(), 'amount' => $this->sum($rows->pluck('amount'))])
-            ->sortKeys()->values()->all();
-
         $bills = OrderBill::query()
             ->where('order_bills.shift_id', $shift->id)
             ->where('order_bills.status', BillStatus::PAID->value)
             ->join('orders', 'orders.id', '=', 'order_bills.order_id')
-            ->get(['order_bills.*', 'order_bills.waiter_id as bill_waiter_id', 'orders.waiter_id as order_waiter_id']);
+            ->get(['order_bills.*', 'order_bills.waiter_id as bill_waiter_id', 'orders.waiter_id as order_waiter_id', 'orders.channel as order_channel']);
+        // Audit au3 M2: bills the discount took whole (settled with no payment row and no receipt). Round 2: their
+        // orders are orders of the shift all the same — counted by channel and by waiter beside the paying ones
+        $complimentary = $bills->filter(fn ($bill) => !Money::of($bill->total)->isPositive() && Money::of($bill->discount)->isPositive());
+
+        $channels = [];
+        foreach ($payments as $row) {
+            $channels[(string) $row->getRawOriginal('channel')][(int) $row->order_id] = true;
+        }
+        foreach ($complimentary as $bill) {
+            $channels[(string) $bill->getAttribute('order_channel')][(int) $bill->order_id] = true;
+        }
+        ksort($channels);
+        $byChannel = [];
+        foreach ($channels as $channel => $orders) {
+            $byChannel[] = ['channel' => (string) $channel, 'orders' => count($orders), 'amount' => $this->sum($payments->filter(fn (Payment $row) => (string) $row->getRawOriginal('channel') === (string) $channel)->pluck('amount'))];
+        }
 
         // The waiter of a bill and of its payments, as in the pay statements (StaffPayMetrics): by the branch's
         // sales_attribution — the waiter stamped on the bill at payment (else the order's), or the order's now
@@ -102,12 +136,17 @@ final class ShiftReport
         $waiterIds = $payments->toBase()->map($waiterOf)->merge($bills->toBase()->map($waiterOf))->filter()->unique()->values();
         $names = User::whereIn('id', $waiterIds)->pluck('name', 'id');
         $byWaiter = [];
-        foreach ($payments->groupBy($waiterOf) as $waiterId => $rows) {
+        // The waiters who took money, and (round 2) those whose only bills are complimentary: no payment row, but
+        // their order and bill are counted (amount 0)
+        $paidBy = $payments->groupBy($waiterOf);
+        $freeBy = $complimentary->toBase()->groupBy($waiterOf);
+        foreach ($paidBy->keys()->merge($freeBy->keys())->unique() as $waiterId) {
+            $rows = $paidBy->get($waiterId) ?? collect();
             $waiterBills = $bills->filter(fn (OrderBill $bill) => $waiterOf($bill) === (int) $waiterId);
             $byWaiter[] = [
                 'waiter_id' => $waiterId ?: null,
                 'name' => $waiterId ? ($names[$waiterId] ?? null) : null,
-                'orders' => $rows->pluck('order_id')->unique()->count(),
+                'orders' => $rows->pluck('order_id')->merge(($freeBy->get($waiterId) ?? collect())->pluck('order_id'))->map(fn ($id) => (int) $id)->unique()->count(),
                 'bills' => $waiterBills->count(),
                 'amount' => $this->sum($rows->pluck('amount')),
                 'service_charge' => $this->sum($waiterBills->pluck('service_charge_amount')),
@@ -120,14 +159,18 @@ final class ShiftReport
             ->where('orders.branch_id', $shift->branch_id)
             ->whereNotNull('order_items.voided_at')
             ->whereNull('order_items.combo_parent_id') // P6-31: a voided combo is one void, not one per part
+            // Money review: a flagged pre-order line the system voided at billing (BillService::voidUnclaimed) took
+            // nothing and was never on a bill: not a line the staff voided
+            ->where(fn ($query) => $query->whereNull('order_items.unavailable_reason')->orWhereNotNull('order_items.voided_by'))
             ->whereBetween('order_items.voided_at', [$from, $to])
             ->selectRaw('count(*) as count, coalesce(sum(order_items.total_price), 0) as amount')
             ->first();
 
-        $refunds = PosRefund::where('shift_id', $shift->id)->get(['method', 'amount', 'origin_shift_id']);
+        $refunds = PosRefund::where('shift_id', $shift->id)->get(['method', 'amount', 'origin_shift_id', 'created_at']);
         // Audit au1 F3: of them, refunds of an earlier shift's payments recorded after its Z (a QR refund the provider
-        // answered late); and QR refunds asked on this shift that still have no answer (a warning for the Z)
-        $lateRefunds = $refunds->whereNotNull('origin_shift_id');
+        // answered late; round 2: unallocated card money given back while no shift was open — recorded before this
+        // shift opened and adopted by it); and QR refunds asked on this shift that still have no answer (a warning)
+        $lateRefunds = $refunds->filter(fn (PosRefund $refund) => $refund->origin_shift_id !== null || ($refund->created_at !== null && $refund->created_at->lte($from)));
         $pendingQr = \App\Models\PosQrRefundAttempt::where('shift_id', $shift->id)
             ->whereIn('status', [\App\Domain\Pos\QrPayments\QrRefundStatus::REQUESTED->value, \App\Domain\Pos\QrPayments\QrRefundStatus::UNKNOWN->value])
             ->pluck('amount');
@@ -163,7 +206,6 @@ final class ShiftReport
         $employees = User::whereIn('id', $movements->pluck('employee_id')->merge($movements->pluck('user_id'))->merge($movements->pluck('approved_by'))->filter()->unique())->pluck('name', 'id');
 
         $received = $this->sum($payments->pluck('amount'));
-        $complimentary = $bills->filter(fn ($bill) => !Money::of($bill->total)->isPositive() && Money::of($bill->discount)->isPositive());
         $refunded = $this->sum($refunds->pluck('amount'));
 
         return [
@@ -208,6 +250,13 @@ final class ShiftReport
             // Wave M5 S6-a: payments taken by a staff member who went on without a PIN ("PIN'siz davom etilgan"; a Z
             // report kept before S6 has no such key)
             'continued' => \App\Domain\Pos\Sync\ContinuedStaff::ofShift($shift),
+            // Wave X round 2: money taken offline in an earlier, closed shift that this one adopted (not in `sales`,
+            // `by_tender` or `cash`)
+            'late_payments' => [
+                'count' => $latePayments->count(),
+                'amount' => $this->sum($latePayments->pluck('amount')),
+                'cash' => $this->sum($latePayments->where('provider', PosTender::CASH->value)->pluck('amount')),
+            ],
             'voids' => ['count' => (int) ($voids->count ?? 0), 'amount' => Money::of($voids->amount ?? 0)->toString()],
             // P6-15: portions of a batch written off at this terminal during the shift (BatchService::writeOff)
             'batch_writeoffs' => app(\App\Domain\Pos\Menu\ShiftWriteOffs::class)->forShift($shift),

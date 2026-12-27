@@ -546,8 +546,7 @@ class FakeCashierBackend {
   Map<int, int> _remaining(Map<String, Object?> order) {
     final Map<int, int> left = <int, int>{
       for (final Map<String, Object?> i in _items(order))
-        if (i['kitchen_status'] != 'void')
-          i['id']! as int: _milli(i['quantity']),
+        if (FakePosState.billable(i)) i['id']! as int: _milli(i['quantity']),
     };
     for (final Map<String, Object?> b in _live(order).where(_settled)) {
       for (final Map<String, Object?> i
@@ -590,6 +589,8 @@ class FakeCashierBackend {
     if (left.isEmpty) {
       return _fail(422, 'nothing_to_bill', "Schyotga tushadigan taom qolmadi.");
     }
+    // BillService::voidUnclaimed: flagged pre-order lines that never went to the kitchen are voided by the system
+    final List<int> dropped = state.voidUnclaimed(order);
     // Ochiq va chiqarilgan schyotlar qayta tuziladi
     for (final Map<String, Object?> b in _billsOf(order)) {
       if (!_settled(b) && b['status'] != 'void') b['status'] = 'void';
@@ -630,10 +631,13 @@ class FakeCashierBackend {
             final Map<String, Object?> line = (i! as Map<Object?, Object?>)
                 .cast<String, Object?>();
             final int id = (line['order_item_id']! as num).toInt();
+            // A till that still lists an auto-voided line: the line is dropped from its spec
+            if (dropped.contains(id)) continue;
             final int q = _milli(line['quantity']);
             part[id] = (part[id] ?? 0) + q;
             covered[id] = (covered[id] ?? 0) + q;
           }
+          if (part.isEmpty && dropped.isNotEmpty) continue;
           parts.add(part);
           guests.add((bill['guests'] as num?)?.toInt());
         }
@@ -4937,7 +4941,7 @@ class FakeCashierBackend {
     for (final Object? i in (order['items'] as List<Object?>?) ?? <Object?>[]) {
       final Map<String, Object?> item = (i! as Map<Object?, Object?>)
           .cast<String, Object?>();
-      if (item['kitchen_status'] != 'void') subtotal += _t(item['total_price']);
+      if (FakePosState.billable(item)) subtotal += _t(item['total_price']);
     }
     if (promo['min_order'] != null && subtotal < _t(promo['min_order'])) {
       return _refusal(

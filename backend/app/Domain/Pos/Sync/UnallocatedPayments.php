@@ -56,8 +56,24 @@ use Throwable;
  *
  * The closed-shift route (adoptLate()): a payment that reached the server when its till had no open shift (the shift
  * was force-closed while the queue was still on the till) is recorded with no shift, marked `late_sync` in its
- * payload; the till's next shift takes it when it opens — its payment (so it is in that shift's X/Z, by tender and in
- * the Z's sales) and, for cash, a `sale` row of the drawer noted "Kechikkan sinxron".
+ * payload; the till's next shift takes it when it opens, so it never stays without a shift.
+ *
+ * Wave X round 2: an adopted late payment is NOT the adopting shift's takings and has NO drawer row. The money was
+ * physically taken during the closed shift: its cash was counted at that close, or is inside the opening cash the
+ * next shift started with; a `sale` row would raise that shift's expected cash and show a shortage of exactly the
+ * amount. ShiftReport shows it as its own line `late_payments` {count, amount, cash}, outside `sales`, `by_tender`
+ * and `cash.expected`; DayReport carries the line and counts it once in the adopting day's `grand_total`.
+ * The business day: every till report dates money by its shift (basis `shifts`), and the closed shift's Z is frozen
+ * (its day report may be sent already), so the revenue belongs to the ADOPTING shift's business day; until a shift
+ * adopts it, it is the day report's `unassigned_payments` (no total).
+ * After adoption attach() and refund() work as for any payment of the shift: split() finds no drawer row to split
+ * (both parts stay late), and a cash refund — here or POST /pos/refunds once it is on a bill — writes the drawer's
+ * `refund` row, which lowers the open shift's expected cash: that cash does leave the open drawer.
+ *
+ * Refunds given while no shift was open (a card reversal: cash always needs an open drawer) keep no shift, with
+ * `origin_shift_id` = the closed shift the money was in (when it had one), and join the till's next shift as it opens
+ * (ShiftService::open for those with an origin, adoptLate() for those of money that never had a shift): once, shown
+ * in `refunds` and `refunds.late` of that shift.
  */
 final class UnallocatedPayments
 {
@@ -73,6 +89,9 @@ final class UnallocatedPayments
 
     /** payments.payload key of money that came after its shift was closed. */
     public const LATE = 'late_sync';
+
+    /** SQL: the payment is not late money (for readers of `payments` that add up to a shift's takings). */
+    public const NOT_LATE_SQL = "(payments.payload -> 'late_sync') is null";
 
     public function __construct(
         private readonly BillService $bills,
@@ -220,12 +239,19 @@ final class UnallocatedPayments
                 'order_id' => $order->id,
                 'payment_id' => $payment->id,
                 'shift_id' => $shift?->id,
+                // Round 2: given back outside the shift the money was in (that one is closed) — it is kept as the
+                // origin; with no shift open the till's next shift takes the refund as it opens (as a late QR
+                // refund: audit au1 F3)
+                'origin_shift_id' => $payment->shift_id !== null && (int) $payment->shift_id !== (int) $shift?->id ? (int) $payment->shift_id : null,
                 'amount' => $amount->toString(),
                 'method' => $tender->value,
                 'reason' => $reason,
                 'user_id' => $manager->id,
                 'approved_by' => $manager->id,
                 'device_id' => $device?->id,
+                // Money review: no sale receipt was ever issued for this money, so no refund receipt is due. Without
+                // it the Z took the refund for a pending receipt (ShiftService::pendingReceipts) and refused to close
+                'fiscal_status' => BillFiscalizer::NO_RECEIPT,
             ], fn ($value) => $value !== null));
             if ($drawer !== null) {
                 $this->shifts->recordRefund($drawer, $refund, $manager, $device, (int) $manager->id);
@@ -260,16 +286,23 @@ final class UnallocatedPayments
      */
     public function adoptLate(PosShift $shift): int
     {
-        $payments = Payment::query()
+        $this->adoptRefunds($shift);
+
+        $waiting = fn () => Payment::query()
             ->where('store_id', $shift->store_id)
             ->where('device_id', $shift->device_id)
             ->whereNull('shift_id')
             ->whereNotNull('offline_paid_at')
             ->whereIn('status', [PaymentStatus::PAID->value, PaymentStatus::REFUNDED->value])
-            ->where('payload->' . self::LATE . '->pending', true)
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get();
+            ->where('payload->' . self::LATE . '->pending', true);
+        // Money review: the money path's lock order — the order's row before its payments, as attach() and refund()
+        // take them (payment first could deadlock against either). The orders in id order, then their payments
+        $orderIds = $waiting()->distinct()->orderBy('order_id')->pluck('order_id')->all();
+        if ($orderIds === []) {
+            return 0;
+        }
+        Order::whereIn('id', $orderIds)->orderBy('id')->lockForUpdate()->get(['id']);
+        $payments = $waiting()->whereIn('order_id', $orderIds)->orderBy('id')->lockForUpdate()->get();
         if ($payments->isEmpty()) {
             return 0;
         }
@@ -278,13 +311,8 @@ final class UnallocatedPayments
         foreach ($payments as $payment) {
             $late = ['pending' => false, 'shift' => (string) $shift->uuid, 'adopted_at' => now()->toJSON()] + (array) (($payment->payload ?? [])[self::LATE] ?? []);
             $payment->forceFill(['shift_id' => $shift->id, 'payload' => [self::LATE => $late] + (array) ($payment->payload ?? [])])->save();
-            if ($payment->provider === PosTender::CASH->value) {
-                $user = User::find($payment->received_by) ?? User::find($shift->opened_by);
-                if ($user !== null) {
-                    $this->shifts->recordSale($shift, $payment, $user, $device)
-                        ->forceFill(['note' => 'Kechikkan sinxron: oldingi smena yopilgandan keyin kelgan offlayn naqd savdo.'])->save();
-                }
-            }
+            // Round 2: no drawer row. The cash was taken during the closed shift (counted at its close, or inside
+            // this shift's opening cash): a `sale` row here would be a shortage of exactly this amount
             if ($payment->bill_id !== null) {
                 OrderBill::whereKey($payment->bill_id)->whereNull('shift_id')->update(['shift_id' => $shift->id]);
             }
@@ -301,8 +329,49 @@ final class UnallocatedPayments
     }
 
     /**
+     * Round 2: refunds of unallocated money given back while no shift was open (a card reversal), of money that never
+     * had a shift (no `origin_shift_id`: ShiftService::open takes those with one), taken on this shift's till: they
+     * join the shift, each once (a refund with a shift is never taken again).
+     */
+    private function adoptRefunds(PosShift $shift): int
+    {
+        if ($shift->device_id === null) {
+            return 0;
+        }
+        $refunds = PosRefund::query()
+            ->where('store_id', $shift->store_id)
+            ->where('branch_id', $shift->branch_id)
+            ->whereNull('shift_id')
+            ->whereNull('origin_shift_id')
+            ->whereNull('bill_id')
+            ->whereIn('payment_id', Payment::where('store_id', $shift->store_id)->where('device_id', $shift->device_id)->select('id'))
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+        foreach ($refunds as $refund) {
+            $refund->forceFill(['shift_id' => $shift->id])->save();
+        }
+        if ($refunds->isNotEmpty()) {
+            $this->audit->record('pos.late_refunds_adopted', $shift, [], [], [
+                'refunds' => $refunds->map(fn (PosRefund $refund) => (string) $refund->uuid)->all(),
+                'amount' => Money::sum(...$refunds->pluck('amount')->all())->toString(),
+            ], ['actor' => null, 'device' => Device::find($shift->device_id)]);
+        }
+
+        return $refunds->count();
+    }
+
+    /** Whether the payment came after its shift was closed (waiting for, or adopted by, the till's next shift). */
+    public static function isLate(Payment $payment): bool
+    {
+        return isset(((array) ($payment->payload ?? []))[self::LATE]);
+    }
+
+    /**
      * adoptLate() for a shift being opened, never in its way: a failure is reported and leaves the shift to open (the
-     * payments stay marked and join the next one).
+     * payments stay marked and join the next one). It runs under a savepoint of the opening transaction; a deadlock
+     * inside it is rolled back to that savepoint too (RevisionPostgresConnection::handleTransactionException does it
+     * for a nested level, which stock Laravel does not), so the shift's own transaction stays usable.
      */
     public static function adoptInto(PosShift $shift): void
     {
@@ -314,8 +383,8 @@ final class UnallocatedPayments
     }
 
     /**
-     * The payments an offline operation recorded (its result's `payments`) that were unallocated when recorded, as
-     * they are now: for the sync errors list (which action is left to offer).
+     * The payments an offline operation recorded (its result's `payments`) that were unallocated when recorded, and
+     * the remainders split off them, as they are now: for the sync errors list (which action is left to offer).
      *
      * @return list<array<string, mixed>>
      */
@@ -326,7 +395,10 @@ final class UnallocatedPayments
             return [];
         }
 
-        return Payment::where('store_id', $op->store_id)->whereIn('uuid', $uuids)->orderBy('id')->get()
+        // ...and what attach() split off one of them: a restarted till learns of that remainder only here
+        return Payment::where('store_id', $op->store_id)
+            ->where(fn ($query) => $query->whereIn('uuid', $uuids)->orWhereIn('payload->split_from', $uuids))
+            ->orderBy('id')->get()
             ->map(fn (Payment $payment) => self::present($payment))->all();
     }
 

@@ -59,6 +59,15 @@ final class BillService
             app(\App\Domain\Pos\Orders\WaiterAccess::class)->guard($order, $user, $approvalToken);
             self::assertWeighed($order);
 
+            $unclaimed = $this->voidUnclaimed($order, $device);
+            if ($unclaimed !== []) {
+                // A split that names such a line (the till still showed it) is taken without it, never refused for it
+                $billsSpec = array_values(array_filter(array_map(function (array $spec) use ($unclaimed) {
+                    $spec['items'] = array_values(array_filter($spec['items'], fn (array $item) => !in_array((int) $item['order_item_id'], $unclaimed, true)));
+
+                    return $spec;
+                }, $billsSpec), fn (array $spec) => $spec['items'] !== []));
+            }
             $voided = $this->voidPayable($order);
 
             $billable = BillableOrder::of($order);
@@ -84,6 +93,60 @@ final class BillService
         event(new BillChangedBroadcast($order, null, $voided === [] ? 'created' : 'rebilled'));
 
         return $bills;
+    }
+
+    /**
+     * Money review: the order is being billed, so its pre-order lines flagged at "Keldi" that nobody sent
+     * (`unavailable_reason`: nothing taken from the stock or the kazan, never cooked) are voided by the system: the
+     * guests are not billed for them, and the order can close once its bills are paid. They were not in the totals
+     * already (BillableOrder::claimed). No stock or kazan movement and no write-off (the line took nothing); the
+     * line keeps its reason, so the X/Z and the day report do not count it among the lines the staff voided.
+     * Audited (`pos.item_auto_voided`, no actor). The caller holds the order's row lock. Returns the voided line ids.
+     *
+     * @return list<int>
+     */
+    private function voidUnclaimed(Order $order, ?Device $device): array
+    {
+        $lines = \App\Models\OrderItem::where('order_id', $order->id)
+            ->whereNotNull('unavailable_reason')
+            ->whereNull('sent_at')
+            ->whereNull('voided_at')
+            ->where('kitchen_status', '!=', \App\Enums\KitchenItemStatus::VOID->value)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+        if ($lines->isEmpty()) {
+            return [];
+        }
+
+        foreach ($lines as $line) {
+            $was = $line->kitchen_status;
+            $line->forceFill([
+                'kitchen_status' => \App\Enums\KitchenItemStatus::VOID->value,
+                'voided_at' => now(),
+                'voided_by' => null,
+                'void_reason' => mb_substr("Mavjud emas, schyotga kiritilmadi (avtomatik): {$line->unavailable_reason}", 0, 255),
+                'void_restock' => false,
+            ])->save();
+            // The last line its course still waited for may be this one (as a staff void)
+            app(\App\Domain\Pos\Orders\PosCourses::class)->lineVoided($order, $line, $was);
+        }
+        // The totals did not count them; recalculated all the same, so the order's row is what its lines say
+        app(\App\Domain\Pos\Orders\PosChargesCalculator::class)->recalculate($order);
+
+        $this->audit->record('pos.item_auto_voided', $order, [], [], [
+            'items' => $lines->map(fn (\App\Models\OrderItem $line) => [
+                'item_id' => (int) $line->id,
+                'line' => $line->displayLine(),
+                'amount' => (string) $line->total_price,
+                'reason' => (string) $line->unavailable_reason,
+            ])->all(),
+            'restocked' => false,
+        ], ['actor' => null, 'device' => $device]);
+        $ids = $lines->pluck('id')->map(fn ($id) => (int) $id)->all();
+        event(new \App\Events\Broadcast\OrderItemsChangedBroadcast($order, 'voided', $ids));
+
+        return $ids;
     }
 
     /**
@@ -134,6 +197,7 @@ final class BillService
             }
 
             \App\Domain\Pos\Banquet\Ops\BanquetBillingGuard::assertBillable($order);
+            $this->voidUnclaimed($order, $device);
             $voided = $this->voidPayable($order);
             $billable = BillableOrder::of($order);
             $plans = $this->splitter->plan($billable, 'single', 1, []);

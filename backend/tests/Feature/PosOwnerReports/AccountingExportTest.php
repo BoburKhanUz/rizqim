@@ -111,11 +111,11 @@ class AccountingExportTest extends TestCase
 
         $rows = $this->workbook('from=2026-12-14&to=2026-12-16')['Kunlar'];
 
-        $this->assertSame(['Sana', 'Filial', 'Cheklar', 'Tushum', 'Naqd', 'Karta', 'QR', 'Nasiya', 'Avansdan', 'Sertifikatdan', 'Qaytarish', 'Chegirma', 'Xizmat haqi', 'Onlayn tushum'], $rows[0]);
+        $this->assertSame(['Sana', 'Filial', 'Cheklar', 'Tushum', 'Naqd', 'Karta', 'QR', 'Nasiya', 'Avansdan', 'Sertifikatdan', 'Qaytarish', 'Chegirma', 'Xizmat haqi', 'Onlayn tushum', "Kechikkan to'lov"], $rows[0]);
         $this->assertCount(4, $rows); // header; the 14th of both branches; the 15th of the first; nothing on the 16th
-        $this->assertSame(['2026-12-14', $this->branch->name, 2, 203000, 121000, 82000, 0, 0, 0, 0, 0, 5000, 11000, 70000], $rows[1]);
-        $this->assertSame(['2026-12-14', $this->otherBranch->name, 1, 41000, 0, 0, 41000, 0, 0, 0, 0, 0, 0, 0], $rows[2]);
-        $this->assertSame(['2026-12-15', $this->branch->name, 1, 10000, 10000, 0, 0, 0, 0, 0, 0, 0, 0, 0], $rows[3]);
+        $this->assertSame(['2026-12-14', $this->branch->name, 2, 203000, 121000, 82000, 0, 0, 0, 0, 0, 5000, 11000, 70000, 0], $rows[1]);
+        $this->assertSame(['2026-12-14', $this->otherBranch->name, 1, 41000, 0, 0, 41000, 0, 0, 0, 0, 0, 0, 0, 0], $rows[2]);
+        $this->assertSame(['2026-12-15', $this->branch->name, 1, 10000, 10000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], $rows[3]);
 
         // The takings column is the Z reports' received of the same shifts
         $z = 0.0;

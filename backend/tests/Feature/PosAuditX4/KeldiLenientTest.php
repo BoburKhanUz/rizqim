@@ -247,7 +247,7 @@ class KeldiLenientTest extends TestCase
         $this->assertSame('hold', $plov['fire_mode']);
         $this->assertNull($plov['sent_at']);
         $this->assertStringContainsString('qozonda yetarli emas', (string) $plov['unavailable_reason']);
-        // The line is on the bill at the menu price, as any held line
+        // The line keeps its menu price, but counts 0 in the order's totals until a send claims it
         $this->assertSame('240000.00', $plov['total_price']);
         // The dish that could be taken is an ordinary held line
         $this->assertNull($lines[$this->shashlik->id]['unavailable_reason']);
@@ -307,5 +307,129 @@ class KeldiLenientTest extends TestCase
         $this->assertSame([null], collect($order['items'])->pluck('unavailable_reason')->unique()->values()->all());
         $this->assertSame('8.000', $this->kazan->refresh()->quantity_left);
         $this->assertSame('998', (string) $this->plov->refresh()->stock);
+    }
+
+    /**
+     * Money review: a flagged pre-order line took nothing (no stock, no kazan, never cooked), yet it was in the
+     * order's totals and on its bill: the guests were billed for a dish they did not get. It counts 0 in the totals
+     * while flagged, and billing the order voids it (a system void: no stock movement, not a staff void in the X/Z).
+     * Payment is never held up for it.
+     */
+    public function test_a_flagged_line_is_not_in_the_totals_and_billing_voids_it(): void
+    {
+        $booking = $this->bookingWithPreOrder();
+        $this->kazan->forceFill(['quantity_left' => '1'])->save();
+        $order = $this->arrive($booking);
+        $plov = collect($order['items'])->firstWhere('product_variant_id', $this->plov->id);
+        $this->assertNotNull($plov['unavailable_reason']);
+
+        // 3 shashlik 54 000 + 2 tea 10 000 + 4 bread 16 000 = 80 000; the 240 000 of plov is not there. Service 10 %
+        // of the dishes that are; the room 300 000
+        $this->assertSame('240000.00', $plov['total_price']);
+        $this->assertSame('80000.00', $order['subtotal']);
+        $this->assertSame('8000.00', $order['service_charge_amount']);
+        $this->assertSame('388000.00', $order['total_price']);
+        // The billing state (what is left to bill) agrees before any bill exists
+        $this->assertSame('388000.00', $this->till('GET', "/pos/orders/{$order['uuid']}/bills")->assertOk()->json('data.order.unbilled_amount'));
+
+        $bill = $this->till('POST', "/pos/orders/{$order['uuid']}/bills", ['version' => $order['version'], 'mode' => 'single'])->assertCreated()->json('data.bills.0');
+        $this->assertSame('388000.00', $bill['total']);
+        $this->assertSame('80000.00', $bill['subtotal']);
+        $this->assertNotContains($plov['id'], array_column($bill['items'], 'order_item_id'));
+
+        $item = OrderItem::findOrFail($plov['id']);
+        $this->assertNotNull($item->voided_at);
+        $this->assertSame('void', $item->kitchen_status->value);
+        $this->assertNull($item->voided_by);
+        $this->assertStringContainsString('Mavjud emas', (string) $item->void_reason);
+        $this->assertFalse((bool) $item->void_restock);
+        // Nothing moved: it had taken nothing
+        $this->assertSame('1.000', $this->kazan->refresh()->quantity_left);
+        $this->assertSame('1000', (string) $this->plov->refresh()->stock);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'pos.item_auto_voided', 'model_id' => $item->order_id, 'user_id' => null]);
+
+        // Paid and closed; the X does not count it among the lines the staff voided
+        $this->till('POST', "/pos/bills/{$bill['uuid']}/payments", ['tenders' => [['tender' => 'cash', 'amount' => '388000']]])->assertOk()->assertJsonPath('data.bill.status', 'paid');
+        $stored = Order::findOrFail($item->order_id);
+        $this->assertNotNull($stored->closed_at);
+        $this->assertSame('388000.00', (string) $stored->total_price);
+        $shift = \App\Models\PosShift::where('store_id', $this->store->id)->sole();
+        $x = app(\App\Domain\Pos\Shifts\ShiftReport::class)->build($shift);
+        $this->assertSame(['count' => 0, 'amount' => '0.00'], $x['voids']);
+        $this->assertSame('388000.00', $x['sales']['received']);
+    }
+
+    public function test_a_flagged_line_is_left_out_of_a_split_and_of_a_bill_with_a_discount(): void
+    {
+        $booking = $this->bookingWithPreOrder();
+        $this->kazan->forceFill(['quantity_left' => '1'])->save();
+        $order = $this->arrive($booking);
+        $plov = collect($order['items'])->firstWhere('product_variant_id', $this->plov->id);
+
+        // 10 % off the dishes that are there: 8 000 (not 32 000), the service charge on what is left
+        $order = $this->till('POST', "/pos/orders/{$order['uuid']}/discount", ['version' => $order['version'], 'kind' => 'percent', 'value' => '10', 'reason' => 'Doimiy mijoz', 'approval_token' => $this->managerApproves('orders.discount')])->assertOk()->json('data');
+        $this->assertSame('8000.00', $order['discount']);
+        $this->assertSame('7200.00', $order['service_charge_amount']);
+        $this->assertSame('379200.00', $order['total_price']);
+
+        $bills = $this->till('POST', "/pos/orders/{$order['uuid']}/bills", ['version' => $order['version'], 'mode' => 'equal', 'parts' => 2])->assertCreated()->json('data.bills');
+        $this->assertCount(2, $bills);
+        $this->assertSame('379200.00', $this->sum(array_column($bills, 'total')));
+        foreach ($bills as $bill) {
+            $this->assertNotContains($plov['id'], array_column($bill['items'], 'order_item_id'));
+        }
+        $this->assertNotNull(OrderItem::findOrFail($plov['id'])->voided_at);
+    }
+
+    public function test_a_split_by_items_that_names_the_flagged_line_is_taken_without_it(): void
+    {
+        $booking = $this->bookingWithPreOrder();
+        $this->kazan->forceFill(['quantity_left' => '1'])->save();
+        $order = $this->arrive($booking);
+        $lines = collect($order['items']);
+        $plov = $lines->firstWhere('product_variant_id', $this->plov->id);
+        $spec = fn (array $items) => ['items' => array_map(fn (array $line) => ['order_item_id' => $line['id'], 'quantity' => (string) $line['quantity']], $items)];
+
+        $bills = $this->till('POST', "/pos/orders/{$order['uuid']}/bills", ['version' => $order['version'], 'mode' => 'items', 'bills' => [
+            $spec($lines->where('product_variant_id', $this->shashlik->id)->values()->all()),
+            $spec($lines->whereNotIn('product_variant_id', [$this->shashlik->id])->values()->all()),
+        ]])->assertCreated()->json('data.bills');
+        $this->assertCount(2, $bills);
+        $this->assertSame('388000.00', $this->sum(array_column($bills, 'total')));
+        $this->assertNotNull(OrderItem::findOrFail($plov['id'])->voided_at);
+    }
+
+    public function test_a_line_flagged_for_a_missing_mxik_code_does_not_hold_the_receipt_up(): void
+    {
+        $booking = $this->bookingWithPreOrder();
+        // Fiscal mode: the dish lost its code after it was pre-ordered
+        \App\Models\Product::whereKey($this->plov->product_id)->update(['mxik_code' => null]);
+        $order = $this->arrive($booking);
+        $plov = collect($order['items'])->firstWhere('product_variant_id', $this->plov->id);
+        $this->assertNotNull($plov['unavailable_reason']);
+        $this->assertSame('388000.00', $order['total_price']);
+
+        $bill = $this->till('POST', "/pos/orders/{$order['uuid']}/bills", ['version' => $order['version'], 'mode' => 'single'])->assertCreated()->json('data.bills.0');
+        $this->till('POST', "/pos/bills/{$bill['uuid']}/payments", ['tenders' => [['tender' => 'card', 'amount' => '388000', 'card_type' => 'uzcard', 'transaction_id' => 'RRN-77']]])
+            ->assertOk()->assertJsonPath('data.bill.status', 'paid')->assertJsonPath('data.bill.fiscal.status', 'issued');
+        $this->assertNotNull(Order::findOrFail(OrderItem::findOrFail($plov['id'])->order_id)->closed_at);
+    }
+
+    public function test_a_flagged_line_that_is_sent_after_all_comes_back_into_the_totals(): void
+    {
+        $booking = $this->bookingWithPreOrder();
+        $this->kazan->forceFill(['quantity_left' => '1'])->save();
+        $order = $this->arrive($booking);
+        $plov = collect($order['items'])->firstWhere('product_variant_id', $this->plov->id);
+        $this->assertSame('388000.00', $order['total_price']);
+
+        $this->kazan->forceFill(['quantity_left' => '10'])->save();
+        $order = $this->till('POST', "/pos/orders/{$order['uuid']}/send", ['version' => $order['version'], 'item_ids' => [$plov['id']]])->assertOk()->json('data');
+        // 80 000 + 240 000 = 320 000; service 32 000; room 300 000
+        $this->assertSame('320000.00', $order['subtotal']);
+        $this->assertSame('652000.00', $order['total_price']);
+        $bill = $this->till('POST', "/pos/orders/{$order['uuid']}/bills", ['version' => $order['version'], 'mode' => 'single'])->assertCreated()->json('data.bills.0');
+        $this->assertSame('652000.00', $bill['total']);
+        $this->assertNull(OrderItem::findOrFail($plov['id'])->voided_at);
     }
 }

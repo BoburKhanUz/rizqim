@@ -534,6 +534,10 @@ final class ShiftService
             }
         }
 
+        // Money review: a refund with no bill (unallocated money given back: UnallocatedPayments::refund) is due no
+        // receipt; rows written before that was recorded are settled here, never held against the Z
+        PosRefund::where('shift_id', $shift->id)->whereNull('bill_id')->whereNull('fiscal_status')
+            ->update(['fiscal_status' => \App\Domain\Pos\Billing\RefundService::NO_RECEIPT]);
         // Audit au3 M1: a payment reversed on an unpaid bill is due no receipt
         $refunds = PosRefund::where('shift_id', $shift->id)->where(fn ($query) => $query->whereNull('fiscal_status')->orWhereNotIn('fiscal_status', ['issued', \App\Domain\Pos\Billing\RefundService::NO_RECEIPT]))->get();
         $refundsPending = [];

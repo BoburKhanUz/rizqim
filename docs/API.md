@@ -221,7 +221,33 @@ ketish joyi). Komissiya, hisob-kitob (settlement), chegirma, promokod, mijozning
 va boshqa ichki maydonlar kuryerga berilmaydi. Buyurtma yakunlangach (`delivered`, `canceled`, `rejected`, `refunded`)
 `user.phone`, `address`, `shipping_address` va `notes` — `null` (imtiyoz muddati yo'q: "topshirildi" javobining o'zi
 shunday keladi; topshirilgandan keyingi savol do'kon orqali hal qilinadi). Ism, kod, vaqtlar va summalar qoladi —
-"bugun topshirilganlar" ro'yxati va jami uchun. Ega, menejer va mijoz javoblari o'zgarmagan.
+"bugun topshirilganlar" ro'yxati va jami uchun.
+
+**Mijoz nimani ko'radi (X to'lqini 2-bosqich, R4).** Mijoz tokeni bilan `GET /orders` (barcha scope'lar) va
+`POST /orders/{uuid}/cancel` javobidagi buyurtma to'liq `Order` emas, ruxsat etilgan maydonlar ro'yxati
+(`CustomerOrderResource`, OpenAPI'da shu nomli sxema; nomlar o'zgarmagan): `id`, `uuid`, `short_code`, `store_id`,
+`branch_id`, `status`, `payment_status`, `payment_method`, `order_type`, `type`, `currency`, `subtotal`, `discount`,
+`delivery_price`, `packaging_amount`, `packaging_lines` (`rule_id`, `name`, `quantity`, `unit`, `unit_price`, `amount`,
+`removed`), `total_price`, `notes`, `cancel_reason`, `cancel_note`, `address`, `shipping_address` (`address`,
+`latitude`, `longitude`, `apartment`, `floor`), `queue_number`, `pickup_status`, `pickup_at`, `created_at`,
+`updated_at`, `items` (`id`, `product_name`, `variant_name`, `quantity`, `unit`, `unit_price`, `modifiers`,
+`modifiers_total`, `total_price`, `combo_parts` — narxsiz: `slot_name`, `name`, `variant_name`, `quantity`, `label`;
+kassada bekor qilingan qatorlar yo'q), `seller`, `receipts`, `refund` (pastda, "Buyurtma cheklari"). Komissiya
+(`commission_*`), hisob-kitob (`settlement_*`), `payment_owner`, `manager_id`, `courier_id`, `sync_flags`, kassa va
+smena ustunlari, shuningdek qator ortidagi menyu yozuvlari (`items.*.variant`, `.product`: qoldiq, SKU) mijozga
+berilmaydi — qator o'z nusxasi (snapshot) bilan keladi. `POST /orders` javobi avvaldan kichik (`order_uuid`,
+`order_number`, `status`, `payment_url`, `payment_expires_at`); idempotent takror javob ham shu.
+
+**Ega va menejer javobidagi odamlar (R4).** `GET /orders`, `POST /orders/{uuid}/status`, `/assign-courier` va
+`/complete` javobida `user` va `courier` — faqat `{id, name, phone}`, `manager` — `{id, name}` (to'liq `users` qatori
+emas: Telegram id va username, balans, e-mail, xodim kodi, taklif qilgan odam berilmaydi). Buyurtmaning o'z ustunlari
+o'zgarmagan. Zal xodimlari (kassir, ofitsiant) ro'yxati avvalgidek.
+
+**Kuryerlarga Telegram xabarlari (R4).** Tayyor, lekin kuryer biriktirilmagan buyurtma filialning barcha kuryerlariga
+e'lon qilinadi; bu xabarda endi manzil, xarita tugmasi, mijoz ismi va telefoni yo'q — faqat hudud (yetkazish zonasi
+nomi va filialdan taxminiy masofa, 0,5 km gacha yaxlitlangan). To'liq manzilni biriktirilgan kuryer oladi
+("biriktirildi" xabari va ilova). Kuryer "Yetkazildi" tugmasini bosib yakunlagan xabar buyurtma kodi, summa va natija
+bilan almashtiriladi (mijoz, manzil, izoh qolmaydi).
 
 ## 7. So'rovlar cheklovi (rate limit)
 
@@ -238,7 +264,7 @@ Umumiy: kirgan foydalanuvchiga daqiqasiga 300 ta (`api`). Oshsa 429 va `Retry-Af
 | Terminal endpointlari | terminal bo'yicha 120/daq |
 | PIN bilan kirish | terminal bo'yicha 10/daq, IP bo'yicha 60/daq, ustiga PIN bloklash ([AUTH.md](AUTH.md), 5-bo'lim) |
 | `POST /orders` | 10/daq |
-| `POST /orders/preview` (savat jami, au4) | foydalanuvchi bo'yicha 60/daq |
+| `POST /orders/preview` (savat jami, au4) | foydalanuvchi bo'yicha 60/daq; boshqa `promo_code` olib kelgan so'rov "Promo-kod" chegarasidan ham bitta sanaladi |
 | `POST /orders/{uuid}/payment-link` (au4) | foydalanuvchi bo'yicha 20/daq |
 | Buyurtmani bekor qilish (mijoz) | 5/daq |
 | Promo-kod | 20/daq |
@@ -823,7 +849,11 @@ PIN sessiyasidan emas (`not-staff-session`); filialga biriktirilgan menejer doim
 - `GET /owner/reports/day?date&branch_id` (`reports.view`) — bir biznes kun (Telegram hisobotidagi raqamlar). `date` —
   `YYYY-MM-DD`, 2020-01-01 dan keyin, standart: bugungi kun. `sales` = kunning smenalari yig'indisi (Z bilan tiyingacha teng),
   `basis: "shifts"`, `final: false` — ochiq smena bor. `online` — kassada to'lanmagan, yetkazilgan onlayn buyurtmalar;
-  `grand_total` = `sales.received` + `online.revenue`. `unassigned_payments` — smenaga tushmagan to'lovlar (tushumga kirmaydi).
+  `grand_total` = `sales.received` + `online.revenue` + `late_payments.amount`. `unassigned_payments` — smenaga tushmagan
+  to'lovlar (tushumga kirmaydi). X to'lqini 2-bosqich (R1): `late_payments {count, amount, cash}` — kassa internetsiz olgan,
+  serverga smenasi yopilgandan keyin kelgan va shu kunning smenasi qabul qilgan pul (`sales` va `by_tender` ga kirmaydi, shu
+  kunning daromadi; smena qabul qilguncha `unassigned_payments` da); `discounts.complimentary {count, amount}` — 100%
+  chegirmali (bepul) schyotlar.
   `compare.previous_day|previous_week.percent` — o'zgarish, o'sha kunda tushum bo'lmasa `null`. `top_products` — bekor qilingan
   qatorlarsiz. Javob 60 soniya keshlanadi.
 - `GET /owner/reports/hourly?from&to&branch_id` (`reports.view`) — soatlar bo'yicha savdo; `from`, `to` biznes kunlar, ko'pi
@@ -1918,7 +1948,14 @@ P3-35: **avans va nasiya qismlari ham qaytariladi** (`method`: `prepayment`, `ac
 | `GET /pos/shifts/current?branch_id` | `pos.open_shift`, `pos.close_shift`, `pos.take_payment` yoki (P3-35, faqat o'qish) `reports.view` | terminal: o'z ochiq smenasi va X hisobot. P3-26: oddiy kirish (ega, menejer — web panel, Mini App) — filialning ochiq smenalari: `branch_id` (standart — o'z filiali; filialsiz ega bermasa — ko'radigan hamma filial). Javob `{shift, report, shifts: [{shift, report}]}`: `shift`/`report` — eng oxirgi ochilgani, `shifts` — hammasi (terminalda — faqat o'ziniki). Boshqa do'kon filiali — 404, o'zi ishlamaydigan filial — 403 |
 | `GET /pos/shifts?branch_id&status&from&to&limit` | `pos.close_shift` yoki `reports.view` | smenalar ro'yxati (web panel uchun ham) |
 | `GET /pos/shifts/{uuid}` | xuddi shu | smena va Z hisobot (`summary`) |
-| `GET /pos/shifts/{uuid}/x-report` | xuddi shu | X hisobot |
+| `POST /pos/refunds` (X to'lqini 2-bosqich, R1) | `pos.refund` yoki tasdiq | to'lanmagan schyotdagi to'lovning smenasi yopilgan bo'lsa, u **ochiq smenada to'liq qaytariladi** (`reversal_must_be_full`, `fiscal.status: not_required`, `refunds.late`); to'langan schyot to'lovi boshqa smenada — 409 `refund_outside_shift`. `POST /pos/sync/payments/{uuid}/refund` qaytarishi ham `not_required` (Z ni to'smaydi). `POST /pos/orders/{uuid}/bills`: "Keldi"da belgilangan (`unavailable_reason`), yuborilmagan qator buyurtma jamiga kirmaydi va schyot tuzilganda tizim tomonidan o'chiriladi (`voided_by: null`). `POST /orders/{uuid}/payment-link`: do'kon hisobiga berilgan (`payment_owner: STORE`) buyurtma, do'kon endi o'zi qabul qilmasa — 422 `payment_unavailable` |
+| `POST /pos/bills/{uuid}/payments` — 422 `nothing_to_pay` | `pos.take_payment` | schyotda to'lanadigan summa yo'q (100% chegirma) va so'rovda tender bor: schyot to'lovsiz yopiladi (`tenders: []`); to'lanadigan summasi bor schyotda bo'sh `tenders` — `tenders_required` |
+| `POST /pos/refunds` — 422 `reversal_must_be_full` | `pos.refund` yoki tasdiq | to'lanmagan (hali to'liq yopilmagan) schyotdagi to'lov faqat to'liq qaytariladi; `data.left` — qaytarilishi kerak bo'lgan summa (satr) |
+| `POST /pos/sync/payments/{uuid}/attach` — 422 `bill_required` | menejer, `orders.cancel` | buyurtmada bir nechta ochiq schyot bor: `bill_uuid` bilan biri tanlanadi; `data.bills[]` — ochiq schyotlar |
+| `POST /pos/orders/{uuid}/send` — 422 `item_unavailable` | `orders.manage` | "Keldi"da belgilangan (`unavailable_reason`) oldindan buyurtma qatori hali ham mavjud emas: hech narsa yuborilmaydi, `data.item_id` — qator, xabar — sabab. Offlayn `order.send` da shu holat `conflict` / `item_unavailable` (qolgan qatorlar ketadi, pastda sinxronlash jadvali) |
+| `POST /pos/customer-accounts/{uuid}/repayments` — 409 `repayment_needs_shift` | xuddi to'lov kabi | naqd qarz to'lovi faqat ochiq smenali kassada olinadi (X/Z ga kiradi); karta va QR to'loviga smena kerak emas |
+| `GET /pos/sync/errors` `unallocated_payments[]` (X to'lqini 2-bosqich, R1) | `orders.view` | amal yozgan to'lovlar **va ulardan `attach` ajratgan qoldiq** (`allocated: false`): ilova qayta ishga tushgandan keyin ham qoldiqni qaytarish mumkin |
+| `GET /pos/shifts/{uuid}/x-report` | xuddi shu | X hisobot. X to'lqini 2-bosqich (R1): X/Z da ixtiyoriy `late_payments: {count: int, amount: string, cash: string}` — kassa internetsiz olgan, serverga smenasi yopilgandan keyin yetib kelgan pul; kassaning keyingi smenasi uni qabul qiladi, lekin u `sales`, `by_tender`, `cards`, `by_channel`, `by_waiter` va `cash.expected` ga **kirmaydi** (kassa harakati yozilmaydi; eski Z da bu kalit yo'q). `refunds.late` endi ochiq smena yo'qligida berilgan (taqsimlanmagan karta) qaytarishlarni ham o'z ichiga oladi. `by_channel[].orders` va `by_waiter[]` bepul (100% chegirmali) buyurtmalarni ham sanaydi (summasi 0) |
 | `POST /pos/shifts/{uuid}/cash-movements {type, category, amount, note?, employee_id?, approval_token?}` | `pos.cash_in_out` yoki tasdiq | kassaga kirim/chiqim |
 | `POST /pos/shifts/{uuid}/close {counted_breakdown, force?, reason?, approval_token?}` | `pos.close_shift` | Z: smenani yopish |
 
@@ -2368,7 +2405,7 @@ Amal turlari va `payload`:
 |---|---|---|
 | `order.open` | `orders.manage` | `order` (qurilma UUID'si → `external_id`), `local_number`, `channel` (`pos_hall`/`pos_takeaway`), `table_id?`, `guests_count?`, `waiter_id?`, `note?`, `items?`, `send?`, `menu_taken_at?` |
 | `order.round` | `orders.manage` | `order`, `items`, `send?`, `menu_taken_at?` |
-| `order.send` | `orders.manage` | `order`, `lines?` (qator id'lari; bo'lmasa hamma yuborilmagan "hozir" qatorlar) |
+| `order.send` | `orders.manage` | `order`, `lines?` (qator id'lari; bo'lmasa hamma yuborilmagan "hozir" qatorlar). X to'lqini 2-bosqich (R1): "Keldi"da belgilangan (`unavailable_reason`) qator hali ham mavjud bo'lmasa yuborish yo'qolmaydi — qolgan qatorlar oshxonaga ketadi, amal `conflict` / `item_unavailable` (`refs.flags[]`: `flag`, `item_id`, `line`, `name`, `message`; `refs.sent` — ketgan qator id'lari) |
 | `order.void` | `orders.manage` | `order`, `line`, `reason?` |
 | `order.served` | `orders.manage` | `order`, `line` |
 | `bill.create` | `orders.manage` + `pos.take_payment` | `order`, `bill` (qurilma UUID'si), `expected_total?` |
@@ -6943,6 +6980,11 @@ Mini App savati jami summani **o'zi hisoblamaydi**: uni server beradi, buyurtman
 ### `POST /orders/preview` — savat jami (hech narsa yozilmaydi)
 
 - Kim: tizimga kirgan mijoz (`auth:sanctum`), `throttle:order-preview` (60/daq).
+- Promo-kod chegarasi: `promo_code` mijozning oldingi previewdagi kodidan **boshqa** bo'lsa, so'rov
+  `POST /promo/validate` ning chegarasidan (20/daq, o'sha hisoblagich) bitta sanaladi. Savat bitta qo'llangan kod bilan
+  har o'zgarishda qayta so'raydi — bu bitta tekshiruv. Chegara tugagach kodli preview 422 `errors.promo_code` bilan rad
+  etiladi (kod to'g'ri bo'lsa ham bir xil javob); savat kodni olib tashlaydi va kodsiz preview ishlayveradi
+  (`App\Http\Middleware\CountPromoPreview`).
 - So'rov: `POST /orders` dagi maydonlar, **`payment_method` siz**: `store_id`, `items[]` (`variant_id`, `quantity`,
   `modifiers`, `combo`), `type` (`delivery` | `pickup`; `dine_in` — 422), `branch_id`, `latitude`, `longitude`,
   `promo_code`, `pickup_at`.
@@ -6999,8 +7041,9 @@ va radius ichida ishlab turgan filiali (`is_active`, `status = active`, koordina
 Javob oddiy do'kon ro'yxati bilan bir xil (`{success, data: [karta, ...]}`), eng yaqini birinchi. Har kartada
 qo'shimcha: `min_distance` (km, eng yaqin ishlab turgan filialgacha, 2 xona) va `pickup_branch_id` (o'sha filial).
 `meta`, sahifalash va ETag yo'q. Nomzodlar nuqta atrofidagi ~1 km katak bo'yicha keshlanadi (do'kon yoki filial
-o'zgarsa keyingi so'rovda yangilanadi, aks holda `ttl.area`); "hozir ochiq" va masofa har so'rovda hisoblanadi
-(`App\Domain\Marketplace\PickupDirectory`).
+o'zgarsa keyingi so'rovda yangilanadi, aks holda `ttl.area`): bir katakka bitta hujjat, u eng katta radius va
+`limit` bilan bir marta quriladi, so'ralgan `radius_km` va `limit` unga har so'rovda qo'llanadi (kesh kaliti bu ikki
+parametrga bog'liq emas). "Hozir ochiq" va masofa har so'rovda hisoblanadi (`App\Domain\Marketplace\PickupDirectory`).
 
 ### `/area-demand` — "Do'kon ochilsa xabar bering"
 
@@ -7014,8 +7057,13 @@ o'zgarsa keyingi so'rovda yangilanadi, aks holda `ttl.area`); "hozir ochiq" va m
 
 Uchala javob bir xil: `{success, message, data: {available, requested, lat, lng, created_at}}`. `available=false` —
 yangi so'rov qabul qilinmaydi (`AREA_DEMAND_ENABLED=false`), tugma ko'rsatilmaydi. `lat`/`lng` — saqlanadigan nuqta:
-0,001 gradusgacha yaxlitlangan (taxminan 100 m), satr ko'rinishida. `region`, `district` — geokoder bergan nomlar
-(`GET /geocode/reverse`); joy nomiga o'xshamagan matn saqlanmaydi.
+0,001 gradusgacha yaxlitlangan (taxminan 100 m), satr ko'rinishida; Mini App nuqtani yuborishdan oldin o'zi shu
+aniqlikka yaxlitlaydi (aniq nuqta `/area-demand` ga umuman ketmaydi). `region`, `district` — faqat ishora: har biri
+`GET /locations` ro'yxatidagi (viloyatlar / tumanlar ma'lumotnomasi, yoqilgan yoki yo'q) **bitta** qatorni anglatsa,
+o'sha qatorning o'z nomi saqlanadi (lotin yoki kirill, har xil apostrof, "Tumani" / "tuman" — farqi yo'q;
+"Andijon tumani" va "Andijon shahri" — boshqa-boshqa joy); boshqa har qanday matn (ko'cha, uy, qo'lda yozilgan manzil)
+tashlab yuboriladi (`App\Domain\AreaDemand\PlaceNames`). Mini App ham manzil matnini yubormaydi: manzil teglarini
+(`region_name`, `district_name`), ular bo'lmasa manzil matnida aytilgan va `GET /locations` da topilgan nomlarni yuboradi.
 
 Xatolar: 409 `area_covered` (bu nuqtaga yetkazadigan do'kon bor), 503 `area_demand_disabled`, 422 (koordinata xato).
 Bir mijozda ko'pi bilan 5 ta ochiq so'rov: oltinchisi eng eskisini yopadi.
@@ -7028,8 +7076,13 @@ ro'yxatining o'z qoidasi (ro'yxatdagi do'kon, filial radiusi nuqtaga yetadi), hu
 esa nuqta faol hudud ichida ham bo'lishi kerak. Xabar `NotificationRouter` orqali "Buyurtma holati" turi bilan
 ketadi: bloklangan, Telegram'i yo'q yoki shu xabarlarni o'chirgan mijozga yozilmaydi (so'rov baribir yopiladi). Bot
 sozlanmagan bo'lsa so'rov kutadi. Har kecha 03:40 da (`area-demand:sweep`) barcha ochiq so'rovlar qayta tekshiriladi.
+Bir ishga tushishda bir mijozga **bitta** xabar ketadi: uning shu safar qoplangan boshqa so'rovlari xabarsiz yopiladi.
+Bitta do'kon bir kunda (Toshkent kuni) ko'pi bilan `AREA_DEMAND_STORE_DAILY_CAP` (200) ta so'rovni yopadi: filial
+radiusini 100 km ga cho'zib butun viloyatdagi kutayotganlarga yozib chiqishning oldi olinadi. Ortiqchasi ochiq
+qoladi va keyingi ishga tushishda (eng kechi tungi tekshiruvda) ko'riladi; chegaraga yetilgani do'kon bo'yicha kuniga
+bir marta `Log::critical` bilan yoziladi (`store_id`, `cap`).
 
-**Maxfiylik.** Faqat yaxlitlangan nuqta, joy nomlari, mijoz va vaqt saqlanadi (`area_demand_requests`, platforma
+**Maxfiylik.** Faqat yaxlitlangan nuqta, ma'lumotnomadagi viloyat / tuman nomi, mijoz va vaqt saqlanadi (`area_demand_requests`, platforma
 jadvali, `store_id` yo'q). Yopilgan (bajarilgan yoki bekor qilingan) so'rov 90 kundan keyin kundalik `model:prune`
 bilan o'chadi; hisob o'chsa so'rovlari ham o'chadi. Bu analitika emas, mijozning o'z iltimosi: `ANALYTICS_ENABLED`
 ga bog'liq emas, o'z kaliti bor (`AREA_DEMAND_ENABLED`, standart yoqilgan).

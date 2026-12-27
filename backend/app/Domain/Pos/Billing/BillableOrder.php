@@ -11,7 +11,8 @@ use App\Support\Quantity;
 use Illuminate\Support\Collection;
 
 /**
- * What of an order is still to be billed: its live lines (not voided) and charges, less what the bills already being
+ * What of an order is still to be billed: its live lines (not voided; not a flagged pre-order line nobody sent:
+ * claimed()) and charges, less what the bills already being
  * paid (a payment taken, or paid) carry. Money in tiyin, quantities in thousandths, so every split is exact
  * (Allocation). The order discount left is shared over the lines left in proportion to their amounts.
  *
@@ -97,7 +98,21 @@ final class BillableOrder
     }
 
     /**
-     * The order's lines a bill may carry: not soft-deleted, not voided.
+     * Money review: narrows a query on order_items to the lines that count — not a pre-order line flagged at "Keldi"
+     * (`unavailable_reason`: PosLineBuilder::flaggedLine) that was never sent. Such a line took nothing from the
+     * stock or the kazan and was never cooked, so it is not in the order's totals (PosChargesCalculator), not on a
+     * bill, not in the bills' basis; a send that claims it (PosLineBuilder::claim) clears the flag and it counts
+     * from then on. Billing the order voids it (BillService::voidUnclaimed).
+     *
+     * @param  \Illuminate\Contracts\Database\Query\Builder  $query
+     */
+    public static function claimed($query): void
+    {
+        $query->whereNull('unavailable_reason')->orWhereNotNull('sent_at');
+    }
+
+    /**
+     * The order's lines a bill may carry: not soft-deleted, not voided, not flagged and unsent (claimed()).
      *
      * @return array<int, OrderItem>
      */
@@ -107,6 +122,7 @@ final class BillableOrder
             ->where('order_id', $order->id)
             ->where('kitchen_status', '!=', 'void')
             ->whereNull('voided_at')
+            ->where(self::claimed(...))
             ->orderBy('id')
             ->get()
             ->keyBy('id')

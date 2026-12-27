@@ -104,6 +104,12 @@ final class ShiftOwnerSummary
                 $lines[] = '  ' . ($tenders[$row['tender']] ?? $row['tender']) . ': ' . $uzs($row['amount']);
             }
         }
+        // Wave X round 2: money taken offline in an earlier, closed shift that reached the server after its Z (not in
+        // the takings above and not in this shift's expected cash; revenue of this business day)
+        if ((int) ($report['late_payments']['count'] ?? 0) > 0) {
+            $lines[] = "Kechikkan to'lovlar: " . (int) $report['late_payments']['count'] . ' ta, ' . $uzs($report['late_payments']['amount'] ?? 0)
+                . ' (oldingi smenada olingan, naqd ' . $uzs($report['late_payments']['cash'] ?? 0) . '; bu smena kassasiga kirmaydi)';
+        }
         $lines[] = 'Qaytarish: ' . $uzs($report['refunds']['amount'] ?? 0);
         // Wave X (audit au1 F3): refunds of an earlier shift's payments recorded on this one, and QR refunds the
         // provider has not answered yet (a warning: the Z is never held up for them)

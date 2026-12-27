@@ -98,4 +98,26 @@ class OrderPaymentLinkTest extends TestCase
 
         $this->link($order)->assertStatus(422)->assertJsonPath('data.reason', 'payment_unavailable');
     }
+
+    /**
+     * Money review: an order placed to the store's OWN account (payment_owner STORE) whose store no longer collects
+     * its own payments got a link with the platform's ids, which the webhook then refuses (the order is the store's).
+     */
+    public function test_a_store_owned_order_gets_no_platform_link_once_the_store_stopped_collecting(): void
+    {
+        config(['services.click.service_id' => 'click-service', 'services.click.merchant_id' => 'click-merchant']);
+        $this->store->forceFill(['payment_account_type' => 'own_account', 'payment_settings' => ['click' => ['enabled' => true, 'service_id' => '70001', 'merchant_id' => '80001', 'secret_key' => 'own-click-key']]])->save();
+        $order = $this->checkout($this->customer, 1, 'click');
+        $this->assertSame('STORE', $order->refresh()->payment_owner);
+        $this->assertStringContainsString('service_id=70001', (string) $this->link($order)->assertOk()->json('data.payment_url'));
+
+        // The store's own account is taken off (back to the platform's): the order is still the store's
+        $this->store->forceFill(['payment_account_type' => 'platform', 'payment_settings' => []])->save();
+        $this->link($order->fresh())->assertStatus(422)->assertJsonPath('data.reason', 'payment_unavailable');
+
+        // A platform-owned order placed now still gets the platform's link
+        $platform = $this->checkout($this->customer, 1, 'click');
+        $this->assertSame('PLATFORM', $platform->refresh()->payment_owner);
+        $this->assertStringContainsString('service_id=click-service', (string) $this->link($platform)->assertOk()->json('data.payment_url'));
+    }
 }

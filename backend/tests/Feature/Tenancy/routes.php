@@ -472,13 +472,14 @@ $pos = [
         'body' => fn (array $s) => ['resolution' => 'dismissed', 'note' => 'Tekshirildi'],
         'ok' => $o(200, 200, 403),
     ],
-    // Wave X (au3 H1). The world's payment is on a bill: attaching it again changes nothing (200), and its refund is
-    // the bill refund's (422 payment_allocated) — both only for a payment that was found
+    // Wave X (au3 H1). The world's payment is on a bill: attaching it again changes nothing (200), only for a payment
+    // that was found. Round 2: the refund gives back the world's unallocated card payment (201; asked again by the
+    // next actor: the same refund, 201)
     'POST api/v1/pos/sync/payments/{payment}/attach' => ['params' => fn (array $s) => ['payment' => $s['payment']->uuid], 'ok' => $o(200, 200, 403)],
     'POST api/v1/pos/sync/payments/{payment}/refund' => [
-        'params' => fn (array $s) => ['payment' => $s['payment']->uuid],
+        'params' => fn (array $s) => ['payment' => $s['unallocated_payment']->uuid],
         'body' => fn (array $s) => ['reason' => 'Qaytarish'],
-        'ok' => $o(422, 422, 403),
+        'ok' => $o(201, 201, 403),
     ],
     'GET api/v1/pos/sync/status' => ['ok' => ['device' => 200]],
     'PUT api/v1/pos/tables/{id}/state' => [
@@ -1044,7 +1045,6 @@ return [
         'POST api/v1/owner/categories' => 'the platform category tree: super_admin only (EnsureUserHasRole:super_admin), no store actor gets past it',
         'POST api/v1/owner/settings/upload' => 'a multipart file upload; the harness sends JSON only',
         'POST api/v1/owner/pos/sync/import' => 'a multipart file upload (a till\'s rescue file); the harness sends JSON only. The file names its till: another store\'s is 404 device_not_found (PosSyncImportTest::test_another_stores_till_is_not_found)',
-        'POST api/v1/pos/sync/payments/{payment}/refund' => 'the world has no payment outside a bill (only a sync conflict makes one), and its bill payment answers 422 payment_allocated to its own store; another store\'s payment is 404 (PosSyncUnallocatedPaymentTest::test_only_a_manager_of_the_store_and_only_with_a_key)',
         'POST api/v1/pos/shifts' => 'one open shift per till: the world\'s till keeps its shift open for every payment route (A\'s call answers 409 shift already open)',
         'POST api/v1/pos/clock/in' => 'the world clocks the cashier in so that clock/out is proved; clock in again is 409 (no ids in the route either)',
         'POST api/v1/pos/orders/{uuid}/close' => 'paying the last bill closes the order itself; close only finishes an order whose receipt was pending (409 order_not_settled otherwise)',

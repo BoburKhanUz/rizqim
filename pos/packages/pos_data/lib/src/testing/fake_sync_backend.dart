@@ -1593,11 +1593,10 @@ class FakeSyncBackend {
       'refs': e['refs'],
       // Wave X (au3 H1): the money this operation recorded outside a bill, as it is now
       'unallocated_payments': <Object?>[
-        // (UnallocatedPayments::ofOperation lists the payments the operation recorded; a remainder split off one
-        // of them is a new payment, known only from the attach answer)
+        // (UnallocatedPayments::ofOperation lists the payments the operation recorded and the remainders split off
+        // them, so a restarted till can still give a remainder back)
         for (final Map<String, Object?> x in unallocatedPayments)
-          if (x['op_id'] == e['op_id'] && x['split_from'] == null)
-            _presentPayment(x),
+          if (x['op_id'] == e['op_id']) _presentPayment(x),
       ],
       'sig_status': e['sig_status'],
       'resolved_at': e['resolved_at'],

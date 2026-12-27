@@ -1787,10 +1787,39 @@ class FakePosState {
     return null;
   }
 
+  /// BillableOrder::claimed (wave X round 2): a pre-order line flagged at "Keldi" (`unavailable_reason`) that never
+  /// went to the kitchen was not taken by the guest: it counts 0 in the order's totals and is never billed.
+  static bool claimed(Map<String, Object?> item) =>
+      item['unavailable_reason'] == null || item['sent_at'] != null;
+
+  /// A live line that counts in the totals and on a bill: not voided and [claimed].
+  static bool billable(Map<String, Object?> item) =>
+      item['kitchen_status'] != 'void' && claimed(item);
+
+  /// BillService::voidUnclaimed: creating (or printing) a bill voids the flagged lines that were never sent, by the
+  /// system (`voided_by: null`, the reason says so), without a version move; `order.items_changed` `voided` follows.
+  List<int> voidUnclaimed(Map<String, Object?> order) {
+    final List<int> ids = <int>[];
+    for (final Map<String, Object?> i in _items(order)) {
+      if (i['kitchen_status'] == 'void' || claimed(i)) continue;
+      i
+        ..['kitchen_status'] = 'void'
+        ..['voided_at'] = _iso(now())
+        ..['voided_by'] = null
+        ..['void_reason'] =
+            'Mavjud emas, schyotga kiritilmadi (avtomatik): ${i['unavailable_reason']}';
+      ids.add(i['id']! as int);
+    }
+    if (ids.isEmpty) return ids;
+    _recompute(order);
+    _itemsChanged(order, 'voided', ids);
+    return ids;
+  }
+
   void _recompute(Map<String, Object?> order) {
     var subtotal = 0;
     for (final Map<String, Object?> i in _items(order)) {
-      if (i['kitchen_status'] != 'void') subtotal += _tiyin(i['total_price']);
+      if (billable(i)) subtotal += _tiyin(i['total_price']);
     }
     final Map<String, Object?> charges =
         (order['charges'] as Map<String, Object?>?) ?? <String, Object?>{};
@@ -2369,7 +2398,7 @@ class FakePosState {
     }
     var subtotal = 0;
     for (final Map<String, Object?> i in _items(order)) {
-      if (i['kitchen_status'] != 'void') subtotal += _tiyin(i['total_price']);
+      if (billable(i)) subtotal += _tiyin(i['total_price']);
     }
     final String reason = '${data['reason'] ?? ''}'.trim();
     if (value > 0) {

@@ -466,6 +466,11 @@ class _SyncErrorsCardState extends State<SyncErrorsCard> {
     final Set<String> listed = <String>{
       for (final PosUnallocatedPayment p in e.unallocatedPayments) p.uuid,
     };
+    // The server lists a split-off remainder too (so it survives a restart); the one this run of the app split
+    // keeps its "Qoldiq" tile
+    final Set<String> split = <String>{
+      for (final PosUnallocatedPayment p in remainders.of(e.opId)) p.uuid,
+    };
     return <Widget>[
       for (final PosUnallocatedPayment p in e.unallocatedPayments)
         if (p.isOpen)
@@ -474,6 +479,7 @@ class _SyncErrorsCardState extends State<SyncErrorsCard> {
             opId: e.opId,
             payment: p,
             remainders: remainders,
+            remainder: split.contains(p.uuid),
             onChanged: () => unawaited(_load()),
           ),
       for (final PosUnallocatedPayment p in remainders.of(e.opId))

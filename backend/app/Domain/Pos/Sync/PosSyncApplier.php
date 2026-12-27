@@ -826,9 +826,26 @@ final class PosSyncApplier
             return $this->finish($order, [], $payload, ['sent' => []]);
         }
 
-        $order = $this->orders->send($order, (int) $order->version, $staff, $ids);
+        // Wave X round 2 (audit au3 H3): a flagged pre-order line that still cannot be taken does not lose the send.
+        // The other lines go to the kitchen; the refused one stays held with its reason and makes the operation a
+        // visible sync error (`item_unavailable`). Nobody is at the till to answer a 422, as the online send gives
+        $flags = [];
+        $refused = function (OrderItem $item, string $reason) use (&$flags): void {
+            $flags[] = ['flag' => 'item_unavailable', 'item_id' => (int) $item->id, 'line' => $item->getAttribute('client_line_id'), 'name' => (string) $item->product_name, 'message' => $reason];
+        };
+        try {
+            $before = OrderItem::where('order_id', $order->id)->whereNotNull('sent_at')->pluck('id')->all();
+            $order = $this->orders->send($order, (int) $order->version, $staff, $ids, null, $refused);
+            $sent = OrderItem::where('order_id', $order->id)->whereNotNull('sent_at')->whereNotIn('id', $before)->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all();
+        } catch (PosOrderException $e) {
+            if ($e->reason !== 'nothing_to_send' || $flags === []) {
+                throw $e;
+            }
+            // Every line asked for was refused: nothing sent (the send rolled back whole), the error is kept
+            $sent = [];
+        }
 
-        return $this->finish($order, [], $payload);
+        return $this->finish($order, $flags, $payload, ['sent' => $sent]);
     }
 
     /**
@@ -1510,6 +1527,7 @@ final class PosSyncApplier
             'oversold' => "Ortiqcha sotilgan: '{$flag['name']}' — {$flag['quantity']} (qozonda yetmagan). Qoldiq 0 da qoldi.",
             'stock_short' => "Qoldiqdan ko'p sotilgan: '{$flag['name']}' — {$flag['quantity']}.",
             'sold_while_unavailable' => "'{$flag['name']}' offlayn sotilgan, lekin serverda u hozir sotilmaydi (stop-list yoki yashirilgan).",
+            'item_unavailable' => "'{$flag['name']}' oshxonaga yuborilmadi: {$flag['message']} Qolgan taomlar yuborildi; bu qatorni menejer hal qilsin (almashtirish yoki o'chirish).",
             'stale_menu' => "Narxlar 24 soatdan eski menyu nusxasidan olingan: menejer ko'rib chiqsin.",
             'table_occupied', 'table_inactive' => "Joy ({$flag['table']}) serverda band yoki yopilgan edi: buyurtma joysiz ochildi, menejer joyini tanlasin.",
             'table_missing' => 'Stol yoki xona serverda topilmadi: buyurtma joysiz ochildi.',

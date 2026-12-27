@@ -1,9 +1,9 @@
 import 'package:pos_data/pos_data.dart';
 
 /// Wave X (audit au3 H1): remainders split off an unallocated payment when it was put on a bill
-/// (`attach` answer `remainder`), by the sync error's op id. The server's error list names only the payments the
-/// operation itself recorded, so the till keeps what the answer told it for the run of the app, until it is given
-/// back.
+/// (`attach` answer `remainder`), by the sync error's op id. The server's error list names them too (wave X
+/// round 2, so a restarted till can still give one back); the till keeps what the answer told it for the run of the
+/// app, to show such a payment as a remainder, until it is given back.
 class SyncRemainders {
   final Map<String, List<PosUnallocatedPayment>> _byOp =
       <String, List<PosUnallocatedPayment>>{};

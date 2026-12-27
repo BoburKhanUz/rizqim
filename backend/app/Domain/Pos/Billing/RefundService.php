@@ -82,16 +82,29 @@ final class RefundService
         }
 
         $shift = $this->shifts->forAction($user, $shiftUuid, (int) $order->branch_id);
-        if ((int) $payment->shift_id !== (int) $shift->id) {
-            throw PosActionException::conflict('refund_outside_shift', "Faqat shu smenada olingan to'lovni qaytarish mumkin.");
+        // Money review: a payment of another shift is refunded only as the whole-payment reversal on a bill that is
+        // still unpaid, once its own shift is closed (money a closed shift took, put onto a bill it does not cover:
+        // UnallocatedPayments::attach). It runs in this open shift — the cash leaves today's drawer — and keeps the
+        // closed shift as its origin (`refunds.late`); the closed shift's Z is not touched
+        $foreign = (int) $payment->shift_id !== (int) $shift->id;
+        if ($foreign) {
+            $own = $payment->shift_id !== null ? PosShift::find($payment->shift_id) : null;
+            $bill = OrderBill::find($payment->bill_id);
+            if (($own !== null && $own->isOpen()) || $bill === null || !$bill->status->isPayable() || PosQrPayment::where('payment_id', $payment->id)->exists()) {
+                throw PosActionException::conflict('refund_outside_shift', "Faqat shu smenada olingan to'lovni qaytarish mumkin.");
+            }
         }
 
         if ($tender === PosTender::QR && ($qr = PosQrPayment::where('payment_id', $payment->id)->first()) !== null) {
             return $this->refundQr($user, $payment, $order, $qr, $amount, $reason, $approvalToken, $shift, $device, $applied);
         }
 
-        $refund = DB::transaction(function () use ($user, $payment, $order, $tender, $amount, $reason, $approvalToken, $shift, $device, $applied) {
+        $refund = DB::transaction(function () use ($user, $payment, $order, $tender, $amount, $reason, $approvalToken, $shift, $device, $applied, $foreign) {
             [$shift, $payment, $bill, $left, $reversal] = $this->lockAndCheck($shift, $payment, $amount);
+            if ($foreign && !$reversal) {
+                // Covered meanwhile: a paid bill's payment is refunded in its own shift only
+                throw PosActionException::conflict('refund_outside_shift', "Faqat shu smenada olingan to'lovni qaytarish mumkin.");
+            }
 
             $approvedBy = $this->approvals->authorize($user, Permission::POS_REFUND, $order, $approvalToken, $device);
 
@@ -99,7 +112,7 @@ final class RefundService
                 throw PosActionException::conflict('not_enough_cash', "Kassada buncha naqd pul yo'q.");
             }
 
-            return $this->record($user, $payment, $order, $bill, $shift, $tender, $amount, $left, $reason, $approvedBy, $device, $applied, reversal: $reversal);
+            return $this->record($user, $payment, $order, $bill, $shift, $tender, $amount, $left, $reason, $approvedBy, $device, $applied, originShiftId: $foreign && $payment->shift_id !== null ? (int) $payment->shift_id : null, reversal: $reversal);
         });
 
         return $this->finish($refund);

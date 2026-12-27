@@ -224,14 +224,17 @@ void main() {
       expect(r.payment.amount, order.totalPrice);
       expect(r.remainder!.amount, extra);
       expect(r.remainder!.isOpen, isTrue);
-      // The error stays until the remainder is given back; the list names only the payment the operation recorded
-      // (now on its bill): the remainder is known from the attach answer alone
+      // The error stays until the remainder is given back; the list names the payment the operation recorded (now
+      // on its bill) and the remainder split off it, so a restarted till can still give it back
       final PosSyncError error = (await offline.serverErrors()).errors.single;
       expect(
         error.unallocatedPayments.map((PosUnallocatedPayment x) => x.uuid),
-        <String>[payment],
+        <String>[payment, r.remainder!.uuid],
       );
-      expect(error.unallocatedPayments.single.isOpen, isFalse);
+      expect(
+        error.unallocatedPayments.map((PosUnallocatedPayment x) => x.isOpen),
+        <bool>[false, true],
+      );
 
       final PosPaymentGivenBack back = await offline.refundPayment(
         r.remainder!.uuid,
@@ -369,6 +372,72 @@ void main() {
       order = await h.pos.orders.send(uuid, version: order.version);
       expect(order.items.first.isUnavailable, isFalse);
       expect(order.items.first.wasSent, isTrue);
+    });
+  });
+
+  group('an unavailable pre-order line that never went to the kitchen', () {
+    test(
+      'counts 0 in the totals and the bill voids it by the system',
+      () async {
+        final String uuid = h.state.seedOrder(
+          lines: const <(int, String)>[(4, '3'), (1, '1')],
+          sent: false,
+        );
+        final Map<String, Object?> row =
+            (h.state.orders[uuid]!['items']! as List<Object?>).first!
+                as Map<String, Object?>;
+        row['unavailable_reason'] = 'Shashlik stop-listda.';
+        PosOrder order = await h.pos.orders.get(uuid);
+        final PosOrderItem flagged = order.items.first;
+        final PosOrderItem taken = order.items.last;
+        order = await h.pos.orders.send(
+          uuid,
+          version: order.version,
+          itemIds: <int>[taken.id],
+        );
+        // Only the dish the guests got is in the order's totals
+        expect(order.subtotal, taken.totalPrice);
+
+        final PosBilling billing = await h.pos.billing.createBills(
+          uuid,
+          version: order.version,
+        );
+        expect(billing.bills.single.subtotal, taken.totalPrice);
+        expect(billing.bills.single.items.single.orderItemId, taken.id);
+
+        order = await h.pos.orders.get(uuid);
+        final PosOrderItem gone = order.items.firstWhere(
+          (PosOrderItem i) => i.id == flagged.id,
+        );
+        expect(gone.isVoid, isTrue);
+        expect(gone.voidedBy, isNull);
+        expect(
+          gone.voidReason,
+          startsWith('Mavjud emas, schyotga kiritilmadi'),
+        );
+        // The automatic void did not move the version the till holds
+        expect(order.version, billing.order.version);
+      },
+    );
+
+    test('a flagged line that was sent after all is billed as usual', () async {
+      final String uuid = h.state.seedOrder(
+        lines: const <(int, String)>[(4, '3'), (1, '1')],
+        sent: false,
+      );
+      PosOrder order = await h.pos.orders.get(uuid);
+      final Map<String, Object?> row =
+          (h.state.orders[uuid]!['items']! as List<Object?>).first!
+              as Map<String, Object?>;
+      row['unavailable_reason'] = 'Shashlik stop-listda.';
+      h.state.availableAgain.add(order.items.first.id);
+      order = await h.pos.orders.send(uuid, version: order.version);
+      final PosBilling billing = await h.pos.billing.createBills(
+        uuid,
+        version: order.version,
+      );
+      expect(billing.bills.single.items, hasLength(2));
+      expect(billing.bills.single.subtotal, order.subtotal);
     });
   });
 

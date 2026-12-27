@@ -135,6 +135,12 @@ class PaymentLinkService
         if (!Store::isPaymentMethodAvailable($method) || (!$ownAccount && self::missingPlatformIds($method) !== [])) {
             throw new PaymentLinkRefusedException(PaymentLinkRefusedException::UNAVAILABLE);
         }
+        // Money review: an order placed to the store's own account whose store no longer collects its own payments
+        // would get the platform's ids here (forOrder), and the webhook refuses a platform payment for a store-owned
+        // order: no link, rather than one that takes the customer to a payment that cannot be accepted
+        if ($order->payment_owner === 'STORE' && !$ownAccount) {
+            throw new PaymentLinkRefusedException(PaymentLinkRefusedException::UNAVAILABLE);
+        }
 
         $url = $this->forOrder($order);
         if ($url === null || $url === '') {

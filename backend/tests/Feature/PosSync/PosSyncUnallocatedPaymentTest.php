@@ -133,6 +133,18 @@ class PosSyncUnallocatedPaymentTest extends TestCase
         $this->assertSame('refunded', $rest->refresh()->status->value);
     }
 
+    public function test_the_errors_list_still_shows_the_remainder_split_off_a_payment(): void
+    {
+        ['payment' => $payment] = $this->unallocatedSale('50000');
+        $rest = $this->manager("/pos/sync/payments/{$payment->uuid}/attach")->assertOk()->json('data.remainder.uuid');
+
+        // A restarted till knows the remainder only from this list: it must still be offered for the refund
+        $listed = collect($this->tillAs('GET', '/pos/sync/errors')->assertOk()->json('data.errors.0.unallocated_payments'));
+        $this->assertSame([$payment->uuid, $rest], $listed->pluck('uuid')->all());
+        $this->assertSame([true, false], $listed->pluck('allocated')->all());
+        $this->assertSame('9000.00', $listed->firstWhere('uuid', $rest)['amount']);
+    }
+
     public function test_a_manager_gives_the_money_back_and_the_order_can_be_cancelled(): void
     {
         ['order' => $order, 'payment' => $payment, 'op' => $op] = $this->unallocatedSale();
@@ -163,6 +175,29 @@ class PosSyncUnallocatedPaymentTest extends TestCase
         $this->assertSame(OrderStatus::CANCELED, $order->refresh()->status);
     }
 
+    /**
+     * Money review: a refund of unallocated money has no bill and no sale receipt, so it is due no refund receipt
+     * (`not_required`); with no fiscal status the Z took it for a pending receipt and refused to close.
+     */
+    public function test_the_shift_closes_normally_after_unallocated_money_was_given_back(): void
+    {
+        ['order' => $order, 'payment' => $payment] = $this->unallocatedSale();
+        $this->manager("/pos/sync/payments/{$payment->uuid}/refund", ['reason' => 'Mijoz ketdi'])->assertCreated();
+        $refund = PosRefund::where('payment_id', $payment->id)->sole();
+        $this->assertSame('not_required', $refund->getAttribute('fiscal_status'));
+
+        // A row written before the fix (no fiscal status, no bill) does not hold the Z up either
+        PosRefund::whereKey($refund->id)->update(['fiscal_status' => null]);
+        $this->assertSame(['bills' => [], 'refunds' => []], app(ShiftService::class)->pendingReceipts($this->shift));
+        $this->assertSame('not_required', $refund->refresh()->getAttribute('fiscal_status'));
+
+        $approval = (string) $this->tillAs('POST', '/pos/approvals', ['permission' => 'orders.cancel', 'user_id' => $this->manager->id, 'pin' => self::MANAGER_PIN])->assertCreated()->json('data.token');
+        $this->tillAs('POST', "/pos/orders/{$order->uuid}/cancel", ['version' => $order->refresh()->version, 'reason' => 'Mijoz ketdi', 'approval_token' => $approval])->assertOk();
+        $closed = app(ShiftService::class)->close($this->manager, $this->shift->refresh(), ['50000' => 2], false, null, null, $this->till['device']);
+        $this->assertFalse($closed->isOpen());
+        $this->assertSame(['bills' => [], 'refunds' => []], $closed->summary['pending_receipts']);
+    }
+
     public function test_money_synced_after_its_shift_was_closed_lands_in_the_tills_next_shift(): void
     {
         $sale = $this->walkInSale();
@@ -178,20 +213,17 @@ class PosSyncUnallocatedPaymentTest extends TestCase
         $this->assertNull($payment->shift_id);
         $this->assertTrue((bool) ($payment->payload['late_sync']['pending'] ?? false));
 
-        // The next shift of that till takes it: its payment and its cash, marked
+        // The next shift of that till takes it, marked. Round 2: with no drawer row and outside the takings — the
+        // cash was taken during the closed shift, so it is the X/Z's own line (PosSyncLatePaymentTest)
         $next = app(ShiftService::class)->open($this->cashier, $this->till['device'], Money::of('100000'));
         $this->assertSame($next->id, $payment->refresh()->shift_id);
         $this->assertFalse((bool) $payment->payload['late_sync']['pending']);
-        $movement = CashMovement::where('payment_id', $payment->id)->sole();
-        $this->assertSame($next->id, $movement->shift_id);
-        $this->assertSame('sale', $movement->type->value);
-        $this->assertStringContainsString('Kechikkan sinxron', (string) $movement->note);
+        $this->assertSame(0, CashMovement::where('payment_id', $payment->id)->count());
         $report = app(\App\Domain\Pos\Shifts\ShiftReport::class)->build($next);
-        $this->assertSame('41000.00', $report['cash']['sales']);
-        $this->assertSame('141000.00', $report['cash']['expected']);
-        $this->assertSame('41000.00', collect($report['by_tender'])->firstWhere('tender', 'cash')['amount']);
-        // Another till's shift takes nothing of it
-        $this->assertSame(1, CashMovement::where('type', 'sale')->count());
+        $this->assertSame('0.00', $report['cash']['sales']);
+        $this->assertSame('100000.00', $report['cash']['expected']);
+        $this->assertSame('0.00', collect($report['by_tender'])->firstWhere('tender', 'cash')['amount']);
+        $this->assertSame(['count' => 1, 'amount' => '41000.00', 'cash' => '41000.00'], $report['late_payments']);
 
         // ...and the manager puts it onto the order's bill: receipt, close, the bill in that shift's sales
         $this->manager("/pos/sync/payments/{$payment->uuid}/attach")->assertOk()->assertJsonPath('data.bill.status', 'paid');
