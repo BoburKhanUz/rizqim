@@ -1,8 +1,9 @@
 import { defineConfig, mergeConfig } from 'vitest/config'
-import viteConfig from './vite.config.ts'
+import { configFor } from './vite.config.ts'
 
+// The unit tests run the Telegram build's platform (src/platform/telegram): the Mini App's behaviour is what they hold
 export default mergeConfig(
-  viteConfig,
+  configFor('test'),
   defineConfig({
     test: {
       environment: 'jsdom',

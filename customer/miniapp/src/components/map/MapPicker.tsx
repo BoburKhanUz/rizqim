@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent, RefObject } from 'react';
 import type { LatLngTuple, LeafletEvent, LeafletMouseEvent, Marker as LeafletMarker } from 'leaflet';
 import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet';
-import { tg } from '../../lib/telegram';
+import { platform } from '../../platform';
 import { roundCoordinate } from './geo';
 import { AREA_ZOOM, CITY_ZOOM, DEFAULT_MAP_CENTER, MAP_ATTRIBUTION, MAP_MAX_ZOOM, MAP_TILE_URL, PIN_ZOOM } from './mapConfig';
 import { pinIcon } from './pinIcon';
@@ -69,11 +69,7 @@ function openAttributionLink(event: ReactMouseEvent<HTMLDivElement>) {
   const link = event.target.closest('a');
   if (!link || !link.closest('.leaflet-control-attribution')) return;
   event.preventDefault();
-  if (typeof tg.openLink === 'function') {
-    tg.openLink(link.href);
-  } else {
-    window.open(link.href, '_blank', 'noopener');
-  }
+  platform.openExternal(link.href);
 }
 
 export default function MapPicker({ position, onPick, fallbackCenter = null, height = 220 }: MapPickerProps) {

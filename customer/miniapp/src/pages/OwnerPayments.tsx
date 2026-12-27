@@ -5,7 +5,8 @@ import { Button, Card, Dialog, Field, InlineError, PageHeader, Section, Skeleton
 import { Pill, type PillTone } from '../components/staff/Pill';
 import { StoreStatusPill } from '../components/staff/StoreStatusPill';
 import { useInitiateTopup, useOwnerFinance, useRequestPayout, type Amount } from '@rizqim/staff';
-import { tg, hapticFeedback } from '../lib/telegram';
+import { hapticFeedback } from '../lib/telegram';
+import { platform } from '../platform';
 import { notificationOccurred, selectionChanged } from '../lib/twa';
 import { showAlert } from '../lib/dialogs';
 import { getApiErrorMessage, getErrorMessage } from '../lib/apiError';
@@ -51,11 +52,7 @@ export default function OwnerPayments() {
       setShowTopupModal(false);
       const paymentUrl = data?.payment_url;
       if (paymentUrl) {
-        if (tg.openLink && typeof tg.openLink === 'function') {
-          tg.openLink(paymentUrl);
-        } else {
-          window.open(paymentUrl, '_blank');
-        }
+        platform.openPayment(paymentUrl);
       }
     },
     onError: (err: unknown) => {

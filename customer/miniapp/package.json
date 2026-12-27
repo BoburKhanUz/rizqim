@@ -6,6 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:app": "tsc -b && vite build --mode app",
+    "check:platform": "node scripts/check-platform-boundary.mjs",
+    "test:scripts": "node --test scripts/*.test.mjs",
+    "check:bundles": "node scripts/check-bundles.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",

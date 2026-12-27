@@ -1,45 +1,4 @@
-import WebApp from '@twa-dev/sdk';
-
-export type TelegramWebApp = typeof WebApp;
-
-// The WebApp object Telegram injects (telegram-web-app.js in index.html), else the one the SDK exposes.
-export const tg: TelegramWebApp = window.Telegram?.WebApp || WebApp;
-
-export const initTelegramApp = () => {
-  if (typeof tg.ready === 'function') {
-    tg.ready();
-  }
-  if (typeof tg.expand === 'function') {
-    tg.expand(); // Use maximum screen height
-  }
-  // Colours are not set here: the page background comes from the design tokens (index.css) and lib/twa.ts follows
-  // Telegram's theme (startTelegramChrome)
-};
-
-export const getTelegramUser = () => {
-  return tg.initDataUnsafe?.user;
-};
-
-export const getInitData = () => {
-  return tg.initData || '';
-};
-
-type NotificationStyle = 'success' | 'error' | 'warning';
-type ImpactStyle = 'light' | 'medium' | 'heavy' | 'rigid' | 'soft';
-
-const isNotificationStyle = (style: ImpactStyle | NotificationStyle): style is NotificationStyle =>
-  style === 'success' || style === 'error' || style === 'warning';
-
-export const hapticFeedback = (style: ImpactStyle | NotificationStyle = 'light') => {
-  if (!tg.HapticFeedback) return;
-
-  if (isNotificationStyle(style)) {
-    if (typeof tg.HapticFeedback.notificationOccurred === 'function') {
-      tg.HapticFeedback.notificationOccurred(style);
-    }
-  } else {
-    if (typeof tg.HapticFeedback.impactOccurred === 'function') {
-      tg.HapticFeedback.impactOccurred(style);
-    }
-  }
-};
+// The host bridge under its old name: the exports are the build's own (src/platform/telegram/webapp.ts in the Telegram
+// build, src/platform/app/webapp.ts in the installed app). Callers keep `hapticFeedback` and the launch readers; the raw
+// WebApp object is for src/platform/telegram only (scripts/check-platform-boundary.mjs).
+export * from '#platform-impl/webapp';

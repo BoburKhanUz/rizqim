@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { openedBy } from '#platform-impl/launchData';
 import { useAuthStore } from '../store/authStore';
 import { isLaunchTooOld } from './launch';
 import { queryClient } from './queryClient';
@@ -21,8 +22,8 @@ type SessionState = {
 // The Telegram account that has the app open: the user of this launch's initData, else, on the dev server only, the
 // mock account the storage was chosen for. null: nothing identifies the user (a production build outside Telegram).
 export function currentTelegramId(): string | null {
-  const id = window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
-  if (id !== undefined && id !== null && String(id) !== '') return String(id);
+  const id = openedBy();
+  if (id !== null) return id;
   return import.meta.env.DEV ? launchTelegramId : null;
 }
 

@@ -1,5 +1,5 @@
 import { isValidPoint } from '../../components/map/geo';
-import { tg } from '../../lib/telegram';
+import { platform } from '../../platform';
 import type { LatLng } from './types';
 
 export type GeolocationFailure = 'unsupported' | 'denied' | 'unavailable' | 'timeout';
@@ -37,7 +37,7 @@ const BROWSER_TIMEOUT_MS = 10000;
  * Resolves null when Telegram can't provide it here (old client, desktop, plain browser), so the caller can fall back.
  */
 function fromTelegram(): Promise<LatLng | null> {
-  const host = tg as unknown as TelegramLocationHost;
+  const host: TelegramLocationHost = platform.location() ?? {};
   const manager = host.LocationManager;
   if (!manager || typeof host.isVersionAtLeast !== 'function' || !host.isVersionAtLeast('8.0')) {
     return Promise.resolve(null);

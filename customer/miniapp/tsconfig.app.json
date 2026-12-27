@@ -18,7 +18,10 @@
       "lucide-react": ["./node_modules/lucide-react"],
       "@tanstack/react-query": ["./node_modules/@tanstack/react-query"],
       "@rizqim/api-client": ["./node_modules/@rizqim/api-client"],
-      "@rizqim/ui": ["./node_modules/@rizqim/ui/src/index.ts"]
+      "@rizqim/ui": ["./node_modules/@rizqim/ui/src/index.ts"],
+      /* The build's own platform implementation (vite.config.ts picks the folder): types are checked against the
+         Telegram build here, and against the installed app's in tsconfig.platform-app.json */
+      "#platform-impl/*": ["./src/platform/telegram/*"]
     },
 
     /* Bundler mode */

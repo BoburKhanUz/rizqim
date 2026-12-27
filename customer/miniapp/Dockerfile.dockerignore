@@ -10,6 +10,8 @@
 **/node_modules
 **/.git
 customer/miniapp/dist
+customer/miniapp/dist-app
+customer/miniapp/dist-app-e2e
 packages/ts/api-client/dist
 customer/miniapp/playwright-report
 customer/miniapp/test-results

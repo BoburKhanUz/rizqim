@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_METHOD_LABELS, STAFF_STATUS_LABELS, type OrderStatus, type PaymentMethodId } from '@rizqim/staff';
-import { tg } from '../lib/telegram';
+import { platform } from '../platform';
 import { CHECKOUT_MESSAGES } from '../lib/checkoutMessages';
 
 export type Language = 'uz' | 'ru' | 'en';
@@ -971,7 +971,7 @@ interface LanguageState {
 
 // Helper to determine initial user language from Telegram WebApp config
 const getInitialLanguage = (): Language => {
-  const tgLang = tg.initDataUnsafe?.user?.language_code;
+  const tgLang = platform.language();
   if (tgLang && isLanguage(tgLang)) {
     return tgLang;
   }

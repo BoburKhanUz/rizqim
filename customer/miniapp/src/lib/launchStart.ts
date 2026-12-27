@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { create } from 'zustand';
+import { launchStart } from '#platform-impl/launchData';
 import { useAuthStore } from '../store/authStore';
 import { isCustomerRole } from './roles';
 import { useSessionStatus } from './session';
@@ -95,11 +96,10 @@ export function useLaunchNavigation(): void {
   useEffect(() => {
     if (signingIn || !isAuthenticated || !user || !isCustomerRole(user.role)) return;
     // The same source the sign-in reads (hooks/useTelegramAuth.ts)
-    const webApp = window.Telegram?.WebApp;
-    const param = webApp?.initDataUnsafe?.start_param;
+    const { param, launch } = launchStart();
     const uuid = launchStoreUuid(start, param);
     if (!uuid) return;
-    const key = launchKey(webApp?.initData ?? '', param, `${start?.kind ?? ''}|${start?.store_uuid ?? ''}`);
+    const key = launchKey(launch, param, `${start?.kind ?? ''}|${start?.store_uuid ?? ''}`);
     if (wasDone(key)) return;
     markDone(key);
     if (pathname !== '/') return; // already deep-linked elsewhere (reload, invite, legacy flow): keep it

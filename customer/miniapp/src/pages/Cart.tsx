@@ -5,7 +5,8 @@ import { logApiError } from '../lib/apiError';
 import { cartAttemptStorage, cartLineTotal, quantityOfVariant, useCartStore } from '../store/cartStore';
 import { useAddressStore } from '../store/useAddressStore';
 import type { Address } from '../store/useAddressStore';
-import { hapticFeedback, tg } from '../lib/telegram';
+import { hapticFeedback } from '../lib/telegram';
+import { platform } from '../platform';
 import { selectionChanged } from '../lib/twa';
 import { showAlert, showConfirm } from '../lib/dialogs';
 import { useMainButton } from '../hooks/useMainButton';
@@ -708,11 +709,7 @@ export default function Cart() {
         const paymentUrl = orderData.payment_url;
         if (paymentUrl) {
           track('payment_redirect', { store_id: analyticsStoreId });
-          if (typeof tg.openLink === 'function') {
-            tg.openLink(paymentUrl);
-          } else {
-            window.open(paymentUrl, '_blank');
-          }
+          platform.openPayment(paymentUrl);
           // Audit au4 F2: placed, but not paid yet (the payment page may be closed before paying): the confirmation
           // says the payment is awaited and can open the payment page again
           if (placedUuid) setAwaitedPayment({ orderUuid: placedUuid, expiresAt: orderData.payment_expires_at ?? null });

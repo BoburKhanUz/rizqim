@@ -1,8 +1,7 @@
-// Fills window.Telegram.WebApp from Telegram's launch parameters before anything below reads it. (index.html loads
-// telegram-web-app.js as a blocking script too; the bundled copy covers the tests and a page where that script did not
-// load.) Importing it here, and this module from every per-user store, means the Telegram user is known before any
-// store is created, in the app, the unit tests and the e2e tests alike.
-import '@twa-dev/sdk';
+// The build's own account identity. In the Telegram build this import also loads Telegram's SDK, which fills the launch
+// data before anything below reads it: importing it here, and this module from every per-user store, means the user is
+// known before any store is created, in the app, the unit tests and the e2e tests alike.
+import { accountStorage, launchIdentity } from '#platform-impl/storage';
 import { createJSONStorage, type StateStorage } from 'zustand/middleware';
 
 // Per-user storage. The Mini App's localStorage belongs to the device (the Telegram app), not to the Telegram account:
@@ -44,10 +43,9 @@ function deviceStorage(): Storage | null {
   }
 }
 
-// The Telegram user who has the app open, from this launch's initData (window.Telegram, filled by the SDK import above).
+// The Telegram user who has the app open, from this launch's initData (the platform reads it, src/platform).
 export function telegramUserIdOfLaunch(): string | null {
-  const id = window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
-  return id === undefined || id === null || String(id) === '' ? null : String(id);
+  return launchIdentity();
 }
 
 // Whose storage this page load uses: the Telegram user of initData; on the dev server outside Telegram, the mock account
@@ -233,7 +231,7 @@ export const launchTelegramId: string | null = resolveLaunchTelegramId();
 
 prepareUserStorage(deviceStorage(), launchTelegramId);
 
-const userStateStorage = createUserStateStorage(launchTelegramId, deviceStorage());
+const userStateStorage = accountStorage(createUserStateStorage(launchTelegramId, deviceStorage()));
 
 // The `storage` option of every per-user persisted store
 export function userPersistStorage<S>() {
