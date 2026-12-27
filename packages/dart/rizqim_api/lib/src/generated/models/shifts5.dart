@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'shift3.dart';
+import 'shift7.dart';
 import 'report2.dart';
 
 part 'shifts5.g.dart';
@@ -16,7 +16,7 @@ class Shifts5 {
   factory Shifts5.fromJson(Map<String, Object?> json) =>
       _$Shifts5FromJson(json);
 
-  final Shift3 shift;
+  final Shift7 shift;
   final Report2 report;
 
   Map<String, Object?> toJson() => _$Shifts5ToJson(this);

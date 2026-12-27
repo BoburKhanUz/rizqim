@@ -7,11 +7,15 @@ part of 'data325.dart';
 // **************************************************************************
 
 Data325 _$Data325FromJson(Map<String, dynamic> json) => Data325(
-  settlement: Settlement4.fromJson(json['settlement'] as Map<String, dynamic>),
-  bill: Bill.fromJson(json['bill'] as Map<String, dynamic>),
+  token: json['token'] as String,
+  permission: json['permission'] as String,
+  expiresAt: json['expires_at'] as String,
+  approvedBy: ApprovedBy.fromJson(json['approved_by'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data325ToJson(Data325 instance) => <String, dynamic>{
-  'settlement': instance.settlement,
-  'bill': instance.bill,
+  'token': instance.token,
+  'permission': instance.permission,
+  'expires_at': instance.expiresAt,
+  'approved_by': instance.approvedBy,
 };

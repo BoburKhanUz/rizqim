@@ -7,31 +7,49 @@ part of 'data243.dart';
 // **************************************************************************
 
 Data243 _$Data243FromJson(Map<String, dynamic> json) => Data243(
-  period: Period10.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  groupBy: json['group_by'] as String,
-  basis: json['basis'] as String,
-  basisLabel: json['basis_label'] as String,
-  estimate: json['estimate'] as bool,
-  hasRecipes: json['has_recipes'] as bool,
-  totals: Totals7.fromJson(json['totals'] as Map<String, dynamic>),
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows6.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  limits: (json['limits'] as List<dynamic>).map((e) => e as String).toList(),
-  generatedAt: json['generated_at'] as String,
+  uuid: json['uuid'] as String,
+  code: json['code'] as String,
+  kind: json['kind'] as String,
+  faceValue: json['face_value'] as String,
+  balance: json['balance'] as String,
+  currency: json['currency'] as String,
+  validFrom: json['valid_from'] as String,
+  validUntil: json['valid_until'] as String?,
+  status: json['status'] as String,
+  statusLabel: json['status_label'] as String,
+  branch: json['branch'] == null
+      ? null
+      : Branch13.fromJson(json['branch'] as Map<String, dynamic>),
+  sale: Sale4.fromJson(json['sale'] as Map<String, dynamic>),
+  buyer: Buyer4.fromJson(json['buyer'] as Map<String, dynamic>),
+  note: json['note'] as String?,
+  fiscal: Fiscal7.fromJson(json['fiscal'] as Map<String, dynamic>),
+  blocked: json['blocked'] == null
+      ? null
+      : Blocked5.fromJson(json['blocked'] as Map<String, dynamic>),
+  print: json['print'] == null
+      ? null
+      : Print4.fromJson(json['print'] as Map<String, dynamic>),
+  createdAt: json['created_at'] as String?,
 );
 
 Map<String, dynamic> _$Data243ToJson(Data243 instance) => <String, dynamic>{
-  'period': instance.period,
-  'branch_id': instance.branchId,
-  'group_by': instance.groupBy,
-  'basis': instance.basis,
-  'basis_label': instance.basisLabel,
-  'estimate': instance.estimate,
-  'has_recipes': instance.hasRecipes,
-  'totals': instance.totals,
-  'rows': instance.rows,
-  'limits': instance.limits,
-  'generated_at': instance.generatedAt,
+  'uuid': instance.uuid,
+  'code': instance.code,
+  'kind': instance.kind,
+  'face_value': instance.faceValue,
+  'balance': instance.balance,
+  'currency': instance.currency,
+  'valid_from': instance.validFrom,
+  'valid_until': instance.validUntil,
+  'status': instance.status,
+  'status_label': instance.statusLabel,
+  'branch': instance.branch,
+  'sale': instance.sale,
+  'buyer': instance.buyer,
+  'note': instance.note,
+  'fiscal': instance.fiscal,
+  'blocked': instance.blocked,
+  'print': instance.print,
+  'created_at': instance.createdAt,
 };

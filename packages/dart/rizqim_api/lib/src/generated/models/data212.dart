@@ -4,61 +4,33 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'closed_by2.dart';
-import 'lines14.dart';
+import 'schedule_template.dart';
+import 'cancellation_rules.dart';
 
 part 'data212.g.dart';
 
 @JsonSerializable()
 class Data212 {
   const Data212({
-    required this.uuid,
-    required this.branchId,
-    required this.businessDate,
-    required this.shiftUuid,
-    required this.rule,
-    required this.roles,
-    required this.roleWeights,
-    required this.poolAmount,
-    required this.tipsCount,
-    required this.distributed,
-    required this.status,
-    required this.computedAt,
-    required this.closedAt,
-    required this.closedBy,
-    required this.manualParticipants,
-    required this.lines,
+    required this.scheduleTemplate,
+    required this.cancellationRules,
+    required this.reminderDays,
+    required this.overdueReminders,
+    required this.version,
   });
 
   factory Data212.fromJson(Map<String, Object?> json) =>
       _$Data212FromJson(json);
 
-  final String uuid;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  @JsonKey(name: 'shift_uuid')
-  final String? shiftUuid;
-  final String rule;
-  final List<String> roles;
-  @JsonKey(name: 'role_weights')
-  final Map<String, String> roleWeights;
-  @JsonKey(name: 'pool_amount')
-  final String poolAmount;
-  @JsonKey(name: 'tips_count')
-  final int tipsCount;
-  final String distributed;
-  final String status;
-  @JsonKey(name: 'computed_at')
-  final String? computedAt;
-  @JsonKey(name: 'closed_at')
-  final String? closedAt;
-  @JsonKey(name: 'closed_by')
-  final ClosedBy2? closedBy;
-  @JsonKey(name: 'manual_participants')
-  final bool manualParticipants;
-  final List<Lines14> lines;
+  @JsonKey(name: 'schedule_template')
+  final List<ScheduleTemplate> scheduleTemplate;
+  @JsonKey(name: 'cancellation_rules')
+  final List<CancellationRules> cancellationRules;
+  @JsonKey(name: 'reminder_days')
+  final List<int> reminderDays;
+  @JsonKey(name: 'overdue_reminders')
+  final bool overdueReminders;
+  final int version;
 
   Map<String, Object?> toJson() => _$Data212ToJson(this);
 }

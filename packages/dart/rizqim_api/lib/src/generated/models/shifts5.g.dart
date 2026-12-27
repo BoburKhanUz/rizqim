@@ -7,7 +7,7 @@ part of 'shifts5.dart';
 // **************************************************************************
 
 Shifts5 _$Shifts5FromJson(Map<String, dynamic> json) => Shifts5(
-  shift: Shift3.fromJson(json['shift'] as Map<String, dynamic>),
+  shift: Shift7.fromJson(json['shift'] as Map<String, dynamic>),
   report: Report2.fromJson(json['report'] as Map<String, dynamic>),
 );
 

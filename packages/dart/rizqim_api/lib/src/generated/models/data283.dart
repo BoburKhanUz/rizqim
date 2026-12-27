@@ -4,19 +4,27 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'count5.dart';
-
 part 'data283.g.dart';
 
 @JsonSerializable()
 class Data283 {
-  const Data283({required this.already, required this.count});
+  const Data283({
+    required this.period,
+    required this.periodLabel,
+    required this.salesAttribution,
+    required this.salesAttributionLabel,
+  });
 
   factory Data283.fromJson(Map<String, Object?> json) =>
       _$Data283FromJson(json);
 
-  final bool already;
-  final Count5 count;
+  final String period;
+  @JsonKey(name: 'period_label')
+  final String periodLabel;
+  @JsonKey(name: 'sales_attribution')
+  final String salesAttribution;
+  @JsonKey(name: 'sales_attribution_label')
+  final String salesAttributionLabel;
 
   Map<String, Object?> toJson() => _$Data283ToJson(this);
 }

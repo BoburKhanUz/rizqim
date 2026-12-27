@@ -4,32 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'summary19.dart';
-import 'tips16.dart';
+import 'qr5.dart';
 
 part 'data442.g.dart';
 
 @JsonSerializable()
 class Data442 {
-  const Data442({
-    required this.shiftUuid,
-    required this.businessDate,
-    required this.ownOnly,
-    required this.summary,
-    required this.tips,
-  });
+  const Data442({required this.qr});
 
   factory Data442.fromJson(Map<String, Object?> json) =>
       _$Data442FromJson(json);
 
-  @JsonKey(name: 'shift_uuid')
-  final String? shiftUuid;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  @JsonKey(name: 'own_only')
-  final bool ownOnly;
-  final Summary19 summary;
-  final List<Tips16> tips;
+  final Qr5 qr;
 
   Map<String, Object?> toJson() => _$Data442ToJson(this);
 }

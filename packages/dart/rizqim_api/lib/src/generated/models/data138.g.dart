@@ -6,24 +6,9 @@ part of 'data138.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data138 _$Data138FromJson(Map<String, dynamic> json) => Data138(
-  tin: json['tin'] as String?,
-  taxRegime: json['tax_regime'] == null
-      ? null
-      : TaxRegime.fromJson(json['tax_regime'] as String?),
-  fiscalSettings: FiscalSettings2.fromJson(
-    json['fiscal_settings'] as Map<String, dynamic>,
-  ),
-  drivers: (json['drivers'] as List<dynamic>).map((e) => e as String).toList(),
-  taxRegimes: (json['tax_regimes'] as List<dynamic>)
-      .map((e) => TaxRegimes2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-);
+Data138 _$Data138FromJson(Map<String, dynamic> json) =>
+    Data138(id: (json['id'] as num).toInt());
 
 Map<String, dynamic> _$Data138ToJson(Data138 instance) => <String, dynamic>{
-  'tin': instance.tin,
-  'tax_regime': instance.taxRegime,
-  'fiscal_settings': instance.fiscalSettings,
-  'drivers': instance.drivers,
-  'tax_regimes': instance.taxRegimes,
+  'id': instance.id,
 };

@@ -7,13 +7,25 @@ part of 'data178.dart';
 // **************************************************************************
 
 Data178 _$Data178FromJson(Map<String, dynamic> json) => Data178(
-  role: Role3.fromJson(json['role'] as String),
-  permission: json['permission'] as String,
-  allowed: json['allowed'] as bool,
+  id: (json['id'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  name: json['name'] as String,
+  kind: json['kind'] as String,
+  kindLabel: json['kind_label'] as String,
+  sortOrder: (json['sort_order'] as num).toInt(),
+  isActive: json['is_active'] as bool,
+  showOnKds: json['show_on_kds'] as bool,
+  targetSeconds: (json['target_seconds'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data178ToJson(Data178 instance) => <String, dynamic>{
-  'role': instance.role,
-  'permission': instance.permission,
-  'allowed': instance.allowed,
+  'id': instance.id,
+  'branch_id': instance.branchId,
+  'name': instance.name,
+  'kind': instance.kind,
+  'kind_label': instance.kindLabel,
+  'sort_order': instance.sortOrder,
+  'is_active': instance.isActive,
+  'show_on_kds': instance.showOnKds,
+  'target_seconds': instance.targetSeconds,
 };

@@ -7,17 +7,19 @@ part of 'data463.dart';
 // **************************************************************************
 
 Data463 _$Data463FromJson(Map<String, dynamic> json) => Data463(
-  enabled: json['enabled'] as bool,
-  minLeadMinutes: (json['min_lead_minutes'] as num).toInt(),
-  slotMinutes: (json['slot_minutes'] as num).toInt(),
-  slots: (json['slots'] as List<dynamic>)
-      .map((e) => Slots11.fromJson(e as Map<String, dynamic>))
+  shiftUuid: json['shift_uuid'] as String?,
+  businessDate: json['business_date'] as String,
+  ownOnly: json['own_only'] as bool,
+  summary: Summary19.fromJson(json['summary'] as Map<String, dynamic>),
+  tips: (json['tips'] as List<dynamic>)
+      .map((e) => Tips16.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data463ToJson(Data463 instance) => <String, dynamic>{
-  'enabled': instance.enabled,
-  'min_lead_minutes': instance.minLeadMinutes,
-  'slot_minutes': instance.slotMinutes,
-  'slots': instance.slots,
+  'shift_uuid': instance.shiftUuid,
+  'business_date': instance.businessDate,
+  'own_only': instance.ownOnly,
+  'summary': instance.summary,
+  'tips': instance.tips,
 };

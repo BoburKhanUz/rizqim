@@ -14,7 +14,7 @@ class ResolvedBy2 {
       _$ResolvedBy2FromJson(json);
 
   final int id;
-  final String? name;
+  final String name;
 
   Map<String, Object?> toJson() => _$ResolvedBy2ToJson(this);
 }

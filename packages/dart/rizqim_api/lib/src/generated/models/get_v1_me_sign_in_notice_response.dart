@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data38.dart';
+import 'data59.dart';
 
 part 'get_v1_me_sign_in_notice_response.g.dart';
 
@@ -21,7 +21,7 @@ class GetV1MeSignInNoticeResponse {
 
   final bool success;
   final String message;
-  final Data38 data;
+  final Data59 data;
 
   Map<String, Object?> toJson() => _$GetV1MeSignInNoticeResponseToJson(this);
 }

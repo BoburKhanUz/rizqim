@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch8.dart';
+import 'branch9.dart';
 import 'setup.dart';
 import 'devices2.dart';
 
@@ -22,7 +22,7 @@ class Branches3 {
   factory Branches3.fromJson(Map<String, Object?> json) =>
       _$Branches3FromJson(json);
 
-  final Branch8 branch;
+  final Branch9 branch;
   @JsonKey(name: 'module_enabled')
   final bool moduleEnabled;
   final Setup setup;

@@ -8,16 +8,21 @@ part 'delivery3.g.dart';
 
 @JsonSerializable()
 class Delivery3 {
-  const Delivery3({this.name, this.mxik, this.packageCode, this.unit});
+  const Delivery3({
+    required this.name,
+    required this.mxik,
+    required this.packageCode,
+    required this.unit,
+  });
 
   factory Delivery3.fromJson(Map<String, Object?> json) =>
       _$Delivery3FromJson(json);
 
-  final String? name;
+  final String name;
   final String? mxik;
   @JsonKey(name: 'package_code')
   final String? packageCode;
-  final String? unit;
+  final String unit;
 
   Map<String, Object?> toJson() => _$Delivery3ToJson(this);
 }

@@ -4,26 +4,21 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user8.dart';
+import 'shift3.dart';
+import 'ingest2.dart';
+import 'gps2.dart';
 
 part 'data22.g.dart';
 
 @JsonSerializable()
 class Data22 {
-  const Data22({
-    required this.token,
-    required this.expiresAt,
-    required this.user,
-    required this.permissions,
-  });
+  const Data22({required this.shift, required this.ingest, required this.gps});
 
   factory Data22.fromJson(Map<String, Object?> json) => _$Data22FromJson(json);
 
-  final String token;
-  @JsonKey(name: 'expires_at')
-  final String expiresAt;
-  final User8 user;
-  final List<String> permissions;
+  final Shift3 shift;
+  final Ingest2? ingest;
+  final Gps2? gps;
 
   Map<String, Object?> toJson() => _$Data22ToJson(this);
 }

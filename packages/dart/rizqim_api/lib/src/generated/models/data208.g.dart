@@ -7,15 +7,11 @@ part of 'data208.dart';
 // **************************************************************************
 
 Data208 _$Data208FromJson(Map<String, dynamic> json) => Data208(
-  enforce: json['enforce'] as bool,
-  signingTills: (json['signing_tills'] as num).toInt(),
-  unsignedTills: (json['unsigned_tills'] as List<dynamic>)
-      .map((e) => UnsignedTills2.fromJson(e as Map<String, dynamic>))
+  packages: (json['packages'] as List<dynamic>)
+      .map((e) => Packages.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data208ToJson(Data208 instance) => <String, dynamic>{
-  'enforce': instance.enforce,
-  'signing_tills': instance.signingTills,
-  'unsigned_tills': instance.unsignedTills,
+  'packages': instance.packages,
 };

@@ -19,7 +19,7 @@ Vouchers _$VouchersFromJson(Map<String, dynamic> json) => Vouchers(
   statusLabel: json['status_label'] as String,
   branch: json['branch'] == null
       ? null
-      : Branch9.fromJson(json['branch'] as Map<String, dynamic>),
+      : Branch10.fromJson(json['branch'] as Map<String, dynamic>),
   sale: Sale.fromJson(json['sale'] as Map<String, dynamic>),
   buyer: Buyer.fromJson(json['buyer'] as Map<String, dynamic>),
   note: json['note'] as String?,

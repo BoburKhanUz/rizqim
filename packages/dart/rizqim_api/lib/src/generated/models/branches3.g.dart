@@ -7,7 +7,7 @@ part of 'branches3.dart';
 // **************************************************************************
 
 Branches3 _$Branches3FromJson(Map<String, dynamic> json) => Branches3(
-  branch: Branch8.fromJson(json['branch'] as Map<String, dynamic>),
+  branch: Branch9.fromJson(json['branch'] as Map<String, dynamic>),
   moduleEnabled: json['module_enabled'] as bool,
   setup: Setup.fromJson(json['setup'] as Map<String, dynamic>),
   devices: (json['devices'] as List<dynamic>)

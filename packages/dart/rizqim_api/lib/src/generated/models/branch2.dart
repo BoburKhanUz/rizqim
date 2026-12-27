@@ -8,13 +8,19 @@ part 'branch2.g.dart';
 
 @JsonSerializable()
 class Branch2 {
-  const Branch2({required this.id, required this.name});
+  const Branch2({
+    required this.id,
+    required this.name,
+    required this.distanceKm,
+  });
 
   factory Branch2.fromJson(Map<String, Object?> json) =>
       _$Branch2FromJson(json);
 
   final int id;
   final String name;
+  @JsonKey(name: 'distance_km')
+  final num distanceKm;
 
   Map<String, Object?> toJson() => _$Branch2ToJson(this);
 }

@@ -4,38 +4,28 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'recipe2.dart';
-import 'inherited2.dart';
-import 'versions2.dart';
+import 'pos_settings2.dart';
 
 part 'data98.g.dart';
 
 @JsonSerializable()
 class Data98 {
   const Data98({
-    required this.target,
-    required this.targetId,
-    required this.name,
-    required this.yieldUnit,
-    required this.yieldInBatchUnits,
-    required this.recipe,
-    required this.inherited,
-    required this.versions,
+    required this.branchId,
+    required this.timezone,
+    required this.businessDayStartsAt,
+    required this.posSettings,
   });
 
   factory Data98.fromJson(Map<String, Object?> json) => _$Data98FromJson(json);
 
-  final String target;
-  @JsonKey(name: 'target_id')
-  final int targetId;
-  final String name;
-  @JsonKey(name: 'yield_unit')
-  final String yieldUnit;
-  @JsonKey(name: 'yield_in_batch_units')
-  final bool yieldInBatchUnits;
-  final Recipe2? recipe;
-  final Inherited2? inherited;
-  final List<Versions2> versions;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final String timezone;
+  @JsonKey(name: 'business_day_starts_at')
+  final String businessDayStartsAt;
+  @JsonKey(name: 'pos_settings')
+  final PosSettings2 posSettings;
 
   Map<String, Object?> toJson() => _$Data98ToJson(this);
 }

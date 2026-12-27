@@ -7,11 +7,13 @@ part of 'data258.dart';
 // **************************************************************************
 
 Data258 _$Data258FromJson(Map<String, dynamic> json) => Data258(
-  staff: Staff6.fromJson(json['staff'] as Map<String, dynamic>),
-  inviteLink: json['invite_link'] as String,
+  queued: json['queued'] as bool,
+  businessDate: json['business_date'] as String,
+  chats: (json['chats'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data258ToJson(Data258 instance) => <String, dynamic>{
-  'staff': instance.staff,
-  'invite_link': instance.inviteLink,
+  'queued': instance.queued,
+  'business_date': instance.businessDate,
+  'chats': instance.chats,
 };

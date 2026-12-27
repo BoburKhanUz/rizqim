@@ -7,13 +7,15 @@ part of 'data228.dart';
 // **************************************************************************
 
 Data228 _$Data228FromJson(Map<String, dynamic> json) => Data228(
-  productId: (json['product_id'] as num).toInt(),
-  prices: (json['prices'] as List<dynamic>)
-      .map((e) => Prices6.fromJson(e as Map<String, dynamic>))
+  enforce: json['enforce'] as bool,
+  signingTills: (json['signing_tills'] as num).toInt(),
+  unsignedTills: (json['unsigned_tills'] as List<dynamic>)
+      .map((e) => UnsignedTills.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data228ToJson(Data228 instance) => <String, dynamic>{
-  'product_id': instance.productId,
-  'prices': instance.prices,
+  'enforce': instance.enforce,
+  'signing_tills': instance.signingTills,
+  'unsigned_tills': instance.unsignedTills,
 };

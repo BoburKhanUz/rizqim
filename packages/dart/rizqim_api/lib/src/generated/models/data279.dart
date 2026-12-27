@@ -4,19 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'count.dart';
+import 'staff6.dart';
 
 part 'data279.g.dart';
 
 @JsonSerializable()
 class Data279 {
-  const Data279({required this.replayed, required this.count});
+  const Data279({required this.staff, required this.inviteLink});
 
   factory Data279.fromJson(Map<String, Object?> json) =>
       _$Data279FromJson(json);
 
-  final bool replayed;
-  final Count count;
+  final Staff6 staff;
+  @JsonKey(name: 'invite_link')
+  final String inviteLink;
 
   Map<String, Object?> toJson() => _$Data279ToJson(this);
 }

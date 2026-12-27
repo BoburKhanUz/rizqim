@@ -10,28 +10,38 @@ Data190 _$Data190FromJson(Map<String, dynamic> json) => Data190(
   id: (json['id'] as num).toInt(),
   uuid: json['uuid'] as String,
   name: json['name'] as String,
-  perPersonPrice: json['per_person_price'] as String,
-  minimumGuests: (json['minimum_guests'] as num).toInt(),
-  included: (json['included'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  description: json['description'] as String?,
-  isActive: json['is_active'] as bool,
+  nameI18n: (json['name_i18n'] as Map<String, dynamic>?)?.map(
+    (k, e) => MapEntry(k, e as String),
+  ),
+  minSelect: (json['min_select'] as num).toInt(),
+  maxSelect: (json['max_select'] as num?)?.toInt(),
+  isRequired: json['is_required'] as bool,
+  displayMode: json['display_mode'] as String,
   sortOrder: (json['sort_order'] as num).toInt(),
-  items: (json['items'] as List<dynamic>)
-      .map((e) => Items8.fromJson(e as Map<String, dynamic>))
+  isActive: json['is_active'] as bool,
+  modifiers: (json['modifiers'] as List<dynamic>)
+      .map((e) => Modifiers6.fromJson(e as Map<String, dynamic>))
       .toList(),
+  productIds: (json['product_ids'] as List<dynamic>)
+      .map((e) => (e as num).toInt())
+      .toList(),
+  productRules: ProductRules.fromJson(
+    json['product_rules'] as Map<String, dynamic>,
+  ),
 );
 
 Map<String, dynamic> _$Data190ToJson(Data190 instance) => <String, dynamic>{
   'id': instance.id,
   'uuid': instance.uuid,
   'name': instance.name,
-  'per_person_price': instance.perPersonPrice,
-  'minimum_guests': instance.minimumGuests,
-  'included': instance.included,
-  'description': instance.description,
-  'is_active': instance.isActive,
+  'name_i18n': instance.nameI18n,
+  'min_select': instance.minSelect,
+  'max_select': instance.maxSelect,
+  'is_required': instance.isRequired,
+  'display_mode': instance.displayMode,
   'sort_order': instance.sortOrder,
-  'items': instance.items,
+  'is_active': instance.isActive,
+  'modifiers': instance.modifiers,
+  'product_ids': instance.productIds,
+  'product_rules': instance.productRules,
 };

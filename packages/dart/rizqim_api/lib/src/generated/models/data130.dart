@@ -4,37 +4,58 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'kassa_status.dart';
+import 'branch7.dart';
+import 'polygon4.dart';
+import 'bbox4.dart';
 
 part 'data130.g.dart';
 
 @JsonSerializable()
 class Data130 {
   const Data130({
-    required this.uuid,
+    required this.id,
     required this.name,
     required this.branchId,
-    required this.smartKassa,
-    required this.fiscalKassaId,
-    required this.kassaStatus,
-    required this.lastSeenAt,
+    required this.branch,
+    required this.polygon,
+    required this.bbox,
+    required this.areaKm2,
+    required this.deliveryPrice,
+    required this.minOrderAmount,
+    required this.freeDeliveryFrom,
+    required this.etaMinutes,
+    required this.priority,
+    required this.active,
+    required this.createdAt,
+    required this.updatedAt,
   });
 
   factory Data130.fromJson(Map<String, Object?> json) =>
       _$Data130FromJson(json);
 
-  final String uuid;
-  final String? name;
+  final int id;
+  final String name;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  @JsonKey(name: 'smart_kassa')
-  final bool smartKassa;
-  @JsonKey(name: 'fiscal_kassa_id')
-  final String? fiscalKassaId;
-  @JsonKey(name: 'kassa_status')
-  final KassaStatus? kassaStatus;
-  @JsonKey(name: 'last_seen_at')
-  final String? lastSeenAt;
+  final Branch7? branch;
+  final Polygon4 polygon;
+  final Bbox4 bbox;
+  @JsonKey(name: 'area_km2')
+  final String areaKm2;
+  @JsonKey(name: 'delivery_price')
+  final String deliveryPrice;
+  @JsonKey(name: 'min_order_amount')
+  final String minOrderAmount;
+  @JsonKey(name: 'free_delivery_from')
+  final String? freeDeliveryFrom;
+  @JsonKey(name: 'eta_minutes')
+  final int? etaMinutes;
+  final int priority;
+  final bool active;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data130ToJson(this);
 }

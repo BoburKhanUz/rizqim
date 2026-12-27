@@ -7,31 +7,31 @@ part of 'settings6.dart';
 // **************************************************************************
 
 Settings6 _$Settings6FromJson(Map<String, dynamic> json) => Settings6(
-  slots: Slots8.fromJson(json['slots'] as Map<String, dynamic>),
-  holdHours: (json['hold_hours'] as num).toInt(),
-  guestWarningThresholds: (json['guest_warning_thresholds'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  hallId: (json['hall_id'] as num?)?.toInt(),
+  serviceChargePercent: json['service_charge_percent'] as String,
+  serviceChargeChannels: (json['service_charge_channels'] as List<dynamic>?)
+      ?.map((e) => e as String)
       .toList(),
-  windowStart: json['window_start'] as String,
-  windowEnd: json['window_end'] as String,
-  advanceMxik: json['advance_mxik'] as String?,
-  advancePackageCode: json['advance_package_code'] as String?,
-  cancellationMxik: json['cancellation_mxik'] as String?,
-  cancellationPackageCode: json['cancellation_package_code'] as String?,
-  quoteCurrency: json['quote_currency'] as String?,
-  version: (json['version'] as num).toInt(),
+  placeFeeAmount: json['place_fee_amount'] as String,
+  placeFeeMode: json['place_fee_mode'] as String,
+  placeFeeChannels: (json['place_fee_channels'] as List<dynamic>?)
+      ?.map((e) => e as String)
+      .toList(),
+  serviceChargeRules: ServiceChargeRules.fromJson(
+    json['service_charge_rules'] as Map<String, dynamic>,
+  ),
+  serviceChargeNotice: json['service_charge_notice'] as String?,
 );
 
 Map<String, dynamic> _$Settings6ToJson(Settings6 instance) => <String, dynamic>{
-  'slots': instance.slots,
-  'hold_hours': instance.holdHours,
-  'guest_warning_thresholds': instance.guestWarningThresholds,
-  'window_start': instance.windowStart,
-  'window_end': instance.windowEnd,
-  'advance_mxik': instance.advanceMxik,
-  'advance_package_code': instance.advancePackageCode,
-  'cancellation_mxik': instance.cancellationMxik,
-  'cancellation_package_code': instance.cancellationPackageCode,
-  'quote_currency': instance.quoteCurrency,
-  'version': instance.version,
+  'branch_id': instance.branchId,
+  'hall_id': instance.hallId,
+  'service_charge_percent': instance.serviceChargePercent,
+  'service_charge_channels': instance.serviceChargeChannels,
+  'place_fee_amount': instance.placeFeeAmount,
+  'place_fee_mode': instance.placeFeeMode,
+  'place_fee_channels': instance.placeFeeChannels,
+  'service_charge_rules': instance.serviceChargeRules,
+  'service_charge_notice': instance.serviceChargeNotice,
 };

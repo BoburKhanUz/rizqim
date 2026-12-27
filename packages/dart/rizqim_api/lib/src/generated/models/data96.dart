@@ -4,40 +4,48 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'recipe.dart';
-import 'inherited.dart';
-import 'versions.dart';
-
 part 'data96.g.dart';
 
 @JsonSerializable()
 class Data96 {
   const Data96({
-    required this.saved,
-    required this.target,
-    required this.targetId,
-    required this.name,
-    required this.yieldUnit,
-    required this.yieldInBatchUnits,
-    required this.recipe,
-    required this.inherited,
-    required this.versions,
+    required this.branchId,
+    required this.configured,
+    required this.size,
+    required this.sizeLabel,
+    required this.widthMm,
+    required this.heightMm,
+    required this.scope,
+    required this.scopeLabel,
+    required this.categoryIds,
+    required this.perUnit,
+    required this.bagLabel,
+    required this.updatedAt,
   });
 
   factory Data96.fromJson(Map<String, Object?> json) => _$Data96FromJson(json);
 
-  final bool saved;
-  final String target;
-  @JsonKey(name: 'target_id')
-  final int targetId;
-  final String name;
-  @JsonKey(name: 'yield_unit')
-  final String yieldUnit;
-  @JsonKey(name: 'yield_in_batch_units')
-  final bool yieldInBatchUnits;
-  final Recipe? recipe;
-  final Inherited? inherited;
-  final List<Versions> versions;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final bool configured;
+  final String size;
+  @JsonKey(name: 'size_label')
+  final String sizeLabel;
+  @JsonKey(name: 'width_mm')
+  final int widthMm;
+  @JsonKey(name: 'height_mm')
+  final int heightMm;
+  final String scope;
+  @JsonKey(name: 'scope_label')
+  final String scopeLabel;
+  @JsonKey(name: 'category_ids')
+  final List<int> categoryIds;
+  @JsonKey(name: 'per_unit')
+  final bool perUnit;
+  @JsonKey(name: 'bag_label')
+  final bool bagLabel;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data96ToJson(this);
 }

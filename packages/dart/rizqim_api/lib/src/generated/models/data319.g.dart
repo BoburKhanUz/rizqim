@@ -7,23 +7,11 @@ part of 'data319.dart';
 // **************************************************************************
 
 Data319 _$Data319FromJson(Map<String, dynamic> json) => Data319(
-  event: Event4.fromJson(json['event'] as Map<String, dynamic>),
-  summary: Summary12.fromJson(json['summary'] as Map<String, dynamic>),
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows13.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries5.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  cancellation: json['cancellation'] == null
-      ? null
-      : Cancellation2.fromJson(json['cancellation'] as Map<String, dynamic>),
+  replayed: json['replayed'] as bool,
+  writeoff: Writeoff.fromJson(json['writeoff'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data319ToJson(Data319 instance) => <String, dynamic>{
-  'event': instance.event,
-  'summary': instance.summary,
-  'rows': instance.rows,
-  'entries': instance.entries,
-  'cancellation': instance.cancellation,
+  'replayed': instance.replayed,
+  'writeoff': instance.writeoff,
 };

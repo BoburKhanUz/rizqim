@@ -7,29 +7,21 @@ part of 'data261.dart';
 // **************************************************************************
 
 Data261 _$Data261FromJson(Map<String, dynamic> json) => Data261(
-  uuid: json['uuid'] as String,
-  branchId: (json['branch_id'] as num).toInt(),
-  userId: (json['user_id'] as num?)?.toInt(),
-  userName: json['user_name'] as String?,
-  role: json['role'] as String?,
-  roleLabel: json['role_label'] as String?,
-  effectiveFrom: json['effective_from'] as String,
-  components: (json['components'] as List<dynamic>)
-      .map((e) => Components3.fromJson(e as Map<String, dynamic>))
+  period: Period8.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  hours: (json['hours'] as List<dynamic>)
+      .map((e) => Hours.fromJson(e as Map<String, dynamic>))
       .toList(),
-  note: json['note'] as String?,
-  updatedAt: json['updated_at'] as String?,
+  peak: json['peak'] == null
+      ? null
+      : Peak.fromJson(json['peak'] as Map<String, dynamic>),
+  totals: Totals6.fromJson(json['totals'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data261ToJson(Data261 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
+  'period': instance.period,
   'branch_id': instance.branchId,
-  'user_id': instance.userId,
-  'user_name': instance.userName,
-  'role': instance.role,
-  'role_label': instance.roleLabel,
-  'effective_from': instance.effectiveFrom,
-  'components': instance.components,
-  'note': instance.note,
-  'updated_at': instance.updatedAt,
+  'hours': instance.hours,
+  'peak': instance.peak,
+  'totals': instance.totals,
 };

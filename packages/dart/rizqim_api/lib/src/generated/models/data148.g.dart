@@ -7,11 +7,23 @@ part of 'data148.dart';
 // **************************************************************************
 
 Data148 _$Data148FromJson(Map<String, dynamic> json) => Data148(
-  branchId: (json['branch_id'] as num).toInt(),
-  ingredientId: (json['ingredient_id'] as num).toInt(),
+  data: (json['data'] as List<dynamic>)
+      .map((e) => Data147.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  currentPage: (json['current_page'] as num).toInt(),
+  lastPage: (json['last_page'] as num).toInt(),
+  perPage: (json['per_page'] as num).toInt(),
+  total: (json['total'] as num).toInt(),
+  from: (json['from'] as num?)?.toInt(),
+  to: (json['to'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data148ToJson(Data148 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'ingredient_id': instance.ingredientId,
+  'data': instance.data,
+  'current_page': instance.currentPage,
+  'last_page': instance.lastPage,
+  'per_page': instance.perPage,
+  'total': instance.total,
+  'from': instance.from,
+  'to': instance.to,
 };

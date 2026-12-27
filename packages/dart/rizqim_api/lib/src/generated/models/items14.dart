@@ -4,39 +4,47 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'combo_parts2.dart';
-
 part 'items14.g.dart';
 
 @JsonSerializable()
 class Items14 {
   const Items14({
-    required this.orderItemId,
-    required this.productName,
-    required this.variantName,
-    required this.unit,
-    required this.quantity,
+    required this.uuid,
+    required this.billUuid,
+    required this.orderUuid,
+    required this.branchId,
+    required this.provider,
+    required this.providerLabel,
     required this.amount,
-    required this.discountAmount,
-    required this.comboParts,
+    required this.transactionId,
+    required this.reason,
+    required this.status,
+    required this.createdAt,
+    required this.unmatchedAt,
   });
 
   factory Items14.fromJson(Map<String, Object?> json) =>
       _$Items14FromJson(json);
 
-  @JsonKey(name: 'order_item_id')
-  final int orderItemId;
-  @JsonKey(name: 'product_name')
-  final String productName;
-  @JsonKey(name: 'variant_name')
-  final String? variantName;
-  final String unit;
-  final num quantity;
+  final String uuid;
+  @JsonKey(name: 'bill_uuid')
+  final String billUuid;
+  @JsonKey(name: 'order_uuid')
+  final String? orderUuid;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final String provider;
+  @JsonKey(name: 'provider_label')
+  final String providerLabel;
   final String amount;
-  @JsonKey(name: 'discount_amount')
-  final String discountAmount;
-  @JsonKey(name: 'combo_parts')
-  final List<ComboParts2>? comboParts;
+  @JsonKey(name: 'transaction_id')
+  final String? transactionId;
+  final String? reason;
+  final String status;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
+  @JsonKey(name: 'unmatched_at')
+  final String? unmatchedAt;
 
   Map<String, Object?> toJson() => _$Items14ToJson(this);
 }

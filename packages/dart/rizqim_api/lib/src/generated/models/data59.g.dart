@@ -7,21 +7,11 @@ part of 'data59.dart';
 // **************************************************************************
 
 Data59 _$Data59FromJson(Map<String, dynamic> json) => Data59(
-  productId: (json['product_id'] as num).toInt(),
-  name: json['name'] as String,
-  description: json['description'] as String?,
-  imageUrl: json['image_url'] as String?,
-  batchTracked: json['batch_tracked'] as bool,
-  variants: (json['variants'] as List<dynamic>)
-      .map((e) => Variants.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  notice: json['notice'] == null
+      ? null
+      : Notice.fromJson(json['notice'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data59ToJson(Data59 instance) => <String, dynamic>{
-  'product_id': instance.productId,
-  'name': instance.name,
-  'description': instance.description,
-  'image_url': instance.imageUrl,
-  'batch_tracked': instance.batchTracked,
-  'variants': instance.variants,
+  'notice': instance.notice,
 };

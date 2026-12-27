@@ -4,8 +4,13 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'plan2.dart';
-import 'lines12.dart';
+import 'source.dart';
+import 'shifts2.dart';
+import 'rizqim_breakdown.dart';
+import 'transactions.dart';
+import 'unmatched.dart';
+import 'history.dart';
+import 'entered_by.dart';
 
 part 'data149.g.dart';
 
@@ -13,59 +18,80 @@ part 'data149.g.dart';
 class Data149 {
   const Data149({
     required this.uuid,
-    required this.number,
-    required this.period,
-    required this.periodStart,
-    required this.periodEnd,
-    required this.plan,
-    required this.terminalsCount,
-    required this.includedTerminals,
-    required this.baseFee,
-    required this.feePerTerminal,
-    required this.lines,
-    required this.amount,
-    required this.kind,
-    required this.paidAmount,
-    required this.status,
-    required this.dueDate,
-    required this.issuedAt,
-    required this.paidAt,
-    required this.voidedAt,
+    required this.shiftUuid,
+    required this.zNumber,
+    required this.branchId,
+    required this.businessDate,
+    required this.source,
+    required this.terminalRef,
+    required this.shared,
+    required this.finalValue,
+    required this.shifts,
+    required this.bankTotal,
+    required this.bankCount,
+    required this.rizqimTotal,
+    required this.rizqimCount,
+    required this.rizqimBreakdown,
+    required this.difference,
+    required this.threshold,
+    required this.overThreshold,
+    required this.transactions,
+    required this.unmatched,
+    required this.history,
+    required this.note,
+    required this.enteredBy,
+    required this.alertedAt,
+    required this.createdAt,
+    required this.updatedAt,
   });
 
   factory Data149.fromJson(Map<String, Object?> json) =>
       _$Data149FromJson(json);
 
   final String uuid;
-  final String number;
-  final String period;
-  @JsonKey(name: 'period_start')
-  final String periodStart;
-  @JsonKey(name: 'period_end')
-  final String periodEnd;
-  final Plan2? plan;
-  @JsonKey(name: 'terminals_count')
-  final int terminalsCount;
-  @JsonKey(name: 'included_terminals')
-  final int includedTerminals;
-  @JsonKey(name: 'base_fee')
-  final num baseFee;
-  @JsonKey(name: 'fee_per_terminal')
-  final num feePerTerminal;
-  final List<Lines12> lines;
-  final num amount;
-  final String kind;
-  @JsonKey(name: 'paid_amount')
-  final String paidAmount;
-  final String status;
-  @JsonKey(name: 'due_date')
-  final String dueDate;
-  @JsonKey(name: 'issued_at')
-  final String issuedAt;
-  @JsonKey(name: 'paid_at')
-  final String? paidAt;
-  @JsonKey(name: 'voided_at')
-  final String? voidedAt;
+  @JsonKey(name: 'shift_uuid')
+  final String? shiftUuid;
+  @JsonKey(name: 'z_number')
+  final int? zNumber;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  final Source source;
+  @JsonKey(name: 'terminal_ref')
+  final String? terminalRef;
+  final bool shared;
+
+  /// The name has been replaced because it contains a keyword. Original name: `final`.
+  @JsonKey(name: 'final')
+  final bool finalValue;
+  final List<Shifts2> shifts;
+  @JsonKey(name: 'bank_total')
+  final String bankTotal;
+  @JsonKey(name: 'bank_count')
+  final int? bankCount;
+  @JsonKey(name: 'rizqim_total')
+  final String? rizqimTotal;
+  @JsonKey(name: 'rizqim_count')
+  final int? rizqimCount;
+  @JsonKey(name: 'rizqim_breakdown')
+  final RizqimBreakdown? rizqimBreakdown;
+  final String? difference;
+  final String? threshold;
+  @JsonKey(name: 'over_threshold')
+  final bool? overThreshold;
+  final List<Transactions>? transactions;
+  final Unmatched? unmatched;
+  final List<History> history;
+  final String? note;
+  @JsonKey(name: 'entered_by')
+  final EnteredBy? enteredBy;
+  @JsonKey(name: 'alerted_at')
+  final String? alertedAt;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data149ToJson(this);
 }

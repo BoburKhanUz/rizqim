@@ -7,11 +7,13 @@ part of 'items4.dart';
 // **************************************************************************
 
 Items4 _$Items4FromJson(Map<String, dynamic> json) => Items4(
-  productId: (json['product_id'] as num).toInt(),
-  targetSeconds: (json['target_seconds'] as num?)?.toInt(),
+  name: json['name'] as String,
+  quantity: (json['quantity'] as num).toInt(),
+  note: json['note'] as String?,
 );
 
 Map<String, dynamic> _$Items4ToJson(Items4 instance) => <String, dynamic>{
-  'product_id': instance.productId,
-  'target_seconds': instance.targetSeconds,
+  'name': instance.name,
+  'quantity': instance.quantity,
+  'note': instance.note,
 };

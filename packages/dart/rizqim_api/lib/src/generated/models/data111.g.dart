@@ -7,15 +7,11 @@ part of 'data111.dart';
 // **************************************************************************
 
 Data111 _$Data111FromJson(Map<String, dynamic> json) => Data111(
-  code: json['code'] as String,
-  expiresAt: json['expires_at'] as String,
-  type: json['type'] as String,
-  branchId: (json['branch_id'] as num?)?.toInt(),
+  changed: json['changed'] as bool,
+  ingredient: Ingredient.fromJson(json['ingredient'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data111ToJson(Data111 instance) => <String, dynamic>{
-  'code': instance.code,
-  'expires_at': instance.expiresAt,
-  'type': instance.type,
-  'branch_id': instance.branchId,
+  'changed': instance.changed,
+  'ingredient': instance.ingredient,
 };

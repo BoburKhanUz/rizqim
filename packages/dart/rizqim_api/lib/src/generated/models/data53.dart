@@ -4,19 +4,17 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'batches3.dart';
+import 'preferences.dart';
 
 part 'data53.g.dart';
 
 @JsonSerializable()
 class Data53 {
-  const Data53({required this.branchId, required this.batches});
+  const Data53({required this.preferences});
 
   factory Data53.fromJson(Map<String, Object?> json) => _$Data53FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final List<Batches3> batches;
+  final List<Preferences> preferences;
 
   Map<String, Object?> toJson() => _$Data53ToJson(this);
 }

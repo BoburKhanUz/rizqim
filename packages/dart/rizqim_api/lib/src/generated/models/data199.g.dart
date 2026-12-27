@@ -7,23 +7,13 @@ part of 'data199.dart';
 // **************************************************************************
 
 Data199 _$Data199FromJson(Map<String, dynamic> json) => Data199(
-  branchId: (json['branch_id'] as num).toInt(),
-  keyId: (json['key_id'] as num).toInt(),
-  rotatedAt: json['rotated_at'] as String?,
-  port: (json['port'] as num).toInt(),
-  hub: json['hub'] == null
-      ? null
-      : Hub.fromJson(json['hub'] as Map<String, dynamic>),
-  candidates: (json['candidates'] as List<dynamic>)
-      .map((e) => Candidates.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  role: Role3.fromJson(json['role'] as String),
+  permission: json['permission'] as String,
+  allowed: json['allowed'] as bool,
 );
 
 Map<String, dynamic> _$Data199ToJson(Data199 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'key_id': instance.keyId,
-  'rotated_at': instance.rotatedAt,
-  'port': instance.port,
-  'hub': instance.hub,
-  'candidates': instance.candidates,
+  'role': instance.role,
+  'permission': instance.permission,
+  'allowed': instance.allowed,
 };

@@ -13,10 +13,12 @@ import 'auth/auth_api.dart';
 import 'catalog/catalog_api.dart';
 import 'client_errors/client_errors_api.dart';
 import 'complaints/complaints_api.dart';
+import 'courier_app/courier_app_api.dart';
 import 'couriers/couriers_api.dart';
 import 'delivery/delivery_api.dart';
 import 'devices/devices_api.dart';
 import 'terminal/terminal_api.dart';
+import 'dispatch/dispatch_api.dart';
 import 'feature_flags/feature_flags_api.dart';
 import 'geocoding/geocoding_api.dart';
 import 'health/health_api.dart';
@@ -125,10 +127,12 @@ class RizqimApi {
   CatalogApi? _catalog;
   ClientErrorsApi? _clientErrors;
   ComplaintsApi? _complaints;
+  CourierAppApi? _courierApp;
   CouriersApi? _couriers;
   DeliveryApi? _delivery;
   DevicesApi? _devices;
   TerminalApi? _terminal;
+  DispatchApi? _dispatch;
   FeatureFlagsApi? _featureFlags;
   GeocodingApi? _geocoding;
   HealthApi? _health;
@@ -234,6 +238,9 @@ class RizqimApi {
   ComplaintsApi get complaints =>
       _complaints ??= ComplaintsApi(_dio, baseUrl: _baseUrl);
 
+  CourierAppApi get courierApp =>
+      _courierApp ??= CourierAppApi(_dio, baseUrl: _baseUrl);
+
   CouriersApi get couriers =>
       _couriers ??= CouriersApi(_dio, baseUrl: _baseUrl);
 
@@ -244,6 +251,9 @@ class RizqimApi {
 
   TerminalApi get terminal =>
       _terminal ??= TerminalApi(_dio, baseUrl: _baseUrl);
+
+  DispatchApi get dispatch =>
+      _dispatch ??= DispatchApi(_dio, baseUrl: _baseUrl);
 
   FeatureFlagsApi get featureFlags =>
       _featureFlags ??= FeatureFlagsApi(_dio, baseUrl: _baseUrl);

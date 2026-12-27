@@ -7,17 +7,19 @@ part of 'payment4.dart';
 // **************************************************************************
 
 Payment4 _$Payment4FromJson(Map<String, dynamic> json) => Payment4(
-  method: json['method'] as String?,
-  tendered: json['tendered'] as String?,
-  change: json['change'] as String?,
-  qr: json['qr'] == null
-      ? null
-      : Qr2.fromJson(json['qr'] as Map<String, dynamic>),
+  method: json['method'] as String,
+  paid: json['paid'] as bool,
+  cashToCollect: json['cash_to_collect'] as String,
+  total: json['total'] as String,
+  deliveryFee: json['delivery_fee'] as String,
+  dueAtPickup: json['due_at_pickup'] as String,
 );
 
 Map<String, dynamic> _$Payment4ToJson(Payment4 instance) => <String, dynamic>{
   'method': instance.method,
-  'tendered': instance.tendered,
-  'change': instance.change,
-  'qr': instance.qr,
+  'paid': instance.paid,
+  'cash_to_collect': instance.cashToCollect,
+  'total': instance.total,
+  'delivery_fee': instance.deliveryFee,
+  'due_at_pickup': instance.dueAtPickup,
 };

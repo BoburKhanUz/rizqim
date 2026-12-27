@@ -11,7 +11,7 @@ _$PostV1PosBanquetsUuidUnfreezeResponseFromJson(Map<String, dynamic> json) =>
     PostV1PosBanquetsUuidUnfreezeResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data331.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data352.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PostV1PosBanquetsUuidUnfreezeResponseToJson(

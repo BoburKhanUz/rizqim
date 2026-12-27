@@ -32,7 +32,7 @@ Charges3 _$Charges3FromJson(Map<String, dynamic> json) => Charges3(
       : Credit3.fromJson(json['credit'] as Map<String, dynamic>),
   delivery: json['delivery'] == null
       ? null
-      : Delivery3.fromJson(json['delivery'] as Map<String, dynamic>),
+      : Delivery4.fromJson(json['delivery'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Charges3ToJson(Charges3 instance) => <String, dynamic>{

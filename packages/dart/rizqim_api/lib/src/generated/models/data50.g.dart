@@ -7,15 +7,15 @@ part of 'data50.dart';
 // **************************************************************************
 
 Data50 _$Data50FromJson(Map<String, dynamic> json) => Data50(
-  branchId: (json['branch_id'] as num).toInt(),
-  modules: Modules.fromJson(json['modules'] as Map<String, dynamic>),
-  plans: (json['plans'] as List<dynamic>)
-      .map((e) => e as List<dynamic>)
-      .toList(),
+  state: json['state'] as String,
+  executeAfter: json['execute_after'] as String?,
+  heldReason: json['held_reason'] as String?,
+  keshbekAtStake: json['keshbek_at_stake'] as String?,
 );
 
 Map<String, dynamic> _$Data50ToJson(Data50 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'modules': instance.modules,
-  'plans': instance.plans,
+  'state': instance.state,
+  'execute_after': instance.executeAfter,
+  'held_reason': instance.heldReason,
+  'keshbek_at_stake': instance.keshbekAtStake,
 };

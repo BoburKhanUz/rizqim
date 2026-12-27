@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data83.dart';
+import 'data104.dart';
 
 part 'put_v1_owner_combos_id_response.g.dart';
 
@@ -21,7 +21,7 @@ class PutV1OwnerCombosIdResponse {
 
   final bool success;
   final String message;
-  final Data83 data;
+  final Data104 data;
 
   Map<String, Object?> toJson() => _$PutV1OwnerCombosIdResponseToJson(this);
 }

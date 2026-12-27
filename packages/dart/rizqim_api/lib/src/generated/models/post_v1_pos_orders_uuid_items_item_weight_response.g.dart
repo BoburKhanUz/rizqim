@@ -12,7 +12,7 @@ _$PostV1PosOrdersUuidItemsItemWeightResponseFromJson(
 ) => PostV1PosOrdersUuidItemsItemWeightResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data404.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data425.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1PosOrdersUuidItemsItemWeightResponseToJson(

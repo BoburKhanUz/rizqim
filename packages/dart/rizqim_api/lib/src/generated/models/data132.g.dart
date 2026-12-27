@@ -7,21 +7,15 @@ part of 'data132.dart';
 // **************************************************************************
 
 Data132 _$Data132FromJson(Map<String, dynamic> json) => Data132(
-  enabled: json['enabled'] as bool,
-  tinSet: json['tin_set'] as bool,
-  taxRegime: json['tax_regime'] as String?,
-  productsMissingMxik: (json['products_missing_mxik'] as List<dynamic>)
-      .map((e) => ProductsMissingMxik.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  chargesMissingMxik: (json['charges_missing_mxik'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
+  code: json['code'] as String,
+  expiresAt: json['expires_at'] as String,
+  type: json['type'] as String,
+  branchId: (json['branch_id'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data132ToJson(Data132 instance) => <String, dynamic>{
-  'enabled': instance.enabled,
-  'tin_set': instance.tinSet,
-  'tax_regime': instance.taxRegime,
-  'products_missing_mxik': instance.productsMissingMxik,
-  'charges_missing_mxik': instance.chargesMissingMxik,
+  'code': instance.code,
+  'expires_at': instance.expiresAt,
+  'type': instance.type,
+  'branch_id': instance.branchId,
 };

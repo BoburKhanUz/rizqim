@@ -6,16 +6,9 @@ part of 'data361.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data361 _$Data361FromJson(Map<String, dynamic> json) => Data361(
-  session: json['session'] == null
-      ? null
-      : Session2.fromJson(json['session'] as Map<String, dynamic>),
-  todayMinutes: (json['today_minutes'] as num).toInt(),
-  businessDate: json['business_date'] as String,
-);
+Data361 _$Data361FromJson(Map<String, dynamic> json) =>
+    Data361(qr: Qr.fromJson(json['qr'] as Map<String, dynamic>));
 
 Map<String, dynamic> _$Data361ToJson(Data361 instance) => <String, dynamic>{
-  'session': instance.session,
-  'today_minutes': instance.todayMinutes,
-  'business_date': instance.businessDate,
+  'qr': instance.qr,
 };

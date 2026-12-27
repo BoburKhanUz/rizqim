@@ -4,29 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'warnings14.dart';
+import 'changed.dart';
 
 part 'data316.g.dart';
 
 @JsonSerializable()
 class Data316 {
-  const Data316({
-    required this.contractNo,
-    required this.text,
-    required this.lines,
-    required this.fields,
-    required this.warnings,
-  });
+  const Data316({required this.branchId, required this.changed});
 
   factory Data316.fromJson(Map<String, Object?> json) =>
       _$Data316FromJson(json);
 
-  @JsonKey(name: 'contract_no')
-  final String? contractNo;
-  final String text;
-  final List<String> lines;
-  final Map<String, String> fields;
-  final List<Warnings14> warnings;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final List<Changed> changed;
 
   Map<String, Object?> toJson() => _$Data316ToJson(this);
 }

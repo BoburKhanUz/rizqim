@@ -18,6 +18,7 @@ import '../models/v1_orders_preview_request_body.dart';
 import '../models/v1_orders_request_body.dart';
 import '../models/v1_orders_uuid_assign_courier_request_body.dart';
 import '../models/v1_orders_uuid_cancel_request_body.dart';
+import '../models/v1_orders_uuid_complete_request_body.dart';
 import '../models/v1_orders_uuid_status_request_body.dart';
 
 part 'orders_api.g.dart';
@@ -170,9 +171,14 @@ abstract class OrdersApi {
   ///
   /// 403/422 when the order's status or the user's role does not allow it. A courier's answer is the courier.
   /// shape of GET /orders, already finished: no phone, address, coordinates or comment (wave X, X8).
+  ///
+  /// Phase 7 (K1), a store with `courier_app` that hands over by code: the order's courier sends the customer's 4 digits.
+  /// in `code`. 422 `data.reason`: `confirmation_required` (no code sent), `code_invalid` (`data.attempts_left`),.
+  /// `code_locked` (five wrong ones: the store's staff confirm it). Every other store ignores the field.
   @POST('/v1/orders/{uuid}/complete')
   Future<PostV1OrdersUuidCompleteResponse> orderComplete({
     @Path('uuid') required String uuid,
+    @Body() V1OrdersUuidCompleteRequestBody? body,
   });
 
   /// Get the payment link of an own unpaid order again (customer).

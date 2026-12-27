@@ -4,54 +4,46 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'actor.dart';
+import 'device11.dart';
+
 part 'data65.g.dart';
 
 @JsonSerializable()
 class Data65 {
   const Data65({
     required this.id,
+    required this.action,
+    required this.actor,
+    required this.device,
+    required this.subjectType,
+    required this.subjectId,
     required this.branchId,
-    required this.name,
-    required this.basis,
-    required this.basisLabel,
-    required this.categoryId,
-    required this.productId,
-    required this.quantity,
-    required this.unitPrice,
-    required this.mxik,
-    required this.packageCode,
-    required this.unit,
-    required this.orderTypes,
-    required this.isActive,
-    required this.sortOrder,
+    required this.before,
+    required this.after,
+    required this.meta,
+    required this.ip,
+    required this.createdAt,
   });
 
   factory Data65.fromJson(Map<String, Object?> json) => _$Data65FromJson(json);
 
   final int id;
+  final String action;
+  final Actor? actor;
+  final Device11? device;
+  @JsonKey(name: 'subject_type')
+  final String? subjectType;
+  @JsonKey(name: 'subject_id')
+  final int? subjectId;
   @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String name;
-  final String basis;
-  @JsonKey(name: 'basis_label')
-  final String basisLabel;
-  @JsonKey(name: 'category_id')
-  final int? categoryId;
-  @JsonKey(name: 'product_id')
-  final int? productId;
-  final int quantity;
-  @JsonKey(name: 'unit_price')
-  final String unitPrice;
-  final String? mxik;
-  @JsonKey(name: 'package_code')
-  final String? packageCode;
-  final String unit;
-  @JsonKey(name: 'order_types')
-  final List<String> orderTypes;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  @JsonKey(name: 'sort_order')
-  final int sortOrder;
+  final int? branchId;
+  final Map<String, dynamic>? before;
+  final Map<String, dynamic>? after;
+  final Map<String, dynamic>? meta;
+  final String? ip;
+  @JsonKey(name: 'created_at')
+  final String createdAt;
 
   Map<String, Object?> toJson() => _$Data65ToJson(this);
 }

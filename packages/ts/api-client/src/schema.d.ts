@@ -5697,6 +5697,236 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/courier/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Yetkazishlar: the courier's deliveries
+         * @description `scope=active` (default): every delivery of the caller that is neither final nor released, and the cancelled ones
+         *     whose food is still out (`flags.return_pending`: bring it back; it leaves the list when the food is back), in the
+         *     order they are to be done (`sequence`), with `rev` (the caller's revision; `next_cursor` is null). A delivery
+         *     given to another courier on the way stays in the former courier's list too (`handover.role` to) until the new one
+         *     confirms. Conditional: send the last ETag in If-None-Match.
+         *
+         *     `scope=history`: final deliveries by the day they ended (`times.ended_at`), newest first, days `from`..`to` of the
+         *     store's time zone (left out: the last 30; 90 at most), 50 a page (`cursor` from `next_cursor`); `customer` and
+         *     `dropoff` are null there and `rev` is null.
+         */
+        get: operations["courierDelivery.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/courier/deliveries/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Yetkazish: one delivery
+         * @description The delivery as it is now. An offer shows the branch, the address and the money, never the customer (`customer` is
+         *     null until it is accepted). Once cancelled `customer` and `dropoff` are both null; once delivered, from two hours
+         *     after `times.ended_at`. `fail`: only while failed (`can_return_at`: when the food may be brought back), and kept
+         *     when it is cancelled after that. `flags.return_pending`: the order was cancelled while the food is with the courier
+         *     (bring it back).
+         *
+         *     `flags.handover_pending`: reassigned on the way; the new courier confirms with a picked_up op. Until then
+         *     `handover` names the other courier: `role` from (the caller is the new one: take the food from them) or to (the
+         *     caller is the former one: hand it to them; `customer` and `dropoff` are null).
+         */
+        get: operations["courierDelivery.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/courier/deliveries/{uuid}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Qabul qilish: accept an offer
+         * @description No body. offered → accepted; already accepted by the caller: the same answer. Only `state` and `version` come
+         *     back (the stored answer of the Idempotency-Key holds no personal data): read the delivery again. 409
+         *     `offer_expired`: the offer ran out; 409 `not_assigned`: the order is no longer the caller's.
+         */
+        post: operations["courierDelivery.accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/courier/deliveries/{uuid}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rad etish: decline an offer or an accepted order
+         * @description Before the pickup only. An order that was offered automatically goes on to the next courier; one that staff gave
+         *     to the caller by hand goes back to the store. It is never offered to the caller again. `note` is required with
+         *     reason other. `data` is an empty object. 403 `decline_disabled`: the store switched declining off; 409
+         *     `already_picked_up`; 409 `not_assigned`.
+         */
+        post: operations["courierDelivery.decline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/courier/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Men: the courier, their shift and the store's settings
+         * @description What the app reads first and after every reconnect. `shift`: the open shift or null; `this_device: false`: it is
+         *     open on another phone (or on this one before a reinstall): this one works after a takeover
+         *     (POST /courier/shift/start with `takeover: true`). `settings`: what the app
+         *     needs of the store's courier settings (`decline_reasons` and `fail_reasons` are codes; the app holds the texts).
+         *     `ingest` and `gps` (K3) and `cash` (K2) are null until those waves. `release`: `state` ok | update_available |
+         *     update_required with the latest version and its download address. `rev`: the caller's revision (the same one
+         *     GET /courier/deliveries carries). Conditional: send the last ETag in If-None-Match. `server_time`: when this
+         *     answer was made; a 304 brings none and the app keeps the last one, so the clock skew is worked out of the answer
+         *     of POST /courier/sync, which is never conditional.
+         *
+         *     426 `app_outdated` (`current`, `minimum`, `url`, `courier`: whose token it is) when the app is below the minimum version: only here, on
+         *     sign-in and on POST /courier/shift/start, never on sync or the lists.
+         */
+        get: operations["courier.me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/courier/shift/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Smenani tugatish: end the shift
+         * @description No body. Already ended: the same answer. 409 `active_deliveries` while a delivery is on the way (picked up, at
+         *     the customer, or failed and not brought back): `deliveries[]` names them (`uuid`, `order_code`, `state`).
+         *     Offers and accepted orders that were not picked up go back to the store. 409 `cash_in_hand` (`balance`): K2,
+         *     only when the store set end_shift_with_cash to block.
+         */
+        post: operations["courier.shiftEnd"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/courier/shift/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Smenani boshlash: start the shift
+         * @description Opens the courier's shift on this device (`device_uuid`). Already open on this device: the same answer. Open
+         *     on another device: 409 `shift_on_other_device` with `takeover: true`; sent again with `takeover: true` (a new
+         *     Idempotency-Key) the shift moves here and the other device is signed out of it. `ingest` and `gps`: K3 (null
+         *     until then).
+         *
+         *     Refusals (ShiftStartRefusal): 422 `notifications_required` (only when the app says `notifications_enabled: false`
+         *     and the store offers deliveries; left out = unknown, not refused); 422 `tracking_required` (from K3 on); 426
+         *     `app_outdated`. A blocked account is a 401 here as on every route.
+         */
+        post: operations["courier.shiftStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/courier/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sinxronlash: send delivery actions
+         * @description The only way the app changes a delivery after the accept: picked_up, arrived, delivered, failed, returned, one
+         *     or many, in the order they happened. Always 200 for a well-formed batch from the shift's device; `results[]`
+         *     answers every op in the order sent:
+         *
+         *     - `applied`: done. `duplicate`: already done, by this `op_id` or by another client (the Mini App, staff): reads
+         *       as done.
+         *     - `rejected`: final for this `op_id` (a refused code, code lock or cash limit is decided once more when the op
+         *       comes back with `offline: true`), with `reason`: not_assigned, order_canceled, not_ready, invalid_state,
+         *       too_old, cash_limit (`data.due`), confirmation_required, code_invalid (`data.attempts_left`), code_locked,
+         *       cash_required, wait_required (`data.wait_s`). To try again the app makes a new `op_id`.
+         *     - `retry`: a passing failure, nothing stored: send the same `op_id` again. The later ops of that delivery in
+         *       the batch come back `retry` unapplied; other deliveries go on.
+         *
+         *     An `op_id` sent again answers what was stored for it, `data` included. `server_time` is the server's clock
+         *     when it answered: the app works its own skew out of it (there is no clock_skew status).
+         *
+         *     `delivery`: the delivery as it is now, or null when it is no longer the caller's (and for `retry`). An op sent
+         *     with `offline: true` is never refused for a wrong or a missing code or for the cash limit: it is applied and marked
+         *     for the staff (`flags.disputed`); online a missing code is `confirmation_required`. No Idempotency-Key: the
+         *     `op_id` is the key. An `op_id` that another courier of the store has used is `not_assigned`: never their stored
+         *     answer.
+         *
+         *     The device. `device_uuid` must be the device of the caller's token: 403 `device_invalid` (the app signs in again).
+         *     While the caller's shift is open on another device: 403 `device_mismatch` with `takeover: true` (the app offers
+         *     POST /courier/shift/start with `takeover: true` and sends the same batch after it). Either way nothing is applied
+         *     and the app keeps its queue. No open shift is needed: a queue sent after the shift ended, or by a courier who
+         *     works without one, is applied to every delivery that is or was the caller's.
+         *
+         *     422: a malformed batch, nothing is applied. 413 `payload_too_large`: over 64 KB (nginx).
+         */
+        post: operations["courierSync.sync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/couriers": {
         parameters: {
             query?: never;
@@ -5844,6 +6074,279 @@ export interface paths {
         post?: never;
         /** DELETE /devices/{uuid}/push-token: stop pushes to this install (the app was signed out or notifications were turned off) */
         delete: operations["device.clearPushToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/couriers/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kuryerlar: who is on shift
+         * @description Everyone who may deliver in the caller's store (branch). `online`: on shift in K1; with tracking (K3) also a
+         *     signal in the last minutes, and then `last_seen_s` and `position` (`lat`, `lng`, `age_s`) are filled.
+         *     `needs_reassign`: blocked or signed out with a delivery on the way. Permission: orders.assign_courier.
+         */
+        get: operations["dispatchCourier.live"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/couriers/{id}/shift/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Smenani yopish: end a courier's shift
+         * @description No body; `end_reason` becomes forced; what was not picked up goes to the next courier or back to the store.
+         *     Already ended: the same answer. 409 `active_deliveries` while a delivery
+         *     of the courier is on the way (`deliveries[]`): hand it to somebody else or resolve it first. 404 `not_found`:
+         *     not a courier of the caller's store. Permission: orders.assign_courier.
+         */
+        post: operations["dispatchCourier.endShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Yetkazishlar: the store's deliveries
+         * @description Left without `state`: every delivery that is not final (released ones included: they wait for a courier).
+         *     `held=1`: those whose goods a courier still holds. `order_uuid`: the delivery of that order, final or not (at most
+         *     one; an empty list when it has none, or the order is another store's or branch's). `handover` while a hand-over on the way is not confirmed: the
+         *     former courier, who holds the food (`role` from). Newest first, 50 a page. Permission: orders.assign_courier.
+         */
+        get: operations["dispatchDelivery.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/deliveries/{uuid}/override-confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kodsiz topshirish: hand over without the code
+         * @description Marks the order delivered although the customer's code was not given (lost, locked after five wrong tries):
+         *     `reason` is kept in the audit log. 409 `final_state`. Permission: orders.assign_courier.
+         */
+        post: operations["dispatchDelivery.overrideConfirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/deliveries/{uuid}/pickup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Olib ketdi: mark picked up for the courier
+         * @description The order goes on the way as if the courier had pressed it. 409 `invalid_state`: nobody has it, or it left already. 409 `not_ready`: the store asks for a finished
+         *     kitchen first. 409 `cash_limit` (`due`, `assign_first`): K2; `override_limit: true` passes it for a holder of
+         *     courier_cash.manage (wave K1: there is no limit, `override_limit` is ignored). Permission: orders.assign_courier.
+         */
+        post: operations["dispatchDelivery.pickup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/deliveries/{uuid}/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Boshqa kuryerga berish: reassign
+         * @description Hands the delivery to `courier_id`. Before the pickup it is a new offer (or assignment) to them; on the way
+         *     (picked up, at the customer, failed) it is a hand-over: `flags.handover_pending` until the new courier confirms.
+         *     422 `courier_unavailable`: not assignable staff of the store or branch, blocked, at the store's max_active, or
+         *     a courier who declined this order. 409 `final_state`, `version_conflict`. Permission: orders.assign_courier.
+         */
+        post: operations["dispatchDelivery.reassign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/deliveries/{uuid}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kuryerni bo'shatish: release
+         * @description Takes the order off its courier before the pickup; it waits for a new one (`released`). 409 `already_picked_up`:
+         *     reassign instead. 409 `final_state`. Released already: the same answer. Permission: orders.assign_courier.
+         */
+        post: operations["dispatchDelivery.release"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/deliveries/{uuid}/resolve-failure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Yetkazib bo'lmadi: decide about a failed delivery
+         * @description `decision` retry: the courier goes again (back to picked_up); needs orders.assign_courier. cancel: the order
+         *     is cancelled with `cancel_reason` (left out: the one that matches the fail reason) and the food comes back
+         *     (`flags.return_pending`); needs orders.cancel. The route lets a holder of either in; the decision's own
+         *     permission is checked next (403 without). 409 `not_failed`. 409 `already_returned` for retry once the food is
+         *     back at the store (`times.returned_at`): the order is on its way and cannot go back to waiting for a pickup, so
+         *     the staff cancel it and, when the customer still wants it, make a new order.
+         */
+        post: operations["dispatchDelivery.resolveFailure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/deliveries/{uuid}/returned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ovqat qaytdi: the food came back
+         * @description After a failure or a cancellation on the way. `result` received: the store has the food
+         *     (`times.returned_at`, `flags.return_pending` cleared). lost: it did not come back; needs courier_cash.manage
+         *     and a `note` (K2; in wave K1 `lost` is always 422 `decision_not_allowed`). 409 `invalid_state`: nothing to
+         *     bring back. Permission: orders.assign_courier.
+         */
+        post: operations["dispatchDelivery.returned"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Muammolar: sync issues
+         * @description The open ones, oldest first (`resolved=1`: the resolved, newest first), 50 a page. `type`: the action that raised
+         *     it; `reason`: too_old, not_assigned, order_canceled, unpaid_online, code_mismatch; `decisions`: what may be
+         *     decided about this one. Permission: orders.cancel.
+         */
+        get: operations["dispatchIssue.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/issues/{uuid}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Muammoni hal qilish: resolve an issue
+         * @description `decision` must be one of the issue's `decisions` (422 `decision_not_allowed` with them). mark_delivered
+         *     delivers the order (an ordinary move, with everything that follows); dismiss only closes the issue; cash_kept
+         *     and cash_returned say what became of the cash of a cancelled order. 409 `already_resolved`; 404 `not_found`.
+         *     Permission: orders.cancel.
+         */
+        post: operations["dispatchIssue.resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sozlamalar: the courier settings
+         * @description A store that never saved them reads the defaults. Permission: staff.manage.
+         */
+        get: operations["dispatchSettings.show"];
+        /**
+         * Sozlamalarni o'zgartirish: change the courier settings
+         * @description Any subset of the fields; the answer is the whole object. A change applies to deliveries assigned after it
+         *     (a delivery keeps the confirmation and pay mode it was picked up with). Audited. Permission: staff.manage.
+         */
+        put: operations["dispatchSettings.update"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6419,6 +6922,10 @@ export interface paths {
          * Mark an order delivered (courier)
          * @description 403/422 when the order's status or the user's role does not allow it. A courier's answer is the courier
          *     shape of GET /orders, already finished: no phone, address, coordinates or comment (wave X, X8).
+         *
+         *     Phase 7 (K1), a store with `courier_app` that hands over by code: the order's courier sends the customer's 4 digits
+         *     in `code`. 422 `data.reason`: `confirmation_required` (no code sent), `code_invalid` (`data.attempts_left`),
+         *     `code_locked` (five wrong ones: the store's staff confirm it). Every other store ignores the field.
          */
         post: operations["order.complete"];
         delete?: never;
@@ -8010,7 +8517,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete an employee */
+        /**
+         * Delete an employee
+         * @description 409 `data.reason` = `courier_has_deliveries` in a store with `courier_app`: a delivery of theirs is not over, or
+         *     they still hold the food of one that went to somebody else.
+         */
         delete: operations["ownerEmployee.destroy"];
         options?: never;
         head?: never;
@@ -16127,6 +16638,17 @@ export interface components {
          */
         AnalyticsPlatform: 0 | 1 | 2 | 3 | 4 | 5 | 6;
         /**
+         * AppReleaseState
+         * @description Wave M5 S5-a: what GET /terminal `app_release.state` says. Only a notice, never a gate: no state stops a shift, an order, a payment, a receipt, a refund or the offline sync.
+         *     | |
+         *     |---|
+         *     | `ok` <br/> Nothing to say: the latest version, or the till never reported one. |
+         *     | `update_available` <br/> A newer version exists (a quiet notice), or the till is below the minimum but before `minimum_from`. |
+         *     | `update_required` <br/> Below the minimum and past `minimum_from` (a red notice; the till still works). |
+         * @enum {string}
+         */
+        AppReleaseState: "ok" | "update_available" | "update_required";
+        /**
          * ApprovalRequest
          * @description The body of POST /auth/phone/approval and POST /auth/phone/approval/decline (PHASE9 plan 6.1, routes 2 and 3).
          */
@@ -16573,6 +17095,209 @@ export interface components {
             author?: components["schemas"]["User"] | null;
         };
         /**
+         * ConfirmationMode
+         * @description Phase 7 (Z4, Q2): what confirms a hand-over (courier_settings.confirmation, copied to deliveries.confirm_mode).
+         *     | |
+         *     |---|
+         *     | `none` <br/> The button is enough; the point of the hand-over is recorded |
+         *     | `code` <br/> The customer's 4-digit code |
+         * @enum {string}
+         */
+        ConfirmationMode: "none" | "code";
+        /**
+         * CourierDeclineRequest
+         * @description POST /courier/deliveries/{uuid}/decline (7.2).
+         */
+        CourierDeclineRequest: {
+            /**
+             * @description One of `settings.decline_reasons` of GET /courier/me.
+             * @enum {string}
+             */
+            reason: "too_far" | "too_many_orders" | "vehicle_problem" | "personal" | "other";
+            /** @description Required with other. */
+            note?: string | null;
+        };
+        /**
+         * CourierIssueDecision
+         * @description Phase 7 (5.2, 7.3): what staff decide about a sync issue (POST /dispatch/issues/{uuid}/resolve).
+         *     | |
+         *     |---|
+         *     | `mark_delivered` <br/> The order is still open: deliver it (an ordinary transition) |
+         *     | `dismiss` <br/>  |
+         *     | `cash_kept` <br/> A cancelled order was delivered and paid in cash: the store keeps the money |
+         *     | `cash_returned` <br/> The same, and the money went back to the customer (K2: an adjustment) |
+         * @enum {string}
+         */
+        CourierIssueDecision: "mark_delivered" | "dismiss" | "cash_kept" | "cash_returned";
+        /**
+         * CourierIssueReason
+         * @description Phase 7 (5.2, 5.3): why a row of courier_sync_issues was opened (`reason`; its `type` is the op that raised it, a CourierOpType). Each reason allows its own decisions (POST /dispatch/issues/{uuid}/resolve; any other is 422 `decision_not_allowed`). K2 adds `over_limit` and `lost_delivered`.
+         *     | |
+         *     |---|
+         *     | `too_old` <br/> A queued op older than 72 hours: the order is still open |
+         *     | `not_assigned` <br/> An op of the courier the delivery was taken from (reassigned while offline): the order is still open |
+         *     | `order_canceled` <br/> An op that arrived after the order was cancelled (it never leaves `canceled`); K2: the cash may be in hand |
+         *     | `unpaid_online` <br/> An online order that was never paid was delivered: nothing is booked |
+         *     | `code_mismatch` <br/> A wrong code, or none, sent offline in code mode: delivered and disputed (Z5) |
+         * @enum {string}
+         */
+        CourierIssueReason: "too_old" | "not_assigned" | "order_canceled" | "unpaid_online" | "code_mismatch";
+        /**
+         * CourierOpType
+         * @description Phase 7 (7.2, Z7, Z8): the delivery actions of POST /courier/sync, the only ones a phone queues offline.
+         * @enum {string}
+         */
+        CourierOpType: "picked_up" | "arrived" | "delivered" | "failed" | "returned";
+        /**
+         * CourierPayMode
+         * @description Phase 7 (section 4 "Haq", 5.5): the courier's pay (courier_settings.pay_mode, copied to the delivery at pickup).
+         *     | |
+         *     |---|
+         *     | `none` <br/>  |
+         *     | `per_delivery` <br/> pay_amount per delivered order, paid by the store |
+         *     | `delivery_fee` <br/> The order's delivery fee is the courier's |
+         * @enum {string}
+         */
+        CourierPayMode: "none" | "per_delivery" | "delivery_fee";
+        /**
+         * CourierShiftEndReason
+         * @description Phase 7 (5.1): why a courier's shift ended (courier_shifts.end_reason).
+         *     | |
+         *     |---|
+         *     | `manual` <br/> The courier ended it |
+         *     | `forced` <br/> Staff ended it (POST /dispatch/couriers/{id}/shift/end) |
+         *     | `stale` <br/> No signal for 30 minutes (stores with tracking only; K3) |
+         *     | `max` <br/> 16 hours |
+         *     | `signed_out` <br/> Blocked, device revoked or the flag switched off |
+         * @enum {string}
+         */
+        CourierShiftEndReason: "manual" | "forced" | "stale" | "max" | "signed_out";
+        /**
+         * CourierShiftStartRequest
+         * @description POST /courier/shift/start (7.2).
+         */
+        CourierShiftStartRequest: {
+            /**
+             * Format: uuid
+             * @description The installation's id (the device registered with POST /devices/register, app `courier`).
+             */
+            device_uuid: string;
+            /** @description true: move a shift that is open on another device to this one (after a 409 shift_on_other_device). */
+            takeover?: boolean | null;
+            /**
+             * @description Whether the offers' notification channel is on in the phone. Left out = unknown, never refused; an
+             *     explicit false in a store that offers deliveries (offer_mode = offer) is 422 `notifications_required`.
+             */
+            notifications_enabled?: boolean | null;
+            /** @description Where the shift starts; never stored. */
+            lat?: number | null;
+            lng?: number | null;
+        };
+        /**
+         * CourierShiftState
+         * @description Phase 7 (7.1): `Shift.state`. Not a column: a shift is open while courier_shifts.ended_at is null.
+         * @enum {string}
+         */
+        CourierShiftState: "open" | "ended";
+        /**
+         * CourierSyncRejectReason
+         * @description Phase 7 (7.2): why an op of POST /courier/sync was rejected (`results[].reason`, courier_ops.reason). A rejection is final for its op_id; the ones that may pass later (retriable()) make the app send a NEW op_id when the courier presses again.
+         *     | |
+         *     |---|
+         *     | `not_assigned` <br/> Another courier's delivery, or an op_id another courier has used |
+         *     | `order_canceled` <br/>  |
+         *     | `not_ready` <br/> `picked_up` with pickup_requires_ready on and the kitchen not finished |
+         *     | `invalid_state` <br/>  |
+         *     | `too_old` <br/> occurred_at older than courier.sync.max_age_hours (72) |
+         *     | `cash_limit` <br/> `picked_up`, online only, K2: `data.due` is paid at the till first |
+         *     | `confirmation_required` <br/> `delivered` in code mode without a code, online only (offline it is applied as `disputed`) |
+         *     | `code_invalid` <br/> `delivered`, online only: `data.attempts_left` |
+         *     | `code_locked` <br/> Five wrong codes, counted over sync and POST /orders/{uuid}/complete together |
+         *     | `cash_required` <br/> `delivered` of a cash order without cash_collected: true |
+         *     | `wait_required` <br/> `failed` before fail_wait_s, `returned` before fail_return_after_s: `data.wait_s` |
+         * @enum {string}
+         */
+        CourierSyncRejectReason: "not_assigned" | "order_canceled" | "not_ready" | "invalid_state" | "too_old" | "cash_limit" | "confirmation_required" | "code_invalid" | "code_locked" | "cash_required" | "wait_required";
+        /**
+         * CourierSyncRequest
+         * @description POST /courier/sync (7.2): the batch of delivery actions a phone queued. A malformed batch is a 422 and none of its
+         *     ops is applied. No Idempotency-Key: every op carries its own `op_id`.
+         *
+         *     `payload` by `type`: picked_up `{}`; arrived `{lat?, lng?, acc?, far?}`; delivered `{code?, cash_collected, lat?,
+         *     lng?, acc?}`; failed `{reason, note?, call_attempts?, lat?, lng?}`; returned `{}`. A confirmation code is checked
+         *     and forgotten: never stored, never logged. The body is at most 64 KB (nginx answers a larger one 413).
+         */
+        CourierSyncRequest: {
+            /**
+             * Format: uuid
+             * @description This installation: the device of the caller's token (403 `device_invalid`), and, while a shift is open, the shift's (403 `device_mismatch`).
+             */
+            device_uuid: string;
+            /**
+             * Format: date-time
+             * @description The phone's clock when the batch left: the server shifts every `occurred_at` by the difference.
+             */
+            sent_at: string;
+            /** @description In the order they happened; at most 50. */
+            ops: {
+                /**
+                 * Format: uuid
+                 * @description A UUIDv7 the app made when the courier pressed; the same one on every retry.
+                 */
+                op_id: string;
+                /** @description The app's own counter of ops, growing: never the same twice. */
+                seq: number;
+                type: components["schemas"]["CourierOpType"];
+                /** Format: uuid */
+                delivery_uuid: string;
+                /**
+                 * Format: date-time
+                 * @description When the courier pressed, by the phone's clock.
+                 */
+                occurred_at: string;
+                /** @description true: the op was queued without a connection. */
+                offline: boolean;
+                payload: {
+                    /** @description delivered, code mode: the customer's code. Missing: refused online (`confirmation_required`), applied and marked `disputed` when `offline`. */
+                    code?: string | null;
+                    /** @description delivered: the courier took the cash (must be true for a cash order). */
+                    cash_collected?: boolean;
+                    /**
+                     * @description failed.
+                     *
+                     *     | |
+                     *     |---|
+                     *     | `absent` <br/> Nobody there, or the phone is not answered: after fail_wait_s at the door |
+                     *     | `refused` <br/> The customer refused the order |
+                     *     | `wrong_address` <br/> The address is wrong or cannot be found: also straight from picked_up, without the wait |
+                     */
+                    reason?: components["schemas"]["FailReason"];
+                    note?: string | null;
+                    /** @description failed: how many times the courier called the customer. */
+                    call_attempts?: number | null;
+                    /** @description A point is both: lat and lng, or neither. */
+                    lat?: number | null;
+                    lng?: number | null;
+                    /** @description Accuracy of the point, metres. */
+                    acc?: number | null;
+                    /** @description arrived: the courier confirmed "I am there" although the phone was far from the address. */
+                    far?: boolean | null;
+                };
+            }[];
+        };
+        /**
+         * CourierSyncStatus
+         * @description Phase 7 (7.2): the answer to one op of POST /courier/sync. courier_ops.status holds the first three; a `retry` is never stored.
+         *     | |
+         *     |---|
+         *     | `applied` <br/>  |
+         *     | `duplicate` <br/> Already done (by this op_id or by another client): reads as done |
+         *     | `rejected` <br/> Final for this op_id |
+         *     | `retry` <br/> A passing failure (a lock wait): send the same op_id again |
+         * @enum {string}
+         */
+        CourierSyncStatus: "applied" | "duplicate" | "rejected" | "retry";
+        /**
          * CourierType
          * @description Whose courier it is: the restaurant's own staff or the platform's fleet. Dispatch by type comes in phase 4.
          * @enum {string}
@@ -16680,6 +17405,11 @@ export interface components {
                 refund_by: string;
                 returned: boolean;
             } | null;
+            /**
+             * @description Phase 7 (K1): the 4 digits the customer tells the courier at the door; null unless the order is on its way
+             *     and the store hands over by code
+             */
+            delivery_code: string | null;
         };
         /**
          * CustomerOrdersBucket
@@ -16693,6 +17423,28 @@ export interface components {
          * @enum {string}
          */
         DebtReminderRefusal: "debt_reminders_disabled" | "corporate_account" | "no_debt" | "no_phone" | "no_telegram" | "reminder_cooldown" | "quiet_hours" | "reminder_daily_limit";
+        /**
+         * DeclineReason
+         * @description Phase 7: why a courier declined an offer (delivery_declines.reason). choices() are the ones the courier picks from (`settings.decline_reasons` of GET /courier/me, the body of POST /courier/deliveries/{uuid}/decline); the app holds their texts (uz/ru/en). NO_ANSWER is the system's: the offer ran out unanswered (ExpireDeliveryOffers writes it), so that the dispatcher does not offer the order to the same silent courier again.
+         * @enum {string}
+         */
+        DeclineReason: "too_far" | "too_many_orders" | "vehicle_problem" | "personal" | "other" | "no_answer";
+        /**
+         * DeliveryScope
+         * @description Phase 7 (7.2): `scope` of GET /courier/deliveries.
+         *     | |
+         *     |---|
+         *     | `active` <br/> Everything that is neither final nor released, and the cancelled ones whose food is still out (the default) |
+         *     | `history` <br/> Final deliveries by the day they ended, newest first, without the customer and the address |
+         * @enum {string}
+         */
+        DeliveryScope: "active" | "history";
+        /**
+         * DeliveryState
+         * @description Phase 7 (docs/PHASE7_PLAN.md 5.2): the state of a `deliveries` row. orders.status keeps its own vocabulary; the table of 5.2 maps one to the other. `delivered` and `canceled` are final; a `released` row is reused by the next assignment of its order. (`at_store` is reserved for 7B and is not a state of 7A.)
+         * @enum {string}
+         */
+        DeliveryState: "offered" | "accepted" | "picked_up" | "at_customer" | "failed" | "delivered" | "canceled" | "released";
         /** DeliveryZone */
         DeliveryZone: {
             id: number;
@@ -16816,6 +17568,149 @@ export interface components {
          * @enum {string}
          */
         DiningTableKind: "table" | "room" | "tapchan";
+        /**
+         * DispatchIssueResolveRequest
+         * @description POST /dispatch/issues/{uuid}/resolve (7.3).
+         */
+        DispatchIssueResolveRequest: {
+            /**
+             * @description One of the issue's own `decisions`.
+             *
+             *     | |
+             *     |---|
+             *     | `mark_delivered` <br/> The order is still open: deliver it (an ordinary transition) |
+             *     | `dismiss` <br/>  |
+             *     | `cash_kept` <br/> A cancelled order was delivered and paid in cash: the store keeps the money |
+             *     | `cash_returned` <br/> The same, and the money went back to the customer (K2: an adjustment) |
+             */
+            decision: components["schemas"]["CourierIssueDecision"];
+            note?: string | null;
+        };
+        /**
+         * DispatchOverrideConfirmRequest
+         * @description POST /dispatch/deliveries/{uuid}/override-confirm (7.3): hand over without the customer's code.
+         */
+        DispatchOverrideConfirmRequest: {
+            /** @description Why (audited). */
+            reason: string;
+            /** @description The version of the delivery the page showed. Left out: not checked; another one now: 409 `version_conflict`. */
+            version?: number | null;
+        };
+        /**
+         * DispatchPickupRequest
+         * @description POST /dispatch/deliveries/{uuid}/pickup (7.3): staff mark the order picked up for the courier.
+         */
+        DispatchPickupRequest: {
+            /** @description K2: hand the order over although the courier is above the cash limit (courier_cash.manage). */
+            override_limit?: boolean | null;
+            /** @description The version of the delivery the page showed. Left out: not checked; another one now: 409 `version_conflict`. */
+            version?: number | null;
+        };
+        /**
+         * DispatchReassignRequest
+         * @description POST /dispatch/deliveries/{uuid}/reassign (7.3).
+         */
+        DispatchReassignRequest: {
+            /** @description The new courier: a member of the store's staff who may deliver. */
+            courier_id: number;
+            /** @description The version of the delivery the page showed. Left out: not checked; another one now: 409 `version_conflict`. */
+            version?: number | null;
+        };
+        /**
+         * DispatchReleaseRequest
+         * @description POST /dispatch/deliveries/{uuid}/release (7.3): take the order off its courier before the pickup.
+         */
+        DispatchReleaseRequest: {
+            /** @description The version of the delivery the page showed. Left out: not checked; another one now: 409 `version_conflict`. */
+            version?: number | null;
+        };
+        /**
+         * DispatchResolveFailureRequest
+         * @description POST /dispatch/deliveries/{uuid}/resolve-failure (7.3).
+         */
+        DispatchResolveFailureRequest: {
+            /**
+             * @description retry: send the courier again (409 `already_returned` once the food is back at the store); cancel: cancel the order (needs orders.cancel).
+             *
+             *     | |
+             *     |---|
+             *     | `retry` <br/> Send the courier again: back to picked_up |
+             *     | `cancel` <br/> Cancel the order (orders.cancel); the food comes back to the store |
+             */
+            decision: components["schemas"]["FailureDecision"];
+            /**
+             * @description With cancel only: one of the delivery_failed_* reasons. Left out: the one that matches the delivery's fail reason.
+             * @enum {string|null}
+             */
+            cancel_reason?: "delivery_failed_absent" | "delivery_failed_refused" | "delivery_failed_address" | null;
+            /** @description The version of the delivery the page showed. Left out: not checked; another one now: 409 `version_conflict`. */
+            version?: number | null;
+        };
+        /**
+         * DispatchReturnedRequest
+         * @description POST /dispatch/deliveries/{uuid}/returned (7.3).
+         */
+        DispatchReturnedRequest: {
+            /**
+             * @description received: the food is back; lost: it is not (needs courier_cash.manage; K2. Wave K1: 422 decision_not_allowed).
+             *
+             *     | |
+             *     |---|
+             *     | `received` <br/> The store took it back |
+             *     | `lost` <br/> It did not come back: the courier owes its price (courier_cash.manage; K2) |
+             */
+            result: components["schemas"]["ReturnResult"];
+            /** @description Required with lost. */
+            note?: string | null;
+            /** @description The version of the delivery the page showed. Left out: not checked; another one now: 409 `version_conflict`. */
+            version?: number | null;
+        };
+        /**
+         * DispatchSettingsRequest
+         * @description PUT /dispatch/settings (7.3): any subset of the store's courier settings; what is left out stays. The bounds are
+         *     config/courier.php `bounds` (the table's CHECK holds the same).
+         */
+        DispatchSettingsRequest: {
+            /**
+             * @description assign: the order is the courier's at once; offer: the courier accepts or declines.
+             *
+             *     | |
+             *     |---|
+             *     | `assign` <br/> As before the app: the order is the courier's at once (no accept, no decline) |
+             *     | `offer` <br/> The courier accepts within offer_timeout_s or the order goes on to the next one |
+             */
+            offer_mode?: components["schemas"]["OfferMode"];
+            /** @description Seconds an offer waits: 60–900. */
+            offer_timeout_s?: number;
+            decline_enabled?: boolean;
+            /**
+             * @description none, or code: the customer's 4-digit code.
+             *
+             *     | |
+             *     |---|
+             *     | `none` <br/> The button is enough; the point of the hand-over is recorded |
+             *     | `code` <br/> The customer's 4-digit code |
+             */
+            confirmation?: components["schemas"]["ConfirmationMode"];
+            /** @description A courier may pick up only an order the kitchen finished. */
+            pickup_requires_ready?: boolean;
+            /** @description Orders a courier may carry at once: 1–10. */
+            max_active?: number;
+            /** @description Seconds at the door before "could not deliver": 300–1200. */
+            fail_wait_s?: number;
+            /** @description Seconds after a failure before the courier may bring the food back: 300–3600. */
+            fail_return_after_s?: number;
+            /** @description Metres from the address within which "I am there" needs no second confirmation: 50–1000. */
+            arrival_radius_m?: number;
+            tracking_required?: boolean;
+            track_idle?: boolean;
+            end_shift_with_cash?: components["schemas"]["EndShiftWithCash"];
+            pay_mode?: components["schemas"]["CourierPayMode"];
+            /** @description So'm per delivery (pay_mode per_delivery). */
+            pay_amount?: number;
+            /** @description K2: the store's money a courier may hold before paying in; 0 (the default): a cash order is paid for before the pickup. */
+            cash_limit?: number;
+        };
         /** District */
         District: {
             id: number;
@@ -16830,6 +17725,12 @@ export interface components {
             name_ru: string | null;
             region?: components["schemas"]["Region"];
         };
+        /**
+         * EndShiftWithCash
+         * @description Phase 7 (Q5): ending a shift with the store's money in hand (courier_settings.end_shift_with_cash; K2).
+         * @enum {string}
+         */
+        EndShiftWithCash: "warn" | "block";
         /**
          * ErrorResponse
          * @description Xato javobi: `success: false` va foydalanuvchiga ko'rsatiladigan `message`.
@@ -16851,6 +17752,27 @@ export interface components {
          * @enum {string}
          */
         ExpoScope: "all" | "multi_station";
+        /**
+         * FailReason
+         * @description Phase 7 (5.2 move 8): why a delivery failed at the door (`settings.fail_reasons` of GET /courier/me, the `failed` op's payload, deliveries.fail_reason). The app holds the texts (uz/ru/en).
+         *     | |
+         *     |---|
+         *     | `absent` <br/> Nobody there, or the phone is not answered: after fail_wait_s at the door |
+         *     | `refused` <br/> The customer refused the order |
+         *     | `wrong_address` <br/> The address is wrong or cannot be found: also straight from picked_up, without the wait |
+         * @enum {string}
+         */
+        FailReason: "absent" | "refused" | "wrong_address";
+        /**
+         * FailureDecision
+         * @description Phase 7 (5.2 moves 9 and 11): what staff decide about a failed delivery (POST /dispatch/deliveries/{uuid}/resolve-failure).
+         *     | |
+         *     |---|
+         *     | `retry` <br/> Send the courier again: back to picked_up |
+         *     | `cancel` <br/> Cancel the order (orders.cancel); the food comes back to the store |
+         * @enum {string}
+         */
+        FailureDecision: "retry" | "cancel";
         /**
          * FireMode
          * @description When a POS line goes to the kitchen (order_items.fire_mode, P3-12, docs/POS_SPEC.md §2.6): with the next "send" (`now`), or only when it is sent by name (`hold`: a later course, a pre-order with its due time).
@@ -16881,6 +17803,16 @@ export interface components {
             branch?: components["schemas"]["Branch"];
             tables?: components["schemas"]["DiningTable"][];
         };
+        /**
+         * HandoverRole
+         * @description Phase 7 (5.2 move 13): `handover.role` of a Delivery that was given to another courier on the way and is not confirmed yet: which side of the hand-over the person named in `handover` is.
+         *     | |
+         *     |---|
+         *     | `from` <br/> The food comes from them: what the new courier (and the staff) read |
+         *     | `to` <br/> The food goes to them: what the former courier reads |
+         * @enum {string}
+         */
+        HandoverRole: "from" | "to";
         /** Ingredient */
         Ingredient: {
             id: number;
@@ -17145,6 +18077,16 @@ export interface components {
                 is_active?: boolean | null;
             }[];
         };
+        /**
+         * OfferMode
+         * @description Phase 7 (docs/PHASE7_PLAN.md Z3, Q1): courier_settings.offer_mode.
+         *     | |
+         *     |---|
+         *     | `assign` <br/> As before the app: the order is the courier's at once (no accept, no decline) |
+         *     | `offer` <br/> The courier accepts within offer_timeout_s or the order goes on to the next one |
+         * @enum {string}
+         */
+        OfferMode: "assign" | "offer";
         /** Order */
         Order: {
             id: number;
@@ -17848,6 +18790,16 @@ export interface components {
          * @enum {string}
          */
         ReportBasis: "created_at" | "decided_at" | "paid_at" | "received_at";
+        /**
+         * ReturnResult
+         * @description Phase 7 (5.2 move 12, 5.4): what became of the food that came back (POST /dispatch/deliveries/{uuid}/returned).
+         *     | |
+         *     |---|
+         *     | `received` <br/> The store took it back |
+         *     | `lost` <br/> It did not come back: the courier owes its price (courier_cash.manage; K2) |
+         * @enum {string}
+         */
+        ReturnResult: "received" | "lost";
         /**
          * ShiftStatus
          * @enum {string}
@@ -31724,6 +32676,10 @@ export interface operations {
                                         stored: boolean;
                                     };
                                 };
+                                courier_app: {
+                                    live_deliveries: number;
+                                    open_shifts: number;
+                                } | null;
                             }[];
                             current_page: number;
                             last_page: number;
@@ -31770,6 +32726,10 @@ export interface operations {
                                     stored: boolean;
                                 };
                             };
+                            courier_app: {
+                                live_deliveries: number;
+                                open_shifts: number;
+                            } | null;
                         };
                     };
                 };
@@ -31826,6 +32786,10 @@ export interface operations {
                                     stored: boolean;
                                 };
                             };
+                            courier_app: {
+                                live_deliveries: number;
+                                open_shifts: number;
+                            } | null;
                         };
                     };
                 };
@@ -35015,6 +35979,773 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "courierDelivery.index": {
+        parameters: {
+            query?: {
+                /**
+                 * @description active (default) or history.
+                 *     | |
+                 *     |---|
+                 *     | `active` <br/> Everything that is neither final nor released, and the cancelled ones whose food is still out (the default) |
+                 *     | `history` <br/> Final deliveries by the day they ended, newest first, without the customer and the address |
+                 */
+                scope?: components["schemas"]["DeliveryScope"] | null;
+                /** @description History only: the first day (YYYY-MM-DD, the store's time zone). Left out: 30 days up to `to`. */
+                from?: string | null;
+                /** @description History only: the last day, included; at most 90 days after `from`. Left out: today. */
+                to?: string | null;
+                /** @description History only: next_cursor of the previous page. */
+                cursor?: string | null;
+            };
+            header?: {
+                /** @description Optional: the ETag of the last 200 answer. While nothing it depends on has changed the answer is 304 with no body: keep the last body and the time it was received. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            deliveries: {
+                                uuid: string;
+                                order_uuid: string;
+                                order_code: string;
+                                state: components["schemas"]["DeliveryState"];
+                                version: number;
+                                sequence: number;
+                                offer_expires_at: string | null;
+                                pickup: {
+                                    branch_name: string;
+                                    address: string | null;
+                                    phone: string | null;
+                                    lat: number | null;
+                                    lng: number | null;
+                                };
+                                dropoff: {
+                                    address: string | null;
+                                    entrance: string | null;
+                                    floor: string | null;
+                                    apartment: string | null;
+                                    note: string | null;
+                                    lat: number | null;
+                                    lng: number | null;
+                                } | null;
+                                customer: {
+                                    first_name: string | null;
+                                    phone: string | null;
+                                } | null;
+                                items: {
+                                    name: string;
+                                    quantity: number;
+                                    note: string | null;
+                                }[];
+                                payment: {
+                                    method: string;
+                                    paid: boolean;
+                                    cash_to_collect: string;
+                                    total: string;
+                                    delivery_fee: string;
+                                    due_at_pickup: string;
+                                };
+                                confirmation: components["schemas"]["ConfirmationMode"];
+                                code_attempts_left: number | null;
+                                earning: string | null;
+                                flags: {
+                                    disputed: boolean;
+                                    far_from_dropoff: boolean;
+                                    handover_pending: boolean;
+                                    return_pending: boolean;
+                                    unpaid_online: boolean;
+                                };
+                                fail: {
+                                    reason: components["schemas"]["FailReason"];
+                                    note: string | null;
+                                    failed_at: string;
+                                    can_return_at: string;
+                                } | null;
+                                handover: {
+                                    role: components["schemas"]["HandoverRole"];
+                                    name: string;
+                                    phone: string | null;
+                                } | null;
+                                times: {
+                                    assigned_at: string | null;
+                                    accepted_at: string | null;
+                                    picked_up_at: string | null;
+                                    arrived_at: string | null;
+                                    completed_at: string | null;
+                                    returned_at: string | null;
+                                    ended_at: string | null;
+                                };
+                            }[];
+                            rev: string | null;
+                            next_cursor: string | null;
+                        };
+                    };
+                };
+            };
+            /** @description Not Modified: nothing the body depends on changed since the ETag sent in If-None-Match. */
+            304: {
+                headers: {
+                    /** @description The same ETag: the last body is still current. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off, not_courier */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "courierDelivery.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            order_uuid: string;
+                            order_code: string;
+                            state: components["schemas"]["DeliveryState"];
+                            version: number;
+                            sequence: number;
+                            offer_expires_at: string | null;
+                            pickup: {
+                                branch_name: string;
+                                address: string | null;
+                                phone: string | null;
+                                lat: number | null;
+                                lng: number | null;
+                            };
+                            dropoff: {
+                                address: string | null;
+                                entrance: string | null;
+                                floor: string | null;
+                                apartment: string | null;
+                                note: string | null;
+                                lat: number | null;
+                                lng: number | null;
+                            } | null;
+                            customer: {
+                                first_name: string | null;
+                                phone: string | null;
+                            } | null;
+                            items: {
+                                name: string;
+                                quantity: number;
+                                note: string | null;
+                            }[];
+                            payment: {
+                                method: string;
+                                paid: boolean;
+                                cash_to_collect: string;
+                                total: string;
+                                delivery_fee: string;
+                                due_at_pickup: string;
+                            };
+                            confirmation: components["schemas"]["ConfirmationMode"];
+                            code_attempts_left: number | null;
+                            earning: string | null;
+                            flags: {
+                                disputed: boolean;
+                                far_from_dropoff: boolean;
+                                handover_pending: boolean;
+                                return_pending: boolean;
+                                unpaid_online: boolean;
+                            };
+                            fail: {
+                                reason: components["schemas"]["FailReason"];
+                                note: string | null;
+                                failed_at: string;
+                                can_return_at: string;
+                            } | null;
+                            handover: {
+                                role: components["schemas"]["HandoverRole"];
+                                name: string;
+                                phone: string | null;
+                            } | null;
+                            times: {
+                                assigned_at: string | null;
+                                accepted_at: string | null;
+                                picked_up_at: string | null;
+                                arrived_at: string | null;
+                                completed_at: string | null;
+                                returned_at: string | null;
+                                ended_at: string | null;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off, not_courier */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "courierDelivery.accept": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            state: components["schemas"]["DeliveryState"];
+                            version: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off, not_courier */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description offer_expired, not_assigned */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "courierDelivery.decline": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourierDeclineRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: Record<string, never>;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off, not_courier, decline_disabled */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description already_picked_up, not_assigned */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "courier.me": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: the ETag of the last 200 answer. While nothing it depends on has changed the answer is 304 with no body: keep the last body and the time it was received. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            courier: {
+                                id: number;
+                                name: string;
+                                phone: string | null;
+                                store: {
+                                    id: number;
+                                    name: string;
+                                };
+                                branch: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                permissions: string[];
+                            };
+                            shift: {
+                                uuid: string;
+                                state: components["schemas"]["CourierShiftState"];
+                                started_at: string;
+                                ended_at: string | null;
+                                end_reason: components["schemas"]["CourierShiftEndReason"] | null;
+                                needs_reassign: boolean;
+                                this_device: boolean;
+                            } | null;
+                            ingest: {
+                                token: string;
+                                expires_at: string;
+                                url: string;
+                            } | null;
+                            settings: {
+                                offer_mode: components["schemas"]["OfferMode"];
+                                offer_timeout_s: number;
+                                decline_enabled: boolean;
+                                decline_reasons: components["schemas"]["DeclineReason"][];
+                                confirmation: components["schemas"]["ConfirmationMode"];
+                                fail_reasons: components["schemas"]["FailReason"][];
+                                fail_wait_s: number;
+                                fail_return_after_s: number;
+                                arrival_radius_m: number;
+                                max_active: number;
+                                tracking_required: boolean;
+                                end_shift_with_cash: components["schemas"]["EndShiftWithCash"];
+                                pay_mode: components["schemas"]["CourierPayMode"];
+                            };
+                            gps: {
+                                active: {
+                                    sample_s: number;
+                                    min_distance_m: number;
+                                    upload_s: number;
+                                };
+                                idle: {
+                                    sample_s: number;
+                                    min_distance_m: number;
+                                    upload_s: number;
+                                } | null;
+                                paused: {
+                                    heartbeat_s: number;
+                                };
+                                max_batch: number;
+                                max_age_s: number;
+                            } | null;
+                            cash: {
+                                balance: string;
+                                held: string;
+                                limit: string;
+                            } | null;
+                            release: {
+                                state: components["schemas"]["AppReleaseState"];
+                                latest: string | null;
+                                url: string | null;
+                            };
+                            server_time: string;
+                            rev: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not Modified: nothing the body depends on changed since the ETag sent in If-None-Match. */
+            304: {
+                headers: {
+                    /** @description The same ETag: the last body is still current. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off, not_courier */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description app_outdated */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "courier.shiftEnd": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            shift: {
+                                uuid: string;
+                                state: components["schemas"]["CourierShiftState"];
+                                started_at: string;
+                                ended_at: string | null;
+                                end_reason: components["schemas"]["CourierShiftEndReason"] | null;
+                                needs_reassign: boolean;
+                                this_device: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off, not_courier */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description active_deliveries, cash_in_hand */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "courier.shiftStart": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourierShiftStartRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            shift: {
+                                uuid: string;
+                                state: components["schemas"]["CourierShiftState"];
+                                started_at: string;
+                                ended_at: string | null;
+                                end_reason: components["schemas"]["CourierShiftEndReason"] | null;
+                                needs_reassign: boolean;
+                                this_device: boolean;
+                            };
+                            ingest: {
+                                token: string;
+                                expires_at: string;
+                                url: string;
+                            } | null;
+                            gps: {
+                                active: {
+                                    sample_s: number;
+                                    min_distance_m: number;
+                                    upload_s: number;
+                                };
+                                idle: {
+                                    sample_s: number;
+                                    min_distance_m: number;
+                                    upload_s: number;
+                                } | null;
+                                paused: {
+                                    heartbeat_s: number;
+                                };
+                                max_batch: number;
+                                max_age_s: number;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off, not_courier */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description shift_on_other_device */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description app_outdated */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "courierSync.sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourierSyncRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            results: {
+                                op_id: string;
+                                status: components["schemas"]["CourierSyncStatus"];
+                                reason: components["schemas"]["CourierSyncRejectReason"] | null;
+                                data: {
+                                    due?: string;
+                                    attempts_left?: number;
+                                    wait_s?: number;
+                                } | null;
+                                delivery: {
+                                    uuid: string;
+                                    order_uuid: string;
+                                    order_code: string;
+                                    state: components["schemas"]["DeliveryState"];
+                                    version: number;
+                                    sequence: number;
+                                    offer_expires_at: string | null;
+                                    pickup: {
+                                        branch_name: string;
+                                        address: string | null;
+                                        phone: string | null;
+                                        lat: number | null;
+                                        lng: number | null;
+                                    };
+                                    dropoff: {
+                                        address: string | null;
+                                        entrance: string | null;
+                                        floor: string | null;
+                                        apartment: string | null;
+                                        note: string | null;
+                                        lat: number | null;
+                                        lng: number | null;
+                                    } | null;
+                                    customer: {
+                                        first_name: string | null;
+                                        phone: string | null;
+                                    } | null;
+                                    items: {
+                                        name: string;
+                                        quantity: number;
+                                        note: string | null;
+                                    }[];
+                                    payment: {
+                                        method: string;
+                                        paid: boolean;
+                                        cash_to_collect: string;
+                                        total: string;
+                                        delivery_fee: string;
+                                        due_at_pickup: string;
+                                    };
+                                    confirmation: components["schemas"]["ConfirmationMode"];
+                                    code_attempts_left: number | null;
+                                    earning: string | null;
+                                    flags: {
+                                        disputed: boolean;
+                                        far_from_dropoff: boolean;
+                                        handover_pending: boolean;
+                                        return_pending: boolean;
+                                        unpaid_online: boolean;
+                                    };
+                                    fail: {
+                                        reason: components["schemas"]["FailReason"];
+                                        note: string | null;
+                                        failed_at: string;
+                                        can_return_at: string;
+                                    } | null;
+                                    handover: {
+                                        role: components["schemas"]["HandoverRole"];
+                                        name: string;
+                                        phone: string | null;
+                                    } | null;
+                                    times: {
+                                        assigned_at: string | null;
+                                        accepted_at: string | null;
+                                        picked_up_at: string | null;
+                                        arrived_at: string | null;
+                                        completed_at: string | null;
+                                        returned_at: string | null;
+                                        ended_at: string | null;
+                                    };
+                                } | null;
+                            }[];
+                            rev: string;
+                            server_time: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off, not_courier, device_mismatch, device_invalid */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "order.couriers": {
         parameters: {
             query?: {
@@ -35530,6 +37261,883 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+        };
+    };
+    "dispatchCourier.live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            courier: {
+                                id: number;
+                                name: string;
+                            };
+                            on_shift: boolean;
+                            online: boolean;
+                            needs_reassign: boolean;
+                            active_deliveries: number;
+                            last_seen_s: number | null;
+                            position: {
+                                lat: number;
+                                lng: number;
+                                age_s: number;
+                            } | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "dispatchCourier.endShift": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            shift: {
+                                uuid: string;
+                                state: components["schemas"]["CourierShiftState"];
+                                started_at: string;
+                                ended_at: string | null;
+                                end_reason: components["schemas"]["CourierShiftEndReason"] | null;
+                                needs_reassign: boolean;
+                                this_device: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description active_deliveries */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "dispatchDelivery.index": {
+        parameters: {
+            query?: {
+                /** @description One state; left out: every delivery that is not final. */
+                state?: components["schemas"]["DeliveryState"] | null;
+                /** @description A branch of the store (a branch-bound caller: their own only). */
+                branch_id?: number | null;
+                /** @description 1: only the deliveries whose goods a courier still holds (5.4). */
+                held?: boolean | null;
+                /** @description The delivery of one order, final or not: at most one row. */
+                order_uuid?: string | null;
+                /** @description next_cursor of the previous page. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            deliveries: {
+                                uuid: string;
+                                order_uuid: string;
+                                order_code: string;
+                                state: components["schemas"]["DeliveryState"];
+                                version: number;
+                                sequence: number;
+                                offer_expires_at: string | null;
+                                pickup: {
+                                    branch_name: string;
+                                    address: string | null;
+                                    phone: string | null;
+                                    lat: number | null;
+                                    lng: number | null;
+                                };
+                                dropoff: {
+                                    address: string | null;
+                                    entrance: string | null;
+                                    floor: string | null;
+                                    apartment: string | null;
+                                    note: string | null;
+                                    lat: number | null;
+                                    lng: number | null;
+                                } | null;
+                                customer: {
+                                    first_name: string | null;
+                                    phone: string | null;
+                                } | null;
+                                items: {
+                                    name: string;
+                                    quantity: number;
+                                    note: string | null;
+                                }[];
+                                payment: {
+                                    method: string;
+                                    paid: boolean;
+                                    cash_to_collect: string;
+                                    total: string;
+                                    delivery_fee: string;
+                                    due_at_pickup: string;
+                                };
+                                confirmation: components["schemas"]["ConfirmationMode"];
+                                code_attempts_left: number | null;
+                                earning: string | null;
+                                flags: {
+                                    disputed: boolean;
+                                    far_from_dropoff: boolean;
+                                    handover_pending: boolean;
+                                    return_pending: boolean;
+                                    unpaid_online: boolean;
+                                };
+                                fail: {
+                                    reason: components["schemas"]["FailReason"];
+                                    note: string | null;
+                                    failed_at: string;
+                                    can_return_at: string;
+                                } | null;
+                                handover: {
+                                    role: components["schemas"]["HandoverRole"];
+                                    name: string;
+                                    phone: string | null;
+                                } | null;
+                                times: {
+                                    assigned_at: string | null;
+                                    accepted_at: string | null;
+                                    picked_up_at: string | null;
+                                    arrived_at: string | null;
+                                    completed_at: string | null;
+                                    returned_at: string | null;
+                                    ended_at: string | null;
+                                };
+                                courier: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                last_contact_s: number | null;
+                            }[];
+                            next_cursor: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "dispatchDelivery.overrideConfirm": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchOverrideConfirmRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            state: components["schemas"]["DeliveryState"];
+                            version: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description final_state, invalid_state, version_conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "dispatchDelivery.pickup": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DispatchPickupRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            state: components["schemas"]["DeliveryState"];
+                            version: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_ready, cash_limit, invalid_state, version_conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "dispatchDelivery.reassign": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchReassignRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            state: components["schemas"]["DeliveryState"];
+                            version: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description final_state, version_conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "dispatchDelivery.release": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DispatchReleaseRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            state: components["schemas"]["DeliveryState"];
+                            version: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description already_picked_up, final_state, version_conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "dispatchDelivery.resolveFailure": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchResolveFailureRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            state: components["schemas"]["DeliveryState"];
+                            version: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or a permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_failed, already_returned, version_conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "dispatchDelivery.returned": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchReturnedRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            state: components["schemas"]["DeliveryState"];
+                            version: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or a permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_state, version_conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "dispatchIssue.index": {
+        parameters: {
+            query?: {
+                /** @description 0 (default): open issues; 1: resolved ones, newest first. */
+                resolved?: boolean | null;
+                /** @description next_cursor of the previous page. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            issues: {
+                                uuid: string;
+                                type: components["schemas"]["CourierOpType"];
+                                reason: components["schemas"]["CourierIssueReason"];
+                                created_at: string;
+                                courier: {
+                                    id: number;
+                                    name: string;
+                                };
+                                delivery_uuid: string | null;
+                                order_uuid: string | null;
+                                order_code: string | null;
+                                decisions: components["schemas"]["CourierIssueDecision"][];
+                                resolved_at: string | null;
+                                decision: components["schemas"]["CourierIssueDecision"] | null;
+                                resolved_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                note: string | null;
+                            }[];
+                            next_cursor: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "dispatchIssue.resolve": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchIssueResolveRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            type: components["schemas"]["CourierOpType"];
+                            reason: components["schemas"]["CourierIssueReason"];
+                            created_at: string;
+                            courier: {
+                                id: number;
+                                name: string;
+                            };
+                            delivery_uuid: string | null;
+                            order_uuid: string | null;
+                            order_code: string | null;
+                            decisions: components["schemas"]["CourierIssueDecision"][];
+                            resolved_at: string | null;
+                            decision: components["schemas"]["CourierIssueDecision"] | null;
+                            resolved_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            note: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description already_resolved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "dispatchSettings.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            offer_mode: components["schemas"]["OfferMode"];
+                            offer_timeout_s: number;
+                            decline_enabled: boolean;
+                            confirmation: components["schemas"]["ConfirmationMode"];
+                            pickup_requires_ready: boolean;
+                            max_active: number;
+                            fail_wait_s: number;
+                            fail_return_after_s: number;
+                            arrival_radius_m: number;
+                            tracking_required: boolean;
+                            track_idle: boolean;
+                            end_shift_with_cash: components["schemas"]["EndShiftWithCash"];
+                            pay_mode: components["schemas"]["CourierPayMode"];
+                            pay_amount: string;
+                            cash_limit: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "dispatchSettings.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DispatchSettingsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            offer_mode: components["schemas"]["OfferMode"];
+                            offer_timeout_s: number;
+                            decline_enabled: boolean;
+                            confirmation: components["schemas"]["ConfirmationMode"];
+                            pickup_requires_ready: boolean;
+                            max_active: number;
+                            fail_wait_s: number;
+                            fail_return_after_s: number;
+                            arrival_radius_m: number;
+                            tracking_required: boolean;
+                            track_idle: boolean;
+                            end_shift_with_cash: components["schemas"]["EndShiftWithCash"];
+                            pay_mode: components["schemas"]["CourierPayMode"];
+                            pay_amount: string;
+                            cash_limit: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
         };
     };
     "feature.index": {
@@ -36751,7 +39359,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    code?: string | null;
+                };
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -36782,6 +39396,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            422: components["responses"]["ValidationException"];
         };
     };
     "order.paymentLink": {
@@ -41729,6 +44344,14 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -7,11 +7,17 @@ part of 'data298.dart';
 // **************************************************************************
 
 Data298 _$Data298FromJson(Map<String, dynamic> json) => Data298(
-  replayed: json['replayed'] as bool,
-  writeoff: Writeoff.fromJson(json['writeoff'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num).toInt(),
+  seesMoney: json['sees_money'] as bool,
+  balances: (json['balances'] as List<dynamic>)
+      .map((e) => Balances.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  summary: Summary9.fromJson(json['summary'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data298ToJson(Data298 instance) => <String, dynamic>{
-  'replayed': instance.replayed,
-  'writeoff': instance.writeoff,
+  'branch_id': instance.branchId,
+  'sees_money': instance.seesMoney,
+  'balances': instance.balances,
+  'summary': instance.summary,
 };

@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'links6.dart';
-import 'counts4.dart';
+import 'service_fee.dart';
+import 'tables2.dart';
 
 part 'data163.g.dart';
 
@@ -13,42 +13,28 @@ part 'data163.g.dart';
 class Data163 {
   const Data163({
     required this.id,
-    required this.code,
+    required this.branchId,
     required this.name,
-    required this.channel,
-    required this.channelLabel,
-    required this.startsAt,
-    required this.endsAt,
+    required this.sortOrder,
     required this.isActive,
-    required this.status,
-    required this.statusLabel,
-    required this.links,
-    required this.counts,
-    required this.createdAt,
+    required this.serviceFee,
+    required this.tables,
   });
 
   factory Data163.fromJson(Map<String, Object?> json) =>
       _$Data163FromJson(json);
 
   final int id;
-  final String code;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
   final String name;
-  final dynamic channel;
-  @JsonKey(name: 'channel_label')
-  final String channelLabel;
-  @JsonKey(name: 'starts_at')
-  final String? startsAt;
-  @JsonKey(name: 'ends_at')
-  final String? endsAt;
+  @JsonKey(name: 'sort_order')
+  final int sortOrder;
   @JsonKey(name: 'is_active')
   final bool isActive;
-  final String status;
-  @JsonKey(name: 'status_label')
-  final String statusLabel;
-  final Links6 links;
-  final Counts4 counts;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  @JsonKey(name: 'service_fee')
+  final ServiceFee? serviceFee;
+  final List<Tables2> tables;
 
   Map<String, Object?> toJson() => _$Data163ToJson(this);
 }

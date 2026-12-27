@@ -7,23 +7,23 @@ part of 'data151.dart';
 // **************************************************************************
 
 Data151 _$Data151FromJson(Map<String, dynamic> json) => Data151(
-  branchId: (json['branch_id'] as num).toInt(),
-  enabled: json['enabled'] as bool,
-  expoScope: json['expo_scope'] as String,
-  limits: Limits.fromJson(json['limits'] as Map<String, dynamic>),
-  stations: (json['stations'] as List<dynamic>)
-      .map((e) => Stations.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  products: (json['products'] as List<dynamic>)
-      .map((e) => Products5.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  uuid: json['uuid'] as String,
+  name: json['name'] as String?,
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  smartKassa: json['smart_kassa'] as bool,
+  fiscalKassaId: json['fiscal_kassa_id'] as String?,
+  kassaStatus: json['kassa_status'] == null
+      ? null
+      : KassaStatus.fromJson(json['kassa_status'] as Map<String, dynamic>),
+  lastSeenAt: json['last_seen_at'] as String?,
 );
 
 Map<String, dynamic> _$Data151ToJson(Data151 instance) => <String, dynamic>{
+  'uuid': instance.uuid,
+  'name': instance.name,
   'branch_id': instance.branchId,
-  'enabled': instance.enabled,
-  'expo_scope': instance.expoScope,
-  'limits': instance.limits,
-  'stations': instance.stations,
-  'products': instance.products,
+  'smart_kassa': instance.smartKassa,
+  'fiscal_kassa_id': instance.fiscalKassaId,
+  'kassa_status': instance.kassaStatus,
+  'last_seen_at': instance.lastSeenAt,
 };

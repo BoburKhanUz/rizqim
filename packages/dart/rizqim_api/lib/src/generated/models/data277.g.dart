@@ -6,18 +6,10 @@ part of 'data277.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data277 _$Data277FromJson(Map<String, dynamic> json) => Data277(
-  branchId: (json['branch_id'] as num).toInt(),
-  seesMoney: json['sees_money'] as bool,
-  balances: (json['balances'] as List<dynamic>)
-      .map((e) => Balances.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  summary: Summary9.fromJson(json['summary'] as Map<String, dynamic>),
-);
+Data277 _$Data277FromJson(Map<String, dynamic> json) =>
+    Data277(path: json['path'] as String, url: json['url'] as String);
 
 Map<String, dynamic> _$Data277ToJson(Data277 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'sees_money': instance.seesMoney,
-  'balances': instance.balances,
-  'summary': instance.summary,
+  'path': instance.path,
+  'url': instance.url,
 };

@@ -10,41 +10,48 @@ part 'data86.g.dart';
 class Data86 {
   const Data86({
     required this.id,
-    required this.uuid,
+    required this.branchId,
     required this.name,
-    required this.baseUnit,
-    required this.kind,
-    required this.supplierNote,
-    required this.archived,
-    required this.price,
-    required this.priceSince,
-    required this.priceMissing,
-    required this.hasRecipe,
-    required this.usedIn,
-    required this.locked,
+    required this.basis,
+    required this.basisLabel,
+    required this.categoryId,
+    required this.productId,
+    required this.quantity,
+    required this.unitPrice,
+    required this.mxik,
+    required this.packageCode,
+    required this.unit,
+    required this.orderTypes,
+    required this.isActive,
+    required this.sortOrder,
   });
 
   factory Data86.fromJson(Map<String, Object?> json) => _$Data86FromJson(json);
 
   final int id;
-  final String uuid;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
   final String name;
-  @JsonKey(name: 'base_unit')
-  final String? baseUnit;
-  final String kind;
-  @JsonKey(name: 'supplier_note')
-  final String? supplierNote;
-  final bool archived;
-  final String? price;
-  @JsonKey(name: 'price_since')
-  final String? priceSince;
-  @JsonKey(name: 'price_missing')
-  final bool priceMissing;
-  @JsonKey(name: 'has_recipe')
-  final bool hasRecipe;
-  @JsonKey(name: 'used_in')
-  final int usedIn;
-  final bool locked;
+  final String basis;
+  @JsonKey(name: 'basis_label')
+  final String basisLabel;
+  @JsonKey(name: 'category_id')
+  final int? categoryId;
+  @JsonKey(name: 'product_id')
+  final int? productId;
+  final int quantity;
+  @JsonKey(name: 'unit_price')
+  final String unitPrice;
+  final String? mxik;
+  @JsonKey(name: 'package_code')
+  final String? packageCode;
+  final String unit;
+  @JsonKey(name: 'order_types')
+  final List<String> orderTypes;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  @JsonKey(name: 'sort_order')
+  final int sortOrder;
 
   Map<String, Object?> toJson() => _$Data86ToJson(this);
 }

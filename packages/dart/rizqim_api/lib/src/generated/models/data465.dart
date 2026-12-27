@@ -4,33 +4,64 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'device28.dart';
-import 'store6.dart';
-import 'branch22.dart';
-import 'branches6.dart';
-import 'app_release.dart';
+import 'branch21.dart';
+import 'sale5.dart';
+import 'buyer5.dart';
+import 'fiscal40.dart';
+import 'blocked6.dart';
+import 'print5.dart';
 
 part 'data465.g.dart';
 
 @JsonSerializable()
 class Data465 {
   const Data465({
-    required this.device,
-    required this.store,
+    required this.uuid,
+    required this.code,
+    required this.kind,
+    required this.faceValue,
+    required this.balance,
+    required this.currency,
+    required this.validFrom,
+    required this.validUntil,
+    required this.status,
+    required this.statusLabel,
     required this.branch,
-    required this.branches,
-    required this.appRelease,
+    required this.sale,
+    required this.buyer,
+    required this.note,
+    required this.fiscal,
+    required this.blocked,
+    required this.print,
+    required this.createdAt,
   });
 
   factory Data465.fromJson(Map<String, Object?> json) =>
       _$Data465FromJson(json);
 
-  final Device28 device;
-  final Store6? store;
-  final Branch22? branch;
-  final List<Branches6> branches;
-  @JsonKey(name: 'app_release')
-  final AppRelease? appRelease;
+  final String uuid;
+  final String code;
+  final String kind;
+  @JsonKey(name: 'face_value')
+  final String faceValue;
+  final String balance;
+  final String currency;
+  @JsonKey(name: 'valid_from')
+  final String validFrom;
+  @JsonKey(name: 'valid_until')
+  final String? validUntil;
+  final String status;
+  @JsonKey(name: 'status_label')
+  final String statusLabel;
+  final Branch21? branch;
+  final Sale5 sale;
+  final Buyer5 buyer;
+  final String? note;
+  final Fiscal40 fiscal;
+  final Blocked6? blocked;
+  final Print5? print;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Data465ToJson(this);
 }

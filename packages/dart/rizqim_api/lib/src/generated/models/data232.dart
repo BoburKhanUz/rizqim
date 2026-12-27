@@ -4,41 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period5.dart';
-import 'summary5.dart';
-import 'by_reason.dart';
-import 'by_actor.dart';
-import 'unpaid_expired.dart';
-import 'refunds.dart';
+import 'distributions2.dart';
 
 part 'data232.g.dart';
 
 @JsonSerializable()
 class Data232 {
-  const Data232({
-    required this.period,
-    required this.branchId,
-    required this.summary,
-    required this.byReason,
-    required this.byActor,
-    required this.unpaidExpired,
-    required this.refunds,
-  });
+  const Data232({required this.poolPeriod, required this.distributions});
 
   factory Data232.fromJson(Map<String, Object?> json) =>
       _$Data232FromJson(json);
 
-  final Period5 period;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final Summary5 summary;
-  @JsonKey(name: 'by_reason')
-  final List<ByReason> byReason;
-  @JsonKey(name: 'by_actor')
-  final List<ByActor> byActor;
-  @JsonKey(name: 'unpaid_expired')
-  final UnpaidExpired unpaidExpired;
-  final Refunds refunds;
+  @JsonKey(name: 'pool_period')
+  final String poolPeriod;
+  final List<Distributions2> distributions;
 
   Map<String, Object?> toJson() => _$Data232ToJson(this);
 }

@@ -7,33 +7,23 @@ part of 'data159.dart';
 // **************************************************************************
 
 Data159 _$Data159FromJson(Map<String, dynamic> json) => Data159(
-  id: (json['id'] as num).toInt(),
-  code: json['code'] as String,
-  name: json['name'] as String,
-  channel: json['channel'],
-  channelLabel: json['channel_label'] as String,
-  startsAt: json['starts_at'] as String?,
-  endsAt: json['ends_at'] as String?,
-  isActive: json['is_active'] as bool,
-  status: json['status'] as String,
-  statusLabel: json['status_label'] as String,
-  links: Links3.fromJson(json['links'] as Map<String, dynamic>),
-  counts: Counts.fromJson(json['counts'] as Map<String, dynamic>),
-  createdAt: json['created_at'] as String?,
+  tin: json['tin'] as String?,
+  taxRegime: json['tax_regime'] == null
+      ? null
+      : TaxRegime.fromJson(json['tax_regime'] as String?),
+  fiscalSettings: FiscalSettings2.fromJson(
+    json['fiscal_settings'] as Map<String, dynamic>,
+  ),
+  drivers: (json['drivers'] as List<dynamic>).map((e) => e as String).toList(),
+  taxRegimes: (json['tax_regimes'] as List<dynamic>)
+      .map((e) => TaxRegimes2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data159ToJson(Data159 instance) => <String, dynamic>{
-  'id': instance.id,
-  'code': instance.code,
-  'name': instance.name,
-  'channel': instance.channel,
-  'channel_label': instance.channelLabel,
-  'starts_at': instance.startsAt,
-  'ends_at': instance.endsAt,
-  'is_active': instance.isActive,
-  'status': instance.status,
-  'status_label': instance.statusLabel,
-  'links': instance.links,
-  'counts': instance.counts,
-  'created_at': instance.createdAt,
+  'tin': instance.tin,
+  'tax_regime': instance.taxRegime,
+  'fiscal_settings': instance.fiscalSettings,
+  'drivers': instance.drivers,
+  'tax_regimes': instance.taxRegimes,
 };

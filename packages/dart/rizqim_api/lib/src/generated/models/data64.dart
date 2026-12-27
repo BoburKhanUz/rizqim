@@ -4,54 +4,53 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'period.dart';
+import 'summary.dart';
+import 'by_payment_method.dart';
+import 'by_order_type.dart';
+import 'by_channel.dart';
+import 'top_products.dart';
+import 'couriers.dart';
+import 'times5.dart';
+import 'daily.dart';
+
 part 'data64.g.dart';
 
 @JsonSerializable()
 class Data64 {
   const Data64({
-    required this.id,
-    required this.branchId,
-    required this.name,
-    required this.basis,
-    required this.basisLabel,
-    required this.categoryId,
-    required this.productId,
-    required this.quantity,
-    required this.unitPrice,
-    required this.mxik,
-    required this.packageCode,
-    required this.unit,
-    required this.orderTypes,
-    required this.isActive,
-    required this.sortOrder,
+    required this.period,
+    required this.summary,
+    required this.byStatus,
+    required this.byPaymentMethod,
+    required this.byOrderType,
+    required this.byChannel,
+    required this.topProducts,
+    required this.couriers,
+    required this.times,
+    required this.daily,
+    required this.generatedAt,
   });
 
   factory Data64.fromJson(Map<String, Object?> json) => _$Data64FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String name;
-  final String basis;
-  @JsonKey(name: 'basis_label')
-  final String basisLabel;
-  @JsonKey(name: 'category_id')
-  final int? categoryId;
-  @JsonKey(name: 'product_id')
-  final int? productId;
-  final int quantity;
-  @JsonKey(name: 'unit_price')
-  final String unitPrice;
-  final String? mxik;
-  @JsonKey(name: 'package_code')
-  final String? packageCode;
-  final String unit;
-  @JsonKey(name: 'order_types')
-  final List<String> orderTypes;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  @JsonKey(name: 'sort_order')
-  final int sortOrder;
+  final Period period;
+  final Summary summary;
+  @JsonKey(name: 'by_status')
+  final Map<String, int> byStatus;
+  @JsonKey(name: 'by_payment_method')
+  final List<ByPaymentMethod> byPaymentMethod;
+  @JsonKey(name: 'by_order_type')
+  final List<ByOrderType> byOrderType;
+  @JsonKey(name: 'by_channel')
+  final List<ByChannel> byChannel;
+  @JsonKey(name: 'top_products')
+  final List<TopProducts> topProducts;
+  final List<Couriers> couriers;
+  final Times5 times;
+  final List<Daily> daily;
+  @JsonKey(name: 'generated_at')
+  final String generatedAt;
 
   Map<String, Object?> toJson() => _$Data64ToJson(this);
 }

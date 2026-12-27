@@ -5,7 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'cancel_reason.dart';
-import 'items78.dart';
+import 'items82.dart';
 import 'order_status.dart';
 import 'order_type.dart';
 import 'packaging_lines35.dart';
@@ -51,6 +51,7 @@ class CustomerOrderResource {
     required this.seller,
     required this.receipts,
     required this.refund,
+    required this.deliveryCode,
   });
 
   factory CustomerOrderResource.fromJson(Map<String, Object?> json) =>
@@ -109,7 +110,7 @@ class CustomerOrderResource {
   final String? createdAt;
   @JsonKey(name: 'updated_at')
   final String? updatedAt;
-  final List<Items78> items;
+  final List<Items82> items;
 
   /// The seller when the order was placed (App\Domain\Receipts\SellerDetails)
   final Seller? seller;
@@ -119,6 +120,11 @@ class CustomerOrderResource {
 
   /// A refund the restaurant makes from its own account (owner decision 4), else null
   final Refund2? refund;
+
+  /// Phase 7 (K1): the 4 digits the customer tells the courier at the door; null unless the order is on its way.
+  /// and the store hands over by code.
+  @JsonKey(name: 'delivery_code')
+  final String? deliveryCode;
 
   Map<String, Object?> toJson() => _$CustomerOrderResourceToJson(this);
 }

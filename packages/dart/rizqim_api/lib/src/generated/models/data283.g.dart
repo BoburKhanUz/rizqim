@@ -7,11 +7,15 @@ part of 'data283.dart';
 // **************************************************************************
 
 Data283 _$Data283FromJson(Map<String, dynamic> json) => Data283(
-  already: json['already'] as bool,
-  count: Count5.fromJson(json['count'] as Map<String, dynamic>),
+  period: json['period'] as String,
+  periodLabel: json['period_label'] as String,
+  salesAttribution: json['sales_attribution'] as String,
+  salesAttributionLabel: json['sales_attribution_label'] as String,
 );
 
 Map<String, dynamic> _$Data283ToJson(Data283 instance) => <String, dynamic>{
-  'already': instance.already,
-  'count': instance.count,
+  'period': instance.period,
+  'period_label': instance.periodLabel,
+  'sales_attribution': instance.salesAttribution,
+  'sales_attribution_label': instance.salesAttributionLabel,
 };

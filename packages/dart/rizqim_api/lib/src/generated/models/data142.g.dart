@@ -7,25 +7,35 @@ part of 'data142.dart';
 // **************************************************************************
 
 Data142 _$Data142FromJson(Map<String, dynamic> json) => Data142(
-  id: (json['id'] as num).toInt(),
-  branchId: (json['branch_id'] as num).toInt(),
-  name: json['name'] as String,
-  sortOrder: (json['sort_order'] as num).toInt(),
-  isActive: json['is_active'] as bool,
-  serviceFee: json['service_fee'] == null
-      ? null
-      : ServiceFee.fromJson(json['service_fee'] as Map<String, dynamic>),
-  tables: (json['tables'] as List<dynamic>)
-      .map((e) => Tables2.fromJson(e as Map<String, dynamic>))
+  debtBalance: json['debt_balance'] as num,
+  walletBalance: json['wallet_balance'] as num,
+  creditLimit: json['credit_limit'] as num,
+  minPayoutReserve: json['min_payout_reserve'] as num,
+  paymentAccountType: json['payment_account_type'] as String,
+  commissionRate: json['commission_rate'] as num,
+  status: StoreStatus.fromJson(json['status'] as String),
+  isOrderLocked: json['is_order_locked'] as bool,
+  ledgerTransactions: (json['ledger_transactions'] as List<dynamic>)
+      .map((e) => StoreTransaction.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  walletTransactions: (json['wallet_transactions'] as List<dynamic>)
+      .map((e) => StoreWalletTransaction.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  payoutRequests: (json['payout_requests'] as List<dynamic>)
+      .map((e) => PayoutRequests.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data142ToJson(Data142 instance) => <String, dynamic>{
-  'id': instance.id,
-  'branch_id': instance.branchId,
-  'name': instance.name,
-  'sort_order': instance.sortOrder,
-  'is_active': instance.isActive,
-  'service_fee': instance.serviceFee,
-  'tables': instance.tables,
+  'debt_balance': instance.debtBalance,
+  'wallet_balance': instance.walletBalance,
+  'credit_limit': instance.creditLimit,
+  'min_payout_reserve': instance.minPayoutReserve,
+  'payment_account_type': instance.paymentAccountType,
+  'commission_rate': instance.commissionRate,
+  'status': instance.status,
+  'is_order_locked': instance.isOrderLocked,
+  'ledger_transactions': instance.ledgerTransactions,
+  'wallet_transactions': instance.walletTransactions,
+  'payout_requests': instance.payoutRequests,
 };

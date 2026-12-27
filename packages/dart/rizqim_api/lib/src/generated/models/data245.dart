@@ -4,64 +4,48 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period12.dart';
-import 'summary8.dart';
-import 'series3.dart';
-import 'by_channel2.dart';
-import 'by_branch.dart';
-import 'by_payment_method2.dart';
-import 'by_order_type2.dart';
-import 'weekdays.dart';
-import 'heatmap.dart';
-import 'hours3.dart';
-import 'delta3.dart';
-
 part 'data245.g.dart';
 
 @JsonSerializable()
 class Data245 {
   const Data245({
-    required this.period,
+    required this.id,
     required this.branchId,
-    required this.summary,
-    required this.byStatus,
-    required this.series,
-    required this.byChannel,
-    required this.byBranch,
-    required this.byPaymentMethod,
-    required this.byOrderType,
-    this.weekdays,
-    this.heatmap,
-    this.hours,
-    this.compare,
-    this.previous,
-    this.delta,
+    required this.name,
+    required this.purpose,
+    required this.connection,
+    required this.address,
+    required this.port,
+    required this.paperWidth,
+    required this.stationId,
+    required this.deviceId,
+    required this.isActive,
+    required this.encoding,
+    required this.printAsImage,
   });
 
   factory Data245.fromJson(Map<String, Object?> json) =>
       _$Data245FromJson(json);
 
-  final Period12 period;
+  final int id;
   @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final Summary8 summary;
-  @JsonKey(name: 'by_status')
-  final Map<String, int> byStatus;
-  final List<Series3> series;
-  @JsonKey(name: 'by_channel')
-  final List<ByChannel2> byChannel;
-  @JsonKey(name: 'by_branch')
-  final List<ByBranch> byBranch;
-  @JsonKey(name: 'by_payment_method')
-  final List<ByPaymentMethod2> byPaymentMethod;
-  @JsonKey(name: 'by_order_type')
-  final List<ByOrderType2> byOrderType;
-  final List<Weekdays>? weekdays;
-  final Heatmap? heatmap;
-  final Hours3? hours;
-  final String? compare;
-  final Map<String, dynamic>? previous;
-  final Delta3? delta;
+  final int branchId;
+  final String name;
+  final String purpose;
+  final String connection;
+  final String? address;
+  final int? port;
+  @JsonKey(name: 'paper_width')
+  final int paperWidth;
+  @JsonKey(name: 'station_id')
+  final int? stationId;
+  @JsonKey(name: 'device_id')
+  final String? deviceId;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  final String? encoding;
+  @JsonKey(name: 'print_as_image')
+  final bool printAsImage;
 
   Map<String, Object?> toJson() => _$Data245ToJson(this);
 }

@@ -4,43 +4,28 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'source.dart';
-import 'shifts2.dart';
-import 'rizqim_breakdown.dart';
-import 'transactions.dart';
-import 'unmatched.dart';
-import 'history.dart';
-import 'entered_by.dart';
+import 'branch5.dart';
+import 'polygon2.dart';
+import 'bbox2.dart';
 
 part 'data128.g.dart';
 
 @JsonSerializable()
 class Data128 {
   const Data128({
-    required this.uuid,
-    required this.shiftUuid,
-    required this.zNumber,
+    required this.id,
+    required this.name,
     required this.branchId,
-    required this.businessDate,
-    required this.source,
-    required this.terminalRef,
-    required this.shared,
-    required this.finalValue,
-    required this.shifts,
-    required this.bankTotal,
-    required this.bankCount,
-    required this.rizqimTotal,
-    required this.rizqimCount,
-    required this.rizqimBreakdown,
-    required this.difference,
-    required this.threshold,
-    required this.overThreshold,
-    required this.transactions,
-    required this.unmatched,
-    required this.history,
-    required this.note,
-    required this.enteredBy,
-    required this.alertedAt,
+    required this.branch,
+    required this.polygon,
+    required this.bbox,
+    required this.areaKm2,
+    required this.deliveryPrice,
+    required this.minOrderAmount,
+    required this.freeDeliveryFrom,
+    required this.etaMinutes,
+    required this.priority,
+    required this.active,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -48,46 +33,25 @@ class Data128 {
   factory Data128.fromJson(Map<String, Object?> json) =>
       _$Data128FromJson(json);
 
-  final String uuid;
-  @JsonKey(name: 'shift_uuid')
-  final String? shiftUuid;
-  @JsonKey(name: 'z_number')
-  final int? zNumber;
+  final int id;
+  final String name;
   @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  final Source source;
-  @JsonKey(name: 'terminal_ref')
-  final String? terminalRef;
-  final bool shared;
-
-  /// The name has been replaced because it contains a keyword. Original name: `final`.
-  @JsonKey(name: 'final')
-  final bool finalValue;
-  final List<Shifts2> shifts;
-  @JsonKey(name: 'bank_total')
-  final String bankTotal;
-  @JsonKey(name: 'bank_count')
-  final int? bankCount;
-  @JsonKey(name: 'rizqim_total')
-  final String? rizqimTotal;
-  @JsonKey(name: 'rizqim_count')
-  final int? rizqimCount;
-  @JsonKey(name: 'rizqim_breakdown')
-  final RizqimBreakdown? rizqimBreakdown;
-  final String? difference;
-  final String? threshold;
-  @JsonKey(name: 'over_threshold')
-  final bool? overThreshold;
-  final List<Transactions>? transactions;
-  final Unmatched? unmatched;
-  final List<History> history;
-  final String? note;
-  @JsonKey(name: 'entered_by')
-  final EnteredBy? enteredBy;
-  @JsonKey(name: 'alerted_at')
-  final String? alertedAt;
+  final int? branchId;
+  final Branch5? branch;
+  final Polygon2 polygon;
+  final Bbox2 bbox;
+  @JsonKey(name: 'area_km2')
+  final String areaKm2;
+  @JsonKey(name: 'delivery_price')
+  final String deliveryPrice;
+  @JsonKey(name: 'min_order_amount')
+  final String minOrderAmount;
+  @JsonKey(name: 'free_delivery_from')
+  final String? freeDeliveryFrom;
+  @JsonKey(name: 'eta_minutes')
+  final int? etaMinutes;
+  final int priority;
+  final bool active;
   @JsonKey(name: 'created_at')
   final String? createdAt;
   @JsonKey(name: 'updated_at')

@@ -7,25 +7,31 @@ part of 'items14.dart';
 // **************************************************************************
 
 Items14 _$Items14FromJson(Map<String, dynamic> json) => Items14(
-  orderItemId: (json['order_item_id'] as num).toInt(),
-  productName: json['product_name'] as String,
-  variantName: json['variant_name'] as String?,
-  unit: json['unit'] as String,
-  quantity: json['quantity'] as num,
+  uuid: json['uuid'] as String,
+  billUuid: json['bill_uuid'] as String,
+  orderUuid: json['order_uuid'] as String?,
+  branchId: (json['branch_id'] as num).toInt(),
+  provider: json['provider'] as String,
+  providerLabel: json['provider_label'] as String,
   amount: json['amount'] as String,
-  discountAmount: json['discount_amount'] as String,
-  comboParts: (json['combo_parts'] as List<dynamic>?)
-      ?.map((e) => ComboParts2.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  transactionId: json['transaction_id'] as String?,
+  reason: json['reason'] as String?,
+  status: json['status'] as String,
+  createdAt: json['created_at'] as String?,
+  unmatchedAt: json['unmatched_at'] as String?,
 );
 
 Map<String, dynamic> _$Items14ToJson(Items14 instance) => <String, dynamic>{
-  'order_item_id': instance.orderItemId,
-  'product_name': instance.productName,
-  'variant_name': instance.variantName,
-  'unit': instance.unit,
-  'quantity': instance.quantity,
+  'uuid': instance.uuid,
+  'bill_uuid': instance.billUuid,
+  'order_uuid': instance.orderUuid,
+  'branch_id': instance.branchId,
+  'provider': instance.provider,
+  'provider_label': instance.providerLabel,
   'amount': instance.amount,
-  'discount_amount': instance.discountAmount,
-  'combo_parts': instance.comboParts,
+  'transaction_id': instance.transactionId,
+  'reason': instance.reason,
+  'status': instance.status,
+  'created_at': instance.createdAt,
+  'unmatched_at': instance.unmatchedAt,
 };

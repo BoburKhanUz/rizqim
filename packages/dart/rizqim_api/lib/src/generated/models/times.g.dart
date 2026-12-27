@@ -7,11 +7,21 @@ part of 'times.dart';
 // **************************************************************************
 
 Times _$TimesFromJson(Map<String, dynamic> json) => Times(
-  averagePrepSeconds: (json['average_prep_seconds'] as num?)?.toInt(),
-  averageDeliverySeconds: (json['average_delivery_seconds'] as num?)?.toInt(),
+  assignedAt: json['assigned_at'] as String?,
+  acceptedAt: json['accepted_at'] as String?,
+  pickedUpAt: json['picked_up_at'] as String?,
+  arrivedAt: json['arrived_at'] as String?,
+  completedAt: json['completed_at'] as String?,
+  returnedAt: json['returned_at'] as String?,
+  endedAt: json['ended_at'] as String?,
 );
 
 Map<String, dynamic> _$TimesToJson(Times instance) => <String, dynamic>{
-  'average_prep_seconds': instance.averagePrepSeconds,
-  'average_delivery_seconds': instance.averageDeliverySeconds,
+  'assigned_at': instance.assignedAt,
+  'accepted_at': instance.acceptedAt,
+  'picked_up_at': instance.pickedUpAt,
+  'arrived_at': instance.arrivedAt,
+  'completed_at': instance.completedAt,
+  'returned_at': instance.returnedAt,
+  'ended_at': instance.endedAt,
 };

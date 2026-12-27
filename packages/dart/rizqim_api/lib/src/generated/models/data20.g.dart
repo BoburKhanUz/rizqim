@@ -7,33 +7,33 @@ part of 'data20.dart';
 // **************************************************************************
 
 Data20 _$Data20FromJson(Map<String, dynamic> json) => Data20(
-  uuid: json['uuid'] as String,
-  type: json['type'] as String,
-  name: json['name'] as String,
-  platform: json['platform'] as String?,
-  appVersion: json['app_version'] as String?,
-  storeId: (json['store_id'] as num?)?.toInt(),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  user: json['user'] == null
+  courier: Courier.fromJson(json['courier'] as Map<String, dynamic>),
+  shift: json['shift'] == null
       ? null
-      : User6.fromJson(json['user'] as Map<String, dynamic>),
-  hasPushToken: json['has_push_token'] as bool,
-  lastSeenAt: json['last_seen_at'] as String?,
-  revokedAt: json['revoked_at'] as String?,
-  createdAt: json['created_at'] as String?,
+      : Shift.fromJson(json['shift'] as Map<String, dynamic>),
+  ingest: json['ingest'] == null
+      ? null
+      : Ingest.fromJson(json['ingest'] as Map<String, dynamic>),
+  settings: Settings.fromJson(json['settings'] as Map<String, dynamic>),
+  gps: json['gps'] == null
+      ? null
+      : Gps.fromJson(json['gps'] as Map<String, dynamic>),
+  cash: json['cash'] == null
+      ? null
+      : Cash.fromJson(json['cash'] as Map<String, dynamic>),
+  release: Release2.fromJson(json['release'] as Map<String, dynamic>),
+  serverTime: json['server_time'] as String,
+  rev: json['rev'] as String,
 );
 
 Map<String, dynamic> _$Data20ToJson(Data20 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'type': instance.type,
-  'name': instance.name,
-  'platform': instance.platform,
-  'app_version': instance.appVersion,
-  'store_id': instance.storeId,
-  'branch_id': instance.branchId,
-  'user': instance.user,
-  'has_push_token': instance.hasPushToken,
-  'last_seen_at': instance.lastSeenAt,
-  'revoked_at': instance.revokedAt,
-  'created_at': instance.createdAt,
+  'courier': instance.courier,
+  'shift': instance.shift,
+  'ingest': instance.ingest,
+  'settings': instance.settings,
+  'gps': instance.gps,
+  'cash': instance.cash,
+  'release': instance.release,
+  'server_time': instance.serverTime,
+  'rev': instance.rev,
 };

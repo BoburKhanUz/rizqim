@@ -7,15 +7,55 @@ part of 'delivery.dart';
 // **************************************************************************
 
 Delivery _$DeliveryFromJson(Map<String, dynamic> json) => Delivery(
-  name: json['name'] as String,
-  mxik: json['mxik'] as String?,
-  packageCode: json['package_code'] as String?,
-  unit: json['unit'] as String,
+  uuid: json['uuid'] as String,
+  orderUuid: json['order_uuid'] as String,
+  orderCode: json['order_code'] as String,
+  state: DeliveryState.fromJson(json['state'] as String),
+  version: (json['version'] as num).toInt(),
+  sequence: (json['sequence'] as num).toInt(),
+  offerExpiresAt: json['offer_expires_at'] as String?,
+  pickup: Pickup3.fromJson(json['pickup'] as Map<String, dynamic>),
+  dropoff: json['dropoff'] == null
+      ? null
+      : Dropoff3.fromJson(json['dropoff'] as Map<String, dynamic>),
+  customer: json['customer'] == null
+      ? null
+      : Customer3.fromJson(json['customer'] as Map<String, dynamic>),
+  items: (json['items'] as List<dynamic>)
+      .map((e) => Items3.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  payment: Payment3.fromJson(json['payment'] as Map<String, dynamic>),
+  confirmation: ConfirmationMode.fromJson(json['confirmation'] as String),
+  codeAttemptsLeft: (json['code_attempts_left'] as num?)?.toInt(),
+  earning: json['earning'] as String?,
+  flags: Flags3.fromJson(json['flags'] as Map<String, dynamic>),
+  fail: json['fail'] == null
+      ? null
+      : Fail3.fromJson(json['fail'] as Map<String, dynamic>),
+  handover: json['handover'] == null
+      ? null
+      : Handover3.fromJson(json['handover'] as Map<String, dynamic>),
+  times: Times3.fromJson(json['times'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$DeliveryToJson(Delivery instance) => <String, dynamic>{
-  'name': instance.name,
-  'mxik': instance.mxik,
-  'package_code': instance.packageCode,
-  'unit': instance.unit,
+  'uuid': instance.uuid,
+  'order_uuid': instance.orderUuid,
+  'order_code': instance.orderCode,
+  'state': instance.state,
+  'version': instance.version,
+  'sequence': instance.sequence,
+  'offer_expires_at': instance.offerExpiresAt,
+  'pickup': instance.pickup,
+  'dropoff': instance.dropoff,
+  'customer': instance.customer,
+  'items': instance.items,
+  'payment': instance.payment,
+  'confirmation': instance.confirmation,
+  'code_attempts_left': instance.codeAttemptsLeft,
+  'earning': instance.earning,
+  'flags': instance.flags,
+  'fail': instance.fail,
+  'handover': instance.handover,
+  'times': instance.times,
 };

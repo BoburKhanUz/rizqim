@@ -8,11 +8,28 @@ part 'data25.g.dart';
 
 @JsonSerializable()
 class Data25 {
-  const Data25({required this.features});
+  const Data25({
+    required this.id,
+    required this.name,
+    required this.phone,
+    required this.telegramUsername,
+    required this.branchId,
+    required this.courierType,
+  });
 
   factory Data25.fromJson(Map<String, Object?> json) => _$Data25FromJson(json);
 
-  final Map<String, bool> features;
+  final int id;
+  final String name;
+  final String? phone;
+  @JsonKey(name: 'telegram_username')
+  final String? telegramUsername;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+
+  /// P1-24: the restaurant's own courier or the Rizqim fleet
+  @JsonKey(name: 'courier_type')
+  final String courierType;
 
   Map<String, Object?> toJson() => _$Data25ToJson(this);
 }

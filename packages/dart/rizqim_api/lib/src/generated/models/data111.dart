@@ -4,26 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'ingredient.dart';
+
 part 'data111.g.dart';
 
 @JsonSerializable()
 class Data111 {
-  const Data111({
-    required this.code,
-    required this.expiresAt,
-    required this.type,
-    required this.branchId,
-  });
+  const Data111({required this.changed, required this.ingredient});
 
   factory Data111.fromJson(Map<String, Object?> json) =>
       _$Data111FromJson(json);
 
-  final String code;
-  @JsonKey(name: 'expires_at')
-  final String expiresAt;
-  final String type;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
+  final bool changed;
+  final Ingredient ingredient;
 
   Map<String, Object?> toJson() => _$Data111ToJson(this);
 }

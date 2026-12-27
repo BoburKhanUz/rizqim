@@ -6,7 +6,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 import 'state2.dart';
 import 'lines60.dart';
-import 'payment4.dart';
+import 'payment8.dart';
 
 part 'v1_pos_display_cart_request_body.g.dart';
 
@@ -36,7 +36,7 @@ class V1PosDisplayCartRequestBody {
   final String total;
   @JsonKey(name: 'queue_number')
   final int? queueNumber;
-  final Payment4? payment;
+  final Payment8? payment;
 
   Map<String, Object?> toJson() => _$V1PosDisplayCartRequestBodyToJson(this);
 }

@@ -4,37 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period7.dart';
-import 'steps.dart';
-import 'weeks.dart';
+import 'vouchers.dart';
+import 'meta.dart';
 
 part 'data239.g.dart';
 
 @JsonSerializable()
 class Data239 {
-  const Data239({
-    required this.period,
-    required this.collecting,
-    required this.dataSince,
-    required this.minGroup,
-    required this.suppressedWeeks,
-    required this.steps,
-    required this.weeks,
-  });
+  const Data239({required this.vouchers, required this.meta});
 
   factory Data239.fromJson(Map<String, Object?> json) =>
       _$Data239FromJson(json);
 
-  final Period7 period;
-  final bool collecting;
-  @JsonKey(name: 'data_since')
-  final String? dataSince;
-  @JsonKey(name: 'min_group')
-  final int minGroup;
-  @JsonKey(name: 'suppressed_weeks')
-  final int suppressedWeeks;
-  final List<Steps> steps;
-  final List<Weeks> weeks;
+  final List<Vouchers> vouchers;
+  final Meta meta;
 
   Map<String, Object?> toJson() => _$Data239ToJson(this);
 }

@@ -39,7 +39,10 @@ abstract class OwnerEmployeesApi {
     @Body() required V1OwnerEmployeesEmployeeIdTransferRequestBody body,
   });
 
-  /// Delete an employee
+  /// Delete an employee.
+  ///
+  /// 409 `data.reason` = `courier_has_deliveries` in a store with `courier_app`: a delivery of theirs is not over, or.
+  /// they still hold the food of one that went to somebody else.
   @DELETE('/v1/owner/employees/{id}')
   Future<DeleteV1OwnerEmployeesIdResponse> ownerEmployeeDestroy({
     @Path('id') required String id,

@@ -7,23 +7,21 @@ part of 'data153.dart';
 // **************************************************************************
 
 Data153 _$Data153FromJson(Map<String, dynamic> json) => Data153(
-  branchId: (json['branch_id'] as num).toInt(),
   enabled: json['enabled'] as bool,
-  expoScope: json['expo_scope'] as String,
-  limits: Limits3.fromJson(json['limits'] as Map<String, dynamic>),
-  stations: (json['stations'] as List<dynamic>)
-      .map((e) => Stations3.fromJson(e as Map<String, dynamic>))
+  tinSet: json['tin_set'] as bool,
+  taxRegime: json['tax_regime'] as String?,
+  productsMissingMxik: (json['products_missing_mxik'] as List<dynamic>)
+      .map((e) => ProductsMissingMxik.fromJson(e as Map<String, dynamic>))
       .toList(),
-  products: (json['products'] as List<dynamic>)
-      .map((e) => Products7.fromJson(e as Map<String, dynamic>))
+  chargesMissingMxik: (json['charges_missing_mxik'] as List<dynamic>)
+      .map((e) => e as String)
       .toList(),
 );
 
 Map<String, dynamic> _$Data153ToJson(Data153 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
   'enabled': instance.enabled,
-  'expo_scope': instance.expoScope,
-  'limits': instance.limits,
-  'stations': instance.stations,
-  'products': instance.products,
+  'tin_set': instance.tinSet,
+  'tax_regime': instance.taxRegime,
+  'products_missing_mxik': instance.productsMissingMxik,
+  'charges_missing_mxik': instance.chargesMissingMxik,
 };

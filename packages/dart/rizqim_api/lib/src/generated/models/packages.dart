@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'items5.dart';
+import 'items9.dart';
 
 part 'packages.g.dart';
 
@@ -39,7 +39,7 @@ class Packages {
   final bool isActive;
   @JsonKey(name: 'sort_order')
   final int sortOrder;
-  final List<Items5> items;
+  final List<Items9> items;
 
   Map<String, Object?> toJson() => _$PackagesToJson(this);
 }

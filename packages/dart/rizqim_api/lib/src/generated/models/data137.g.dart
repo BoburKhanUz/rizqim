@@ -7,23 +7,29 @@ part of 'data137.dart';
 // **************************************************************************
 
 Data137 _$Data137FromJson(Map<String, dynamic> json) => Data137(
-  tin: json['tin'] as String?,
-  taxRegime: json['tax_regime'] == null
-      ? null
-      : TaxRegime.fromJson(json['tax_regime'] as String?),
-  fiscalSettings: FiscalSettings.fromJson(
-    json['fiscal_settings'] as Map<String, dynamic>,
-  ),
-  drivers: (json['drivers'] as List<dynamic>).map((e) => e as String).toList(),
-  taxRegimes: (json['tax_regimes'] as List<dynamic>)
-      .map((e) => TaxRegimes.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  id: (json['id'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  hallId: (json['hall_id'] as num).toInt(),
+  name: json['name'] as String,
+  kind: json['kind'] as String,
+  seats: (json['seats'] as num?)?.toInt(),
+  layout: Layout4.fromJson(json['layout'] as Map<String, dynamic>),
+  sortOrder: (json['sort_order'] as num).toInt(),
+  isActive: json['is_active'] as bool,
+  minSpend: json['min_spend'] as String?,
+  minSpendMode: json['min_spend_mode'] as String,
 );
 
 Map<String, dynamic> _$Data137ToJson(Data137 instance) => <String, dynamic>{
-  'tin': instance.tin,
-  'tax_regime': instance.taxRegime,
-  'fiscal_settings': instance.fiscalSettings,
-  'drivers': instance.drivers,
-  'tax_regimes': instance.taxRegimes,
+  'id': instance.id,
+  'branch_id': instance.branchId,
+  'hall_id': instance.hallId,
+  'name': instance.name,
+  'kind': instance.kind,
+  'seats': instance.seats,
+  'layout': instance.layout,
+  'sort_order': instance.sortOrder,
+  'is_active': instance.isActive,
+  'min_spend': instance.minSpend,
+  'min_spend_mode': instance.minSpendMode,
 };

@@ -12,7 +12,7 @@ _$PostV1OwnerPosTipsUuidCorrectionsResponseFromJson(
 ) => PostV1OwnerPosTipsUuidCorrectionsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data217.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data238.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1OwnerPosTipsUuidCorrectionsResponseToJson(

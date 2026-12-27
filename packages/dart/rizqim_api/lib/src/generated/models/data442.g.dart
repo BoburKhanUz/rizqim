@@ -6,20 +6,9 @@ part of 'data442.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data442 _$Data442FromJson(Map<String, dynamic> json) => Data442(
-  shiftUuid: json['shift_uuid'] as String?,
-  businessDate: json['business_date'] as String,
-  ownOnly: json['own_only'] as bool,
-  summary: Summary19.fromJson(json['summary'] as Map<String, dynamic>),
-  tips: (json['tips'] as List<dynamic>)
-      .map((e) => Tips16.fromJson(e as Map<String, dynamic>))
-      .toList(),
-);
+Data442 _$Data442FromJson(Map<String, dynamic> json) =>
+    Data442(qr: Qr5.fromJson(json['qr'] as Map<String, dynamic>));
 
 Map<String, dynamic> _$Data442ToJson(Data442 instance) => <String, dynamic>{
-  'shift_uuid': instance.shiftUuid,
-  'business_date': instance.businessDate,
-  'own_only': instance.ownOnly,
-  'summary': instance.summary,
-  'tips': instance.tips,
+  'qr': instance.qr,
 };

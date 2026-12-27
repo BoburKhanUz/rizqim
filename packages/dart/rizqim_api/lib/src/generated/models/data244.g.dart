@@ -7,41 +7,33 @@ part of 'data244.dart';
 // **************************************************************************
 
 Data244 _$Data244FromJson(Map<String, dynamic> json) => Data244(
-  period: Period11.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  channels: (json['channels'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  orders: (json['orders'] as num).toInt(),
-  accepted: (json['accepted'] as num).toInt(),
-  acceptanceRate: json['acceptance_rate'] as String?,
-  canceled: (json['canceled'] as num).toInt(),
-  cancelRate: json['cancel_rate'] as String?,
-  avgAcceptSeconds: (json['avg_accept_seconds'] as num?)?.toInt(),
-  avgPrepSeconds: (json['avg_prep_seconds'] as num?)?.toInt(),
-  ratings: Ratings.fromJson(json['ratings'] as Map<String, dynamic>),
-  closedMinutes: (json['closed_minutes'] as num?)?.toInt(),
-  closedMinutesFrom: json['closed_minutes_from'] as String?,
-  closedMinutesBy: json['closed_minutes_by'] == null
-      ? null
-      : ClosedMinutesBy.fromJson(
-          json['closed_minutes_by'] as Map<String, dynamic>,
-        ),
+  id: (json['id'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  name: json['name'] as String,
+  purpose: json['purpose'] as String,
+  connection: json['connection'] as String,
+  address: json['address'] as String?,
+  port: (json['port'] as num?)?.toInt(),
+  paperWidth: (json['paper_width'] as num).toInt(),
+  stationId: (json['station_id'] as num?)?.toInt(),
+  deviceId: json['device_id'] as String?,
+  isActive: json['is_active'] as bool,
+  encoding: json['encoding'] as String?,
+  printAsImage: json['print_as_image'] as bool,
 );
 
 Map<String, dynamic> _$Data244ToJson(Data244 instance) => <String, dynamic>{
-  'period': instance.period,
+  'id': instance.id,
   'branch_id': instance.branchId,
-  'channels': instance.channels,
-  'orders': instance.orders,
-  'accepted': instance.accepted,
-  'acceptance_rate': instance.acceptanceRate,
-  'canceled': instance.canceled,
-  'cancel_rate': instance.cancelRate,
-  'avg_accept_seconds': instance.avgAcceptSeconds,
-  'avg_prep_seconds': instance.avgPrepSeconds,
-  'ratings': instance.ratings,
-  'closed_minutes': instance.closedMinutes,
-  'closed_minutes_from': instance.closedMinutesFrom,
-  'closed_minutes_by': instance.closedMinutesBy,
+  'name': instance.name,
+  'purpose': instance.purpose,
+  'connection': instance.connection,
+  'address': instance.address,
+  'port': instance.port,
+  'paper_width': instance.paperWidth,
+  'station_id': instance.stationId,
+  'device_id': instance.deviceId,
+  'is_active': instance.isActive,
+  'encoding': instance.encoding,
+  'print_as_image': instance.printAsImage,
 };

@@ -4,9 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'menu_unit.dart';
-import 'modifiers46.dart';
-import 'combo_parts10.dart';
+import 'modifiers42.dart';
 
 part 'items78.g.dart';
 
@@ -18,11 +16,29 @@ class Items78 {
     required this.variantName,
     required this.quantity,
     required this.unit,
-    required this.unitPrice,
+    required this.quantityLabel,
     required this.modifiers,
-    required this.modifiersTotal,
-    required this.totalPrice,
-    required this.comboParts,
+    required this.kitchenStatus,
+    required this.readyAt,
+    this.roundNo,
+    this.fireMode,
+    this.stationId,
+    this.productId,
+    this.categoryId,
+    this.sentAt,
+    this.dueAt,
+    this.seatNo,
+    this.note,
+    this.voidedAt,
+    this.voidReason,
+    this.courseNo,
+    this.weightStatus,
+    this.waitMinutes,
+    this.targetSeconds,
+    this.lateValue,
+    this.unitPrice,
+    this.modifiersTotal,
+    this.totalPrice,
   });
 
   factory Items78.fromJson(Map<String, Object?> json) =>
@@ -34,16 +50,53 @@ class Items78 {
   @JsonKey(name: 'variant_name')
   final String? variantName;
   final num quantity;
-  final MenuUnit unit;
+  final String unit;
+  @JsonKey(name: 'quantity_label')
+  final String quantityLabel;
+  final List<Modifiers42> modifiers;
+  @JsonKey(name: 'kitchen_status')
+  final String kitchenStatus;
+  @JsonKey(name: 'ready_at')
+  final String? readyAt;
+  @JsonKey(name: 'round_no')
+  final int? roundNo;
+  @JsonKey(name: 'fire_mode')
+  final String? fireMode;
+  @JsonKey(name: 'station_id')
+  final int? stationId;
+  @JsonKey(name: 'product_id')
+  final int? productId;
+  @JsonKey(name: 'category_id')
+  final int? categoryId;
+  @JsonKey(name: 'sent_at')
+  final String? sentAt;
+  @JsonKey(name: 'due_at')
+  final String? dueAt;
+  @JsonKey(name: 'seat_no')
+  final int? seatNo;
+  final String? note;
+  @JsonKey(name: 'voided_at')
+  final String? voidedAt;
+  @JsonKey(name: 'void_reason')
+  final String? voidReason;
+  @JsonKey(name: 'course_no')
+  final int? courseNo;
+  @JsonKey(name: 'weight_status')
+  final String? weightStatus;
+  @JsonKey(name: 'wait_minutes')
+  final int? waitMinutes;
+  @JsonKey(name: 'target_seconds')
+  final int? targetSeconds;
+
+  /// The name has been replaced because it contains a keyword. Original name: `late`.
+  @JsonKey(name: 'late')
+  final bool? lateValue;
   @JsonKey(name: 'unit_price')
-  final String unitPrice;
-  final List<Modifiers46> modifiers;
+  final String? unitPrice;
   @JsonKey(name: 'modifiers_total')
-  final String modifiersTotal;
+  final String? modifiersTotal;
   @JsonKey(name: 'total_price')
-  final String totalPrice;
-  @JsonKey(name: 'combo_parts')
-  final List<ComboParts10>? comboParts;
+  final String? totalPrice;
 
   Map<String, Object?> toJson() => _$Items78ToJson(this);
 }

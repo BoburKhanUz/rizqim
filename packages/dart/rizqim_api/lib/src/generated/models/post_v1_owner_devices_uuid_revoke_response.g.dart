@@ -11,7 +11,7 @@ _$PostV1OwnerDevicesUuidRevokeResponseFromJson(Map<String, dynamic> json) =>
     PostV1OwnerDevicesUuidRevokeResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data113.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data134.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PostV1OwnerDevicesUuidRevokeResponseToJson(

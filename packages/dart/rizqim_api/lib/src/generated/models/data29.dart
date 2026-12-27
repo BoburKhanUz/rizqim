@@ -4,26 +4,31 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'sync_key.dart';
+import 'device10.dart';
+import 'store2.dart';
+import 'branch3.dart';
+
 part 'data29.g.dart';
 
 @JsonSerializable()
 class Data29 {
   const Data29({
-    required this.state,
-    this.executeAfter,
-    this.heldReason,
-    this.keshbekAtStake,
+    required this.token,
+    required this.syncKey,
+    required this.device,
+    required this.store,
+    required this.branch,
   });
 
   factory Data29.fromJson(Map<String, Object?> json) => _$Data29FromJson(json);
 
-  final String state;
-  @JsonKey(name: 'execute_after')
-  final String? executeAfter;
-  @JsonKey(name: 'held_reason')
-  final String? heldReason;
-  @JsonKey(name: 'keshbek_at_stake')
-  final String? keshbekAtStake;
+  final String token;
+  @JsonKey(name: 'sync_key')
+  final SyncKey? syncKey;
+  final Device10 device;
+  final Store2? store;
+  final Branch3? branch;
 
   Map<String, Object?> toJson() => _$Data29ToJson(this);
 }

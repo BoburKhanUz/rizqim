@@ -8,20 +8,22 @@ part of 'shift.dart';
 
 Shift _$ShiftFromJson(Map<String, dynamic> json) => Shift(
   uuid: json['uuid'] as String,
-  status: json['status'] as String,
-  businessDate: json['business_date'] as String,
-  openedAt: json['opened_at'] as String,
-  openedBy: (json['opened_by'] as num?)?.toInt(),
-  openingCash: json['opening_cash'] as String,
-  deviceId: json['device_id'] as String,
+  state: CourierShiftState.fromJson(json['state'] as String),
+  startedAt: json['started_at'] as String,
+  endedAt: json['ended_at'] as String?,
+  endReason: json['end_reason'] == null
+      ? null
+      : CourierShiftEndReason.fromJson(json['end_reason'] as String),
+  needsReassign: json['needs_reassign'] as bool,
+  thisDevice: json['this_device'] as bool,
 );
 
 Map<String, dynamic> _$ShiftToJson(Shift instance) => <String, dynamic>{
   'uuid': instance.uuid,
-  'status': instance.status,
-  'business_date': instance.businessDate,
-  'opened_at': instance.openedAt,
-  'opened_by': instance.openedBy,
-  'opening_cash': instance.openingCash,
-  'device_id': instance.deviceId,
+  'state': instance.state,
+  'started_at': instance.startedAt,
+  'ended_at': instance.endedAt,
+  'end_reason': instance.endReason,
+  'needs_reassign': instance.needsReassign,
+  'this_device': instance.thisDevice,
 };

@@ -7,11 +7,15 @@ part of 'data299.dart';
 // **************************************************************************
 
 Data299 _$Data299FromJson(Map<String, dynamic> json) => Data299(
-  already: json['already'] as bool,
-  writeoff: Writeoff2.fromJson(json['writeoff'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num).toInt(),
+  counts: (json['counts'] as List<dynamic>)
+      .map((e) => Counts6.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  nextCursor: json['next_cursor'] as String?,
 );
 
 Map<String, dynamic> _$Data299ToJson(Data299 instance) => <String, dynamic>{
-  'already': instance.already,
-  'writeoff': instance.writeoff,
+  'branch_id': instance.branchId,
+  'counts': instance.counts,
+  'next_cursor': instance.nextCursor,
 };

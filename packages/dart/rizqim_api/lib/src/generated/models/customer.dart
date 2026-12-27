@@ -8,12 +8,13 @@ part 'customer.g.dart';
 
 @JsonSerializable()
 class Customer {
-  const Customer({required this.name, required this.phone});
+  const Customer({required this.firstName, required this.phone});
 
   factory Customer.fromJson(Map<String, Object?> json) =>
       _$CustomerFromJson(json);
 
-  final String? name;
+  @JsonKey(name: 'first_name')
+  final String? firstName;
   final String? phone;
 
   Map<String, Object?> toJson() => _$CustomerToJson(this);

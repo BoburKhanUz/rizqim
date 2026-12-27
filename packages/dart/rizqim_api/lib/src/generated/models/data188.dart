@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'items6.dart';
+import 'parts3.dart';
 
 part 'data188.g.dart';
 
@@ -13,14 +13,11 @@ class Data188 {
   const Data188({
     required this.id,
     required this.uuid,
-    required this.name,
-    required this.perPersonPrice,
-    required this.minimumGuests,
-    required this.included,
-    required this.description,
+    required this.productId,
+    required this.productName,
+    required this.prices,
     required this.isActive,
-    required this.sortOrder,
-    required this.items,
+    required this.parts,
   });
 
   factory Data188.fromJson(Map<String, Object?> json) =>
@@ -28,18 +25,14 @@ class Data188 {
 
   final int id;
   final String uuid;
-  final String name;
-  @JsonKey(name: 'per_person_price')
-  final String perPersonPrice;
-  @JsonKey(name: 'minimum_guests')
-  final int minimumGuests;
-  final List<String> included;
-  final String? description;
+  @JsonKey(name: 'product_id')
+  final int productId;
+  @JsonKey(name: 'product_name')
+  final String productName;
+  final List<String> prices;
   @JsonKey(name: 'is_active')
   final bool isActive;
-  @JsonKey(name: 'sort_order')
-  final int sortOrder;
-  final List<Items6> items;
+  final List<Parts3> parts;
 
   Map<String, Object?> toJson() => _$Data188ToJson(this);
 }

@@ -7,21 +7,43 @@ part of 'data233.dart';
 // **************************************************************************
 
 Data233 _$Data233FromJson(Map<String, dynamic> json) => Data233(
-  timezone: json['timezone'] as String,
-  months: (json['months'] as num).toInt(),
-  collecting: json['collecting'] as bool,
+  uuid: json['uuid'] as String,
+  branchId: (json['branch_id'] as num).toInt(),
+  businessDate: json['business_date'] as String,
+  shiftUuid: json['shift_uuid'] as String?,
+  rule: json['rule'] as String,
+  roles: (json['roles'] as List<dynamic>).map((e) => e as String).toList(),
+  roleWeights: Map<String, String>.from(json['role_weights'] as Map),
+  poolAmount: json['pool_amount'] as String,
+  tipsCount: (json['tips_count'] as num).toInt(),
+  distributed: json['distributed'] as String,
+  status: json['status'] as String,
   computedAt: json['computed_at'] as String?,
-  basis: ReportBasis.fromJson(json['basis'] as String),
-  cohorts: (json['cohorts'] as List<dynamic>)
-      .map((e) => Cohorts.fromJson(e as Map<String, dynamic>))
+  closedAt: json['closed_at'] as String?,
+  closedBy: json['closed_by'] == null
+      ? null
+      : ClosedBy2.fromJson(json['closed_by'] as Map<String, dynamic>),
+  manualParticipants: json['manual_participants'] as bool,
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines14.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data233ToJson(Data233 instance) => <String, dynamic>{
-  'timezone': instance.timezone,
-  'months': instance.months,
-  'collecting': instance.collecting,
+  'uuid': instance.uuid,
+  'branch_id': instance.branchId,
+  'business_date': instance.businessDate,
+  'shift_uuid': instance.shiftUuid,
+  'rule': instance.rule,
+  'roles': instance.roles,
+  'role_weights': instance.roleWeights,
+  'pool_amount': instance.poolAmount,
+  'tips_count': instance.tipsCount,
+  'distributed': instance.distributed,
+  'status': instance.status,
   'computed_at': instance.computedAt,
-  'basis': instance.basis,
-  'cohorts': instance.cohorts,
+  'closed_at': instance.closedAt,
+  'closed_by': instance.closedBy,
+  'manual_participants': instance.manualParticipants,
+  'lines': instance.lines,
 };
