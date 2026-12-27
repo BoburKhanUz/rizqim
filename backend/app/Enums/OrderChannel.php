@@ -26,6 +26,15 @@ enum OrderChannel: string
     }
 
     /**
+     * The channel whose prices, hidden dishes and brands this one sells by (channel_prices, brand_channels). Phase 9,
+     * C0-S2: the customer app is the same shop as the Mini App, so it has no menu of its own.
+     */
+    public function menuChannel(): self
+    {
+        return $this === self::MOBILE ? self::TELEGRAM : $this;
+    }
+
+    /**
      * Guests eat in the hall: the only channel the service charge and place fee apply to by default.
      */
     public function isDineIn(): bool

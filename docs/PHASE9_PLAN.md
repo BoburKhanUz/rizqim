@@ -307,8 +307,8 @@ xavfsizlik, firibgarlikning oldini olish yoki qonun talabi uchun saqlanadigan ma
   bog'lanish.
 - Qoladi (ismsiz): buyurtmalar, to'lovlar, fiskal cheklar, keshbek daftari, harakatlar jurnali; baho va sharhlar
   "O'chirilgan foydalanuvchi" nomi bilan (bor, ONLINE_SAVDO 5-band). `users` qatori qoladi (`User.php:323-339`).
-- **[Y]** Buyurtma ichidagi manzil, koordinata va telefon nusxasi muddati (taklif: yakundan 90 kun keyin tozalash);
-  shikoyat matni; siyosatga "nima qoladi" bandi.
+- Buyurtma ichidagi yetkazish manzili, koordinata va izoh hisob bilan **birga** o'chadi (`AccountEraser::stripOrders`; 90 kunlik
+  alohida muddat kerak bo'lmadi), buyurtmada ism va raqam nusxasi yo'q (`users` qatoridan o'qiladi). **[Y]** shikoyat matni; siyosatga "nima qoladi" bandi.
 - **Veb-havola**: `https://rizqim.uz/hisobni-ochirish` — statik sahifa: ilovada va Mini App'da qadamlar, ikkalasiga ham
   kira olmaydiganlar uchun qo'llab-quvvatlash manzili. Vebda shakl va yo'l **yo'q** (vebda shaxsni tekshirib
   bo'lmaydi). Play shu ko'rinishdagi sahifani qabul qilishi **[F]**; rad etilsa, SMS kodli veb-shakl C2-R da qo'shiladi.
@@ -430,7 +430,8 @@ kodni oladi. Serverda bitta teshik bor **[T]**:
 - **Tuzatish**: `idempotency_keys.resource_id`; `markApplied` buyurtma tranzaksiyasi ichida buyurtma id'sini yozadi;
   `GET /checkout/attempts/{key}` shu kalit bilan joylangan buyurtmani qaytaradi. Mijoz kodi (ikkala mezbonda): 409
   "bajarilmoqda" yoki ilova qayta ochilganda avval `attempts/{key}` ni so'raydi; `placed` → buyurtma ekrani; 404 →
-  "Buyurtma yuborilmadi", savat joyida; `in_progress` → kutadi, yangi kalit bilan yubormaydi.
+  "Buyurtma yuborilmadi", savat joyida; `in_progress` → kutadi, yangi kalit bilan yubormaydi. 404 `not_found` va'da: u
+  kalit shundan keyin o'lik (kech kelgan so'rov 409 `attempt_abandoned` oladi), keyingi bosish doim yangi kalit bilan ketadi.
 - `mobile` kanalida kalit (UUID) va `expected_total` **majburiy** (mijoz kodi ularni allaqachon yuboradi; bu faqat
   himoya). Mini App so'rovi o'zgarmaydi.
 - Ochiq urinish ilovada WebView `localStorage` da emas, native saqlashda turadi (3.2, token bilan birga).
@@ -764,7 +765,7 @@ So'rash `ACCOUNT_DELETION_ENABLED` ortida: o'chiq bo'lsa `POST /me/deletion` va 
 | 7 | `POST /me/phone-change` — `auth:sanctum, not-staff-session, throttle:otp-send` | `{new_phone}` | 200 `{change_token, method: "old_phone"\|"telegram", match_code?: "47", expires_in: 900}`; `old_phone`: eski raqamga SMS (javobdan keyin); `telegram`: botga son tanlash xabari | 403 `not_app_session` (sessiya `customer_mobile` qurilmasiniki emas); 422 `same_phone`; 409 `deletion_pending` (C0-I1 dan keyin) |
 | 8 | `POST /me/phone-change/prove` — o'sha himoya, `throttle:otp-verify` | `{change_token, code?}` (`old_phone` da `code` majburiy) | 200 `{state: "pending"}` (bot kutilmoqda) yoki 200 `{state: "proved"}` — shu paytda yangi raqamga SMS ketadi | 422 `code_invalid`; 410 `change_denied`; 410 `change_expired` |
 | 9 | `POST /me/phone-change/finish` — o'sha himoya, `throttle:otp-verify` | `{change_token, code}` (yangi raqam kodi) | 200 `{user}`; raqam va isbot (`sms`, hozir) yangilandi, boshqa ilova sessiyalari yopildi | 409 `not_proved`; 422 `code_invalid`; 409 `phone_taken` (yangi raqam boshqa mijozda isbotli; faqat shu bosqichda aytiladi); 410 `change_expired` |
-| 10 | `GET /checkout/attempts/{key}` — `auth:sanctum, not-staff-session, throttle:60,1` | — | 6.2 (C0-S2 gacha 501) | — |
+| 10 | `GET /checkout/attempts/{key}` — `auth:sanctum, not-staff-session, throttle:60,1`; sozlamaga bog'liq emas (Mini App ham so'raydi) | — | 6.2 | — |
 | — | `GET/POST /me/deletion*` | — | C0-S3 ning o'z yo'l fayli (`app/Domain/Account/Deletion/Http/routes.php`, bor **[T]**); `api_customer.php` ga C0-I1 ulaydi. Shakllar: `POST /me/deletion/code` → `{}`; `POST /me/deletion {code?, forfeit_keshbek?}` → `{state: "pending", execute_after}`; `GET /me/deletion` → `{state: "none"\|"pending", execute_after?, keshbek_at_stake?}`; `POST /me/deletion/cancel` → `{state: "none"}`; xatolar 409 `active_orders`, `staff_account`, `not_requested`, 422 `code_invalid`, `keshbek_confirmation_required` | — |
 
 **Bot tugmalari** (Telegram webhook, yo'l emas; `callback_data`, 64 baytdan qisqa):
@@ -1190,6 +1191,14 @@ bo'lsa (K1-W, K3-W), ular C1-W1 merge bo'lgandan keyin `platform` chegarasi qoid
 
 ## 20. O'zgarishlar tarixi
 
+- **27.12.2026, C1-I (ulash).** Ikkala yig'ilish: do'kon, menyu va olib ketish stsenariylari `app` loyihasida ham yuradi, axe
+  (`axe-core`, faqat ishlab chiqish uchun) hamma tekshirilgan sahifada doim yoqiq. `Platform` ga `device.version()` va
+  `account.leave()` qo'shildi: profilda ilova versiyasi, o'zi chiqqan odamga o'z xayrlashuvi. CI: `customer-app-web` (faqat
+  qobiq o'zgarsa), `customer-app-server` (sessiya kodi haqiqiy Laravel bilan). Ilova yuboradigan tanalar
+  (`packages/api-spec/fixtures/customer-requests.json`) serverda haqiqiy yo'llarda tekshiriladi. O'chirish matnlarida
+  12 oy va buyurtmada nima qolmasligi aytiladi. Yoqish va o'chirish tartibi: OPERATIONS.md, 48. Keyin qo'shildi: `release-customer.yml`,
+  `docs/CUSTOMER_APP.md`, `infra/edge/Caddyfile` da `links.<domen>`. **Qilinmadi**: `links` obrazini `deploy.yml` yig'maydi
+  (`COMPOSE_PROFILES=links` dan oldin qo'shiladi).
 - **27.12.2026, ikkinchi mustaqil tekshiruvdan keyin (shu nusxa).** 1: "oldin ochilgan hisob" ekrani (`existing_account`,
   `claim`), "kira olmayman" darhol. 2: isbot faqat SMS va kontakt bilan yangilanadi, qulf olib tashlandi, "Bu men emas"
   hamma sessiyani yopadi. 3: raqam almashtirish eski raqam yoki bot tasdig'i bilan, yangilash native plaginda. 4: hamma

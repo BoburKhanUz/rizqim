@@ -28,7 +28,7 @@ final class BrandMenu
     {
         $rows = DB::table('products')
             ->join('brands', 'brands.id', '=', 'products.brand_id')
-            ->leftJoin('brand_channels', fn ($join) => $join->on('brand_channels.brand_id', '=', 'brands.id')->where('brand_channels.channel', '=', $channel->value))
+            ->leftJoin('brand_channels', fn ($join) => $join->on('brand_channels.brand_id', '=', 'brands.id')->where('brand_channels.channel', '=', $channel->menuChannel()->value))
             ->whereIn('products.store_id', $storeIds)
             ->where(fn ($query) => $query->where('brands.is_active', false)
                 ->orWhere('brand_channels.is_hidden', true)
@@ -102,7 +102,7 @@ final class BrandMenu
     public static function catalogBrands(int $storeId, OrderChannel $channel): array
     {
         return DB::table('brands')
-            ->leftJoin('brand_channels', fn ($join) => $join->on('brand_channels.brand_id', '=', 'brands.id')->where('brand_channels.channel', '=', $channel->value))
+            ->leftJoin('brand_channels', fn ($join) => $join->on('brand_channels.brand_id', '=', 'brands.id')->where('brand_channels.channel', '=', $channel->menuChannel()->value))
             ->where('brands.store_id', $storeId)
             ->where('brands.is_active', true)
             ->where(fn ($query) => $query->whereNull('brand_channels.is_hidden')->orWhere('brand_channels.is_hidden', false))

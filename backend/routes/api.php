@@ -11,7 +11,7 @@ Route::prefix('v1')->group(function () {
     });
 
     Route::middleware(['auth:sanctum', 'staff.store', 'throttle:api'])->group(function () {
-        Route::get('/user', #[ApiDocResponse(200, description: '`deletion` faqat hisobni o\'chirish so\'rovi kutayotgan hisobda keladi (`POST /auth/telegram` dagi kabi).', type: 'array{success: true, data: array{user: \App\Models\User, store: \App\Models\Store|null, sms_verification_required: bool, deletion?: array{state: string, execute_after?: string, held_reason?: string}}}')] function (Request $request) {
+        Route::get('/user', #[ApiDocResponse(200, description: '`deletion` faqat hisobni o\'chirish so\'rovi kutayotgan hisobda keladi (`POST /auth/telegram` dagi kabi). `account_deletion` (faqat `true`) hisobni o\'chirish yoqilgan va bu hisob uni so\'ray oladigan bo\'lsa keladi.', type: 'array{success: true, data: array{user: \App\Models\User, store: \App\Models\Store|null, sms_verification_required: bool, deletion?: array{state: string, execute_after?: string, held_reason?: string}, account_deletion?: bool}}')] function (Request $request) {
             $user = $request->user();
             $store = $user->store;
             if ($store) {
@@ -25,6 +25,8 @@ Route::prefix('v1')->group(function () {
                     'sms_verification_required' => \App\Services\Sms\SmsDriver::verificationRequired(),
                     // Phase 9 (plan 2.6): + `deletion`, only while the account's deletion is waiting (as in POST /auth/telegram)
                     ...\App\Http\Controllers\Api\V1\Auth\TelegramAuthController::deletionOf($user),
+                    // C0-S2: + `account_deletion: true` only where POST /me/deletion can be asked: on, a customer's own account
+                    ...(\App\Domain\Account\Deletion\Http\EnsureAccountDeletionEnabled::enabled() && !\App\Domain\Account\Deletion\AccountDeletion::isStaffAccount($user) ? ['account_deletion' => true] : []),
                 ]
             ]);
         });

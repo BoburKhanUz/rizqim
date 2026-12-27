@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "message": "Bu urinish yopilgan, buyurtma joylanmadi. Qayta bosing.",
+  "data": {
+    "reason": "attempt_abandoned"
+  }
+}

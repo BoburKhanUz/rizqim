@@ -2,17 +2,20 @@
 
 namespace Tests\Feature\CustomerApp;
 
+use App\Models\Device;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
  * Phase 9, C0-F (PHASE9 plan 6.1, row C0-F): the customer app's frozen contract. The fixture files of
  * packages/api-spec/fixtures/customer are the answers the app's fake server gives and the shapes C0-S1 / C0-S2 fill
- * in; the nine new routes behind `customer_app.enabled` validate their request and answer 501 until then.
+ * in: the eight new routes behind `customer_app.enabled`, and the checkout attempt that the Mini App asks too.
  */
 class CustomerContractTest extends TestCase
 {
@@ -90,6 +93,12 @@ class CustomerContractTest extends TestCase
         'attempts.200.placed.json' => [200, null],
         'attempts.200.in_progress.json' => [200, null],
         'attempts.404.json' => [404, 'not_found'],
+        // C0-S2: what POST /orders refuses for who asks (the other refusals are the Mini App's)
+        'order.400.idempotency_key_required.json' => [400, 'idempotency_key_required'],
+        'order.400.new_device_hold.json' => [400, 'new_device_hold'],
+        'order.409.review_account.json' => [409, 'review_account'],
+        // The key was asked about (attempts.404.json) before the order came: it places nothing any more
+        'order.409.attempt_abandoned.json' => [409, 'attempt_abandoned'],
         'error.501.json' => [501, 'not_implemented'],
         'error.401.json' => [401, null],
     ];
@@ -292,6 +301,62 @@ class CustomerContractTest extends TestCase
     }
 
     /**
+     * C1-I: what the app sends is one file too (packages/api-spec/fixtures/customer-requests.json). The phone's own tests
+     * hold the native code and the page to it; here every body goes to its real route. A made-up token is refused for what
+     * it says, never for its shape, and without any one of its fields the body does not pass: no field is a dead letter.
+     */
+    public function test_the_bodies_the_app_sends_are_the_ones_the_routes_take(): void
+    {
+        config(['customer_app.enabled' => true]);
+        $file = base_path('../packages/api-spec/fixtures/customer-requests.json');
+        $requests = json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR);
+        $user = User::factory()->create(['role' => 'customer']);
+        $device = Device::create(['uuid' => (string) Str::uuid(), 'type' => 'customer_mobile', 'name' => 'Pixel 8', 'platform' => 'android', 'user_id' => $user->id]);
+
+        // The body as it is: [status, reason]; and with a field left out: the reason (`validation` where not named)
+        $answers = [
+            'POST /auth/phone/verify' => [422, 'code_invalid', ['device' => 'device_required', 'device.uuid' => 'device_required']],
+            'POST /auth/phone/select-account' => [422, 'selection_invalid', []],
+            'POST /auth/phone/approval' => [410, 'approval_expired', []],
+            'POST /auth/phone/approval/decline' => [410, 'approval_expired', []],
+            'POST /auth/phone/claim' => [410, 'claim_expired', []],
+            'POST /auth/refresh' => [401, null, []],
+            'POST /auth/logout' => [200, null, ['refresh_token' => 401]],
+            'PUT /devices/{uuid}/push-token' => [200, null, []],
+        ];
+        // What may be missing: said by the phone when it knows it
+        $optional = ['device.name', 'device.platform', 'device.app_version'];
+        $this->assertSame(array_keys($answers), array_keys($requests), 'every request of the file, and no other');
+
+        foreach ($requests as $name => $body) {
+            [$method, $path] = explode(' ', $name);
+            [$status, $reason, $without] = $answers[$name];
+            $uri = '/api/v1' . str_replace('{uuid}', $device->uuid, $path);
+            $signedIn = str_contains($path, '{uuid}') ? $user : null;
+
+            $response = $this->call501($signedIn, $method, $uri, $body)->assertStatus($status);
+            $reason === null || $response->assertJsonPath('data.reason', $reason);
+            $this->forgetCaller();
+
+            foreach (array_keys(Arr::dot($body) + $body) as $field) {
+                $changed = Arr::except($body, $field);
+                if (in_array($field, $optional, true)) {
+                    // Looked at all the same: a name the server does not know would pass with anything in it
+                    Arr::set($changed, $field, ['not a text']);
+                }
+                $response = $this->call501($signedIn, $method, $uri, $changed);
+                $expected = $without[$field] ?? 'validation';
+                is_int($expected)
+                    ? $response->assertStatus($expected)
+                    : $this->assertSame([422, $expected], [$response->status(), $response->json('data.reason')], "$name without $field");
+                $this->forgetCaller();
+            }
+        }
+
+        $this->assertSame('<push-token>', $device->fresh()->push_token);
+    }
+
+    /**
      * C0-I1: the refusals the sign-in steps added after the first freeze are in the API document too (the clients are
      * generated from it): each action's own ApiDocResponse attributes name the status and the reason of its fixture.
      */
@@ -324,7 +389,8 @@ class CustomerContractTest extends TestCase
             'POST api/v1/me/phone-change' => ['api', 'customer-app', ...$session, $whilePending, 'throttle:customer-phone-change'],
             'POST api/v1/me/phone-change/prove' => ['api', 'customer-app', ...$session, $whilePending, 'throttle:otp-verify'],
             'POST api/v1/me/phone-change/finish' => ['api', 'customer-app', ...$session, $whilePending, 'throttle:otp-verify'],
-            'GET api/v1/checkout/attempts/{key}' => ['api', 'customer-app', ...$session, 'throttle:60,1'],
+            // C0-S2: open to the Mini App while the app is switched off: no `customer-app`
+            'GET api/v1/checkout/attempts/{key}' => ['api', ...$session, 'throttle:60,1'],
         ];
 
         $found = [];
@@ -339,19 +405,18 @@ class CustomerContractTest extends TestCase
         $this->assertEquals($expected, $found);
     }
 
-    public function test_with_the_setting_on_a_valid_request_is_answered_501_only_where_nothing_is_built_yet(): void
+    public function test_with_the_setting_on_every_route_is_built_and_answers_in_the_envelope(): void
     {
         config(['customer_app.enabled' => true]);
         $user = User::factory()->create(['role' => 'customer']);
 
         foreach (self::stubs() as $name => [$method, $uri, $body, , $signedIn]) {
             $response = $this->call501($signedIn ? $user : null, $method, $uri, $body);
+            // C0-S1 (tests/Feature/Auth/CustomerApp) and C0-S2 (CheckoutAttemptTest): the contract's envelope
+            $this->assertLessThan(500, $response->status(), $name);
+            $response->assertJsonStructure(['success', 'message', 'data']);
             if (str_starts_with($name, '10 ')) {
-                $response->assertStatus(501)->assertExactJson(self::fixture('error.501.json'));
-            } else {
-                // Routes 2 to 9 are built (C0-S1; tests/Feature/Auth/CustomerApp): an answer of the contract's envelope
-                $this->assertLessThan(500, $response->status(), $name);
-                $response->assertJsonStructure(['success', 'message', 'data']);
+                $response->assertStatus(404)->assertExactJson(self::fixture('attempts.404.json'));
             }
             $this->forgetCaller();
         }
@@ -406,6 +471,14 @@ class CustomerContractTest extends TestCase
         $user = User::factory()->create(['role' => 'customer']);
 
         foreach (self::stubs() as $name => [$method, $uri, $body, $wrong]) {
+            if (str_starts_with($name, '10 ')) {
+                // C0-S2: the Mini App asks this one too; it is the only one the switch leaves open
+                $this->json($method, $uri)->assertStatus(401);
+                $this->actingAs($user, 'sanctum')->json($method, $uri)->assertStatus(404)->assertExactJson(self::fixture('attempts.404.json'));
+                $this->forgetCaller();
+
+                continue;
+            }
             // Signed in or not, a good body or a bad one: the route is closed before anything else is looked at
             $this->json($method, $uri, $body)->assertStatus(403)->assertExactJson(self::fixture('verify.403.customer_app_off.json'));
             $this->actingAs($user, 'sanctum')->json($method, $uri, $wrong[0] ?? $body)
@@ -451,7 +524,9 @@ class CustomerContractTest extends TestCase
             }
         }
 
-        $this->assertCount(9, $routes);
+        // 2 to 9; the tenth (checkout/attempts) is the Mini App's too and stands outside the switch
+        $this->assertCount(8, $routes);
+        $this->assertArrayNotHasKey('GET api/v1/checkout/attempts/{key}', $routes);
         $this->assertSame([], array_keys(array_diff_key($routes, $covered)));
     }
 

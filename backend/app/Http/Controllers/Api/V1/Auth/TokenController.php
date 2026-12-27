@@ -10,6 +10,7 @@ use App\Models\Device;
 use App\Models\RefreshToken;
 use App\Models\User;
 use App\Services\Auth\AuthTokenException;
+use App\Services\Auth\EndedSessionPush;
 use App\Services\Auth\TokenService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -52,6 +53,10 @@ class TokenController extends Controller
                 || ($presented->revoked_at !== null && $presented->revoked_at->lessThan($presented->expires_at)));
             if ($ended && $presented->device) {
                 app(KnownDevices::class)->forgetDevice($presented->device);
+            }
+            // C0-S2: no session is left on the device (also one that ran out): no more pushes to it
+            if ($presented?->device) {
+                EndedSessionPush::clear($presented->device);
             }
 
             return $this->error($e->getMessage(), $e->data(), $e->status);
@@ -101,15 +106,16 @@ class TokenController extends Controller
      * it is, the caller hears the same answer.
      *
      * - a live one, or one that ran out: the session on its device ends and the install is forgotten;
-     * - one that was spent already (rotated): a copy, as on POST /auth/refresh: its whole family ends;
+     * - one that was spent already (rotated): a copy, as on POST /auth/refresh: its whole family ends (C0-S2: and the
+     *   pushes to the device, unless a later session lives on it);
      * - unknown, or revoked before its time (signed out, family revoked): nothing.
      */
     private function logoutByRefreshToken(string $refreshToken): void
     {
-        DB::transaction(function () use ($refreshToken) {
+        $device = DB::transaction(function () use ($refreshToken): ?Device {
             $current = RefreshToken::where('token_hash', TokenService::hash($refreshToken))->lockForUpdate()->first();
             if (!$current || ($current->revoked_at !== null && $current->revoked_at->lessThan($current->expires_at))) {
-                return;
+                return null;
             }
 
             $device = $current->device;
@@ -123,7 +129,13 @@ class TokenController extends Controller
             if ($device) {
                 app(KnownDevices::class)->forgetDevice($device);
             }
+
+            return $device;
         });
+
+        if ($device) {
+            EndedSessionPush::clear($device);
+        }
     }
 
     /**

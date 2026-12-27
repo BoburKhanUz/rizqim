@@ -16,6 +16,8 @@ use App\Enums\OrderChannel;
 use App\Enums\StopListSubject;
 use App\Models\Branch;
 use App\Models\MenuBatch;
+use App\Domain\CustomerApp\Orders\CheckoutRefusal;
+use App\Domain\CustomerApp\Orders\KeshbekHold;
 use App\Domain\Delivery\DeliveryQuote;
 use App\Domain\Delivery\DeliveryQuoter;
 use App\Domain\Delivery\DeliveryUnavailableException;
@@ -109,6 +111,11 @@ class CreateOrderAction
      */
     private function checkout($user, array $items, array $payload, bool $preview): Order|array
     {
+        // Phase 9 (C0-S2): the store reviewers' account sees every price and places nothing, whatever the store or cart
+        if (!$preview && $user->is_app_review) {
+            throw CheckoutRefusal::reviewAccount();
+        }
+
         return DB::transaction(function () use ($user, $items, $payload, $preview) {
             
             $storeId = $payload['store_id'];
@@ -186,6 +193,10 @@ class CreateOrderAction
             }
             if ($paymentMethod === 'paylov' && !$acceptPaylov) {
                 throw new Exception("Restoran Paylov orqali to'lov qabul qilmaydi.");
+            }
+            // Phase 9 (C0-S2): keshbek waits 24 hours on a new install of the customer app (`device`: OrderController)
+            if ($paymentMethod === 'keshbek' && ($payload['device'] ?? null) !== null && app(KeshbekHold::class)->applies($user, $payload['device'])) {
+                throw CheckoutRefusal::newDeviceHold();
             }
 
             // 2. Branch Routing Engine

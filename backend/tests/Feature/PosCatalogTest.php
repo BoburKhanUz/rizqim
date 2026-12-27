@@ -191,7 +191,8 @@ class PosCatalogTest extends TestCase
         $this->assertSame(['store', 'categories', 'products', 'availability'], array_keys($telegram->json('data')));
         $this->assertSame('47000.00', $this->posProduct($telegram->json('data'), $this->product)['variants'][0]['price']);
         $this->assertSame('47000.00', $this->posProduct($storeCatalog('&channel=telegram')->json('data'), $this->product)['variants'][0]['price']);
-        $this->assertSame('50000.00', $this->posProduct($storeCatalog('&channel=mobile')->json('data'), $this->product)['variants'][0]['price']);
+        // Phase 9 (C0-S2): the customer app's menu is the Mini App's
+        $this->assertSame('47000.00', $this->posProduct($storeCatalog('&channel=mobile')->json('data'), $this->product)['variants'][0]['price']);
 
         // Staff reading the customer feed still get the customer shape (no channel, or telegram/mobile)
         $this->assertSame(['store', 'categories', 'products', 'availability'], array_keys($storeCatalog('', $this->manager)->json('data')));

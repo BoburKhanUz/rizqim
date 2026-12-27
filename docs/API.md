@@ -175,7 +175,10 @@ ga aylantiradi; boshqa klientlar (Dart) ham shunday qilishi kerak.
 
 Tarmoq uzilib, ilova bir so'rovni qayta yuborsa ikkinchi buyurtma yaratilmasligi uchun:
 
-- `POST /orders` `Idempotency-Key: <1–255 ta ko'rinadigan belgi>` sarlavhasini qabul qiladi. Har bir checkout urinishi
+- `POST /orders` `Idempotency-Key: <1–255 ta ko'rinadigan belgi>` sarlavhasini qabul qiladi. Mijoz mobil ilovasidan
+  (`mobile`) kelganda u majburiy va UUID (400 `idempotency_key_required`). `GET /checkout/attempts/{key}` (Mini App ham)
+  o'sha kalitning natijasini aytadi: `placed`, `in_progress` yoki 404 `not_found`; 404 dan keyin kalit o'ladi, kech kelgan
+  `POST /orders` 409 `attempt_abandoned` oladi. Har bir checkout urinishi
   uchun yangi UUID yarating va qayta yuborishda **o'shasini** ishlating.
 - Bir foydalanuvchi (yoki terminal) shu kalit va shu tana bilan 24 soat ichida qayta yuborsa — birinchi javob aynan
   qaytadi, sarlavha `Idempotent-Replayed: true`.

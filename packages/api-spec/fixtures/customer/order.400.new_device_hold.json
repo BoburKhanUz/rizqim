@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "message": "Yangi qurilmada keshbek bilan to'lash kirgandan 24 soat keyin ochiladi. Hozircha boshqa to'lov turini tanlang.",
+  "data": {
+    "reason": "new_device_hold"
+  }
+}

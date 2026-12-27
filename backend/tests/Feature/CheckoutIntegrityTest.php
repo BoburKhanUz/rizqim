@@ -79,27 +79,37 @@ class CheckoutIntegrityTest extends TestCase
 
     public function test_the_channel_comes_from_the_sign_in_not_the_body(): void
     {
-        // Hidden on Telegram, 1 000 on the mobile app
+        // 1 000 on the mobile app's own row, which is not read (Phase 9, C0-S2: the app sells by the Mini App's menu);
+        // the channel of the order is still the sign-in's
         ChannelPrice::create(['store_id' => $this->store->id, 'product_id' => $this->product->id, 'product_variant_id' => $this->variant->id, 'channel' => 'mobile', 'price' => '1000']);
-        ChannelPrice::create(['store_id' => $this->store->id, 'product_id' => $this->product->id, 'product_variant_id' => $this->variant->id, 'channel' => 'telegram', 'is_hidden' => true]);
+        ChannelPrice::create(['store_id' => $this->store->id, 'product_id' => $this->product->id, 'product_variant_id' => $this->variant->id, 'channel' => 'telegram', 'price' => '49000']);
+        ChannelPrice::create(['store_id' => $this->store->id, 'product_id' => $this->product->id, 'product_variant_id' => $this->variant->id, 'channel' => 'pos_hall', 'price' => '2000']);
         $items = [['variant_id' => $this->variant->uuid, 'quantity' => 1]];
 
-        // A Telegram (initData) session claiming to be the mobile app gets the Telegram menu
-        $this->order($items, ['channel' => 'mobile'])->assertStatus(422);
-        $this->order($items)->assertStatus(422);
+        // A Telegram (initData) session claiming to be the mobile app stays a Telegram order
+        $response = $this->order($items, ['channel' => 'mobile'])->assertCreated();
+        $this->assertSame(['telegram', '49000.00'], (fn (Order $order) => [$order->channel->value, $order->getRawOriginal('subtotal')])(Order::where('uuid', $response->json('data.order_uuid'))->firstOrFail()));
 
-        // The mobile app's device token gets the mobile menu, whatever the body says
+        // The mobile app's device token makes a mobile order, whatever the body says
         $response = $this->mobileOrder($items, ['channel' => 'telegram'])->assertCreated();
         $order = Order::where('uuid', $response->json('data.order_uuid'))->firstOrFail();
         $this->assertSame('mobile', $order->channel->value);
-        $this->assertSame('1000.00', $order->getRawOriginal('subtotal'));
+        $this->assertSame('49000.00', $order->getRawOriginal('subtotal'));
 
         // A staff app's device (partner, courier) is not the customer mobile app
-        $this->mobileOrder($items, [], null, DeviceType::PARTNER_MOBILE)->assertStatus(422);
+        $response = $this->mobileOrder($items, [], null, DeviceType::PARTNER_MOBILE)->assertCreated();
+        $this->assertSame('telegram', Order::where('uuid', $response->json('data.order_uuid'))->firstOrFail()->channel->value);
 
         // A value outside the customer channels is still a 422
         $this->mobileOrder($items, ['channel' => 'pos_hall'])->assertStatus(422);
-        $this->assertSame(1, Order::count());
+        $this->assertSame(3, Order::count());
+
+        // Hidden in the Mini App: refused to both
+        ChannelPrice::where('channel', 'telegram')->update(['is_hidden' => true]);
+        $this->order($items, ['channel' => 'mobile'])->assertStatus(422);
+        $this->order($items)->assertStatus(422);
+        $this->mobileOrder($items)->assertStatus(422);
+        $this->assertSame(3, Order::count());
     }
 
     public function test_weighed_lines_are_never_merged_so_the_total_is_the_sum_of_the_lines(): void
